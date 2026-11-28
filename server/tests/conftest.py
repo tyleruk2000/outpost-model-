@@ -64,7 +64,8 @@ def ctx_factory(tmp_path: Path):
     `(ctx, rows)`: `rows` collects every row the loop reports (each is also written
     to the run's metrics.jsonl). Without `run` a new run is created from
     `TINY_RUN_CONFIG` updated with `config`. With `stop_after`, `should_stop` turns
-    true once that step has been reported (at once for 0).
+    true once that step has been reported (at once for 0). The context's `data_dir`
+    is the same temporary directory the `lab` fixture uses.
     """
     import torch
 
@@ -77,7 +78,8 @@ def ctx_factory(tmp_path: Path):
     tokeniser = CharTokeniser.train(text)
     train_ids = torch.tensor(tokeniser.encode(text[:TRAIN_CHARS]))
     val_ids = torch.tensor(tokeniser.encode(text[TRAIN_CHARS : TRAIN_CHARS + VAL_CHARS]))
-    store = RunStore(tmp_path / "data")
+    data_dir = tmp_path / "data"
+    store = RunStore(data_dir)
 
     def make(run=None, *, resume_step=None, stop_after=None, **config):
         if run is None:
@@ -96,6 +98,7 @@ def ctx_factory(tmp_path: Path):
         ctx = TrainContext(
             run=run,
             store=store,
+            data_dir=data_dir,
             tokeniser=tokeniser,
             train_ids=train_ids,
             val_ids=val_ids,

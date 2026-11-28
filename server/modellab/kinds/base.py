@@ -4,6 +4,9 @@ A model kind is one sort of model the lab can train: the scratch GPT is the firs
 Runs, checkpoints, datasets, tokenisers, live events and the Train screen are shared
 by every kind; a kind supplies its settings form, its training loop and a way to load
 what it trained. A second kind can be added without changing the first.
+
+A kind may use the lab's datasets and tokenisers (the GPT does) or bring its own (an
+open model comes with its own tokeniser); it may generate text, or only embed it.
 """
 
 from collections.abc import Callable, Iterator
@@ -13,6 +16,7 @@ from typing import Protocol, TypedDict
 
 from torch import Tensor
 
+from modellab.errors import LabError
 from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.training.runs import RunInfo, RunStore
@@ -20,13 +24,19 @@ from modellab.training.runs import RunInfo, RunStore
 
 @dataclass
 class TrainContext:
-    """Everything a kind's `train` needs, built by the training worker for one run."""
+    """Everything a kind's `train` needs, built by the training worker for one run.
+
+    `tokeniser`, `train_ids` and `val_ids` are the lab tokeniser and dataset splits
+    named in the run's config. They are None for a kind that brings its own
+    tokeniser and data, which it finds from `run.config` and `data_dir` itself.
+    """
 
     run: RunInfo
     store: RunStore
-    tokeniser: Tokeniser
-    train_ids: Tensor  # (N_train,): the training split, as token ids
-    val_ids: Tensor  # (N_val,): the validation split, as token ids
+    data_dir: Path  # the lab's data directory, for a kind that loads its own inputs
+    tokeniser: Tokeniser | None
+    train_ids: Tensor | None  # (N_train,): the training split, as token ids
+    val_ids: Tensor | None  # (N_val,): the validation split, as token ids
     device: str  # where to compute: "cpu", "mps" or "cuda"
     report: Callable[[dict], None]  # writes the row to metrics.jsonl and publishes it on the bus
     wait_if_paused: Callable[[], None]  # returns at once, or when a paused run is resumed
@@ -49,12 +59,15 @@ class ArchInfo(TypedDict):
 class ModelAdapter(Protocol):
     """How Explore and Chat talk to a trained model, whatever kind it is.
 
+    Every adapter can describe itself, tokenise, run a forward pass and show its
+    embedding table. One that can also write text is a `GeneratingAdapter`.
+
     Every tensor an adapter returns is on the CPU, detached from autograd, and has no
     batch dimension: one prompt in, one set of answers out. T is the prompt's length,
     C the model's width, H its head count and V its vocabulary size.
     """
 
-    tokeniser: Tokeniser  # tokenises and detokenises for this model
+    tokeniser: Tokeniser  # tokenises and detokenises for this model, whoever made it
 
     def describe(self) -> ArchInfo:
         """The model's kind, depth, width, context, vocabulary and parameter count."""
@@ -63,16 +76,25 @@ class ModelAdapter(Protocol):
     def forward(self, ids: list[int], want: set[str]) -> dict:
         """Run one forward pass over `ids` and return what was asked for.
 
-        Always `"logits"` (T, V). On request: `"tok_emb"` (T, C) and `"pos_emb"`
-        (T, C), the token and position embeddings; `"attn"`, one (H, T, T) attention
-        pattern per layer; `"resid"`, the residual stream (T, C) after the embeddings
-        and after each layer.
+        `"logits"` (T, V), always for a `GeneratingAdapter`; a model that does not
+        predict tokens may leave it out. On request: `"tok_emb"` (T, C) and
+        `"pos_emb"` (T, C), the token and position embeddings; `"attn"`, one
+        (H, T, T) attention pattern per layer; `"resid"`, the residual stream (T, C)
+        after the embeddings and after each layer.
         """
         ...
 
     def embedding_table(self) -> Tensor:
         """The token embedding table (V, C): one row per token id."""
         ...
+
+
+class GeneratingAdapter(ModelAdapter, Protocol):
+    """An adapter for a model that predicts the next token, so it can write text.
+
+    A kind whose `capabilities` include "generate" must return one from `load`. Its
+    `forward` always returns `"logits"`.
+    """
 
     def unembed(self, resid: Tensor) -> Tensor:
         """The final norm and output projection: residual vectors (..., C) to scores (..., V)."""
@@ -81,6 +103,20 @@ class ModelAdapter(Protocol):
     def generate(self, ids: list[int], **options) -> Iterator[GenStep]:
         """Continue `ids` one token at a time, with the options of `sampling.generate`."""
         ...
+
+
+def require_generating(adapter: ModelAdapter) -> GeneratingAdapter:
+    """`adapter` itself if it can generate; otherwise raise `not_a_generator`.
+
+    For routes that need next-token scores or text (the logit lens, Chat).
+    """
+    if not (callable(getattr(adapter, "generate", None)) and callable(getattr(adapter, "unembed", None))):
+        raise LabError(
+            "not_a_generator",
+            f"This {adapter.describe()['kind']} model does not predict the next token, so it cannot write text.",
+            "Open a model of a kind that can generate text.",
+        )
+    return adapter  # type: ignore[return-value]
 
 
 class ModelKind(Protocol):
@@ -104,6 +140,10 @@ class ModelKind(Protocol):
         """Train `ctx.run`, reporting as it goes, until it finishes or is asked to stop."""
         ...
 
-    def load(self, checkpoint: Path, tokeniser: Tokeniser, device: str) -> ModelAdapter:
-        """Load a saved checkpoint as an adapter, ready for Explore and Chat."""
+    def load(self, run: RunInfo, checkpoint: Path, data_dir: Path, device: str) -> ModelAdapter:
+        """Load `run`'s saved `checkpoint` onto `device` as an adapter for Explore and Chat.
+
+        The kind finds its own tokeniser (the lab's, from `run.config`, or its own),
+        and returns a `GeneratingAdapter` if its capabilities include "generate".
+        """
         ...

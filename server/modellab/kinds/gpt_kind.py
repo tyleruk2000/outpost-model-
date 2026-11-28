@@ -6,6 +6,8 @@ settings must pass, its training loop (`training/loop.py`), and an adapter throu
 which Explore and Chat talk to a trained checkpoint.
 """
 
+import copy
+import math
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -17,7 +19,9 @@ from modellab.kinds.base import ArchInfo, TrainContext
 from modellab.model.gpt import GPT, PRESETS, Capture, GPTConfig
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
+from modellab.tokenisers.store import load_tokeniser
 from modellab.training.loop import train_gpt
+from modellab.training.runs import RunInfo
 
 # The step size suits the model's size: a bigger model is knocked off course by a
 # step that a small one takes in its stride, so it learns with a smaller one.
@@ -206,6 +210,9 @@ def _check_field(field: dict, value) -> None:
         raise _refuse(f"{name} must be a whole number, not {value!r}.")
     if type == "float" and (isinstance(value, bool) or not isinstance(value, int | float)):
         raise _refuse(f"{name} must be a number, not {value!r}.")
+    # NaN compares false with every limit, so it would slip past the range check.
+    if type == "float" and not math.isfinite(value):
+        raise _refuse(f"{name} must be a finite number, not {value!r}.")
     if type in ("text", "choice") and not isinstance(value, str):
         raise _refuse(f"{name} must be text, not {value!r}.")
     if type == "choice" and value not in field["choices"]:
@@ -219,7 +226,7 @@ def _check_field(field: dict, value) -> None:
 
 
 class GPTAdapter:
-    """Explore's and Chat's way into one loaded GPT checkpoint."""
+    """Explore's and Chat's way into one loaded GPT checkpoint: a `GeneratingAdapter`."""
 
     def __init__(self, model: GPT, tokeniser: Tokeniser):
         """Wrap `model`, already on its device and in evaluation mode, with its tokeniser."""
@@ -299,7 +306,9 @@ class GPTKind:
         presets = {
             name: {**shape, "learning_rate": LEARNING_RATES[name]} for name, shape in PRESETS.items()
         }
-        return {"presets": presets, "fields": [dict(field) for field in FIELDS]}
+        # Deep copies, so a caller changing what it was given (a field's choices, say)
+        # cannot change what the next caller gets.
+        return {"presets": presets, "fields": copy.deepcopy(FIELDS)}
 
     def validate(self, config: dict, train_tokens: int, val_tokens: int) -> None:
         """Refuse settings that are missing, of the wrong type or out of range, a width
@@ -331,9 +340,13 @@ class GPTKind:
         """Train with the GPT training loop."""
         train_gpt(ctx)
 
-    def load(self, checkpoint: Path, tokeniser: Tokeniser, device: str) -> GPTAdapter:
-        """Rebuild the model from the checkpoint's own config and load its weights."""
-        saved = torch.load(checkpoint, map_location=device, weights_only=True)
+    def load(self, run: RunInfo, checkpoint: Path, data_dir: Path, device: str) -> GPTAdapter:
+        """Rebuild the model from the checkpoint's own config, load its weights and
+        the run's lab tokeniser."""
+        tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
+        # Loaded onto the CPU first, then moved: a checkpoint saved on one device then
+        # opens on any other.
+        saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
         config = saved["config"]
         model = GPT(
             GPTConfig(

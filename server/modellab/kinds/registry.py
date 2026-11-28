@@ -8,9 +8,9 @@ import threading
 from collections import OrderedDict
 from pathlib import Path
 
+from modellab.config import pick_device
 from modellab.errors import LabError
 from modellab.kinds.base import ModelAdapter, ModelKind
-from modellab.tokenisers.store import load_tokeniser
 from modellab.training.runs import RunStore
 
 _kinds: dict[str, ModelKind] = {}
@@ -59,12 +59,16 @@ def register_builtin() -> None:
     register(GPTKind())
 
 
-def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str = "cpu") -> ModelAdapter:
+def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu") -> ModelAdapter:
     """Load the checkpoint of `run_id` at `step` (the latest if None) with its kind's loader.
 
-    Raises `run_not_found`, `checkpoint_not_found` or `kind_not_found`. The two most
-    recently used adapters are kept in memory and returned again without reloading.
+    `device` "auto" or None means the best device this machine has. Raises
+    `run_not_found`, `checkpoint_not_found`, `kind_not_found` or `device_unavailable`.
+    The two most recently used adapters are kept in memory and returned again
+    without reloading.
     """
+    # Resolved first, so "auto" and the device it stands for share one cache entry.
+    device = pick_device(None if device in (None, "auto") else device)
     store = RunStore(data_dir)
     run = store.get(run_id)
     if step is None:
@@ -91,8 +95,8 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str = "c
             return _adapters[key]
 
     kind = get(run.kind)
-    tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
-    adapter = kind.load(store.checkpoint_path(run_id, step), tokeniser, device)
+    # The kind loads its own tokeniser: the lab's for the GPT, its own for an open model.
+    adapter = kind.load(run, store.checkpoint_path(run_id, step), data_dir, device)
 
     with _adapters_lock:
         _adapters[key] = adapter

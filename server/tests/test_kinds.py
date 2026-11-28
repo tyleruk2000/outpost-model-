@@ -4,15 +4,15 @@ import pytest
 import torch
 
 from conftest import TINY_RUN_CONFIG
+from modellab.config import pick_device
 from modellab.datasets.store import create_dataset, load_split
 from modellab.errors import LabError
 from modellab.kinds import registry
-from modellab.kinds.base import TrainContext
+from modellab.kinds.base import TrainContext, require_generating
 from modellab.kinds.gpt_kind import GPTKind
 from modellab.kinds.registry import load_adapter
-from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import create_tokeniser, load_tokeniser
-from modellab.training.runs import RunStore
+from modellab.training.runs import RunInfo, RunStore
 
 
 def trained_run(lab, ctx_factory, **config):
@@ -81,6 +81,21 @@ def test_describe_embedding_table_and_generate(lab, ctx_factory):
     assert [step["index"] for step in steps] == [0, 1, 2]
 
 
+def test_gpt_adapter_is_a_generator(lab, ctx_factory):
+    run = trained_run(lab, ctx_factory)
+    adapter = load_adapter(lab.data_dir, run.id, None)
+    assert require_generating(adapter) is adapter
+
+
+def test_load_adapter_resolves_auto_to_a_real_device(lab, ctx_factory):
+    run = trained_run(lab, ctx_factory)
+    adapter = load_adapter(lab.data_dir, run.id, None, device="auto")
+    device = pick_device()
+    assert next(adapter.model.parameters()).device.type == device
+    assert load_adapter(lab.data_dir, run.id, None, device=device) is adapter
+    assert load_adapter(lab.data_dir, run.id, None, device=None) is adapter
+
+
 def test_forward_refuses_a_prompt_longer_than_the_context(lab, ctx_factory):
     run = trained_run(lab, ctx_factory)
     adapter = load_adapter(lab.data_dir, run.id, None)
@@ -123,7 +138,7 @@ def test_load_adapter_errors(lab, ctx_factory):
         load_adapter(lab.data_dir, empty.id, None)
     assert (caught.value.code, caught.value.status) == ("checkpoint_not_found", 404)
 
-    unknown = RunStore(lab.data_dir).create("nope", {"tokeniser_id": run.config["tokeniser_id"]})
+    unknown = RunStore(lab.data_dir).create("nope", {})
     (lab.data_dir / "runs" / unknown.id / "checkpoints" / "step_1.pt").write_bytes(b"")
     with pytest.raises(LabError) as caught:
         load_adapter(lab.data_dir, unknown.id, None)
@@ -162,6 +177,8 @@ def test_validate_accepts_the_tiny_config():
         ({"steps": True}, "steps"),
         ({"device": "abacus"}, "device"),
         ({"dropout": "lots"}, "dropout"),
+        ({"learning_rate": float("nan")}, "learning_rate"),
+        ({"weight_decay": float("inf")}, "weight_decay"),
     ],
 )
 def test_validate_refuses_bad_values_and_names_the_field(change, field):
@@ -199,6 +216,16 @@ def test_settings_describe_every_config_field_and_the_presets():
         GPTKind().validate({**defaults, "dataset_id": "x", "tokeniser_id": "y", **preset}, 10_000, 10_000)
 
 
+def test_settings_are_fresh_copies():
+    kind = GPTKind()
+    first = kind.settings()
+    next(field for field in first["fields"] if field["name"] == "device")["choices"].append("abacus")
+    first["presets"]["tiny"]["n_layer"] = 99
+    second = kind.settings()
+    assert "abacus" not in next(field for field in second["fields"] if field["name"] == "device")["choices"]
+    assert second["presets"]["tiny"]["n_layer"] == 2
+
+
 # The registry and the route
 
 
@@ -221,21 +248,55 @@ def test_unknown_kind_is_not_found():
     assert (caught.value.code, caught.value.status) == ("kind_not_found", 404)
 
 
-class DummyAdapter:
-    """Just enough of an adapter to show the dummy kind's checkpoint can be loaded."""
+class LetterTokeniser:
+    """The dummy kind's own tokeniser, not one of the lab's: a is 0, b is 1 and so on."""
 
-    def __init__(self, tokeniser: Tokeniser, value: float):
-        self.tokeniser = tokeniser
-        self.value = value
+    type = "letters"
+    vocab_size = 26
+    unknown_id = None
+
+    def encode(self, text: str) -> list[int]:
+        return [ord(char) - ord("a") for char in text if "a" <= char <= "z"]
+
+    def decode(self, ids: list[int]) -> str:
+        return "".join(self.token_text(id) for id in ids)
+
+    def token_text(self, id: int) -> str:
+        return chr(ord("a") + id)
+
+    def to_json(self) -> dict:
+        return {}
+
+    @classmethod
+    def from_json(cls, data: dict) -> "LetterTokeniser":
+        return cls()
+
+
+class DummyAdapter:
+    """An embedding-only adapter: no logits, no unembedding, no generation."""
+
+    def __init__(self, table: torch.Tensor):
+        self.tokeniser = LetterTokeniser()
+        self.table = table  # (V, C)
+
+    def describe(self) -> dict:
+        return {"kind": "dummy", "n_layer": 0, "n_head": 0, "n_embd": self.table.shape[1],
+                "block_size": 8, "vocab_size": 26, "parameters": self.table.numel()}
+
+    def forward(self, ids: list[int], want: set[str]) -> dict:
+        return {"tok_emb": self.table[ids]} if "tok_emb" in want else {}
+
+    def embedding_table(self) -> torch.Tensor:
+        return self.table
 
 
 class DummyKind:
-    """A second kind that "trains" by counting, to show the socket takes a new kind."""
+    """A second kind with its own tokeniser and no lab dataset, that "trains" by counting."""
 
     id = "dummy"
     name = "Counting dummy"
-    capabilities = ["count"]
-    explore_panels = ["tokens"]
+    capabilities = ["embed"]
+    explore_panels = ["tokens", "embeddings"]
 
     def settings(self) -> dict:
         return {"presets": {}, "fields": [{"name": "steps", "label": "Steps", "type": "int", "default": 3,
@@ -247,12 +308,15 @@ class DummyKind:
             raise LabError("bad_config", "steps must be at least 1.")
 
     def train(self, ctx: TrainContext) -> None:
-        for step in range(1, ctx.run.config["steps"] + 1):
+        assert ctx.tokeniser is None and ctx.train_ids is None and ctx.val_ids is None
+        steps = ctx.run.config["steps"]
+        for step in range(1, steps + 1):
             ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": step, "loss": 1 / step})
-        torch.save({"value": float(len(ctx.train_ids))}, ctx.store.checkpoint_path(ctx.run.id, step))
+        table = torch.full((26, 4), float(steps))  # (V, C)
+        torch.save({"table": table}, ctx.store.checkpoint_path(ctx.run.id, steps))
 
-    def load(self, checkpoint: Path, tokeniser: Tokeniser, device: str) -> DummyAdapter:
-        return DummyAdapter(tokeniser, torch.load(checkpoint, weights_only=True)["value"])
+    def load(self, run: RunInfo, checkpoint: Path, data_dir: Path, device: str) -> DummyAdapter:
+        return DummyAdapter(torch.load(checkpoint, map_location="cpu", weights_only=True)["table"])
 
 
 @pytest.fixture
@@ -266,21 +330,28 @@ def dummy_kind():
 def test_a_second_kind_plugs_into_the_socket(lab, ctx_factory, dummy_kind):
     kinds = {kind["id"]: kind for kind in lab.client.get("/api/kinds").json()}
     assert {"gpt", "dummy"} <= set(kinds)
-    assert kinds["dummy"]["capabilities"] == ["count"]
+    assert kinds["dummy"]["capabilities"] == ["embed"]
     assert kinds["dummy"]["settings"]["fields"][0]["name"] == "steps"
 
-    dataset = create_dataset(lab.data_dir, "Sample", None)
-    info = create_tokeniser(lab.data_dir, lab.app.state.bus, dataset.id, "char", None)
-    run = RunStore(lab.data_dir).create("dummy", {"steps": 3, "tokeniser_id": info.id})
+    # No dataset and no lab tokeniser: the kind brings its own.
+    run = RunStore(lab.data_dir).create("dummy", {"steps": 3})
     kind = registry.get(run.kind)
     ctx, rows = ctx_factory(run=run)
-    kind.validate(run.config, len(ctx.train_ids), len(ctx.val_ids))
+    ctx.tokeniser = ctx.train_ids = ctx.val_ids = None
+    kind.validate(run.config, 0, 0)
     kind.train(ctx)
 
     assert [row["step"] for row in rows] == [1, 2, 3]
     assert RunStore(lab.data_dir).get(run.id).checkpoints == [3]
     adapter = load_adapter(lab.data_dir, run.id, None)
-    assert isinstance(adapter, DummyAdapter) and adapter.value == len(ctx.train_ids)
+    assert isinstance(adapter, DummyAdapter)
+    assert adapter.tokeniser.encode("cab") == [2, 0, 1]
+    assert adapter.forward([2, 0], {"tok_emb"})["tok_emb"].shape == (2, 4)
+    assert torch.all(adapter.embedding_table() == 3.0)
+    # It cannot write text, and routes that need that say so.
+    with pytest.raises(LabError) as caught:
+        require_generating(adapter)
+    assert caught.value.code == "not_a_generator"
 
 
 def test_unregistered_kind_is_gone(lab, dummy_kind):
