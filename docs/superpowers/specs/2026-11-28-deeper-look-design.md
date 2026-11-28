@@ -1,0 +1,369 @@
+# Deeper look: design
+
+Date: 2026-11-28. Status: awaiting approval. Builds on
+[the model lab design](2026-11-28-model-lab-design.md), which stays in force: its goals,
+non-goals, anti-goals and constraints apply here unless this document says otherwise.
+
+## Intent
+
+The lab today lets a person train a small GPT and look at the results of each stage.
+The owner wants to go further in: to see the arithmetic itself, to watch a single
+training step happen, to take the model apart and break it, and to come away able to
+build one. It is "a playground to tweak, break and train a model so I could build my
+own after".
+
+The owner also wants the common open-source AI stack explained inside the app, layer by
+layer, and to train on text other than Outpost's guides.
+
+The model this produces will still be a poor writer. That is accepted; see "Where this
+is going" for the parts of the programme meant to produce something Outpost can use.
+
+## Where this is going (the programme, in order)
+
+1. **Deeper look** (this design).
+2. **Embedding model lab**: a hand-written encoder, the vector space made visible.
+3. **Tuning lab**: small open models through Hugging Face `transformers`; fine-tuning.
+4. **Retrieval lab**: passages found by an embedding model and handed to a tuned model;
+   the stack in the owner's diagram, shown working.
+5. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
+   search-box completion.
+
+Projects 2 to 5 share a stated goal that project 1 does not: **export what is trained in
+a form Outpost can load, and score it with Outpost's own tests** (its model trials for
+answers and lookups; its search evaluation for embeddings). Each gets its own design.
+
+## Goals
+
+- Every number on a new screen can be traced to a line of code the person can read, and
+  reproduced by a snippet the person can run.
+- A person can change one thing about a model or its training and see what that did.
+- A person can remove a part of the architecture and see why it is there.
+- A person who works through the exercises has written each part of a GPT themselves.
+- Any text the person has can become a dataset.
+- The app explains the layers of a typical AI application and says honestly which of
+  them it demonstrates.
+
+## Non-goals
+
+- A better model. Nothing here improves output quality.
+- New model kinds, open models, embeddings, retrieval (projects 2 to 4).
+- Notebooks inside the app, or running the person's code in the app.
+- Downloading data or models from the internet.
+
+## Anti-goals
+
+- **Pictures of made-up numbers.** Every value shown is computed from the person's own
+  checkpoint and prompt. No illustrative data.
+- **A walkthrough that drifts from the code.** If the steps on screen and the code could
+  disagree, a test must fail.
+- **Cleverness added to the teaching code.** The switches and hooks this design adds to
+  `model/gpt.py` and `training/loop.py` must leave them as readable as they are now. If
+  a feature cannot be added plainly, it goes in a separate file that wraps the model.
+- **Experiments with no stated lesson.** A switch or preset that breaks the model says
+  what to look for and why it happens.
+
+## Constraints
+
+Unchanged from the model lab: one person, localhost only, no outbound requests, files on
+disk, CPU-only tests in a few minutes, no black boxes in the teaching code, British
+spelling, every screen has loading, empty and error states and an explanation.
+Inspection stays on the CPU. All new server work on a checkpoint must be bounded: no
+request may take more than a few seconds on a Medium model on a laptop CPU without being
+a background task with progress.
+
+## Approaches
+
+1. **Extend the existing app** with new Explore panels, a new training view, new routes
+   and docs. *Chosen.* The model, adapter, excerpt and explain-panel machinery already
+   exist; everything here is another view of the same checkpoints.
+2. **A separate notebook-based companion.** Good for running code, but it splits the
+   lab in two and loses the live link between a picture and the model on screen.
+3. **Adopt an interpretability library** (for example TransformerLens) for attribution
+   and ablation. It would do more with less code, but it is a black box in exactly the
+   place this project exists to open, and it expects models in its own format.
+
+The owner left the how to the builder; option 1 is the builder's call. The second is
+kept in a small form as runnable example scripts.
+
+## What gets built
+
+### A. Follow one token (Explore → "Walkthrough")
+
+For the chosen prompt and token, every operation of the forward pass in order, each as
+a step:
+
+`look up token embedding → look up position embedding → add → [for each block: layer
+norm → query, key, value → scores → mask → softmax → weighted sum of values → output
+projection → add to the stream → layer norm → MLP up → GELU → MLP down → add to the
+stream] → final layer norm → unembed → softmax`
+
+Each step shows: its formula in the code's own names; the shapes; the actual input and
+output values for the chosen token (a vector as a strip of numbers with a heat tint,
+readable exactly on hover or focus; a matrix as a small heatmap with the row in use
+marked); a one-sentence statement of what just happened in terms of this prompt ("the
+score against 'm' is the largest, 3.1"); and the code excerpt with the executing line
+highlighted. The person steps forwards and backwards, or picks a step from the list.
+Attention steps are per head, with a head picker.
+
+The server returns the trace from one forward pass; the steps and their line anchors
+are declared beside the model code and checked by a test that every operation the
+forward pass performs appears as a step and every anchor resolves to a line that
+exists.
+
+### B. One training step in slow motion (Runs → a checkpoint → "One step")
+
+Starting from a checkpoint (or from fresh weights), on one batch chosen by a seed,
+without changing the run:
+
+1. **The batch**: the windows of text, inputs beside targets, shifted by one.
+2. **Forward**: the loss, and the loss at each position shaded over the text.
+3. **Backward**: the gradient norm arriving at each layer, from the output back to the
+   embeddings, and the total norm against the clipping threshold.
+4. **The optimiser**: for one weight the person picks (a parameter and an index, or
+   "the weight with the largest gradient"): its value, its gradient, AdamW's two running
+   averages, the learning rate at this step, the weight decay term, and the resulting
+   update, as the arithmetic written out with the numbers in it.
+5. **After**: the loss on the same batch after the update, and how much it fell.
+
+Each stage has its explanation and its excerpt. "Step again" takes another step from
+the new weights, in memory only, so a person can watch ten steps one at a time.
+
+### C. What produced this answer (Explore → "Attribution")
+
+For the chosen position and a chosen candidate token (default: the model's top guess):
+
+- **Contribution**: how much the embeddings, each attention head and each MLP layer
+  pushed the candidate's score up or down, as a signed bar per component. Computed by
+  passing each component's output through the final layer norm (with the norm's scaling
+  held fixed) and the unembedding. The panel says plainly that this is the *direct*
+  effect only: a component can also matter by feeding later ones.
+- **Switch it off**: tick any heads or MLP layers, or a whole block, to remove their
+  output (replaced by zero, or by their average over the prompt: both offered and
+  explained), and see the next-token odds before and after, and the change in the
+  candidate's probability. Any number of components can be off at once.
+
+Step-through generation gains the same switches, so a person can generate text from the
+damaged model.
+
+### D. Where the model is surprised (Explore → "Surprise")
+
+Paste or type any text. Every token is shaded by how unexpected it was (the loss at
+that position, −ln of the probability the model gave it), with the average, which is
+the loss, and for a chosen token: its probability, its rank, and what the model
+expected instead. Texts longer than the context are read in overlapping windows so
+every token is predicted with as much context as the model allows; the panel says how.
+A second checkpoint can be chosen to shade by the *difference*, showing what was learnt
+between the two.
+
+### E. Learning over time (Runs → "Timeline")
+
+A scrubber over a run's checkpoints, with play, for:
+
+- one attention head's pattern on a fixed prompt, forming;
+- the embedding map, with each frame rotated to best match the previous one so that
+  points move only when the embeddings do (and the panel says that this is done);
+- the surprise shading of a fixed passage;
+- the sample text.
+
+It needs checkpoints to scrub. A full checkpoint holds the weights and the optimiser's
+state (about three times the weights: roughly 70 MB for the Medium preset), so twenty of
+them would cost over a gigabyte a run. The timeline therefore uses **snapshots**:
+weights only, a third of the size, saved on their own interval ("about 20 across the
+run" is offered). Full checkpoints stay as they are, on their own interval. Everything
+in Explore works from either; "One step" and carrying a run on need a full checkpoint,
+and say so. The Train form shows the disk a run will use before it starts, the run page
+shows what it used, and a run (or just its snapshots) can be deleted from the app.
+
+### F. What a neuron responds to (Explore → "Neurons")
+
+For a chosen layer and MLP neuron: the passages of the training text that activate it
+most, with the triggering token marked and the activation shown across the passage; the
+tokens whose scores it raises and lowers most when it fires (its output weights passed
+through the unembedding); and how often it fires at all. A neuron picker sorted by "most
+active on this prompt". Building the index for a checkpoint is a background task over a
+fixed sample of the training text (bounded: a few thousand windows), with progress,
+stored beside the checkpoint. The panel is honest that most neurons in a model this
+small have no tidy meaning.
+
+### G. Break it (Train → "Experiments")
+
+**Switches** in the model and training settings, each off by default, each with what to
+look for and why:
+
+| Switch | What the person should see |
+| --- | --- |
+| No position embeddings | The model cannot tell order; loss stalls near a bag-of-characters level |
+| No causal mask | Loss falls to almost nothing: it reads the answer. Samples are noise |
+| No residual connections | Deep models barely train; gradients vanish towards the embeddings |
+| No layer norm | Training is fragile; a normal learning rate diverges |
+| Attention only (no MLP) | It still learns, less well: what the MLP adds |
+| No weight tying | More parameters, little change at this scale |
+| No learning-rate warm-up | An early spike in the loss |
+| No gradient clipping | Occasional jumps in the loss |
+
+**The claims are checked, not assumed.** Several of these effects may not appear at
+this scale with this code (the residual branches are already scaled down at the start,
+clipping may never trigger, the schedule is gentle). So the build includes a calibration
+pass: each switch and guided experiment is run on the built-in sample text, and its
+preset (size, steps, learning rate) is chosen so the effect shows reliably. The wording
+on screen describes what was actually observed, with the measured numbers kept in the
+docs. A switch whose effect cannot be shown reliably at a size that trains in a couple
+of minutes is either reworded to what does happen or dropped, and the builder reports
+which. A slower test that guards each effect exists but is not part of the default
+suite.
+
+**Guided experiments**: a list on the Train screen, each one a pre-filled pair of runs
+(a baseline and a variant) with a sentence on what to compare and where to look. They
+cover the switches above and the classic settings: learning rate too high and too low,
+one head against many, a wide shallow model against a narrow deep one, a tiny context,
+character against byte-pair tokens, overfitting a tiny dataset.
+
+**Queue**: runs still train one at a time, but a second run can be queued behind the
+first, so an experiment's two runs can be started together.
+
+### H. Compare runs (Runs → "Compare")
+
+Choose any runs: their training and validation loss on one chart (by step, or by
+tokens seen), a table of the settings that differ between them (and only those), their
+samples at matching steps side by side, and their final losses. A run belongs to an
+experiment when started from one, and the experiment page opens this view.
+
+### I. Run it yourself
+
+- **"Reproduce this" on every Explore and training panel**: a short Python snippet,
+  filled in with this run, checkpoint and prompt, that computes what the panel shows
+  using the lab's own code, ready to paste into a Python prompt or notebook started in
+  the repository. Every snippet template is executed by a test and its result compared
+  with the server's.
+- **`examples/`**: small self-contained scripts, each under about 60 lines with
+  comments: train a model; sample with temperature and top-k; read attention; the logit
+  lens; one training step by hand; train a byte-pair tokeniser; score a text. Each is
+  run by a test.
+- **Attention in plain NumPy** (`examples/attention_numpy.py` and a concept guide):
+  one block's forward pass with arrays only, loading the weights from a checkpoint and
+  matching the PyTorch model's output to within rounding, proved by a test.
+- A small public module, `modellab.lab`, with the few functions the snippets and
+  examples need (`load(run, step)`, `encode`, `forward` with captures), so they are
+  short and do not reach into internals.
+
+### J. Build it yourself
+
+`exercises/`: the same model with parts removed, in order: character tokeniser;
+byte-pair merge step; embeddings; one attention head; the causal mask; multi-head
+attention; the MLP; a block; the full model; the loss; the training step; sampling.
+Each exercise is a file with a function left to write, a description of what it must
+do, and tests. `docs/build-your-own.md` leads through them, pointing at the concept
+guide and the app screen for each. The repository's own code is the answer; a test
+checks that every exercise passes when given the lab's implementation, so the exercises
+cannot rot.
+
+### K. More data
+
+A dataset can be made from any mixture of:
+
+- **folders** (as now), with a choice of which file types to read;
+- **uploaded files**;
+- **pasted text**.
+
+Readable types: plain text and Markdown (as now); HTML (text extracted, markup
+dropped); PDF (text extracted; a scanned PDF with no text layer is reported as such and
+skipped); and any other extension the person names, read as plain text (source code,
+CSV, logs). A dataset records each source and what was taken from it. Uploaded and
+pasted text is stored in the data folder; source folders are still only read. The
+dataset page gains statistics: characters, words, the commonest characters and words,
+and a note on what a model can be expected to learn from this much text.
+
+The Outpost guides stay the suggested first dataset.
+
+### L. The stack, explained (a "Map" page and a guide)
+
+A page in the app and a matching guide, drawn afresh (not a copy of any published
+diagram), that lays out the layers of a typical open-source AI application:
+
+| Layer | What it is for |
+| --- | --- |
+| Models | The trained weights that turn tokens into next-token odds |
+| Model access and serving | Loading a model and offering it to programs over an API |
+| Embeddings and retrieval libraries | Turning text into vectors and finding relevant passages |
+| Data and vector stores | Keeping passages and vectors and searching them quickly |
+| Backend and orchestration | The program that takes a question, retrieves, prompts, and returns an answer |
+| Frontend | What the person sees and types into |
+
+For each layer: what problem it solves in plain words; the well-known open tools
+(named as examples, without endorsement, and noting that these change quickly); what
+this lab uses for that layer and why; and **where in the lab the layer can be seen
+working**, marked "here now", or "comes with the embedding / tuning / retrieval lab".
+The page is honest that today the lab demonstrates the bottom of the stack in depth and
+the upper layers hardly at all.
+
+## Which views work for other model kinds
+
+The earlier design promised that open models could later use the Explore views. For the
+new ones:
+
+- **Through the adapter, as optional abilities** a kind may offer: Surprise (needs only
+  next-token odds), Attribution and switching off (needs each component's output, the
+  ability to replace one, and the final norm and unembedding), Neurons (needs MLP
+  activations), Timeline. A kind lists which it supports; a view a model cannot offer is
+  absent, with a line saying why.
+- **For the hand-written GPT only**: the Walkthrough and One step. They are tied to the
+  lines of this code by design.
+
+The abilities are defined now with one implementation (the GPT). They are expected to
+be revised when the tuning lab brings the second, and that is acceptable.
+
+## Changes to the teaching code
+
+`model/gpt.py` gains: boolean switches on `GPTConfig` for the architecture items in G,
+each a plain `if` with a comment saying what is being left out and why anyone would;
+and one optional `edits` argument to `forward`, alongside the existing `capture` and
+`cache`, through which a caller can replace a named component's output (used by C).
+`training/loop.py` gains switches for warm-up and clipping. Tracing for A and the
+single step for B live in new files that call the model's own modules in order; a test
+asserts the trace's final output equals the model's `forward`. If the switches make
+`gpt.py` noticeably harder to read, the builder moves them into a subclass and says so.
+
+## Error handling
+
+As the model lab. New cases: a text too long to score (bounded, with a clear limit); a
+PDF with no text; an upload too large (limit stated); a neuron index not built yet (the
+panel offers to build it); a checkpoint from before this version without the fields a
+view needs (the view says what is missing; old runs keep working everywhere else).
+
+## Testing
+
+Server: the trace equals the forward pass; every operation is a step and every anchor
+resolves; one sandbox step matches one real training step from the same state; the
+direct contributions of all components sum to the candidate's score (to within the
+stated approximation, with the layer-norm scale fixed, exactly); ablating nothing
+changes nothing and ablating everything in a block equals removing the block; surprise
+averaged over a text equals the loss; each switch changes the model as described (for
+example, with no causal mask an early output depends on a later token); every snippet,
+example and exercise runs; the NumPy block matches PyTorch. Web: each new panel's
+states; the walkthrough's step logic; comparison's settings diff. End to end: one
+journey through the walkthrough, one ablation, one queued experiment compared.
+
+## Calls the builder made (not decided by the owner)
+
+- Everything in G beyond "break it", H, J, and the run queue: added because the owner
+  asked for a playground to "tweak, break and train" and to "build my own after".
+- The app still downloads nothing; other data arrives by folder, upload or paste. PDF
+  and HTML are read; anything else is read as plain text if the person names it.
+- Ablation offers zero and average replacement; attribution is direct effect only.
+  Activation patching between two prompts is left for a later round.
+- The stack page names tools as examples and adopts none of them here. The lab keeps
+  FastAPI, PyTorch and React.
+- The exercises reuse the lab's code as the answers.
+- Attribution, switching off, Surprise, Neurons and Timeline go through the adapter as
+  optional abilities; the Walkthrough and One step are for the hand-written GPT only.
+- The break-it claims are calibrated on real runs and reworded or dropped where the
+  effect does not show.
+- Timeline snapshots are weights-only; runs and snapshots can be deleted from the app;
+  disk use is shown before and after a run.
+
+## Left to the builder
+
+Screen layout and navigation for the new views, the exact API, the upload size limit,
+how line anchors are declared, the PDF and HTML text extraction libraries (small,
+permissively licensed, added to THIRD-PARTY.md), chart details, the wording of
+explanations, and the order of work.
