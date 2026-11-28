@@ -33,8 +33,10 @@ export function chunks(text: string): string[] {
 
 const utf8 = new TextEncoder();
 // Not fatal: bytes that are not valid UTF-8 on their own (half a character) become
-// "�", as the server's `decode("utf-8", errors="replace")` does.
-const textOf = new TextDecoder("utf-8");
+// "\ufffd", as the server's `decode("utf-8", errors="replace")` does. `ignoreBOM`
+// keeps a leading byte-order mark (EF BB BF) as the character U+FEFF: by default the
+// decoder silently drops it, where Python's "utf-8" codec keeps it.
+const textOf = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** One number for a pair of ids, for the lookup table. Ids stay well below 2**16. */
 function pairKey(left: number, right: number): number {
@@ -104,7 +106,7 @@ export function tokenBytes(merges: Merge[]): Uint8Array[] {
   return vocab;
 }
 
-/** The text of a token's bytes as the server shows it: half a character becomes "�". */
+/** The text of a token's bytes as the server shows it: half a character becomes "\ufffd". */
 export function bytesText(bytes: Uint8Array): string {
   return textOf.decode(bytes);
 }

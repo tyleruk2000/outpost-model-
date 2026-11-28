@@ -18,7 +18,7 @@ import { EncodeBox } from "./EncodeBox";
 import { MergeReplay } from "./MergeReplay";
 import { mergesQuery, tokeniserQuery, typeLabel } from "./queries";
 import { FALLBACK_TEXT, sampleSentence } from "./sampleText";
-import { TokeniserStatus, TrainingProgress } from "./TokeniserStatus";
+import { StatusWord, TrainingProgress } from "./TokeniserStatus";
 import { useDebounced } from "./useDebounced";
 import { VocabTable } from "./VocabTable";
 
@@ -80,7 +80,7 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
         <div>
           <dt>Status</dt>
           <dd>
-            <TokeniserStatus tokeniser={{ ...tokeniser, error: null }} />
+            <StatusWord status={tokeniser.status} />
           </dd>
         </div>
         <div>

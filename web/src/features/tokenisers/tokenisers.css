@@ -34,6 +34,16 @@
   color: var(--ink-1);
 }
 
+.counts__updating {
+  color: var(--ink-3);
+}
+
+/* Tokens for text that has since changed: still readable, plainly not current. */
+.encode__result--stale {
+  opacity: 0.55;
+  transition: opacity var(--duration-fast) linear;
+}
+
 .counts__unknown,
 .counts__unknown .num {
   color: var(--status-danger-ink);

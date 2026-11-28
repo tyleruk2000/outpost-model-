@@ -29,11 +29,16 @@ export function TrainingProgress({ id }: { id: string }) {
   );
 }
 
+/** The status alone, as a word with a dot in its colour. */
+export function StatusWord({ status }: { status: string }) {
+  return <span className={`status status--${status}`}>{STATUS_LABELS[status] ?? status}</span>;
+}
+
 /** For a list row: the status, then progress or the failure's message. */
 export function TokeniserStatus({ tokeniser }: { tokeniser: TokeniserInfo }) {
   return (
     <span className="tokeniser-status">
-      <span className={`status status--${tokeniser.status}`}>{STATUS_LABELS[tokeniser.status] ?? tokeniser.status}</span>
+      <StatusWord status={tokeniser.status} />
       {tokeniser.status === "training" ? <TrainingProgress id={tokeniser.id} /> : null}
       {tokeniser.status === "failed" && tokeniser.error ? <span className="tokeniser-status__error">{tokeniser.error.message}</span> : null}
     </span>

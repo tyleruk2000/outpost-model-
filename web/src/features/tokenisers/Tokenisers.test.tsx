@@ -226,6 +226,48 @@ describe("Tokeniser detail", () => {
     expect(screen.getByText(/characters per token/)).toHaveTextContent("4 characters · 4 tokens · 1.00 characters per token · 1 unknown");
   });
 
+  it("lets a choice lapse when the text's new tokens arrive, and says it is updating meanwhile", async () => {
+    let release: (() => void) | null = null;
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers/cccccccccccc": { body: tokeniser() },
+      "/api/datasets/dddddddddddd": { body: dataset },
+      "/api/tokenisers/cccccccccccc/vocab": { body: [] },
+      "POST /api/tokenisers/cccccccccccc/encode": async (init) => {
+        const { text } = JSON.parse(String(init?.body)) as { text: string };
+        // The answer for new text waits until the test lets it go.
+        if (text !== "Being ready is not the same as being afraid.") await new Promise<void>((resolve) => (release = resolve));
+        return { body: { tokens: [...text].map((char, index) => ({ id: index + 1, text: char })), unknown: [] } };
+      },
+    });
+    renderAt("/tokenisers/cccccccccccc");
+    const strip = await screen.findByRole("list", { name: "Tokens of the text" });
+    await userEvent.click(within(strip).getAllByRole("button")[3] as HTMLElement);
+    expect(within(strip).getAllByRole("button")[3]).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Token/, { selector: ".token-detail" })).toHaveTextContent('Token 4 of 44: id 4, text "n"');
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Text to tokenise" }), "!");
+    expect(screen.getByText(/updating/)).toBeInTheDocument();
+    // Once typing pauses, the new text is sent; its answer is held back until now.
+    await waitFor(() => expect(release).not.toBeNull());
+    act(() => release?.());
+    await waitFor(() => expect(within(strip).getAllByRole("button")).toHaveLength(45));
+    expect(screen.queryByText(/updating/)).not.toBeInTheDocument();
+    expect(within(strip).queryByRole("button", { pressed: true })).not.toBeInTheDocument();
+    expect(screen.getByText("Choose a token to see its id and exact text.")).toBeInTheDocument();
+  });
+
+  it("shows one progress bar while a tokeniser trains", async () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers/cccccccccccc": { body: tokeniser({ type: "bpe", vocab_size: 1024, status: "training" }) }, "/api/datasets/dddddddddddd": { body: dataset } });
+    renderAt("/tokenisers/cccccccccccc");
+    await screen.findByText("Training");
+    act(() => {
+      eventSources[0]?.emit({ type: "tokeniser.progress", tokeniser_id: "cccccccccccc", done: 32, total: 768 });
+    });
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+    expect(screen.getByText("32 of 768 merges")).toBeInTheDocument();
+  });
+
   it("replays byte-pair merges in the browser: single bytes at 0, the first pair joined at 1", async () => {
     const merges = [
       { index: 0, left: { id: 97, text: "a" }, right: { id: 98, text: "b" }, new: { id: 256, text: "ab" }, count: 7 },

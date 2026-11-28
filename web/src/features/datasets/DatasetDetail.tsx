@@ -131,7 +131,10 @@ function DatasetBody({ dataset }: { dataset: DatasetInfo }) {
         <h2 className="section__title" id="preview-title">
           The start of the text
         </h2>
-        <p className="section__note">The first {formatCount(charCount(dataset.preview))} characters, exactly as the model will read them.</p>
+        <p className="section__note">
+          The first {formatCount(charCount(dataset.preview))} characters of all the files' text, joined with blank lines, before the
+          split: Markdown and line breaks are as written, and a short file's held-back validation part can appear here too.
+        </p>
         <pre className="preview" tabIndex={0}>
           {dataset.preview}
         </pre>

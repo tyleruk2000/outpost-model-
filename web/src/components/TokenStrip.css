@@ -22,6 +22,7 @@
 
 .token {
   display: inline-flex;
+  position: relative;
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
@@ -93,7 +94,47 @@ button.token:hover {
   border-style: dashed;
 }
 
-.token--selected {
-  outline: var(--focus-width) solid var(--token-selected);
-  outline-offset: var(--line-width);
+/* Chosen: the box filled in ink, unlike focus, which is a ring around it. */
+.token--selected,
+.token--selected.token--a,
+.token--selected.token--b {
+  background: var(--ink-1);
+  border-color: var(--ink-1);
+  color: var(--ink-inverse);
+}
+
+.token--selected .token__drawn,
+.token--selected .token__id,
+.token--selected.token--partial .token__text {
+  color: var(--ink-inverse);
+}
+
+/* The tooltip: the token's id and exact text, on hover and on keyboard focus. */
+.token__tip {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-2));
+  inset-inline-start: 0;
+  z-index: 3;
+  display: none;
+  inline-size: max-content;
+  max-inline-size: 40ch;
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface-raised);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-tight);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.token:hover .token__tip,
+.token:focus-visible .token__tip {
+  display: block;
 }

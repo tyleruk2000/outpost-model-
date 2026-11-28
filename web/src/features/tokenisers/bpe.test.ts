@@ -70,10 +70,30 @@ describe("replayTokens", () => {
     expect(tokens).toEqual(fixture.encoded.tokens);
   });
 
+  it("keeps a byte-order mark, as the server's decode does", () => {
+    // U+FEFF is not whitespace, so it starts a chunk: EF BB BF, then "a".
+    expect(replayTokens("\ufeffa", [], 0).map((token) => token.id)).toEqual([0xef, 0xbb, 0xbf, 97]);
+    const bom = [merge(0, [0xef, "\ufffd"], [0xbb, "\ufffd"], "\ufffd"), merge(1, [256, "\ufffd"], [0xbf, "\ufffd"], "\ufeff")];
+    expect(replayTokens("\ufeffa", bom, 2)).toEqual([
+      { id: 257, text: "\ufeff" },
+      { id: 97, text: "a" },
+    ]);
+  });
+
+  it("merges a space with the first byte of a two-byte character", () => {
+    // " é" is the bytes 20 C3 A9; the learned pair (20, C3) leaves A9 on its own.
+    const spaceLead = [merge(0, [SPACE, " "], [0xc3, "\ufffd"], " \ufffd")];
+    expect(encode(" é", spaceLead)).toEqual([256, 0xa9]);
+    expect(replayTokens(" é", spaceLead, 1)).toEqual([
+      { id: 256, text: " \ufffd" },
+      { id: 0xa9, text: "\ufffd" },
+    ]);
+  });
+
   it("shows half a character as the replacement character", () => {
     expect(replayTokens("é", [], 0)).toEqual([
-      { id: 0xc3, text: "�" },
-      { id: 0xa9, text: "�" },
+      { id: 0xc3, text: "\ufffd" },
+      { id: 0xa9, text: "\ufffd" },
     ]);
   });
 });

@@ -7,7 +7,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { charCount, formatCount, formatRatio } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { type TokenMark, TokenStrip } from "../../components/TokenStrip";
+import { exactText, type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { encodeQuery } from "./queries";
 
 export interface EncodeBoxProps {
@@ -21,10 +21,15 @@ export interface EncodeBoxProps {
 
 export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: EncodeBoxProps) {
   const encoded = useQuery({ ...encodeQuery(tokeniserId, settledText), enabled: settledText !== "", placeholderData: keepPreviousData });
-  const [selected, setSelected] = useState<number | undefined>(undefined);
+  // The chosen token belongs to the text it was chosen in: once the answer for new text
+  // arrives, index i would be a different token, so the choice lapses.
+  const [selection, setSelection] = useState<{ text: string; index: number } | null>(null);
   const boxId = useId();
 
   const data = settledText === "" ? undefined : encoded.data;
+  const selected = selection && data && selection.text === data.text ? selection.index : undefined;
+  // Still showing the answer for earlier text: typing has not paused, or the new answer is on its way.
+  const updating = data !== undefined && (text !== data.text || encoded.isPlaceholderData);
   const tokens = data?.tokens ?? [];
   const marks: Record<number, TokenMark> = {};
   for (const position of data?.unknown ?? []) marks[position] = "unknown";
@@ -38,7 +43,7 @@ export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: Enco
   else
     result = (
       <>
-        <p className="counts" aria-live="polite">
+        <p className="counts">
           <span className="num">{formatCount(chars)}</span> characters · <span className="num">{formatCount(tokens.length)}</span> tokens
           {tokens.length > 0 ? (
             <>
@@ -54,13 +59,22 @@ export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: Enco
               </span>
             </>
           ) : null}
+          {updating ? <span className="counts__updating"> · updating…</span> : null}
         </p>
-        <TokenStrip tokens={tokens} marks={marks} selected={selected} onSelect={setSelected} label="Tokens of the text" />
+        <div className={updating ? "encode__result encode__result--stale" : "encode__result"} aria-busy={updating}>
+          <TokenStrip
+            tokens={tokens}
+            marks={marks}
+            selected={selected}
+            onSelect={(index) => setSelection({ text: data.text, index })}
+            label="Tokens of the text"
+          />
+        </div>
         <p className="token-detail" aria-live="polite">
           {chosen ? (
             <>
               Token <span className="num">{(selected ?? 0) + 1}</span> of <span className="num">{tokens.length}</span>: id{" "}
-              <span className="num">{chosen.id}</span>, text <code>{JSON.stringify(chosen.text)}</code>
+              <span className="num">{chosen.id}</span>, text <code>{exactText(chosen.text)}</code>
               {marks[selected ?? -1] === "unknown" ? ", the unknown token: this character was not in the training text" : null}
             </>
           ) : (
@@ -82,10 +96,7 @@ export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: Enco
           value={text}
           rows={3}
           spellCheck={false}
-          onChange={(event) => {
-            onTextChange(event.target.value);
-            setSelected(undefined);
-          }}
+          onChange={(event) => onTextChange(event.target.value)}
         />
       </label>
       {result}
