@@ -221,7 +221,7 @@ register the kind with a fixture (and unregister it afterwards), check `/api/kin
 lists it, create a run, train it through a `TrainContext` from the `ctx_factory`
 fixture, then load it with `load_adapter` and check what the adapter returns, and that
 `require_generating` refuses it if it cannot write. `test_inspect.py` has tests of the
-Explore routes against the dummy kind (`a_model_that_cannot_generate_has_no_odds_or_lens`).
+Explore routes against the dummy kind (`test_a_model_that_cannot_generate_has_no_odds_or_lens`).
 
 ## What the web app does not do yet
 

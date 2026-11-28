@@ -55,14 +55,17 @@ scripts/start.sh
 `scripts/start.sh` checks for uv, Node.js and pnpm (and says how to get any that are
 missing), installs the server's and the web app's packages, builds the web app, and
 starts the lab. Open <http://127.0.0.1:8321>. **Ctrl-C** stops it; a run in progress
-saves a checkpoint first and can carry on next time.
+saves a checkpoint if it can within two seconds, and can carry on next time (see
+[Troubleshooting](#troubleshooting)).
 
 The first start downloads PyTorch and the web app's packages, which takes a few
 minutes. Later starts are quick, and the lab itself never needs the
 network.
 
 Everything you make is kept as plain files in `data/` in the repository (git-ignored).
-Set `MODELLAB_DATA` to keep it somewhere else, and `PORT` to serve on another port:
+Set `MODELLAB_DATA` to keep it somewhere else, `PORT` to serve on another port, and
+`MODELLAB_THREADS` to choose how many CPU threads PyTorch uses (half the CPUs by
+default):
 
 ```bash
 MODELLAB_DATA=~/model-lab-data PORT=9000 scripts/start.sh
@@ -80,8 +83,9 @@ The screens are numbered in the order a model is made. With the built-in sample 
 2. **Tokenisers → New tokeniser.** Choose the dataset and **Character**. It is ready at
    once: about 57 tokens, one per distinct character, plus one for unknown characters.
 3. **Train.** Choose the dataset and tokeniser, press **Tiny** (2 layers, width 64,
-   about 108,000 parameters) and **Start training**. It trains for 500 steps, about a
-   minute on a laptop's CPU.
+   about 108,000 parameters) and **Start training**. It trains for 500 steps: roughly a
+   minute or two on a laptop's CPU, though it depends on the machine; the Train screen
+   shows its own estimate.
 4. **Runs.** The run's page opens and updates live. The loss starts at about 4.0 (a
    model that knows nothing, guessing evenly among 57 characters) and falls to about
    1.9 on the validation text. Under **Samples**, move the slider: the text goes from
@@ -120,13 +124,16 @@ so that `outpost/` sits next to `outpost-model-/`. **New dataset** then offers
 `.md` or `.txt` files works the same way; the lab only reads it.
 
 With a character tokeniser (174 tokens for those guides) and the **Small** preset
-(4 layers, width 128, about 0.8 M parameters), 600 steps take a few minutes on a CPU and
-bring the validation loss from 5.2 to about 2.3. Expect text with the *look* of the
+(4 layers, width 128, about 0.8 M parameters), 600 steps bring the validation loss from
+5.2 to about 2.3. How long that takes depends on the machine (the Train screen
+estimates it); on an otherwise idle 4-core cloud CPU it took about 80 seconds. Expect text with the *look* of the
 guides: Markdown headings and bold marks, tables and code spans, indented lines, common
 words (`the`, `and`, `this`, `in`) between invented ones. Do not expect sentences that
 mean anything, facts about the guides, or answers to questions. A megabyte is a speck
 beside the tens of gigabytes large models read, and a model of a million parameters
-has room for spelling and rhythm, not knowledge. Longer runs, the Medium preset and a
+has room for spelling and rhythm, not knowledge. A character-level model can now and
+then write its unknown token, shown as `�`: that id is in its vocabulary, though it
+never appears in the training text. Longer runs, the Medium preset and a
 byte-pair tokeniser can make the text more word-like; none of them makes it reliable.
 
 ## The screens

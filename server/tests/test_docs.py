@@ -70,12 +70,9 @@ def _undocumented(path: Path, root: Path = REPO_ROOT) -> list[str]:
 
 
 def test_every_public_function_and_class_in_the_teaching_code_has_a_docstring():
-    missing = [
-        name
-        for package in TEACHING_PACKAGES
-        for path in sorted((PACKAGE / package).rglob("*.py"))
-        for name in _undocumented(path)
-    ]
+    paths = [path for package in TEACHING_PACKAGES for path in sorted((PACKAGE / package).rglob("*.py"))]
+    assert len(paths) >= 10, "the teaching packages hold too few files; have they moved?"
+    missing = [name for path in paths for name in _undocumented(path)]
     assert missing == []
 
 
@@ -138,7 +135,7 @@ def test_the_concepts_index_lists_every_guide():
 
 def _slug(heading: str) -> str:
     """The anchor GitHub gives a heading: lower case, punctuation dropped, spaces to hyphens."""
-    text = re.sub(r"[`*_]|\[|\]\([^)]*\)", "", heading).strip().lower()
+    text = re.sub(r"[`*]|\[|\]\([^)]*\)", "", heading).strip().lower()
     text = re.sub(r"[^\w\- ]", "", text)
     return text.replace(" ", "-")
 
@@ -171,8 +168,10 @@ def _links(path: Path) -> list[str]:
 
 def test_every_relative_link_in_the_docs_resolves():
     broken = []
+    checked = 0
     for path in MARKDOWN:
         for target in _links(path):
+            checked += 1
             if re.match(r"[a-z]+:", target):
                 continue  # a web address: not checked, and never fetched
             file, _, anchor = target.partition("#")
@@ -181,7 +180,12 @@ def test_every_relative_link_in_the_docs_resolves():
                 broken.append(f"{_relative(path)}: {target}")
             elif anchor and resolved.suffix == ".md" and anchor not in _anchors(resolved):
                 broken.append(f"{_relative(path)}: {target} (no such heading)")
+    assert checked > 50, "too few links found; has the link pattern stopped matching?"
     assert broken == []
+
+
+def test_a_heading_slug_keeps_underscores_and_drops_punctuation():
+    assert _slug(" The `kv_cache` excerpt: what's in it?") == "the-kv_cache-excerpt-whats-in-it"
 
 
 def test_every_screenshot_the_docs_show_exists_and_is_small():
@@ -232,6 +236,7 @@ def test_the_glossary_has_every_term_the_teaching_text_uses():
 
 
 def test_the_glossary_has_every_setting():
+    assert len(FIELDS) > 10, "the GPT kind lists too few settings; have they moved?"
     names = _glossary_names()
     missing = [f"{field['label']} ({field['name']})" for field in FIELDS
                if field["label"].lower() not in names or field["name"].lower() not in names]

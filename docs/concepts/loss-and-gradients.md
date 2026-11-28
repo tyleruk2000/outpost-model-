@@ -80,8 +80,9 @@ optimiser.step()                        AdamW moves every weight, at this step's
 `norm > max_norm`, multiply every gradient by `max_norm / (norm + 1e-6)`. It returns the
 norm *before* clipping, which is what the run's chart shows.
 
-`estimate_loss` makes its own random generator seeded `seed + 1` at every evaluation,
-so every evaluation measures the very same windows and the points are fair to compare,
+`estimate_loss` makes its own random generator from the `seed` it is given, and
+`evaluate` always gives it the run's seed plus 1, so every evaluation measures the very
+same windows and the points are fair to compare,
 and the training batches are not disturbed. It runs under `torch.no_grad()` with the
 model in evaluation mode (dropout off).
 

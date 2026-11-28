@@ -60,17 +60,20 @@ pair encoding gives shorter sequences at the price of more ids to learn. See
 **Do.** On **Train**, pick your dataset and tokeniser, press **Tiny**, and leave the rest
 as it is (500 steps). Press **Start training**.
 
-**See.** The settings in three groups: what to learn from, the model's shape, and how to
-train it. Beside every field is what it does and what goes wrong if it is too low or too
+**See.** The settings in five groups: what to learn from, the model, training,
+evaluations and checkpoints, and where it runs. Beside every field is what it does and what goes wrong if it is too low or too
 high. **What this will train** counts the parameters (Tiny on the sample: about
 108,000) and estimates the time.
 
 ![The Train screen with the Small preset](screenshots/train.png)
 
 **Why.** The presets are starting points sized for a CPU: Tiny (2 layers, 2 heads, width
-64, context 64) trains in about a minute; Small (4, 4, 128, 128; about 0.8 M parameters)
-in a few minutes; Medium (6, 6, 288, 256; about 6 M) in tens of minutes, and better on a
-Mac's GPU. Each preset also sets a learning rate suited to its size. Change one setting
+64, context 64), Small (4, 4, 128, 128; about 0.8 M parameters) and Medium (6, 6, 288,
+256; about 6 M), each roughly ten times the work of the one before. How long they take
+depends on your machine and how busy it is; the Train screen estimates it, and the run
+shows its real speed. As one measured point, Small on Outpost's guides (character
+tokeniser, 600 steps, batch 32) took about 80 seconds on an otherwise idle 4-core cloud
+CPU. Medium is better on a Mac's GPU. Each preset also sets a learning rate suited to its size. Change one setting
 at a time and compare runs to see what it does. See
 [the optimiser and learning rate](concepts/optimiser-and-learning-rate.md).
 

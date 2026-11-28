@@ -16,10 +16,13 @@ You need Python 3.13 through [uv](https://docs.astral.sh/uv/), Node.js 22 or lat
 scripts/dev.sh                      # server on :8321, web app with hot reload on :5173
 ```
 
-Open <http://127.0.0.1:5173>. The dev server forwards `/api` to the Python server. Your
+Open <http://127.0.0.1:5173>. The dev server forwards `/api` to the Python server.
+`scripts/dev.sh` needs ports 8321 and 5173 free: both are fixed in `web/vite.config.ts`
+(the proxy's target and the dev server's own port), so do not set `PORT` with it. Your
 data goes in `data/` (git-ignored); set `MODELLAB_DATA` to keep it somewhere else, and
-`PORT` to serve on another port. `scripts/start.sh` instead builds the web app and serves
-everything from the Python server on <http://127.0.0.1:8321>.
+`MODELLAB_THREADS` to choose how many CPU threads PyTorch uses (half the CPUs by
+default). `scripts/start.sh` instead builds the web app and serves everything from the
+Python server on <http://127.0.0.1:8321>; with it, `PORT` serves on another port.
 
 ## The three test suites
 

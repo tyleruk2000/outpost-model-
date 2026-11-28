@@ -64,10 +64,11 @@ again with the token forced, and what came after it is dropped. See
 A tokeniser that starts from the 256 bytes and learns merges of frequent neighbouring
 pairs, so common words become one token. See [tokens](concepts/tokens.md).
 
-### Carry on (continue, resume)
+### Carry on (continue)
 
-Restarting a run that stopped, failed or was interrupted from its last checkpoint; steps
-after that checkpoint are dropped and taken again, drawing the same batches. See
+**Continue**: restarting a run that was stopped, failed or was interrupted, from its last
+checkpoint; steps after that checkpoint are dropped and taken again, drawing the same
+batches. Not the same as **Resume**. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Causal mask
@@ -271,6 +272,12 @@ can tell order. See [embeddings](concepts/embeddings.md).
 
 A starting point for the model's shape and learning rate: Tiny, Small or Medium. Every
 field can still be changed. See [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Pause and resume
+
+**Pause** holds the run that is training after the step it is on; **Resume** lets a
+paused run go on from there. Neither saves or reloads anything. See
+[the architecture](architecture.md).
 
 ### Query
 

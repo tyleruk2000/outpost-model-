@@ -26,7 +26,9 @@ One Python process, bound to 127.0.0.1 (server/modellab/)
 
 There is one server process. `scripts/start.sh` builds the web app into `web/dist`
 and starts the server, which serves both the API (under `/api`) and the built app on
-`http://127.0.0.1:8321` (or `PORT`). In development, `scripts/dev.sh` runs the server
+`http://127.0.0.1:8321` (or `PORT`). Three environment variables configure it:
+`MODELLAB_DATA` (the data folder), `PORT` (8321 by default) and `MODELLAB_THREADS` (how
+many CPU threads PyTorch may use; half the CPUs by default). In development, `scripts/dev.sh` runs the server
 and Vite's dev server on `:5173`, which forwards `/api` to the server, so the browser
 only ever talks to one origin on this machine.
 
@@ -80,8 +82,9 @@ data/
 ```
 
 For scale: the Outpost guides' dataset is about 1.1 MB of text; a Small run of 600
-steps writes about 420 kB of metrics and a 9.6 MB checkpoint every 100 steps (the
-weights are a third of that; AdamW's two running averages are the rest).
+steps writes about 420 kB of metrics, and each of its checkpoints is 9.6 MB (the
+weights are a third of that; AdamW's two running averages are the rest). That run was
+set to save every 100 steps; the default is every 250.
 
 Files are written to a temporary name and renamed into place, and a dataset is built in
 a hidden staging folder and renamed, so a reader never sees half a file and a
@@ -95,7 +98,7 @@ happened, the hint what to do.
 
 | Area | Routes |
 | --- | --- |
-| System | `GET /api/system` (device, devices, torch version, data folder) |
+| System | `GET /api/system` (`device`, `devices`, `torch_version`, `data_dir`, `threads`) |
 | Live events | `GET /api/events` (SSE) |
 | Datasets | `GET /api/datasets`, `POST /api/datasets`, `GET /api/datasets/default-source`, `GET /api/datasets/{id}` |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
@@ -106,6 +109,27 @@ happened, the hint what to do.
 | Code excerpts | `GET /api/source`, `GET /api/source/{name}` |
 
 Anything else under `/api` is a `not_found` error; any other path gets the web app.
+
+The essentials of the main requests and answers:
+
+- **A run** (`GET /api/runs/{id}`, and what every run route answers with): `id`, `kind`,
+  `config` (the settings), `status` (`queued`, `running`, `paused`, `stopped`,
+  `finished`, `failed` or `interrupted`), `step` (the last step reported),
+  `total_steps`, `checkpoints` (the steps with a saved checkpoint), `last_train_loss`
+  and `last_val_loss` (the latest evaluation's, or null), `error`
+  (`{code, message, hint}` or null) and `created_at`. `POST /api/runs` takes
+  `{kind, config}`.
+- **`POST /api/inspect`** takes `run_id`, `step` (null for the latest checkpoint), the
+  prompt as `text` *or* `ids` (exactly one), `position` (null for the last token),
+  `parts` (any of `embeddings`, `attention_row`, `attention_layer`, `layers`, `odds`),
+  `layer` and `head` for `attention_layer`, and `temperature` and `top_k` for `odds`.
+  It answers with `tokens`, `arch`, `truncated`, `unknown`, `position` and each part
+  asked for.
+- **`POST /api/generate`** takes `run_id`, `step`, the prompt as `text` *or* `ids`
+  (exactly one), `max_new_tokens` (up to 500), `temperature`, `top_k`, `seed`,
+  `use_cache` and `forced` (step index to token id).
+- **`POST /api/chat`** takes the same sampling options and `messages`, a list of
+  `{role: "you" | "model", text}` ending with yours.
 
 **Live events** on `/api/events`, one JSON object per `data:` line, with a comment line
 every 15 seconds when nothing happens:
@@ -157,11 +181,15 @@ How to add another is in [adding a model kind](adding-a-model-kind.md).
 - **Inspection and generation on the CPU.** They are one forward pass, or a few hundred
   small ones, for small models: quick enough on a CPU, and it leaves the accelerator to
   a training run that may be using it.
-- **Token ids, not text, between steps.** Step through and Chat send the token ids the
-  model wrote back to the server, not the decoded text. Re-encoding text can cut it
-  differently from how the model wrote it (with BPE, half a character, or two tokens
-  that encoding would merge), and every panel would then show a different input from
-  the one the model generated from.
+- **Token ids, not text, between steps.** Step through sends the token ids the model
+  wrote back to the server (`ids` instead of `text` on `/api/generate` and
+  `/api/inspect`), not the decoded text. Re-encoding text can cut it differently from
+  how the model wrote it (with BPE, half a character, or two tokens that encoding would
+  merge), and every panel would then show a different input from the one the model
+  generated from. Chat does not: each message re-sends the whole conversation as text,
+  earlier replies included, and its link into Explore carries the text up to the chosen
+  token. With a character tokeniser that changes nothing; with BPE the server may cut
+  the text into slightly different tokens from those the model wrote.
 - **Only 127.0.0.1, and no outbound requests.** The server listens on this machine only.
   Nothing the app does reaches the internet: no fonts, scripts or analytics from a CDN,
   and FastAPI's own documentation pages (which load from a CDN) are switched off. The

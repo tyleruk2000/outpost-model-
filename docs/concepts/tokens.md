@@ -114,8 +114,10 @@ The interface every tokeniser offers (`encode`, `decode`, `token_text`, `vocab_s
 - **"Text and ids are interchangeable."** Not with BPE. Encoding text always gives one
   canonical list of tokens, but a model can *write* tokens that encoding would never
   produce: half a character, or two tokens encoding would have merged into one. That is
-  why the lab's step-through and Chat send token ids back to the server, not text (see
-  [`tokenisers/prompt.py`](../../server/modellab/tokenisers/prompt.py)).
+  why Explore's step-through sends token ids back to the server, not text (see
+  [`tokenisers/prompt.py`](../../server/modellab/tokenisers/prompt.py)). Chat sends the
+  conversation as text, and its link into Explore carries text too, so with BPE the
+  tokens there can differ slightly from those the model wrote.
 - **"Unknown characters are dropped."** The character tokeniser maps them to id 0, so
   the model still gets one position per character; it just cannot tell them apart. BPE
   never needs an unknown token.
