@@ -10,8 +10,8 @@
  *   row marked; hovering a row there shows that token's attention over the prompt.
  *
  * Weights are shares of 1, and most are small, so the colours follow a scale
- * stretched to show small weights (`HeatCurve` "sqrt"); a switch scales each head to
- * its own largest weight instead. Hovering changes only the overlay and the map's
+ * stretched to show small weights (`HeatCurve` "sqrt"); a switch scales each head's
+ * strip, and each row of an opened head's whole pattern, to its own largest weight instead. Hovering changes only the overlay and the map's
  * outline: the grid is memoised, so a 6 × 6 grid of 256-token strips is not redrawn.
  */
 
@@ -257,14 +257,16 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
           />
           <label className="attn-scale__toggle" htmlFor={toggleId}>
             <input id={toggleId} type="checkbox" checked={mode === "own"} onChange={(event) => setMode(event.target.checked ? "own" : "fixed")} />
-            Scale each head to its own largest
+            Scale each strip and row to its own largest
           </label>
         </div>
         <HeadGrid pattern={pattern} tokens={tokens} position={position} opened={opened} mode={mode} onActivate={setActive} onOpen={onOpen} />
         <p className="explore-panel__note">
           Each strip runs from the first token to the chosen one; a stronger colour is more of its attention (see the scale). Every strip adds up to 100%.
-          {mode === "own" ? " Each head is scaled to its own largest weight, given under it, so compare shapes across heads, not colours." : ""} Click a head to open its
-          whole pattern.
+          {mode === "own"
+            ? " Each head's strip is scaled to its own largest weight, given under it, and in an opened head's whole pattern each row is scaled to that row's own largest: compare shapes, not colours."
+            : ""}{" "}
+          Click a head to open its whole pattern.
         </p>
         {opened ? (
           <div className="attn-full">

@@ -121,10 +121,12 @@ interface PositionCellsProps {
   pastContext: boolean;
   /** Whether the step was asked for with the cache. */
   cacheAsked: boolean;
+  /** Whether it was the first step of its request, so no cache had been built up yet. */
+  firstOfRequest: boolean;
 }
 
 /** One cell per position read this step: computed, or reused from the cache. */
-function PositionCells({ step, before, blockSize, pastContext, cacheAsked }: PositionCellsProps) {
+function PositionCells({ step, before, blockSize, pastContext, cacheAsked, firstOfRequest }: PositionCellsProps) {
   const computed = step.computed_positions;
   const reused = step.reused_positions;
   const count = computed + reused;
@@ -138,6 +140,8 @@ function PositionCells({ step, before, blockSize, pastContext, cacheAsked }: Pos
   } else if (step.cache_used) {
     said =
       "The cache is empty at the start of a request, so the whole text was computed, and its keys and values went into the cache. Each Next token is a request of its own; Run 20 and the race keep the cache from one step to the next.";
+  } else if (pastContext && cacheAsked && firstOfRequest) {
+    said = `This step is past the context: the text has ${formatCount(before)} tokens, more than the model's context of ${formatCount(blockSize)}, so the model reads only the last ${formatCount(blockSize)}, and the whole window was computed. It was the first step of its request, so there was no cache yet; and past the context none could be kept, since the window slides at every step, every token's position shifts, and cached keys and values would be wrong.`;
   } else if (pastContext && cacheAsked) {
     said = `This step is past the context: the text has ${formatCount(before)} tokens, more than the model's context of ${formatCount(blockSize)}, so the model reads only the last ${formatCount(blockSize)}. The window slid along, so every token in it is one position earlier than before, its position embedding has changed, and every cached key and value would be wrong. So the cache was dropped and the whole window was computed again.`;
   } else if (pastContext) {
@@ -366,6 +370,8 @@ export interface InferenceViewProps {
   step: GenStep | null;
   /** Whether that step was asked for with the cache. */
   cacheAsked: boolean;
+  /** Whether that step was the first of its request (a Next token, or the start of Run 20). */
+  firstOfRequest: boolean;
   /** Every token of the prompt: with the steps before it, what each request sends. */
   promptLength: number;
   blockSize: number;
@@ -378,7 +384,7 @@ export interface InferenceViewProps {
   onRacing: (racing: boolean) => void;
 }
 
-export function InferenceView({ step, cacheAsked, promptLength, blockSize, useCache, onUseCache, settings, promptIds, stepping, onRacing }: InferenceViewProps) {
+export function InferenceView({ step, cacheAsked, firstOfRequest, promptLength, blockSize, useCache, onUseCache, settings, promptIds, stepping, onRacing }: InferenceViewProps) {
   const switchId = useId();
   // The ids the step's request read: the prompt's and every step's before it, the
   // same count the server's computed and reused positions add up to when it fits.
@@ -395,7 +401,7 @@ export function InferenceView({ step, cacheAsked, promptLength, blockSize, useCa
       </div>
       <LoopDiagram step={step} before={before} blockSize={blockSize} pastContext={pastContext} />
       {step ? (
-        <PositionCells step={step} before={before} blockSize={blockSize} pastContext={pastContext} cacheAsked={cacheAsked} />
+        <PositionCells step={step} before={before} blockSize={blockSize} pastContext={pastContext} cacheAsked={cacheAsked} firstOfRequest={firstOfRequest} />
       ) : (
         <p className="explore-panel__note">Press Next token to run the loop once and see its numbers here.</p>
       )}

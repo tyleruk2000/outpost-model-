@@ -89,6 +89,12 @@ export function MergeReplay({ merges, text }: MergeReplayProps) {
               <span className="replay__label">No merges yet: every byte is a token of its own, ids 0 to 255.</span>
             )}
           </div>
+          {last ? (
+            <p className="section__note">
+              The count is of pairs side by side, overlapping ones included: &ldquo;aaa&rdquo; counts (a, a) twice, though it can be merged only once. So a count can be
+              more than the number of times the merge was made.
+            </p>
+          ) : null}
 
           {text === "" ? (
             <p className="section__note">Type some text above to see it re-tokenised.</p>

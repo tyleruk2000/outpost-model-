@@ -67,11 +67,15 @@ describe("runMetricsQuery", () => {
       eventSources[0]?.emit(evalRow(3));
       eventSources[0]?.emit(step(4));
     });
+    // The live buffer is flushed before the answer comes, while there is nothing in the
+    // cache to append to, so it keeps nothing: only the fetch's own merge can keep row 4.
+    await act(() => new Promise((resolve) => setTimeout(resolve, FLUSH_MS + 50)));
+    expect(result.current.data).toBeUndefined();
     act(() => answer({ steps: [step(1), step(2), step(3)], evals: [evalRow(3)] }));
     await waitFor(() => expect(result.current.data?.steps.map((row) => row.step)).toEqual([1, 2, 3, 4]));
     expect(result.current.data?.evals.map((row) => row.step)).toEqual([3]);
-    // The same rows flushed from the live buffer later change nothing.
-    await new Promise((resolve) => setTimeout(resolve, FLUSH_MS + 50));
-    expect(result.current.data?.steps.map((row) => row.step)).toEqual([1, 2, 3, 4]);
+    // A row after the answer is appended by the live buffer, once.
+    act(() => eventSources[0]?.emit(step(5)));
+    await waitFor(() => expect(result.current.data?.steps.map((row) => row.step)).toEqual([1, 2, 3, 4, 5]));
   });
 });

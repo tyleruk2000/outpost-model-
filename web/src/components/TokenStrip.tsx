@@ -47,6 +47,11 @@ const MARK_LABELS: Record<TokenMark, string> = {
 /** The text the server gives a token whose bytes are not valid UTF-8 on their own. */
 const REPLACEMENT = "\ufffd";
 
+/** The character tokeniser's unknown token: id 0, shown as U+FFFD. */
+const UNKNOWN_ID = 0;
+const UNKNOWN_WRITTEN =
+  "the unknown token, written by the model: id 0 gets a score like every other id, and training only makes it unlikely, so an early checkpoint or a high temperature can still draw it";
+
 // Whitespace other than the space, tab and newline: no-break spaces, wide spaces and
 // the like, which would otherwise look like nothing or like an ordinary space.
 const OTHER_SPACE = /[\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/;
@@ -205,9 +210,17 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
 
   const items = tokens.map((token, index) => {
     const mark = marks?.[index];
-    // A char tokeniser's unknown token is also "\ufffd"; the mark says which it is.
-    const partial = mark !== "unknown" && token.text.includes(REPLACEMENT);
-    const notes = [mark ? MARK_LABELS[mark] : null, partial ? "part of a character: not text on its own" : null].filter(Boolean);
+    // A char tokeniser's unknown token is also "\ufffd", with id 0 (`tokenisers/char.py`);
+    // byte-pair id 0 is the NUL byte, never "\ufffd". A model can write the unknown token:
+    // it scores id 0 like every other id, and early on, or sampled hot, it can be drawn.
+    const written = mark === "generated" || mark === "forced";
+    const unknownWritten = written && token.id === UNKNOWN_ID && token.text === REPLACEMENT;
+    const partial = mark !== "unknown" && !unknownWritten && token.text.includes(REPLACEMENT);
+    const notes = [
+      mark ? MARK_LABELS[mark] : null,
+      unknownWritten ? UNKNOWN_WRITTEN : null,
+      partial ? "part of a character: not text on its own" : null,
+    ].filter(Boolean);
     // The note is part of the token's name; the description adds only what the box hides.
     const description = `id ${token.id}: ${exactText(token.text)}`;
     const tipId = `${stripId}-${index}`;

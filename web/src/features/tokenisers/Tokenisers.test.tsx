@@ -224,6 +224,8 @@ describe("Tokeniser detail", () => {
     expect(within(strip).getAllByRole("option")[1]).toHaveTextContent("unknown token");
     expect(within(strip).getAllByRole("option")[2]).toHaveTextContent("␣");
     expect(screen.getByText(/characters per token/)).toHaveTextContent("4 characters · 4 tokens · 1.00 characters per token · 1 unknown");
+    // The counts are announced as they change.
+    expect(screen.getByText(/characters per token/)).toHaveAttribute("aria-live", "polite");
   });
 
   it("lets a choice lapse when the text's new tokens arrive, and says it is updating meanwhile", async () => {

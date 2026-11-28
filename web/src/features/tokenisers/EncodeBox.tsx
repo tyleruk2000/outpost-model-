@@ -43,7 +43,8 @@ export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: Enco
   else
     result = (
       <>
-        <p className="counts">
+        {/* Announced as the counts change, once typing pauses (the text is debounced). */}
+        <p className="counts" aria-live="polite" aria-atomic="true">
           <span className="num">{formatCount(chars)}</span> characters · <span className="num">{formatCount(tokens.length)}</span> tokens
           {tokens.length > 0 ? (
             <>

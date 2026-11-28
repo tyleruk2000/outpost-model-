@@ -7,26 +7,37 @@
  * each with the run as it now is; a refusal is shown here, beside the controls.
  */
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
+import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
 import { isActive, RESUMABLE, type RunAction, runAction } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
-/** The Train form's address, filled with this run's settings and a tenth of its learning rate. */
-export function retryAddress(run: RunInfo): string {
+/** A tenth of `rate`, but no lower than `minimum` (the Train form's own limit), and whether it was raised to it. */
+export function retryRate(rate: number, minimum: number | null): { rate: number; atMinimum: boolean } {
+  const tenth = Number.parseFloat((rate / 10).toPrecision(6));
+  return minimum !== null && tenth < minimum ? { rate: minimum, atMinimum: true } : { rate: tenth, atMinimum: false };
+}
+
+/**
+ * The Train form's address, filled with this run's settings and a tenth of its
+ * learning rate, raised to `minimum` (the field's lowest) if a tenth is below it, so
+ * the form opens with a value it accepts.
+ */
+export function retryAddress(run: RunInfo, minimum: number | null = null): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(run.config)) {
     if (typeof value === "string" || typeof value === "number") params.set(name, String(value));
   }
   const rate = run.config.learning_rate;
-  if (typeof rate === "number") params.set("learning_rate", String(Number.parseFloat((rate / 10).toPrecision(6))));
+  if (typeof rate === "number") params.set("learning_rate", String(retryRate(rate, minimum).rate));
   return `/train?${params}`;
 }
 
@@ -38,6 +49,11 @@ export interface RunHeaderProps {
 
 export function RunHeader({ run, latest }: RunHeaderProps) {
   const client = useQueryClient();
+  // The learning rate's lowest value on the Train form, so a suggested retry stays within it.
+  const kinds = useQuery(kindsQuery);
+  const rateField = kinds.data?.find((kind) => kind.id === run.kind)?.settings.fields.find((field) => field.name === "learning_rate");
+  const rateMinimum = rateField?.min ?? null;
+  const retry = typeof run.config.learning_rate === "number" ? retryRate(run.config.learning_rate, rateMinimum) : null;
   // Set when Stop is accepted: the run saves a checkpoint before it stops.
   const [stopAsked, setStopAsked] = useState(false);
   const action = useMutation({
@@ -109,7 +125,10 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
       {run.status === "failed" && run.error?.code === "loss_not_finite" ? (
         <p className="run-header__note">
           Carrying on takes the same batches again with the same settings, so it would most likely break down at the same step.{" "}
-          <Link to={retryAddress(run)}>Start a new run with a tenth of the learning rate</Link>, or raise the warm-up steps.
+          <Link to={retryAddress(run, rateMinimum)}>
+            {retry?.atMinimum ? "Start a new run with the lowest learning rate the form allows" : "Start a new run with a tenth of the learning rate"}
+          </Link>
+          , or raise the warm-up steps.
         </p>
       ) : null}
       {run.status === "stopped" || run.status === "interrupted" ? (

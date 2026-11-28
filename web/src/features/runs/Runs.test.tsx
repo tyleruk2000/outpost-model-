@@ -367,6 +367,21 @@ describe("Run view", () => {
     expect(params.get("tokeniser_id")).toBe("cccccccccccc");
   });
 
+  it("keeps the suggested learning rate within the Train form's limits", async () => {
+    const failed = run({
+      status: "failed",
+      checkpoints: [2],
+      config: { ...run().config, learning_rate: 0.00005 },
+      error: { code: "loss_not_finite", message: "Training broke down at step 3.", hint: "Lower the learning rate." },
+    });
+    const field = { name: "learning_rate", label: "Learning rate", type: "float", default: 0.003, min: 0.00001, max: 0.1, help: "", too_low: "", too_high: "" };
+    const kinds = [{ id: "gpt", name: "GPT", capabilities: ["generate"], explore_panels: [], settings: { presets: {}, fields: [field] } }];
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: failed }, "/api/kinds": { body: kinds } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const link = await screen.findByRole("link", { name: "Start a new run with the lowest learning rate the form allows" });
+    expect(new URL(link.getAttribute("href") ?? "", "http://lab").searchParams.get("learning_rate")).toBe("0.00001");
+  });
+
   it("offers Continue for a stopped or interrupted run, but not a finished one", async () => {
     fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "interrupted", checkpoints: [] }) } }));
     const { unmount } = renderAt(`/runs/${RUN_ID}`);

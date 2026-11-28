@@ -181,6 +181,15 @@ describe("TokenStrip", () => {
     expect(screen.getByRole("listitem")).toHaveTextContent("part of a character");
   });
 
+  it("says why a model can write the unknown token, and does not call it part of a character", () => {
+    render(<TokenStrip tokens={[{ id: 0, text: "\ufffd" }, { id: 195, text: "\ufffd" }]} marks={{ 0: "generated", 1: "generated" }} />);
+    const [unknown, byte] = screen.getAllByRole("listitem");
+    expect(unknown).toHaveTextContent("the unknown token, written by the model: id 0 gets a score like every other id");
+    expect(unknown).not.toHaveTextContent("part of a character");
+    expect(unknown?.querySelector(".token")).not.toHaveClass("token--partial");
+    expect(byte).toHaveTextContent("part of a character");
+  });
+
   it("makes tokens options that report the one chosen, starting the Tab stop on it", async () => {
     const onSelect = vi.fn();
     render(<TokenStrip tokens={tokens} selected={3} onSelect={onSelect} />);

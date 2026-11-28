@@ -50,6 +50,9 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   };
 
   const suggestedMissing = defaultSource.data && !defaultSource.data.exists && folder === defaultSource.data.path;
+  // The suggestion could not be fetched: the field is left empty, so say why.
+  const suggestionFailed = defaultSource.isError && typedFolder === null;
+  const noted = (suggestedMissing || suggestionFailed) && source === "folder";
   const ready = name.trim() !== "" && (source === "sample" || folder.trim() !== "");
 
   return (
@@ -111,7 +114,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
             value={folder}
             disabled={source === "sample"}
             spellCheck={false}
-            aria-describedby={suggestedMissing && source === "folder" ? `${helpId} ${noteId}` : helpId}
+            aria-describedby={noted ? `${helpId} ${noteId}` : helpId}
             onChange={(event) => {
               setTypedFolder(event.target.value);
               edited();
@@ -126,6 +129,12 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
             There is no folder at <code>{defaultSource.data?.path}</code>. To learn from Outpost's documentation, clone Outpost beside this
             repository, so that the <code>outpost</code> folder sits next to this one. Or name any other folder of text, or use the built-in
             sample.
+          </p>
+        ) : null}
+        {suggestionFailed && source === "folder" ? (
+          <p className="note" id={noteId}>
+            The lab could not suggest a folder ({defaultSource.error instanceof Error ? defaultSource.error.message : "the server did not answer"}). Type the path of
+            a folder of text, or use the built-in sample.
           </p>
         ) : null}
         <div className="form-panel__actions">

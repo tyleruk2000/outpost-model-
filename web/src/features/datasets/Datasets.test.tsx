@@ -122,6 +122,18 @@ describe("Datasets list", () => {
     await waitFor(() => expect(posted).toEqual({ name: "Sample", source_dir: null }));
   });
 
+  it("says so when the suggested folder cannot be fetched, instead of leaving the field silently empty", async () => {
+    fakeFetch({
+      "/api/datasets": { body: [] },
+      "/api/datasets/default-source": { status: 500, body: { error: { code: "internal_error", message: "Something went wrong in the lab's server (OSError).", hint: null } } },
+      "/api/source/dataset_split": { body: excerpt },
+    });
+    renderAt("/datasets");
+    await userEvent.click((await screen.findAllByRole("button", { name: "New dataset" }))[0] as HTMLElement);
+    expect(await screen.findByText(/The lab could not suggest a folder/)).toHaveTextContent("Something went wrong in the lab's server (OSError).");
+    expect(screen.getByRole("textbox", { name: "Folder" })).toHaveAccessibleDescription(expect.stringContaining("could not suggest a folder"));
+  });
+
   it("shows a refusal beside the form with the server's message and hint", async () => {
     fakeFetch({
       "/api/datasets": { body: [] },

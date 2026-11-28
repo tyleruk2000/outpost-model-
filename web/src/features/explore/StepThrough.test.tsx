@@ -357,6 +357,9 @@ describe("Step through", () => {
     await waitFor(() => expect(stripTexts(region)).toHaveLength(11));
     expect(generates[0]?.ids).toHaveLength(10);
     expect(region).toHaveTextContent("2 earlier dropped");
+    // One Next token is a request of its own: it built no cache, so none was dropped.
+    expect(region).toHaveTextContent("It was the first step of its request, so there was no cache yet");
+    expect(region).not.toHaveTextContent("So the cache was dropped");
   });
 
   it("says it is reading a long prompt whole, and why it cannot start if that fails", async () => {

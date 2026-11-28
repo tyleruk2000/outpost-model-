@@ -72,6 +72,8 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
   const [state, setState] = useState<BranchState>(() => startState(prompt, promptTokens));
   // Whether each step was asked for with the cache: without it, a step past the context had no cache to drop.
   const [cacheAsked, setCacheAsked] = useState<Record<number, boolean>>({});
+  // Whether each step was the first of its request: such a step had no cache built up yet.
+  const [firstAsked, setFirstAsked] = useState<Record<number, boolean>>({});
   const [racing, setRacing] = useState(false);
   const [undo, setUndo] = useState<BranchState | null>(null);
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
@@ -111,6 +113,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
         (step) => {
           setState((current) => applyStep(current, { ...step, index: from + step.index }));
           setCacheAsked((current) => ({ ...current, [from + step.index]: cache }));
+          setFirstAsked((current) => ({ ...current, [from + step.index]: step.index === 0 }));
         },
         control.signal,
       );
@@ -244,6 +247,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
       <InferenceView
         step={shown}
         cacheAsked={shown ? (cacheAsked[shown.index] ?? useCache) : useCache}
+        firstOfRequest={shown ? (firstAsked[shown.index] ?? false) : false}
         promptLength={offset}
         blockSize={arch.block_size}
         useCache={useCache}
