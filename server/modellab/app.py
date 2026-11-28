@@ -11,6 +11,7 @@ from modellab.datasets import routes as datasets_routes
 from modellab.errors import install_error_handler
 from modellab.events import EventBus
 from modellab.tokenisers import routes as tokenisers_routes
+from modellab.tokenisers.store import fail_interrupted_training
 
 system_router = APIRouter()
 
@@ -34,6 +35,8 @@ def create_app(data_dir: Path) -> FastAPI:
     app.state.data_dir = data_dir
     app.state.bus = EventBus()
     install_error_handler(app)
+    # Background work does not survive a restart; say so instead of showing it as running.
+    fail_interrupted_training(data_dir)
 
     # Every router is registered here.
     app.include_router(system_router)

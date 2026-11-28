@@ -77,10 +77,10 @@ def test_create_trains_on_the_training_split_only(lab, tmp_path):
     assert (lab.data_dir / "tokenisers" / info.id).is_dir()
 
 
-def test_bpe_is_not_available_yet(lab, tmp_path):
+def test_unknown_type_is_refused(lab, tmp_path):
     dataset_id = dataset_of(lab, tmp_path, "ab" * 50)
     with pytest.raises(LabError) as caught:
-        create_tokeniser(lab.data_dir, RecordingBus(), dataset_id, "bpe", 1024)
+        create_tokeniser(lab.data_dir, RecordingBus(), dataset_id, "words", None)
     assert caught.value.code == "bad_tokeniser_type" and caught.value.hint
     assert list_tokenisers(lab.data_dir) == []
 
@@ -96,8 +96,8 @@ def test_routes_create_list_get_vocab_and_encode(lab, tmp_path):
     r = lab.client.post("/api/tokenisers", json={"dataset_id": dataset_id, "type": "char", "vocab_size": None})
     assert r.status_code == 200
     created = r.json()
-    assert set(created) == {"id", "type", "dataset_id", "vocab_size", "status", "created_at"}
-    assert created["status"] == "ready" and created["vocab_size"] == 3
+    assert set(created) == {"id", "type", "dataset_id", "vocab_size", "status", "created_at", "error"}
+    assert created["status"] == "ready" and created["vocab_size"] == 3 and created["error"] is None
 
     assert [t["id"] for t in lab.client.get("/api/tokenisers").json()] == [created["id"]]
     assert lab.client.get(f"/api/tokenisers/{created['id']}").json() == created
@@ -111,12 +111,6 @@ def test_routes_create_list_get_vocab_and_encode(lab, tmp_path):
         "tokens": [{"id": 1, "text": "a"}, {"id": 0, "text": "�"}, {"id": 2, "text": "b"}],
         "unknown": [1],
     }
-
-
-def test_route_bpe_is_a_lab_error(lab, tmp_path):
-    dataset_id = dataset_of(lab, tmp_path, "ab" * 50)
-    r = lab.client.post("/api/tokenisers", json={"dataset_id": dataset_id, "type": "bpe", "vocab_size": 1024})
-    assert r.status_code == 400 and r.json()["error"]["code"] == "bad_tokeniser_type"
 
 
 def test_route_for_a_missing_tokeniser_is_404(lab):
@@ -147,3 +141,50 @@ def test_invalid_request_has_the_lab_error_shape(lab):
 
     r = lab.client.post("/api/tokenisers", json={"dataset_id": "x", "type": "words"})
     assert r.status_code == 422 and "type" in r.json()["error"]["message"]
+
+
+def write_info(data_dir: Path, tokeniser_id: str, **fields) -> Path:
+    """Put an `info.json` on disk directly, as an older or damaged lab might have left it."""
+    directory = data_dir / "tokenisers" / tokeniser_id
+    directory.mkdir(parents=True, exist_ok=True)
+    info = {
+        "id": tokeniser_id,
+        "type": "char",
+        "dataset_id": "aaaaaaaaaaaa",
+        "vocab_size": 3,
+        "status": "ready",
+        "created_at": "2026-11-28T10:00:00+00:00",
+    } | fields
+    (directory / "info.json").write_text(json.dumps(info), encoding="utf-8")
+    return directory
+
+
+def test_a_type_with_no_class_is_a_lab_error(lab):
+    directory = write_info(lab.data_dir, "0123456789ab", type="sentencepiece")
+    (directory / "tokeniser.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(LabError) as caught:
+        load_tokeniser(lab.data_dir, "0123456789ab")
+    assert caught.value.code == "tokeniser_unsupported" and caught.value.hint
+
+
+def test_list_skips_a_corrupt_or_unreadable_info_file(lab):
+    write_info(lab.data_dir, "000000000001")
+    broken = lab.data_dir / "tokenisers" / "000000000002"
+    broken.mkdir(parents=True)
+    (broken / "info.json").write_text("{not json", encoding="utf-8")
+    write_info(lab.data_dir, "000000000003", unexpected="field")
+    unreadable = lab.data_dir / "tokenisers" / "000000000004"
+    unreadable.mkdir(parents=True)
+    (unreadable / "info.json").write_bytes(b"\xff\xfe not utf-8")
+
+    assert [info.id for info in list_tokenisers(lab.data_dir)] == ["000000000001"]
+    r = lab.client.get("/api/tokenisers")
+    assert r.status_code == 200 and [t["id"] for t in r.json()] == ["000000000001"]
+
+
+def test_list_is_newest_first_and_ties_are_stable(lab):
+    write_info(lab.data_dir, "00000000000a", created_at="2026-11-28T10:00:00+00:00")
+    write_info(lab.data_dir, "00000000000c", created_at="2026-11-28T11:00:00+00:00")
+    write_info(lab.data_dir, "00000000000b", created_at="2026-11-28T11:00:00+00:00")
+    ids = [info.id for info in list_tokenisers(lab.data_dir)]
+    assert ids == ["00000000000c", "00000000000b", "00000000000a"]
