@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/client";
 import type { KindInfo } from "../../api/types";
 import kindsFixture from "./fixtures/kinds.json";
-import { buildConfig, formProblems, initialValue, matchingPreset, parseField, refusalField } from "./form";
+import { buildConfig, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField } from "./form";
 
 const kind = (kindsFixture as KindInfo[])[0] as KindInfo;
 const fields = kind.settings.fields;
@@ -43,6 +43,19 @@ describe("formProblems and buildConfig", () => {
 
   it("says when the width does not divide between the heads", () => {
     expect(formProblems(fields, { ...defaults(), n_head: "5" })).toEqual({ n_head: "The width, 64, does not divide evenly between 5 heads." });
+  });
+});
+
+describe("a field of a type the form has no control for", () => {
+  const switchField = { ...field("dropout"), name: "use_mlp", label: "No MLP", type: "switch", default: true, min: null, max: null } as unknown as typeof fields[number];
+
+  it("is never a problem and is left out of the settings sent, so the server uses its default", () => {
+    const withSwitch = [...fields, switchField];
+    const values = { ...defaults(), use_mlp: initialValue(switchField) };
+    expect(isEditable(switchField)).toBe(false);
+    expect(isEditable(field("n_layer"))).toBe(true);
+    expect(formProblems(withSwitch, values)).toEqual({});
+    expect(buildConfig(withSwitch, values)).not.toHaveProperty("use_mlp");
   });
 });
 

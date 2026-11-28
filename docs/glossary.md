@@ -59,6 +59,13 @@ In Step through, clicking a candidate other than the token drawn: that step is a
 again with the token forced, and what came after it is dropped. See
 [sampling](concepts/sampling.md).
 
+### Break-it switches (Break it)
+
+*(settings)* Switches that train a model with one part of it left out (position
+embeddings, the causal mask, residual connections, layer norm, the MLP, weight tying),
+to see what that part is for. Each says what to look for and why. Every part is there
+unless its switch is on.
+
 ### Byte-pair encoding (BPE)
 
 A tokeniser that starts from the 256 bytes and learns merges of frequent neighbouring
@@ -71,10 +78,11 @@ checkpoint; steps after that checkpoint are dropped and taken again, drawing the
 batches. Not the same as **Resume**. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
-### Causal mask
+### Causal mask (No causal mask, `use_causal_mask`)
 
 The rule that a token may not attend to tokens after it, applied by setting those scores
-to minus infinity before softmax. See [attention](concepts/attention.md).
+to minus infinity before softmax. The [break-it switch](#break-it-switches-break-it)
+No causal mask trains a model without it. See [attention](concepts/attention.md).
 
 ### Character tokeniser
 
@@ -145,10 +153,12 @@ A pause in training to measure without learning: the loss averaged over 20 batch
 each split, a 200-token sample, and every parameter's size and spread. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
-### Feed-forward layer (MLP)
+### Feed-forward layer (MLP, No MLP, `use_mlp`)
 
 The second half of a block: widen each token's vector to `4C`, apply GELU, narrow back
-to `C`, working on each token on its own. See
+to `C`, working on each token on its own. The
+[break-it switch](#break-it-switches-break-it) No MLP builds blocks with attention
+only. See
 [the residual stream](concepts/residual-stream.md).
 
 ### Forced token
@@ -176,7 +186,7 @@ way and how strongly to move it. `loss.backward()` computes every one. See
 ### Gradient clipping (`grad_clip`, clipping)
 
 *(setting)* The largest the combined size of all the gradients may be; a bigger set is
-scaled down to it before the optimiser sees it. See
+scaled down to it before the optimiser sees it; 0 switches clipping off. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Gradient norm
@@ -200,10 +210,11 @@ contain?". See [attention](concepts/attention.md).
 The keys and values attention made for earlier tokens, kept between generation steps so
 each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
 
-### Layer norm
+### Layer norm (No layer norm, `use_layer_norm`)
 
 Rescaling each token's vector to mean 0 and spread 1, then applying a learned scale and
-shift, before each part of a block and at the end (`ln_1`, `ln_2`, `ln_f`). See
+shift, before each part of a block and at the end (`ln_1`, `ln_2`, `ln_f`). The
+[break-it switch](#break-it-switches-break-it) No layer norm leaves all three out. See
 [the residual stream](concepts/residual-stream.md).
 
 ### Layers (`n_layer`)
@@ -269,10 +280,11 @@ used loosely for any of them. See [loss and gradients](concepts/loss-and-gradien
 paused run go on from there. Neither saves or reloads anything. See
 [the architecture](architecture.md).
 
-### Position embedding (`pos_emb`)
+### Position embedding (`pos_emb`, No position embeddings, `use_position`)
 
 A learned table with one row per position, added to the token embedding so the model
-can tell order. See [embeddings](concepts/embeddings.md).
+can tell order. The [break-it switch](#break-it-switches-break-it) No position
+embeddings builds a model without the table. See [embeddings](concepts/embeddings.md).
 
 ### Preset
 
@@ -284,10 +296,13 @@ field can still be changed. See [the optimiser](concepts/optimiser-and-learning-
 The vector a token uses to look for matches among the keys in attention: "what am I
 looking for?". See [attention](concepts/attention.md).
 
-### Residual stream
+### Residual stream (residual connections, No residual connections, `use_residual`)
 
 Each token's running vector, shape `(T, C)`, from the embeddings to the end; every block
-adds to it and none replaces it. See [the residual stream](concepts/residual-stream.md).
+adds to it and none replaces it. Adding rather than replacing is the residual
+connection; the [break-it switch](#break-it-switches-break-it) No residual connections
+makes each layer's output replace the stream instead. See
+[the residual stream](concepts/residual-stream.md).
 
 ### Run
 
@@ -397,7 +412,8 @@ drawn as a point. See [embeddings](concepts/embeddings.md).
 
 ### Warm-up steps (`warmup_steps`, warm-up)
 
-*(setting)* For how many steps the learning rate climbs from 0 to its full size. See
+*(setting)* For how many steps the learning rate climbs from 0 to its full size; 0
+switches warm-up off. See
 [the optimiser](concepts/optimiser-and-learning-rate.md).
 
 ### Weight decay (`weight_decay`)
@@ -406,10 +422,12 @@ drawn as a point. See [embeddings](concepts/embeddings.md).
 biases and layer-norm parameters are left alone. See
 [the optimiser](concepts/optimiser-and-learning-rate.md).
 
-### Weight tying
+### Weight tying (No weight tying, `tie_weights`)
 
 Using the token embedding table as the output projection too, so a token's row both
-reads it in and scores it as the next token. See [embeddings](concepts/embeddings.md).
+reads it in and scores it as the next token. The
+[break-it switch](#break-it-switches-break-it) No weight tying gives the projection its
+own weights. See [embeddings](concepts/embeddings.md).
 
 ### Width (`n_embd`, `C`)
 

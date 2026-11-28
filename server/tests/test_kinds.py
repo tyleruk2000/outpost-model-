@@ -197,7 +197,8 @@ def test_validate_refuses_a_missing_field():
 
 def test_settings_describe_every_config_field_and_the_presets():
     settings = GPTKind().settings()
-    fields = {field["name"]: field for field in settings["fields"]}
+    # The break-it switches are checked in test_switches.py.
+    fields = {field["name"]: field for field in settings["fields"] if field["type"] != "switch"}
     assert set(fields) == set(TINY_RUN_CONFIG)
     for field in fields.values():
         assert field["type"] in {"int", "float", "text", "choice"}

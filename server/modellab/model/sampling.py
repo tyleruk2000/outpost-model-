@@ -237,6 +237,12 @@ def generate(
     # model is on, so a seed means the same thing everywhere and nothing else that
     # uses randomness can change what is written.
     generator = torch.Generator().manual_seed(seed)
+    # A model built without the causal mask (a break-it switch) lets every token see
+    # the tokens after it, so adding a token changes the keys and values of all the
+    # earlier ones: nothing kept from the last step is still right. Such a model always
+    # recomputes the whole window, and its steps report `cache_used` False.
+    if not model.config.use_causal_mask:
+        use_cache = False
     cache: KVCache | None = [] if use_cache else None
     sequence = list(ids)
 

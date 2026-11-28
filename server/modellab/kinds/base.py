@@ -129,7 +129,10 @@ class ModelKind(Protocol):
 
     def settings(self) -> dict:
         """The settings form: `{"presets": {...}, "fields": [{"name", "label", "type",
-        "default", "min", "max", "help", "too_low", "too_high"}]}`."""
+        "default", "min", "max", "help", "too_low", "too_high"}]}`.
+
+        A field of type "switch" (true or false) has `removes`, `group`, `look_for`
+        and `why` in place of `too_low` and `too_high`; see the GPT's break-it switches."""
         ...
 
     def validate(self, config: dict, train_tokens: int, val_tokens: int) -> None:

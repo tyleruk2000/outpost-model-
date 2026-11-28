@@ -19,7 +19,7 @@ import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
 import { Estimate } from "./Estimate";
 import { autoDevice, autoReason, parameterCount } from "./estimate";
-import { buildConfig, type FormValues, formProblems, initialValue, matchingPreset, parseField, refusalField } from "./form";
+import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField } from "./form";
 import { startRun } from "./queries";
 import { SettingRow } from "./SettingRow";
 
@@ -148,6 +148,14 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
       "aria-describedby": problem ? `${problemId} ${helpId}` : helpId,
       "aria-invalid": problem ? true : false,
     };
+    if (!isEditable(field)) {
+      // A type this form has no control for yet: show the value the run will use.
+      return (
+        <output className="field__input field__input--mono field__input--short" id={inputId} aria-describedby={helpId}>
+          {initialValue(field)}
+        </output>
+      );
+    }
     if (field.name === "dataset_id") {
       return (
         <select className="field__input" {...common} value={values.dataset_id} onChange={(event) => change("dataset_id", event.target.value)}>

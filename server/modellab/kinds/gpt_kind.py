@@ -16,11 +16,11 @@ from torch import Tensor
 
 from modellab.errors import LabError
 from modellab.kinds.base import ArchInfo, TrainContext
-from modellab.model.gpt import GPT, PRESETS, Capture, GPTConfig
+from modellab.model.gpt import GPT, PRESETS, Capture
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser
-from modellab.training.loop import read_checkpoint, train_gpt
+from modellab.training.loop import model_config, read_checkpoint, train_gpt
 from modellab.training.runs import RunInfo
 
 # The step size suits the model's size: a bigger model is knocked off course by a
@@ -45,6 +45,22 @@ def _field(name, label, type, default, min, max, help, too_low, too_high, **extr
         "too_low": too_low,
         "too_high": too_high,
         **extra,
+    }
+
+
+def _switch(name, label, help, look_for, why) -> dict:
+    return {
+        "name": name,
+        "label": label,
+        "type": "switch",
+        "default": True,
+        "min": None,
+        "max": None,
+        "removes": True,
+        "group": "Break it",
+        "help": help,
+        "look_for": look_for,
+        "why": why,
     }
 
 
@@ -137,7 +153,8 @@ FIELDS: list[dict] = [
     _field(
         "warmup_steps", "Warm-up steps", "int", 50, 0, 10_000,
         "For how many steps the learning rate climbs from zero to its full size, so the "
-        "first big, untrained-model gradients do not throw the weights off.",
+        "first big, untrained-model gradients do not throw the weights off. 0 switches "
+        "warm-up off.",
         "With no warm-up the first few steps can be wild, and the loss may spike at the start.",
         "A long warm-up spends much of the run taking tiny steps, and the loss falls late.",
     ),
@@ -150,10 +167,10 @@ FIELDS: list[dict] = [
         "Too strong a pull stops the weights from growing enough to learn; the loss stays high.",
     ),
     _field(
-        "grad_clip", "Gradient clipping", "float", 1.0, 0.01, 100.0,
+        "grad_clip", "Gradient clipping", "float", 1.0, 0.0, 100.0,
         "The largest a step's combined gradient may be. A bigger one is scaled down to "
         "this size before the optimiser sees it, so one unusual batch cannot swamp "
-        "AdamW's running averages and throw the weights off.",
+        "AdamW's running averages and throw the weights off. 0 switches clipping off.",
         "Clipping almost every step does not make the steps smaller (AdamW scales its "
         "step to the learning rate's size either way), but it hides which batches were "
         "unusual, so a real spike is treated like any other step.",
@@ -200,6 +217,60 @@ FIELDS: list[dict] = [
         "takes about as long as the sums.",
         choices=DEVICES,
     ),
+    # The break-it switches. Each value is the `GPTConfig` field of the same name:
+    # True (the default) keeps the part. The form shows each as a switch that is on
+    # when the part is removed (`"removes": True`), under the group "Break it".
+    # `look_for` is what is expected to happen; it is rewritten once each effect has
+    # been measured on real runs.
+    _switch(
+        "use_position", "No position embeddings",
+        "Leaves out the table of position vectors, so each token enters the model as "
+        "its embedding alone, with nothing to say where it is.",
+        "The loss stops falling well short of the full model's.",
+        "Attention compares tokens with each other but ignores where they are, so "
+        "without position vectors the model cannot tell \"dog bites man\" from "
+        "\"man bites dog\".",
+    ),
+    _switch(
+        "use_causal_mask", "No causal mask",
+        "Lets every token attend to the tokens after it as well as before it.",
+        "The loss falls much lower than usual, yet the samples are poor.",
+        "Each target is the next token, so a model that can see the next token learns "
+        "to copy it instead of predicting it. When it writes, there is no next token "
+        "to copy.",
+    ),
+    _switch(
+        "use_residual", "No residual connections",
+        "Each layer's output replaces the residual stream instead of being added to it.",
+        "The loss falls more slowly than with them, more so the more layers there are.",
+        "With the connections, every layer only adds a correction, and the gradient has "
+        "a direct path back to the first layers. Without them, everything must pass "
+        "through every layer, both ways.",
+    ),
+    _switch(
+        "use_layer_norm", "No layer norm",
+        "Leaves out all the layer norms: the two in each block and the final one.",
+        "Training is less steady: the loss may jump about, and a learning rate that "
+        "suits the full model may make it break down.",
+        "Layer norm keeps each token's vector at a steady size, so every layer sees "
+        "inputs it is used to. Without it the sizes drift as the weights change.",
+    ),
+    _switch(
+        "use_mlp", "No MLP",
+        "Builds every block with attention alone, without its feed-forward layer.",
+        "It still learns, but its loss ends higher, with far fewer parameters.",
+        "Attention moves information between tokens; the feed-forward layer is where "
+        "each token works on what it has gathered.",
+    ),
+    _switch(
+        "tie_weights", "No weight tying",
+        "Gives the output projection its own weights instead of reusing the token "
+        "embedding table.",
+        "More parameters, and little change in the loss at this size.",
+        "Tying lets a token's embedding serve both to read it and to score it as the "
+        "next token. It saves a vocabulary's worth of weights; at this scale that is "
+        "a modest share of the model.",
+    ),
 ]
 
 
@@ -218,6 +289,8 @@ def _check_field(field: dict, value) -> None:
     # NaN compares false with every limit, so it would slip past the range check.
     if type == "float" and not math.isfinite(value):
         raise _refuse(f"{name} must be a finite number, not {value!r}.")
+    if type == "switch" and not isinstance(value, bool):
+        raise _refuse(f"{name} must be true or false, not {value!r}.")
     if type in ("text", "choice") and not isinstance(value, str):
         raise _refuse(f"{name} must be text, not {value!r}.")
     if type == "choice" and value not in field["choices"]:
@@ -276,7 +349,8 @@ class GPTAdapter:
         out: dict = {"logits": logits[0].detach().cpu()}  # (T, V)
         if "tok_emb" in want:
             out["tok_emb"] = capture.tok_emb[0]  # (T, C); a Capture is already on the CPU
-        if "pos_emb" in want:
+        # A model built without a position table has no position vectors to give.
+        if "pos_emb" in want and capture.pos_emb is not None:
             out["pos_emb"] = capture.pos_emb  # (T, C): positions have no batch dimension
         if "attn" in want:
             out["attn"] = [pattern[0] for pattern in capture.attn]  # n_layer of (H, T, T)
@@ -322,22 +396,16 @@ class GPTKind:
         if vocab_size is None:
             return None
         with torch.device("meta"):
-            model = GPT(
-                GPTConfig(
-                    vocab_size=vocab_size,
-                    n_layer=config["n_layer"],
-                    n_head=config["n_head"],
-                    n_embd=config["n_embd"],
-                    block_size=config["block_size"],
-                    dropout=config["dropout"],
-                )
-            )
+            model = GPT(model_config(config, vocab_size))
         return model.parameter_count()
 
     def validate(self, config: dict, train_tokens: int, val_tokens: int) -> None:
         """Refuse settings that are missing, of the wrong type or out of range, a width
         that does not split evenly between the heads, and splits shorter than a window."""
         for field in FIELDS:
+            # A switch left out keeps its part, as in a run made before switches existed.
+            if field["type"] == "switch" and field["name"] not in config:
+                continue
             if field["name"] not in config:
                 raise _refuse(f"The setting {field['name']} is missing.")
             _check_field(field, config[field["name"]])
@@ -373,16 +441,7 @@ class GPTKind:
         saved = read_checkpoint(checkpoint)
         try:
             config = saved["config"]
-            model = GPT(
-                GPTConfig(
-                    vocab_size=config["vocab_size"],
-                    n_layer=config["n_layer"],
-                    n_head=config["n_head"],
-                    n_embd=config["n_embd"],
-                    block_size=config["block_size"],
-                    dropout=config["dropout"],
-                )
-            )
+            model = GPT(model_config(config, config["vocab_size"]))
             model.load_state_dict(saved["model"])
         except (KeyError, TypeError, ValueError, RuntimeError) as error:
             # Readable, but its settings or weights do not make a model (edited, or from

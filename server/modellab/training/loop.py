@@ -68,6 +68,28 @@ def get_batch(
 # [/excerpt]
 
 
+def model_config(config: dict, vocab_size: int) -> GPTConfig:
+    """The model a run's settings `config` describe, for a vocabulary of `vocab_size`.
+
+    A run made before the break-it switches existed has none of them in its settings;
+    it is built with every part, as it was then.
+    """
+    return GPTConfig(
+        vocab_size=vocab_size,
+        n_layer=config["n_layer"],
+        n_head=config["n_head"],
+        n_embd=config["n_embd"],
+        block_size=config["block_size"],
+        dropout=config["dropout"],
+        use_position=config.get("use_position", True),
+        use_causal_mask=config.get("use_causal_mask", True),
+        use_residual=config.get("use_residual", True),
+        use_layer_norm=config.get("use_layer_norm", True),
+        use_mlp=config.get("use_mlp", True),
+        tie_weights=config.get("tie_weights", True),
+    )
+
+
 def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) -> torch.optim.AdamW:
     """AdamW, with weight decay on the matrices (and embedding tables) only.
 
@@ -96,7 +118,7 @@ def clip_gradients(model: nn.Module, max_norm: float) -> float:
     their combined size, so that batch counts no more than an ordinary one. (It does
     not make AdamW's steps smaller: AdamW scales each step to about the learning rate
     whatever the size of the gradients.) Returns the combined size (the norm) before
-    clipping.
+    clipping. A `max_norm` of 0 switches clipping off: the norm is still measured.
     """
     grads = [p.grad for p in model.parameters() if p.grad is not None]
     # The norm of all the gradients as if they were one long vector: the square root
@@ -107,7 +129,9 @@ def clip_gradients(model: nn.Module, max_norm: float) -> float:
     for grad in grads:
         squares = squares + grad.pow(2).sum()
     total_norm = math.sqrt(float(squares))
-    if total_norm > max_norm:
+    # Break it: with clipping off (0), a rare huge gradient goes to AdamW as it is,
+    # to see what clipping protects against.
+    if max_norm > 0 and total_norm > max_norm:
         scale = max_norm / (total_norm + 1e-6)
         for grad in grads:
             grad.mul_(scale)
@@ -345,16 +369,7 @@ def train_gpt(ctx: TrainContext) -> None:
     # The seed fixes the starting weights and the order of the batches, so the same
     # settings always train the same model.
     torch.manual_seed(config["seed"])
-    model = GPT(
-        GPTConfig(
-            vocab_size=ctx.tokeniser.vocab_size,
-            n_layer=config["n_layer"],
-            n_head=config["n_head"],
-            n_embd=config["n_embd"],
-            block_size=block_size,
-            dropout=config["dropout"],
-        )
-    ).to(ctx.device)
+    model = GPT(model_config(config, ctx.tokeniser.vocab_size)).to(ctx.device)
     optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
     # The batches are drawn on the CPU whatever the device, so a seed means the same
     # batches everywhere.

@@ -50,7 +50,7 @@ Before proposing a change, run all three, plus `cd web && pnpm build`.
 The model (`server/modellab/model`), the tokenisers (`tokenisers`) and the training
 loop and sampler (`training`, `model/sampling.py`) are written out so a reader can see
 every step. PyTorch may supply tensors, autograd, `nn.Linear`, `nn.Embedding`,
-`nn.LayerNorm`, `nn.Dropout`, `F.cross_entropy`, `F.gelu`, `F.softmax` and
+`nn.LayerNorm`, `nn.Dropout`, `nn.Identity`, `F.cross_entropy`, `F.gelu`, `F.softmax` and
 `torch.optim.AdamW`. Not allowed: `nn.Transformer*`, `nn.MultiheadAttention`,
 `F.scaled_dot_product_attention`, any `Trainer`, any ready-made tokeniser
 (`tokenizers`, `tiktoken`, `sentencepiece`) and `transformers`. A test enforces this.

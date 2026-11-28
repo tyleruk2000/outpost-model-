@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { DatasetInfo, KindInfo, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
+import type { DatasetInfo, KindInfo, RunInfo, SettingField, SystemInfo, TokeniserInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import kindsFixture from "./fixtures/kinds.json";
@@ -234,6 +234,42 @@ describe("Train", () => {
     await user.clear(heads);
     await user.type(heads, "3");
     expect(within(heads.closest(".setting") as HTMLElement).getByText("The width, 64, does not divide evenly between 3 heads.")).toBeInTheDocument();
+  });
+
+  it("shows a setting of a type it has no control for read-only, and leaves it out of the run", async () => {
+    const user = userEvent.setup();
+    const kind = kinds[0] as KindInfo;
+    const switchField = {
+      name: "use_position",
+      label: "No position embeddings",
+      type: "switch",
+      default: true,
+      min: null,
+      max: null,
+      help: "Leaves out the table of position vectors.",
+      removes: true,
+      group: "Break it",
+    } as unknown as SettingField;
+    const withSwitch: KindInfo[] = [{ ...kind, settings: { ...kind.settings, fields: [...kind.settings.fields, switchField] } }];
+    let posted: { config: Record<string, unknown> } | undefined;
+    fakeFetch(
+      routes({
+        "/api/kinds": { body: withSwitch },
+        "POST /api/runs": (init) => {
+          posted = JSON.parse(String(init?.body));
+          return { body: run() };
+        },
+      }),
+    );
+    renderTrain();
+    await screen.findByRole("combobox", { name: "Tokeniser" });
+    const shown = screen.getByLabelText("No position embeddings");
+    expect(shown.tagName).toBe("OUTPUT");
+    expect(shown).toHaveTextContent("true");
+    await user.click(screen.getByRole("button", { name: "Start training" }));
+    expect(await screen.findByText("Run page 123456789abc")).toBeInTheDocument();
+    expect(posted?.config).not.toHaveProperty("use_position");
+    expect(posted?.config).toHaveProperty("n_layer", 2);
   });
 
   it("shows what goes wrong too low and too high while a field has focus", async () => {

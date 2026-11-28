@@ -15,6 +15,17 @@ export type Parsed = { ok: true; value: number | string } | { ok: false; problem
 
 const WHOLE = /^[+-]?\d+$/;
 
+/**
+ * The field types the form has a control for. A field of any other type (a kind can
+ * add one before the form learns it, as the GPT's "switch" fields are) is shown
+ * read-only and left out of the settings sent, so the server uses its default.
+ */
+const EDITABLE_TYPES: ReadonlySet<string> = new Set(["int", "float", "text", "choice"]);
+
+export function isEditable(field: SettingField): boolean {
+  return EDITABLE_TYPES.has(field.type);
+}
+
 /** A field's starting text: its default, written as the form shows numbers. */
 export function initialValue(field: SettingField): string {
   if (field.default === null || field.default === undefined) return "";
@@ -47,6 +58,7 @@ export function formProblems(fields: SettingField[], values: FormValues): Record
   const problems: Record<string, string> = {};
   const parsed: Record<string, number | string> = {};
   for (const field of fields) {
+    if (!isEditable(field)) continue;
     const result = parseField(field, values[field.name] ?? "");
     if (result.ok) parsed[field.name] = result.value;
     else problems[field.name] = result.problem;
@@ -63,6 +75,7 @@ export function formProblems(fields: SettingField[], values: FormValues): Record
 export function buildConfig(fields: SettingField[], values: FormValues): RunConfig {
   const config: RunConfig = {};
   for (const field of fields) {
+    if (!isEditable(field)) continue;
     const result = parseField(field, values[field.name] ?? "");
     if (result.ok) config[field.name] = result.value;
   }

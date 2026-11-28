@@ -1,0 +1,124 @@
+"""Edits: switching parts of a trained model off inside one forward pass.
+
+To find out what an attention head or an MLP layer does, take it away and see what
+changes. An `Edits` names the components to take away, and `GPT.forward` (given
+`edits=`) replaces each one's output as it goes:
+
+- an attention head's output is its slice of the mixed values, (B, T, D) for each
+  head, before the heads are joined and passed through the output projection;
+- an MLP's output is what it adds to the residual stream, (B, T, C).
+
+Each is replaced in one of two ways:
+
+- "zero": by zeros, as if the component were not there at all. Simple, but a model
+  never saw zeros there while training, so part of what changes is the surprise.
+- "mean": by its average over the prompt's positions, the same vector at every
+  position. That keeps the component's usual "background" output and removes only
+  what it says about each token in particular.
+
+Zeroing every head of a layer does not quite remove its attention: the output
+projection adds its bias whatever comes in, the same small vector for every token.
+
+Shapes in the comments use the letters from `gpt.py`.
+"""
+
+from typing import TYPE_CHECKING, Literal, TypedDict
+
+import torch
+from torch import Tensor
+
+# Only for the type hints: `gpt.py` imports this file, so importing it back for real
+# would be circular.
+if TYPE_CHECKING:
+    from modellab.model.gpt import GPTConfig
+
+MODES = ("zero", "mean")
+
+
+class Component(TypedDict):
+    """One part of the model to switch off: a head of one layer, or one layer's MLP."""
+
+    kind: Literal["head", "mlp"]
+    layer: int  # 0 for the first block
+    head: int | None  # which head, for kind "head"; None for an MLP
+
+
+class Ablation(TypedDict):
+    """What to switch off, and what to put in its place."""
+
+    components: list[Component]
+    mode: Literal["zero", "mean"]
+
+
+def _replace(output: Tensor, mode: str) -> Tensor:
+    """What takes the place of one component's `output` (B, T, N): zeros, or its mean
+    over the T positions repeated at every position."""
+    if mode == "zero":
+        return torch.zeros_like(output)  # (B, T, N)
+    return output.mean(dim=1, keepdim=True).expand_as(output)  # (B, T, N)
+
+
+class LayerEdits:
+    """The edits for one block: which of its heads, and whether its MLP, are switched off."""
+
+    def __init__(self, heads: list[int], mlp: bool, mode: str):
+        """Hold the heads to edit, whether to edit the MLP, and the mode."""
+        self.heads = heads
+        self.mlp = mlp
+        self.mode = mode
+
+    def edit_heads(self, out: Tensor) -> Tensor:
+        """The per-head outputs `out` (B, H, T, D) with the named heads replaced."""
+        if not self.heads:
+            return out
+        # A copy, so the tensor attention computed is left as it was.
+        out = out.clone()  # (B, H, T, D)
+        for head in self.heads:
+            out[:, head] = _replace(out[:, head], self.mode)  # (B, T, D)
+        return out
+
+    def edit_mlp(self, out: Tensor) -> Tensor:
+        """The MLP's output `out` (B, T, C), replaced if this layer's MLP is switched off."""
+        return _replace(out, self.mode) if self.mlp else out
+
+
+class Edits:
+    """Which heads and MLPs to switch off in a forward pass, checked against a model's shape."""
+
+    def __init__(self, ablation: Ablation, config: "GPTConfig"):
+        """Check `ablation` against `config` and sort its components by layer.
+
+        Raises ValueError for an unknown mode or kind, a layer or head the model does
+        not have, a head missing from (or given for) a component, or an MLP in a model
+        built without them.
+        """
+        mode = ablation["mode"]
+        if mode not in MODES:
+            raise ValueError(f"The mode must be one of {', '.join(MODES)}, not {mode!r}.")
+        heads: dict[int, list[int]] = {}
+        mlps: set[int] = set()
+        for component in ablation["components"]:
+            kind, layer, head = component["kind"], component["layer"], component.get("head")
+            if not 0 <= layer < config.n_layer:
+                raise ValueError(f"There is no layer {layer}; the layers are 0 to {config.n_layer - 1}.")
+            if kind == "head":
+                if head is None or not 0 <= head < config.n_head:
+                    raise ValueError(f"There is no head {head}; each layer's heads are 0 to {config.n_head - 1}.")
+                heads.setdefault(layer, []).append(head)
+            elif kind == "mlp":
+                if head is not None:
+                    raise ValueError(f"An MLP has no heads, but head {head} was given.")
+                if not config.use_mlp:
+                    raise ValueError("This model was built without MLP layers.")
+                mlps.add(layer)
+            else:
+                raise ValueError(f"A component is a head or an MLP, not {kind!r}.")
+        self.mode = mode
+        self._layers = {
+            layer: LayerEdits(sorted(set(heads.get(layer, []))), layer in mlps, mode)
+            for layer in sorted(set(heads) | mlps)
+        }
+
+    def layer(self, index: int) -> LayerEdits | None:
+        """The edits for block `index`, or None if nothing in it is switched off."""
+        return self._layers.get(index)

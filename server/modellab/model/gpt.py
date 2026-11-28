@@ -33,6 +33,8 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+from modellab.model.edits import Edits, LayerEdits
+
 
 @dataclass
 class GPTConfig:
@@ -44,6 +46,16 @@ class GPTConfig:
     n_embd: int  # C: the width of the residual stream
     block_size: int  # the longest sequence the model can read at once (its context)
     dropout: float = 0.0  # the fraction of activations zeroed during training
+
+    # Switches that each leave one part of the architecture out ("break it"). Every
+    # part is there by default; training a model without one is the clearest way to
+    # see what that part is for. Each is a plain `if` where the part is built or used.
+    use_position: bool = True  # add a position embedding to each token
+    use_causal_mask: bool = True  # stop each token from attending to later tokens
+    use_residual: bool = True  # add each layer's output to the residual stream
+    use_layer_norm: bool = True  # normalise the stream before each layer and at the end
+    use_mlp: bool = True  # give each block an MLP after its attention
+    tie_weights: bool = True  # score next tokens with the token embedding table itself
 
 
 # Starting points for the Train screen. The parameter counts are for a vocabulary of
@@ -66,7 +78,7 @@ class Capture:
     """
 
     tok_emb: Tensor | None = None  # (B, T, C): the token embedding of each input token
-    pos_emb: Tensor | None = None  # (T, C): the position embedding of each position
+    pos_emb: Tensor | None = None  # (T, C): the position embedding of each position, if any
     # One per layer, (B, H, T, T): how much each token (row) attends to each earlier
     # token (column). With a cache the columns cover every cached token too.
     attn: list[Tensor] = field(default_factory=list)
@@ -110,6 +122,7 @@ class CausalSelfAttention(nn.Module):
         super().__init__()
         self.n_head = config.n_head
         self.head_size = config.n_embd // config.n_head
+        self.causal = config.use_causal_mask
         # One layer makes the queries, keys and values for all heads at once: it is
         # the same as three separate C -> C layers, side by side.
         self.qkv = nn.Linear(config.n_embd, 3 * config.n_embd)
@@ -119,9 +132,10 @@ class CausalSelfAttention(nn.Module):
         self.attn_dropout = nn.Dropout(config.dropout)
 
     def forward(
-        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None
+        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits | None = None
     ) -> tuple[Tensor, Tensor, tuple[Tensor, Tensor]]:
-        """Attend over `x` (B, T, C), after any cached `past` keys and values.
+        """Attend over `x` (B, T, C), after any cached `past` keys and values, with
+        any heads that `edits` switches off replaced.
 
         Returns the output (B, T, C), the attention pattern before dropout
         (B, H, T, T_total), and the keys and values for every position so far, for
@@ -157,11 +171,16 @@ class CausalSelfAttention(nn.Module):
         # Setting the forbidden scores to minus infinity makes their weight exactly 0.
         # Built by comparing positions, which every device supports (`tril` on a
         # true/false matrix is not implemented on every GPU backend).
-        offset = T_total - T
-        rows = torch.arange(T, device=x.device).unsqueeze(1)  # (T, 1): query row i
-        cols = torch.arange(T_total, device=x.device).unsqueeze(0)  # (1, T_total): key column j
-        allowed = cols <= rows + offset  # (T, T_total)
-        scores = scores.masked_fill(~allowed, float("-inf"))  # (B, H, T, T_total)
+        # Break it: without the mask every token sees every other, later ones too.
+        # Training like that shows why the mask is there: the model learns to copy
+        # the next token instead of predicting it, and has nothing to copy when it
+        # writes text of its own.
+        if self.causal:
+            offset = T_total - T
+            rows = torch.arange(T, device=x.device).unsqueeze(1)  # (T, 1): query row i
+            cols = torch.arange(T_total, device=x.device).unsqueeze(0)  # (1, T_total): key column j
+            allowed = cols <= rows + offset  # (T, T_total)
+            scores = scores.masked_fill(~allowed, float("-inf"))  # (B, H, T, T_total)
 
         # Softmax turns each row of scores into weights between 0 and 1 that sum to 1.
         pattern = F.softmax(scores, dim=-1)  # (B, H, T, T_total)
@@ -170,6 +189,9 @@ class CausalSelfAttention(nn.Module):
         # randomly ignores some links between tokens while training, so the model
         # cannot come to rely on any single one.
         out = self.attn_dropout(pattern) @ v  # (B, H, T, D)
+        # Edits (see `edits.py`) can replace a head's output here, to see what it does.
+        if edits is not None:
+            out = edits.edit_heads(out)  # (B, H, T, D)
 
         # Put the heads side by side again, then mix them.
         out = out.transpose(1, 2).contiguous().view(B, T, C)  # (B, T, C)
@@ -212,6 +234,16 @@ class MLP(nn.Module):
 # [/excerpt]
 
 
+def _layer_norm(config: GPTConfig) -> nn.Module:
+    """A layer norm of the stream's width, or, with the switch off, a layer that passes
+    its input on unchanged."""
+    # Break it: without layer norm nothing holds the size of the numbers steady, so
+    # training is fragile, and a learning rate that suits the full model can diverge.
+    if not config.use_layer_norm:
+        return nn.Identity()
+    return nn.LayerNorm(config.n_embd)
+
+
 # [excerpt: block]
 class Block(nn.Module):
     """One transformer block: attention, then the MLP, each added to the residual stream.
@@ -224,16 +256,19 @@ class Block(nn.Module):
     def __init__(self, config: GPTConfig):
         """Make the block's two layer norms, its attention and its MLP."""
         super().__init__()
-        self.ln_1 = nn.LayerNorm(config.n_embd)
+        self.ln_1 = _layer_norm(config)
         self.attn = CausalSelfAttention(config)
-        self.ln_2 = nn.LayerNorm(config.n_embd)
-        self.mlp = MLP(config)
+        self.ln_2 = _layer_norm(config)
+        # Break it: a block can be built with attention only, to see what the MLP adds.
+        self.mlp = MLP(config) if config.use_mlp else None
         self.dropout = nn.Dropout(config.dropout)
+        self.residual = config.use_residual
 
     def forward(
-        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None
+        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits | None = None
     ) -> tuple[Tensor, Tensor, tuple[Tensor, Tensor]]:
-        """Update the residual stream `x` (B, T, C).
+        """Update the residual stream `x` (B, T, C), with any heads or MLP that
+        `edits` switches off replaced.
 
         Returns the new residual stream (B, T, C), the attention pattern, and the
         keys and values for the cache (see `CausalSelfAttention.forward`).
@@ -241,9 +276,19 @@ class Block(nn.Module):
         # Layer norm rescales each token's vector to mean 0 and spread 1 before the
         # layer reads it ("pre-norm"), so every layer sees inputs of a steady size
         # however much earlier blocks have added to the stream.
-        attn_out, pattern, kv = self.attn(self.ln_1(x), past)  # (B, T, C)
-        x = x + self.dropout(attn_out)  # (B, T, C)
-        x = x + self.dropout(self.mlp(self.ln_2(x)))  # (B, T, C)
+        attn_out, pattern, kv = self.attn(self.ln_1(x), past, edits)  # (B, T, C)
+        attn_out = self.dropout(attn_out)  # (B, T, C)
+        # Break it: without the residual connection each output replaces the stream
+        # instead of being added to it. Training like that shows why the connection is
+        # there: everything from the embeddings must pass through every layer, and the
+        # gradient has no short path back to the first ones.
+        x = (x + attn_out) if self.residual else attn_out  # (B, T, C)
+        if self.mlp is not None:  # None when built with attention only (see __init__)
+            mlp_out = self.dropout(self.mlp(self.ln_2(x)))  # (B, T, C)
+            # Edits (see `edits.py`) can replace the MLP's output, to see what it does.
+            if edits is not None:
+                mlp_out = edits.edit_mlp(mlp_out)  # (B, T, C)
+            x = (x + mlp_out) if self.residual else mlp_out  # (B, T, C)
         return x, pattern, kv
 
 
@@ -265,17 +310,23 @@ class GPT(nn.Module):
 
         # Two lookup tables: one vector per token id, and one per position.
         self.tok_emb = nn.Embedding(config.vocab_size, config.n_embd)  # (V, C)
-        self.pos_emb = nn.Embedding(config.block_size, config.n_embd)  # (block_size, C)
+        # Break it: a model can be built with no position table, to see what it is
+        # for: without it the model cannot tell what order its tokens came in.
+        self.pos_emb = None
+        if config.use_position:
+            self.pos_emb = nn.Embedding(config.block_size, config.n_embd)  # (block_size, C)
         self.dropout = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList(Block(config) for _ in range(config.n_layer))
-        self.ln_f = nn.LayerNorm(config.n_embd)
+        self.ln_f = _layer_norm(config)
         # The output projection turns a C-wide vector into one score per token.
         self.head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
         # Weight tying: the output projection uses the token embedding table itself.
         # A token's embedding then serves both to read it in and to score it as the
         # next token, so tokens used alike end up alike both ways, and the model has
-        # V * C fewer numbers to learn.
-        self.head.weight = self.tok_emb.weight
+        # V * C fewer numbers to learn. Break it: untied, the projection has its own
+        # V * C weights, to see what tying saves.
+        if config.tie_weights:
+            self.head.weight = self.tok_emb.weight
 
         self._init_weights()
 
@@ -295,8 +346,9 @@ class GPT(nn.Module):
         # 1 / sqrt(2 * n_layer) keeps its size about the same however deep the model.
         scale = 1 / math.sqrt(2 * self.config.n_layer)
         for block in self.blocks:
-            for layer in (block.attn.proj, block.mlp.proj):
-                nn.init.normal_(layer.weight, mean=0.0, std=0.02 * scale)
+            nn.init.normal_(block.attn.proj.weight, mean=0.0, std=0.02 * scale)
+            if block.mlp is not None:  # None in a block built with attention only
+                nn.init.normal_(block.mlp.proj.weight, mean=0.0, std=0.02 * scale)
 
     def forward(
         self,
@@ -304,6 +356,7 @@ class GPT(nn.Module):
         targets: Tensor | None = None,
         capture: Capture | None = None,
         cache: KVCache | None = None,
+        edits: Edits | None = None,
     ) -> tuple[Tensor, Tensor | None]:
         """Score every possible next token after each position of `idx` (B, T).
 
@@ -312,10 +365,18 @@ class GPT(nn.Module):
         - `cache`, an empty list on the first call, makes later calls take only the
           new tokens in `idx`; it is updated in place with every layer's keys and
           values. Positions carry on from the number of tokens already cached.
+        - `edits`, an `Edits`, replaces the outputs of the heads and MLPs it names.
 
         Returns the logits (B, T, V) and the loss, or None without `targets`.
         """
         B, T = idx.shape
+        # Without the mask a token's keys and values depend on the tokens after it,
+        # so the ones kept from an earlier step go out of date: a cache would be wrong.
+        if cache is not None and not self.config.use_causal_mask:
+            raise ValueError("A model without the causal mask cannot use the key-value cache.")
+        # A mean over positions needs every position at once, not just the new ones.
+        if cache is not None and edits is not None:
+            raise ValueError("Edits cannot be combined with the key-value cache.")
         past_length = cache[0][0].shape[2] if cache else 0
         if past_length + T > self.config.block_size:
             raise ValueError(
@@ -330,20 +391,25 @@ class GPT(nn.Module):
         # token is.
         positions = torch.arange(past_length, past_length + T, device=idx.device)  # (T,)
         tok = self.tok_emb(idx)  # (B, T, C)
-        pos = self.pos_emb(positions)  # (T, C)
-        # Adding them gives the start of the residual stream. The (T, C) position
-        # vectors are added to every sequence in the batch.
-        x = self.dropout(tok + pos)  # (B, T, C)
+        x = tok  # (B, T, C)
+        pos = None
+        if self.pos_emb is not None:  # None when built without positions (see __init__)
+            pos = self.pos_emb(positions)  # (T, C)
+            # Adding them gives the start of the residual stream. The (T, C) position
+            # vectors are added to every sequence in the batch.
+            x = tok + pos  # (B, T, C)
+        x = self.dropout(x)  # (B, T, C)
         # [/excerpt]
 
         if capture is not None:
             capture.tok_emb = _keep(tok)
-            capture.pos_emb = _keep(pos)
+            capture.pos_emb = _keep(pos) if pos is not None else None
             capture.resid.append(_keep(x))
 
         for layer, block in enumerate(self.blocks):
             past = cache[layer] if past_length > 0 else None
-            x, pattern, kv = block(x, past)  # (B, T, C)
+            layer_edits = edits.layer(layer) if edits is not None else None
+            x, pattern, kv = block(x, past, layer_edits)  # (B, T, C)
             if cache is not None:
                 # The first call fills the cache; later calls replace each layer's
                 # entry with the longer one that now includes the new tokens.
@@ -389,7 +455,7 @@ class GPT(nn.Module):
         # layer norms inside each block.
         x = self.ln_f(resid)  # (B, T, C)
         # Each score is the dot product of the vector with one token's embedding
-        # (the weights are tied): the more alike they are, the likelier that token.
+        # (when the weights are tied): the more alike they are, the likelier that token.
         logits = self.head(x)  # (B, T, V)
         return logits
 
