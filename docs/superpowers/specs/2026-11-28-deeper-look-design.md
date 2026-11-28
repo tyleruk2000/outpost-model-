@@ -50,22 +50,53 @@ job, and says so.
    with citations, evaluation against a question set, a strong model generating
    training data and judging answers, and the measured comparison of prompting,
    retrieval, fine-tuning and their combination, with cost and latency.
-6. **Industry track**: a written curriculum tied to the labs: how training at scale
+6. **Agents lab** (the owner's brief, 2026-11-28: "what companies are doing with the
+   agentic thing"): an agent is a model run in a loop that can call tools and act on
+   the results. The lab shows that loop with nothing hidden: the tools described to the
+   model, the model's decision to call one, the call, the result fed back, and the next
+   decision, as a trace that can be stepped through; then the things companies build
+   on it: tool design, planning and multi-step tasks, memory, retrieval as a tool,
+   several agents working together, the Model Context Protocol, guardrails and
+   permissions, evaluating whether an agent did the job, cost and failure modes.
+   Outpost already offers read-only tools to a model and to other programs over MCP,
+   so Outpost's own tools are the worked example. Needs a capable model through a
+   connector (project 2).
+7. **Industry track**: a written curriculum tied to the labs: how training at scale
    differs from this, serving and cost, evaluation and safety, the roles in an AI
-   company, and interview-style exercises. Claims about industry practice are sourced
-   and dated.
-7. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
+   company, and interview-style exercises. Includes experiment tracking as teams do it:
+   sending a run's metrics to TensorBoard, trackio or Weights & Biases and seeing what
+   those tools add. Claims about industry practice are sourced and dated.
+8. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
    search-box completion.
-8. **Audit, then refactoring**: a full audit of the codebase to the owner's written
+9. **Audit, then refactoring**: a full audit of the codebase to the owner's written
    brief (findings by severity with evidence, effort and regression risk; Beads tickets;
    an implementation plan; no code changed during the audit), then refactoring only
    when authorised.
 
-Projects 2 to 7 each get their own design. From project 2 the lab may connect outside
+Projects 2 to 8 each get their own design. From project 2 the lab may connect outside
 the machine, but only through a connector the person has switched on, each stating what
 is sent where; with none switched on the lab is as offline as it is today. Projects 3,
-4, 5 and 7 share a stated goal: **export what is trained in a form Outpost can load,
+4, 5 and 8 share a stated goal: **export what is trained in a form Outpost can load,
 and score it with Outpost's own tests**.
+
+## Other tools: learn from them, link to them
+
+The owner named tools to take inspiration from and to send the learner to where they
+do something better (2026-11-28): TensorFlow Playground, Transformer Explainer,
+TensorBloom, Weights & Biases, TensorBoard, trackio and LLaMA-Factory. The rule for
+this and every later project:
+
+- Where another tool shows an idea better or at a scale this lab cannot, the relevant
+  panel and guide say so and link to it ("See this at full size in …"), with one line
+  on what to look at there. A **Resources** page collects them by topic.
+- Every link is opened and checked when it is added, described from what is actually
+  there, and dated. Nothing is described from memory.
+- Ideas worth borrowing are named as borrowed. For this project: instant feedback when
+  a setting changes (TensorFlow Playground) for the break-it switches and the odds
+  controls; the guided, animated single pass (Transformer Explainer) for the
+  Walkthrough; run comparison and tracked settings (Weights & Biases, TensorBoard,
+  trackio) for Compare runs; and a point-and-click fine-tuning flow (LLaMA-Factory) for
+  the later tuning lab.
 
 ## Goals
 
