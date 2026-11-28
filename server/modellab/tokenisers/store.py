@@ -71,6 +71,7 @@ class TokeniserInfo:
 
 
 def _tokenisers_dir(data_dir: Path) -> Path:
+    """The folder that holds every tokeniser's own folder."""
     return Path(data_dir) / "tokenisers"
 
 

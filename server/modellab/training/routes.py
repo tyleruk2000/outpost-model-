@@ -19,10 +19,12 @@ class NewRun(BaseModel):
 
 
 def _store(request: Request) -> RunStore:
+    """The app's run store, which reads and writes the runs' files."""
     return request.app.state.worker.store
 
 
 def _worker(request: Request) -> TrainingWorker:
+    """The app's training worker, which runs one training run at a time."""
     return request.app.state.worker
 
 

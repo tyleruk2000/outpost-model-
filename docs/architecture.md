@@ -1,0 +1,172 @@
+# Architecture
+
+How the lab is put together: its processes and how data flows between them, what it
+keeps on disk, the API, the socket other kinds of model plug into, and why things are
+the way they are. The design it was built from, with the full intent and the calls
+made along the way, is in
+[`superpowers/specs/2026-11-28-model-lab-design.md`](superpowers/specs/2026-11-28-model-lab-design.md).
+
+## Processes and data flow
+
+```
+Browser: React + TypeScript web app (web/), built by Vite
+   │   HTTP JSON for actions and inspection
+   │   one SSE stream (/api/events) for live events
+   │   SSE responses from /api/generate and /api/chat
+   ▼
+One Python process, bound to 127.0.0.1 (server/modellab/)
+   ├── FastAPI app (app.py): every route, error handling, and the built web app
+   ├── event bus (events.py): in-process publish/subscribe, fanned out to SSE streams
+   ├── training worker thread (training/worker.py): at most one run at a time
+   └── tokeniser threads (tokenisers/store.py): one per byte-pair tokeniser being trained
+          │
+          ▼
+   data directory: plain files (MODELLAB_DATA, default <repo>/data)
+```
+
+There is one server process. `scripts/start.sh` builds the web app into `web/dist`
+and starts the server, which serves both the API (under `/api`) and the built app on
+`http://127.0.0.1:8321` (or `PORT`). In development, `scripts/dev.sh` runs the server
+and Vite's dev server on `:5173`, which forwards `/api` to the server, so the browser
+only ever talks to one origin on this machine.
+
+A typical journey through the code:
+
+1. **Datasets.** `POST /api/datasets` reads every `.md` and `.txt` file under a folder
+   (or the built-in `datasets/sample.txt`), splits each file 90/10 and writes the two
+   splits. The source folder is only ever read.
+2. **Tokenisers.** `POST /api/tokenisers` trains a character tokeniser at once, or
+   starts a byte-pair tokeniser on a background thread, which publishes
+   `tokeniser.progress` events and ends with `tokeniser.ready` or `tokeniser.failed`.
+3. **Training.** `POST /api/runs` checks the settings against the model kind, loads the
+   tokeniser, encodes both splits into id tensors, creates the run directory and hands
+   a `TrainContext` to the kind's `train` on the worker thread. Every row the loop
+   reports (`run.step`, `run.eval`, `run.checkpoint`) is appended to `metrics.jsonl`
+   *and* published; status changes are written to `status.json` and published as
+   `run.status`. The web app draws the charts from `GET /api/runs/{id}/metrics` and
+   appends live rows as they arrive.
+4. **Explore.** `POST /api/inspect` loads a checkpoint through the run's kind as an
+   adapter, runs one forward pass with a `Capture`, and returns only the parts asked for
+   (embeddings, an attention row or one head's pattern, the residual stream and logit
+   lens, the odds).
+5. **Step through and Chat.** `POST /api/generate` and `POST /api/chat` stream one
+   event per generated token, each with its candidates and timings.
+
+Every screen's "Where this happens in the code" panel reads `GET /api/source/{name}`:
+the server scans its own source for regions marked `# [excerpt: name]` (see
+[CONTRIBUTING](../CONTRIBUTING.md#source-excerpts)).
+
+## The data directory, on disk
+
+All state is files under the data directory: `MODELLAB_DATA` if set, else `data/` in
+the repository (git-ignored). After making a dataset, a character and a byte-pair
+tokeniser and one run, it looks like this (ids are 12 hex characters):
+
+```
+data/
+├── datasets/<id>/
+│   ├── info.json          name, source folder, files read and skipped, split sizes, preview
+│   ├── train.txt          the first 90% of every file, joined with blank lines
+│   └── val.txt            the last 10% of every file, joined the same way
+├── tokenisers/<id>/
+│   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
+│   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
+└── runs/<id>/
+    ├── config.json        id, kind, settings, total steps, created_at; written once
+    ├── status.json        status, last step, last evaluation's losses, error; rewritten as it changes
+    ├── metrics.jsonl      every reported row, one JSON object per line
+    └── checkpoints/
+        └── step_<N>.pt    model weights, optimiser state, step, config, batch generator state
+```
+
+For scale: the Outpost guides' dataset is about 1.1 MB of text; a Small run of 600
+steps writes about 420 kB of metrics and a 9.6 MB checkpoint every 100 steps (the
+weights are a third of that; AdamW's two running averages are the rest).
+
+Files are written to a temporary name and renamed into place, and a dataset is built in
+a hidden staging folder and renamed, so a reader never sees half a file and a
+half-made item is never listed.
+
+## The API, in outline
+
+Every error a person can act on comes back as
+`{"error": {"code", "message", "hint"}}` with a suitable status; the message says what
+happened, the hint what to do.
+
+| Area | Routes |
+| --- | --- |
+| System | `GET /api/system` (device, devices, torch version, data folder) |
+| Live events | `GET /api/events` (SSE) |
+| Datasets | `GET /api/datasets`, `POST /api/datasets`, `GET /api/datasets/default-source`, `GET /api/datasets/{id}` |
+| Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
+| Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form) |
+| Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue` |
+| Explore | `POST /api/inspect`, `GET /api/runs/{id}/vocab-map`, `POST /api/runs/{id}/neighbours` |
+| Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
+| Code excerpts | `GET /api/source`, `GET /api/source/{name}` |
+
+Anything else under `/api` is a `not_found` error; any other path gets the web app.
+
+**Live events** on `/api/events`, one JSON object per `data:` line, with a comment line
+every 15 seconds when nothing happens:
+
+| Type | Fields | When |
+| --- | --- | --- |
+| `run.status` | `run_id`, `status`, `error` | a run starts, pauses, resumes, stops, finishes or fails |
+| `run.step` | `run_id`, `step`, `loss`, `lr`, `grad_norm`, `tokens_per_s` | after every training step |
+| `run.eval` | `run_id`, `step`, `train_loss`, `val_loss`, `sample`, `layers` | at every evaluation |
+| `run.checkpoint` | `run_id`, `step` | when a checkpoint is saved |
+| `tokeniser.progress` | `tokeniser_id`, `done`, `total` | every 16 merges of a byte-pair tokeniser |
+| `tokeniser.ready` | `tokeniser_id` | a tokeniser has been stored |
+| `tokeniser.failed` | `tokeniser_id` | a byte-pair tokeniser's training failed |
+
+**The streaming endpoints**, `/api/generate` and `/api/chat`, answer with their own
+`text/event-stream`: one event per generated token (`index`, `token`, `candidates`, `ms`,
+`cache_used`, `computed_positions`, `reused_positions`), then
+`{"done": true, "text", "total_ms"}`. Chat sends `{"prompt"}` first, the exact script
+the model was given, and stops at the first token holding a new line. Anything wrong
+with a request is refused before the stream starts; a failure while writing ends the
+stream with an `{"error": {...}}` event.
+
+## Model kinds and adapters
+
+The framework does not assume a text generator. A **model kind**
+(`kinds/base.py` `ModelKind`) declares its settings form, its checks, its training
+loop, what a trained model can do (`capabilities`, such as `"generate"`) and which
+Explore panels apply. Runs, checkpoints, datasets, tokenisers, live events and the Train
+screen are shared. Kinds register in `kinds/registry.py`; each run stores its kind's id.
+
+Explore and Chat talk to a trained model through an **adapter**
+(`ModelAdapter`: describe, tokenise, forward with optional embeddings, attention and
+residual streams, and the embedding table; `GeneratingAdapter` adds `unembed` and
+`generate`). The hand-written GPT (`kinds/gpt_kind.py`) is the only kind built so far.
+How to add another is in [adding a model kind](adding-a-model-kind.md).
+
+## Why things are the way they are
+
+- **Files, not a database.** Everything a person makes is a folder they can open, copy,
+  back up or delete by hand: text, JSON and PyTorch files. There is one user and little
+  data, so a database would add a dependency and hide the state for no gain.
+- **One run at a time.** Training uses all of a laptop's CPU or GPU; two runs would each
+  go at half speed and make timings meaningless. A second start is refused with
+  `run_in_progress`, naming the run that is training.
+- **Training in a thread of the server process.** No job queue or second process to
+  install or keep alive. Pause and stop are honoured between steps, so a step is never
+  cut in half. A run cut off by the server stopping is marked `interrupted` next time
+  and can carry on from its last checkpoint, drawing the same batches.
+- **Inspection and generation on the CPU.** They are one forward pass, or a few hundred
+  small ones, for small models: quick enough on a CPU, and it leaves the accelerator to
+  a training run that may be using it.
+- **Token ids, not text, between steps.** Step through and Chat send the token ids the
+  model wrote back to the server, not the decoded text. Re-encoding text can cut it
+  differently from how the model wrote it (with BPE, half a character, or two tokens
+  that encoding would merge), and every panel would then show a different input from
+  the one the model generated from.
+- **Only 127.0.0.1, and no outbound requests.** The server listens on this machine only.
+  Nothing the app does reaches the internet: no fonts, scripts or analytics from a CDN,
+  and FastAPI's own documentation pages (which load from a CDN) are switched off. The
+  end-to-end test blocks and fails on any request off the machine.
+- **No black boxes.** The model, tokenisers, training loop and sampler are written out;
+  PyTorch supplies tensors, autograd, a few basic layers, `F.cross_entropy`, `F.gelu`,
+  `F.softmax` and AdamW. A test checks no ready-made transformer, attention, trainer or
+  tokeniser is imported.

@@ -9,8 +9,8 @@
    loss: cross-entropy, at the end of `GPT.forward`).
 3. Backpropagation (`loss.backward()`) works out, for every weight, which way and
    how strongly it should change to make the loss a little smaller: its gradient.
-4. The optimiser (AdamW) moves every weight a small step along its gradient. The
-   learning rate sets how big that step is.
+4. The optimiser (AdamW) moves every weight a small step against its gradient, the
+   way that lowers the loss. The learning rate sets how big that step is.
 
 Every so often the loop stops to evaluate: it measures the loss on text the model
 never trains on (the validation split), writes a short sample, and records how big
@@ -90,9 +90,13 @@ def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) 
 def clip_gradients(model: nn.Module, max_norm: float) -> float:
     """Shrink all the gradients together if their combined size is over `max_norm`.
 
-    Now and then a batch gives a huge gradient, and one huge step can undo much of
-    what the model has learnt. Clipping keeps the direction of the step but caps its
-    length. Returns the combined size (the norm) before clipping.
+    Now and then a batch unlike the others gives a huge gradient. AdamW keeps running
+    averages of every weight's gradients and their squares, and one huge gradient
+    would swamp them for many steps. Clipping keeps the gradients' direction but caps
+    their combined size, so that batch counts no more than an ordinary one. (It does
+    not make AdamW's steps smaller: AdamW scales each step to about the learning rate
+    whatever the size of the gradients.) Returns the combined size (the norm) before
+    clipping.
     """
     grads = [p.grad for p in model.parameters() if p.grad is not None]
     # The norm of all the gradients as if they were one long vector: the square root
@@ -127,7 +131,8 @@ def training_step(
     # Backward: the gradient of the loss with respect to every weight.
     loss.backward()
 
-    # Cap the size of the step, then take it at this step's learning rate.
+    # Cap the size of the gradients, then step at this step's learning rate.
+    # `clip_gradients` scales every `.grad` in place, so the optimiser sees the capped ones.
     grad_norm = clip_gradients(model, grad_clip)
     for group in optimiser.param_groups:
         group["lr"] = lr
@@ -153,8 +158,8 @@ def estimate_loss(
     model.eval()
     with torch.no_grad():
         for _ in range(EVAL_BATCHES):
-            inputs, targets = get_batch(ids, batch_size, block_size, generator)
-            _, loss = model(inputs.to(device), targets.to(device))
+            inputs, targets = get_batch(ids, batch_size, block_size, generator)  # (B, T) each
+            _, loss = model(inputs.to(device), targets.to(device))  # a single number
             losses.append(loss.item())
     # Back to training mode, so dropout is on again for the next training step.
     model.train()

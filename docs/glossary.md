@@ -1,0 +1,410 @@
+# Glossary
+
+Every term the app uses, in alphabetical order, in a sentence or two, with the guide
+that explains it properly. A name in brackets after a heading is another name the same
+thing goes by, or the setting's name in a run's config. Settings on the Train screen are
+marked *(setting)*.
+
+### AdamW
+
+The optimiser the lab trains with (PyTorch's `torch.optim.AdamW`). It keeps a running
+average of each weight's gradients and of their squares, and steps by the first divided
+by the square root of the second, plus weight decay. See
+[the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Adapter (model adapter)
+
+How Explore and Chat talk to a trained model of any kind: tokenise, describe its shape,
+run a forward pass and return its insides. See
+[adding a model kind](adding-a-model-kind.md).
+
+### Attention
+
+The step in each block where every token gathers information from itself and the tokens
+before it, by comparing its query with their keys and averaging their values. See
+[attention](concepts/attention.md).
+
+### Attention heads (`n_head`, head)
+
+*(setting)* How many independent attention computations each block runs side by side,
+each on `C / H` of the numbers. The width must divide evenly between them. See
+[attention](concepts/attention.md).
+
+### Attention pattern
+
+For one head, the `(T, T)` table of weights saying how much each token (row) attends to
+each token (column); each row sums to 1 and everything above the diagonal is 0. See
+[attention](concepts/attention.md).
+
+### Batch
+
+The windows of text one training step learns from at once, inputs of shape `(B, T)`.
+See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Batch size (`batch_size`)
+
+*(setting)* How many windows of text each step learns from. A bigger batch gives a
+steadier direction and a slower step. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Block (transformer block)
+
+One layer of the model: attention, then the feed-forward layer, each applied to a
+layer-normed copy of the residual stream and added back to it. See
+[the residual stream](concepts/residual-stream.md).
+
+### Branching
+
+In Step through, clicking a candidate other than the token drawn: that step is asked for
+again with the token forced, and what came after it is dropped. See
+[sampling](concepts/sampling.md).
+
+### Byte-pair encoding (BPE)
+
+A tokeniser that starts from the 256 bytes and learns merges of frequent neighbouring
+pairs, so common words become one token. See [tokens](concepts/tokens.md).
+
+### Carry on (continue, resume)
+
+Restarting a run that stopped, failed or was interrupted from its last checkpoint; steps
+after that checkpoint are dropped and taken again, drawing the same batches. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Causal mask
+
+The rule that a token may not attend to tokens after it, applied by setting those scores
+to minus infinity before softmax. See [attention](concepts/attention.md).
+
+### Character tokeniser
+
+A tokeniser with one token per distinct character in the training text, plus the
+unknown token at id 0. See [tokens](concepts/tokens.md).
+
+### Checkpoint
+
+A saved copy of a run at one step: the weights, the optimiser's running averages and
+where the random batches had got to. Explore and Chat open checkpoints. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Chunk
+
+A piece of text BPE works within: a run of non-space characters with at most one space
+in front, or a single whitespace character. Merges never cross a chunk's edge. See
+[tokens](concepts/tokens.md).
+
+### Context length (`block_size`, context)
+
+*(setting)* The most tokens the model can read at once: there is one position embedding
+per position and no more. Longer text is cut to its last `block_size` tokens. See
+[embeddings](concepts/embeddings.md).
+
+### Cosine similarity
+
+How alike two vectors' directions are: 1 for the same, 0 for unrelated, -1 for opposite.
+Explore's nearest neighbours use it on rows of the token embedding table. See
+[embeddings](concepts/embeddings.md).
+
+### Cross-entropy
+
+The loss: minus the natural log of the probability the model gave to the right next
+token, averaged over every position. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Dataset (`dataset_id`)
+
+*(setting)* The text a model learns from: every `.md` and `.txt` file under a folder,
+read as written, with the last tenth of each file held back for validation. See
+[tokens](concepts/tokens.md).
+
+### Device (`device`)
+
+*(setting)* Where the arithmetic is done: `cpu`, `mps` (a Mac's graphics processor) or
+`cuda` (an NVIDIA card); `auto` picks the best available. Explore and Chat always run on
+the CPU. See [the architecture](architecture.md).
+
+### Dropout (`dropout`)
+
+*(setting)* The fraction of values zeroed at random during training, so the model cannot
+lean on any single one; it is off when evaluating and generating. See
+[the residual stream](concepts/residual-stream.md).
+
+### Embedding
+
+A vector of `C` numbers standing for a token or a position, looked up from a learned
+table. See [embeddings](concepts/embeddings.md).
+
+### Evaluate every (`eval_interval`)
+
+*(setting)* How many steps between evaluations. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Evaluation
+
+A pause in training to measure without learning: the loss averaged over 20 batches of
+each split, a 200-token sample, and every parameter's size and spread. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Feed-forward layer (MLP)
+
+The second half of a block: widen each token's vector to `4C`, apply GELU, narrow back
+to `C`, working on each token on its own. See
+[the residual stream](concepts/residual-stream.md).
+
+### Forced token
+
+A token chosen by you for a step instead of the one drawn. The random draw is still
+made, so later steps draw as they would have. See [sampling](concepts/sampling.md).
+
+### GELU
+
+The smooth bend in the feed-forward layer, roughly "keep positive numbers, squash
+negative ones"; without a bend, two linear layers would be no better than one. See
+[the residual stream](concepts/residual-stream.md).
+
+### Generation loop
+
+Writing text: run the tokens so far through the model, reshape the last position's
+scores, pick one token, append it, repeat. See [sampling](concepts/sampling.md).
+
+### Gradient
+
+For each weight, how much the loss would change if that weight changed a little: which
+way and how strongly to move it. `loss.backward()` computes every one. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Gradient clipping (`grad_clip`, clipping)
+
+*(setting)* The largest the combined size of all the gradients may be; a bigger set is
+scaled down to it before the optimiser sees it. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Gradient norm
+
+The size of all the gradients together: the square root of the sum of every gradient
+squared. The run's chart shows it before clipping. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Greedy
+
+Always taking the single likeliest token: temperature 0, or top-k 1. See
+[sampling](concepts/sampling.md).
+
+### Key
+
+The vector a token offers to be matched against queries in attention: "what do I
+contain?". See [attention](concepts/attention.md).
+
+### Key-value cache (KV cache)
+
+The keys and values attention made for earlier tokens, kept between generation steps so
+each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
+
+### Layer norm
+
+Rescaling each token's vector to mean 0 and spread 1, then applying a learned scale and
+shift, before each part of a block and at the end (`ln_1`, `ln_2`, `ln_f`). See
+[the residual stream](concepts/residual-stream.md).
+
+### Layers (`n_layer`)
+
+*(setting)* How many blocks are stacked. See
+[the residual stream](concepts/residual-stream.md).
+
+### Learning rate (`learning_rate`)
+
+*(setting)* How big a step the optimiser takes; under AdamW, roughly how far each weight
+moves per step. It warms up, then decays to a tenth. See
+[the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Logit
+
+The model's raw score for one token as the next token; softmax turns a row of logits
+into probabilities. See [sampling](concepts/sampling.md).
+
+### Logit lens
+
+Applying the final layer norm and output projection to the residual stream part-way
+through the model, to see what it would guess if it stopped there. See
+[the residual stream](concepts/residual-stream.md).
+
+### Loss
+
+One number for how wrong the model's guesses were on a batch; here, cross-entropy.
+Training pushes it down. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Merge
+
+One learned step of byte-pair encoding: a pair of neighbouring tokens that becomes a new
+token with id `256 + i`. See [tokens](concepts/tokens.md).
+
+### Model kind (kind)
+
+One sort of model the lab can train, with its own settings, training loop and loader;
+the hand-written GPT is the first. See [adding a model kind](adding-a-model-kind.md).
+
+### Nearest neighbours
+
+The tokens whose embedding rows point most nearly the same way as a chosen token's, by
+cosine similarity. See [embeddings](concepts/embeddings.md).
+
+### Norm
+
+The size of a vector or tensor: the square root of the sum of its numbers squared.
+See [the residual stream](concepts/residual-stream.md).
+
+### Overfitting
+
+Learning the training text by heart: training loss keeps falling while validation loss
+stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Parameter (weight)
+
+One of the numbers the model learns; the lab counts them for each model. "Weight" is
+used loosely for any of them. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Position embedding (`pos_emb`)
+
+A learned table with one row per position, added to the token embedding so the model
+can tell order. See [embeddings](concepts/embeddings.md).
+
+### Preset
+
+A starting point for the model's shape and learning rate: Tiny, Small or Medium. Every
+field can still be changed. See [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Query
+
+The vector a token uses to look for matches among the keys in attention: "what am I
+looking for?". See [attention](concepts/attention.md).
+
+### Residual stream
+
+Each token's running vector, shape `(T, C)`, from the embeddings to the end; every block
+adds to it and none replaces it. See [the residual stream](concepts/residual-stream.md).
+
+### Run
+
+One training of one model with one set of settings, kept on disk with its metrics,
+samples and checkpoints. See [the architecture](architecture.md).
+
+### Sample
+
+Text the model writes. At each evaluation a run writes a 200-token sample from its
+sample prompt at temperature 0.8 with a fixed seed. See [sampling](concepts/sampling.md).
+
+### Sample prompt (`sample_prompt`)
+
+*(setting)* The text each evaluation's sample continues; a new line by default. See
+[sampling](concepts/sampling.md).
+
+### Save every (`checkpoint_interval`)
+
+*(setting)* How many steps between checkpoints; one is also saved at the last step and
+when a run is stopped. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Seed (`seed`)
+
+*(setting)* The number random draws start from, so the same settings give the same
+starting weights, batches or text. See [sampling](concepts/sampling.md).
+
+### Softmax
+
+Turning scores into probabilities: `exp(zᵢ) / Σ exp(zⱼ)`, each between 0 and 1, all
+summing to 1. See [sampling](concepts/sampling.md).
+
+### Step
+
+One turn of a loop: in training, one batch and one optimiser update; in generation, one
+new token. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Temperature
+
+The number scores are divided by before softmax: below 1 sharpens the probabilities,
+above 1 flattens them, 0 is greedy. See [sampling](concepts/sampling.md).
+
+### Token
+
+One piece of text as the model sees it: a character, a byte, or a run of bytes that
+often go together. See [tokens](concepts/tokens.md).
+
+### Token embedding (`tok_emb`)
+
+The table with one learned row of `C` numbers per token id, shape `(V, C)`; also used,
+tied, to score next tokens at the end. See [embeddings](concepts/embeddings.md).
+
+### Token id (id)
+
+The whole number a tokeniser gives each distinct token; the model only ever sees ids.
+See [tokens](concepts/tokens.md).
+
+### Tokeniser (`tokeniser_id`)
+
+*(setting)* What cuts text into tokens and gives each an id, and turns ids back into
+text. See [tokens](concepts/tokens.md).
+
+### Top-k
+
+Keeping only the `k` likeliest tokens before the pick; every other token's probability
+becomes 0. A `k` of 0 keeps them all. See [sampling](concepts/sampling.md).
+
+### Training split (training)
+
+The first 90% of each file of a dataset: the text the model trains on, and the tokeniser
+is trained on. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Training steps (`steps`)
+
+*(setting)* How many optimiser updates the run makes. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
+### Unembedding (output projection, `head`)
+
+The last step of the model: the final layer norm, then a projection from `C` numbers to
+one score per token, sharing its weights with the token embedding. See
+[the residual stream](concepts/residual-stream.md).
+
+### Unknown token
+
+Id 0 of the character tokeniser, shown as `�`: any character not seen in the training
+text. BPE has none. See [tokens](concepts/tokens.md).
+
+### Validation split (validation)
+
+The last 10% of each file of a dataset, never trained on, so its loss shows whether what
+the model learned carries over. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Value
+
+The vector a token passes on when another token attends to it: "what do I pass on?".
+See [attention](concepts/attention.md).
+
+### Vocabulary (`vocab_size`, `V`)
+
+Every token a tokeniser can produce; its size is the number of ids and of rows in the
+token embedding. See [tokens](concepts/tokens.md).
+
+### Vocabulary map
+
+Every token's embedding squashed to two numbers by principal component analysis (PCA),
+drawn as a point. See [embeddings](concepts/embeddings.md).
+
+### Warm-up steps (`warmup_steps`, warm-up)
+
+*(setting)* For how many steps the learning rate climbs from 0 to its full size. See
+[the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Weight decay (`weight_decay`)
+
+*(setting)* How strongly every weight matrix is pulled towards zero at each step;
+biases and layer-norm parameters are left alone. See
+[the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Weight tying
+
+Using the token embedding table as the output projection too, so a token's row both
+reads it in and scores it as the next token. See [embeddings](concepts/embeddings.md).
+
+### Width (`n_embd`, `C`)
+
+*(setting)* How many numbers describe each token in the residual stream. Most of the
+parameters grow with its square. See [embeddings](concepts/embeddings.md).

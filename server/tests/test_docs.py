@@ -1,0 +1,290 @@
+"""The documentation and the teaching code keep their promises.
+
+The repository is a teaching resource, so its docs are checked like code: the code a
+learner reads has docstrings, every excerpt the app or a guide names exists, every
+link and picture in the docs resolves, the glossary covers the app's terms, and the
+model code uses no ready-made black box.
+"""
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+
+from modellab.kinds.gpt_kind import FIELDS
+from modellab.source import excerpts
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = REPO_ROOT / "server" / "modellab"
+DOCS = REPO_ROOT / "docs"
+EXPLAIN = REPO_ROOT / "web" / "src" / "content" / "explain.ts"
+
+# The code a learner reads; every public function and class in it has a docstring.
+TEACHING_PACKAGES = ["model", "tokenisers", "training"]
+
+CONCEPTS = [
+    "tokens",
+    "embeddings",
+    "attention",
+    "residual-stream",
+    "loss-and-gradients",
+    "optimiser-and-learning-rate",
+    "sampling",
+    "kv-cache",
+]
+
+# Every Markdown file a reader of the repository is pointed to.
+MARKDOWN = sorted(
+    [REPO_ROOT / "README.md", REPO_ROOT / "CONTRIBUTING.md", REPO_ROOT / "THIRD-PARTY.md", *DOCS.rglob("*.md")]
+)
+
+
+def _relative(path: Path) -> str:
+    return path.relative_to(REPO_ROOT).as_posix()
+
+
+# Docstrings
+
+
+def _undocumented(path: Path, root: Path = REPO_ROOT) -> list[str]:
+    """The public functions, classes and methods in `path` that have no docstring, as
+    `"<file>:<line> <name>"` with the file relative to `root`.
+
+    Read from the source, not by importing: a dataclass without a docstring is given
+    one made from its fields, which would hide the gap.
+    """
+    file = path.relative_to(root).as_posix()
+    defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    missing = []
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if not isinstance(node, defs) or node.name.startswith("_"):
+            continue
+        if ast.get_docstring(node) is None:
+            missing.append(f"{file}:{node.lineno} {node.name}")
+        if isinstance(node, ast.ClassDef):
+            for member in node.body:
+                if isinstance(member, defs) and not member.name.startswith("_") and ast.get_docstring(member) is None:
+                    missing.append(f"{file}:{member.lineno} {node.name}.{member.name}")
+    return missing
+
+
+def test_every_public_function_and_class_in_the_teaching_code_has_a_docstring():
+    missing = [
+        name
+        for package in TEACHING_PACKAGES
+        for path in sorted((PACKAGE / package).rglob("*.py"))
+        for name in _undocumented(path)
+    ]
+    assert missing == []
+
+
+def test_the_docstring_check_finds_a_gap(tmp_path):
+    source = tmp_path / "example.py"
+    source.write_text(
+        '"""A module."""\n'
+        "from dataclasses import dataclass\n"
+        "def public():\n    pass\n"
+        "def _private():\n    pass\n"
+        "@dataclass\nclass Point:\n    x: int\n"
+        'class Shape:\n    """Has one."""\n    def area(self):\n        return 0\n',
+        encoding="utf-8",
+    )
+    found = [entry.split(" ", 1)[1] for entry in _undocumented(source, root=tmp_path)]
+    assert found == ["public", "Point", "Shape.area"]
+
+
+# Excerpts
+
+
+def test_every_excerpt_the_teaching_text_names_is_required():
+    named = re.findall(r'excerpt: "(\w+)"', EXPLAIN.read_text(encoding="utf-8"))
+    assert named, "explain.ts names no excerpts; has its format changed?"
+    assert sorted(set(named) - set(excerpts.REQUIRED)) == []
+
+
+def _section(text: str, heading: str) -> str:
+    """The body of the `## heading` section of a Markdown text, or "" if it has none."""
+    match = re.search(rf"^## {re.escape(heading)}\s*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    return match.group(1) if match else ""
+
+
+# A "Read it" entry: [`server/modellab/model/gpt.py`](../../server/modellab/model/gpt.py), excerpt `attention`
+_READ_IT_ENTRY = re.compile(r"\[`([^`]+)`\]\([^)]*\), excerpt `(\w+)`")
+
+
+@pytest.mark.parametrize("name", CONCEPTS)
+def test_each_concept_guide_shows_where_to_see_it_and_read_it(name):
+    path = DOCS / "concepts" / f"{name}.md"
+    assert path.is_file(), f"{_relative(path)} is missing"
+    text = path.read_text(encoding="utf-8")
+    assert _section(text, "See it").strip(), "no 'See it' section"
+    entries = _READ_IT_ENTRY.findall(_section(text, "Read it"))
+    assert entries, "no 'Read it' section naming a file and an excerpt"
+    found = excerpts.all_excerpts()
+    for file, excerpt in entries:
+        assert excerpt in excerpts.REQUIRED, f"excerpt {excerpt!r} is not in excerpts.REQUIRED"
+        assert found[excerpt].file == file, f"excerpt {excerpt!r} is in {found[excerpt].file}, not {file}"
+
+
+def test_the_concepts_index_lists_every_guide():
+    index = (DOCS / "concepts" / "README.md").read_text(encoding="utf-8")
+    for name in CONCEPTS:
+        assert f"({name}.md)" in index, f"the index does not link {name}.md"
+
+
+# Links and pictures
+
+
+def _slug(heading: str) -> str:
+    """The anchor GitHub gives a heading: lower case, punctuation dropped, spaces to hyphens."""
+    text = re.sub(r"[`*_]|\[|\]\([^)]*\)", "", heading).strip().lower()
+    text = re.sub(r"[^\w\- ]", "", text)
+    return text.replace(" ", "-")
+
+
+def _anchors(path: Path) -> set[str]:
+    """Every heading anchor in a Markdown file, with GitHub's -1, -2 for repeats."""
+    seen: dict[str, int] = {}
+    anchors = set()
+    in_code = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            in_code = not in_code
+        if in_code or not re.match(r"#{1,6} ", line):
+            continue
+        slug = _slug(line.lstrip("#"))
+        count = seen.get(slug, 0)
+        anchors.add(slug if count == 0 else f"{slug}-{count}")
+        seen[slug] = count + 1
+    return anchors
+
+
+def _links(path: Path) -> list[str]:
+    """Every link and image target in a Markdown file, outside code blocks and spans."""
+    text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
+    text = re.sub(r"`[^`\n]*`", "", text)
+    targets = re.findall(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", text)
+    targets += re.findall(r"<img [^>]*src=\"([^\"]+)\"", text)
+    return targets
+
+
+def test_every_relative_link_in_the_docs_resolves():
+    broken = []
+    for path in MARKDOWN:
+        for target in _links(path):
+            if re.match(r"[a-z]+:", target):
+                continue  # a web address: not checked, and never fetched
+            file, _, anchor = target.partition("#")
+            resolved = (path.parent / file).resolve() if file else path
+            if not resolved.exists():
+                broken.append(f"{_relative(path)}: {target}")
+            elif anchor and resolved.suffix == ".md" and anchor not in _anchors(resolved):
+                broken.append(f"{_relative(path)}: {target} (no such heading)")
+    assert broken == []
+
+
+def test_every_screenshot_the_docs_show_exists_and_is_small():
+    shown = {
+        (path.parent / target).resolve()
+        for path in MARKDOWN
+        for target in _links(path)
+        if target.endswith(".png")
+    }
+    assert shown, "the docs show no screenshots"
+    for picture in sorted(shown):
+        assert picture.is_file(), f"{picture} is missing"
+        assert picture.stat().st_size < 600_000, f"{_relative(picture)} is over 600 kB"
+    # And every screenshot kept is shown somewhere.
+    kept = set((DOCS / "screenshots").glob("*.png"))
+    assert sorted(_relative(p) for p in kept - shown) == []
+
+
+# The glossary
+
+
+def _glossary_names() -> set[str]:
+    """Every name a glossary entry goes by: its `###` heading, and any names in brackets after it."""
+    names = set()
+    for heading in re.findall(r"^### (.+)$", (DOCS / "glossary.md").read_text(encoding="utf-8"), re.MULTILINE):
+        heading = heading.replace("`", "")
+        main, _, rest = heading.partition(" (")
+        names.add(main.strip().lower())
+        names.update(alias.strip().lower() for alias in rest.rstrip(")").split(",") if alias.strip())
+    return names
+
+
+# Words the teaching text emphasises that are not terms, and the entry that covers each
+# inflected term.
+_NOT_TERMS = {"after", "before clipping", "computed", "reused", "dog bites man", "man bites dog", "earliest", "is",
+              "emphasis"}
+_TERM_ENTRY = {"tokens": "token", "blocks": "block", "evaluates": "evaluation", "branches": "branching",
+               "forced": "forced token", "chunks": "chunk", "training": "training split",
+               "validation": "validation split", "id": "token id"}
+
+
+def test_the_glossary_has_every_term_the_teaching_text_uses():
+    body = EXPLAIN.read_text(encoding="utf-8")
+    emphasised = {term.lower() for term in re.findall(r"(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])", body)}
+    terms = {_TERM_ENTRY.get(term, term) for term in emphasised - _NOT_TERMS}
+    assert len(terms) > 20, "too few terms found; has explain.ts's format changed?"
+    assert sorted(terms - _glossary_names()) == []
+
+
+def test_the_glossary_has_every_setting():
+    names = _glossary_names()
+    missing = [f"{field['label']} ({field['name']})" for field in FIELDS
+               if field["label"].lower() not in names or field["name"].lower() not in names]
+    assert missing == []
+
+
+# No black boxes
+
+
+# Ready-made pieces the lab must write out itself (see CONTRIBUTING.md). The tuning lab
+# will load open models through `transformers` in a kind of its own; it will narrow this.
+FORBIDDEN_MODULES = {"transformers", "tokenizers", "tiktoken", "sentencepiece"}
+FORBIDDEN_NAMES = re.compile(r"^(Transformer\w*|MultiheadAttention|scaled_dot_product_attention|\w*Trainer)$")
+
+
+def _black_boxes(source: str) -> list[str]:
+    """The forbidden modules imported and forbidden names used in `source`, by line."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        modules: list[str] = []
+        names: list[str] = []
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            modules = [node.module or ""]
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.Attribute):
+            names = [node.attr]
+        elif isinstance(node, ast.Name):
+            names = [node.id]
+        found += [f"{node.lineno}: import {m}" for m in modules if m.split(".")[0] in FORBIDDEN_MODULES]
+        found += [f"{node.lineno}: {n}" for n in names if FORBIDDEN_NAMES.match(n)]
+    return found
+
+
+def test_the_black_box_check_finds_each_forbidden_name():
+    source = "\n".join([
+        "import torch.nn as nn",
+        "import transformers",
+        "from tokenizers import Tokenizer",
+        "from torch.nn.functional import scaled_dot_product_attention",
+        "layer = nn.TransformerEncoderLayer(8, 2)",
+        "attn = nn.MultiheadAttention(8, 2)",
+        "trainer = Trainer()",
+        "ok = nn.Linear(8, 8)  # nn.Transformer in a comment is fine",
+    ])
+    assert sorted({entry.split(":")[0] for entry in _black_boxes(source)}) == ["2", "3", "4", "5", "6", "7"]
+
+
+def test_the_lab_uses_no_black_boxes():
+    found = [
+        f"{_relative(path)}:{entry}"
+        for path in sorted(PACKAGE.rglob("*.py"))
+        for entry in _black_boxes(path.read_text(encoding="utf-8"))
+    ]
+    assert found == []

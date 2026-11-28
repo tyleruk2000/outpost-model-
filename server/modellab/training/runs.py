@@ -57,6 +57,7 @@ def _write_json(path: Path, value: dict) -> None:
 
 
 def _read_json(path: Path) -> dict:
+    """The JSON object stored at `path`."""
     return json.loads(path.read_text(encoding="utf-8"))
 
 

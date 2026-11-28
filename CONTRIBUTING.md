@@ -1,0 +1,123 @@
+# Contributing
+
+This repository is a teaching resource as much as an app: people read its model code to
+learn how language models work. So a change is judged on whether it keeps the code and
+the explanations clear and correct, as well as on whether it works. Read the
+[architecture guide](docs/architecture.md) first.
+
+## Set-up
+
+You need Python 3.13 through [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and
+[pnpm](https://pnpm.io/). On a Mac: `brew install uv node pnpm`.
+
+```bash
+(cd server && uv sync)              # the server's virtual environment, with PyTorch
+(cd web && pnpm install)            # the web app's packages
+scripts/dev.sh                      # server on :8321, web app with hot reload on :5173
+```
+
+Open <http://127.0.0.1:5173>. The dev server forwards `/api` to the Python server. Your
+data goes in `data/` (git-ignored); set `MODELLAB_DATA` to keep it somewhere else, and
+`PORT` to serve on another port. `scripts/start.sh` instead builds the web app and serves
+everything from the Python server on <http://127.0.0.1:8321>.
+
+## The three test suites
+
+| Suite | Run all | Run one |
+| --- | --- | --- |
+| Server: pytest, CPU only, no network, a real app on a temporary data folder | `cd server && uv run pytest` | `uv run pytest tests/test_gpt.py::test_causal_mask_holds` |
+| Web: Vitest and Testing Library | `cd web && pnpm test` and `pnpm typecheck` | `pnpm exec vitest run src/features/train/form.test.ts` |
+| End to end: Playwright on the built app, every request off the machine blocked | `pnpm --dir e2e exec playwright test --trace off` | `pnpm --dir e2e exec playwright test --trace off -g "a reload"` |
+
+The server suite takes under three minutes. The end-to-end suite builds the web app,
+starts the server on a spare port with a temporary data folder, and trains Tiny models
+for real; it needs `cd e2e && pnpm install` and Playwright's Chromium
+(`pnpm --dir e2e exec playwright install chromium`) the first time.
+
+Server tests use the `lab` fixture in `server/tests/conftest.py`, which gives a real app
+on a temporary data folder; models in tests are tiny so the suite stays fast on a CPU.
+`server/tests/test_docs.py` checks these docs: links and screenshots resolve, the
+glossary covers the app's terms, the concept guides name real excerpts, and the
+teaching code has its docstrings and no black boxes.
+
+Before proposing a change, run all three, plus `cd web && pnpm build`.
+
+## No black boxes
+
+The model (`server/modellab/model`), the tokenisers (`tokenisers`) and the training
+loop and sampler (`training`, `model/sampling.py`) are written out so a reader can see
+every step. PyTorch may supply tensors, autograd, `nn.Linear`, `nn.Embedding`,
+`nn.LayerNorm`, `nn.Dropout`, `F.cross_entropy`, `F.gelu`, `F.softmax` and
+`torch.optim.AdamW`. Not allowed: `nn.Transformer*`, `nn.MultiheadAttention`,
+`F.scaled_dot_product_attention`, any `Trainer`, any ready-made tokeniser
+(`tokenizers`, `tiktoken`, `sentencepiece`) and `transformers`. A test enforces this.
+
+Readability beats speed everywhere in this code. A faster version that a learner cannot
+follow is not an improvement here.
+
+## The comment standard for teaching code
+
+In `model/`, `tokenisers/` and `training/`:
+
+- **Every public function and class has a docstring** saying what it does and returns
+  (a test checks this).
+- **Tensor shapes at every step**, as a trailing comment in the letters `gpt.py` defines:
+  `B` batch, `T` sequence length, `C` width, `H` heads, `D` head size, `V` vocabulary.
+
+  ```python
+  q = q.view(B, T, H, D).transpose(1, 2)  # (B, H, T, D)
+  ```
+
+- **Comments say why**, not only what: why divide by `√D`, why the mask is minus
+  infinity, why weight decay skips biases. Assume the reader knows Python, not machine
+  learning.
+- Plain words and British spelling in comments and user-facing text ("tokeniser",
+  "optimiser", "colour"), sentence case in headings and labels.
+
+## Source excerpts
+
+Each screen shows the code that does what it explains. The code is marked in place:
+
+```python
+# [excerpt: attention]
+class CausalSelfAttention(nn.Module):
+    ...
+# [/excerpt]
+```
+
+`# [/excerpt]` closes the region opened most recently; `# [/excerpt: name]` closes one
+by name, so two regions can overlap. Every name needs a title in `TITLES` in
+`server/modellab/source/excerpts.py`, and every name in `TITLES` must have a region; the
+server checks both when it starts. The web app's `ExcerptName` type
+(`web/src/api/types.ts`) lists the same names. When you move code, move its markers with
+it; when you add a teaching region, add its title and type entry, and refer to it from
+`web/src/content/explain.ts` or a concept guide's "Read it" section.
+
+## Web screens
+
+- **Tokens only.** Colours, type sizes, spacing and radii come from the custom
+  properties in `web/src/app/tokens.css`, never literal values, so both themes are
+  defined once. Colour is for data and status; the interface itself is neutral.
+- **Every screen has loading, empty and error states** (`Loading`, `Empty`, `ErrorState`
+  in `components/StateViews.tsx`) and a test for each.
+- **Every screen explains itself.** An `ExplainPanel` shows a topic from
+  `web/src/content/explain.ts`: a title, then a body that says in plain words what the
+  person is looking at, goes down to the arithmetic with shapes, and says what to try.
+  A topic names the excerpt that does it, shown by `CodeExcerpt`. Check every claim
+  against the server code it describes.
+- Charts are plain SVG components with a text alternative; no chart library, and no
+  asset of any kind from outside the machine.
+- Keyboard reachable, visible focus, sensible ARIA labels.
+- Query keys start with the feature's name, so live events can refresh them.
+
+## Proposing a change
+
+1. Open an issue first for anything bigger than a fix, saying what a learner would gain.
+2. Keep the change small and focused, with tests: a failing test first for a bug.
+3. Run the three suites and `pnpm build`; update the teaching text, the concept guides
+   and the glossary if what they describe has changed (`test_docs.py` catches some of
+   this, not all).
+4. Open a pull request saying what changed and why, and how you checked it, with a
+   screenshot of any screen you changed, in both themes.
+
+To add a new kind of model, see [adding a model kind](docs/adding-a-model-kind.md).

@@ -1,0 +1,127 @@
+# Tokens: how text becomes numbers
+
+A model cannot read letters. Everything it does is arithmetic, so before it sees any
+text, a **tokeniser** cuts the text into pieces called **tokens** and gives each
+distinct piece a whole number, its **token id**. The model only ever sees the list of
+ids; turning ids back into text at the end is the tokeniser's job too.
+
+The lab has two tokenisers, both written out by hand in about 300 lines between them:
+one token per character, and byte-pair encoding (BPE), the kind GPT models use.
+
+## The idea
+
+### One token per character
+
+The character tokeniser is the simplest thing that works. "Training" it means
+collecting every distinct character in the dataset's training text and sorting them by
+Unicode code point, so digits sit together, then capitals, then lower-case letters.
+The first character gets id 1, the next id 2, and so on. Id 0 is kept for the
+**unknown token**, shown as `�`: any character never seen in training, such as an
+emoji typed into a prompt.
+
+So a text of `T` characters becomes exactly `T` ids, and the vocabulary is the number
+of distinct characters plus one. Outpost's guides (about 1 MB) use 173 distinct
+characters, so their character tokeniser has 174 ids; the built-in sample has about
+57. The model has few ids to learn, but every word takes several tokens, so it has to
+learn spelling as well as language.
+
+### Byte-pair encoding
+
+BPE starts from bytes, not characters. Text is stored as UTF-8, where an English letter
+is one byte and an accented letter or an emoji is two to four. The 256 possible bytes
+are ids 0 to 255, so BPE can represent any text at all and has no unknown token.
+
+Training then repeats one step: find the pair of neighbouring tokens that occurs most
+often, give it the next free id, and replace it everywhere. Each step is a **merge**.
+On Outpost's guides the first merges are `" " + "a"` (16,185 times), `" " + "t"`,
+`"h" + "e"`, `"r" + "e"`, `"i" + "n"`, and by merge 7 `" t" + "he"` has made `" the"`.
+The list of merges, in the order they were learned, *is* the tokeniser. With the
+default vocabulary of 1,024 (768 merges), a sentence such as "The kettle should be
+full." comes out as `The`, ` k`, `ett`, `le`, ` sh`, `ould`, ` be`, ` f`, `ull`, `.`:
+about 2.3 characters per token on those guides, against exactly 1 for characters.
+
+Shorter sequences mean the model's context covers more text, at the price of more ids
+to learn and fewer examples of each.
+
+## The arithmetic
+
+**Character tokeniser.** Training is `sorted(set(text))`. Encoding is one dictionary
+lookup per character, `_ids.get(char, 0)`; decoding is `chars[id - 1]`, or `�` for 0.
+
+**Byte-pair training**, in `BPETokeniser.train`:
+
+1. Cut the text into **chunks** with the pattern `" ?\S+|\s"`: a run of non-space
+   characters with at most one space in front (`" the"`, `"cat,"`), or a single
+   whitespace character. Merges are only learned inside a chunk, so a token never spans
+   two words. Each distinct chunk is kept once, with its count.
+2. Each chunk starts as its UTF-8 bytes: a list of ids from 0 to 255.
+3. Count every neighbouring pair in every chunk; a chunk that occurs 300 times counts
+   300 times (`_count_pairs`).
+4. Take the most frequent pair. On a tie, the pair with the smaller ids wins, so the
+   same text always gives the same merges.
+5. Give it id `256 + i` for merge number `i` and replace the pair in every chunk,
+   reading left to right (`_merge_pair`): in `a a a` the pair `a a` is merged once,
+   giving `aa a`.
+6. Repeat until there are `vocab_size - 256` merges, or stop early when no pair occurs
+   twice. The vocabulary can come out smaller than asked for.
+
+**Byte-pair encoding of new text**, in `encode`: cut it into the same chunks, turn each
+into bytes, then repeatedly find the pair present in the chunk that was learned
+*earliest* and merge it, until no learned pair is left. That gives the same tokens as
+applying all 768 merges in order, but only looks at the pairs actually there.
+
+**Decoding** joins the tokens' bytes and only then reads them as UTF-8, because one
+character can be split across two tokens. A token holding half a character is not text
+on its own, so it shows as `�`.
+
+**Shapes.** After tokenising, a dataset split is one long tensor of ids, `(N,)`, which
+training cuts into windows of shape `(B, T)`. Every later shape in the model starts from
+that `(B, T)`.
+
+## See it
+
+- **Tokenisers** screen, a character tokeniser: the **Vocabulary** table lists every id
+  and its character. In **Try it**, type a word with an accent or an emoji: if the
+  training text never had it, its box is marked unknown.
+- **Tokenisers** screen, a byte-pair tokeniser: **Merge replay** has a slider over every
+  merge. At 0 every byte is its own token; drag it and watch the earliest merges join
+  frequent letter pairs and spaces, then whole common words. **Try it** shows a word
+  that is not in the dataset falling apart into pieces that are.
+- **Explore**, the **Tokens** panel: the prompt as the model receives it, one box per
+  token with its id.
+
+![The Tokenisers screen with a byte-pair tokeniser's merge replay](../screenshots/tokenisers-bpe.png)
+
+## Read it
+
+- [`server/modellab/tokenisers/char.py`](../../server/modellab/tokenisers/char.py), excerpt `char_tokeniser`: the whole character tokeniser.
+- [`server/modellab/tokenisers/bpe.py`](../../server/modellab/tokenisers/bpe.py), excerpt `bpe_train`: learning the merges, with the pair counting and merging helpers it calls.
+- [`server/modellab/tokenisers/bpe.py`](../../server/modellab/tokenisers/bpe.py), excerpt `bpe_encode`: encoding and decoding with them.
+- [`server/modellab/datasets/store.py`](../../server/modellab/datasets/store.py), excerpt `dataset_split`: the text the tokeniser is trained on, the training split of each file.
+
+The interface every tokeniser offers (`encode`, `decode`, `token_text`, `vocab_size`,
+`unknown_id`) is in [`tokenisers/base.py`](../../server/modellab/tokenisers/base.py).
+
+## Common misunderstandings
+
+- **"A token is a word."** Sometimes. With the character tokeniser it is never more than
+  one character; with BPE common words are one token, rare ones several, and a token
+  can be a fragment such as `ett` or a space and a letter.
+- **"The tokeniser is part of the model."** It is a separate thing trained first, from
+  the text alone, with no neural network involved. The model is trained afterwards on
+  its ids, and only works with the tokeniser it was trained with: the same id means a
+  different piece under another tokeniser.
+- **"Text and ids are interchangeable."** Not with BPE. Encoding text always gives one
+  canonical list of tokens, but a model can *write* tokens that encoding would never
+  produce: half a character, or two tokens encoding would have merged into one. That is
+  why the lab's step-through and Chat send token ids back to the server, not text (see
+  [`tokenisers/prompt.py`](../../server/modellab/tokenisers/prompt.py)).
+- **"Unknown characters are dropped."** The character tokeniser maps them to id 0, so
+  the model still gets one position per character; it just cannot tell them apart. BPE
+  never needs an unknown token.
+- **"The tokeniser sees the validation text."** It is trained on the training split
+  only, so a character found only in the validation text is unknown, as it would be in
+  a new prompt. In Outpost's guides, six characters of the validation text come out
+  as the unknown token this way.
+
+Next: [Embeddings](embeddings.md), where each id becomes a vector.
