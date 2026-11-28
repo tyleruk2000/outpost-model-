@@ -23,6 +23,8 @@ export interface ErrorInfo {
 /** Every code the server can send. Unknown codes are still accepted as strings. */
 export type ErrorCode =
   | "invalid_request"
+  | "bad_host"
+  | "bad_origin"
   | "device_unavailable"
   | "source_not_found"
   | "source_empty"

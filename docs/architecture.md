@@ -190,7 +190,13 @@ How to add another is in [adding a model kind](adding-a-model-kind.md).
   earlier replies included, and its link into Explore carries the text up to the chosen
   token. With a character tokeniser that changes nothing; with BPE the server may cut
   the text into slightly different tokens from those the model wrote.
-- **Only 127.0.0.1, and no outbound requests.** The server listens on this machine only.
+- **Only 127.0.0.1, and no outbound requests.** The server listens on this machine only,
+  and `modellab/hosts.py` refuses, before any route (API, event stream or web page), every
+  request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` with any port
+  (`bad_host`, 400) and every request whose `Origin`, when there is one, is not a page on
+  one of those names (`bad_origin`, 403). Listening on 127.0.0.1 keeps other machines
+  out; the name check keeps out web pages that rebind their own name to 127.0.0.1. The
+  Vite dev server's page (`http://127.0.0.1:5173`) passes, as it is on a loopback name.
   Nothing the app does reaches the internet: no fonts, scripts or analytics from a CDN,
   and FastAPI's own documentation pages (which load from a CDN) are switched off. The
   end-to-end test blocks and fails on any request off the machine.

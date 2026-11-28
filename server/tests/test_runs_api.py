@@ -10,6 +10,7 @@ import torch
 from fastapi.testclient import TestClient
 
 from conftest import TINY_RUN_CONFIG
+from conftest import TEST_HOSTS
 from modellab.app import create_app
 from modellab.config import pick_device
 from modellab.errors import LabError
@@ -322,7 +323,7 @@ def test_interrupted_run_can_continue(lab):
     store.append_metric(run.id, {"type": "run.eval", "run_id": run.id, "step": 32, "train_loss": 9.0, "val_loss": 9.0})
     store.set_status(run.id, "running")
 
-    with TestClient(create_app(lab.data_dir)) as client:
+    with TestClient(create_app(lab.data_dir, allowed_hosts=TEST_HOSTS)) as client:
         assert get_run(client, run.id)["status"] == "interrupted"
         assert get_run(client, run.id)["last_val_loss"] == 9.0
         carried_on = client.post(f"/api/runs/{run.id}/continue").json()
@@ -423,7 +424,7 @@ def test_a_failed_run_can_continue_from_its_last_checkpoint(lab, dummy_kind):
 
 def test_shutdown_stops_an_active_run(tmp_path):
     data_dir = tmp_path / "data"
-    with TestClient(create_app(data_dir)) as client:
+    with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
         lab = type("Lab", (), {"client": client, "data_dir": data_dir})()
         run = start(lab, sample_config(lab, eval_interval=1))
         wait_for(lambda: get_run(client, run["id"])["step"] >= 1)
@@ -494,7 +495,7 @@ def test_shutdown_gives_up_on_a_run_that_will_not_stop(tmp_path):
     registry.register(kind)
     data_dir = tmp_path / "data"
     try:
-        with TestClient(create_app(data_dir)) as client:
+        with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
             lab = type("Lab", (), {"client": client, "data_dir": data_dir})()
             run = start(lab, {"steps": 3}, kind="stubborn")
             wait_for(lambda: get_run(client, run["id"])["step"] >= 1)
@@ -504,7 +505,7 @@ def test_shutdown_gives_up_on_a_run_that_will_not_stop(tmp_path):
         assert STOP_RUN_SECONDS <= took < STOP_RUN_SECONDS + 2
         assert RunStore(data_dir).get(run["id"]).status == "running"
         # The next start marks it interrupted, so it can be carried on.
-        with TestClient(create_app(data_dir)) as client:
+        with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
             assert get_run(client, run["id"])["status"] == "interrupted"
     finally:
         kind.release.set()

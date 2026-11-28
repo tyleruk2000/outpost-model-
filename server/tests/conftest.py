@@ -8,6 +8,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from modellab.app import create_app
+from modellab.hosts import LOOPBACK_HOSTS
+
+# The test client addresses every request to `testserver`; the loopback names stay
+# allowed too, so tests can check what a browser on this machine sends.
+TEST_HOSTS = (*LOOPBACK_HOSTS, "testserver")
 
 
 @dataclass
@@ -22,7 +27,7 @@ class Lab:
 @pytest.fixture
 def lab(tmp_path: Path):
     data_dir = tmp_path / "data"
-    app = create_app(data_dir)
+    app = create_app(data_dir, allowed_hosts=TEST_HOSTS)
     with TestClient(app) as client:
         yield Lab(app=app, client=client, data_dir=data_dir)
 
@@ -123,7 +128,7 @@ def trained_lab(tmp_path_factory):
     PyTorch thread pools of the request threads it keeps).
     """
     data_dir = tmp_path_factory.mktemp("trained") / "data"
-    app = create_app(data_dir)
+    app = create_app(data_dir, allowed_hosts=TEST_HOSTS)
     with TestClient(app) as client:
         yield Lab(app=app, client=client, data_dir=data_dir)
 

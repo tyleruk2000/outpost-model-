@@ -1,7 +1,7 @@
 """The FastAPI application: shared state, error handling and every router."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -15,6 +15,7 @@ from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pi
 from modellab.datasets import routes as datasets_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
+from modellab.hosts import LOOPBACK_HOSTS, TrustedHostMiddleware
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
@@ -110,9 +111,17 @@ def add_web_app(app: FastAPI, web_dist: Path) -> None:
         return FileResponse(index, headers={"Cache-Control": CACHE_NEVER})
 
 
-def create_app(data_dir: Path, web_dist: Path = WEB_DIST) -> FastAPI:
+def create_app(
+    data_dir: Path,
+    web_dist: Path = WEB_DIST,
+    allowed_hosts: Iterable[str] = LOOPBACK_HOSTS,
+) -> FastAPI:
     """Build the app around `data_dir`, which holds all of its state and is created if
-    missing, serving the built web app from `web_dist` (which need not exist yet)."""
+    missing, serving the built web app from `web_dist` (which need not exist yet).
+
+    Only requests addressed to one of `allowed_hosts` (any port) are answered, and only
+    from pages on them; see `modellab.hosts`. The tests add their client's `testserver`.
+    """
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     threads = torch_threads()
@@ -137,6 +146,8 @@ def create_app(data_dir: Path, web_dist: Path = WEB_DIST) -> FastAPI:
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
     install_error_handler(app)
+    # Outermost, so it covers every route: the API, the event stream and the web app's files.
+    app.add_middleware(TrustedHostMiddleware, allowed=allowed_hosts)
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
     mark_interrupted_runs(runs)

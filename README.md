@@ -71,7 +71,11 @@ default):
 MODELLAB_DATA=~/model-lab-data PORT=9000 scripts/start.sh
 ```
 
-The server listens on `127.0.0.1` only: nothing outside your machine can reach it.
+The server listens on `127.0.0.1` only, so nothing outside your machine can connect to
+it. It also answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]` (any
+port) and, when the browser says which page sent a request, only pages on those names.
+That stops a web page you visit from renaming itself to your machine ("DNS rebinding")
+and reading your files through the lab.
 
 ## A first model in five minutes
 

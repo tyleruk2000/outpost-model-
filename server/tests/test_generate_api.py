@@ -166,7 +166,7 @@ def test_generation_stops_when_the_client_goes(lab, run, monkeypatch):
                 chunks.set()
 
         scope = {"type": "http", "method": "POST", "path": "/api/generate", "headers": [
-            (b"content-type", b"application/json")], "query_string": b"", "root_path": ""}
+            (b"host", b"testserver"), (b"content-type", b"application/json")], "query_string": b"", "root_path": ""}
         await lab.app(scope, receive, send)
 
     asyncio.run(call())

@@ -11,6 +11,7 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
+from conftest import TEST_HOSTS
 from modellab.__main__ import LabServer
 from modellab.app import create_app
 from modellab.events import event_stream
@@ -35,7 +36,7 @@ def web_dist(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def served(tmp_path: Path, web_dist: Path):
-    with TestClient(create_app(tmp_path / "data", web_dist=web_dist)) as client:
+    with TestClient(create_app(tmp_path / "data", web_dist=web_dist, allowed_hosts=TEST_HOSTS)) as client:
         yield client
 
 
@@ -194,7 +195,7 @@ def test_known_api_paths_still_answer(served):
 
 
 def test_without_a_build_the_page_says_how_to_make_one(tmp_path):
-    with TestClient(create_app(tmp_path / "data", web_dist=tmp_path / "nowhere")) as client:
+    with TestClient(create_app(tmp_path / "data", web_dist=tmp_path / "nowhere", allowed_hosts=TEST_HOSTS)) as client:
         for path in ("/", "/runs/abc"):
             response = client.get(path)
             assert response.status_code == 503, path
@@ -205,7 +206,7 @@ def test_without_a_build_the_page_says_how_to_make_one(tmp_path):
 
 
 def test_an_open_event_stream_ends_when_the_app_shuts_down(tmp_path):
-    app = create_app(tmp_path / "data", web_dist=tmp_path / "nowhere")
+    app = create_app(tmp_path / "data", web_dist=tmp_path / "nowhere", allowed_hosts=TEST_HOSTS)
     subscribed = threading.Event()
     chunks: list[str] = []
 
