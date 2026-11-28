@@ -1,13 +1,15 @@
 import json
+import os
 import time
 from pathlib import Path
 
 import pytest
 
+import bpe_children
 from modellab.app import create_app
 from modellab.datasets.store import SAMPLE_PATH, create_dataset
 from modellab.errors import LabError
-from modellab.tokenisers import bpe
+from modellab.tokenisers import bpe, store
 from modellab.tokenisers.bpe import BPETokeniser
 from modellab.tokenisers.store import create_tokeniser, get_tokeniser, load_tokeniser
 
@@ -186,10 +188,7 @@ def test_merges_of_a_character_tokeniser_are_empty(lab):
 
 
 def test_a_failed_training_is_marked_failed_with_the_reason(lab, monkeypatch):
-    def broken_train(cls, text, vocab_size, on_merge=None):
-        raise RuntimeError("out of bytes")
-
-    monkeypatch.setattr(bpe.BPETokeniser, "train", classmethod(broken_train))
+    monkeypatch.setattr(store, "BPE_TRAIN", bpe_children.broken_train)
     bus = RecordingBus()
     dataset_id = create_dataset(lab.data_dir, "sample", None).id
     created = create_tokeniser(lab.data_dir, bus, dataset_id, "bpe", 300)
@@ -202,6 +201,75 @@ def test_a_failed_training_is_marked_failed_with_the_reason(lab, monkeypatch):
     with pytest.raises(LabError) as caught:
         load_tokeniser(lab.data_dir, created.id)
     assert caught.value.code == "tokeniser_not_ready"
+
+
+def test_a_training_process_that_dies_marks_the_tokeniser_failed(lab, monkeypatch):
+    monkeypatch.setattr(store, "BPE_TRAIN", bpe_children.dying_train)
+    bus = RecordingBus()
+    dataset_id = create_dataset(lab.data_dir, "sample", None).id
+    created = create_tokeniser(lab.data_dir, bus, dataset_id, "bpe", 300)
+
+    info = wait_until_finished(lab.data_dir, bus, created.id)
+    assert info.status == "failed" and info.error["code"] == "training_failed"
+    assert "exit code 3" in info.error["message"]
+
+
+def test_a_model_run_makes_progress_while_a_tokeniser_trains(lab, monkeypatch, tmp_path):
+    from test_runs_api import sample_config, start, wait_for_status
+
+    busy = tmp_path / "busy"
+    busy.mkdir()
+    monkeypatch.setenv("MODELLAB_TEST_BUSY_DIR", str(busy))
+    monkeypatch.setattr(store, "BPE_TRAIN", bpe_children.busy_train)
+    config = sample_config(lab, steps=40, warmup_steps=5, eval_interval=40)
+    created = lab.client.post("/api/tokenisers", json={"dataset_id": config["dataset_id"], "type": "bpe", "vocab_size": 300}).json()
+    deadline = time.monotonic() + 30
+    while not (busy / "pid").exists():
+        assert time.monotonic() < deadline, "the training process did not start"
+        time.sleep(0.02)
+    # The counting runs in another process, with an interpreter of its own...
+    assert int((busy / "pid").read_text()) != os.getpid()
+
+    # ...so a whole run trains while the tokeniser is still "training".
+    run = start(lab, config)
+    finished = wait_for_status(lab.client, run["id"], "finished", "failed")
+    assert finished["status"] == "finished" and finished["step"] == 40
+    assert lab.client.get(f"/api/tokenisers/{created['id']}").json()["status"] == "training"
+
+    (busy / "release").write_text("")
+    deadline = time.monotonic() + 30
+    while (status := lab.client.get(f"/api/tokenisers/{created['id']}").json()["status"]) == "training":
+        assert time.monotonic() < deadline, "the tokeniser did not finish after being released"
+        time.sleep(0.05)
+    assert status == "ready"
+
+
+def test_stopping_the_lab_ends_a_training_process(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from conftest import TEST_HOSTS
+
+    busy = tmp_path / "busy"
+    busy.mkdir()
+    monkeypatch.setenv("MODELLAB_TEST_BUSY_DIR", str(busy))
+    monkeypatch.setattr(store, "BPE_TRAIN", bpe_children.busy_train)
+    data_dir = tmp_path / "data"
+    with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
+        dataset = client.post("/api/datasets", json={"name": "Sample"}).json()
+        created = client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "bpe", "vocab_size": 300}).json()
+        deadline = time.monotonic() + 30
+        while not (busy / "pid").exists():
+            assert time.monotonic() < deadline, "the training process did not start"
+            time.sleep(0.02)
+        pid = int((busy / "pid").read_text())
+    # Leaving the block stopped the app, which ended the child (it would count for a minute).
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+    deadline = time.monotonic() + 5
+    while get_tokeniser(data_dir, created["id"]).status == "training":
+        assert time.monotonic() < deadline, "the tokeniser was left training"
+        time.sleep(0.02)
+    assert get_tokeniser(data_dir, created["id"]).error["code"] == "training_interrupted"
 
 
 def test_training_interrupted_by_a_restart_is_marked_failed(tmp_path):

@@ -18,13 +18,15 @@ One Python process, bound to 127.0.0.1 (server/modellab/)
    ├── FastAPI app (app.py): every route, error handling, and the built web app
    ├── event bus (events.py): in-process publish/subscribe, fanned out to SSE streams
    ├── training worker thread (training/worker.py): at most one run at a time
-   └── tokeniser threads (tokenisers/store.py): one per byte-pair tokeniser being trained
+   └── tokeniser processes (tokenisers/bpe_process.py): one child process per byte-pair
+       tokeniser being trained, each watched by a thread (tokenisers/store.py)
           │
           ▼
    data directory: plain files (MODELLAB_DATA, default <repo>/data)
 ```
 
-There is one server process. `scripts/start.sh` builds the web app into `web/dist`
+There is one server process (plus a short-lived child while a byte-pair tokeniser
+trains). `scripts/start.sh` builds the web app into `web/dist`
 and starts the server, which serves both the API (under `/api`) and the built app on
 `http://127.0.0.1:8321` (or `PORT`). Three environment variables configure it:
 `MODELLAB_DATA` (the data folder), `PORT` (8321 by default) and `MODELLAB_THREADS` (how
@@ -38,8 +40,10 @@ A typical journey through the code:
    (or the built-in `datasets/sample.txt`), splits each file 90/10 and writes the two
    splits. The source folder is only ever read.
 2. **Tokenisers.** `POST /api/tokenisers` trains a character tokeniser at once, or
-   starts a byte-pair tokeniser on a background thread, which publishes
-   `tokeniser.progress` events and ends with `tokeniser.ready` or `tokeniser.failed`.
+   starts a byte-pair tokeniser in a child process of its own (byte-pair training is
+   plain Python, which would otherwise hold the server's interpreter for minutes); a
+   watcher thread relays its progress as `tokeniser.progress` events, stores the
+   result and ends with `tokeniser.ready` or `tokeniser.failed`.
 3. **Training.** `POST /api/runs` checks the settings against the model kind, loads the
    tokeniser, encodes both splits into id tensors, creates the run directory and hands
    a `TrainContext` to the kind's `train` on the worker thread. Every row the loop

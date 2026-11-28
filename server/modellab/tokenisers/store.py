@@ -5,8 +5,9 @@ finished, `tokeniser.json` (what the tokeniser's `to_json` returned). A tokenise
 listed as soon as its `info.json` exists; its status says whether it can be used yet.
 
 A character tokeniser is trained before the request is answered. A byte-pair tokeniser
-takes seconds or more, so it is trained in a background thread: it is listed as
-"training" at once, reports progress on the event bus, and becomes "ready" or "failed".
+takes seconds or more, so it is trained in a child process (`bpe_process.py`), watched
+by a background thread: it is listed as "training" at once, reports progress on the
+event bus, and becomes "ready" or "failed".
 """
 
 import json
@@ -17,13 +18,16 @@ import threading
 import uuid
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
+from multiprocessing.context import SpawnProcess
 from pathlib import Path
+from queue import Empty
 from typing import Literal, Protocol, TypedDict
 
 from modellab.datasets.store import get_dataset, load_split
 from modellab.errors import LabError
+from modellab.tokenisers import bpe_process
 from modellab.tokenisers.base import Tokeniser
-from modellab.tokenisers.bpe import BYTE_COUNT, DEFAULT_VOCAB_SIZE, BPETokeniser, Merge, check_vocab_size
+from modellab.tokenisers.bpe import BYTE_COUNT, DEFAULT_VOCAB_SIZE, BPETokeniser, check_vocab_size
 from modellab.tokenisers.char import CharTokeniser
 
 logger = logging.getLogger(__name__)
@@ -117,36 +121,109 @@ def _mark_failed(data_dir: Path, info: TokeniserInfo, error: ErrorInfo) -> Token
     return info
 
 
-def _train_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, text: str) -> None:
-    """Train a byte-pair tokeniser and store it; runs in its own thread.
+# The trainer the child runs; tests replace it with a module-level function of their own.
+BPE_TRAIN: bpe_process.Train = bpe_process._train
 
-    Whatever goes wrong, the tokeniser ends up "ready" or "failed", never left as
-    "training" with no thread working on it.
+# Children training right now, by tokeniser id, with the data folder each writes to, so
+# stopping an app ends its own children (`stop_training`).
+_children: dict[str, tuple[Path, SpawnProcess]] = {}
+_children_lock = threading.Lock()
+
+# How often the watcher looks up from the queue to see whether the child has died.
+_WATCH_SECONDS = 0.25
+
+
+def _failure(error: ErrorInfo | None, exitcode: int | None, stopped: bool) -> ErrorInfo:
+    """Why training ended without a tokeniser, in the shape the browser shows."""
+    if error is not None:
+        return error
+    if stopped:
+        return {
+            "code": "training_interrupted",
+            "message": "Training was interrupted because the lab stopped before it finished.",
+            "hint": "Make the tokeniser again.",
+        }
+    return {
+        "code": "training_failed",
+        "message": f"The process training the byte-pair tokeniser stopped unexpectedly (exit code {exitcode}).",
+        "hint": "Try making it again; if it fails again, the lab's log has the details. "
+        "A very large dataset can run the machine out of memory.",
+    }
+
+
+def _watch_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, process: SpawnProcess, queue) -> None:
+    """Relay a training child's messages until it is done; runs on its own thread.
+
+    Progress becomes `tokeniser.progress` events; the result is stored here, in the
+    parent, with the same atomic save as every other tokeniser. Whatever happens (an
+    error, the child dying, the lab stopping) the tokeniser ends up "ready" or "failed".
     """
     total = info.vocab_size - BYTE_COUNT
-
-    def report_progress(merge: Merge) -> None:
-        done = merge["index"] + 1
-        if done % PROGRESS_EVERY == 0:
-            bus.publish({"type": "tokeniser.progress", "tokeniser_id": info.id, "done": done, "total": total})
-
+    error: ErrorInfo | None = None
     try:
-        tokeniser = BPETokeniser.train(text, info.vocab_size, on_merge=report_progress)
-        _save_trained(data_dir, bus, info, tokeniser)
-    except Exception as error:
-        # There is no request to send this error back on, so it is stored with the
-        # tokeniser for the browser to show, and logged in full for whoever runs the lab.
-        logger.exception("Training tokeniser %s failed", info.id)
-        if isinstance(error, LabError):
-            reason: ErrorInfo = {"code": error.code, "message": error.message, "hint": error.hint}
-        else:
-            reason = {
-                "code": "training_failed",
-                "message": f"Training the byte-pair tokeniser failed: {error}",
-                "hint": "Try making it again; if it fails again, the lab's log has the details.",
-            }
-        _mark_failed(data_dir, info, reason)
-        bus.publish({"type": "tokeniser.failed", "tokeniser_id": info.id})
+        while True:
+            try:
+                message = queue.get(timeout=_WATCH_SECONDS)
+            except Empty:
+                if process.is_alive():
+                    continue
+                # Dead: one last look, for a message sent just before it exited.
+                try:
+                    message = queue.get(timeout=_WATCH_SECONDS)
+                except Empty:
+                    break
+            kind = message[0]
+            if kind == "progress":
+                bus.publish({"type": "tokeniser.progress", "tokeniser_id": info.id, "done": message[1], "total": total})
+                continue
+            if kind == "ready":
+                _save_trained(data_dir, bus, info, BPETokeniser.from_json(message[1]))
+                return
+            if kind == "lab_error":
+                error = {"code": message[1], "message": message[2], "hint": message[3]}
+            else:
+                error = {
+                    "code": "training_failed",
+                    "message": f"Training the byte-pair tokeniser failed: {message[1]}",
+                    "hint": "Try making it again; if it fails again, the lab's log has the details.",
+                }
+            break
+    except Exception as unexpected:
+        logger.exception("Watching tokeniser %s's training failed", info.id)
+        error = {
+            "code": "training_failed",
+            "message": f"Training the byte-pair tokeniser failed ({type(unexpected).__name__}).",
+            "hint": "Try making it again; if it fails again, the lab's log has the details.",
+        }
+    finally:
+        process.join(timeout=5)
+        with _children_lock:
+            stopped = _children.pop(info.id, None) is None  # `stop_training` took it out
+        queue.close()
+    reason = _failure(error, process.exitcode, stopped)
+    # There is no request to send this error back on, so it is stored with the
+    # tokeniser for the browser to show, and logged for whoever runs the lab.
+    logger.error("Training tokeniser %s failed: %s", info.id, reason["message"])
+    _mark_failed(data_dir, info, reason)
+    bus.publish({"type": "tokeniser.failed", "tokeniser_id": info.id})
+
+
+def stop_training(data_dir: Path, timeout: float = 2.0) -> None:
+    """End every byte-pair training child working for `data_dir`: the lab is stopping.
+
+    Their tokenisers are marked failed ("interrupted") by their watchers, or, if the
+    lab is gone before a watcher gets to it, the next time the lab starts.
+    """
+    with _children_lock:
+        ours = [(tokeniser_id, process) for tokeniser_id, (owner, process) in _children.items() if owner == Path(data_dir)]
+        for tokeniser_id, _ in ours:
+            del _children[tokeniser_id]
+    for _, process in ours:
+        process.terminate()
+    for _, process in ours:
+        process.join(timeout)
+        if process.is_alive():
+            process.kill()
 
 
 def create_tokeniser(
@@ -187,10 +264,14 @@ def create_tokeniser(
     directory = _tokenisers_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
     _write_json(directory / "info.json", asdict(info))
-    # A daemon thread does not keep the server running when it is asked to stop; a
-    # tokeniser left "training" that way is marked failed the next time the lab starts.
-    thread = threading.Thread(target=_train_bpe, args=(data_dir, bus, info, text), name=f"tokeniser-{info.id}", daemon=True)
-    thread.start()
+    # Trained in a child process (see `bpe_process.py`), watched from a daemon thread.
+    process, queue = bpe_process.start(text, vocab_size, PROGRESS_EVERY, BPE_TRAIN)
+    with _children_lock:
+        _children[info.id] = (Path(data_dir), process)
+    watcher = threading.Thread(
+        target=_watch_bpe, args=(data_dir, bus, info, process, queue), name=f"tokeniser-{info.id}", daemon=True
+    )
+    watcher.start()
     return info
 
 

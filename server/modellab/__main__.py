@@ -4,10 +4,6 @@ import sys
 
 import uvicorn
 
-from modellab.app import create_app
-from modellab.config import HOST, default_data_dir, default_port
-from modellab.errors import LabError
-
 # A backstop: if a response is still open this long after Ctrl-C, it is cut off.
 GRACEFUL_SHUTDOWN_SECONDS = 3
 
@@ -26,6 +22,13 @@ class LabServer(uvicorn.Server):
 
 
 def main() -> None:
+    # Imported here, not at the top: a byte-pair tokeniser trains in a "spawn" child
+    # process, which imports this module again (as `__mp_main__`), and it should not
+    # have to load PyTorch and the whole web app to do so.
+    from modellab.app import create_app
+    from modellab.config import HOST, default_data_dir, default_port
+    from modellab.errors import LabError
+
     try:
         port = default_port()
         app = create_app(default_data_dir())
