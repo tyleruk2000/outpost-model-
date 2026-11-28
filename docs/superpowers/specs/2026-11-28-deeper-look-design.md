@@ -33,7 +33,17 @@ job, and says so.
    Compare-models view: what each writes for the same prompt, next-token odds where a
    provider exposes them, parameters, training-data scale, speed and cost. Local open
    models get every Explore view their adapter can support.
-3. **Embedding model lab**: a hand-written encoder, the vector space made visible.
+3. **Embedding model lab** (the owner's brief, 2026-11-28): Outpost's search by meaning
+   uses all-MiniLM-L6-v2, a small sentence-embedding model from the Sentence
+   Transformers project (384 dimensions, 256 tokens, mean pooling), shipped as an ONNX
+   file quantised to 8 bits (about 23 MB) and run with onnxruntime-web. The lab should
+   (a) train a model of that kind from scratch, hand-written, to show how one is made
+   and the vector space it learns; (b) load all-MiniLM-L6-v2 itself, show what is
+   inside it, and fine-tune it on pairs of questions and the passages that answer them;
+   (c) export a tuned model in exactly the form Outpost loads (ONNX, 8-bit, the same
+   tokeniser files and pooling) and score it with Outpost's own search evaluation
+   (`scripts/search-eval`, 95 graded questions, nDCG@5) against the built-in model, so
+   that a tuned model replaces the built-in one only if it measurably wins.
 4. **Tuning lab**: fine-tuning small open models (full and low-rank); export for Ollama.
 5. **Knowledge-base lab**: how a company puts a model to work on its own documents,
    with Outpost's guides as the knowledge base: chunking, embeddings, search, answers
