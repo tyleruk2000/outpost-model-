@@ -1,0 +1,350 @@
+"""The first model kind: the hand-written GPT, a text generator trained from scratch.
+
+The kind is the GPT's entry in the lab: its settings form (with what each setting
+does and what goes wrong when it is set too low or too high), the checks a run's
+settings must pass, its training loop (`training/loop.py`), and an adapter through
+which Explore and Chat talk to a trained checkpoint.
+"""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import torch
+from torch import Tensor
+
+from modellab.errors import LabError
+from modellab.kinds.base import ArchInfo, TrainContext
+from modellab.model.gpt import GPT, PRESETS, Capture, GPTConfig
+from modellab.model.sampling import GenStep, generate
+from modellab.tokenisers.base import Tokeniser
+from modellab.training.loop import train_gpt
+
+# The step size suits the model's size: a bigger model is knocked off course by a
+# step that a small one takes in its stride, so it learns with a smaller one.
+LEARNING_RATES = {"tiny": 3e-3, "small": 1e-3, "medium": 6e-4}
+
+# The extra things `forward` can be asked for, besides the logits it always returns.
+FORWARD_EXTRAS = {"tok_emb", "pos_emb", "attn", "resid"}
+
+DEVICES = ["auto", "cpu", "mps", "cuda"]
+
+
+def _field(name, label, type, default, min, max, help, too_low, too_high, **extra) -> dict:
+    return {
+        "name": name,
+        "label": label,
+        "type": type,
+        "default": default,
+        "min": min,
+        "max": max,
+        "help": help,
+        "too_low": too_low,
+        "too_high": too_high,
+        **extra,
+    }
+
+
+# Every setting of a GPT run, in the order the form shows them. The architecture
+# defaults are the tiny preset, so a first run finishes in about a minute on a CPU.
+FIELDS: list[dict] = [
+    _field(
+        "dataset_id", "Dataset", "text", None, None, None,
+        "The text the model learns from. Its training split is what it trains on; its "
+        "validation split is held back to show how well it does on text it has not seen.",
+        "A small dataset is soon learnt by heart: the training loss keeps falling while "
+        "the validation loss stops falling and starts to rise.",
+        "A large dataset has more to learn than a small model can hold; it takes many "
+        "more steps before the samples read like the text.",
+    ),
+    _field(
+        "tokeniser_id", "Tokeniser", "text", None, None, None,
+        "How the text is cut into tokens, the pieces the model reads and predicts one at "
+        "a time. Its vocabulary size is the number of different tokens.",
+        "A character tokeniser has a tiny vocabulary: each token says little, so a word "
+        "takes many tokens and fills up the context quickly.",
+        "A very large byte-pair vocabulary makes many tokens rare: the model sees too few "
+        "examples of each to learn them, and the embedding table grows large.",
+    ),
+    _field(
+        "n_layer", "Layers", "int", PRESETS["tiny"]["n_layer"], 1, 12,
+        "How many blocks are stacked. Each block lets every token gather information "
+        "from earlier tokens (attention) and then work on it (the feed-forward layer).",
+        "With one or two layers the model can only learn simple patterns, such as which "
+        "letter tends to follow which.",
+        "Many layers make each step slower and training less steady; on a small dataset "
+        "the extra depth mostly learns the text by heart.",
+    ),
+    _field(
+        "n_head", "Attention heads", "int", PRESETS["tiny"]["n_head"], 1, 16,
+        "How many attention heads each block has. Each head looks for its own pattern, "
+        "such as the previous letter or the start of the word. The width must divide "
+        "evenly between them.",
+        "With one head, each block can follow only one pattern at a time.",
+        "Many heads share out the same width, so each head is narrow and can hold "
+        "little; past a point more heads stop helping.",
+    ),
+    _field(
+        "n_embd", "Width", "int", PRESETS["tiny"]["n_embd"], 8, 1024,
+        "How many numbers describe each token as it passes through the model (the "
+        "residual stream). Most of the model's parameters grow with the square of it.",
+        "A narrow model has too little room to keep what it has gathered, and the loss "
+        "stops falling early.",
+        "A wide model is slow to train on a CPU and learns a small dataset by heart.",
+    ),
+    _field(
+        "block_size", "Context length", "int", PRESETS["tiny"]["block_size"], 8, 1024,
+        "The longest stretch of tokens the model can read at once. Training cuts the "
+        "text into windows of this length, and generation forgets anything earlier.",
+        "A short context means the model cannot see far back: samples lose track of a "
+        "sentence half-way through it.",
+        "A long context makes each step slower (attention compares every pair of tokens) "
+        "and needs a dataset longer than one window in both splits.",
+    ),
+    _field(
+        "dropout", "Dropout", "float", 0.0, 0.0, 0.5,
+        "The fraction of values zeroed at random during training, so the model cannot "
+        "lean on any single one. It is off when generating.",
+        "With none, a model trained for long on a small dataset learns it by heart: the "
+        "validation loss rises while the training loss falls.",
+        "Too much leaves too little of each signal to learn from; both losses stay high.",
+    ),
+    _field(
+        "batch_size", "Batch size", "int", 32, 1, 512,
+        "How many windows of text each step learns from at once. The step follows their "
+        "average, so a bigger batch gives a steadier direction.",
+        "A small batch gives a noisy loss curve that jumps about from step to step.",
+        "A big batch makes every step slower, and past a point steadies the curve no further.",
+    ),
+    _field(
+        "steps", "Training steps", "int", 500, 1, 100_000,
+        "How many times the model looks at a batch and adjusts its weights.",
+        "Stopped too early, the loss is still falling and the samples are still noise.",
+        "Run too long on a small dataset, the model learns it by heart: the validation "
+        "loss turns and rises.",
+    ),
+    _field(
+        "learning_rate", "Learning rate", "float", LEARNING_RATES["tiny"], 1e-5, 1e-1,
+        "How big a step the optimiser takes each time it adjusts the weights. It warms "
+        "up from zero, then falls to a tenth of this by the last step.",
+        "Too small a step and the loss falls very slowly; the run ends before the model "
+        "has learnt much.",
+        "Too big a step overshoots: the loss jumps about, stops falling, or shoots up.",
+    ),
+    _field(
+        "warmup_steps", "Warm-up steps", "int", 50, 0, 10_000,
+        "For how many steps the learning rate climbs from zero to its full size, so the "
+        "first big, untrained-model gradients do not throw the weights off.",
+        "With no warm-up the first few steps can be wild, and the loss may spike at the start.",
+        "A long warm-up spends much of the run taking tiny steps, and the loss falls late.",
+    ),
+    _field(
+        "weight_decay", "Weight decay", "float", 0.1, 0.0, 1.0,
+        "How strongly every weight is pulled towards zero at each step, so the model "
+        "keeps only the weights it really needs.",
+        "With none, the weights can grow large to fit the training text exactly, and the "
+        "validation loss suffers.",
+        "Too strong a pull stops the weights from growing enough to learn; the loss stays high.",
+    ),
+    _field(
+        "grad_clip", "Gradient clipping", "float", 1.0, 0.01, 100.0,
+        "The largest a step's combined gradient may be. A bigger one is shrunk to this "
+        "size, so one odd batch cannot undo what has been learnt.",
+        "Clipping almost every step makes every step small; the loss falls slowly.",
+        "Set high, clipping never happens, and a rare huge gradient shows as a spike in "
+        "the loss.",
+    ),
+    _field(
+        "seed", "Seed", "int", 0, 0, 2**31 - 1,
+        "Fixes the starting weights and the order of the batches, so the same settings "
+        "always train the same model. Change it to see how much is luck.",
+        "Any number is as good as any other; 0 is simply the default.",
+        "Any number is as good as any other; very large numbers are refused.",
+    ),
+    _field(
+        "eval_interval", "Evaluate every", "int", 50, 1, 100_000,
+        "How many steps between evaluations, when the lab measures the validation loss, "
+        "writes a sample and records the size of every layer's weights and gradients.",
+        "Evaluating very often slows training down, since each evaluation runs 40 extra "
+        "batches and writes a sample.",
+        "Evaluating rarely leaves few points on the validation curve and few samples to compare.",
+    ),
+    _field(
+        "checkpoint_interval", "Save every", "int", 250, 1, 100_000,
+        "How many steps between checkpoints, the saved copies of the model that Explore "
+        "and Chat open and that a stopped run carries on from.",
+        "Saving very often fills the disk with checkpoints and slows training down.",
+        "Saving rarely leaves few points in the run to explore or compare.",
+    ),
+    _field(
+        "sample_prompt", "Sample prompt", "text", "\n", None, None,
+        "The text each evaluation's sample starts from. The model writes what it thinks "
+        "comes next.",
+        "An empty prompt gives the model nothing to continue from, so it is refused.",
+        "A prompt longer than the context length is cut to its last tokens.",
+    ),
+    _field(
+        "device", "Device", "choice", "auto", None, None,
+        "Where the sums are done: the CPU, or a graphics processor if this computer has "
+        "one (\"mps\" on a Mac, \"cuda\" with an NVIDIA card). Auto picks the fastest.",
+        "On the CPU a medium model trains slowly.",
+        "A graphics processor helps little with a tiny model: copying the data to it "
+        "takes about as long as the sums.",
+        choices=DEVICES,
+    ),
+]
+
+
+def _refuse(message: str) -> LabError:
+    return LabError("bad_config", message, "Change the setting named and start the run again.")
+
+
+def _check_field(field: dict, value) -> None:
+    """Raise `bad_config` naming the field if `value` is the wrong type or out of range."""
+    name, type = field["name"], field["type"]
+    # `True` is an int to Python, but never a sensible number of layers.
+    if type == "int" and (isinstance(value, bool) or not isinstance(value, int)):
+        raise _refuse(f"{name} must be a whole number, not {value!r}.")
+    if type == "float" and (isinstance(value, bool) or not isinstance(value, int | float)):
+        raise _refuse(f"{name} must be a number, not {value!r}.")
+    if type in ("text", "choice") and not isinstance(value, str):
+        raise _refuse(f"{name} must be text, not {value!r}.")
+    if type == "choice" and value not in field["choices"]:
+        raise _refuse(f"{name} must be one of {', '.join(field['choices'])}, not {value!r}.")
+    if type == "text" and value == "":
+        raise _refuse(f"{name} must not be empty.")
+    if field["min"] is not None and value < field["min"]:
+        raise _refuse(f"{name} must be at least {field['min']}, not {value}.")
+    if field["max"] is not None and value > field["max"]:
+        raise _refuse(f"{name} must be at most {field['max']}, not {value}.")
+
+
+class GPTAdapter:
+    """Explore's and Chat's way into one loaded GPT checkpoint."""
+
+    def __init__(self, model: GPT, tokeniser: Tokeniser):
+        """Wrap `model`, already on its device and in evaluation mode, with its tokeniser."""
+        self.model = model
+        self.tokeniser = tokeniser
+
+    def describe(self) -> ArchInfo:
+        """The model's shape and parameter count."""
+        config = self.model.config
+        return ArchInfo(
+            kind="gpt",
+            n_layer=config.n_layer,
+            n_head=config.n_head,
+            n_embd=config.n_embd,
+            block_size=config.block_size,
+            vocab_size=config.vocab_size,
+            parameters=self.model.parameter_count(),
+        )
+
+    def _device(self) -> torch.device:
+        return next(self.model.parameters()).device
+
+    def forward(self, ids: list[int], want: set[str]) -> dict:
+        """One forward pass over `ids`: always `"logits"` (T, V), and the extras in `want`."""
+        unknown = set(want) - FORWARD_EXTRAS
+        if unknown:
+            raise ValueError(f"Cannot return {sorted(unknown)}; choose from {sorted(FORWARD_EXTRAS)}.")
+        block_size = self.model.config.block_size
+        if not ids or len(ids) > block_size:
+            raise LabError(
+                "bad_prompt",
+                f"The prompt is {len(ids)} tokens, but this model reads between 1 and {block_size}.",
+                "Shorten the prompt, or write one if it is empty.",
+            )
+
+        capture = Capture() if want else None
+        idx = torch.tensor([ids], device=self._device())  # (1, T)
+        with torch.no_grad():
+            logits, _ = self.model(idx, capture=capture)  # (1, T, V)
+
+        # Drop the batch of one: everything the adapter returns is about one prompt.
+        out: dict = {"logits": logits[0].detach().cpu()}  # (T, V)
+        if "tok_emb" in want:
+            out["tok_emb"] = capture.tok_emb[0]  # (T, C); a Capture is already on the CPU
+        if "pos_emb" in want:
+            out["pos_emb"] = capture.pos_emb  # (T, C): positions have no batch dimension
+        if "attn" in want:
+            out["attn"] = [pattern[0] for pattern in capture.attn]  # n_layer of (H, T, T)
+        if "resid" in want:
+            out["resid"] = [stream[0] for stream in capture.resid]  # n_layer + 1 of (T, C)
+        return out
+
+    def embedding_table(self) -> Tensor:
+        """The token embedding table (V, C)."""
+        return self.model.tok_emb.weight.detach().cpu()
+
+    def unembed(self, resid: Tensor) -> Tensor:
+        """The final layer norm and output projection: (..., C) to (..., V)."""
+        with torch.no_grad():
+            return self.model.unembed(resid.to(self._device())).detach().cpu()
+
+    def generate(self, ids: list[int], **options) -> Iterator[GenStep]:
+        """Continue `ids`; `options` are those of `sampling.generate`."""
+        return generate(self.model, self.tokeniser, ids, **options)
+
+
+class GPTKind:
+    """The hand-written GPT, trained from scratch on a dataset."""
+
+    id = "gpt"
+    name = "Text generator (GPT)"
+    capabilities = ["generate"]
+    explore_panels = ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"]
+
+    def settings(self) -> dict:
+        """The presets (shape and learning rate for each size) and every setting's field."""
+        presets = {
+            name: {**shape, "learning_rate": LEARNING_RATES[name]} for name, shape in PRESETS.items()
+        }
+        return {"presets": presets, "fields": [dict(field) for field in FIELDS]}
+
+    def validate(self, config: dict, train_tokens: int, val_tokens: int) -> None:
+        """Refuse settings that are missing, of the wrong type or out of range, a width
+        that does not split evenly between the heads, and splits shorter than a window."""
+        for field in FIELDS:
+            if field["name"] not in config:
+                raise _refuse(f"The setting {field['name']} is missing.")
+            _check_field(field, config[field["name"]])
+
+        if config["n_embd"] % config["n_head"] != 0:
+            raise _refuse(
+                f"n_embd ({config['n_embd']}) must divide evenly between n_head "
+                f"({config['n_head']}) attention heads."
+            )
+
+        # Every training window is block_size inputs plus one more token for the last
+        # target, so each split needs at least that many tokens.
+        needed = config["block_size"] + 1
+        for split, tokens in (("training", train_tokens), ("validation", val_tokens)):
+            if tokens < needed:
+                raise LabError(
+                    "dataset_too_small",
+                    f"The {split} split has {tokens} tokens, but a context length of "
+                    f"{config['block_size']} needs at least {needed}.",
+                    "Use a shorter context length, or a dataset with more text.",
+                )
+
+    def train(self, ctx: TrainContext) -> None:
+        """Train with the GPT training loop."""
+        train_gpt(ctx)
+
+    def load(self, checkpoint: Path, tokeniser: Tokeniser, device: str) -> GPTAdapter:
+        """Rebuild the model from the checkpoint's own config and load its weights."""
+        saved = torch.load(checkpoint, map_location=device, weights_only=True)
+        config = saved["config"]
+        model = GPT(
+            GPTConfig(
+                vocab_size=config["vocab_size"],
+                n_layer=config["n_layer"],
+                n_head=config["n_head"],
+                n_embd=config["n_embd"],
+                block_size=config["block_size"],
+                dropout=config["dropout"],
+            )
+        )
+        model.load_state_dict(saved["model"])
+        model.to(device).eval()  # evaluation mode: dropout is for training only
+        return GPTAdapter(model, tokeniser)

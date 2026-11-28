@@ -6,13 +6,14 @@ by every kind; a kind supplies its settings form, its training loop and a way to
 what it trained. A second kind can be added without changing the first.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 from torch import Tensor
 
+from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.training.runs import RunInfo, RunStore
 
@@ -33,14 +34,53 @@ class TrainContext:
     resume_step: int | None  # the checkpoint to carry on from, or None to start afresh
 
 
+class ArchInfo(TypedDict):
+    """A trained model's shape, as Explore shows it."""
+
+    kind: str  # the id of the model kind
+    n_layer: int
+    n_head: int  # H
+    n_embd: int  # C
+    block_size: int  # the longest sequence the model can read at once
+    vocab_size: int  # V
+    parameters: int  # how many numbers the model learnt
+
+
 class ModelAdapter(Protocol):
     """How Explore and Chat talk to a trained model, whatever kind it is.
 
-    Its methods (tokenise and detokenise, describe the architecture, a forward pass
-    that can return embeddings, attention and residual streams, the embedding table,
-    the final norm and output projection, and generation) are defined with the first
-    kind's adapter.
+    Every tensor an adapter returns is on the CPU, detached from autograd, and has no
+    batch dimension: one prompt in, one set of answers out. T is the prompt's length,
+    C the model's width, H its head count and V its vocabulary size.
     """
+
+    tokeniser: Tokeniser  # tokenises and detokenises for this model
+
+    def describe(self) -> ArchInfo:
+        """The model's kind, depth, width, context, vocabulary and parameter count."""
+        ...
+
+    def forward(self, ids: list[int], want: set[str]) -> dict:
+        """Run one forward pass over `ids` and return what was asked for.
+
+        Always `"logits"` (T, V). On request: `"tok_emb"` (T, C) and `"pos_emb"`
+        (T, C), the token and position embeddings; `"attn"`, one (H, T, T) attention
+        pattern per layer; `"resid"`, the residual stream (T, C) after the embeddings
+        and after each layer.
+        """
+        ...
+
+    def embedding_table(self) -> Tensor:
+        """The token embedding table (V, C): one row per token id."""
+        ...
+
+    def unembed(self, resid: Tensor) -> Tensor:
+        """The final norm and output projection: residual vectors (..., C) to scores (..., V)."""
+        ...
+
+    def generate(self, ids: list[int], **options) -> Iterator[GenStep]:
+        """Continue `ids` one token at a time, with the options of `sampling.generate`."""
+        ...
 
 
 class ModelKind(Protocol):
