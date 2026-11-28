@@ -231,9 +231,24 @@ def _read_info(directory: Path) -> TokeniserInfo:
     return TokeniserInfo(**json.loads((directory / "info.json").read_text(encoding="utf-8")))
 
 
+def _unreadable(data_dir: Path, tokeniser_id: str, name: str, error: Exception) -> LabError:
+    """The error for a tokeniser whose `name` file is damaged: which one, and what to do."""
+    return LabError(
+        "tokeniser_unreadable",
+        f"Tokeniser {tokeniser_id}'s {name} cannot be read ({type(error).__name__}), so it cannot be used.",
+        f"Delete the folder tokenisers/{tokeniser_id} from the data folder ({Path(data_dir)}) and make it again.",
+        status=500,
+    )
+
+
 def get_tokeniser(data_dir: Path, tokeniser_id: str) -> TokeniserInfo:
-    """The description of the tokeniser with this id; raises `tokeniser_not_found` if there is none."""
-    return _read_info(_tokeniser_dir(data_dir, tokeniser_id))
+    """The description of the tokeniser with this id; raises `tokeniser_not_found` if
+    there is none and `tokeniser_unreadable` if its info.json is damaged."""
+    directory = _tokeniser_dir(data_dir, tokeniser_id)
+    try:
+        return _read_info(directory)
+    except (OSError, ValueError, TypeError) as error:
+        raise _unreadable(data_dir, tokeniser_id, "info.json", error) from error
 
 
 def list_tokenisers(data_dir: Path) -> list[TokeniserInfo]:
@@ -272,5 +287,8 @@ def load_tokeniser(data_dir: Path, tokeniser_id: str) -> Tokeniser:
             f"The tokeniser {tokeniser_id!r} is of type {info.type!r}, which this lab cannot load.",
             "Make a new tokeniser of a type the lab offers.",
         )
-    data = json.loads((_tokeniser_dir(data_dir, tokeniser_id) / "tokeniser.json").read_text(encoding="utf-8"))
-    return tokeniser_class.from_json(data)
+    try:
+        data = json.loads((_tokeniser_dir(data_dir, tokeniser_id) / "tokeniser.json").read_text(encoding="utf-8"))
+        return tokeniser_class.from_json(data)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error

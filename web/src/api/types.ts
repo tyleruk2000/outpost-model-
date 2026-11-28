@@ -56,7 +56,14 @@ export type ErrorCode =
   | "not_a_generator"
   | "capture_unavailable"
   | "generation_failed"
-  | "excerpt_not_found";
+  | "excerpt_not_found"
+  | "not_found"
+  | "internal_error"
+  | "checkpoint_unreadable"
+  | "metrics_unreadable"
+  | "run_unreadable"
+  | "tokeniser_unreadable"
+  | "dataset_unreadable";
 
 // ---------------------------------------------------------------- shared
 

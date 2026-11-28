@@ -1,5 +1,7 @@
 """Errors a person can act on, and how they reach the browser."""
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -42,8 +44,28 @@ async def _render_validation_error(request: Request, error: RequestValidationErr
     )
 
 
+logger = logging.getLogger("modellab")
+
+
+async def _render_unexpected(request: Request, error: Exception) -> JSONResponse:
+    # Anything else is a bug (or a damaged file nothing checked for). The traceback goes
+    # to the server's log; the browser gets the same shape as any other error, naming
+    # only the kind of failure: the exception's own text can quote a file's contents.
+    logger.error("Unexpected error answering %s %s", request.method, request.url.path, exc_info=error)
+    return await _render_lab_error(
+        request,
+        LabError(
+            "internal_error",
+            f"Something went wrong in the lab's server ({type(error).__name__}).",
+            "The terminal running the lab shows the details. Try again; if it happens again, it is a bug worth reporting.",
+            status=500,
+        ),
+    )
+
+
 def install_error_handler(app: FastAPI) -> None:
-    """Render every LabError, and every request FastAPI rejects as invalid,
-    as `{"error": {"code", "message", "hint"}}` with its status."""
+    """Render every LabError, every request FastAPI rejects as invalid, and any other
+    exception a route raises, as `{"error": {"code", "message", "hint"}}` with its status."""
     app.add_exception_handler(LabError, _render_lab_error)
     app.add_exception_handler(RequestValidationError, _render_validation_error)
+    app.add_exception_handler(Exception, _render_unexpected)

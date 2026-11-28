@@ -93,7 +93,7 @@ def test_port_can_be_changed_with_PORT(monkeypatch):
     assert default_port() == 9001
 
 
-@pytest.mark.parametrize("value", ["eighty", "0", "70000"])
+@pytest.mark.parametrize("value", ["eighty", "0", "70000", "²", "80²", "٨٠"])
 def test_a_port_that_cannot_be_used_is_refused(monkeypatch, value):
     monkeypatch.setenv("PORT", value)
     with pytest.raises(LabError) as caught:
@@ -116,7 +116,7 @@ def test_threads_can_be_set_with_MODELLAB_THREADS(monkeypatch):
     assert torch_threads() == 3
 
 
-@pytest.mark.parametrize("value", ["none", "0", "-2", "1.5"])
+@pytest.mark.parametrize("value", ["none", "0", "-2", "1.5", "²", "٣"])
 def test_a_thread_count_that_cannot_be_used_is_refused(monkeypatch, value):
     monkeypatch.setenv("MODELLAB_THREADS", value)
     with pytest.raises(LabError) as caught:

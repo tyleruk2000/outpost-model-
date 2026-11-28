@@ -30,7 +30,10 @@ from modellab.tokenisers.prompt import prompt_ids
 router = APIRouter()
 
 DEVICE = "cpu"
-MAX_SEED = 2**63 - 1  # the largest seed torch.Generator accepts
+# torch.Generator would take seeds up to 2**64 - 1. The bound is the largest signed
+# 64-bit integer instead, for safety: such a seed fits every integer type it can pass
+# through on the way, signed or not.
+MAX_SEED = 2**63 - 1
 MAX_NEW_TOKENS = 500
 DECIMALS = 4  # candidate scores and probabilities are rounded to this many places
 

@@ -101,13 +101,17 @@ def create_dataset(data_dir: Path, name: str, source_dir: str | None) -> Dataset
                 f"There is no folder at {source_dir}.",
                 "Check the path, or use the built-in sample.",
             )
-        # The dataset is written under the data directory, so a source folder that
-        # holds it would be written into, and would feed on earlier datasets.
-        if Path(data_dir).resolve().is_relative_to(source):
+        # The dataset is written under the data directory. A source folder that holds
+        # it would be written into and would feed on earlier datasets; one inside it
+        # would read the lab's own files (earlier datasets, tokenisers) as new text.
+        data = Path(data_dir).resolve()
+        if data.is_relative_to(source) or source.is_relative_to(data):
+            where = "contains" if data.is_relative_to(source) else "is inside"
             raise LabError(
                 "source_contains_data",
-                f"The folder {source} contains the lab's own data folder ({Path(data_dir).resolve()}).",
-                "Pick a narrower folder, for example its docs subfolder, "
+                f"The folder {source} {where} the lab's own data folder ({data}), "
+                "so the dataset would read or write the lab's own files.",
+                "Pick a folder that neither holds the data folder nor is inside it, "
                 "or set MODELLAB_DATA to a data folder somewhere else.",
             )
         source_dir = str(source)
@@ -165,8 +169,16 @@ def _dataset_dir(data_dir: Path, dataset_id: str) -> Path:
 
 def get_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
     """The dataset with this id; raises `dataset_not_found` if there is none."""
-    info = json.loads((_dataset_dir(data_dir, dataset_id) / "info.json").read_text(encoding="utf-8"))
-    return DatasetInfo(**info)
+    path = _dataset_dir(data_dir, dataset_id) / "info.json"
+    try:
+        return DatasetInfo(**json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError) as error:
+        raise LabError(
+            "dataset_unreadable",
+            f"Dataset {dataset_id}'s info.json cannot be read ({type(error).__name__}), so it cannot be used.",
+            f"Delete the folder datasets/{dataset_id} from the data folder ({Path(data_dir)}) and make it again.",
+            status=500,
+        ) from error
 
 
 def list_datasets(data_dir: Path) -> list[DatasetInfo]:
@@ -181,7 +193,7 @@ def list_datasets(data_dir: Path) -> list[DatasetInfo]:
         # One damaged or unreadable info.json must not hide every other dataset.
         try:
             found.append(get_dataset(data_dir, path.name))
-        except (OSError, ValueError, TypeError):
+        except LabError:
             continue
     return sorted(found, key=lambda info: info.created_at, reverse=True)
 

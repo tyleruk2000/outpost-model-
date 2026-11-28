@@ -170,3 +170,15 @@ def test_default_source(lab):
     body = lab.client.get("/api/datasets/default-source").json()
     expected = REPO_ROOT.parent / "outpost" / "docs"
     assert body == {"path": str(expected), "exists": expected.is_dir()}
+
+
+def test_a_source_folder_inside_the_data_folder_is_refused(lab, tmp_path):
+    # One dataset first, so <data>/datasets exists and holds text an earlier dataset made.
+    create_dataset(lab.data_dir, "first", None)
+    inside = lab.data_dir / "datasets"
+    before = sorted(path.name for path in inside.iterdir())
+    with pytest.raises(LabError) as caught:
+        create_dataset(lab.data_dir, "t", str(inside))
+    assert caught.value.code == "source_contains_data"
+    assert "is inside the lab's own data folder" in caught.value.message
+    assert sorted(path.name for path in inside.iterdir()) == before

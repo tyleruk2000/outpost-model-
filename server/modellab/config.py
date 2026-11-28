@@ -25,7 +25,8 @@ def default_port() -> int:
     configured = os.environ.get("PORT", "").strip()
     if not configured:
         return PORT
-    if not configured.isdigit() or not 1 <= int(configured) <= 65535:
+    # `isdecimal`, not `isdigit`: "²" is a digit to Python but not a number `int` reads.
+    if not (configured.isascii() and configured.isdecimal()) or not 1 <= int(configured) <= 65535:
         raise LabError(
             "bad_port",
             f"PORT is set to {configured!r}, which is not a port number.",
@@ -43,7 +44,7 @@ def torch_threads() -> int:
     configured = os.environ.get("MODELLAB_THREADS", "").strip()
     if not configured:
         return max(1, (os.cpu_count() or 1) // 2)
-    if not configured.isdigit() or int(configured) < 1:
+    if not (configured.isascii() and configured.isdecimal()) or int(configured) < 1:
         raise LabError(
             "bad_threads",
             f"MODELLAB_THREADS is set to {configured!r}, which is not a number of threads.",

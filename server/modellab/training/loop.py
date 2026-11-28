@@ -269,6 +269,31 @@ def save_checkpoint(
     ctx.report({"type": "run.checkpoint", "run_id": ctx.run.id, "step": step})
 
 
+def read_checkpoint(path: Path) -> dict:
+    """The dictionary `save_checkpoint` stored at `path`, loaded onto the CPU.
+
+    A file cut short (the disk filled, the machine lost power) or not a checkpoint at
+    all is a LabError saying so, rather than a crash deep inside PyTorch.
+    """
+    try:
+        saved = torch.load(path, map_location="cpu", weights_only=True)
+    except FileNotFoundError:
+        raise
+    except Exception as error:
+        raise LabError(
+            "checkpoint_unreadable",
+            f"The checkpoint {path.name} cannot be read ({type(error).__name__}); the file is damaged or incomplete.",
+            "Open another checkpoint",
+        ) from error
+    if not isinstance(saved, dict) or not {"model", "config"} <= saved.keys():
+        raise LabError(
+            "checkpoint_unreadable",
+            f"The file {path.name} is not a checkpoint this lab saved.",
+            "Open another checkpoint",
+        )
+    return saved
+
+
 def restore_checkpoint(
     path: Path, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator
 ) -> int:
@@ -277,7 +302,7 @@ def restore_checkpoint(
     # Everything is loaded onto the CPU first. The batch generator lives on the CPU and
     # only takes a CPU state; the model and optimiser copy their tensors across to
     # whichever device the model's parameters are on as they load them.
-    saved = torch.load(path, map_location="cpu", weights_only=True)
+    saved = read_checkpoint(path)
     model.load_state_dict(saved["model"])
     optimiser.load_state_dict(saved["optimiser"])
     generator.set_state(saved["batch_rng"])

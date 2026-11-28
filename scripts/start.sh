@@ -17,7 +17,8 @@ root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 # A port that cannot be used is said now, not after a minute of installing.
 port="${PORT:-8321}"
 case "$port" in
-  "" | *[!0-9]*) port_ok=no ;;
+  # The digits listed, not a range: in some locales a range takes in other characters.
+  "" | *[!0123456789]*) port_ok=no ;;
   *)
     # More than five digits is out of range, and too long for `[` to compare safely.
     if [ "${#port}" -gt 5 ] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then port_ok=no; else port_ok=yes; fi

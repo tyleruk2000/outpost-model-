@@ -115,8 +115,10 @@ def mark_interrupted_runs(store: RunStore) -> None:
     """Mark as interrupted every run left running, paused or queued, for use when the lab starts.
 
     No thread survives a restart, so such a run would otherwise look busy for ever.
-    An interrupted run can be carried on from its last checkpoint.
+    An interrupted run can be carried on from its last checkpoint. Temporary files a
+    save cut short left behind are deleted too.
     """
+    store.clear_temporary_files()
     for run in store.list():
         if run.status in ("running", "paused", "queued"):
             store.set_status(run.id, "interrupted")

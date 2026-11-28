@@ -153,3 +153,75 @@ def test_a_run_stored_before_the_latest_losses_were_kept_reads_them_as_none(tmp_
     path = tmp_path / "runs" / run.id / "status.json"
     path.write_text(json.dumps({"status": "finished", "step": 10, "error": None}))
     assert (store.get(run.id).last_train_loss, store.get(run.id).last_val_loss) == (None, None)
+
+
+def torn_run(tmp_path):
+    """A run whose metrics.jsonl ends in half a row, as a kill mid-write leaves it."""
+    store = RunStore(tmp_path / "data")
+    run = store.create("gpt", CONFIG)
+    store.append_metric(run.id, {"type": "run.step", "step": 1, "loss": 4.5})
+    store.append_metric(run.id, {"type": "run.eval", "step": 2, "train_loss": 4.0, "val_loss": 4.1})
+    with open(tmp_path / "data" / "runs" / run.id / "metrics.jsonl", "a", encoding="utf-8") as file:
+        file.write('{"type": "run.eval", "step": 3, "histograms": [1, 2, ')
+    return store, run
+
+
+def test_a_torn_last_metrics_line_is_left_out(tmp_path):
+    store, run = torn_run(tmp_path)
+    assert [row["step"] for row in store.read_metrics(run.id)] == [1, 2]
+
+
+def test_rewind_drops_a_torn_last_line_from_the_file(tmp_path):
+    store, run = torn_run(tmp_path)
+    store.rewind(run.id, 2)
+    path = tmp_path / "data" / "runs" / run.id / "metrics.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["step"] for line in lines] == [1, 2]
+    # Carrying on appends whole rows after it again.
+    store.append_metric(run.id, {"type": "run.step", "step": 3, "loss": 3.9})
+    assert [row["step"] for row in store.read_metrics(run.id)] == [1, 2, 3]
+    assert store.get(run.id).last_val_loss == 4.1
+
+
+def test_a_bad_line_in_the_middle_is_an_error_naming_it(tmp_path):
+    store, run = torn_run(tmp_path)
+    store.rewind(run.id, 2)
+    path = tmp_path / "data" / "runs" / run.id / "metrics.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text(f"{lines[0]}\nnot json\n{lines[1]}\n", encoding="utf-8")
+    for read in (lambda: store.read_metrics(run.id), lambda: store.rewind(run.id, 2)):
+        with pytest.raises(LabError) as caught:
+            read()
+        assert caught.value.code == "metrics_unreadable"
+        assert "Line 2" in caught.value.message
+
+
+@pytest.mark.parametrize("name", ["config.json", "status.json"])
+def test_a_damaged_run_file_is_an_error_naming_the_run(tmp_path, name):
+    store = RunStore(tmp_path / "data")
+    run = store.create("gpt", CONFIG)
+    (tmp_path / "data" / "runs" / run.id / name).write_text('{"id": ', encoding="utf-8")
+    with pytest.raises(LabError) as caught:
+        store.get(run.id)
+    assert caught.value.code == "run_unreadable"
+    assert run.id in caught.value.message and "Delete" in caught.value.hint
+    assert store.list() == []
+
+
+def test_temporary_files_a_cut_short_save_left_are_cleared_at_start(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from conftest import TEST_HOSTS
+    from modellab.app import create_app
+
+    store = RunStore(tmp_path / "data")
+    run = store.create("gpt", CONFIG)
+    directory = tmp_path / "data" / "runs" / run.id
+    left = [directory / "checkpoints" / ".step_5.pt.tmp", directory / ".metrics.jsonl.tmp", directory / ".status.json.tmp"]
+    for path in left:
+        path.write_bytes(b"half")
+    store.checkpoint_path(run.id, 4).write_bytes(b"x")
+    with TestClient(create_app(tmp_path / "data", web_dist=tmp_path / "nowhere", allowed_hosts=TEST_HOSTS)):
+        pass
+    assert not any(path.exists() for path in left)
+    assert store.checkpoint_path(run.id, 4).exists() and store.get(run.id).status == "interrupted"

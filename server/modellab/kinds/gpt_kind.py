@@ -20,7 +20,7 @@ from modellab.model.gpt import GPT, PRESETS, Capture, GPTConfig
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser
-from modellab.training.loop import train_gpt
+from modellab.training.loop import read_checkpoint, train_gpt
 from modellab.training.runs import RunInfo
 
 # The step size suits the model's size: a bigger model is knocked off course by a
@@ -349,18 +349,27 @@ class GPTKind:
         tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
         # Loaded onto the CPU first, then moved: a checkpoint saved on one device then
         # opens on any other.
-        saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
-        config = saved["config"]
-        model = GPT(
-            GPTConfig(
-                vocab_size=config["vocab_size"],
-                n_layer=config["n_layer"],
-                n_head=config["n_head"],
-                n_embd=config["n_embd"],
-                block_size=config["block_size"],
-                dropout=config["dropout"],
+        saved = read_checkpoint(checkpoint)
+        try:
+            config = saved["config"]
+            model = GPT(
+                GPTConfig(
+                    vocab_size=config["vocab_size"],
+                    n_layer=config["n_layer"],
+                    n_head=config["n_head"],
+                    n_embd=config["n_embd"],
+                    block_size=config["block_size"],
+                    dropout=config["dropout"],
+                )
             )
-        )
-        model.load_state_dict(saved["model"])
+            model.load_state_dict(saved["model"])
+        except (KeyError, TypeError, ValueError, RuntimeError) as error:
+            # Readable, but its settings or weights do not make a model (edited, or from
+            # another version of the lab).
+            raise LabError(
+                "checkpoint_unreadable",
+                f"The checkpoint {checkpoint.name} does not hold a model this lab can rebuild ({type(error).__name__}).",
+                "Open another checkpoint",
+            ) from error
         model.to(device).eval()  # evaluation mode: dropout is for training only
         return GPTAdapter(model, tokeniser)

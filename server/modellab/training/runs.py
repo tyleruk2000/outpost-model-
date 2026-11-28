@@ -61,6 +61,31 @@ def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _parse_metrics(run_id: str, text: str) -> list[tuple[str, dict]]:
+    """Each line of a metrics.jsonl with the row it holds, in order.
+
+    A final line that does not parse is left out: it is a row cut short when the server
+    stopped mid-write (a kill, the machine sleeping, the shutdown time limit), and every
+    row before it is whole. A bad line anywhere else means the file was damaged some other
+    way, which is not guessed around.
+    """
+    lines = [line for line in text.splitlines() if line.strip()]
+    rows = []
+    for number, line in enumerate(lines, start=1):
+        try:
+            rows.append((line, json.loads(line)))
+        except ValueError:
+            if number == len(lines):
+                break
+            raise LabError(
+                "metrics_unreadable",
+                f"Line {number} of run {run_id}'s metrics.jsonl is not a whole row, so its charts cannot be read.",
+                f"Delete the folder runs/{run_id} from the data folder, or remove that line by hand.",
+                status=500,
+            ) from None
+    return rows
+
+
 def _checkpoint_steps(directory: Path) -> list[int]:
     """The steps that have a checkpoint file, read from the directory, in order."""
     checkpoints = directory / "checkpoints"
@@ -122,8 +147,22 @@ class RunStore:
     def get(self, run_id: str) -> RunInfo:
         """The run with this id; raises `run_not_found` if there is none."""
         directory = self._run_dir(run_id)
-        stored = _read_json(directory / "config.json")
-        status = _read_json(directory / "status.json")
+        try:
+            stored = _read_json(directory / "config.json")
+            status = _read_json(directory / "status.json")
+            return self._info(directory, stored, status)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            # Damaged by hand or by a disk problem: say which run, and what can be done.
+            raise LabError(
+                "run_unreadable",
+                f"Run {run_id}'s files cannot be read ({type(error).__name__}), so it cannot be shown.",
+                f"Delete the folder runs/{run_id} from the data folder ({self.root.parent}); other runs are not affected.",
+                status=500,
+            ) from error
+
+    @staticmethod
+    def _info(directory: Path, stored: dict, status: dict) -> RunInfo:
+        """A RunInfo from a run's two JSON files."""
         return RunInfo(
             id=stored["id"],
             kind=stored["kind"],
@@ -165,15 +204,15 @@ class RunStore:
         path = self._run_dir(run_id) / "metrics.jsonl"
         if not path.is_file():
             return []
-        lines = path.read_text(encoding="utf-8").splitlines()
-        return [json.loads(line) for line in lines if line.strip()]
+        return [row for _, row in _parse_metrics(run_id, path.read_text(encoding="utf-8"))]
 
     def rewind(self, run_id: str, step: int) -> None:
         """Forget every reported row after `step`, and make `step` the run's latest.
 
         A run carried on from its checkpoint at `step` reports the steps after it
         again; rows from before the interruption would otherwise appear twice.
-        Rows without a step are kept.
+        Rows without a step are kept, and a final row cut short when the server stopped
+        is dropped from the file.
         """
         directory = self._run_dir(run_id)
         path = directory / "metrics.jsonl"
@@ -181,15 +220,34 @@ class RunStore:
             # The losses go back to those of the last evaluation kept, or none.
             losses = {"last_train_loss": None, "last_val_loss": None}
             if path.is_file():
-                lines = path.read_text(encoding="utf-8").splitlines()
-                kept = [line for line in lines if line.strip() and json.loads(line).get("step", 0) <= step]
+                rows = _parse_metrics(run_id, path.read_text(encoding="utf-8"))
+                kept = [(line, row) for line, row in rows if row.get("step", 0) <= step]
                 temporary = path.with_name(f".{path.name}.tmp")
-                temporary.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8")
+                temporary.write_text("".join(f"{line}\n" for line, _ in kept), encoding="utf-8")
                 os.replace(temporary, path)
-                for line in kept:
-                    losses.update(_losses_of(json.loads(line)))
+                for _, row in kept:
+                    losses.update(_losses_of(row))
             current = _read_json(directory / "status.json")
             _write_json(directory / "status.json", {**current, "step": step, **losses})
+
+    def clear_temporary_files(self) -> list[Path]:
+        """Delete the `*.tmp` files left in run folders, for use when the lab starts.
+
+        Every file here is written under a temporary name and renamed into place; a
+        save cut short (a kill mid-checkpoint) leaves the temporary file behind, which
+        nothing would ever read or remove. Returns what was deleted.
+        """
+        removed: list[Path] = []
+        if not self.root.is_dir():
+            return removed
+        for directory in self.root.iterdir():
+            if not _ID_PATTERN.fullmatch(directory.name) or not directory.is_dir():
+                continue
+            for path in [*directory.glob("*.tmp"), *directory.glob("checkpoints/*.tmp")]:
+                if path.is_file():
+                    path.unlink(missing_ok=True)
+                    removed.append(path)
+        return removed
 
     def checkpoint_path(self, run_id: str, step: int) -> Path:
         """Where the checkpoint after `step` is (or would be) saved."""
