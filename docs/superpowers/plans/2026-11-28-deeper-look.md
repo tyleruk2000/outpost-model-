@@ -381,7 +381,34 @@ def test_kind_without_walkthrough_is_refused(): ...
 - [ ] **Step 1: Failing tests:** every layer renders with its three parts and a marked link; "here now" links resolve to routes that exist; the switch reads and writes `/api/settings`; the address uses the page's port; "Try it" posts to `/v1/chat/completions` and shows the text; with the switch off the instructions say to turn it on; states.
 - [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check. Commit.
 
-### Task 26: Documentation, end-to-end and a final pass over the teaching text
+### Task 26: Storage and an archive location
+
+**Files:** Create `server/modellab/storage.py`, `storage_routes.py`, `web/src/features/storage/*`; modify `settings.py`, `training/runs.py`, `kinds/registry.py`, navigation; tests `test_storage.py`, web tests.
+
+**Interfaces — produces:**
+- `GET /api/storage` → `{"data_dir", "free_bytes", "total_bytes", "items": [{"type": "run" | "dataset" | "tokeniser" | "upload", "id", "name", "bytes", "archived": bool}], "archive": {"path", "connected": bool, "free_bytes"} | null}`.
+- `PUT /api/settings {"archive_dir": str | null}`: the folder must exist, be writable, not be inside the data folder nor contain it; the lab writes `.modellab-archive.json` `{"id"}` at its root and records the id; at start-up and on each use the marker is checked (a different or missing marker → `connected: false`).
+- `POST /api/runs/{id}/archive` and `/restore`: background tasks with `storage.progress` events that copy `checkpoints/` and `snapshots/` to `<archive>/runs/<id>/`, verify sizes, then remove the source (copy, verify, then delete; never a bare move across disks). `RunInfo` gains `archived: bool`. Refused for the active or a queued run.
+- `load_adapter` reads an archived run's checkpoint from the archive; archive not connected → `LabError("archive_not_connected", …)`. Continue and One step on an archived run say to restore it first. Deleting an archived run removes its archive folder too, only when connected (else refused).
+- Web **Storage** page: usage by item with delete, free space, the archive setting with its explanation (why training stays local), archive/restore per run with progress, and the marked state in the runs list.
+
+- [ ] **Step 1: Failing tests:** archive then explore from the archive works; restore brings the files back byte for byte; an interrupted archive (kill between copy and delete) leaves a usable run and is completed or cleaned at the next start; a folder without the lab's marker at the configured path is `connected: false` and nothing is read from it; the archive folder inside the data folder is refused; archiving the active run is refused; usage totals match the folders.
+- [ ] **Step 2:** Run, fail, implement, pass; web tests, typecheck, build; browser check. Commit.
+
+### Task 27: Export for Ollama (time-boxed experiment)
+
+**Files:** Create `server/modellab/export/{__init__,gguf.py,routes.py}`, `docs/export-for-ollama.md`, `server/tests/test_export.py`; web: an "Export for Ollama" action on a checkpoint (only if the experiment succeeds).
+
+- Write a checkpoint as GGUF for the GPT-2 architecture (the `gguf` Python package for writing; tensor names and metadata as the GPT-2 converter in llama.cpp produces them), with the tokeniser expressed as that runtime expects. Try the character tokeniser first, then byte-pair. A model trained with any break-it switch on is out of scope.
+- Verify with a GGUF runtime available as a Python package (`llama-cpp-python`, CPU build): load the file, and for 20 fixed prompts compare the runtime's tokenisation with the lab's and its next-token distribution with the lab's (top-5 the same and probabilities within 1e-2). Ollama itself is not available in the build environment; the doc gives the owner the three commands to confirm with real Ollama.
+- **If it matches** for a tokeniser type: ship `POST /api/runs/{id}/export/gguf {step}` (a background task writing `<data>/exports/<run>-<step>.gguf` and a `Modelfile` with a template that reproduces the lab's chat layout), the checkpoint action, and the doc: what was verified, the commands (`ollama create … -f Modelfile`, `ollama run …`), and the known differences (stated cases where tokenisation differs).
+- **If it cannot be made to match** within the time box (two fix attempts after the first failure, per tokeniser type): ship no export for that type; the doc records what was tried, the exact mismatch with evidence, and why; the route that will work (the tuning lab) is named.
+- Dependencies added only if the export ships; `llama-cpp-python` is a test-only dependency either way and its tests are marked `slow`.
+
+- [ ] **Step 1:** Write the verification test first (it defines success).
+- [ ] **Step 2:** Attempt, verify, ship or document. The report states plainly which outcome, per tokeniser type, with the comparison numbers. Commit.
+
+### Task 28: Documentation, end-to-end and a final pass over the teaching text
 
 **Files:** Modify `README.md`, `docs/walkthrough.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/concepts/README.md`, `docs/adding-a-model-kind.md`, `CONTRIBUTING.md`, `THIRD-PARTY.md`, `server/tests/test_docs.py`, `e2e/lab.spec.ts`; create `docs/concepts/{following-one-token,one-training-step,attribution-and-ablation,surprise,neurons}.md`, new screenshots.
 

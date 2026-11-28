@@ -20,17 +20,42 @@ is going" for the parts of the programme meant to produce something Outpost can 
 
 ## Where this is going (the programme, in order)
 
-1. **Deeper look** (this design).
-2. **Embedding model lab**: a hand-written encoder, the vector space made visible.
-3. **Tuning lab**: small open models through Hugging Face `transformers`; fine-tuning.
-4. **Retrieval lab**: passages found by an embedding model and handed to a tuned model;
-   the stack in the owner's diagram, shown working.
-5. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
-   search-box completion.
+The owner's aim, stated on 2026-11-28: after playing with and reading this tool, to
+understand how AI works and how companies use it now, in enough depth to work at an AI
+company. The lab is a learning tool and a public portfolio piece; it cannot promise a
+job, and says so.
 
-Projects 2 to 5 share a stated goal that project 1 does not: **export what is trained in
-a form Outpost can load, and score it with Outpost's own tests** (its model trials for
-answers and lookups; its search evaluation for embeddings). Each gets its own design.
+1. **Deeper look** (this design).
+2. **Other models and comparison**: connectors, each switched on by the person, to
+   models the lab did not train: Ollama on the same machine, open models loaded locally
+   through Hugging Face `transformers` (GPT-2 first: the same shape as the lab's model,
+   a hundred times larger), and Claude through its API with the person's own key. A
+   Compare-models view: what each writes for the same prompt, next-token odds where a
+   provider exposes them, parameters, training-data scale, speed and cost. Local open
+   models get every Explore view their adapter can support.
+3. **Embedding model lab**: a hand-written encoder, the vector space made visible.
+4. **Tuning lab**: fine-tuning small open models (full and low-rank); export for Ollama.
+5. **Knowledge-base lab**: how a company puts a model to work on its own documents,
+   with Outpost's guides as the knowledge base: chunking, embeddings, search, answers
+   with citations, evaluation against a question set, a strong model generating
+   training data and judging answers, and the measured comparison of prompting,
+   retrieval, fine-tuning and their combination, with cost and latency.
+6. **Industry track**: a written curriculum tied to the labs: how training at scale
+   differs from this, serving and cost, evaluation and safety, the roles in an AI
+   company, and interview-style exercises. Claims about industry practice are sourced
+   and dated.
+7. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
+   search-box completion.
+8. **Audit, then refactoring**: a full audit of the codebase to the owner's written
+   brief (findings by severity with evidence, effort and regression risk; Beads tickets;
+   an implementation plan; no code changed during the audit), then refactoring only
+   when authorised.
+
+Projects 2 to 7 each get their own design. From project 2 the lab may connect outside
+the machine, but only through a connector the person has switched on, each stating what
+is sent where; with none switched on the lab is as offline as it is today. Projects 3,
+4, 5 and 7 share a stated goal: **export what is trained in a form Outpost can load,
+and score it with Outpost's own tests**.
 
 ## Goals
 
@@ -311,6 +336,37 @@ and serving" layer, with instructions for pointing Outpost at it.
 Exporting a from-scratch model to a file Ollama can load is not attempted: its
 home-made tokeniser does not fit the formats those tools expect. Export belongs to the
 tuning lab, where it is the normal route.
+
+### N. Storage, and keeping runs somewhere else
+
+A full checkpoint of the Medium preset is about 70 MB; a run with snapshots can reach
+half a gigabyte, and later projects bring models of a gigabyte or more. A **Storage**
+page shows the data folder, the free space on its disk, and what each run, dataset and
+tokeniser uses, with delete beside each.
+
+An **archive location** can be set: any folder the machine can see, such as a mounted
+NAS share. A run's checkpoints and snapshots can be moved there and brought back. An
+archived run stays in the list, marked, with its charts and settings (those stay
+local); opening one of its checkpoints reads from the archive, more slowly, and says
+so. If the archive is not connected, archived runs say that instead of failing. The
+archive is identified by a marker file the lab writes there, so a share that comes back
+at another path is recognised and a different disk at the old path is not mistaken for
+it. Training always writes to the local data folder: network shares are too slow and
+too unreliable for live writes, and the page explains this. Putting the whole data
+folder on another disk remains possible with `MODELLAB_DATA`, with the same caution.
+
+### O. Export for Ollama (tried, not promised)
+
+The owner wants a model trained here to run in Ollama. Whether the hand-written GPT can
+be converted is not known: the architecture is GPT-2-shaped, which the conversion tools
+support, but the tokenisers are the lab's own. This is a time-boxed experiment: write
+the checkpoint in the GGUF format with its tokeniser expressed in a form those tools
+accept, and verify by loading it in a GGUF runtime and comparing its next-token odds
+with the lab's on fixed prompts. If they match, the lab gains "Export for Ollama" on a
+checkpoint (the file, the Modelfile, and the two commands to run), limited to whichever
+tokeniser types convert faithfully, with the mismatch cases stated. If they cannot be
+made to match, nothing ships except a written account of exactly why, in the docs, and
+the route that will work (the tuning lab's export of open models).
 
 ## Which views work for other model kinds
 
