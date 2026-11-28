@@ -40,6 +40,9 @@ def random_idx(batch: int = 2, length: int = 10, seed: int = 1) -> torch.Tensor:
 def test_defaults_change_nothing():
     # The logits the model gave before the switches existed (same seed, same prompt),
     # so the defaults build exactly the model they always did, weight for weight.
+    # Recorded with the code of commit a66b771 (the base of this change); a PyTorch
+    # upgrade that changes its random numbers or arithmetic may need them
+    # re-recorded from that commit.
     logits, _ = model()(random_idx())
     before = torch.tensor([0.0474, -0.02793, 0.20302, -0.05729, -0.12011, 0.02221])
     assert torch.allclose(logits[0, -1, :6], before, atol=1e-4)

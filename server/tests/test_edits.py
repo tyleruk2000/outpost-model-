@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from modellab.model.edits import Edits
+from modellab.model.edits import NO_EDITS, Edits
 from modellab.model.gpt import GPT, PRESETS, Capture, GPTConfig
 
 VOCAB = 50
@@ -83,7 +83,19 @@ def test_mean_edit_replaces_with_position_mean():
     # Each layer edits only what was named in it; a layer with nothing named has no edits.
     assert torch.equal(edit.layer(0).edit_mlp(mlp_out), mlp_out)
     assert torch.equal(edit.layer(1).edit_heads(out), out)
-    assert edits(net, ("mlp", 1, None)).layer(0) is None
+    assert edits(net, ("mlp", 1, None)).layer(0) is NO_EDITS
+
+
+def test_mean_ablating_a_head_changes_the_stream_differently_from_zeroing_it():
+    net = model()
+    idx = random_idx()  # T = 10
+    _, plain = run(net, idx)
+    _, mean = run(net, idx, edits(net, ("head", 0, 1), mode="mean"))
+    _, zero = run(net, idx, edits(net, ("head", 0, 1), mode="zero"))
+    # The embeddings are untouched; the stream after the edited block is not.
+    assert torch.equal(mean.resid[0], plain.resid[0])
+    assert not torch.allclose(mean.resid[1], plain.resid[1], atol=1e-6)
+    assert not torch.allclose(mean.resid[1], zero.resid[1], atol=1e-6)
 
 
 def test_mean_of_one_position_is_the_output_itself():
@@ -113,6 +125,13 @@ def test_edits_with_cache_is_refused():
         ({"components": [{"kind": "mlp", "layer": 0, "head": 1}], "mode": "zero"}, "head"),
         ({"components": [{"kind": "neuron", "layer": 0, "head": None}], "mode": "zero"}, "neuron"),
         ({"components": [], "mode": "average"}, "average"),
+        ({"components": [{"kind": "head", "layer": True, "head": 0}], "mode": "zero"}, "whole number"),
+        ({"components": [{"kind": "head", "layer": "0", "head": 0}], "mode": "zero"}, "whole number"),
+        ({"components": [{"kind": "head", "layer": 0, "head": 1.5}], "mode": "zero"}, "whole number"),
+        ({"components": [{"kind": "head", "head": 0}], "mode": "zero"}, "kind and its layer"),
+        ({"components": ["head"], "mode": "zero"}, "kind and its layer"),
+        ({"components": []}, "components and its mode"),
+        ({"components": "head 0", "mode": "zero"}, "must be a list"),
     ],
 )
 def test_out_of_range_or_unknown_components_are_refused(ablation, words):

@@ -17,8 +17,8 @@ const WHOLE = /^[+-]?\d+$/;
 
 /**
  * The field types the form has a control for. A field of any other type (a kind can
- * add one before the form learns it, as the GPT's "switch" fields are) is shown
- * read-only and left out of the settings sent, so the server uses its default.
+ * add one before the form learns it, as the GPT's "switch" fields are) is not shown
+ * and is left out of the settings sent, so the server uses its default.
  */
 const EDITABLE_TYPES: ReadonlySet<string> = new Set(["int", "float", "text", "choice"]);
 

@@ -82,6 +82,21 @@ class LayerEdits:
         return _replace(out, self.mode) if self.mlp else out
 
 
+# The edits of a layer where nothing is switched off: every output passes through
+# unchanged. It is what the model's layers use when no edits are asked for, so the
+# edit points in `gpt.py` are plain lines rather than checks for "no edits".
+NO_EDITS = LayerEdits(heads=[], mlp=False, mode="zero")
+
+
+def _whole_number(component: dict, key: str) -> int | None:
+    """`component[key]`, checked to be a whole number (or None); raises ValueError."""
+    value = component[key]
+    # `True` is an int to Python, but never a sensible layer or head.
+    if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+        raise ValueError(f"A component's {key} must be a whole number, not {value!r}.")
+    return value
+
+
 class Edits:
     """Which heads and MLPs to switch off in a forward pass, checked against a model's shape."""
 
@@ -92,14 +107,22 @@ class Edits:
         not have, a head missing from (or given for) a component, or an MLP in a model
         built without them.
         """
+        if not isinstance(ablation, dict) or not {"components", "mode"} <= ablation.keys():
+            raise ValueError("An ablation needs its components and its mode.")
         mode = ablation["mode"]
+        if not isinstance(ablation["components"], list):
+            raise ValueError("An ablation's components must be a list.")
         if mode not in MODES:
             raise ValueError(f"The mode must be one of {', '.join(MODES)}, not {mode!r}.")
         heads: dict[int, list[int]] = {}
         mlps: set[int] = set()
         for component in ablation["components"]:
-            kind, layer, head = component["kind"], component["layer"], component.get("head")
-            if not 0 <= layer < config.n_layer:
+            if not isinstance(component, dict) or not {"kind", "layer"} <= component.keys():
+                raise ValueError(f"A component needs its kind and its layer, not {component!r}.")
+            kind = component["kind"]
+            layer = _whole_number(component, "layer")
+            head = _whole_number(component, "head") if "head" in component else None
+            if layer is None or not 0 <= layer < config.n_layer:
                 raise ValueError(f"There is no layer {layer}; the layers are 0 to {config.n_layer - 1}.")
             if kind == "head":
                 if head is None or not 0 <= head < config.n_head:
@@ -119,6 +142,6 @@ class Edits:
             for layer in sorted(set(heads) | mlps)
         }
 
-    def layer(self, index: int) -> LayerEdits | None:
-        """The edits for block `index`, or None if nothing in it is switched off."""
-        return self._layers.get(index)
+    def layer(self, index: int) -> LayerEdits:
+        """The edits for block `index`: `NO_EDITS` if nothing in it is switched off."""
+        return self._layers.get(index, NO_EDITS)

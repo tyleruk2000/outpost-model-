@@ -33,7 +33,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from modellab.model.edits import Edits, LayerEdits
+from modellab.model.edits import NO_EDITS, Edits, LayerEdits
 
 
 @dataclass
@@ -132,7 +132,7 @@ class CausalSelfAttention(nn.Module):
         self.attn_dropout = nn.Dropout(config.dropout)
 
     def forward(
-        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits | None = None
+        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits = NO_EDITS
     ) -> tuple[Tensor, Tensor, tuple[Tensor, Tensor]]:
         """Attend over `x` (B, T, C), after any cached `past` keys and values, with
         any heads that `edits` switches off replaced.
@@ -189,9 +189,7 @@ class CausalSelfAttention(nn.Module):
         # randomly ignores some links between tokens while training, so the model
         # cannot come to rely on any single one.
         out = self.attn_dropout(pattern) @ v  # (B, H, T, D)
-        # Edits (see `edits.py`) can replace a head's output here, to see what it does.
-        if edits is not None:
-            out = edits.edit_heads(out)  # (B, H, T, D)
+        out = edits.edit_heads(out)  # (B, H, T, D): unchanged unless an edit names a head (edits.py)
 
         # Put the heads side by side again, then mix them.
         out = out.transpose(1, 2).contiguous().view(B, T, C)  # (B, T, C)
@@ -234,6 +232,7 @@ class MLP(nn.Module):
 # [/excerpt]
 
 
+# [excerpt: block]
 def _layer_norm(config: GPTConfig) -> nn.Module:
     """A layer norm of the stream's width, or, with the switch off, a layer that passes
     its input on unchanged."""
@@ -244,13 +243,13 @@ def _layer_norm(config: GPTConfig) -> nn.Module:
     return nn.LayerNorm(config.n_embd)
 
 
-# [excerpt: block]
 class Block(nn.Module):
     """One transformer block: attention, then the MLP, each added to the residual stream.
 
     The block never replaces the residual stream, it only adds to it. So information
     from the embeddings can flow straight through to the end, and each block only has
-    to learn a correction. This is what makes deep stacks trainable.
+    to learn a correction. This is what makes deep stacks trainable. (The one
+    exception is a model built with `use_residual` off, to see exactly that.)
     """
 
     def __init__(self, config: GPTConfig):
@@ -265,7 +264,7 @@ class Block(nn.Module):
         self.residual = config.use_residual
 
     def forward(
-        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits | None = None
+        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits = NO_EDITS
     ) -> tuple[Tensor, Tensor, tuple[Tensor, Tensor]]:
         """Update the residual stream `x` (B, T, C), with any heads or MLP that
         `edits` switches off replaced.
@@ -282,13 +281,11 @@ class Block(nn.Module):
         # instead of being added to it. Training like that shows why the connection is
         # there: everything from the embeddings must pass through every layer, and the
         # gradient has no short path back to the first ones.
-        x = (x + attn_out) if self.residual else attn_out  # (B, T, C)
-        if self.mlp is not None:  # None when built with attention only (see __init__)
-            mlp_out = self.dropout(self.mlp(self.ln_2(x)))  # (B, T, C)
-            # Edits (see `edits.py`) can replace the MLP's output, to see what it does.
-            if edits is not None:
-                mlp_out = edits.edit_mlp(mlp_out)  # (B, T, C)
-            x = (x + mlp_out) if self.residual else mlp_out  # (B, T, C)
+        x = x + attn_out if self.residual else attn_out  # (B, T, C)
+        if self.mlp is not None:  # Break it: None in an attention-only block
+            # `edit_mlp` passes the output on unchanged unless an edit names this MLP (edits.py).
+            mlp_out = edits.edit_mlp(self.dropout(self.mlp(self.ln_2(x))))  # (B, T, C)
+            x = x + mlp_out if self.residual else mlp_out  # (B, T, C)
         return x, pattern, kv
 
 
@@ -408,7 +405,7 @@ class GPT(nn.Module):
 
         for layer, block in enumerate(self.blocks):
             past = cache[layer] if past_length > 0 else None
-            layer_edits = edits.layer(layer) if edits is not None else None
+            layer_edits = edits.layer(layer) if edits is not None else NO_EDITS
             x, pattern, kv = block(x, past, layer_edits)  # (B, T, C)
             if cache is not None:
                 # The first call fills the cache; later calls replace each layer's

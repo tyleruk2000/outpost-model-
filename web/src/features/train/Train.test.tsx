@@ -236,7 +236,7 @@ describe("Train", () => {
     expect(within(heads.closest(".setting") as HTMLElement).getByText("The width, 64, does not divide evenly between 3 heads.")).toBeInTheDocument();
   });
 
-  it("shows a setting of a type it has no control for read-only, and leaves it out of the run", async () => {
+  it("does not show a setting of a type it has no control for, and leaves it out of the run", async () => {
     const user = userEvent.setup();
     const kind = kinds[0] as KindInfo;
     const switchField = {
@@ -263,9 +263,8 @@ describe("Train", () => {
     );
     renderTrain();
     await screen.findByRole("combobox", { name: "Tokeniser" });
-    const shown = screen.getByLabelText("No position embeddings");
-    expect(shown.tagName).toBe("OUTPUT");
-    expect(shown).toHaveTextContent("true");
+    expect(screen.queryByLabelText("No position embeddings")).not.toBeInTheDocument();
+    expect(screen.queryByText("Leaves out the table of position vectors.")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start training" }));
     expect(await screen.findByText("Run page 123456789abc")).toBeInTheDocument();
     expect(posted?.config).not.toHaveProperty("use_position");

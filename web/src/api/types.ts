@@ -206,8 +206,12 @@ export interface EncodeResult {
 
 // ---------------------------------------------------------------- kinds
 
-/** A type the form has no control for (such as "switch") is shown read-only: `features/train/form.ts`. */
-export type FieldType = "int" | "float" | "text" | "choice" | (string & {});
+/**
+ * "switch" is true or false, with `removes`, `group`, `look_for` and `why` (the GPT's
+ * break-it switches). A type the form has no control for yet, "switch" included, is
+ * not shown: `features/train/form.ts`.
+ */
+export type FieldType = "int" | "float" | "text" | "choice" | "switch" | (string & {});
 
 /** One setting of a kind's form: `kinds/gpt_kind.py` `_field`. */
 export interface SettingField {

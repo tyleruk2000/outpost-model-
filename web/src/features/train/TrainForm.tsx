@@ -148,14 +148,6 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
       "aria-describedby": problem ? `${problemId} ${helpId}` : helpId,
       "aria-invalid": problem ? true : false,
     };
-    if (!isEditable(field)) {
-      // A type this form has no control for yet: show the value the run will use.
-      return (
-        <output className="field__input field__input--mono field__input--short" id={inputId} aria-describedby={helpId}>
-          {initialValue(field)}
-        </output>
-      );
-    }
     if (field.name === "dataset_id") {
       return (
         <select className="field__input" {...common} value={values.dataset_id} onChange={(event) => change("dataset_id", event.target.value)}>
@@ -239,9 +231,13 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
     );
   };
 
+  // A field of a type the form has no control for yet (the GPT's "switch" fields) is left
+  // out: a bare value beside its label would be misread. It is not sent either
+  // (`buildConfig`), so the server uses its default.
+  const shown = fields.filter(isEditable);
   const grouped = new Set(GROUPS.flatMap((group) => group.names));
-  const groups = [...GROUPS, { title: "Other settings", names: fields.map((field) => field.name).filter((name) => !grouped.has(name)) }]
-    .map((group) => ({ title: group.title, fields: group.names.map((name) => fields.find((field) => field.name === name)).filter((field): field is SettingField => !!field) }))
+  const groups = [...GROUPS, { title: "Other settings", names: shown.map((field) => field.name).filter((name) => !grouped.has(name)) }]
+    .map((group) => ({ title: group.title, fields: group.names.map((name) => shown.find((field) => field.name === name)).filter((field): field is SettingField => !!field) }))
     .filter((group) => group.fields.length > 0);
 
   const preset = matchingPreset(presets, fields, values);
