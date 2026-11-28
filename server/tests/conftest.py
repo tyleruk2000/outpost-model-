@@ -25,3 +25,85 @@ def lab(tmp_path: Path):
     app = create_app(data_dir)
     with TestClient(app) as client:
         yield Lab(app=app, client=client, data_dir=data_dir)
+
+
+# What the training-loop tests train on: the start of the built-in sample, which is
+# small enough for a tiny model to learn by heart in a few hundred steps.
+TRAIN_CHARS = 2000
+VAL_CHARS = 500
+
+# A tiny GPT run config; tests override single fields.
+TINY_RUN_CONFIG = {
+    "dataset_id": "000000000000",
+    "tokeniser_id": "000000000000",
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 64,
+    "block_size": 64,
+    "dropout": 0.0,
+    "batch_size": 32,
+    "steps": 60,
+    "learning_rate": 3e-3,
+    "warmup_steps": 10,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "seed": 0,
+    "eval_interval": 50,
+    "checkpoint_interval": 250,
+    "sample_prompt": "\n",
+    "device": "cpu",
+}
+
+
+@pytest.fixture
+def ctx_factory(tmp_path: Path):
+    """Builds `TrainContext`s on one temporary `RunStore`, with the sample text and a
+    character tokeniser.
+
+    `make(run=None, *, resume_step=None, stop_after=None, **config)` returns
+    `(ctx, rows)`: `rows` collects every row the loop reports (each is also written
+    to the run's metrics.jsonl). Without `run` a new run is created from
+    `TINY_RUN_CONFIG` updated with `config`. With `stop_after`, `should_stop` turns
+    true once that step has been reported.
+    """
+    import torch
+
+    from modellab.datasets.store import SAMPLE_PATH
+    from modellab.kinds.base import TrainContext
+    from modellab.tokenisers.char import CharTokeniser
+    from modellab.training.runs import RunStore
+
+    text = SAMPLE_PATH.read_text(encoding="utf-8")
+    tokeniser = CharTokeniser.train(text)
+    train_ids = torch.tensor(tokeniser.encode(text[:TRAIN_CHARS]))
+    val_ids = torch.tensor(tokeniser.encode(text[TRAIN_CHARS : TRAIN_CHARS + VAL_CHARS]))
+    store = RunStore(tmp_path / "data")
+
+    def make(run=None, *, resume_step=None, stop_after=None, **config):
+        if run is None:
+            run = store.create("gpt", {**TINY_RUN_CONFIG, **config})
+        rows: list[dict] = []
+
+        def report(row: dict) -> None:
+            store.append_metric(run.id, row)
+            rows.append(row)
+
+        def should_stop() -> bool:
+            steps = [row["step"] for row in rows if row["type"] == "run.step"]
+            return stop_after is not None and bool(steps) and steps[-1] >= stop_after
+
+        ctx = TrainContext(
+            run=run,
+            store=store,
+            tokeniser=tokeniser,
+            train_ids=train_ids,
+            val_ids=val_ids,
+            device="cpu",
+            report=report,
+            wait_if_paused=lambda: None,
+            should_stop=should_stop,
+            resume_step=resume_step,
+        )
+        return ctx, rows
+
+    return make

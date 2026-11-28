@@ -1,0 +1,172 @@
+"""Keep training runs under `<data>/runs/<id>/`.
+
+Each run directory holds:
+- `config.json`: the run's id, kind, settings and creation time, written once;
+- `status.json`: its status, the last step reported and any error, rewritten as it changes;
+- `metrics.jsonl`: every row the training loop reported, one JSON object per line;
+- `checkpoints/step_<N>.pt`: the saved model and optimiser after step N.
+"""
+
+import json
+import os
+import re
+import threading
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal, get_args
+
+from modellab.errors import LabError
+
+RunStatus = Literal["queued", "running", "paused", "stopped", "finished", "failed", "interrupted"]
+
+_ID_PATTERN = re.compile(r"[0-9a-f]{12}")
+_CHECKPOINT_PATTERN = re.compile(r"step_(\d+)\.pt")
+
+# `set_status` and `append_metric` both rewrite status.json, possibly from different
+# threads; one lock for the whole process keeps either from losing the other's change.
+_status_lock = threading.Lock()
+
+
+@dataclass
+class RunInfo:
+    """A run as stored: its settings, where it has got to and which checkpoints it has."""
+
+    id: str
+    kind: str
+    config: dict
+    status: RunStatus
+    step: int  # the last step reported
+    total_steps: int
+    error: dict | None  # {"code", "message", "hint"} when the run failed
+    created_at: str
+    checkpoints: list[int]  # the steps with a saved checkpoint, in order
+
+
+def _write_json(path: Path, value: dict) -> None:
+    """Write through a temporary file and rename it into place, so a reader never sees half a file."""
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _checkpoint_steps(directory: Path) -> list[int]:
+    """The steps that have a checkpoint file, read from the directory, in order."""
+    checkpoints = directory / "checkpoints"
+    if not checkpoints.is_dir():
+        return []
+    steps = []
+    for path in checkpoints.iterdir():
+        match = _CHECKPOINT_PATTERN.fullmatch(path.name)
+        if match:
+            steps.append(int(match.group(1)))
+    return sorted(steps)
+
+
+class RunStore:
+    """Creates runs and reads and updates their files under `<data_dir>/runs/`."""
+
+    def __init__(self, data_dir: Path):
+        """A store over `data_dir`; nothing is written until a run is created."""
+        self.root = Path(data_dir) / "runs"
+
+    def _run_dir(self, run_id: str) -> Path:
+        """The directory of an existing run; ids that are not ours never reach the filesystem."""
+        if not _ID_PATTERN.fullmatch(run_id) or not (self.root / run_id / "config.json").is_file():
+            raise LabError(
+                "run_not_found",
+                f"There is no run with the id {run_id!r}.",
+                "Choose a run from the list, or start a new one.",
+                status=404,
+            )
+        return self.root / run_id
+
+    def create(self, kind: str, config: dict) -> RunInfo:
+        """Store a new run of `kind` with `config`, queued and at step 0."""
+        run_id = uuid.uuid4().hex[:12]
+        directory = self.root / run_id
+        (directory / "checkpoints").mkdir(parents=True)
+        # The status file is written before config.json, because config.json is what
+        # makes the run exist: a run that is found always has a status.
+        _write_json(directory / "status.json", {"status": "queued", "step": 0, "error": None})
+        _write_json(
+            directory / "config.json",
+            {
+                "id": run_id,
+                "kind": kind,
+                "config": config,
+                "total_steps": int(config.get("steps", 0)),
+                "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            },
+        )
+        return self.get(run_id)
+
+    def get(self, run_id: str) -> RunInfo:
+        """The run with this id; raises `run_not_found` if there is none."""
+        directory = self._run_dir(run_id)
+        stored = _read_json(directory / "config.json")
+        status = _read_json(directory / "status.json")
+        return RunInfo(
+            id=stored["id"],
+            kind=stored["kind"],
+            config=stored["config"],
+            status=status["status"],
+            step=status["step"],
+            total_steps=stored["total_steps"],
+            error=status["error"],
+            created_at=stored["created_at"],
+            checkpoints=_checkpoint_steps(directory),
+        )
+
+    def set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
+        """Record a new status; `error` says why a run failed and is cleared otherwise."""
+        if status not in get_args(RunStatus):
+            raise ValueError(f"Unknown run status {status!r}.")
+        path = self._run_dir(run_id) / "status.json"
+        with _status_lock:
+            current = _read_json(path)
+            _write_json(path, {**current, "status": status, "error": error})
+
+    def append_metric(self, run_id: str, row: dict) -> None:
+        """Add one reported row to metrics.jsonl, and note its step as the run's latest."""
+        directory = self._run_dir(run_id)
+        with open(directory / "metrics.jsonl", "a", encoding="utf-8") as file:
+            file.write(json.dumps(row) + "\n")
+        if "step" in row:
+            with _status_lock:
+                current = _read_json(directory / "status.json")
+                _write_json(directory / "status.json", {**current, "step": row["step"]})
+
+    def read_metrics(self, run_id: str) -> list[dict]:
+        """Every row reported so far, in the order it was reported."""
+        path = self._run_dir(run_id) / "metrics.jsonl"
+        if not path.is_file():
+            return []
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines if line.strip()]
+
+    def checkpoint_path(self, run_id: str, step: int) -> Path:
+        """Where the checkpoint after `step` is (or would be) saved."""
+        return self._run_dir(run_id) / "checkpoints" / f"step_{int(step)}.pt"
+
+    # Last, because inside the class body this name hides the built-in `list` from
+    # the annotations of any method defined after it.
+    def list(self) -> list[RunInfo]:
+        """Every run, newest first."""
+        if not self.root.is_dir():
+            return []
+        found = []
+        for path in self.root.iterdir():
+            if not _ID_PATTERN.fullmatch(path.name):
+                continue
+            # One damaged run must not hide every other run.
+            try:
+                found.append(self.get(path.name))
+            except (LabError, OSError, ValueError, KeyError, TypeError):
+                continue
+        return sorted(found, key=lambda run: (run.created_at, run.id), reverse=True)

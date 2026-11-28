@@ -1,0 +1,336 @@
+"""The training loop: how a GPT learns from text.
+
+"Training" is one small move repeated many times:
+
+1. Take a batch of random windows of the training text. For each window the inputs
+   are its tokens and the targets are the same tokens shifted one place left, so
+   every position's target is the token that really came next.
+2. Run the inputs through the model and measure how wrong its guesses were (the
+   loss: cross-entropy, at the end of `GPT.forward`).
+3. Backpropagation (`loss.backward()`) works out, for every weight, which way and
+   how strongly it should change to make the loss a little smaller: its gradient.
+4. The optimiser (AdamW) moves every weight a small step along its gradient. The
+   learning rate sets how big that step is.
+
+Every so often the loop stops to evaluate: it measures the loss on text the model
+never trains on (the validation split), writes a short sample, and records how big
+the weights and gradients are, layer by layer. Now and then it saves a checkpoint,
+so a run can be explored, compared or carried on later.
+
+Shapes in the comments use the letters from `gpt.py`: B is the batch size, T the
+window length (`block_size`), V the vocabulary size.
+"""
+
+import math
+import time
+
+import torch
+from torch import Tensor, nn
+
+from modellab.kinds.base import TrainContext
+from modellab.model.gpt import GPT, GPTConfig
+from modellab.model.sampling import generate
+from modellab.training.schedule import lr_at
+
+# How many batches each evaluation averages its losses over. One batch is a noisy
+# measure; twenty give a steadier curve at a modest cost.
+EVAL_BATCHES = 20
+# The evaluation sample: how long, how adventurous, and from which seed. A fixed seed
+# means samples from different steps differ only because the model has changed.
+SAMPLE_TOKENS = 200
+SAMPLE_TEMPERATURE = 0.8
+SAMPLE_SEED = 0
+# How many buckets each weight and gradient histogram has.
+HIST_BUCKETS = 30
+
+
+# [excerpt: get_batch]
+def get_batch(
+    ids: Tensor, batch_size: int, block_size: int, generator: torch.Generator
+) -> tuple[Tensor, Tensor]:
+    """Cut `batch_size` random windows of `block_size` tokens out of `ids` (N,).
+
+    Returns the inputs (B, T) and the targets (B, T): each target is the token one
+    place after its input, so the model learns to predict what comes next at every
+    position of every window at once.
+    """
+    # A window starts anywhere that leaves room for its T inputs and one more token
+    # for the last target. Random starts mean the model sees the text in a different
+    # order every time, rather than memorising one fixed sequence of batches.
+    starts = torch.randint(0, len(ids) - block_size, (batch_size,), generator=generator)  # (B,)
+    inputs = torch.stack([ids[start : start + block_size] for start in starts])  # (B, T)
+    targets = torch.stack([ids[start + 1 : start + 1 + block_size] for start in starts])  # (B, T)
+    return inputs, targets
+
+
+# [/excerpt]
+
+
+def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) -> torch.optim.AdamW:
+    """AdamW, with weight decay on the matrices (and embedding tables) only.
+
+    Weight decay pulls every weight a little towards zero at each step, so the model
+    keeps only the large weights it really needs, which helps it generalise. That
+    makes sense for matrices, which mix numbers together. Biases and layer-norm
+    scales and shifts (the one-dimensional parameters) only move or scale values;
+    pulling them to zero would fight their job (a layer-norm scale of zero wipes its
+    output out) and buys nothing, so they are left alone.
+    """
+    decayed = [p for p in model.parameters() if p.dim() >= 2]
+    not_decayed = [p for p in model.parameters() if p.dim() < 2]
+    groups = [
+        {"params": decayed, "weight_decay": weight_decay},
+        {"params": not_decayed, "weight_decay": 0.0},
+    ]
+    return torch.optim.AdamW(groups, lr=learning_rate)
+
+
+def clip_gradients(model: nn.Module, max_norm: float) -> float:
+    """Shrink all the gradients together if their combined size is over `max_norm`.
+
+    Now and then a batch gives a huge gradient, and one huge step can undo much of
+    what the model has learnt. Clipping keeps the direction of the step but caps its
+    length. Returns the combined size (the norm) before clipping.
+    """
+    grads = [p.grad for p in model.parameters() if p.grad is not None]
+    # The norm of all the gradients as if they were one long vector: the square root
+    # of the sum of every gradient number squared.
+    total_norm = math.sqrt(sum(float(grad.pow(2).sum()) for grad in grads))
+    if total_norm > max_norm:
+        scale = max_norm / (total_norm + 1e-6)
+        for grad in grads:
+            grad.mul_(scale)
+    return total_norm
+
+
+# [excerpt: training_step]
+def training_step(
+    model: GPT,
+    optimiser: torch.optim.Optimizer,
+    inputs: Tensor,
+    targets: Tensor,
+    lr: float,
+    grad_clip: float,
+) -> float:
+    """One optimiser update on one batch: inputs (B, T), targets (B, T). Returns the loss."""
+    # Forget the previous step's gradients: `backward` adds to whatever is there.
+    optimiser.zero_grad(set_to_none=True)
+
+    # Forward: the model's guesses and how wrong they were.
+    _, loss = model(inputs, targets)  # a single number
+
+    # Backward: the gradient of the loss with respect to every weight.
+    loss.backward()
+
+    # Cap the size of the step, then take it at this step's learning rate.
+    clip_gradients(model, grad_clip)
+    for group in optimiser.param_groups:
+        group["lr"] = lr
+    optimiser.step()
+    return loss.item()
+
+
+# [/excerpt]
+
+
+# [excerpt: evaluate]
+def estimate_loss(
+    model: GPT, ids: Tensor, batch_size: int, block_size: int, seed: int, device: str
+) -> float:
+    """The model's average loss over `EVAL_BATCHES` random batches of `ids`, without learning."""
+    # Its own generator, seeded the same at every evaluation: every evaluation
+    # measures the same windows, so losses from different steps can be compared
+    # fairly, and the training batches are not disturbed.
+    generator = torch.Generator().manual_seed(seed)
+    losses = []
+    # Evaluation mode turns dropout off, and `no_grad` skips the bookkeeping that
+    # backpropagation would need: here the model is only being measured.
+    model.eval()
+    with torch.no_grad():
+        for _ in range(EVAL_BATCHES):
+            inputs, targets = get_batch(ids, batch_size, block_size, generator)
+            _, loss = model(inputs.to(device), targets.to(device))
+            losses.append(loss.item())
+    # Back to training mode, so dropout is on again for the next training step.
+    model.train()
+    return sum(losses) / len(losses)
+
+
+def evaluate(ctx: TrainContext, model: GPT, step: int) -> dict:
+    """The `run.eval` row for `step`: losses on both splits, a sample and layer statistics."""
+    config = ctx.run.config
+    batch_size, block_size = config["batch_size"], config["block_size"]
+    # A different seed from the training batches, so evaluation is not measured on
+    # exactly the windows the model has just trained on.
+    eval_seed = config["seed"] + 1
+    train_loss = estimate_loss(model, ctx.train_ids, batch_size, block_size, eval_seed, ctx.device)
+    val_loss = estimate_loss(model, ctx.val_ids, batch_size, block_size, eval_seed, ctx.device)
+
+    prompt = ctx.tokeniser.encode(config["sample_prompt"])
+    picked = [
+        gen_step["token"]["id"]
+        for gen_step in generate(
+            model,
+            ctx.tokeniser,
+            prompt,
+            max_new_tokens=SAMPLE_TOKENS,
+            temperature=SAMPLE_TEMPERATURE,
+            seed=SAMPLE_SEED,
+        )
+    ]
+    # `generate` leaves the model in evaluation mode; put dropout back on for training.
+    model.train()
+
+    return {
+        "type": "run.eval",
+        "run_id": ctx.run.id,
+        "step": step,
+        "train_loss": train_loss,
+        "val_loss": val_loss,
+        "sample": ctx.tokeniser.decode(picked),
+        "layers": layer_stats(model),
+    }
+
+
+# [/excerpt]
+
+
+def histogram(values: Tensor) -> dict:
+    """Count how many of `values` fall in each of `HIST_BUCKETS` equal buckets from min to max."""
+    values = values.detach().float().cpu().flatten()  # (n,)
+    low, high = values.min().item(), values.max().item()
+    if high > low:
+        # Which bucket each number falls in: 0 for the minimum, HIST_BUCKETS - 1 for
+        # the maximum (which would otherwise land just past the last bucket).
+        position = (values - low) / (high - low) * HIST_BUCKETS  # (n,), from 0 to HIST_BUCKETS
+        buckets = position.long().clamp(max=HIST_BUCKETS - 1)  # (n,)
+    else:
+        # Every number is the same (a bias that is still all zeros, say): one bucket.
+        buckets = torch.zeros(len(values), dtype=torch.long)
+    counts = torch.bincount(buckets, minlength=HIST_BUCKETS)  # (HIST_BUCKETS,)
+    return {"min": low, "max": high, "counts": counts.tolist()}
+
+
+def layer_stats(model: GPT) -> list[dict]:
+    """The size and spread of every parameter tensor and of its latest gradient.
+
+    Watching these shows training's health: weights that grow without limit, or
+    gradients that vanish to nothing or explode, mean something is wrong.
+    """
+    stats = []
+    # The tied output projection is the token embedding itself, so it is listed once.
+    for name, parameter in model.named_parameters():
+        grad = parameter.grad
+        stats.append(
+            {
+                "name": name,
+                "weight_norm": parameter.detach().norm().item(),
+                "grad_norm": grad.norm().item() if grad is not None else None,
+                "weight_hist": histogram(parameter),
+                "grad_hist": histogram(grad) if grad is not None else None,
+            }
+        )
+    return stats
+
+
+def save_checkpoint(
+    ctx: TrainContext, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator, step: int
+) -> None:
+    """Save everything needed to explore the model at `step` or carry training on from it."""
+    path = ctx.store.checkpoint_path(ctx.run.id, step)
+    checkpoint = {
+        "model": model.state_dict(),
+        # The optimiser keeps a running average of each weight's gradients; carrying on
+        # without it would make the next steps behave as if training had just begun.
+        "optimiser": optimiser.state_dict(),
+        "step": step,
+        "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
+        # Where the random batches had got to, so a resumed run draws the same batches
+        # an uninterrupted run would have.
+        "batch_rng": generator.get_state(),
+    }
+    # Save under a temporary name and rename, so a half-written file is never listed.
+    temporary = path.with_name(f".{path.name}.tmp")
+    torch.save(checkpoint, temporary)
+    temporary.replace(path)
+    ctx.report({"type": "run.checkpoint", "run_id": ctx.run.id, "step": step})
+
+
+def train_gpt(ctx: TrainContext) -> None:
+    """Train a GPT for the run in `ctx`, from scratch or from `ctx.resume_step`.
+
+    Reports a `run.step` row after every step, a `run.eval` row every `eval_interval`
+    steps and at the end, and a `run.checkpoint` row whenever it saves. Between steps
+    it waits while the run is paused, and on a stop it saves a checkpoint and returns.
+    """
+    config = ctx.run.config
+    steps = config["steps"]
+    batch_size, block_size = config["batch_size"], config["block_size"]
+
+    # The seed fixes the starting weights and the order of the batches, so the same
+    # settings always train the same model.
+    torch.manual_seed(config["seed"])
+    model = GPT(
+        GPTConfig(
+            vocab_size=ctx.tokeniser.vocab_size,
+            n_layer=config["n_layer"],
+            n_head=config["n_head"],
+            n_embd=config["n_embd"],
+            block_size=block_size,
+            dropout=config["dropout"],
+        )
+    ).to(ctx.device)
+    optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
+    # The batches are drawn on the CPU whatever the device, so a seed means the same
+    # batches everywhere.
+    generator = torch.Generator().manual_seed(config["seed"])
+
+    completed = 0  # how many optimiser updates have been made
+    if ctx.resume_step is not None:
+        saved = torch.load(
+            ctx.store.checkpoint_path(ctx.run.id, ctx.resume_step), map_location=ctx.device, weights_only=True
+        )
+        model.load_state_dict(saved["model"])
+        optimiser.load_state_dict(saved["optimiser"])
+        generator.set_state(saved["batch_rng"])
+        completed = saved["step"]
+    last_saved = completed if ctx.resume_step is not None else None
+
+    model.train()
+    while completed < steps:
+        # Pause and stop are honoured here, between steps, never half-way through one.
+        ctx.wait_if_paused()
+        if ctx.should_stop():
+            if last_saved != completed:
+                save_checkpoint(ctx, model, optimiser, generator, completed)
+            return
+
+        step = completed + 1
+        started = time.perf_counter()
+        inputs, targets = get_batch(ctx.train_ids, batch_size, block_size, generator)  # (B, T) each
+        # The learning rate for this step depends on how many updates came before it.
+        lr = lr_at(
+            completed, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"], total_steps=steps
+        )
+        loss = training_step(
+            model, optimiser, inputs.to(ctx.device), targets.to(ctx.device), lr, config["grad_clip"]
+        )
+        seconds = time.perf_counter() - started
+        completed = step
+
+        ctx.report(
+            {
+                "type": "run.step",
+                "run_id": ctx.run.id,
+                "step": step,
+                "loss": loss,
+                "lr": lr,
+                "tokens_per_s": batch_size * block_size / seconds,
+            }
+        )
+        is_last = step == steps
+        if step % config["eval_interval"] == 0 or is_last:
+            ctx.report(evaluate(ctx, model, step))
+        if step % config["checkpoint_interval"] == 0 or is_last:
+            save_checkpoint(ctx, model, optimiser, generator, step)
+            last_saved = step
