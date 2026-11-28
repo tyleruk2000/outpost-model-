@@ -1,0 +1,126 @@
+/**
+ * Layers: how big the residual stream is after each stage, and the logit lens (the
+ * model's top guesses had it stopped after each block), with the final answer traced
+ * back through the stages so it shows where the answer forms.
+ */
+
+import { useQuery } from "@tanstack/react-query";
+import { BarList } from "../../components/BarList";
+import { formatRatio } from "../../components/format";
+import { ErrorState, Loading } from "../../components/StateViews";
+import { exactText, visibleText } from "../../components/TokenStrip";
+import { answerForms, stageLabel, traceAnswer } from "./lens";
+import { formatPercent } from "./odds";
+import { Panel, type StageProps } from "./Panel";
+import { layersQuery } from "./queries";
+
+export function LayersPanel({ inputs, position, result }: StageProps) {
+  const query = useQuery(layersQuery(inputs, position));
+  const chosen = result.tokens[position];
+
+  let content;
+  if (query.isPending) content = <Loading label="Following the residual stream" />;
+  else if (query.isError) content = <ErrorState error={query.error} retry={() => void query.refetch()} />;
+  else if (!query.data.layers) content = <ErrorState error={new Error("The server did not send the layers.")} />;
+  else {
+    const { resid_norm: norms, lens } = query.data.layers;
+    const { answer, stages } = traceAnswer(lens);
+    const forms = answerForms(stages);
+    const last = lens.length - 1;
+    content = (
+      <>
+        <div className="explore-two">
+          <div className="explore-two__part">
+            <h3 className="explore-panel__subtitle">Size of the residual stream</h3>
+            <p className="explore-panel__note">Its length (norm) at the chosen token, and the average over the prompt's tokens.</p>
+            <BarList
+              items={norms.map((row, stage) => ({
+                key: stage,
+                label: stageLabel(stage),
+                value: row[position] ?? 0,
+                compare: row.length > 0 ? row.reduce((sum, value) => sum + value, 0) / row.length : 0,
+              }))}
+              label="Size of the residual stream after each stage"
+              format={formatRatio}
+              valueName="The chosen token"
+              compareName="Average over the prompt"
+            />
+          </div>
+          <div className="explore-two__part">
+            <h3 className="explore-panel__subtitle">Where the answer forms</h3>
+            <p className="explore-panel__text" aria-live="polite">
+              {answer ? (
+                <>
+                  The model's answer after {chosen ? <code>{exactText(chosen.text)}</code> : "the chosen token"} is <code>{exactText(answer.text)}</code> (
+                  {formatPercent(answer.prob)}).{" "}
+                  {forms === null
+                    ? null
+                    : forms === 0
+                      ? "It is already the top guess straight after the embeddings, and stays there."
+                      : forms === last
+                        ? "It becomes the top guess only after the last block."
+                        : `It is the top guess from ${stageLabel(forms)} onwards.`}
+                </>
+              ) : (
+                "No guesses to trace."
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table lens-table">
+            <caption className="visually-hidden">The logit lens: the top five guesses for the next token after each stage</caption>
+            <thead>
+              <tr>
+                <th scope="col">Stage</th>
+                <th scope="col">Top 5 guesses</th>
+                <th scope="col" className="data-table__num">
+                  Answer's rank
+                </th>
+                <th scope="col" className="data-table__num">
+                  Its probability
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {lens.map((guesses, stage) => {
+                const trace = stages[stage];
+                return (
+                  <tr key={stage} className={stage === last ? "lens-table__final" : undefined}>
+                    <th scope="row">
+                      {stageLabel(stage)}
+                      {stage === last ? <span className="lens-table__tag"> (the model's output)</span> : null}
+                    </th>
+                    <td>
+                      <ol className="lens-table__guesses">
+                        {guesses.map((guess) => (
+                          <li key={guess.id} className={guess.id === answer?.id ? "lens-guess lens-guess--answer" : "lens-guess"}>
+                            <span className="lens-guess__text">{visibleText(guess.text) || "∅"}</span> <span className="lens-guess__prob">{formatPercent(guess.prob)}</span>
+                            {guess.id === answer?.id ? <span className="visually-hidden"> (the final answer)</span> : null}
+                          </li>
+                        ))}
+                      </ol>
+                    </td>
+                    <td className="data-table__num">{trace?.rank ?? "not in the top 5"}</td>
+                    <td className="data-table__num">{trace?.prob === null || trace === undefined ? "–" : formatPercent(trace.prob)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <Panel
+      section="layers"
+      title="Layers"
+      lede="What each block adds to the residual stream, and what the model would guess if it stopped after it: the final norm and unembedding applied part-way through."
+      topics={["residual_stream", "logit_lens"]}
+    >
+      {content}
+    </Panel>
+  );
+}

@@ -1,0 +1,78 @@
+/**
+ * Explore's state lives in the address, so a link from a run ("Open in Explore") lands
+ * on that checkpoint and any view can be bookmarked:
+ * `/explore?run=<id>&step=<n>&text=<prompt>&pos=<index>&panel=<name>`.
+ *
+ * With no `run`, the newest run that has a checkpoint is opened; with no `step`, its
+ * latest checkpoint; with no `text`, a short default prompt; with no `pos`, the last
+ * token.
+ */
+
+import type { RunInfo } from "../../api/types";
+
+/** The panels, in the order data flows through the model. */
+export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "odds"] as const;
+export type Section = (typeof SECTIONS)[number];
+
+export interface ExploreParams {
+  run: string | null;
+  step: number | null;
+  /** The prompt as submitted; null for the default. */
+  text: string | null;
+  /** The chosen token's index; null for the last. */
+  pos: number | null;
+  panel: Section | null;
+}
+
+function whole(value: string | null): number | null {
+  if (value === null || !/^\d+$/.test(value)) return null;
+  return Number(value);
+}
+
+export function readParams(search: URLSearchParams): ExploreParams {
+  const panel = search.get("panel");
+  const text = search.get("text");
+  return {
+    run: search.get("run") || null,
+    step: whole(search.get("step")),
+    text: text === null || text === "" ? null : text,
+    pos: whole(search.get("pos")),
+    panel: SECTIONS.includes(panel as Section) ? (panel as Section) : null,
+  };
+}
+
+/** `current` with `changes` made: a value sets the parameter, null removes it. */
+export function writeParams(current: URLSearchParams, changes: Partial<ExploreParams>): URLSearchParams {
+  const next = new URLSearchParams(current);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === null || value === undefined) next.delete(name);
+    else next.set(name, String(value));
+  }
+  return next;
+}
+
+/** The run asked for, else the newest run (runs come newest first) that has a checkpoint to open. */
+export function chooseRun(runs: RunInfo[], id: string | null): RunInfo | undefined {
+  if (id !== null) return runs.find((run) => run.id === id);
+  return runs.find((run) => run.checkpoints.length > 0);
+}
+
+/** The checkpoint asked for, else the run's latest; null if it has none. */
+export function chooseStep(run: RunInfo, step: number | null): number | null {
+  return step ?? run.checkpoints[run.checkpoints.length - 1] ?? null;
+}
+
+const PROMPT_WORDS = 6;
+
+/**
+ * A prompt to start from, so the page is never blank: the run's sample prompt if it
+ * has words in it, else the first few words of the training text (`preview`), whose
+ * characters the tokeniser is sure to know, else one word.
+ */
+export function defaultPrompt(run: RunInfo, preview: string | undefined): string {
+  const sample = run.config.sample_prompt;
+  if (typeof sample === "string" && sample.trim() !== "") return sample;
+  const line = preview?.split("\n").find((text) => text.trim() !== "");
+  if (line) return line.trim().split(/\s+/).slice(0, PROMPT_WORDS).join(" ");
+  return "The";
+}

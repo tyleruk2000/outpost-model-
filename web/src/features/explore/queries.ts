@@ -1,0 +1,108 @@
+/**
+ * Explore's queries. Each panel asks `/api/inspect` for only the part it shows, keyed
+ * by exactly the inputs that change its answer: the embeddings and a head's whole
+ * pattern do not depend on the chosen token, so choosing another token does not
+ * fetch them again. A checkpoint never changes, so nothing here goes stale.
+ *
+ * Keys start with "explore"; run events refresh `["runs"]`, which these are not
+ * under, since what a saved checkpoint answers never changes.
+ */
+
+import { api } from "../../api/client";
+import type { InspectPart, InspectRequest, InspectResult, Neighbour, VocabPoint } from "../../api/types";
+
+type Signal = { signal: AbortSignal };
+
+/** The prompt, on one checkpoint of one run: what every panel's question starts from. */
+export interface PromptInputs {
+  runId: string;
+  step: number;
+  text: string;
+}
+
+function inspect(inputs: PromptInputs, parts: InspectPart[], extra: Partial<InspectRequest>, signal: AbortSignal): Promise<InspectResult> {
+  const body: InspectRequest = { run_id: inputs.runId, step: inputs.step, text: inputs.text, parts, ...extra };
+  return api.post<InspectResult>("/api/inspect", body, { signal });
+}
+
+function base(inputs: PromptInputs) {
+  return ["explore", "inspect", inputs.runId, inputs.step, inputs.text] as const;
+}
+
+/** The tokens and the model's shape: no parts, so the cheapest forward pass. */
+export function promptQuery(inputs: PromptInputs) {
+  return {
+    queryKey: [...base(inputs), "tokens"] as const,
+    queryFn: ({ signal }: Signal) => inspect(inputs, [], {}, signal),
+    staleTime: Infinity,
+  };
+}
+
+/** Every token's token, position and summed vectors: (T, C) each, fetched once per prompt. */
+export function embeddingsQuery(inputs: PromptInputs) {
+  return {
+    queryKey: [...base(inputs), "embeddings"] as const,
+    queryFn: ({ signal }: Signal) => inspect(inputs, ["embeddings"], {}, signal),
+    staleTime: Infinity,
+  };
+}
+
+/** The chosen token's attention in every head of every layer: (L, H, T). */
+export function attentionRowQuery(inputs: PromptInputs, position: number) {
+  return {
+    queryKey: [...base(inputs), "attention_row", position] as const,
+    queryFn: ({ signal }: Signal) => inspect(inputs, ["attention_row"], { position }, signal),
+    staleTime: Infinity,
+  };
+}
+
+/** One head's whole pattern: (T, T), the same whichever token is chosen. */
+export function attentionLayerQuery(inputs: PromptInputs, layer: number, head: number) {
+  return {
+    queryKey: [...base(inputs), "attention_layer", layer, head] as const,
+    queryFn: ({ signal }: Signal) => inspect(inputs, ["attention_layer"], { layer, head }, signal),
+    staleTime: Infinity,
+  };
+}
+
+/** The residual stream's size at every stage, and the logit lens at the chosen token. */
+export function layersQuery(inputs: PromptInputs, position: number) {
+  return {
+    queryKey: [...base(inputs), "layers", position] as const,
+    queryFn: ({ signal }: Signal) => inspect(inputs, ["layers"], { position }, signal),
+    staleTime: Infinity,
+  };
+}
+
+/** The next-token candidates at the chosen token, raw and after temperature and top-k. */
+export function oddsQuery(inputs: PromptInputs, position: number, temperature: number, topK: number | null) {
+  return {
+    queryKey: [...base(inputs), "odds", position, temperature, topK] as const,
+    queryFn: ({ signal }: Signal) => inspect(inputs, ["odds"], { position, temperature, top_k: topK }, signal),
+    staleTime: Infinity,
+  };
+}
+
+function runPath(runId: string): string {
+  return `/api/runs/${encodeURIComponent(runId)}`;
+}
+
+/** Every vocabulary token as a point in 2-D, at one checkpoint. */
+export function vocabMapQuery(runId: string, step: number) {
+  return {
+    queryKey: ["explore", "vocab-map", runId, step] as const,
+    queryFn: ({ signal }: Signal) => api.get<VocabPoint[]>(`${runPath(runId)}/vocab-map?step=${step}`, { signal }),
+    staleTime: Infinity,
+  };
+}
+
+export const NEIGHBOURS = 10;
+
+/** The tokens whose embeddings point most nearly the same way as `tokenId`'s. */
+export function neighboursQuery(runId: string, step: number, tokenId: number) {
+  return {
+    queryKey: ["explore", "neighbours", runId, step, tokenId] as const,
+    queryFn: ({ signal }: Signal) => api.post<Neighbour[]>(`${runPath(runId)}/neighbours`, { step, token_id: tokenId, k: NEIGHBOURS }, { signal }),
+    staleTime: Infinity,
+  };
+}

@@ -1,0 +1,121 @@
+/* Ranked bars (BarList.tsx). Values come from tokens.css only; bar lengths come from the data. */
+
+.bar-list-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar-list__row {
+  display: grid;
+  grid-template-columns: minmax(6ch, 18ch) minmax(4rem, 1fr) 7ch;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+.bar-list--comparing .bar-list__row {
+  grid-template-columns: minmax(6ch, 18ch) minmax(4rem, 1fr) 7ch 7ch;
+}
+
+button.bar-list__row {
+  cursor: pointer;
+}
+
+button.bar-list__row:hover {
+  background: var(--surface-hover);
+}
+
+.bar-list__row--selected {
+  border-color: var(--line-control);
+  background: var(--surface-selected);
+}
+
+.bar-list__label {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+.bar-list__track {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.bar-list__bar {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.bar-list__bar--value {
+  block-size: var(--space-3);
+  background: var(--series-1);
+}
+
+.bar-list__bar--compare {
+  block-size: var(--space-1);
+  background: var(--series-2);
+}
+
+.bar-list__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.bar-list__value--compare {
+  color: var(--ink-2);
+}
+
+.bar-list__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.bar-list__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bar-list__swatch {
+  inline-size: var(--space-4);
+  border-radius: var(--radius-sm);
+}
+
+.bar-list__swatch--value {
+  block-size: var(--space-3);
+  background: var(--series-1);
+}
+
+.bar-list__swatch--compare {
+  block-size: var(--space-1);
+  background: var(--series-2);
+}
+
+.bar-list__empty {
+  color: var(--ink-3);
+}

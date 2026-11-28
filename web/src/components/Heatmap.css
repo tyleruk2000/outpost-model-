@@ -1,0 +1,157 @@
+/* Heatmaps (Heatmap.tsx). Values come from tokens.css only; sizes worked out from the data are inline. */
+
+.heatmap {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.heatmap__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+}
+
+.heatmap__grid--labelled {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+/* The column labels sit under the plot, in its column. */
+.heatmap__grid--labelled .heatmap__col-labels {
+  grid-column: 2;
+}
+
+.heatmap__plot {
+  position: relative;
+  inline-size: 100%;
+  border: var(--line-width) solid var(--line-1);
+}
+
+.heatmap__plot:focus-visible {
+  outline-offset: var(--space-1);
+}
+
+.heatmap__canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  /* One pixel per cell, scaled up: cells stay sharp-edged however large they are drawn. */
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+.heatmap__canvas--choosable {
+  cursor: pointer;
+}
+
+.heatmap__mark {
+  position: absolute;
+  pointer-events: none;
+}
+
+.heatmap__mark--row {
+  inset-inline: 0;
+  outline: var(--focus-width) solid var(--ink-1);
+}
+
+.heatmap__mark--col {
+  inset-block: 0;
+  outline: var(--focus-width) solid var(--ink-1);
+}
+
+.heatmap__mark--hover {
+  outline: var(--focus-width) solid var(--accent);
+  box-shadow: 0 0 0 var(--focus-width) var(--surface-panel);
+}
+
+.heatmap__row-labels,
+.heatmap__col-labels {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+
+.heatmap__row-labels {
+  flex-direction: column;
+}
+
+.heatmap__row-labels .heatmap__label {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  min-block-size: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.heatmap__col-labels {
+  flex-direction: row;
+}
+
+.heatmap__col-labels .heatmap__label {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  white-space: pre;
+  text-align: start;
+}
+
+.heatmap__label--selected {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
+
+.heatmap__readout {
+  min-block-size: calc(var(--text-sm) * var(--leading-normal));
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+}
+
+.heatmap__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.heatmap__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.heatmap__ramp {
+  display: inline-flex;
+  border: var(--line-width) solid var(--line-1);
+}
+
+.heatmap__swatch {
+  inline-size: var(--space-4);
+  block-size: var(--space-3);
+}
+
+.heatmap__strongest {
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+}
+
+.heatmap__empty {
+  color: var(--ink-3);
+}

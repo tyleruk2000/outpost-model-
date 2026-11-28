@@ -9,6 +9,7 @@ import { DatasetsScreen } from "../features/datasets/DatasetsScreen";
 import { RunsScreen } from "../features/runs/RunsScreen";
 import { TokenisersScreen } from "../features/tokenisers/TokenisersScreen";
 import { TrainScreen } from "../features/train/TrainScreen";
+import { Loading } from "../components/StateViews";
 import { Layout } from "./Layout";
 import { NotFound, PlaceholderPage, RouteError } from "./Placeholder";
 
@@ -27,7 +28,13 @@ export const appRoutes: RouteObject[] = [
           { path: "tokenisers/*", element: <TokenisersScreen /> },
           { path: "train/*", element: <TrainScreen /> },
           { path: "runs/*", element: <RunsScreen /> },
-          { path: "explore/*", element: <PlaceholderPage title="Explore" lede="One checkpoint opened up: a prompt followed through every layer." topic="the_model" /> },
+          // Explore is the largest screen; it loads when first opened, keeping the first load small.
+          {
+            path: "explore/*",
+            lazy: async () => ({ Component: (await import("../features/explore/ExploreScreen")).ExploreScreen }),
+            // Shown while the screen's code loads, when the app is first opened on it.
+            HydrateFallback: () => <Loading label="Loading Explore" />,
+          },
           { path: "chat/*", element: <PlaceholderPage title="Chat" lede="A trained model continuing a conversation, one token at a time." /> },
           { path: "*", element: <NotFound /> },
         ],

@@ -1,0 +1,112 @@
+/**
+ * A ranked list drawn as horizontal bars: next-token candidates, nearest neighbours,
+ * the size of the residual stream layer by layer.
+ *
+ * Each row has its label, a bar as long as its value (against the largest value, or
+ * `max`), and the value in numbers. An optional second value is drawn as a thinner
+ * bar under the first and written beside it, to compare two versions of the same
+ * list (the model's own probability against the one after temperature and top-k).
+ * The numbers are always written, so the bars are never the only way to read them.
+ *
+ * With `onSelect`, each row is a button (in the Tab order, chosen with Enter, Space or
+ * a click), so a screen can act on the row chosen.
+ */
+
+import type { ReactNode } from "react";
+import { formatValue } from "./chart";
+import "./BarList.css";
+
+export interface BarItem {
+  key: string | number;
+  label: ReactNode;
+  value: number;
+  /** A second value to compare with `value`. */
+  compare?: number;
+}
+
+export interface BarListProps {
+  items: BarItem[];
+  /** What the list is, for screen readers. */
+  label: string;
+  /** The value a full-length bar stands for; by default the largest value in the list. */
+  max?: number;
+  format?: (value: number) => string;
+  /** What `value` is, named in a legend when there is a second value. */
+  valueName?: string;
+  compareName?: string;
+  onSelect?: (index: number) => void;
+  /** The index of a row to mark as chosen. */
+  selected?: number;
+  /** What to say when there are no items. */
+  empty?: string;
+}
+
+function widthOf(value: number, max: number): string {
+  if (!(max > 0)) return "0%";
+  const share = Math.max(0, Math.min(1, value / max));
+  return `${Math.round(share * 1000) / 10}%`;
+}
+
+export function BarList({ items, label, max, format = formatValue, valueName, compareName, onSelect, selected, empty = "Nothing to show." }: BarListProps) {
+  if (items.length === 0) return <p className="bar-list__empty">{empty}</p>;
+  const comparing = items.some((item) => item.compare !== undefined);
+  const largest = max ?? Math.max(...items.map((item) => Math.max(item.value, item.compare ?? Number.NEGATIVE_INFINITY)));
+
+  return (
+    <div className="bar-list-frame">
+      {comparing && (valueName || compareName) ? (
+        <p className="bar-list__legend">
+          <span className="bar-list__legend-item">
+            <span className="bar-list__swatch bar-list__swatch--value" aria-hidden="true" />
+            <span className="bar-list__key">{valueName}</span>
+          </span>
+          <span className="bar-list__legend-item">
+            <span className="bar-list__swatch bar-list__swatch--compare" aria-hidden="true" />
+            <span className="bar-list__key">{compareName}</span>
+          </span>
+        </p>
+      ) : null}
+      <ol className={comparing ? "bar-list bar-list--comparing" : "bar-list"} aria-label={label}>
+        {items.map((item, index) => {
+          const body = (
+            <>
+              <span className="bar-list__label">{item.label}</span>
+              <span className="bar-list__track" aria-hidden="true">
+                <span className="bar-list__bar bar-list__bar--value" style={{ inlineSize: widthOf(item.value, largest) }} />
+                {item.compare !== undefined ? (
+                  <span className="bar-list__bar bar-list__bar--compare" style={{ inlineSize: widthOf(item.compare, largest) }} />
+                ) : null}
+              </span>
+              <span className="bar-list__value">
+                {valueName && comparing ? <span className="visually-hidden">{valueName} </span> : null}
+                {format(item.value)}
+              </span>
+              {comparing ? (
+                <span className="bar-list__value bar-list__value--compare">
+                  {item.compare !== undefined ? (
+                    <>
+                      {compareName ? <span className="visually-hidden">{compareName} </span> : null}
+                      {format(item.compare)}
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
+            </>
+          );
+          const className = selected === index ? "bar-list__row bar-list__row--selected" : "bar-list__row";
+          return (
+            <li key={item.key} className="bar-list__item">
+              {onSelect ? (
+                <button type="button" className={className} aria-pressed={selected === undefined ? undefined : selected === index} onClick={() => onSelect(index)}>
+                  {body}
+                </button>
+              ) : (
+                <div className={className}>{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

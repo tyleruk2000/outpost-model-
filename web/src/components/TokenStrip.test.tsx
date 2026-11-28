@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TokenStrip, visibleText } from "./TokenStrip";
@@ -6,12 +6,14 @@ import { TokenStrip, visibleText } from "./TokenStrip";
 const tokens = [
   { id: 5, text: "Hi" },
   { id: 1, text: "\n" },
-  { id: 0, text: "\ufffd" },
+  { id: 0, text: "�" },
   { id: 7, text: " there" },
 ];
 
-/** The focusable box of each token, in order. */
+/** The focusable box of each token, in order (a list's items hold them; a listbox's options are them). */
 function tokenBoxes(): HTMLElement[] {
+  const options = screen.queryAllByRole("option");
+  if (options.length > 0) return options;
   return screen.getAllByRole("listitem").map((item) => item.querySelector(".token") as HTMLElement);
 }
 
@@ -30,14 +32,34 @@ describe("TokenStrip", () => {
   });
 
   it("shows each token's id, and describes each token by its id and exact text", () => {
-    render(<TokenStrip tokens={[...tokens, { id: 9, text: "a\u00a0b" }]} marks={{ 2: "unknown" }} />);
+    render(<TokenStrip tokens={[...tokens, { id: 9, text: "a b" }]} marks={{ 2: "unknown" }} />);
     const first = screen.getAllByRole("listitem")[0] as HTMLElement;
     expect(within(first).getByText("5")).toBeInTheDocument();
     const boxes = tokenBoxes();
     expect(boxes[1]).toHaveAccessibleDescription('id 1: "\\n"');
-    expect(boxes[2]).toHaveAccessibleDescription('id 0: "\ufffd" · unknown token');
     // Invisible characters are escaped, so the exact text can be read.
     expect(boxes[4]).toHaveAccessibleDescription('id 9: "a\\u00a0b"');
+  });
+
+  it("announces a token's note once, in its name and not again in its description", () => {
+    render(<TokenStrip tokens={tokens} marks={{ 2: "unknown" }} onSelect={() => undefined} />);
+    const box = tokenBoxes()[2] as HTMLElement;
+    expect(box).toHaveAccessibleName(expect.stringContaining("unknown token"));
+    expect(box).toHaveAccessibleDescription('id 0: "�"');
+    // The tooltip still shows the note to the eye.
+    expect(box.querySelector(".token__tip")).toHaveTextContent("unknown token");
+  });
+
+  it("is a list when nothing can be chosen, and a listbox of options when tokens can be", () => {
+    const { rerender } = render(<TokenStrip tokens={tokens} label="Plain" />);
+    expect(screen.getByRole("list", { name: "Plain" })).toBeInTheDocument();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    rerender(<TokenStrip tokens={tokens} label="Choosable" selected={1} onSelect={() => undefined} />);
+    const listbox = screen.getByRole("listbox", { name: "Choosable" });
+    expect(within(listbox).getAllByRole("option")).toHaveLength(4);
+    expect(within(listbox).getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+    expect(within(listbox).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "false");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("puts the whole strip at one Tab stop, and moves between tokens with the arrow keys", async () => {
@@ -60,12 +82,49 @@ describe("TokenStrip", () => {
     expect(boxes[2]).toHaveFocus();
     await userEvent.keyboard("{Home}");
     expect(boxes[0]).toHaveFocus();
+  });
+
+  it("brings Tab back into the strip on the token last focused, not the first or the chosen one", async () => {
+    render(
+      <>
+        <TokenStrip tokens={tokens} selected={3} onSelect={() => undefined} />
+        <button type="button">after</button>
+      </>,
+    );
+    const boxes = tokenBoxes();
+    await userEvent.tab();
+    expect(boxes[3]).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(boxes[1]).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByRole("button", { name: "after" })).toHaveFocus();
-    // Back into the strip lands on the token last focused.
-    await userEvent.keyboard("{ArrowRight}");
+    expect(boxes.map((box) => box.tabIndex)).toEqual([-1, 0, -1, -1]);
     await userEvent.tab({ shift: true });
-    expect(boxes[0]).toHaveFocus();
+    expect(boxes[1]).toHaveFocus();
+  });
+
+  it("moves focus to the new last token when the tokens shrink under the focused one", () => {
+    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />);
+    act(() => tokenBoxes()[3]?.focus());
+    rerender(<TokenStrip tokens={tokens.slice(0, 2)} selected={0} onSelect={() => undefined} />);
+    const boxes = tokenBoxes();
+    expect(boxes).toHaveLength(2);
+    expect(boxes[1]).toHaveFocus();
+    expect(boxes.map((box) => box.tabIndex)).toEqual([-1, 0]);
+  });
+
+  it("forgets the last focused token when the tokens are replaced, starting again from the chosen one", () => {
+    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />);
+    act(() => tokenBoxes()[2]?.focus());
+    act(() => (document.activeElement as HTMLElement).blur());
+    const other = [
+      { id: 8, text: "a" },
+      { id: 9, text: "b" },
+      { id: 10, text: "c" },
+      { id: 11, text: "d" },
+    ];
+    rerender(<TokenStrip tokens={other} selected={3} onSelect={() => undefined} />);
+    expect(tokenBoxes().map((box) => box.tabIndex)).toEqual([-1, -1, -1, 0]);
   });
 
   it("can leave the ids out", () => {
@@ -81,29 +140,52 @@ describe("TokenStrip", () => {
     expect(items[0]).not.toHaveTextContent("unknown token");
   });
 
+  it("keeps a chosen token's mark, so a forced token still shows it was forced", () => {
+    render(<TokenStrip tokens={tokens} marks={{ 1: "forced" }} selected={1} onSelect={() => undefined} />);
+    const box = tokenBoxes()[1] as HTMLElement;
+    expect(box).toHaveClass("token--selected");
+    expect(box).toHaveClass("token--forced");
+  });
+
   it("shows a byte that is not text on its own apart from the rest", () => {
-    render(<TokenStrip tokens={[{ id: 195, text: "\ufffd" }]} />);
+    render(<TokenStrip tokens={[{ id: 195, text: "�" }]} />);
     expect(screen.getByRole("listitem").querySelector(".token")).toHaveClass("token--partial");
     expect(screen.getByRole("listitem")).toHaveTextContent("part of a character");
   });
 
-  it("makes tokens buttons that report the one chosen, starting the Tab stop on it", async () => {
+  it("makes tokens options that report the one chosen, starting the Tab stop on it", async () => {
     const onSelect = vi.fn();
     render(<TokenStrip tokens={tokens} selected={3} onSelect={onSelect} />);
-    const buttons = screen.getAllByRole("button");
-    expect(buttons).toHaveLength(4);
-    expect(buttons[3]).toHaveAttribute("aria-pressed", "true");
-    expect(buttons.map((button) => button.tabIndex)).toEqual([-1, -1, -1, 0]);
-    await userEvent.click(buttons[0] as HTMLElement);
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(4);
+    expect(options[3]).toHaveAttribute("aria-selected", "true");
+    expect(options.map((option) => option.tabIndex)).toEqual([-1, -1, -1, 0]);
+    await userEvent.click(options[0] as HTMLElement);
     expect(onSelect).toHaveBeenCalledWith(0);
-    buttons[1]?.focus();
+    act(() => options[1]?.focus());
     await userEvent.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledWith(1);
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard(" ");
+    expect(onSelect).toHaveBeenLastCalledWith(2);
   });
 
-  it("has no buttons when nothing can be chosen, yet each token can still be reached", () => {
+  it("has no options when nothing can be chosen, yet each token can still be reached", () => {
     render(<TokenStrip tokens={tokens} />);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(tokenBoxes().map((box) => box.tabIndex)).toEqual([0, -1, -1, -1]);
+  });
+
+  it("opens a token's tooltip leftwards near the right edge of the window, so it stays on screen", () => {
+    render(<TokenStrip tokens={tokens} />);
+    const boxes = tokenBoxes();
+    const at = (box: HTMLElement, left: number) =>
+      vi.spyOn(box, "getBoundingClientRect").mockReturnValue({ left, right: left + 20, top: 0, bottom: 20, width: 20, height: 20, x: left, y: 0, toJSON: () => ({}) });
+    at(boxes[0] as HTMLElement, 10);
+    at(boxes[3] as HTMLElement, window.innerWidth - 30);
+    fireEvent.pointerEnter(boxes[0] as HTMLElement);
+    fireEvent.pointerEnter(boxes[3] as HTMLElement);
+    expect(boxes[0]).not.toHaveAttribute("data-tip", "end");
+    expect(boxes[3]).toHaveAttribute("data-tip", "end");
   });
 });

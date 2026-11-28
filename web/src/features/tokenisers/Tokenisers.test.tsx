@@ -219,10 +219,10 @@ describe("Tokeniser detail", () => {
 
     await userEvent.clear(box);
     await userEvent.type(box, "Bé b");
-    const strip = await screen.findByRole("list", { name: "Tokens of the text" });
-    await waitFor(() => expect(within(strip).getAllByRole("button")).toHaveLength(4));
-    expect(within(strip).getAllByRole("button")[1]).toHaveTextContent("unknown token");
-    expect(within(strip).getAllByRole("button")[2]).toHaveTextContent("␣");
+    const strip = await screen.findByRole("listbox", { name: "Tokens of the text" });
+    await waitFor(() => expect(within(strip).getAllByRole("option")).toHaveLength(4));
+    expect(within(strip).getAllByRole("option")[1]).toHaveTextContent("unknown token");
+    expect(within(strip).getAllByRole("option")[2]).toHaveTextContent("␣");
     expect(screen.getByText(/characters per token/)).toHaveTextContent("4 characters · 4 tokens · 1.00 characters per token · 1 unknown");
   });
 
@@ -241,9 +241,9 @@ describe("Tokeniser detail", () => {
       },
     });
     renderAt("/tokenisers/cccccccccccc");
-    const strip = await screen.findByRole("list", { name: "Tokens of the text" });
-    await userEvent.click(within(strip).getAllByRole("button")[3] as HTMLElement);
-    expect(within(strip).getAllByRole("button")[3]).toHaveAttribute("aria-pressed", "true");
+    const strip = await screen.findByRole("listbox", { name: "Tokens of the text" });
+    await userEvent.click(within(strip).getAllByRole("option")[3] as HTMLElement);
+    expect(within(strip).getAllByRole("option")[3]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText(/Token/, { selector: ".token-detail" })).toHaveTextContent('Token 4 of 44: id 4, text "n"');
 
     await userEvent.type(screen.getByRole("textbox", { name: "Text to tokenise" }), "!");
@@ -251,9 +251,9 @@ describe("Tokeniser detail", () => {
     // Once typing pauses, the new text is sent; its answer is held back until now.
     await waitFor(() => expect(release).not.toBeNull());
     act(() => release?.());
-    await waitFor(() => expect(within(strip).getAllByRole("button")).toHaveLength(45));
+    await waitFor(() => expect(within(strip).getAllByRole("option")).toHaveLength(45));
     expect(screen.queryByText(/updating/)).not.toBeInTheDocument();
-    expect(within(strip).queryByRole("button", { pressed: true })).not.toBeInTheDocument();
+    expect(within(strip).queryByRole("option", { selected: true })).not.toBeInTheDocument();
     expect(screen.getByText("Choose a token to see its id and exact text.")).toBeInTheDocument();
   });
 

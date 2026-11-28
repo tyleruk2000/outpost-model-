@@ -170,7 +170,6 @@
   --token-border: #d3d1c9;
   --token-unknown: #fbe5e4;
   --token-unknown-border: #d03a3b;
-  --token-selected: #3f4bc4;
 
   /* Code excerpts. */
   --code-surface: #f3f2ee;
@@ -266,7 +265,6 @@
     --token-border: #3a3d42;
     --token-unknown: #3a1c1c;
     --token-unknown-border: #eb5e5f;
-    --token-selected: #a6adff;
 
     --code-surface: #131416;
     --code-gutter: #8e8c86;
@@ -362,7 +360,6 @@
   --token-border: #3a3d42;
   --token-unknown: #3a1c1c;
   --token-unknown-border: #eb5e5f;
-  --token-selected: #a6adff;
 
   --code-surface: #131416;
   --code-gutter: #8e8c86;

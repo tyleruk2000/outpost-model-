@@ -11,12 +11,13 @@
  * can be read): a screen reader announces it, and a tooltip shows it on hover and on
  * keyboard focus. The strip is one Tab stop; the arrow keys, Home and End move between
  * tokens (a roving tabindex), so a long text does not fill the page with Tab stops.
- * With `onSelect`, each token is a button that Enter, Space or a click chooses.
+ * With `onSelect`, the strip is a listbox and each token an option that Enter, Space
+ * or a click chooses; without it, a plain list.
  *
  * Used by the Tokenisers screen, Explore and Chat.
  */
 
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Token } from "../api/types";
 import "./TokenStrip.css";
 
@@ -122,76 +123,144 @@ function moveTo(key: string, index: number, count: number): number | null {
   return null;
 }
 
+/** Opens a token's tooltip towards the side with more room, so it never runs off the window. */
+function placeTip(element: HTMLElement): void {
+  const box = element.getBoundingClientRect();
+  element.dataset.tip = box.left > window.innerWidth / 2 ? "end" : "start";
+}
+
 export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, label = "Tokens" }: TokenStripProps) {
   const stripId = useId();
+  const stripRef = useRef<HTMLElement | null>(null);
   const boxes = useRef<(HTMLElement | null)[]>([]);
   // The token that holds the strip's one Tab stop: the last one focused, else the chosen one.
   const [focused, setFocused] = useState<number | null>(null);
   const stop = Math.min(focused ?? selected ?? 0, Math.max(0, tokens.length - 1));
+  const signature = tokens.map((token) => `${token.id}:${token.text}`).join("\u0000");
+  const lastSignature = useRef(signature);
+
+  // When the tokens change under the strip, the remembered position may no longer make sense.
+  useLayoutEffect(() => {
+    if (signature === lastSignature.current) return;
+    lastSignature.current = signature;
+    const active = document.activeElement;
+    const focusInside = active instanceof Node && stripRef.current?.contains(active) === true;
+    if (focused !== null && focused >= tokens.length && tokens.length > 0 && (focusInside || active === document.body || active === null)) {
+      // The focused token is gone (removing it dropped focus on the page): carry
+      // focus on to the token that is now last, rather than losing it.
+      const last = tokens.length - 1;
+      setFocused(last);
+      if (!focusInside) boxes.current[last]?.focus();
+    } else if (!focusInside) {
+      // New tokens, and the person is elsewhere: the Tab stop goes back to the chosen one.
+      setFocused(null);
+    }
+  }, [signature, focused, tokens.length]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const next = moveTo(event.key, stop, tokens.length);
-    if (next === null) return;
-    event.preventDefault();
-    setFocused(next);
-    boxes.current[next]?.focus();
+    if (next !== null) {
+      event.preventDefault();
+      setFocused(next);
+      boxes.current[next]?.focus();
+      return;
+    }
+    if (onSelect && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      onSelect(stop);
+    }
   };
 
+  const items = tokens.map((token, index) => {
+    const mark = marks?.[index];
+    // A char tokeniser's unknown token is also "\ufffd"; the mark says which it is.
+    const partial = mark !== "unknown" && token.text.includes(REPLACEMENT);
+    const notes = [mark ? MARK_LABELS[mark] : null, partial ? "part of a character: not text on its own" : null].filter(Boolean);
+    // The note is part of the token's name; the description adds only what the box hides.
+    const description = `id ${token.id}: ${exactText(token.text)}`;
+    const tipId = `${stripId}-${index}`;
+    const className = [
+      "token",
+      index % 2 === 0 ? "token--a" : "token--b",
+      mark ? `token--${mark}` : "",
+      partial ? "token--partial" : "",
+      selected === index ? "token--selected" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const shared = {
+      className,
+      tabIndex: index === stop ? 0 : -1,
+      "aria-describedby": tipId,
+      onFocus: (event: FocusEvent<HTMLElement>) => {
+        setFocused(index);
+        placeTip(event.currentTarget);
+      },
+      onPointerEnter: (event: PointerEvent<HTMLElement>) => placeTip(event.currentTarget),
+      ref: (element: HTMLElement | null) => {
+        boxes.current[index] = element;
+      },
+    };
+    const content = (
+      <>
+        <span className="token__text">
+          <TokenText text={token.text} />
+        </span>
+        {showIds ? <span className="token__id">{token.id}</span> : null}
+        {notes.length > 0 ? <span className="visually-hidden"> ({notes.join(", ")})</span> : null}
+        {/* Drawn as a tooltip on hover and keyboard focus; its first part is read as the description. */}
+        <span className="token__tip" aria-hidden="true">
+          <span id={tipId}>{description}</span>
+          {notes.length > 0 ? ` · ${notes.join(" · ")}` : null}
+        </span>
+      </>
+    );
+    // After a newline, the boxes carry on on a new line, as the text does.
+    const breaks = token.text.endsWith("\n") && index < tokens.length - 1;
+    if (onSelect) {
+      return [
+        <span key={index} role="option" aria-selected={selected === index} {...shared} onClick={() => onSelect(index)}>
+          {content}
+        </span>,
+        breaks ? <span key={`${index}-break`} className="token-strip__break" aria-hidden="true" /> : null,
+      ];
+    }
+    return [
+      <li key={index} className="token-strip__item">
+        <span {...shared}>{content}</span>
+      </li>,
+      breaks ? <li key={`${index}-break`} className="token-strip__break" role="presentation" aria-hidden="true" /> : null,
+    ];
+  });
+
+  // A listbox when tokens can be chosen, so a screen reader announces the choice and
+  // the arrow keys; a plain list when they are only there to be read.
+  if (onSelect) {
+    return (
+      <div
+        className="token-strip"
+        role="listbox"
+        aria-label={label}
+        aria-orientation="horizontal"
+        onKeyDown={onKeyDown}
+        ref={(element) => {
+          stripRef.current = element;
+        }}
+      >
+        {items}
+      </div>
+    );
+  }
   return (
-    <ol className="token-strip" aria-label={label} onKeyDown={onKeyDown}>
-      {tokens.map((token, index) => {
-        const mark = marks?.[index];
-        // A char tokeniser's unknown token is also "\ufffd"; the mark says which it is.
-        const partial = mark !== "unknown" && token.text.includes(REPLACEMENT);
-        const notes = [mark ? MARK_LABELS[mark] : null, partial ? "part of a character: not text on its own" : null].filter(Boolean);
-        const description = [`id ${token.id}: ${exactText(token.text)}`, ...notes].join(" · ");
-        const tipId = `${stripId}-${index}`;
-        const className = [
-          "token",
-          index % 2 === 0 ? "token--a" : "token--b",
-          mark ? `token--${mark}` : "",
-          partial ? "token--partial" : "",
-          selected === index ? "token--selected" : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
-        const shared = {
-          className,
-          tabIndex: index === stop ? 0 : -1,
-          "aria-describedby": tipId,
-          onFocus: () => setFocused(index),
-          ref: (element: HTMLElement | null) => {
-            boxes.current[index] = element;
-          },
-        };
-        const content = (
-          <>
-            <span className="token__text">
-              <TokenText text={token.text} />
-            </span>
-            {showIds ? <span className="token__id">{token.id}</span> : null}
-            {notes.length > 0 ? <span className="visually-hidden"> ({notes.join(", ")})</span> : null}
-            {/* Read as the description; drawn as a tooltip on hover and keyboard focus. */}
-            <span className="token__tip" id={tipId} aria-hidden="true">
-              {description}
-            </span>
-          </>
-        );
-        // After a newline, the boxes carry on on a new line, as the text does.
-        const breaks = token.text.endsWith("\n") && index < tokens.length - 1;
-        return [
-          <li key={index} className="token-strip__item">
-            {onSelect ? (
-              <button type="button" {...shared} aria-pressed={selected === index} onClick={() => onSelect(index)}>
-                {content}
-              </button>
-            ) : (
-              <span {...shared}>{content}</span>
-            )}
-          </li>,
-          breaks ? <li key={`${index}-break`} className="token-strip__break" role="presentation" aria-hidden="true" /> : null,
-        ];
-      })}
+    <ol
+      className="token-strip"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      ref={(element) => {
+        stripRef.current = element;
+      }}
+    >
+      {items}
     </ol>
   );
 }

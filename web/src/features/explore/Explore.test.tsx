@@ -1,0 +1,252 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { InspectRequest, KindInfo, RunInfo, TokeniserInfo } from "../../api/types";
+import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { ExploreScreen } from "./ExploreScreen";
+
+const NEW = "aaaaaaaaaaaa";
+const OLD = "bbbbbbbbbbbb";
+
+function run(id: string, overrides: Partial<RunInfo> = {}): RunInfo {
+  return {
+    id,
+    kind: "gpt",
+    config: { dataset_id: "dddddddddddd", tokeniser_id: "cccccccccccc", n_layer: 2, n_head: 2, n_embd: 4, block_size: 8, sample_prompt: "Hi!" },
+    status: "finished",
+    step: 200,
+    total_steps: 200,
+    error: null,
+    created_at: "2026-11-28T12:00:00+00:00",
+    checkpoints: [100, 200],
+    ...overrides,
+  };
+}
+
+function kind(panels: string[]): KindInfo {
+  return { id: "gpt", name: "Text generator (GPT)", capabilities: ["generate"], explore_panels: panels, settings: { presets: {}, fields: [] } };
+}
+
+const ALL_PANELS = ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"];
+
+const tokeniser: TokeniserInfo = { id: "cccccccccccc", type: "char", dataset_id: "dddddddddddd", vocab_size: 10, status: "ready", created_at: "", error: null };
+
+const ARCH = { kind: "gpt", n_layer: 2, n_head: 2, n_embd: 4, block_size: 8, vocab_size: 10, parameters: 1234 };
+
+const candidates = (shift = 0) =>
+  [0.5, 0.3, 0.2].map((prob, index) => ({ id: index + 1, text: ["a", "b", "c"][index] as string, logit: 3 - index, prob: index === 0 ? prob + shift : prob - shift / 2 }));
+
+/** Answers `/api/inspect` the way the server would, one token per character, and records each request. */
+function inspectRoute(requests: InspectRequest[], overrides: Record<string, unknown> = {}) {
+  return (init: RequestInit | undefined) => {
+    const body = JSON.parse(String(init?.body)) as InspectRequest;
+    requests.push(body);
+    const chars = [...body.text];
+    const T = chars.length;
+    const position = body.position ?? T - 1;
+    const parts = body.parts ?? [];
+    const result: Record<string, unknown> = {
+      tokens: chars.map((char, index) => ({ id: index + 1, text: char })),
+      arch: ARCH,
+      truncated: false,
+      unknown: [],
+      position,
+      ...overrides,
+    };
+    const vectors = chars.map((_, t) => [0.1 * t, -0.2, 0.3, 0]);
+    if (parts.includes("embeddings")) result.embeddings = { token: vectors, position: vectors, sum: vectors.map((row) => row.map((value) => value * 2)) };
+    const row = Array.from({ length: T }, (_, j) => (j <= position ? 1 / (position + 1) : 0));
+    if (parts.includes("attention_row")) result.attention_row = [[row, row], [row, row]];
+    if (parts.includes("attention_layer")) result.attention_layer = chars.map((_, i) => chars.map((__, j) => (j <= i ? 1 / (i + 1) : 0)));
+    if (parts.includes("layers")) {
+      result.layers = { resid_norm: [chars.map(() => 1), chars.map(() => 2), chars.map(() => 3)], lens: [candidates(), candidates(), candidates()] };
+    }
+    if (parts.includes("odds")) {
+      const t = body.temperature ?? 1;
+      result.odds = { raw: candidates(), adjusted: candidates(t < 1 ? 0.2 : 0) };
+    }
+    return { body: result };
+  };
+}
+
+const excerpts: FakeRoutes = Object.fromEntries(
+  ["char_tokeniser", "bpe_encode", "embeddings", "attention", "block", "unembed", "sample", "temperature", "top_k"].map((name) => [
+    `/api/source/${name}`,
+    { body: { name, file: "server/modellab/model/gpt.py", start_line: 1, code: `# ${name}` } },
+  ]),
+);
+
+function routes(requests: InspectRequest[], overrides: FakeRoutes = {}): FakeRoutes {
+  return {
+    ...excerpts,
+    "/api/runs": { body: [run(NEW), run(OLD, { checkpoints: [50] })] },
+    "/api/kinds": { body: [kind(ALL_PANELS)] },
+    "/api/tokenisers/cccccccccccc": { body: tokeniser },
+    "POST /api/inspect": inspectRoute(requests),
+    [`/api/runs/${NEW}/vocab-map?step=200`]: { body: [{ id: 1, text: "H", x: 0, y: 0 }, { id: 2, text: "i", x: 1, y: 1 }, { id: 3, text: "!", x: -1, y: 0.5 }] },
+    [`POST /api/runs/${NEW}/neighbours`]: { body: [{ id: 2, text: "i", similarity: 0.5 }] },
+    ...overrides,
+  };
+}
+
+function renderAt(path: string) {
+  return renderWithApp(
+    <Routes>
+      <Route path="/explore/*" element={<ExploreScreen />} />
+    </Routes>,
+    { path },
+  );
+}
+
+const never = () => new Promise<Response>(() => undefined);
+
+function partsOf(requests: InspectRequest[], part: string): InspectRequest[] {
+  return requests.filter((request) => (request.parts ?? []).includes(part as never));
+}
+
+describe("Explore", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("says it is loading", () => {
+    fakeFetch(routes([], { "/api/runs": never }));
+    renderAt("/explore");
+    expect(screen.getByText("Loading runs…")).toBeInTheDocument();
+  });
+
+  it("says when there is nothing to explore yet, and offers to train a model", async () => {
+    fakeFetch(routes([], { "/api/runs": { body: [run(NEW, { checkpoints: [], status: "running" })] } }));
+    renderAt("/explore");
+    expect(await screen.findByRole("heading", { name: "Nothing to explore yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Train a model" })).toHaveAttribute("href", "/train");
+  });
+
+  it("shows the server's error", async () => {
+    fakeFetch(routes([], { "/api/runs": { status: 500, body: { error: { code: "server_error", message: "Could not list runs.", hint: "Look at the log." } } } }));
+    renderAt("/explore");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not list runs.");
+    expect(alert).toHaveTextContent("Look at the log.");
+  });
+
+  it("shows why a prompt could not be run", async () => {
+    fakeFetch(
+      routes([], {
+        "POST /api/inspect": { status: 404, body: { error: { code: "checkpoint_not_found", message: "There is no checkpoint at step 7.", hint: "Choose one of the run's checkpoints." } } },
+      }),
+    );
+    renderAt(`/explore?run=${NEW}&step=7`);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("There is no checkpoint at step 7.");
+  });
+
+  it("opens the newest run's latest checkpoint with its sample prompt, the last token chosen", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt("/explore");
+    const strip = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
+    expect(within(strip).getAllByRole("option")).toHaveLength(3);
+    expect(within(strip).getAllByRole("option")[2]).toHaveAttribute("aria-selected", "true");
+    expect(requests[0]).toMatchObject({ run_id: NEW, step: 200, text: "Hi!" });
+    expect(screen.getByRole("combobox", { name: "Checkpoint" })).toHaveValue("200");
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("Hi!");
+  });
+
+  it("opens the run, checkpoint, prompt and token named in the address", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests, { [`/api/runs/${OLD}/vocab-map?step=50`]: { body: [] }, [`POST /api/runs/${OLD}/neighbours`]: { body: [] } }));
+    renderAt(`/explore?run=${OLD}&step=50&text=abcd&pos=1`);
+    const strip = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
+    expect(within(strip).getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(partsOf(requests, "odds")[0]).toMatchObject({ run_id: OLD, step: 50, text: "abcd", position: 1 }));
+  });
+
+  it("re-requests the token's views with its position when another token is chosen, but not the embeddings", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt("/explore");
+    const strip = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
+    await waitFor(() => expect(partsOf(requests, "odds")).toHaveLength(1));
+    await waitFor(() => expect(partsOf(requests, "embeddings")).toHaveLength(1));
+    expect(partsOf(requests, "odds")[0]?.position).toBe(2);
+
+    await userEvent.click(within(strip).getAllByRole("option")[0] as HTMLElement);
+    await waitFor(() => expect(partsOf(requests, "odds").at(-1)?.position).toBe(0));
+    await waitFor(() => expect(partsOf(requests, "attention_row").at(-1)?.position).toBe(0));
+    await waitFor(() => expect(partsOf(requests, "layers").at(-1)?.position).toBe(0));
+    expect(within(strip).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+    expect(partsOf(requests, "embeddings")).toHaveLength(1);
+  });
+
+  it("shows only the panels the model's kind lists, and asks only for their parts", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests, { "/api/kinds": { body: [kind(["tokens", "attention"])] } }));
+    renderAt("/explore");
+    expect(await screen.findByRole("region", { name: "Attention" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Tokens" })).toBeInTheDocument();
+    await waitFor(() => expect(partsOf(requests, "attention_row")).toHaveLength(1));
+    expect(screen.queryByRole("region", { name: "Embeddings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Layers" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Next-token odds" })).not.toBeInTheDocument();
+    expect(requests.flatMap((request) => request.parts ?? [])).not.toContain("odds");
+    expect(requests.flatMap((request) => request.parts ?? [])).not.toContain("embeddings");
+    expect(requests.flatMap((request) => request.parts ?? [])).not.toContain("layers");
+  });
+
+  it("notes a prompt cut to the context, and unknown tokens", async () => {
+    fakeFetch(routes([], { "POST /api/inspect": inspectRoute([], { truncated: true, unknown: [1] }) }));
+    renderAt("/explore");
+    const tokens = await screen.findByRole("region", { name: "Tokens" });
+    await waitFor(() => expect(tokens).toHaveTextContent("longer than the model's context of 8 tokens"));
+    expect(tokens).toHaveTextContent("1 token is the unknown token");
+    const strip = screen.getByRole("listbox", { name: "Tokens of the prompt" });
+    expect(within(strip).getAllByRole("option")[1]).toHaveClass("token--unknown");
+  });
+
+  it("re-requests only the odds when the temperature changes, and says what it did", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt("/explore");
+    const odds = await screen.findByRole("region", { name: "Next-token odds" });
+    await waitFor(() => expect(partsOf(requests, "odds")).toHaveLength(1));
+    await waitFor(() => expect(partsOf(requests, "layers")).toHaveLength(1));
+    await waitFor(() => expect(partsOf(requests, "attention_row")).toHaveLength(1));
+    await waitFor(() => expect(partsOf(requests, "embeddings")).toHaveLength(1));
+    const before = requests.length;
+
+    const box = within(odds).getByRole("spinbutton", { name: "Temperature value" });
+    fireEvent.change(box, { target: { value: "0.5" } });
+    await waitFor(() => expect(partsOf(requests, "odds").at(-1)?.temperature).toBe(0.5));
+    expect(requests.slice(before).every((request) => request.parts?.length === 1 && request.parts[0] === "odds")).toBe(true);
+    await waitFor(() => expect(odds).toHaveTextContent('Temperature 0.5 sharpens the odds: the top token "a" went from 50% to 70%.'));
+    expect(within(odds).getByRole("slider", { name: "Temperature" })).toHaveValue("0.5");
+  });
+
+  it("opens one head's whole pattern when its cell is clicked", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt("/explore");
+    const attention = await screen.findByRole("region", { name: "Attention" });
+    const head = await within(attention).findByRole("button", { name: /Layer 2, head 1/ });
+    await userEvent.click(head);
+    await waitFor(() => expect(partsOf(requests, "attention_layer")[0]).toMatchObject({ layer: 1, head: 0 }));
+    expect(await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ })).toBeInTheDocument();
+  });
+
+  it("runs a new prompt when it is submitted, not while it is typed", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt("/explore");
+    const box = await screen.findByRole("textbox", { name: "Prompt" });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Ho");
+    expect(requests.some((request) => request.text === "Ho")).toBe(false);
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(requests.some((request) => request.text === "Ho")).toBe(true));
+    const strip = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
+    await waitFor(() => expect(within(strip).getAllByRole("option")).toHaveLength(2));
+  });
+});

@@ -37,11 +37,11 @@
   text-align: center;
 }
 
-button.token {
+.token[role="option"] {
   cursor: pointer;
 }
 
-button.token:hover {
+.token[role="option"]:hover {
   border-color: var(--ink-3);
 }
 
@@ -103,6 +103,15 @@ button.token:hover {
   color: var(--ink-inverse);
 }
 
+/* A chosen token keeps the border that says what kind it is. */
+.token--selected.token--forced {
+  border-color: var(--status-warn);
+}
+
+.token--selected.token--unknown {
+  border-color: var(--token-unknown-border);
+}
+
 .token--selected .token__drawn,
 .token--selected .token__id,
 .token--selected.token--partial .token__text {
@@ -132,6 +141,12 @@ button.token:hover {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+
+/* Near the right edge of the window the tooltip opens leftwards (set by placeTip). */
+.token[data-tip="end"] .token__tip {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 .token:hover .token__tip,

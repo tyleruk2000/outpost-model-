@@ -30,7 +30,15 @@ export type ExplainTopic =
   | "loss"
   | "learning_rate"
   | "gradients"
-  | "checkpoints";
+  | "checkpoints"
+  | "embeddings"
+  | "position"
+  | "attention"
+  | "residual_stream"
+  | "logit_lens"
+  | "next_token_odds"
+  | "temperature"
+  | "top_k";
 
 export const explain: Record<ExplainTopic, ExplainEntry> = {
   lab_overview: {
@@ -160,5 +168,84 @@ export const explain: Record<ExplainTopic, ExplainEntry> = {
       "Try opening an early checkpoint and a late one in Explore with the same prompt, and compare the odds they give the next token.",
     ].join("\n\n"),
     excerpt: "evaluate",
+  },
+  embeddings: {
+    title: "Token embeddings: a row of numbers for each token",
+    body: [
+      "The model cannot do arithmetic with an id, so its first step looks each id up in a table, the *token embedding* `tok_emb`, of shape `(V, C)`: one row of `C` numbers for each of the `V` tokens in the vocabulary. Token id 17 simply becomes row 17. The top strip is the chosen token's row, one cell per number: red above zero, blue below, grey near zero.",
+      "The rows start as small random numbers (spread 0.02) and training moves them. Nothing says what any one number means. Tokens that turn up in similar places get pushed towards similar rows, because that helps predict what comes next.",
+      "The same table is used again at the very end. The output projection shares its weights (*weight tying*), so a token's score as the next token is the dot product of the final vector with that token's row. **Nearest neighbours** compares rows by *cosine similarity*, the cosine of the angle between them: 1 for the same direction, 0 for unrelated, -1 for opposite. Close neighbours tend to be tokens that could stand in for each other.",
+      "**The vocabulary map** squashes every row to two numbers by principal component analysis (PCA): the table is centred on its average row, and each token is placed by how far its row lies along the two directions in which the rows spread out most. Only two of the `C` directions survive, so closeness on the map is a hint; the neighbours list, which uses all `C` numbers, is the measure.",
+      "Try opening an early checkpoint and the last one. Early on the map is a shapeless cloud; after training, digits, capitals, punctuation or spaces start to gather.",
+    ].join("\n\n"),
+    excerpt: "embeddings",
+  },
+  position: {
+    title: "Position embeddings, and the sum that enters the first block",
+    body: [
+      "Attention on its own cannot see order: *dog bites man* and *man bites dog* hold the same tokens. So a second table, the *position embedding* `pos_emb` of shape `(block_size, C)`, has one learned row for each position from 0 to `block_size - 1`. The token at position 4 gets row 4, whatever the token is.",
+      "The two are added number by number: `x = tok_emb[id] + pos_emb[position]`, shape `(T, C)` for the whole prompt. The three strips are lined up so that each column is one of the `C` numbers, and the bottom strip is the top two added together. Dropout is applied to the sum while training; when exploring it is off.",
+      "This sum is the start of the *residual stream*, the vector each block reads and adds to. Because the position rows are learned, the model works out for itself how to mark where a token is; there is no formula. There is no row for a position past `block_size - 1`, which is why the model reads at most `block_size` tokens and a longer prompt is cut to its last ones.",
+      "Try choosing the same token at two positions in the prompt: the token's strip stays the same, and only the position's part of the sum changes.",
+    ].join("\n\n"),
+    excerpt: "embeddings",
+  },
+  attention: {
+    title: "Attention: each token gathers from the tokens before it",
+    body: [
+      "In every block, each token makes three vectors from its layer-normed residual stream, all with one linear layer: a *query* (what am I looking for?), a *key* (what do I contain?) and a *value* (what do I pass on?). Each is split into `H` heads of `D = C / H` numbers, so every head works on its own, smaller vectors: shape `(H, T, D)`.",
+      "For one head, the score of token `i` for token `j` is the dot product of `i`'s query with `j`'s key, divided by `√D` so wide heads do not give huge scores: `scores = q @ kᵀ / √D`, shape `(T, T)`. The *causal mask* sets every score with `j > i` to minus infinity, since a token may not look ahead (or predicting the next token would be as easy as reading it). Softmax then turns each row into weights between 0 and 1 that sum to 1. That `(T, T)` matrix is the *attention pattern*: it is what these views show.",
+      "Each token's output is the weighted average of the values it attends to, `pattern @ v`. The heads' outputs are put side by side again, mixed by one more linear layer (`proj`) and added to the residual stream.",
+      "The grid has a strip for every head in every layer: how much of the chosen token's attention goes to each token up to it, darker for more. Each strip sums to 1. Hover over or focus a head to see its pattern laid over the prompt; open it to see the whole `(T, T)` pattern, where row `i` is token `i` looking, column `j` the token looked at, and everything above the diagonal is empty.",
+      "Try looking for heads that put nearly all their weight on the previous token, or on the first token (a common place for a head to rest when nothing else helps), and compare them between an early and a late checkpoint.",
+    ].join("\n\n"),
+    excerpt: "attention",
+  },
+  residual_stream: {
+    title: "The residual stream, block by block",
+    body: [
+      "The residual stream is each token's running vector, shape `(T, C)`, flowing from the embeddings to the end. A block never replaces it: it reads a normalised copy, and adds what it works out back in, `x = x + attn(ln_1(x))`, then `x = x + mlp(ln_2(x))`. Whatever the embeddings put in can travel straight to the end, and each block only has to learn a correction.",
+      "The bars are the stream's size after the embeddings and after each block: its *norm*, the square root of the sum of its `C` numbers squared, for the chosen token, with the average over the prompt's tokens beside it. Since every block adds to the stream, it usually grows with depth. Each layer norm (`ln_1`, `ln_2`, and `ln_f` at the end) rescales a vector to mean 0 and spread 1, then applies a learned scale and shift, so every layer sees inputs of a steady size however large the stream grows.",
+      "Try the first token of the prompt, which can attend only to itself, against a token near the end.",
+    ].join("\n\n"),
+    excerpt: "block",
+  },
+  logit_lens: {
+    title: "The logit lens: the model's guess after each block",
+    body: [
+      "At the very end, the model turns the residual stream into one score per vocabulary token: the final layer norm, then the output projection, `logits = head(ln_f(x))`, from `(T, C)` to `(T, V)`. Softmax makes the scores probabilities. The *logit lens* applies those same two steps to the stream part-way through, after the embeddings and after each block, to ask: if the model had to answer now, what would it say?",
+      "Each row of the table is one stage, with its five likeliest next tokens after the chosen one. The last row is the model's real answer: after the last block, the lens *is* the model's output. The last two columns trace that final answer back through the stages, with its rank and probability at each, or *not in the top 5* (the server sends five guesses a stage). Where it reaches the top and stays there is roughly where the answer forms. Straight after the embeddings the lens often guesses the chosen token itself: with tied weights, a token's own vector tends to score highest against its own row.",
+      "This is an approximation people use to peek at intermediate layers, not something the model was built to do: only the last layer is trained to be read this way. Earlier streams are work in progress in a form the final norm and projection were never fitted to, so their guesses can look worse, or stranger, than what those layers have actually worked out.",
+      "Try a prompt whose next token is obvious, such as the middle of a common word, which often settles early, and one that is not, which settles only in the last block if at all.",
+    ].join("\n\n"),
+    excerpt: "unembed",
+  },
+  next_token_odds: {
+    title: "Next-token odds",
+    body: [
+      "The model's whole output is one score (a *logit*) for every vocabulary token, at every position: its guess at the token that comes next. This panel shows the guesses after the chosen token. Softmax turns the scores into probabilities, `p_i = exp(z_i) / Σ_j exp(z_j)`: each between 0 and 1, all summing to 1. Only the gaps between scores matter; adding the same number to every score changes nothing.",
+      "The list shows the 20 likeliest tokens. The thin bar and the right-hand number are the model's own probabilities; the thick bar is after temperature and top-k, which is what generation draws from. To write text, one token is picked at random in proportion to its probability (the code below), so a token at 30% is picked about three times in ten: the favourite is not always the one chosen.",
+      "Training pushes these numbers around: the loss at a position is minus the log of the probability given to the token that really came next.",
+      "Try choosing an earlier token in the strip, to see what the model expected there, and compare it with the token that actually follows.",
+    ].join("\n\n"),
+    excerpt: "sample",
+  },
+  temperature: {
+    title: "Temperature",
+    body: [
+      "Temperature divides every score before softmax: `softmax(z / T)`. Softmax cares about the gaps between scores, so a temperature below 1 widens them and the favourite takes more of the probability (more cautious, predictable and repetitive text); above 1 narrows them and the probability spreads out (more surprising text, and more mistakes). At 1 the model's own probabilities are left as they are.",
+      "Dividing by 0 is undefined; the limit as the temperature falls to 0 is *greedy* decoding, every bit of probability on the single highest score. The lab treats any temperature below 0.0001 as 0, since dividing by a number that small overflows. Far above 1 every token heads towards the same probability, `1 / V`; the box takes temperatures up to 100.",
+      "Try sliding from 1 down to 0.5 and watch the top token's share grow, then up to 2 and watch the tail fill in.",
+    ].join("\n\n"),
+    excerpt: "temperature",
+  },
+  top_k: {
+    title: "Top-k",
+    body: [
+      "A model gives every token some probability, however unlikely, and the long tail adds up: sampling from it now and then picks something absurd, and one bad token can derail everything after it. Top-k keeps only the `k` highest-scoring tokens. Every other score becomes minus infinity, which softmax turns into exactly 0, so the kept tokens share out all the probability; at temperature 1 they keep the same proportions to each other.",
+      "Top-k is applied before temperature, but neither changes the order of the scores, so the same `k` tokens are kept either way. A `k` of 0, or at least the vocabulary size, keeps every token.",
+      "Try `k` = 1, which is the same as greedy, then 5, and see how much probability the tail held.",
+    ].join("\n\n"),
+    excerpt: "top_k",
   },
 };
