@@ -1,0 +1,259 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { DatasetInfo, TokeniserInfo } from "../../api/types";
+import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { TokenisersScreen } from "./TokenisersScreen";
+
+const dataset: DatasetInfo = {
+  id: "dddddddddddd",
+  name: "Sample",
+  source_dir: null,
+  files: [{ path: "sample.txt", chars: 100 }],
+  skipped: [],
+  train_chars: 90,
+  val_chars: 10,
+  created_at: "2026-11-28T10:00:00+00:00",
+  preview: "# Being ready\n\nBeing ready is not the same as being afraid. A household keeps water.",
+};
+
+function tokeniser(overrides: Partial<TokeniserInfo> = {}): TokeniserInfo {
+  return {
+    id: "cccccccccccc",
+    type: "char",
+    dataset_id: "dddddddddddd",
+    vocab_size: 57,
+    status: "ready",
+    created_at: "2026-11-28T11:00:00+00:00",
+    error: null,
+    ...overrides,
+  };
+}
+
+const excerpts: FakeRoutes = {
+  "/api/source/char_tokeniser": { body: { name: "char_tokeniser", file: "server/modellab/tokenisers/char.py", start_line: 1, code: "class CharTokeniser:" } },
+  "/api/source/bpe_train": { body: { name: "bpe_train", file: "server/modellab/tokenisers/bpe.py", start_line: 1, code: "def train():" } },
+  "/api/source/bpe_encode": { body: { name: "bpe_encode", file: "server/modellab/tokenisers/bpe.py", start_line: 2, code: "def _merge_pair():" } },
+};
+
+function renderAt(path: string) {
+  return renderWithApp(
+    <Routes>
+      <Route path="/tokenisers/*" element={<TokenisersScreen />} />
+    </Routes>,
+    { path },
+  );
+}
+
+const never = () => new Promise<Response>(() => undefined);
+
+describe("Tokenisers list", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("says it is loading", () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers": never, "/api/datasets": { body: [dataset] } });
+    renderAt("/tokenisers");
+    expect(screen.getByText("Loading tokenisers…").closest("[role=status]")).toBeInTheDocument();
+  });
+
+  it("says when there are none, and offers to make one", async () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [dataset] } });
+    renderAt("/tokenisers");
+    expect(await screen.findByRole("heading", { name: "No tokenisers yet" })).toBeInTheDocument();
+  });
+
+  it("shows the server's error", async () => {
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers": { status: 500, body: { error: { code: "server_error", message: "Could not list tokenisers.", hint: "Look at the log." } } },
+      "/api/datasets": { body: [dataset] },
+    });
+    renderAt("/tokenisers");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not list tokenisers.");
+    expect(alert).toHaveTextContent("Look at the log.");
+  });
+
+  it("lists each tokeniser with its type, dataset, size and status", async () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [tokeniser()] }, "/api/datasets": { body: [dataset] } });
+    renderAt("/tokenisers");
+    const link = await screen.findByRole("link", { name: "cccccccccccc" });
+    expect(link).toHaveAttribute("href", "/tokenisers/cccccccccccc");
+    const row = link.closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Character");
+    expect(within(row).getByText("57")).toBeInTheDocument();
+    expect(row).toHaveTextContent("Ready");
+    await waitFor(() => expect(row).toHaveTextContent("Sample"));
+  });
+
+  it("shows a training tokeniser's progress from live events", async () => {
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers": { body: [tokeniser({ type: "bpe", vocab_size: 1024, status: "training" })] },
+      "/api/datasets": { body: [dataset] },
+    });
+    renderAt("/tokenisers");
+    const row = (await screen.findByRole("link", { name: "cccccccccccc" })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Training");
+    act(() => {
+      eventSources[0]?.emit({ type: "tokeniser.progress", tokeniser_id: "cccccccccccc", done: 320, total: 768 });
+    });
+    expect(row).toHaveTextContent("320 of 768 merges");
+    expect(within(row).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "320");
+  });
+
+  it("shows why a tokeniser failed", async () => {
+    const error = { code: "training_interrupted", message: "Training was interrupted because the lab stopped.", hint: "Make the tokeniser again." };
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [tokeniser({ type: "bpe", status: "failed", error })] }, "/api/datasets": { body: [dataset] } });
+    renderAt("/tokenisers");
+    const row = (await screen.findByRole("link", { name: "cccccccccccc" })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Failed");
+    expect(row).toHaveTextContent("Training was interrupted because the lab stopped.");
+  });
+
+  it("makes a byte-pair tokeniser with the chosen dataset and size, and shows it training", async () => {
+    let list: TokeniserInfo[] = [];
+    let posted: unknown;
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers": () => ({ body: list }),
+      "/api/datasets": { body: [dataset] },
+      "POST /api/tokenisers": (init) => {
+        posted = JSON.parse(String(init?.body));
+        list = [tokeniser({ id: "eeeeeeeeeeee", type: "bpe", vocab_size: 512, status: "training" })];
+        return { body: list[0] };
+      },
+    });
+    renderAt("/tokenisers");
+    await userEvent.click((await screen.findAllByRole("button", { name: "New tokeniser" }))[0] as HTMLElement);
+    await screen.findByRole("option", { name: /Sample/ });
+    await userEvent.click(screen.getByRole("radio", { name: /Byte-pair/ }));
+    const size = screen.getByRole("spinbutton", { name: "Vocabulary size" });
+    expect(size).toHaveValue(1024);
+    await userEvent.clear(size);
+    await userEvent.type(size, "512");
+    await userEvent.click(screen.getByRole("button", { name: "Make tokeniser" }));
+    const row = (await screen.findByRole("link", { name: "eeeeeeeeeeee" })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Training");
+    expect(posted).toEqual({ dataset_id: "dddddddddddd", type: "bpe", vocab_size: 512 });
+  });
+
+  it("shows a refusal beside the form", async () => {
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers": { body: [] },
+      "/api/datasets": { body: [dataset] },
+      "POST /api/tokenisers": {
+        status: 400,
+        body: { error: { code: "bad_vocab_size", message: "A byte-pair vocabulary must have between 257 and 8,192 tokens, not 9,000.", hint: "Choose a size in that range." } },
+      },
+    });
+    renderAt("/tokenisers");
+    await userEvent.click((await screen.findAllByRole("button", { name: "New tokeniser" }))[0] as HTMLElement);
+    await screen.findByRole("option", { name: /Sample/ });
+    await userEvent.click(screen.getByRole("radio", { name: /Byte-pair/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Make tokeniser" }));
+    const form = screen.getByRole("region", { name: "New tokeniser" });
+    const alert = await within(form).findByRole("alert");
+    expect(alert).toHaveTextContent("not 9,000.");
+    expect(alert).toHaveTextContent("Choose a size in that range.");
+  });
+});
+
+describe("Tokeniser detail", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("says it is loading", () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers/cccccccccccc": never });
+    renderAt("/tokenisers/cccccccccccc");
+    expect(screen.getByText("Loading the tokeniser…").closest("[role=status]")).toBeInTheDocument();
+  });
+
+  it("shows the server's error for a tokeniser that is not there", async () => {
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers/cccccccccccc": {
+        status: 404,
+        body: { error: { code: "tokeniser_not_found", message: "There is no tokeniser with the id 'cccccccccccc'.", hint: "Choose one from the list." } },
+      },
+    });
+    renderAt("/tokenisers/cccccccccccc");
+    expect(await screen.findByRole("alert")).toHaveTextContent("There is no tokeniser with the id 'cccccccccccc'.");
+  });
+
+  it("shows why training failed", async () => {
+    const error = { code: "training_failed", message: "Training the byte-pair tokeniser failed: boom", hint: "Try making it again." };
+    fakeFetch({ ...excerpts, "/api/tokenisers/cccccccccccc": { body: tokeniser({ type: "bpe", status: "failed", error }) }, "/api/datasets/dddddddddddd": { body: dataset } });
+    renderAt("/tokenisers/cccccccccccc");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Training the byte-pair tokeniser failed: boom");
+    expect(alert).toHaveTextContent("Try making it again.");
+  });
+
+  it("encodes a sentence from the dataset, marking unknown tokens and counting characters and tokens", async () => {
+    const encodeBodies: unknown[] = [];
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers/cccccccccccc": { body: tokeniser() },
+      "/api/datasets/dddddddddddd": { body: dataset },
+      "/api/tokenisers/cccccccccccc/vocab": { body: [{ id: 0, text: "�" }, { id: 1, text: "B" }] },
+      "/api/tokenisers/cccccccccccc/merges": { body: [] },
+      "POST /api/tokenisers/cccccccccccc/encode": (init) => {
+        const { text } = JSON.parse(String(init?.body)) as { text: string };
+        encodeBodies.push(text);
+        // One token per character; "é" is unknown.
+        const tokens = [...text].map((char, index) => ({ id: char === "é" ? 0 : index + 1, text: char === "é" ? "�" : char }));
+        return { body: { tokens, unknown: tokens.flatMap((token, index) => (token.id === 0 ? [index] : [])) } };
+      },
+    });
+    renderAt("/tokenisers/cccccccccccc");
+    const box = await screen.findByRole("textbox", { name: "Text to tokenise" });
+    expect(box).toHaveValue("Being ready is not the same as being afraid.");
+    await waitFor(() => expect(encodeBodies).toContain("Being ready is not the same as being afraid."));
+
+    await userEvent.clear(box);
+    await userEvent.type(box, "Bé b");
+    const strip = await screen.findByRole("list", { name: "Tokens of the text" });
+    await waitFor(() => expect(within(strip).getAllByRole("button")).toHaveLength(4));
+    expect(within(strip).getAllByRole("button")[1]).toHaveTextContent("unknown token");
+    expect(within(strip).getAllByRole("button")[2]).toHaveTextContent("␣");
+    expect(screen.getByText(/characters per token/)).toHaveTextContent("4 characters · 4 tokens · 1.00 characters per token · 1 unknown");
+  });
+
+  it("replays byte-pair merges in the browser: single bytes at 0, the first pair joined at 1", async () => {
+    const merges = [
+      { index: 0, left: { id: 97, text: "a" }, right: { id: 98, text: "b" }, new: { id: 256, text: "ab" }, count: 7 },
+      { index: 1, left: { id: 32, text: " " }, right: { id: 256, text: "ab" }, new: { id: 257, text: " ab" }, count: 3 },
+    ];
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers/cccccccccccc": { body: tokeniser({ type: "bpe", vocab_size: 258 }) },
+      "/api/datasets/dddddddddddd": { body: dataset },
+      "/api/tokenisers/cccccccccccc/vocab": { body: [] },
+      "/api/tokenisers/cccccccccccc/merges": { body: merges },
+      "POST /api/tokenisers/cccccccccccc/encode": { body: { tokens: [{ id: 256, text: "ab" }, { id: 257, text: " ab" }, { id: 46, text: "." }], unknown: [] } },
+    });
+    renderAt("/tokenisers/cccccccccccc");
+    const replay = await screen.findByRole("region", { name: "Merge replay" });
+    const slider = within(replay).getByRole("slider", { name: "Merges used" });
+    expect(slider).toHaveValue("0");
+    // The replay re-tokenises whatever is in the text box.
+    const box = screen.getByRole("textbox", { name: "Text to tokenise" });
+    await userEvent.clear(box);
+    await userEvent.type(box, "ab ab.");
+    const strip = within(replay).getByRole("list", { name: "The text with the first merges" });
+    const texts = () => within(strip).getAllByRole("listitem").map((item) => item.querySelector(".token__text")?.textContent);
+    await waitFor(() => expect(texts()).toEqual(["a", "b", "␣", "a", "b", "."]));
+
+    await userEvent.click(within(replay).getByRole("button", { name: "Next merge" }));
+    expect(slider).toHaveValue("1");
+    expect(texts()).toEqual(["ab", "␣", "ab", "."]);
+    expect(replay).toHaveTextContent("seen 7 times");
+  });
+});

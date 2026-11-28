@@ -1,0 +1,117 @@
+/* Two teaching panels side by side when there is room. */
+.explain-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.tokeniser-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.tokeniser-status__error {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.encode__box {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  resize: vertical;
+}
+
+.counts {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.counts .num {
+  font-family: var(--font-mono);
+  color: var(--ink-1);
+}
+
+.counts__unknown,
+.counts__unknown .num {
+  color: var(--status-danger-ink);
+}
+
+.token-detail {
+  min-block-size: calc(var(--text-md) * var(--leading-normal));
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.token-detail .num,
+.token-detail code {
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+}
+
+/* Merge replay ----------------------------------------------------------------- */
+
+.replay__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.replay__slider {
+  flex: 1 1 16rem;
+  accent-color: var(--accent);
+}
+
+.replay__count {
+  min-inline-size: 10ch;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.replay__count .num {
+  font-family: var(--font-mono);
+  color: var(--ink-1);
+}
+
+.replay__merge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: calc(var(--space-8) + var(--space-2));
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+}
+
+.replay__label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.replay__label .num {
+  font-family: var(--font-mono);
+  color: var(--ink-1);
+}
+
+.replay__arrow {
+  color: var(--ink-3);
+}
+
+/* Vocabulary ------------------------------------------------------------------ */
+
+.vocab__filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.vocab__token {
+  padding: 0 var(--space-1);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  white-space: pre;
+}

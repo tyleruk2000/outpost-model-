@@ -1,0 +1,327 @@
+/*
+ * Shared pieces of every screen: forms, data tables, fact lists, sections, status
+ * badges and progress bars. Values come from tokens.css only.
+ */
+
+/* Sections of a screen ------------------------------------------------------ */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.section__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.section__note {
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* A row of labelled facts: "Files read 12". */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-7);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--ink-1);
+}
+
+.facts__path {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  max-inline-size: var(--measure);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--focus-width) solid var(--status-warn);
+  background: var(--status-warn-wash);
+  border-radius: var(--radius-sm);
+  color: var(--ink-1);
+}
+
+.note code {
+  overflow-wrap: anywhere;
+}
+
+/* The main action, not yet possible: a quiet outline rather than a faded accent. */
+.button--primary:disabled,
+.button--primary:disabled:hover {
+  background: var(--surface-sunken);
+  border-color: var(--line-2);
+  color: var(--ink-3);
+}
+
+/* A link drawn as a button. */
+a.button {
+  text-decoration: none;
+}
+
+/* Data tables: lists before cards ------------------------------------------- */
+
+.table-scroll {
+  max-block-size: 28rem;
+  overflow: auto;
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.table-scroll .data-table {
+  border: 0;
+}
+
+.table-scroll thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.data-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--space-2) var(--space-4);
+  border-block-end: var(--line-width) solid var(--line-1);
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.data-table thead th {
+  background: var(--surface-panel);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.data-table tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.data-table tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+.data-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+.data-table__num {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: end !important;
+  white-space: nowrap;
+}
+
+/* Column headings stay in the interface's type, whatever their column holds. */
+.data-table thead th {
+  font-family: var(--font-sans);
+}
+
+.data-table__path,
+.data-table__mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.data-table__meta {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* A row just made, so it can be found in the list. */
+.data-table__row--new {
+  background: var(--accent-wash);
+}
+
+/* Forms ----------------------------------------------------------------------- */
+
+/* A form with room beside it for what the server said about it. */
+.form-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 60rem) {
+  .form-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.form-panel__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.form-panel__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.form-panel__actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.field__label {
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.field__input {
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink-1);
+  font-size: var(--text-md);
+}
+
+.field__input:disabled {
+  background: var(--surface-sunken);
+  color: var(--ink-3);
+}
+
+.field__input--mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.field__input--short {
+  max-inline-size: 10rem;
+}
+
+.field__help {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.choice__help {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+/* Status: always a word, with a dot in its colour ------------------------------- */
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.status::before {
+  content: "";
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--status-idle);
+}
+
+.status--ready::before {
+  background: var(--status-ok);
+}
+
+.status--training::before {
+  background: var(--status-info);
+}
+
+.status--failed {
+  color: var(--status-danger-ink);
+}
+
+.status--failed::before {
+  background: var(--status-danger);
+}
+
+/* A progress bar with its numbers beside it. */
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.progress__bar {
+  inline-size: 8rem;
+  block-size: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.progress__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--status-info);
+  transition: inline-size var(--duration-fast) linear;
+}
+
+.progress__text {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}

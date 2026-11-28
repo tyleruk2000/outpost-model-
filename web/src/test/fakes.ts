@@ -5,7 +5,8 @@
 import { vi } from "vitest";
 
 export type Route = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> };
-export type Routes = Record<string, Route | ((init: RequestInit | undefined) => Route | Response)>;
+/** A route answers with a `Route`, a `Response`, or a promise of either (one that never settles stands for a slow server). */
+export type Routes = Record<string, Route | ((init: RequestInit | undefined) => Route | Response | Promise<Route | Response>)>;
 
 /** Replace `fetch` with one that answers `"METHOD /path"` (or `"/path"` for GET) from `routes`. */
 export function fakeFetch(routes: Routes) {
@@ -17,7 +18,7 @@ export function fakeFetch(routes: Routes) {
     if (found === undefined) {
       return jsonResponse(404, { error: { code: "not_in_test", message: `No fake for ${method} ${path}`, hint: null } });
     }
-    const answer = typeof found === "function" ? found(init) : found;
+    const answer = typeof found === "function" ? await found(init) : found;
     if (answer instanceof Response) return answer;
     if (answer.text !== undefined) {
       return new Response(answer.text, { status: answer.status ?? 200, headers: answer.headers });

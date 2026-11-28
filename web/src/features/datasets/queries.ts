@@ -1,0 +1,34 @@
+/** Dataset queries. Every key starts with "datasets", so making one refreshes them all. */
+
+import { api } from "../../api/client";
+import type { DatasetInfo, DefaultSource, NewDataset } from "../../api/types";
+
+type Signal = { signal: AbortSignal };
+
+/** Every dataset, newest first. */
+export const datasetsQuery = {
+  queryKey: ["datasets"] as const,
+  queryFn: ({ signal }: Signal) => api.get<DatasetInfo[]>("/api/datasets", { signal }),
+};
+
+export function datasetQuery(id: string) {
+  return {
+    queryKey: ["datasets", id] as const,
+    queryFn: ({ signal }: Signal) => api.get<DatasetInfo>(`/api/datasets/${encodeURIComponent(id)}`, { signal }),
+  };
+}
+
+/** The folder the form suggests (a checkout of Outpost beside this repository) and whether it is there. */
+export const defaultSourceQuery = {
+  queryKey: ["datasets", "default-source"] as const,
+  queryFn: ({ signal }: Signal) => api.get<DefaultSource>("/api/datasets/default-source", { signal }),
+};
+
+export function createDataset(body: NewDataset): Promise<DatasetInfo> {
+  return api.post<DatasetInfo>("/api/datasets", body);
+}
+
+/** How many of a file's characters are held back for validation: the server's `int(len(text) * 0.1)`. */
+export function heldBack(chars: number): number {
+  return Math.floor(chars * 0.1);
+}
