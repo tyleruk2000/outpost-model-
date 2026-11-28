@@ -32,6 +32,8 @@ function run(overrides: Partial<RunInfo> = {}): RunInfo {
     error: null,
     created_at: "2026-11-28T12:00:00+00:00",
     checkpoints: [],
+    last_train_loss: 3.8,
+    last_val_loss: 3.9,
     ...overrides,
   };
 }
@@ -129,15 +131,19 @@ describe("Runs list", () => {
     expect(alert).toHaveTextContent("Look at the log.");
   });
 
-  it("lists each run with its status, step of total and last validation loss", async () => {
-    fakeFetch(routes());
+  it("lists each run with its status, step of total and last validation loss, without fetching metrics", async () => {
+    const fetch = fakeFetch(routes({ "/api/runs": { body: [run(), run({ id: "fedcba987654", status: "finished", last_val_loss: null })] } }));
     renderAt("/runs");
     const link = await screen.findByRole("link", { name: RUN_ID });
     expect(link).toHaveAttribute("href", `/runs/${RUN_ID}`);
     const row = link.closest("tr") as HTMLElement;
     expect(row).toHaveTextContent("Running");
     expect(row).toHaveTextContent("2 / 500");
-    await waitFor(() => expect(row).toHaveTextContent("3.9"));
+    expect(row).toHaveTextContent("3.900");
+    const other = (screen.getByRole("link", { name: "fedcba987654" }).closest("tr") as HTMLElement);
+    expect(other).toHaveTextContent("none yet");
+    const paths = fetch.mock.calls.map(([input]) => String(input));
+    expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
 });
 
@@ -206,6 +212,32 @@ describe("Run view", () => {
     expect(lines()).toBe(3);
   });
 
+  it("moves the header's step with live training steps", async () => {
+    fakeFetch(routes());
+    renderAt(`/runs/${RUN_ID}`);
+    const header = await screen.findByRole("region", { name: "Run status" });
+    await waitFor(() => expect(header).toHaveTextContent("step 2 of 500"));
+    act(() => eventSources[0]?.emit(step(3)));
+    await waitFor(() => expect(header).toHaveTextContent("step 3 of 500"));
+    expect(within(header).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
+  });
+
+  it("keeps the charts when a background refetch fails, and says so", async () => {
+    let fail = false;
+    fakeFetch(
+      routes({
+        [`/api/runs/${RUN_ID}/metrics`]: () =>
+          fail ? { status: 500, body: { error: { code: "server_error", message: "Could not read metrics.", hint: null } } } : { body: metrics },
+      }),
+    );
+    renderAt(`/runs/${RUN_ID}`);
+    await screen.findByRole("figure", { name: "Loss against step" });
+    fail = true;
+    act(() => eventSources[0]?.emit({ type: "run.status", run_id: RUN_ID, status: "running", error: null }));
+    expect(await screen.findByText("Could not read metrics.")).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "Loss against step" })).toBeInTheDocument();
+  });
+
   it("shows each evaluation's sample, moved through with the slider, and a new one live", async () => {
     fakeFetch(routes({ [`/api/runs/${RUN_ID}/metrics`]: { body: { ...metrics, evals: [evalRow(2, "xq#z!w"), evalRow(4, "the ho")] } } }));
     renderAt(`/runs/${RUN_ID}`);
@@ -237,7 +269,10 @@ describe("Run view", () => {
     renderAt(`/runs/${RUN_ID}`);
     const explore = await screen.findByRole("link", { name: "Open step 2 in Explore" });
     expect(explore).toHaveAttribute("href", `/explore?run=${RUN_ID}&step=2`);
-    expect(screen.getByRole("link", { name: "Chat with step 2" })).toHaveAttribute("href", `/chat?run=${RUN_ID}&step=2`);
+    const chat = screen.getByRole("link", { name: "Chat with step 2" });
+    expect(chat).toHaveAttribute("href", `/chat?run=${RUN_ID}&step=2`);
+    // What is seen is part of what is read out (WCAG 2.5.3).
+    for (const link of [explore, chat]) expect(link.textContent).toBe(link.getAttribute("aria-label") ?? link.textContent);
   });
 
   it("pauses a running run, and shows a refusal in place", async () => {
@@ -260,6 +295,15 @@ describe("Run view", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("is not training (it is finished)");
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+  });
+
+  it("hides Pause once a stop has been asked for", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes({ [`POST /api/runs/${RUN_ID}/stop`]: { body: run() } }));
+    renderAt(`/runs/${RUN_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+    expect(await screen.findByText("Saving a checkpoint, then stopping…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
   });
 
   it("offers Resume and Stop for a paused run", async () => {
@@ -302,6 +346,25 @@ describe("Run view", () => {
     expect(continued).toBe(true);
     expect(await screen.findByRole("button", { name: "Pause" })).toBeInTheDocument();
     expect(screen.queryByText("Training broke down at step 3", { exact: false })).not.toBeInTheDocument();
+  });
+
+  it("warns that a run whose loss stopped being finite would break again if carried on", async () => {
+    const failed = run({
+      status: "failed",
+      checkpoints: [2],
+      config: { ...run().config, learning_rate: 0.05 },
+      error: { code: "loss_not_finite", message: "Training broke down at step 3.", hint: "Lower the learning rate, or raise the warm-up steps, and start the run again." },
+    });
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: failed } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const note = await screen.findByText(/takes the same batches again/);
+    expect(note).toHaveTextContent("most likely break down at the same step");
+    const link = screen.getByRole("link", { name: "Start a new run with a tenth of the learning rate" });
+    const params = new URL(link.getAttribute("href") ?? "", "http://lab").searchParams;
+    expect(new URL(link.getAttribute("href") ?? "", "http://lab").pathname).toBe("/train");
+    expect(params.get("learning_rate")).toBe("0.005");
+    expect(params.get("n_layer")).toBe("2");
+    expect(params.get("tokeniser_id")).toBe("cccccccccccc");
   });
 
   it("offers Continue for a stopped or interrupted run, but not a finished one", async () => {

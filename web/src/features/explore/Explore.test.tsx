@@ -21,6 +21,8 @@ function run(id: string, overrides: Partial<RunInfo> = {}): RunInfo {
     error: null,
     created_at: "2026-11-28T12:00:00+00:00",
     checkpoints: [100, 200],
+    last_train_loss: null,
+    last_val_loss: null,
     ...overrides,
   };
 }

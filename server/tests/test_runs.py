@@ -115,3 +115,41 @@ def test_rewind_drops_rows_after_the_step_and_sets_it_as_latest(tmp_path):
     store.rewind(run.id, 0)
     assert store.read_metrics(run.id) == [{"type": "note"}]
     assert store.get(run.id).step == 0
+
+
+def test_a_run_keeps_its_latest_evaluation_losses(tmp_path):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 10})
+    assert (run.last_train_loss, run.last_val_loss) == (None, None)
+
+    store.append_metric(run.id, {"type": "run.step", "step": 1, "loss": 4.5})
+    assert (store.get(run.id).last_train_loss, store.get(run.id).last_val_loss) == (None, None)
+    store.append_metric(run.id, {"type": "run.eval", "step": 2, "train_loss": 3.5, "val_loss": 3.75})
+    store.append_metric(run.id, {"type": "run.step", "step": 3, "loss": 3.0})
+    store.append_metric(run.id, {"type": "run.eval", "step": 4, "train_loss": 2.5, "val_loss": 2.75})
+
+    again = store.get(run.id)
+    assert (again.last_train_loss, again.last_val_loss, again.step) == (2.5, 2.75, 4)
+    # A change of status keeps them.
+    store.set_status(run.id, "finished")
+    assert store.get(run.id).last_val_loss == 2.75
+
+
+def test_rewind_resets_the_latest_losses_to_the_last_kept_evaluation(tmp_path):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 10})
+    store.append_metric(run.id, {"type": "run.eval", "step": 2, "train_loss": 3.5, "val_loss": 3.75})
+    store.append_metric(run.id, {"type": "run.eval", "step": 4, "train_loss": 2.5, "val_loss": 2.75})
+
+    store.rewind(run.id, 3)
+    assert (store.get(run.id).last_train_loss, store.get(run.id).last_val_loss) == (3.5, 3.75)
+    store.rewind(run.id, 0)
+    assert (store.get(run.id).last_train_loss, store.get(run.id).last_val_loss) == (None, None)
+
+
+def test_a_run_stored_before_the_latest_losses_were_kept_reads_them_as_none(tmp_path):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 10})
+    path = tmp_path / "runs" / run.id / "status.json"
+    path.write_text(json.dumps({"status": "finished", "step": 10, "error": None}))
+    assert (store.get(run.id).last_train_loss, store.get(run.id).last_val_loss) == (None, None)

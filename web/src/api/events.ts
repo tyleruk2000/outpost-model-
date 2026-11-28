@@ -152,23 +152,35 @@ export function useLiveConnection(): LiveConnection {
 /** Events that report progress without changing a stored run or tokeniser. */
 const PROGRESS_EVENTS = new Set<string>(["run.step", "run.eval", "tokeniser.progress"]);
 
+/** Which queries to refetch: every query whose key starts with `queryKey`, or only that key with `exact`. */
+export interface RefreshFilter {
+  queryKey: QueryKey;
+  exact?: boolean;
+}
+
 /**
- * The query key prefix an event makes stale, or null if it changes nothing the server
- * stores about the run or tokeniser itself.
+ * The queries an event makes stale; none if it changes nothing the server stores
+ * about the run or tokeniser itself.
  *
  * Query keys start with the feature name, so `["runs"]` covers the run list, each run
  * and its metrics. Progress rows (`run.step`, `run.eval`, `tokeniser.progress`)
  * arrive many times a second while training; refetching on each would re-download
  * every metric each time. Screens that show them append them from their own
- * `useLiveEvents` handler instead, and the step they carry is patched into the run
- * list by the layout. Status changes and checkpoints do change what is stored, and
- * make the feature's queries refetch.
+ * `useLiveEvents` handler instead, and the layout patches what they carry into the
+ * run list. A change of status refreshes everything about runs. A checkpoint
+ * changes only the run's list of checkpoints, so it refreshes the list and that run
+ * alone: its metrics (megabytes, for a long run) are kept live by the rows.
  */
-export function queryKeyToRefresh(event: LabEvent): QueryKey | null {
+export function queriesToRefresh(event: LabEvent): RefreshFilter[] {
   const type: string = event.type;
-  if (PROGRESS_EVENTS.has(type)) return null;
-  if (type.startsWith("run.")) return ["runs"];
-  if (type.startsWith("tokeniser.")) return ["tokenisers"];
-  return null;
+  if (PROGRESS_EVENTS.has(type)) return [];
+  if (event.type === "run.checkpoint") {
+    return [
+      { queryKey: ["runs"], exact: true },
+      { queryKey: ["runs", event.run_id], exact: true },
+    ];
+  }
+  if (type.startsWith("run.")) return [{ queryKey: ["runs"] }];
+  if (type.startsWith("tokeniser.")) return [{ queryKey: ["tokenisers"] }];
+  return [];
 }
-

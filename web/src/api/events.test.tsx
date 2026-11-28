@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eventSources, fakeEventSource } from "../test/fakes";
-import { FIRST_RETRY_MS, MAX_RETRY_MS, queryKeyToRefresh, useLiveConnection, useLiveEvents } from "./events";
+import { FIRST_RETRY_MS, MAX_RETRY_MS, queriesToRefresh, useLiveConnection, useLiveEvents } from "./events";
 
 describe("useLiveEvents", () => {
   beforeEach(() => fakeEventSource());
@@ -44,20 +44,26 @@ describe("useLiveEvents", () => {
   });
 });
 
-describe("queryKeyToRefresh", () => {
-  it("refreshes runs when a run's status changes or it saves a checkpoint", () => {
-    expect(queryKeyToRefresh({ type: "run.status", run_id: "r", status: "finished", error: null })).toEqual(["runs"]);
-    expect(queryKeyToRefresh({ type: "run.checkpoint", run_id: "r", step: 50 })).toEqual(["runs"]);
+describe("queriesToRefresh", () => {
+  it("refreshes everything about runs when a run's status changes", () => {
+    expect(queriesToRefresh({ type: "run.status", run_id: "r", status: "finished", error: null })).toEqual([{ queryKey: ["runs"] }]);
+  });
+
+  it("refreshes only the run list and that run when it saves a checkpoint, not its metrics", () => {
+    expect(queriesToRefresh({ type: "run.checkpoint", run_id: "r", step: 50 })).toEqual([
+      { queryKey: ["runs"], exact: true },
+      { queryKey: ["runs", "r"], exact: true },
+    ]);
   });
 
   it("refreshes tokenisers when one is ready or has failed", () => {
-    expect(queryKeyToRefresh({ type: "tokeniser.ready", tokeniser_id: "t" })).toEqual(["tokenisers"]);
-    expect(queryKeyToRefresh({ type: "tokeniser.failed", tokeniser_id: "t" })).toEqual(["tokenisers"]);
+    expect(queriesToRefresh({ type: "tokeniser.ready", tokeniser_id: "t" })).toEqual([{ queryKey: ["tokenisers"] }]);
+    expect(queriesToRefresh({ type: "tokeniser.failed", tokeniser_id: "t" })).toEqual([{ queryKey: ["tokenisers"] }]);
   });
 
   it("does not refetch for progress rows, which change nothing stored", () => {
-    expect(queryKeyToRefresh({ type: "run.step", run_id: "r", step: 1, loss: 1, lr: 1, grad_norm: 1, tokens_per_s: 1 })).toBeNull();
-    expect(queryKeyToRefresh({ type: "tokeniser.progress", tokeniser_id: "t", done: 16, total: 768 })).toBeNull();
+    expect(queriesToRefresh({ type: "run.step", run_id: "r", step: 1, loss: 1, lr: 1, grad_norm: 1, tokens_per_s: 1 })).toEqual([]);
+    expect(queriesToRefresh({ type: "tokeniser.progress", tokeniser_id: "t", done: 16, total: 768 })).toEqual([]);
   });
 });
 

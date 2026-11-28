@@ -54,12 +54,8 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
               <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>
               <td>
                 <span className="checkpoints__links">
-                  <Link to={`/explore?${query(step)}`} aria-label={`Open step ${step} in Explore`}>
-                    Open in Explore
-                  </Link>
-                  <Link to={`/chat?${query(step)}`} aria-label={`Chat with step ${step}`}>
-                    Chat
-                  </Link>
+                  <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
+                  <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
                 </span>
               </td>
             </tr>

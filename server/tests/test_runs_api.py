@@ -84,6 +84,10 @@ def test_run_trains_to_finished_and_streams_events(lab):
     assert finished["step"] == 60 and finished["error"] is None
     assert finished["checkpoints"] == [60]
     metrics = lab.client.get(f"/api/runs/{run['id']}/metrics").json()
+    # The run carries its latest evaluation's losses, so a list needs no metrics.
+    assert finished["last_val_loss"] == metrics["evals"][-1]["val_loss"]
+    assert finished["last_train_loss"] == metrics["evals"][-1]["train_loss"]
+    assert lab.client.get("/api/runs").json()[0]["last_val_loss"] == finished["last_val_loss"]
     assert [row["step"] for row in metrics["steps"]] == list(range(1, 61))
     assert [row["step"] for row in metrics["evals"]] == [30, 60]
     assert all(row["type"] == "run.step" for row in metrics["steps"])
@@ -315,11 +319,16 @@ def test_interrupted_run_can_continue(lab):
     assert store.get(run.id).checkpoints == [30]
     for step in (31, 32):
         store.append_metric(run.id, {"type": "run.step", "run_id": run.id, "step": step, "loss": 9.0})
+    store.append_metric(run.id, {"type": "run.eval", "run_id": run.id, "step": 32, "train_loss": 9.0, "val_loss": 9.0})
     store.set_status(run.id, "running")
 
     with TestClient(create_app(lab.data_dir)) as client:
         assert get_run(client, run.id)["status"] == "interrupted"
-        assert client.post(f"/api/runs/{run.id}/continue").json()["status"] == "running"
+        assert get_run(client, run.id)["last_val_loss"] == 9.0
+        carried_on = client.post(f"/api/runs/{run.id}/continue").json()
+        assert carried_on["status"] == "running"
+        # Rewound to the checkpoint: the evaluation after it is forgotten with its losses.
+        assert carried_on["last_val_loss"] != 9.0
         finished = wait_for_status(client, run.id, "finished", "failed")
         assert finished["status"] == "finished", finished["error"]
         assert finished["step"] == finished["total_steps"] == 60
@@ -328,6 +337,7 @@ def test_interrupted_run_can_continue(lab):
         assert [row["step"] for row in metrics["steps"]] == list(range(1, 61))
         assert all(row["loss"] != 9.0 for row in metrics["steps"])
         assert [row["step"] for row in metrics["evals"]] == [30, 60]
+        assert finished["last_val_loss"] == metrics["evals"][-1]["val_loss"]
 
 
 def test_start_up_marks_paused_and_queued_runs_interrupted(lab):

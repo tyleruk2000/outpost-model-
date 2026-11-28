@@ -67,13 +67,13 @@ function RunPage() {
   return <p>Run page {id}</p>;
 }
 
-function renderTrain() {
+function renderTrain(path = "/train") {
   return renderWithApp(
     <Routes>
       <Route path="/train/*" element={<TrainScreen />} />
       <Route path="/runs/:id" element={<RunPage />} />
     </Routes>,
-    { path: "/train" },
+    { path },
   );
 }
 
@@ -90,6 +90,8 @@ function run(overrides: Partial<RunInfo> = {}): RunInfo {
     error: null,
     created_at: "2026-11-28T12:00:00+00:00",
     checkpoints: [],
+    last_train_loss: null,
+    last_val_loss: null,
     ...overrides,
   };
 }
@@ -149,6 +151,15 @@ describe("Train", () => {
     expect(screen.getByRole("button", { name: "Small" })).toHaveAttribute("aria-pressed", "true");
     expect(estimate).toHaveTextContent("822,016 parameters");
     expect(estimate).toHaveTextContent(/minute|second/);
+  });
+
+  it("starts from the settings in the address, as a run's page links to it", async () => {
+    fakeFetch(routes());
+    renderTrain(`/train?dataset_id=${otherDataset.id}&tokeniser_id=aaaaaaaaaaaa&n_layer=3&learning_rate=0.0003&unknown=1`);
+    expect(await screen.findByLabelText("Layers")).toHaveValue("3");
+    expect(screen.getByLabelText("Learning rate")).toHaveValue("0.0003");
+    expect(screen.getByRole("combobox", { name: "Dataset" })).toHaveValue(otherDataset.id);
+    expect(screen.getByRole("combobox", { name: "Tokeniser" })).toHaveValue("aaaaaaaaaaaa");
   });
 
   it("lists only ready tokenisers of the chosen dataset", async () => {

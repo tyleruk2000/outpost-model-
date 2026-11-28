@@ -2,7 +2,8 @@
 
 Each run directory holds:
 - `config.json`: the run's id, kind, settings and creation time, written once;
-- `status.json`: its status, the last step reported and any error, rewritten as it changes;
+- `status.json`: its status, the last step reported, the latest evaluation's losses and
+  any error, rewritten as it changes;
 - `metrics.jsonl`: every row the training loop reported, one JSON object per line;
 - `checkpoints/step_<N>.pt`: the saved model and optimiser after step N.
 """
@@ -42,6 +43,10 @@ class RunInfo:
     error: dict | None  # {"code", "message", "hint"} when the run failed
     created_at: str
     checkpoints: list[int]  # the steps with a saved checkpoint, in order
+    # The latest evaluation's losses, None before the first: what a list of runs shows,
+    # without reading every metric.
+    last_train_loss: float | None = None
+    last_val_loss: float | None = None
 
 
 def _write_json(path: Path, value: dict) -> None:
@@ -66,6 +71,13 @@ def _checkpoint_steps(directory: Path) -> list[int]:
         if match:
             steps.append(int(match.group(1)))
     return sorted(steps)
+
+
+def _losses_of(row: dict) -> dict:
+    """The status fields an evaluation row sets: its two losses. Empty for any other row."""
+    if row.get("type") != "run.eval":
+        return {}
+    return {"last_train_loss": row.get("train_loss"), "last_val_loss": row.get("val_loss")}
 
 
 class RunStore:
@@ -121,6 +133,9 @@ class RunStore:
             error=status["error"],
             created_at=stored["created_at"],
             checkpoints=_checkpoint_steps(directory),
+            # Runs stored before these were kept have none.
+            last_train_loss=status.get("last_train_loss"),
+            last_val_loss=status.get("last_val_loss"),
         )
 
     def set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
@@ -133,7 +148,8 @@ class RunStore:
             _write_json(path, {**current, "status": status, "error": error})
 
     def append_metric(self, run_id: str, row: dict) -> None:
-        """Add one reported row to metrics.jsonl, and note its step as the run's latest."""
+        """Add one reported row to metrics.jsonl, and note its step as the run's latest
+        (and, for an evaluation, its losses)."""
         directory = self._run_dir(run_id)
         with open(directory / "metrics.jsonl", "a", encoding="utf-8") as file:
             # NaN and infinity are not JSON; refusing them keeps the file readable everywhere.
@@ -141,7 +157,7 @@ class RunStore:
         if "step" in row:
             with _status_lock:
                 current = _read_json(directory / "status.json")
-                _write_json(directory / "status.json", {**current, "step": row["step"]})
+                _write_json(directory / "status.json", {**current, "step": row["step"], **_losses_of(row)})
 
     def read_metrics(self, run_id: str) -> list[dict]:
         """Every row reported so far, in the order it was reported."""
@@ -161,14 +177,18 @@ class RunStore:
         directory = self._run_dir(run_id)
         path = directory / "metrics.jsonl"
         with _status_lock:
+            # The losses go back to those of the last evaluation kept, or none.
+            losses = {"last_train_loss": None, "last_val_loss": None}
             if path.is_file():
                 lines = path.read_text(encoding="utf-8").splitlines()
                 kept = [line for line in lines if line.strip() and json.loads(line).get("step", 0) <= step]
                 temporary = path.with_name(f".{path.name}.tmp")
                 temporary.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8")
                 os.replace(temporary, path)
+                for line in kept:
+                    losses.update(_losses_of(json.loads(line)))
             current = _read_json(directory / "status.json")
-            _write_json(directory / "status.json", {**current, "step": step})
+            _write_json(directory / "status.json", {**current, "step": step, **losses})
 
     def checkpoint_path(self, run_id: str, step: int) -> Path:
         """Where the checkpoint after `step` is (or would be) saved."""

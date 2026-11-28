@@ -274,6 +274,9 @@ export interface RunInfo {
   created_at: string;
   /** Steps with a saved checkpoint, in order. */
   checkpoints: number[];
+  /** The latest evaluation's losses; null before the first evaluation. */
+  last_train_loss: number | null;
+  last_val_loss: number | null;
 }
 
 /** `POST /api/runs`. */

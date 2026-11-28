@@ -106,7 +106,10 @@ export const SpeedCharts = memo(function SpeedCharts({ steps, gradClip }: SpeedC
       <div className="run-chart">
         <h2 className="section__title">Gradient norm before clipping</h2>
         <LineChart series={norm} xLabel="Step" yLabel="Gradient norm" logY references={references} height={180} />
-        <p className="run-chart__note">The size of all the gradients together. Above the dashed line, the step is shrunk to it.</p>
+        <p className="run-chart__note">
+          The size of all the gradients together. Above the dashed line the gradients are scaled down to it before the optimiser uses them, which keeps a
+          sudden spike from outweighing the batches around it; it does not shrink the step itself.
+        </p>
       </div>
     </div>
   );

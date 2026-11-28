@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { RunEvalRow, RunMetrics, RunStepRow } from "../../api/types";
-import { appendRows, mergeRows } from "./metrics";
+import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
+import { testQueryClient } from "../../test/render";
+import { appendRows, FLUSH_MS, mergeRows, useRunMetrics } from "./metrics";
+
+beforeEach(() => fakeEventSource());
 
 function step(n: number, loss = 4 - n / 100): RunStepRow {
   return { type: "run.step", run_id: "r", step: n, loss, lr: 0.001, grad_norm: 1, tokens_per_s: 1000 };
@@ -43,5 +49,29 @@ describe("appendRows", () => {
   it("returns the same object when nothing arrived", () => {
     const metrics: RunMetrics = { steps: [step(1)], evals: [] };
     expect(appendRows(metrics, [], [])).toBe(metrics);
+  });
+});
+
+describe("runMetricsQuery", () => {
+  it("merges rows heard while its fetch is on the way, losing and doubling none", async () => {
+    let answer: (body: RunMetrics) => void = () => undefined;
+    fakeFetch({ "/api/runs/r/metrics": () => new Promise((resolve) => (answer = (body) => resolve({ body }))) });
+    const client = testQueryClient();
+    const { result } = renderHook(() => useRunMetrics("r"), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    // Rows 3 and 4 arrive while the fetch is out; the answer was read after row 3 was written.
+    await waitFor(() => expect(eventSources).toHaveLength(1));
+    act(() => {
+      eventSources[0]?.emit(step(3));
+      eventSources[0]?.emit(evalRow(3));
+      eventSources[0]?.emit(step(4));
+    });
+    act(() => answer({ steps: [step(1), step(2), step(3)], evals: [evalRow(3)] }));
+    await waitFor(() => expect(result.current.data?.steps.map((row) => row.step)).toEqual([1, 2, 3, 4]));
+    expect(result.current.data?.evals.map((row) => row.step)).toEqual([3]);
+    // The same rows flushed from the live buffer later change nothing.
+    await new Promise((resolve) => setTimeout(resolve, FLUSH_MS + 50));
+    expect(result.current.data?.steps.map((row) => row.step)).toEqual([1, 2, 3, 4]);
   });
 });

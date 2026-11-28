@@ -3,7 +3,7 @@ import type { RunInfo } from "../../api/types";
 import { chooseRun, chooseStep, defaultPrompt, readParams, writeParams } from "./state";
 
 function run(id: string, checkpoints: number[], sample_prompt = "\n"): RunInfo {
-  return { id, kind: "gpt", config: { sample_prompt }, status: "finished", step: 10, total_steps: 10, error: null, created_at: "", checkpoints };
+  return { id, kind: "gpt", config: { sample_prompt }, status: "finished", step: 10, total_steps: 10, error: null, created_at: "", checkpoints, last_train_loss: null, last_val_loss: null };
 }
 
 describe("readParams", () => {

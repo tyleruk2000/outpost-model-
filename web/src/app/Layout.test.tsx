@@ -1,9 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo } from "../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../test/fakes";
-import { renderWithApp } from "../test/render";
+import { renderWithApp, testQueryClient } from "../test/render";
 import { Layout } from "./Layout";
 
 const system = { device: "mps", devices: ["mps", "cpu"], torch_version: "2.9.0", data_dir: "/tmp/data" };
@@ -19,6 +20,8 @@ function run(overrides: Partial<RunInfo>): RunInfo {
     error: null,
     created_at: "2026-11-28T10:00:00+00:00",
     checkpoints: [250, 500],
+    last_train_loss: null,
+    last_val_loss: null,
     ...overrides,
   };
 }
@@ -33,6 +36,72 @@ function renderLayout() {
     { path: "/datasets" },
   );
 }
+
+/** Stands in for a run's screen: its info and its metrics, each fetched under its own key. */
+function RunPage() {
+  useQuery({ queryKey: ["runs", "0123456789ab"], queryFn: () => fetch("/api/runs/0123456789ab").then((response) => response.json()) });
+  useQuery({ queryKey: ["runs", "0123456789ab", "metrics"], queryFn: () => fetch("/api/runs/0123456789ab/metrics").then((response) => response.json()) });
+  return <p>Run page</p>;
+}
+
+describe("Layout refreshing runs", () => {
+  beforeEach(() => {
+    fakeEventSource();
+    localStorage.clear();
+  });
+
+  it("refetches the list and the run on a checkpoint, but not its metrics; a status change refetches all three", async () => {
+    const fetched: Record<string, number> = { list: 0, run: 0, metrics: 0 };
+    const active = run({ id: "0123456789ab", status: "running", step: 100 });
+    fakeFetch({
+      "/api/system": { body: system },
+      "/api/runs": () => {
+        fetched.list = (fetched.list ?? 0) + 1;
+        return { body: [active] };
+      },
+      "/api/runs/0123456789ab": () => {
+        fetched.run = (fetched.run ?? 0) + 1;
+        return { body: active };
+      },
+      "/api/runs/0123456789ab/metrics": () => {
+        fetched.metrics = (fetched.metrics ?? 0) + 1;
+        return { body: { steps: [], evals: [] } };
+      },
+    });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/runs/x" element={<RunPage />} />
+        </Route>
+      </Routes>,
+      { path: "/runs/x" },
+    );
+    await waitFor(() => expect(fetched).toEqual({ list: 1, run: 1, metrics: 1 }));
+    act(() => eventSources[0]?.emit({ type: "run.checkpoint", run_id: "0123456789ab", step: 100 }));
+    await waitFor(() => expect(fetched).toEqual({ list: 2, run: 2, metrics: 1 }));
+    act(() => eventSources[0]?.emit({ type: "run.status", run_id: "0123456789ab", status: "finished", error: null }));
+    await waitFor(() => expect(fetched).toEqual({ list: 3, run: 3, metrics: 2 }));
+  });
+
+  it("keeps the list's latest losses current from run.eval events", async () => {
+    const client = testQueryClient();
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [run({ id: "0123456789ab", status: "running", step: 100 })] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/datasets" element={<p>Datasets page</p>} />
+        </Route>
+      </Routes>,
+      { path: "/datasets", client },
+    );
+    await screen.findByText(/step 100/);
+    act(() =>
+      eventSources[0]?.emit({ type: "run.eval", run_id: "0123456789ab", step: 100, train_loss: 2.5, val_loss: 2.75, sample: "", layers: [] }),
+    );
+    const runs = client.getQueryData<RunInfo[]>(["runs"]);
+    expect(runs?.[0]).toMatchObject({ last_train_loss: 2.5, last_val_loss: 2.75 });
+  });
+});
 
 describe("Layout", () => {
   beforeEach(() => {

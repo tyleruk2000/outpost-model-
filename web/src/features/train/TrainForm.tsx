@@ -10,7 +10,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { activeRun, runsQuery, systemQuery } from "../../api/queries";
 import type { DatasetInfo, Device, KindInfo, RunInfo, SettingField, TokeniserInfo } from "../../api/types";
@@ -61,7 +61,12 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
   const runs = useQuery(runsQuery);
   const formId = useId();
   const { fields, presets } = kind.settings;
-  const [typed, setTyped] = useState<FormValues>(() => Object.fromEntries(fields.map((field) => [field.name, initialValue(field)])));
+  // A field named in the address (`/train?learning_rate=0.0003`, as a failed run links
+  // here) starts with that value; every other field with its default.
+  const [params] = useSearchParams();
+  const [typed, setTyped] = useState<FormValues>(() =>
+    Object.fromEntries(fields.map((field) => [field.name, params.get(field.name) ?? initialValue(field)])),
+  );
 
   const start = useMutation({
     mutationFn: startRun,
@@ -69,6 +74,9 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
       client.setQueryData(["runs", run.id], run);
       void client.invalidateQueries({ queryKey: ["runs"] });
       navigate(`/runs/${run.id}`);
+      // The form is long and the run's status is at the top of its page; without this
+      // the run would open scrolled to where Start was.
+      document.documentElement.scrollTop = 0;
     },
     onError: (error) => {
       // The run in the way may not be in the list yet.

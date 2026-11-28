@@ -1,4 +1,8 @@
-/** Every run, newest first: its status, how far it has got and its last validation loss. */
+/**
+ * Every run, newest first: its status, how far it has got and its last validation
+ * loss. All of it comes with the run itself (the layout keeps step and losses live),
+ * so the list never downloads a run's metrics.
+ */
 
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -8,18 +12,8 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { useRunMetrics } from "./metrics";
 import { describeShape, formatLoss } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
-
-/** The last evaluation's validation loss, kept live like the run view's. */
-function LastValidationLoss({ id }: { id: string }) {
-  const metrics = useRunMetrics(id);
-  if (metrics.isPending) return <span className="data-table__meta">…</span>;
-  if (metrics.isError) return <span className="data-table__meta" title={metrics.error.message}>not read</span>;
-  const last = metrics.data.evals[metrics.data.evals.length - 1];
-  return last ? <>{formatLoss(last.val_loss)}</> : <span className="data-table__meta">none yet</span>;
-}
 
 function Progress({ run }: { run: RunInfo }) {
   const fraction = run.total_steps > 0 ? Math.min(1, run.step / run.total_steps) : 0;
@@ -80,7 +74,7 @@ export function RunList() {
                 <Progress run={run} />
               </td>
               <td className="data-table__num">
-                <LastValidationLoss id={run.id} />
+                {run.last_val_loss !== null ? formatLoss(run.last_val_loss) : <span className="data-table__meta">none yet</span>}
               </td>
               <td className="data-table__meta">{describeShape(run.config)}</td>
               <td className="data-table__meta">{formatDate(run.created_at)}</td>

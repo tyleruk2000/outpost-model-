@@ -7,7 +7,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { type ExplainTopic, explain } from "../../content/explain";
 import { ExplainPanel } from "../../components/ExplainPanel";
@@ -43,6 +43,21 @@ function RunSection({ title, topic, children }: { title: string; topic?: Explain
     </section>
   );
 }
+
+/** The teaching text for every section; it never changes, so live rows do not redraw it. */
+const RunExplanations = memo(function RunExplanations() {
+  return (
+    <section className="run-explain" aria-label="What you are looking at">
+      <div className="explain-pair">
+        {TOPICS.map((topic) => (
+          <div key={topic} id={explainId(topic)}>
+            <ExplainPanel topic={topic} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+});
 
 function numberSetting(config: Record<string, unknown>, name: string): number | null {
   const value = config[name];
@@ -82,9 +97,11 @@ export function RunView() {
   );
 
   let body: ReactNode;
-  if (metrics.isPending) body = <Loading label="Loading the metrics" />;
-  else if (metrics.isError) body = <ErrorState error={metrics.error} retry={() => void metrics.refetch()} />;
-  else if (metrics.data.steps.length === 0) {
+  // A refetch that fails after the first answer keeps what was shown, with the error above it.
+  const refetchError = metrics.isError && metrics.data !== undefined ? <ErrorState error={metrics.error} retry={() => void metrics.refetch()} /> : null;
+  if (metrics.data === undefined) {
+    body = metrics.isError ? <ErrorState error={metrics.error} retry={() => void metrics.refetch()} /> : <Loading label="Loading the metrics" />;
+  } else if (metrics.data.steps.length === 0) {
     body = (
       <Empty
         title="No steps yet"
@@ -124,20 +141,13 @@ export function RunView() {
   return (
     <Page title={title} lede={lede}>
       <RunHeader run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
+      {refetchError}
       {body}
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
         <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} />
       </RunSection>
-      <section className="run-explain" aria-label="What you are looking at">
-        <div className="explain-pair">
-          {TOPICS.map((topic) => (
-            <div key={topic} id={explainId(topic)}>
-              <ExplainPanel topic={topic} />
-            </div>
-          ))}
-        </div>
-      </section>
+      <RunExplanations />
     </Page>
   );
 }

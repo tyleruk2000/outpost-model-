@@ -9,7 +9,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
-import { queryKeyToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
+import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
 import { navItems } from "./nav";
@@ -24,9 +24,10 @@ import "./Layout.css";
 const RESYNC_QUERY_KEYS = [["runs"], ["tokenisers"], ["system"]];
 
 /**
- * Keep the run list's step current from `run.step` rows, refetch on changes that
- * matter, and refetch everything live events cover once the stream is back after a
- * drop, since whatever happened meanwhile (a run finishing, say) was never heard.
+ * Keep the run list's step and latest losses current from `run.step` and `run.eval`
+ * rows, refetch on changes that matter, and refetch everything live events cover
+ * once the stream is back after a drop, since whatever happened meanwhile (a run
+ * finishing, say) was never heard.
  */
 function useLiveQueries(): void {
   const client = useQueryClient();
@@ -37,8 +38,14 @@ function useLiveQueries(): void {
           runs?.map((run) => (run.id === event.run_id ? { ...run, step: event.step } : run)),
         );
       }
-      const key = queryKeyToRefresh(event);
-      if (key) void client.invalidateQueries({ queryKey: key });
+      if (event.type === "run.eval") {
+        client.setQueryData<RunInfo[]>(runsQuery.queryKey, (runs) =>
+          runs?.map((run) =>
+            run.id === event.run_id ? { ...run, last_train_loss: event.train_loss, last_val_loss: event.val_loss } : run,
+          ),
+        );
+      }
+      for (const filter of queriesToRefresh(event)) void client.invalidateQueries(filter);
     },
     {
       onResync: () => {

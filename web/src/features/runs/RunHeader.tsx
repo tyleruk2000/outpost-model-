@@ -9,6 +9,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
@@ -17,6 +18,17 @@ import { isActive, RESUMABLE, type RunAction, runAction } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+
+/** The Train form's address, filled with this run's settings and a tenth of its learning rate. */
+export function retryAddress(run: RunInfo): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(run.config)) {
+    if (typeof value === "string" || typeof value === "number") params.set(name, String(value));
+  }
+  const rate = run.config.learning_rate;
+  if (typeof rate === "number") params.set("learning_rate", String(Number.parseFloat((rate / 10).toPrecision(6))));
+  return `/train?${params}`;
+}
 
 export interface RunHeaderProps {
   run: RunInfo;
@@ -45,7 +57,10 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const active = isActive(run);
   const resumable = RESUMABLE.has(run.status);
   const lastCheckpoint = run.checkpoints[run.checkpoints.length - 1];
-  const fraction = run.total_steps > 0 ? Math.min(1, run.step / run.total_steps) : 0;
+  // The stored step is refreshed only at checkpoints and changes of status; while the
+  // run trains, its live rows are further on.
+  const step = active ? Math.max(run.step, latest?.step ?? 0) : run.step;
+  const fraction = run.total_steps > 0 ? Math.min(1, step / run.total_steps) : 0;
   const busy = action.isPending;
 
   const button = (name: RunAction, label: string, primary = false) => (
@@ -59,18 +74,18 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
       <div className="run-header__status">
         <RunStatusWord status={run.status} />
         <span className="progress">
-          <span className="progress__bar run-header__bar" role="progressbar" aria-label="Steps taken" aria-valuemin={0} aria-valuemax={run.total_steps} aria-valuenow={run.step}>
+          <span className="progress__bar run-header__bar" role="progressbar" aria-label="Steps taken" aria-valuemin={0} aria-valuemax={run.total_steps} aria-valuenow={step}>
             <span className="progress__fill" style={{ inlineSize: `${fraction * 100}%` }} />
           </span>
           <span className="progress__text">
-            step {formatCount(run.step)} of {formatCount(run.total_steps)}
+            step {formatCount(step)} of {formatCount(run.total_steps)}
           </span>
         </span>
         {latest && active ? <span className="run-header__speed num">{speeds.format(latest.tokens_per_s)} tokens/s</span> : null}
         {stopAsked && active ? <span className="run-header__note">Saving a checkpoint, then stopping…</span> : null}
       </div>
       <div className="run-header__controls">
-        {run.status === "running" ? button("pause", "Pause") : null}
+        {run.status === "running" && !stopAsked ? button("pause", "Pause") : null}
         {run.status === "paused" ? button("resume", "Resume", true) : null}
         {run.status === "running" || run.status === "paused" ? button("stop", "Stop") : null}
         {resumable ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
@@ -90,6 +105,12 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
             {lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
           </p>
         </div>
+      ) : null}
+      {run.status === "failed" && run.error?.code === "loss_not_finite" ? (
+        <p className="run-header__note">
+          Carrying on takes the same batches again with the same settings, so it would most likely break down at the same step.{" "}
+          <Link to={retryAddress(run)}>Start a new run with a tenth of the learning rate</Link>, or raise the warm-up steps.
+        </p>
       ) : null}
       {run.status === "stopped" || run.status === "interrupted" ? (
         <p className="run-header__note">
