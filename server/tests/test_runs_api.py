@@ -206,15 +206,15 @@ def test_a_start_that_fails_to_launch_leaves_the_worker_free(lab, dummy_kind):
 
 def test_a_failure_recording_the_end_marks_the_run_failed(lab, dummy_kind, monkeypatch):
     store = lab.app.state.worker.store
-    real_get = store.get
+    real_set_status = store.set_status
 
-    def get(run_id: str):
-        # Only the training thread's read at the end of the run fails.
-        if threading.current_thread().name.startswith("run-"):
+    def set_status(run_id: str, status, error=None):
+        # Only the training thread's record of the run finishing fails.
+        if status == "finished" and threading.current_thread().name.startswith("run-"):
             raise OSError("the disk went away")
-        return real_get(run_id)
+        return real_set_status(run_id, status, error)
 
-    monkeypatch.setattr(store, "get", get)
+    monkeypatch.setattr(store, "set_status", set_status)
     run = start(lab, {"steps": 3}, kind="dummy")
     failed = wait_for_status(lab.client, run["id"], "failed", "finished")
     assert failed["status"] == "failed" and failed["error"]["code"] == "training_failed"
@@ -546,3 +546,39 @@ def test_shutdown_gives_up_on_a_run_that_will_not_stop(tmp_path):
     finally:
         kind.release.set()
         registry.unregister("stubborn")
+
+
+class EndlessKind:
+    """A kind with no `steps`: it counts until it is told to stop."""
+
+    id = "endless"
+    name = "Endless counter"
+    capabilities: list[str] = []
+    explore_panels: list[str] = []
+
+    def settings(self) -> dict:
+        return {"presets": {}, "fields": []}
+
+    def validate(self, config: dict, train_tokens: int, val_tokens: int) -> None:
+        pass
+
+    def train(self, ctx) -> None:
+        step = 0
+        while not ctx.should_stop():
+            step += 1
+            ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": step, "loss": 1.0})
+            time.sleep(0.01)
+
+    def load(self, run, checkpoint, data_dir, device):
+        raise NotImplementedError
+
+
+def test_a_kind_with_no_steps_is_stopped_after_a_stop(lab):
+    registry.register(EndlessKind())
+    try:
+        run = start(lab, {}, kind="endless")
+        wait_for(lambda: get_run(lab.client, run["id"])["step"] >= 3)
+        assert lab.client.post(f"/api/runs/{run['id']}/stop").status_code == 200
+        assert wait_for_status(lab.client, run["id"], "stopped", "finished", "failed")["status"] == "stopped"
+    finally:
+        registry.unregister("endless")

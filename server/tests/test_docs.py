@@ -246,8 +246,9 @@ def test_the_glossary_has_every_setting():
 # No black boxes
 
 
-# Ready-made pieces the lab must write out itself (see CONTRIBUTING.md). The tuning lab
-# will load open models through `transformers` in a kind of its own; it will narrow this.
+# Ready-made pieces the lab must write out itself (see CONTRIBUTING.md), in the teaching
+# code only: the model, the tokenisers and the training loop. Elsewhere (a later kind
+# that loads open models through `transformers`, say) they are allowed.
 FORBIDDEN_MODULES = {"transformers", "tokenizers", "tiktoken", "sentencepiece"}
 FORBIDDEN_NAMES = re.compile(r"^(Transformer\w*|MultiheadAttention|scaled_dot_product_attention|\w*Trainer)$")
 
@@ -286,10 +287,20 @@ def test_the_black_box_check_finds_each_forbidden_name():
     assert sorted({entry.split(":")[0] for entry in _black_boxes(source)}) == ["2", "3", "4", "5", "6", "7"]
 
 
-def test_the_lab_uses_no_black_boxes():
+TEACHING_CODE = ["model", "tokenisers", "training"]
+
+
+def test_the_teaching_code_uses_no_black_boxes():
     found = [
         f"{_relative(path)}:{entry}"
-        for path in sorted(PACKAGE.rglob("*.py"))
+        for folder in TEACHING_CODE
+        for path in sorted((PACKAGE / folder).rglob("*.py"))
         for entry in _black_boxes(path.read_text(encoding="utf-8"))
     ]
     assert found == []
+
+
+def test_the_black_box_check_covers_only_the_teaching_code():
+    # Every folder it reads is there, and a kind's own folder is not among them.
+    assert all((PACKAGE / folder).is_dir() for folder in TEACHING_CODE)
+    assert "kinds" not in TEACHING_CODE

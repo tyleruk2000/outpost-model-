@@ -6,7 +6,7 @@ Explore shows the stages of a forward pass in the order data flows through them:
    cut to its last tokens, as generation would; characters the tokeniser never saw
    are listed, since the model reads them all as one "unknown" token.
 2. **Embeddings**: each token's vector, each position's vector, and their sum, which
-   is what enters the first block.
+   is what enters the first block (a model with no position table has only the first).
 3. **Attention**: how much the chosen token looks at each earlier token, for every
    head in every layer; and one head's whole token-to-token pattern.
 4. **Layers**: how big the residual stream is after each block, and the "logit
@@ -148,7 +148,12 @@ def inspect(
     want = set().union(*(_PART_NEEDS[part] for part in parts))
     captured = adapter.forward(ids, want)
     # A kind need not capture everything the GPT can; say so rather than fail later.
-    missing = sorted(name for name in want | ({"logits"} if generating else set()) if name not in captured)
+    # A position table is optional: a model may have none (one that encodes position
+    # another way), and the embeddings part then shows the token vectors alone.
+    optional = {"pos_emb"}
+    missing = sorted(
+        name for name in want | ({"logits"} if generating else set()) if name not in captured and name not in optional
+    )
     if missing:
         raise LabError(
             "capture_unavailable",
@@ -167,11 +172,11 @@ def inspect(
     # 2. Embeddings: what each token is, where it is, and what goes into the first block.
     if "embeddings" in parts:
         token_vectors = captured["tok_emb"]  # (T, C)
-        position_vectors = captured["pos_emb"]  # (T, C)
+        position_vectors = captured.get("pos_emb")  # (T, C), or None with no position table
         result["embeddings"] = {
             "token": _rounded(token_vectors),
-            "position": _rounded(position_vectors),
-            "sum": _rounded(token_vectors + position_vectors),  # (T, C)
+            "position": None if position_vectors is None else _rounded(position_vectors),
+            "sum": None if position_vectors is None else _rounded(token_vectors + position_vectors),  # (T, C)
         }
 
     # 3. Attention. Each pattern's row t says how much token t looks at each token; a
@@ -219,6 +224,25 @@ def inspect(
             ),
         }
     return result
+
+
+def encode(data_dir: Path, run_id: str, step: int | None, text: str) -> dict:
+    """`text` cut into tokens by the tokeniser of `run_id`'s model (whoever made it):
+    `{"tokens", "unknown"}`, `unknown` being the indexes of the unknown token. Whole,
+    not cut to the model's context."""
+    tokeniser = load_adapter(data_dir, run_id, step, device=DEVICE).tokeniser
+    ids = tokeniser.encode(text)
+    return {
+        "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in ids],
+        "unknown": [index for index, id in enumerate(ids) if id == tokeniser.unknown_id],
+    }
+
+
+def vocab(data_dir: Path, run_id: str, step: int | None) -> list[Token]:
+    """Every token of `run_id`'s model, in id order."""
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    tokeniser = adapter.tokeniser
+    return [Token(id=id, text=tokeniser.token_text(id)) for id in range(adapter.describe()["vocab_size"])]
 
 
 def vocab_map(data_dir: Path, run_id: str, step: int | None) -> list[dict]:

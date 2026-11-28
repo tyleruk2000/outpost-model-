@@ -31,6 +31,13 @@ class InspectRequest(BaseModel):
     top_k: int | None = Field(default=None, ge=0)
 
 
+class EncodeRequest(BaseModel):
+    """Text to cut into tokens with a run's own tokeniser."""
+
+    text: str
+    step: int | None = None  # None: the latest checkpoint
+
+
 class NeighboursRequest(BaseModel):
     """Which token to find the nearest neighbours of, at which checkpoint."""
 
@@ -55,6 +62,19 @@ def inspect(body: InspectRequest, request: Request) -> dict:
         temperature=body.temperature,
         top_k=body.top_k,
     )
+
+
+@router.post("/api/runs/{run_id}/encode")
+def encode(run_id: str, body: EncodeRequest, request: Request) -> dict:
+    """`{tokens, unknown}`: the text as the run's model reads it, from its adapter's
+    tokeniser, so this works for a model that brings its own tokeniser too."""
+    return service.encode(request.app.state.data_dir, run_id, body.step, body.text)
+
+
+@router.get("/api/runs/{run_id}/vocab")
+def vocab(run_id: str, request: Request, step: int | None = None) -> list[dict]:
+    """Every token of the run's model, in id order, from its adapter's tokeniser."""
+    return service.vocab(request.app.state.data_dir, run_id, step)
 
 
 @router.get("/api/runs/{run_id}/vocab-map")

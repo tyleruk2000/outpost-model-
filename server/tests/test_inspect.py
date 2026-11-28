@@ -219,8 +219,9 @@ def test_a_model_that_cannot_generate_has_no_odds_or_lens(lab, dummy_run):
 
 
 def test_a_capture_the_model_does_not_give_is_reported(lab, dummy_run):
-    # The dummy returns token embeddings but no position embeddings or attention.
-    for part in ("embeddings", "attention_row"):
+    # The dummy returns token embeddings but no attention (and no position table,
+    # which the embeddings part does without: see below).
+    for part in ("attention_row",):
         response = lab.client.post("/api/inspect", json={"run_id": dummy_run["id"], "text": "cab", "parts": [part]})
         assert error_code(response) == "capture_unavailable"
 
@@ -257,3 +258,28 @@ def test_ids_are_used_as_they_are_even_when_text_would_encode_differently(lab, b
     # Ids beyond the context are cut to the last `block_size`, as text is.
     long = ok(lab.client.post("/api/inspect", json={"run_id": bpe_run["id"], "ids": [left] * 20 + [right]}))
     assert long["truncated"] is True and len(long["tokens"]) == 16 and long["tokens"][-1]["id"] == right
+
+
+def test_a_model_with_no_position_table_shows_its_token_vectors(lab, dummy_run):
+    result = ok(inspect(lab, dummy_run, text="cab", parts=["embeddings"]))
+    assert len(result["embeddings"]["token"]) == 3 and all(len(row) == 4 for row in result["embeddings"]["token"])
+    assert result["embeddings"]["position"] is None and result["embeddings"]["sum"] is None
+    # A capture a panel cannot do without is still refused.
+    assert error_code(inspect(lab, dummy_run, text="cab", parts=["attention_row"])) == "capture_unavailable"
+
+
+def test_a_runs_own_tokeniser_encodes_and_lists_its_vocabulary(lab, run, dummy_run):
+    encoded = lab.client.post(f"/api/runs/{dummy_run['id']}/encode", json={"text": "cab"}).json()
+    assert [token["id"] for token in encoded["tokens"]] == [2, 0, 1] and encoded["unknown"] == []
+    vocab = lab.client.get(f"/api/runs/{dummy_run['id']}/vocab").json()
+    assert len(vocab) == 26 and vocab[2] == {"id": 2, "text": "c"}
+
+    # For the GPT the same as its lab tokeniser, and not cut to the context.
+    text = "The quick brown fox " * 10
+    by_run = lab.client.post(f"/api/runs/{run['id']}/encode", json={"text": text, "step": run["checkpoints"][-1]}).json()
+    by_tokeniser = lab.client.post(f"/api/tokenisers/{run['config']['tokeniser_id']}/encode", json={"text": text}).json()
+    assert by_run == by_tokeniser and len(by_run["tokens"]) > run["config"]["block_size"]
+    assert lab.client.get(f"/api/runs/{run['id']}/vocab").json() == lab.client.get(
+        f"/api/tokenisers/{run['config']['tokeniser_id']}/vocab"
+    ).json()
+    assert lab.client.post("/api/runs/000000000000/encode", json={"text": "x"}).status_code == 404

@@ -175,6 +175,8 @@ class TrainingWorker:
         self._run_id: str | None = None
         self._paused = False
         self._stop_requested = False
+        # Whether the training loop has been told to stop (see `_should_stop`).
+        self._stop_seen = False
 
     @property
     def active_run_id(self) -> str | None:
@@ -287,6 +289,7 @@ class TrainingWorker:
         self._run_id = run_id
         self._paused = False
         self._stop_requested = False
+        self._stop_seen = False
         try:
             self._set_status(run_id, "running")
             # A daemon thread does not keep the process alive if the app dies without
@@ -333,10 +336,11 @@ class TrainingWorker:
                 if error is not None:
                     status: RunStatus = "failed"
                 else:
-                    # A stop asked for as the last step finished still finished the run.
-                    reached = self.store.get(run_id)
-                    stopped_early = self._stop_requested and reached.step < reached.total_steps
-                    status = "stopped" if stopped_early else "finished"
+                    # Stopped if the loop was told to stop (it asked, and the answer was
+                    # yes); a stop asked for after its last check, as the last step
+                    # finished, still finished the run. This needs nothing from the
+                    # config, so it holds for a kind with no `steps` too.
+                    status = "stopped" if self._stop_seen else "finished"
                 self._set_status(run_id, status, error)
             except Exception as caught:
                 # Recording the end went wrong (the disk, say); the run must not be left
@@ -362,8 +366,13 @@ class TrainingWorker:
                 self._changed.wait()
 
     def _should_stop(self) -> bool:
-        """Whether a stop has been asked for; the training loop checks it between steps."""
+        """Whether a stop has been asked for; the training loop checks it between steps.
+
+        A yes is remembered: the loop has been told to stop, so the run is "stopped".
+        """
         with self._changed:
+            if self._stop_requested:
+                self._stop_seen = True
             return self._stop_requested
 
     def _active(self, run_id: str) -> None:
