@@ -90,7 +90,8 @@ The screens are numbered in the order a model is made. With the built-in sample 
 1. **Datasets → New dataset.** Name it, choose **Use the built-in sample**, **Make
    dataset**. You see the text split 90% for training and 10% held back for validation.
 2. **Tokenisers → New tokeniser.** Choose the dataset and **Character**. It is ready at
-   once: about 57 tokens, one per distinct character, plus one for unknown characters.
+   once: 57 tokens in all, one for each of the 56 distinct characters in the sample's
+   training text and one (id 0) for unknown characters.
 3. **Train.** Choose the dataset and tokeniser, press **Tiny** (2 layers, width 64,
    about 108,000 parameters) and **Start training**. It trains for 500 steps: roughly a
    minute or two on a laptop's CPU, though it depends on the machine; the Train screen
@@ -132,18 +133,19 @@ so that `outpost/` sits next to `outpost-model-/`. **New dataset** then offers
 `../outpost/docs` as its folder (the screen says so if it is not there). Any folder of
 `.md` or `.txt` files works the same way; the lab only reads it.
 
-With a character tokeniser (174 tokens for those guides) and the **Small** preset
-(4 layers, width 128, about 0.8 M parameters), 600 steps bring the validation loss from
-5.2 to about 2.3. How long that takes depends on the machine (the Train screen
-estimates it); on an otherwise idle 4-core cloud CPU it took about 80 seconds. Expect text with the *look* of the
-guides: Markdown headings and bold marks, tables and code spans, indented lines, common
-words (`the`, `and`, `this`, `in`) between invented ones. Do not expect sentences that
-mean anything, facts about the guides, or answers to questions. A megabyte is a speck
-beside the tens of gigabytes large models read, and a model of a million parameters
-has room for spelling and rhythm, not knowledge. A character-level model can now and
-then write its unknown token, shown as `�`: that id is in its vocabulary, though it
-never appears in the training text. Longer runs, the Medium preset and a
-byte-pair tokeniser can make the text more word-like; none of them makes it reliable.
+With a character tokeniser (174 tokens for those guides) and the **Small** preset (4
+layers, width 128, about 0.8 M parameters), 600 steps bring the validation loss from 5.2
+to about 2.3. How long that takes depends on the machine (the Train screen estimates
+it); on an otherwise idle 4-core cloud CPU it took about 80 seconds. Expect text with
+the *look* of the guides: Markdown headings and bold marks, tables and code spans,
+indented lines, common words (`the`, `and`, `this`, `in`) between invented ones. Do not
+expect sentences that mean anything, facts about the guides, or answers to questions. A
+megabyte is a speck beside the tens of gigabytes large models read, and a model of a
+million parameters has room for spelling and rhythm, not knowledge. A character-level
+model can now and then write its unknown token, shown as `�`: that id is in its
+vocabulary, though it never appears in the training text. Longer runs, the Medium preset
+and a byte-pair tokeniser can make the text more word-like; none of them makes it
+reliable.
 
 ## The screens
 

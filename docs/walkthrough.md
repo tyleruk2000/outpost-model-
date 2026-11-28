@@ -39,9 +39,10 @@ its own data folder.
 **Character**, and **Make tokeniser**. It is ready at once. (A **Byte-pair** tokeniser
 trains in the background; on 1 MB of text, 768 merges take a minute or two.)
 
-**See.** The vocabulary: every token with its id. For the sample, about 57 tokens: the
-distinct characters, plus id 0 for the unknown token `�`. Type into **Try it** to see any
-text as tokens; a character the training text never had is marked unknown.
+**See.** The vocabulary: every token with its id. For the sample, 57 tokens in all: the
+56 distinct characters of its training text, and id 0 for the unknown token `�`. Type
+into **Try it** to see any text as tokens; a character the training text never had is
+marked unknown.
 
 For a byte-pair tokeniser there is also **Merge replay**: move the slider and watch the
 vocabulary being built, from single bytes to frequent pairs (`" a"`, `" t"`, `"he"`) to
@@ -61,9 +62,9 @@ pair encoding gives shorter sequences at the price of more ids to learn. See
 as it is (500 steps). Press **Start training**.
 
 **See.** The settings in five groups: what to learn from, the model, training,
-evaluations and checkpoints, and where it runs. Beside every field is what it does and what goes wrong if it is too low or too
-high. **What this will train** counts the parameters (Tiny on the sample: about
-108,000) and estimates the time.
+evaluations and checkpoints, and where it runs. Beside every field is what it does and
+what goes wrong if it is too low or too high. **What this will train** counts the
+parameters (Tiny on the sample: about 108,000) and estimates the time.
 
 ![The Train screen with the Small preset](screenshots/train.png)
 

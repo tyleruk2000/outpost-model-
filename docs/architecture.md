@@ -26,13 +26,13 @@ One Python process, bound to 127.0.0.1 (server/modellab/)
 ```
 
 There is one server process (plus a short-lived child while a byte-pair tokeniser
-trains). `scripts/start.sh` builds the web app into `web/dist`
-and starts the server, which serves both the API (under `/api`) and the built app on
-`http://127.0.0.1:8321` (or `PORT`). Three environment variables configure it:
-`MODELLAB_DATA` (the data folder), `PORT` (8321 by default) and `MODELLAB_THREADS` (how
-many CPU threads PyTorch may use; half the CPUs by default). In development, `scripts/dev.sh` runs the server
-and Vite's dev server on `:5173`, which forwards `/api` to the server, so the browser
-only ever talks to one origin on this machine.
+trains). `scripts/start.sh` builds the web app into `web/dist` and starts the server,
+which serves both the API (under `/api`) and the built app on `http://127.0.0.1:8321`
+(or `PORT`). Three environment variables configure it: `MODELLAB_DATA` (the data
+folder), `PORT` (8321 by default) and `MODELLAB_THREADS` (how many CPU threads PyTorch
+may use; half the CPUs by default). In development, `scripts/dev.sh` runs the server and
+Vite's dev server on `:5173`, which forwards `/api` to the server, so the browser only
+ever talks to one origin on this machine.
 
 A typical journey through the code:
 
@@ -116,7 +116,8 @@ Anything else under `/api` is a `not_found` error; any other path gets the web a
 
 The essentials of the main requests and answers:
 
-- **A run** (`GET /api/runs/{id}`, and what every run route answers with): `id`, `kind`,
+- **A run** (`GET /api/runs/{id}`; also the answer to starting, pausing, resuming,
+  stopping and carrying on a run, and each item of `GET /api/runs`): `id`, `kind`,
   `config` (the settings), `status` (`queued`, `running`, `paused`, `stopped`,
   `finished`, `failed` or `interrupted`), `step` (the last step reported),
   `total_steps`, `checkpoints` (the steps with a saved checkpoint), `last_train_loss`

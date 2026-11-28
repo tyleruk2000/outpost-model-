@@ -263,6 +263,12 @@ stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md)
 One of the numbers the model learns; the lab counts them for each model. "Weight" is
 used loosely for any of them. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Pause and resume
+
+**Pause** holds the run that is training after the step it is on; **Resume** lets a
+paused run go on from there. Neither saves or reloads anything. See
+[the architecture](architecture.md).
+
 ### Position embedding (`pos_emb`)
 
 A learned table with one row per position, added to the token embedding so the model
@@ -272,12 +278,6 @@ can tell order. See [embeddings](concepts/embeddings.md).
 
 A starting point for the model's shape and learning rate: Tiny, Small or Medium. Every
 field can still be changed. See [the optimiser](concepts/optimiser-and-learning-rate.md).
-
-### Pause and resume
-
-**Pause** holds the run that is training after the step it is on; **Resume** lets a
-paused run go on from there. Neither saves or reloads anything. See
-[the architecture](architecture.md).
 
 ### Query
 

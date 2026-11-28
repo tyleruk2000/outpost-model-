@@ -220,12 +220,13 @@ trained, paused, stopped, carried on and opened.
 
 ## 6. Testing it
 
-`test_a_second_kind_plugs_into_the_socket` in `server/tests/test_kinds.py` is the pattern:
-register the kind with a fixture (and unregister it afterwards), check `/api/kinds`
-lists it, create a run, train it through a `TrainContext` from the `ctx_factory`
-fixture, then load it with `load_adapter` and check what the adapter returns, and that
-`require_generating` refuses it if it cannot write. `test_inspect.py` has tests of the
-Explore routes against the dummy kind (`test_a_model_that_cannot_generate_has_no_odds_or_lens`).
+`test_a_second_kind_plugs_into_the_socket` in `server/tests/test_kinds.py` is the
+pattern: register the kind with a fixture (and unregister it afterwards), check
+`/api/kinds` lists it, create a run, train it through a `TrainContext` from the
+`ctx_factory` fixture, then load it with `load_adapter` and check what the adapter
+returns, and that `require_generating` refuses it if it cannot write. `test_inspect.py`
+has tests of the Explore routes against the dummy kind
+(`test_a_model_that_cannot_generate_has_no_odds_or_lens`).
 
 ## What the web app does not do yet
 
