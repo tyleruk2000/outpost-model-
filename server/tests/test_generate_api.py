@@ -53,6 +53,12 @@ def error_code(response, status: int = 400) -> str:
     return response.json()["error"]["code"]
 
 
+def encode(lab, run, text: str) -> list[int]:
+    """`text` encoded by the run's tokeniser, whole (not cut to the context)."""
+    response = lab.client.post(f"/api/tokenisers/{run['config']['tokeniser_id']}/encode", json={"text": text})
+    return [token["id"] for token in response.json()["tokens"]]
+
+
 def token_id(lab, run, text: str) -> int:
     response = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": text})
     return response.json()["tokens"][0]["id"]
@@ -177,7 +183,7 @@ def test_chat_shows_its_prompt_and_replies_on_one_line(lab, run):
     newline = token_id(lab, run, "\n")
     messages = [{"role": "you", "text": "Hello"}, {"role": "model", "text": "Hi"}, {"role": "you", "text": "How?"}]
     stream = events(chat(lab, run, messages, max_new_tokens=50, forced={"3": newline}))
-    assert stream[0] == {"prompt": "You: Hello\nModel: Hi\nYou: How?\nModel:"}
+    assert stream[0]["prompt"] == "You: Hello\nModel: Hi\nYou: How?\nModel:"
     steps, done = stream[1:-1], stream[-1]
     # Generation ends at the newline the model writes.
     assert len(steps) == 4 and steps[-1]["token"]["text"] == "\n"
@@ -260,3 +266,54 @@ def test_generating_from_ids_reads_them_as_they_are(lab, bpe_run):
     # Continuing from those ids gives the same step as asking for it in the first request.
     again = ok_stream(lab.client.post("/api/generate", json={**halves, "ids": [left, right], "max_new_tokens": 1}))
     assert again[0]["token"]["id"] == new[0]
+
+
+def test_chat_gives_the_prompt_and_each_reply_as_ids(lab, run):
+    newline = token_id(lab, run, "\n")
+    letters = {str(index): token_id(lab, run, letter) for index, letter in enumerate(" Hi")}
+    stream = events(chat(lab, run, [{"role": "you", "text": "Hello"}], max_new_tokens=8, forced={**letters, "3": newline}))
+    prompt, done = stream[0], stream[-1]
+    assert prompt["ids"] == encode(lab, run, prompt["prompt"])
+    # The reply's own tokens, the leading space included and the line's end left out.
+    assert done["text"] == "Hi" and done["ids"] == list(letters.values())
+
+
+def test_with_a_character_tokeniser_a_reply_as_ids_reads_the_same_as_its_text(lab, run):
+    reply_ids = [token_id(lab, run, letter) for letter in " Hi"]
+    as_text = [{"role": "you", "text": "Hello"}, {"role": "model", "text": "Hi"}, {"role": "you", "text": "How?"}]
+    as_ids = [as_text[0], {"role": "model", "text": "Hi", "ids": reply_ids}, as_text[2]]
+    first = events(chat(lab, run, as_text, max_new_tokens=1))[0]
+    second = events(chat(lab, run, as_ids, max_new_tokens=1))[0]
+    assert first == second
+
+
+def test_a_reply_given_as_ids_is_read_exactly_as_the_model_wrote_it(lab, bpe_run):
+    # A merged token's two halves, as a model may write them: encoding the text would
+    # give the one merged token instead.
+    merge = next(m for m in bpe_run["merges"] if "\n" not in m["new"]["text"])
+    halves = [merge["left"]["id"], merge["right"]["id"]]
+    messages = [
+        {"role": "you", "text": "Hi"},
+        {"role": "model", "text": merge["new"]["text"], "ids": halves},
+        {"role": "you", "text": "Go"},
+    ]
+    prompt = events(chat(lab, bpe_run, messages, max_new_tokens=1))[0]
+    model_colon = encode(lab, bpe_run, "Model:")
+    expected = (
+        encode(lab, bpe_run, "You: Hi\n") + model_colon + halves + encode(lab, bpe_run, "\n")
+        + encode(lab, bpe_run, "You: Go\n") + model_colon
+    )
+    assert prompt["ids"] == expected
+    assert prompt["ids"] != encode(lab, bpe_run, prompt["prompt"])
+    assert prompt["prompt"] == f"You: Hi\nModel:{merge['new']['text']}\nYou: Go\nModel:"
+
+
+def test_reply_ids_are_checked(lab, run):
+    newline = token_id(lab, run, "\n")
+    base = [{"role": "you", "text": "Hello"}, None, {"role": "you", "text": "How?"}]
+    for reply, code in [
+        ({"role": "model", "text": "x", "ids": [10**6]}, "bad_token"),
+        ({"role": "model", "text": "x", "ids": [newline]}, "bad_messages"),
+    ]:
+        assert error_code(chat(lab, run, [base[0], reply, base[2]])) == code
+    assert error_code(chat(lab, run, [{"role": "you", "text": "Hi", "ids": [1]}])) == "bad_messages"

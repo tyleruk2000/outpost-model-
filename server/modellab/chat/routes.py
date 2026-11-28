@@ -25,6 +25,7 @@ from modellab.errors import LabError
 from modellab.kinds.base import GeneratingAdapter, require_generating
 from modellab.kinds.registry import load_adapter
 from modellab.model.sampling import MAX_TEMPERATURE, GenStep
+from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
 
 router = APIRouter()
@@ -65,10 +66,16 @@ class GenerateRequest(GenerateOptions):
 
 
 class Message(BaseModel):
-    """One line of a conversation."""
+    """One line of a conversation.
+
+    A model's reply may carry `ids`, the tokens it wrote (as the `done` event of its
+    reply gave them): the prompt then holds those tokens as they were, where its text
+    would be cut into tokens afresh, perhaps differently.
+    """
 
     role: Literal["you", "model"]
     text: str
+    ids: list[int] | None = None
 
 
 class ChatRequest(GenerateOptions):
@@ -207,6 +214,41 @@ def chat_prompt(messages: list[Message]) -> str:
     return lines + "Model:"
 
 
+def chat_prompt_ids(tokeniser: Tokeniser, vocab_size: int, messages: list[Message]) -> tuple[str, list[int]]:
+    """The script `chat_prompt` lays out, as text and as the token ids the model reads.
+
+    Each line is encoded on its own: "You: …\n", and "Model: …\n" for a reply given as
+    text. A reply given with its `ids` is "Model:", those ids exactly as the model wrote
+    them, then the newline. Lines end at a newline, which every lab tokeniser keeps as
+    a token of its own, so with replies as text this is the same as encoding the whole
+    script at once. Raises `bad_token` for an id outside the vocabulary and
+    `bad_messages` for ids on your own message or holding a line break.
+    """
+    text, ids = "", []
+    for message in messages:
+        if message.ids is None:
+            line = f"{'You' if message.role == 'you' else 'Model'}: {_one_line(message.text)}\n"
+            text, ids = text + line, ids + tokeniser.encode(line)
+            continue
+        if message.role != "model":
+            raise LabError(
+                "bad_messages",
+                "Only the model's replies can be sent as token ids.",
+                "Send your own messages as text.",
+            )
+        reply = prompt_ids(tokeniser, vocab_size, None, message.ids) if message.ids else []
+        written = tokeniser.decode(reply)
+        if "\n" in written:
+            raise LabError(
+                "bad_messages",
+                "A reply's token ids hold a line break, which would start another line of the script.",
+                "Send the reply's ids up to the line break, as its done event gave them.",
+            )
+        text += f"Model:{written}\n"
+        ids += tokeniser.encode("Model:") + reply + tokeniser.encode("\n")
+    return text + "Model:", ids + tokeniser.encode("Model:")
+
+
 @router.post("/api/chat")
 def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     """The model's reply to the conversation: first the exact prompt it was given, then
@@ -221,11 +263,11 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
         )
     if body.messages[-1].text.strip() == "":
         raise LabError("empty_prompt", "Your message is empty.", "Type a message for the model to answer.")
-    prompt = chat_prompt(body.messages)
-    adapter, ids = _prepare(request, body, prompt)
+    adapter, _ = _prepare(request, body, chat_prompt(body.messages))
+    prompt, ids = chat_prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], body.messages)
 
     def events() -> Iterator[str]:
-        yield _event({"prompt": prompt})
+        yield _event({"prompt": prompt, "ids": ids})
         try:
             new_ids: list[int] = []
             total_ms = 0.0
@@ -240,7 +282,10 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
             written = adapter.tokeniser.decode(new_ids)
             # "Model:" is followed by a space, as every line of the script is.
             reply = written.split("\n", 1)[0].removeprefix(" ")
-            yield _event({"done": True, "text": reply, "total_ms": round(total_ms, 3)})
+            # The reply's own tokens, without the one that ends the line: what to send
+            # back as this reply's `ids` next time, so the model reads what it wrote.
+            reply_ids = new_ids[:-1] if new_ids and "\n" in adapter.tokeniser.decode(new_ids[-1:]) else new_ids
+            yield _event({"done": True, "text": reply, "ids": reply_ids, "total_ms": round(total_ms, 3)})
         except Exception as error:
             yield _error_event(error)
 
