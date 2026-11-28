@@ -183,9 +183,11 @@ How to add another is in [adding a model kind](adding-a-model-kind.md).
 
 The deeper views are optional **abilities** (`ABILITIES` in `kinds/base.py`): a kind
 lists the ones it can offer at best (`ModelKind.abilities`, in `GET /api/kinds`), and a
-loaded model the ones its build allows (`ArchInfo.abilities`, in every `arch`). A GPT
-built without residual connections cannot be split into components; one built without
-MLPs has no neurons. `require_ability` refuses the rest with `ability_unavailable`. A
+loaded model the ones its build allows (`ArchInfo.abilities`, in every `arch`), with a
+sentence saying why for each one it lacks (`ArchInfo.unavailable`). A GPT built without
+the causal mask offers no surprise; one without residual connections cannot be split
+into components; one without MLPs has no neurons. `require_ability` refuses the rest
+with `ability_unavailable`, using that sentence. A
 `ComponentAdapter` adds `components` (each embedding, head, attention bias and MLP's own
 addition to the residual stream, and the final norm's scale), `mlp_activations`, and an
 `ablation` argument to `forward` and `generate` (`model/edits.py`). The GPT's adapter

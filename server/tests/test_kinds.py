@@ -78,6 +78,7 @@ def test_describe_embedding_table_and_generate(lab, ctx_factory):
         "vocab_size": vocab,
         "parameters": arch["parameters"],
         "abilities": ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"],
+        "unavailable": {},
     }
     assert arch["parameters"] > 0
     assert adapter.embedding_table().shape == (vocab, 64)
@@ -286,7 +287,7 @@ class DummyAdapter:
 
     def describe(self) -> dict:
         return {"kind": "dummy", "n_layer": 0, "n_head": 0, "n_embd": self.table.shape[1],
-                "block_size": 8, "vocab_size": 26, "parameters": self.table.numel(), "abilities": []}
+                "block_size": 8, "vocab_size": 26, "parameters": self.table.numel(), "abilities": [], "unavailable": {}}
 
     def forward(self, ids: list[int], want: set[str]) -> dict:
         return {"tok_emb": self.table[ids]} if "tok_emb" in want else {}

@@ -6,13 +6,17 @@ every head, every attention bias and every MLP, and gives what is needed to push
 of them through the final norm (with its scale held fixed) and the unembedding.
 """
 
+import threading
+
 import pytest
 import torch
-from test_kinds import DummyAdapter
+from test_kinds import DummyAdapter, DummyKind
+from test_kinds import trained_run as train_by_hand
 
 from modellab.datasets.store import SAMPLE_PATH
 from modellab.errors import LabError
-from modellab.kinds.base import require_ability
+from modellab.kinds import registry
+from modellab.kinds.base import ABILITIES, require_ability
 from modellab.kinds.gpt_kind import GPTAdapter, GPTKind
 from modellab.model.edits import Edits
 from modellab.model.gpt import GPT, PRESETS, GPTConfig
@@ -22,6 +26,15 @@ from modellab.tokenisers.char import CharTokeniser
 GPT_ABILITIES = ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"]
 TOKENISER = CharTokeniser.train(SAMPLE_PATH.read_text(encoding="utf-8")[:3000])
 PROMPT = "To be, or not to be"
+
+
+@pytest.fixture
+def dummy():
+    """The test `DummyKind`, registered for one test."""
+    kind = DummyKind()
+    registry.register(kind)
+    yield kind
+    registry.unregister(kind.id)
 
 
 def adapter(**changes) -> GPTAdapter:
@@ -66,25 +79,74 @@ def test_a_model_reports_only_the_abilities_its_build_allows():
     assert "components" in adapter(use_mlp=False).describe()["abilities"]
     assert "components" not in adapter(use_residual=False).describe()["abilities"]
     assert "neurons" in adapter(use_residual=False).describe()["abilities"]
+    assert "surprise" not in adapter(use_causal_mask=False).describe()["abilities"]
+    assert adapter().describe()["unavailable"] == {}
+
+
+@pytest.mark.parametrize(
+    ("changes", "ability", "words"),
+    [
+        ({"use_residual": False}, "components", "residual connections"),
+        ({"use_mlp": False}, "neurons", "MLP layers"),
+        ({"use_causal_mask": False}, "surprise", "causal mask"),
+    ],
+)
+def test_a_model_says_why_it_lacks_an_ability_and_require_ability_refuses_with_it(changes, ability, words):
+    gpt = adapter(**changes)
+    reason = gpt.describe()["unavailable"][ability]
+    assert words in reason and reason.endswith(".") and reason[0].isupper()
+    assert set(gpt.describe()["unavailable"]) == {ability}
+    with pytest.raises(LabError) as caught:
+        require_ability(gpt, ability)
+    assert caught.value.code == "ability_unavailable"
+    assert caught.value.message == reason
+    assert "every part" in caught.value.hint
 
 
 def test_require_ability_returns_an_adapter_that_has_it():
     gpt = adapter()
     assert require_ability(gpt, "components") is gpt
+    assert require_ability(gpt, "neurons") is gpt
 
 
-def test_require_ability_refuses_a_kind_that_lacks_it():
+def test_require_ability_refuses_a_kind_that_lacks_it_naming_the_kind(dummy):
     dummy = DummyAdapter(torch.zeros(26, 4))
     with pytest.raises(LabError) as caught:
         require_ability(dummy, "components")
     assert caught.value.code == "ability_unavailable"
-    assert "dummy" in caught.value.message
+    assert caught.value.message == (
+        "A Counting dummy model cannot show how much each part of the model added to an answer, "
+        "or what happens when parts are switched off."
+    )
+    assert "Text generator (GPT)" in caught.value.hint
 
 
-def test_require_ability_refuses_a_model_built_without_the_part():
+class ListsButLacks(GPTAdapter):
+    """An adapter that lists `components` but has no `components` method."""
+
+    components = None
+
+
+def test_require_ability_refuses_an_adapter_without_the_methods_it_lists():
+    gpt = adapter()
+    lacking = ListsButLacks(gpt.model, gpt.tokeniser)
     with pytest.raises(LabError) as caught:
-        require_ability(adapter(use_mlp=False), "neurons")
+        require_ability(lacking, "components")
     assert caught.value.code == "ability_unavailable"
+
+
+def test_every_ability_phrase_reads_after_cannot_show():
+    for what in ABILITIES.values():
+        assert what[0].islower() and not what.endswith(".") and ", and " not in what
+
+
+def test_inspect_reports_why_an_ability_is_missing(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory, use_residual=False)
+    response = lab.client.post("/api/inspect", json={"run_id": run.id, "text": "To be", "parts": ["odds"]})
+    assert response.status_code == 200, response.json()
+    arch = response.json()["arch"]
+    assert "components" not in arch["abilities"]
+    assert "residual connections" in arch["unavailable"]["components"]
 
 
 # Components
@@ -177,6 +239,49 @@ def test_a_heads_contribution_is_what_switching_it_off_takes_away():
     final = gpt.forward(ids(), {"resid"})["resid"][-1]
     without = gpt.forward(ids(), {"resid"}, ablation=ablation)["resid"][-1]
     assert torch.allclose(final - without, parts["heads"][last, 1], atol=1e-4)
+
+
+def test_components_and_activations_refuse_a_model_in_training_mode():
+    gpt = adapter()
+    gpt.model.train()
+    with pytest.raises(ValueError, match="evaluation mode"):
+        gpt.components(ids())
+    with pytest.raises(ValueError, match="evaluation mode"):
+        gpt.mlp_activations(ids())
+
+
+def test_components_and_a_plain_forward_at_the_same_time_give_what_each_gives_alone():
+    """The adapter is shared between requests: the hooks `components` sets must record
+    only its own pass, and must not touch a `forward` running on another thread."""
+    gpt = adapter()
+    long_ids = (TOKENISER.encode(PROMPT * 3))[:60]
+    alone_parts = gpt.components(ids())
+    alone_logits = gpt.forward(long_ids, set())["logits"]
+    barrier = threading.Barrier(2)
+    results: dict = {"parts": [], "logits": []}
+
+    def split():
+        barrier.wait()
+        for _ in range(20):
+            results["parts"].append(gpt.components(ids()))
+
+    def plain():
+        barrier.wait()
+        for _ in range(20):
+            results["logits"].append(gpt.forward(long_ids, set())["logits"])
+
+    threads = [threading.Thread(target=split), threading.Thread(target=plain)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(results["parts"]) == len(results["logits"]) == 20
+    for parts in results["parts"]:
+        for key in ("embed", "heads", "attn_bias", "mlps"):
+            assert torch.allclose(parts[key], alone_parts[key], atol=1e-6)
+    assert all(torch.allclose(logits, alone_logits, atol=1e-6) for logits in results["logits"])
+    # No hook is left behind on the model.
+    assert all(not module._forward_hooks and not module._forward_pre_hooks for module in gpt.model.modules())
 
 
 def test_components_refuse_a_prompt_longer_than_the_context():

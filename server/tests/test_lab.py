@@ -6,16 +6,27 @@ from pathlib import Path
 
 import pytest
 import torch
+from test_kinds import DummyKind
 from test_kinds import trained_run as train_by_hand
 
 from modellab import lab as lab_module
 from modellab.errors import LabError
+from modellab.kinds import registry
 from modellab.lab import open_lab
 from modellab.model.gpt import GPT, Capture, GPTConfig
 from modellab.training.runs import RunStore
 
 SERVER = Path(__file__).resolve().parents[1]
 PROMPT = "The quick brown fox"
+
+
+@pytest.fixture
+def dummy():
+    """The test `DummyKind`, registered for one test."""
+    kind = DummyKind()
+    registry.register(kind)
+    yield kind
+    registry.unregister(kind.id)
 
 
 @pytest.fixture
@@ -32,7 +43,7 @@ def test_importing_the_module_starts_nothing_and_leaves_the_app_out():
         "assert 'modellab.app' not in sys.modules, 'modellab.app was imported'\n"
         "assert threading.active_count() == before, 'a thread was started'\n"
     )
-    result = subprocess.run([sys.executable, "-c", script], cwd=SERVER, capture_output=True, text=True, timeout=60)
+    result = subprocess.run([sys.executable, "-c", script], cwd=SERVER, capture_output=True, text=True, timeout=60, check=False)
     assert result.returncode == 0, result.stderr
 
 
@@ -94,5 +105,16 @@ def test_the_usage_example_in_the_docstring_runs(shared, trained_run, monkeypatc
     lines = [line[4:] for line in lab_module.__doc__.splitlines() if line.startswith("    ")]
     assert any(".forward(" in line for line in lines), "the docstring has no example"
     monkeypatch.setenv("MODELLAB_DATA", str(shared.data_dir))
-    exec(compile("\n".join(lines), "modellab.lab example", "exec"), {})
+    exec(compile("\n".join(lines), "modellab.lab example", "exec"), {})  # noqa: S102 (the docstring's own example)
     assert capsys.readouterr().out.strip()
+
+
+def test_load_refuses_a_run_of_another_kind(lab, ctx_factory, dummy):
+    run = RunStore(lab.data_dir).create("dummy", {"steps": 2})
+    ctx, _ = ctx_factory(run=run)
+    ctx.tokeniser = ctx.train_ids = ctx.val_ids = None
+    dummy.train(ctx)
+    with pytest.raises(LabError) as caught:
+        open_lab(lab.data_dir).load(run.id)
+    assert caught.value.code == "not_a_gpt"
+    assert "Counting dummy" in caught.value.message

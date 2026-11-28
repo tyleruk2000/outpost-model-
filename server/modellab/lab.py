@@ -40,11 +40,18 @@ DEVICE = "cpu"
 
 @dataclass
 class Loaded:
-    """One checkpoint (or snapshot) of a GPT run, on the CPU and in evaluation mode."""
+    """One checkpoint (or snapshot) of a GPT run, on the CPU and in evaluation mode.
+
+    `model` is shared with the lab's memory of loaded checkpoints: do not modify it in
+    place; use `copy.deepcopy(loaded.model)` to experiment.
+    """
 
     run: RunInfo
     step: int  # the step loaded: the one asked for, or the latest
-    model: GPT  # the hand-written model in `model/gpt.py`
+    # The hand-written model in `model/gpt.py`. It is the same object the lab keeps in
+    # its memory of loaded checkpoints, so loading this step again returns it as it is:
+    # do not change its weights in place; experiment on `copy.deepcopy(loaded.model)`.
+    model: GPT
     tokeniser: Tokeniser
     adapter: GPTAdapter  # what Explore and Chat use: `components`, `mlp_activations`...
 
@@ -104,7 +111,7 @@ class Lab:
         if not isinstance(adapter, GPTAdapter):
             raise LabError(
                 "not_a_gpt",
-                f"The run {run_id} is a {adapter.describe()['kind']} model, not the lab's own GPT.",
+                f"The run {run_id} is a {registry.get(run.kind).name} model, not the lab's own GPT.",
                 "Load a run of the GPT kind.",
             )
         return Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)

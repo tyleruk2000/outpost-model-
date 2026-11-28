@@ -137,8 +137,9 @@ wrap its own tokeniser the same way.
 
 - `tokeniser`;
 - `describe()`: an `ArchInfo` with `kind`, `n_layer`, `n_head`, `n_embd`, `block_size`,
-  `vocab_size`, `parameters` and `abilities` (the kind's, less any this model's build
-  rules out);
+  `vocab_size`, `parameters`, `abilities` (the kind's, less any this model's build
+  rules out) and `unavailable` (each ability ruled out, with a sentence saying why;
+  `{}` for none);
 - `forward(ids, want)`: one forward pass over a list of ids, returning a dict of what
   was asked for;
 - `embedding_table()`: the token embedding table `(V, C)`.

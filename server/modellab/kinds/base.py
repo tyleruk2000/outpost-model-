@@ -16,7 +16,7 @@ build allows: a GPT built without MLPs has no neurons to show.
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, TypedDict
+from typing import Literal, Protocol, TypedDict, overload
 
 from torch import Tensor
 
@@ -32,7 +32,7 @@ from modellab.training.runs import RunInfo, RunStore
 # GPT, so only it offers those.
 ABILITIES: dict[str, str] = {
     "surprise": "how surprised the model is by each token of a text",
-    "components": "which part of the model produced an answer, and switching parts off",
+    "components": "how much each part of the model added to an answer, or what happens when parts are switched off",
     "neurons": "what the MLP neurons respond to",
     "timeline": "how the model changed over its run",
     "walkthrough": "the walkthrough of one token through the code",
@@ -75,6 +75,9 @@ class ArchInfo(TypedDict):
     # The optional views (`ABILITIES`) this model offers: its kind's, less any its
     # build rules out.
     abilities: list[str]
+    # Each of the kind's abilities this model does not offer, with why, as a full
+    # sentence to show where the view would be.
+    unavailable: dict[str, str]
 
 
 class ModelAdapter(Protocol):
@@ -171,22 +174,70 @@ class ComponentAdapter(GeneratingAdapter, Protocol):
         ...
 
 
-def require_ability(adapter: ModelAdapter, name: str) -> ModelAdapter:
-    """`adapter` itself if its model offers the ability `name`; otherwise raise
-    `ability_unavailable`, saying what the view is and that this model cannot offer it.
+# What an adapter must have, besides listing the ability, for each ability that needs
+# more than `ModelAdapter` and `GeneratingAdapter` give.
+_ABILITY_NEEDS: dict[str, list[str]] = {
+    "components": ["components", "forward_ablation"],
+    "neurons": ["mlp_activations"],
+}
 
+
+def _has(adapter: ModelAdapter, need: str) -> bool:
+    """Whether `adapter` has the method `need`, or a `forward` that takes an `ablation`."""
+    if need == "forward_ablation":
+        import inspect  # only needed here
+
+        try:
+            return "ablation" in inspect.signature(adapter.forward).parameters
+        except (TypeError, ValueError):
+            return False
+    return callable(getattr(adapter, need, None))
+
+
+def _kind_name(kind_id: str) -> str:
+    """The kind's name as a person sees it, or its id if it is not registered."""
+    from modellab.kinds import registry  # imported here: the registry imports this file
+
+    try:
+        return registry.get(kind_id).name
+    except LabError:
+        return kind_id
+
+
+@overload
+def require_ability(adapter: ModelAdapter, name: Literal["components", "neurons"]) -> ComponentAdapter: ...
+@overload
+def require_ability(adapter: ModelAdapter, name: str) -> ModelAdapter: ...
+def require_ability(adapter: ModelAdapter, name: str) -> ModelAdapter:
+    """`adapter` itself if its model offers the ability `name` and has what it needs
+    (for `components` and `neurons`, a `ComponentAdapter`); otherwise raise
+    `ability_unavailable`.
+
+    The message is the model's own reason when it gives one (`describe()["unavailable"]`),
+    else a plain sentence naming the kind; the hint says which models offer the view.
     An adapter whose `describe()` lists no abilities (one written before they existed)
     offers none.
     """
+    from modellab.kinds import registry  # imported here: the registry imports this file
+
     arch = adapter.describe()
-    if name not in arch.get("abilities", []):
-        what = ABILITIES.get(name, name)
-        raise LabError(
-            "ability_unavailable",
-            f"This {arch['kind']} model cannot show {what}.",
-            "Open a model that offers this view.",
+    listed = name in arch.get("abilities", [])
+    if listed and all(_has(adapter, need) for need in _ABILITY_NEEDS.get(name, [])):
+        return adapter
+    kind = _kind_name(arch["kind"])
+    what = ABILITIES.get(name, name)
+    reason = arch.get("unavailable", {}).get(name)
+    if reason is not None:
+        hint = f"Open a {kind} model trained with every part switched on."
+    else:
+        reason = f"A {kind} model cannot show {what}."
+        offering = [other.name for other in registry.all() if name in getattr(other, "abilities", [])]
+        hint = (
+            f"Open a model of a kind that offers it: {', '.join(offering)}."
+            if offering
+            else "No kind of model in this lab offers it yet."
         )
-    return adapter
+    raise LabError("ability_unavailable", reason, hint)
 
 
 class ModelKind(Protocol):

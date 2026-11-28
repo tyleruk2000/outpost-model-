@@ -194,7 +194,8 @@ class CausalSelfAttention(nn.Module):
         # Put the heads side by side again, then mix them.
         out = out.transpose(1, 2).contiguous().view(B, T, C)  # (B, T, C)
         out = self.proj(out)  # (B, T, C)
-        out = edits.edit_attn_bias(out, self.proj.bias)  # (B, T, C): unchanged unless an edit names it (edits.py)
+        # Unchanged, unless an edit takes this layer's bias back out (edits.py).
+        out = edits.edit_attn_bias(out, self.proj.bias)  # (B, T, C)
         return out, pattern, (k, v)
 
 

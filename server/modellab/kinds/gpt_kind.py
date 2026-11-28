@@ -16,6 +16,7 @@ import math
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from typing import ClassVar, Self
 
 import torch
 from torch import Tensor, nn
@@ -72,8 +73,21 @@ FORWARD_EXTRAS = {"tok_emb", "pos_emb", "attn", "resid"}
 
 DEVICES = ["auto", "cpu", "mps", "cuda"]
 
-# The optional views (see `kinds/base.py`) the GPT offers when every part is built.
-ABILITIES = ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"]
+# The optional views (`ABILITIES` in `kinds/base.py`) the GPT offers when every part is built.
+GPT_ABILITIES = ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"]
+
+# Why a GPT built without a part cannot offer a view, as a full sentence for the
+# person: `GPTAdapter.describe` lists it under `unavailable`, and the view's own
+# method refuses with it.
+NO_RESIDUAL = (
+    "This model was trained without residual connections: each block replaces the stream "
+    "instead of adding to it, so there is no running sum to split between its parts."
+)
+NO_MLP = "This model was trained without MLP layers, so it has no neurons to show."
+NO_CAUSAL_MASK = (
+    "This model was trained without the causal mask, so it can see the very token it is "
+    "asked to predict: its surprise would be near zero everywhere, and misleading."
+)
 
 
 def _field(name, label, type, default, min, max, help, too_low, too_high, **extra) -> dict:
@@ -355,8 +369,8 @@ def _check_field(field: dict, value) -> None:
         raise _refuse(f"{name} must be at most {field['max']}, not {value}.")
 
 
-def _unavailable(message: str) -> LabError:
-    return LabError("ability_unavailable", message, "Open a model built with that part to use this view.")
+def _unavailable(reason: str) -> LabError:
+    return LabError("ability_unavailable", reason, "Open a Text generator (GPT) model trained with every part switched on.")
 
 
 class _Recorder:
@@ -376,7 +390,7 @@ class _Recorder:
         self._handles: list = []
         self._thread = threading.get_ident()
 
-    def __enter__(self) -> "_Recorder":
+    def __enter__(self) -> Self:
         def keep_input(module, args):
             if threading.get_ident() == self._thread:
                 self.inputs[module] = args[0].detach().cpu()
@@ -418,19 +432,28 @@ class GPTAdapter:
         self.model = model
         self.tokeniser = tokeniser
 
-    def describe(self) -> ArchInfo:
-        """The model's shape, parameter count and abilities.
+    def _ruled_out(self) -> dict[str, str]:
+        """The kind's abilities this model's build rules out, each with the reason."""
+        config = self.model.config
+        reasons = {}
+        if not config.use_causal_mask:
+            reasons["surprise"] = NO_CAUSAL_MASK
+        if not config.use_residual:
+            reasons["components"] = NO_RESIDUAL
+        if not config.use_mlp:
+            reasons["neurons"] = NO_MLP
+        return reasons
 
-        A model built without residual connections has no running sum to split, so it
-        does not offer `components`; one built without MLPs has no neurons.
+    def describe(self) -> ArchInfo:
+        """The model's shape, parameter count and abilities, and, under `unavailable`,
+        why each of the kind's abilities this model lacks is missing.
+
+        A model built without the causal mask offers no `surprise`; one without
+        residual connections has no running sum to split (no `components`); one
+        without MLPs has no `neurons`.
         """
         config = self.model.config
-        abilities = [
-            ability
-            for ability in ABILITIES
-            if not (ability == "components" and not config.use_residual)
-            and not (ability == "neurons" and not config.use_mlp)
-        ]
+        unavailable = self._ruled_out()
         return ArchInfo(
             kind="gpt",
             n_layer=config.n_layer,
@@ -439,11 +462,17 @@ class GPTAdapter:
             block_size=config.block_size,
             vocab_size=config.vocab_size,
             parameters=self.model.parameter_count(),
-            abilities=abilities,
+            abilities=[ability for ability in GPT_ABILITIES if ability not in unavailable],
+            unavailable=unavailable,
         )
 
     def _device(self) -> torch.device:
         return next(self.model.parameters()).device
+
+    def _check_eval(self) -> None:
+        """Refuse a model in training mode: dropout would make the parts no longer add up."""
+        if self.model.training:
+            raise ValueError("The model must be in evaluation mode (`model.eval()`) to be split into parts.")
 
     def _check_ids(self, ids: list[int]) -> None:
         """Refuse an empty prompt, or one longer than the context, as `bad_prompt`."""
@@ -512,8 +541,9 @@ class GPTAdapter:
         To score one part on its own, the final norm is held at the scale it had for x:
 
         - `"final_scale"`: `{"mean_removed", "std" (T, 1), "weight" (C,), "bias" (C,)}`.
-          The final layer norm computes (x - mean(x)) / std * weight + bias per
-          position, with std = sqrt(var(x) + eps) (T, 1). Taking the mean is linear, so
+          The final layer norm computes (x - mean(x)) / std * weight + bias, the mean
+          and variance taken over its C numbers at each position, with
+          std = sqrt(var(x) + eps) (T, 1). Taking the mean is linear, so
           with std fixed the norm of x is the sum over parts p of
           (p - mean(p)) / std * weight, plus bias once. Without layer norm it is the
           identity: `mean_removed` False, std 1, weight 1, bias 0.
@@ -526,14 +556,13 @@ class GPTAdapter:
 
         Raises `ability_unavailable` for a model built without residual connections:
         each block replaces the stream instead of adding to it, so there is no running
-        sum to split. Raises `bad_prompt` for an empty prompt or one longer than the context.
+        sum to split. Raises `bad_prompt` for an empty prompt or one longer than the
+        context, and ValueError for a model in training mode (dropout on).
         """
         config = self.model.config
         if not config.use_residual:
-            raise _unavailable(
-                "This model was built without residual connections: each block replaces the "
-                "stream instead of adding to it, so there is no running sum to split into parts."
-            )
+            raise _unavailable(NO_RESIDUAL)
+        self._check_eval()
         self._check_ids(ids)
         blocks = list(self.model.blocks)
         mlps = [block.mlp for block in blocks if block.mlp is not None]
@@ -586,9 +615,11 @@ class GPTAdapter:
     def mlp_activations(self, ids: list[int]) -> Tensor:
         """Every MLP neuron's activation for `ids`, after GELU: (L, T, 4C), what each
         MLP's second layer reads. Raises `ability_unavailable` for a model built without
-        MLPs, and `bad_prompt` for an empty prompt or one longer than the context."""
+        MLPs, `bad_prompt` for an empty prompt or one longer than the context, and
+        ValueError for a model in training mode."""
         if not self.model.config.use_mlp:
-            raise _unavailable("This model was built without MLP layers, so it has no neurons to show.")
+            raise _unavailable(NO_MLP)
+        self._check_eval()
         self._check_ids(ids)
         projections = [block.mlp.proj for block in self.model.blocks]
         idx = torch.tensor([ids], device=self._device())  # (1, T)
@@ -626,7 +657,7 @@ class GPTKind:
     name = "Text generator (GPT)"
     capabilities = ["generate"]
     explore_panels = ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"]
-    abilities = list(ABILITIES)
+    abilities: ClassVar[list[str]] = list(GPT_ABILITIES)
 
     def settings(self) -> dict:
         """The presets (shape and learning rate for each size) and every setting's field."""
