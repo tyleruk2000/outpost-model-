@@ -120,6 +120,13 @@ async function say(text: string) {
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 
+/** The polite live region that reads out each reply once it has ended. */
+function liveRegion(): HTMLElement {
+  const found = screen.getAllByRole("status").find((element) => element.classList.contains("visually-hidden"));
+  if (!found) throw new Error("No live region for replies");
+  return found;
+}
+
 function replyTokens(number: number): string[] {
   const strip = screen.getByRole("listbox", { name: `Reply ${number}, token by token` });
   return within(strip)
@@ -143,6 +150,7 @@ describe("Chat", () => {
     await userEvent.type(screen.getByRole("spinbutton", { name: "Seed" }), "5");
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toEqual(["␣ok", "↵"]));
+    expect(liveRegion()).toHaveTextContent("Model: ok");
     expect(requests[0]).toMatchObject({ run_id: NEW, step: 100, messages: [{ role: "you", text: "hi" }], max_new_tokens: 100, temperature: 1, top_k: null, seed: 5 });
 
     await say("and you?");
@@ -165,6 +173,8 @@ describe("Chat", () => {
     stream.send(step(0, " He"));
     await waitFor(() => expect(replyTokens(1)).toEqual(["␣He"]));
     expect(screen.getByRole("textbox", { name: "Your message" })).toBeDisabled();
+    expect(screen.getByRole("listbox", { name: "Reply 1, token by token" }).closest("li")).toHaveAttribute("aria-busy", "true");
+    expect(liveRegion()).toHaveTextContent(/^$/);
     stream.send(step(1, "llo"));
     await waitFor(() => expect(replyTokens(1)).toEqual(["␣He", "llo"]));
     // The side panel follows the latest token.
@@ -175,6 +185,63 @@ describe("Chat", () => {
     expect(replyTokens(1)).toEqual(["␣He", "llo"]);
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Your message" })).toBeEnabled();
+    expect(liveRegion()).toHaveTextContent("Model (incomplete): Hello");
+    expect(screen.getByText(/This partial reply stays in the script/)).toBeInTheDocument();
+  });
+
+  it("sends a stopped reply's partial text with the next message, and leaves out a failed reply with no tokens", async () => {
+    const requests: ChatRequest[] = [];
+    const first = liveStream();
+    let calls = 0;
+    fakeFetch(
+      routes({
+        "POST /api/chat": (init) => {
+          calls += 1;
+          if (calls === 1) {
+            requests.push(JSON.parse(String(init?.body)) as ChatRequest);
+            return first.response;
+          }
+          if (calls === 2) {
+            requests.push(JSON.parse(String(init?.body)) as ChatRequest);
+            return { status: 404, body: { error: { code: "checkpoint_not_found", message: "No such checkpoint.", hint: null } } };
+          }
+          return cannedChat(requests)(init);
+        },
+      }),
+    );
+    renderAt(`/chat?run=${NEW}`);
+    await say("hi");
+    first.send({ prompt: "You: hi\nModel:" });
+    first.send(step(0, " He"));
+    await waitFor(() => expect(replyTokens(1)).toEqual(["␣He"]));
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument());
+
+    await say("again");
+    await screen.findByRole("alert");
+    expect(screen.getByText(/It is left out of the script/)).toBeInTheDocument();
+    await say("more");
+    await waitFor(() => expect(requests).toHaveLength(3));
+    expect(requests[1]?.messages).toEqual([
+      { role: "you", text: "hi" },
+      { role: "model", text: "He" },
+      { role: "you", text: "again" },
+    ]);
+    expect(requests[2]?.messages).toEqual([
+      { role: "you", text: "hi" },
+      { role: "model", text: "He" },
+      { role: "you", text: "again" },
+      { role: "you", text: "more" },
+    ]);
+  });
+
+  it("marks a reply whose stream ends without its last event as incomplete", async () => {
+    fakeFetch(routes({ "POST /api/chat": () => streamResponse([data({ prompt: "You: hi\nModel:" }), data(step(0, " ok"))]) }));
+    renderAt(`/chat?run=${NEW}`);
+    await say("hi");
+    expect(await screen.findByRole("alert")).toHaveTextContent("ended before the server finished it");
+    expect(screen.getByText("Incomplete")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("shows the exact text sent to the model, from the prompt event", async () => {
@@ -246,6 +313,9 @@ describe("Chat", () => {
     expect(replyTokens(2)).toEqual(["␣so"]);
     expect(screen.getByText("Incomplete")).toBeInTheDocument();
 
+    // The seed control changes, but the reply is asked for again with its own seed.
+    await userEvent.clear(screen.getByRole("spinbutton", { name: "Seed" }));
+    await userEvent.type(screen.getByRole("spinbutton", { name: "Seed" }), "9");
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(replyTokens(2)).toEqual(["␣ok", "↵"]));
     expect(requests[2]?.messages).toEqual(requests[1]?.messages);
@@ -277,6 +347,10 @@ describe("Chat", () => {
     const notice = await screen.findByRole("region", { name: "What you are talking to" });
     await waitFor(() => expect(notice).toHaveTextContent("Outpost docs"));
     expect(notice).toHaveTextContent("does not understand questions");
+    expect(notice).toHaveTextContent("maximum new tokens");
+    expect(notice).toHaveTextContent("cannot remember, look anything up or understand what you ask");
+    expect(notice).toHaveTextContent("machinery behind real assistants, at a scale you can inspect");
+    expect(notice).toHaveTextContent("fine-tuning an open model");
     expect(within(notice).getByRole("heading", { name: "A model continuing a script" })).toBeInTheDocument();
   });
 

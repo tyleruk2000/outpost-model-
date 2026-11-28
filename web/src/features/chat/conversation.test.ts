@@ -36,6 +36,22 @@ describe("the conversation as the server is sent it", () => {
     ]);
   });
 
+  it("leaves out an incomplete reply that has no tokens, and keeps one that has", () => {
+    const turns: Turn[] = [
+      { role: "you", text: "hi" },
+      { role: "model", reply: reply({ status: "failed", steps: [] }) },
+      { role: "you", text: "again" },
+      { role: "model", reply: reply({ status: "stopped", steps: [step(0, " so")] }) },
+      { role: "you", text: "more" },
+    ];
+    expect(messagesBefore(turns, 5)).toEqual([
+      { role: "you", text: "hi" },
+      { role: "you", text: "again" },
+      { role: "model", text: "so" },
+      { role: "you", text: "more" },
+    ]);
+  });
+
   it("gives an incomplete reply the text that arrived, cut as the server cuts it", () => {
     expect(replyText(reply({ status: "stopped", steps: [step(0, " he"), step(1, "llo")] }))).toBe("hello");
     expect(replyText(reply({ status: "failed", steps: [step(0, " ok"), step(1, ".\nYou")] }))).toBe("ok.");

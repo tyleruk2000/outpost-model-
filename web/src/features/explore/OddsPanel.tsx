@@ -7,6 +7,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { BarList } from "../../components/BarList";
+import { formatProbability } from "../../components/format";
 import { MAX_TEMPERATURE } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
@@ -20,11 +21,6 @@ const SLIDER_MAX = 2;
 const STEP = 0.05;
 /** How long the controls must be still before the odds are asked for again. */
 const SETTLE_MS = 150;
-
-function precise(prob: number): string {
-  if (prob > 0 && prob < 0.0005) return "<0.1%";
-  return `${(prob * 100).toFixed(1)}%`;
-}
 
 export function OddsPanel({ inputs, position, result }: StageProps) {
   const [temperature, setTemperature] = useState(1);
@@ -60,7 +56,7 @@ export function OddsPanel({ inputs, position, result }: StageProps) {
           items={rows.map((row) => ({ key: row.id, label: visibleText(row.text) || "∅", value: row.adjusted, compare: row.raw }))}
           label={`The likeliest next tokens after ${chosen ? exactText(chosen.text) : "the chosen token"}`}
           max={Math.max(raw[0]?.prob ?? 0, adjusted[0]?.prob ?? 0)}
-          format={precise}
+          format={formatProbability}
           valueName="After temperature and top-k"
           compareName="The model's own"
         />

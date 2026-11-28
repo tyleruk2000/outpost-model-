@@ -35,10 +35,26 @@ export interface TokenRef {
   step: number;
 }
 
+/** A reply stopped or failed part-way. */
+export function isIncomplete(reply: Reply): boolean {
+  return reply.status === "stopped" || reply.status === "failed";
+}
+
+/**
+ * Whether a reply is a line of the script sent with later messages: every reply but
+ * an incomplete one with no tokens, which would add an empty "Model:" line.
+ */
+export function inScript(reply: Reply): boolean {
+  return !(isIncomplete(reply) && reply.steps.length === 0);
+}
+
 /**
  * The text a reply stands for in the conversation. A finished reply's is the server's;
  * an unfinished one's is what arrived, cut as the server cuts it: up to the first
  * newline, without the space that follows "Model:".
+ *
+ * Token texts are joined here, so a token holding only part of a character (byte-pair
+ * encoding over bytes) reads as U+FFFD; the server's own text is decoded from the ids.
  */
 export function replyText(reply: Reply): string {
   if (reply.text !== null) return reply.text;
@@ -46,9 +62,14 @@ export function replyText(reply: Reply): string {
   return written.split("\n", 1)[0]?.replace(/^ /, "") ?? "";
 }
 
-/** The messages before turn `index`, as `POST /api/chat` takes them. */
+/** The messages before turn `index`, as `POST /api/chat` takes them; incomplete replies with no tokens are left out. */
 export function messagesBefore(turns: Turn[], index: number): ChatMessage[] {
-  return turns.slice(0, index).map((turn) => (turn.role === "you" ? { role: "you", text: turn.text } : { role: "model", text: replyText(turn.reply) }));
+  const messages: ChatMessage[] = [];
+  for (const turn of turns.slice(0, index)) {
+    if (turn.role === "you") messages.push({ role: "you", text: turn.text });
+    else if (inScript(turn.reply)) messages.push({ role: "model", text: replyText(turn.reply) });
+  }
+  return messages;
 }
 
 /** How many replies come before turn `before` (all of them if left out). */
@@ -67,7 +88,15 @@ export function promptUpTo(reply: Reply, index: number): string {
   );
 }
 
-/** Explore's step-through, on the same checkpoint, with that text as the prompt. */
+/**
+ * Explore's step-through, on the same checkpoint, with that text as the prompt.
+ *
+ * Explore's address carries a prompt only as text, which it cuts into tokens again.
+ * For a token holding part of a character (byte-pair encoding over bytes) the joined
+ * text has U+FFFD in its place, and a pair byte-pair encoding would merge may be read
+ * as one token: there Explore starts from slightly different tokens than the model
+ * read here.
+ */
 export function exploreLink(runId: string, checkpoint: number, reply: Reply, index: number): string {
   const search = new URLSearchParams({ run: runId, step: String(checkpoint), text: promptUpTo(reply, index), panel: "step" });
   return `/explore?${search.toString()}`;

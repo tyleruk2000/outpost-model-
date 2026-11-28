@@ -54,7 +54,7 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
             Send
           </button>
         )}
-        <span className="field__help" id={helpId} aria-live="polite">
+        <span className="field__help" id={helpId}>
           {streaming ? "The model is writing its reply…" : "Each message is one line of the script, and the whole conversation is sent with every message."}
         </span>
       </div>

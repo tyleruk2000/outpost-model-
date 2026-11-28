@@ -36,7 +36,9 @@ export function ContinuationNotice({ datasetName, prompt }: ContinuationNoticePr
           "its training text"
         )}
         , and never a conversation. The app writes this conversation out as a script, a line for you and a line for the model, and the model carries on from
-        "Model:" one token at a time, until it starts a new line.
+        "Model:" one token at a time, until it starts a new line or reaches the maximum new tokens. It cannot remember, look anything up or understand what you
+        ask; what it can show you is the machinery behind real assistants, at a scale you can inspect. Real question answering comes in a later part of this
+        project, fine-tuning an open model.
       </p>
       <div className="chat-notice__actions">
         <button type="button" className="button button--small" aria-expanded={showPrompt} aria-controls={promptId} onClick={() => setShowPrompt(!showPrompt)}>
