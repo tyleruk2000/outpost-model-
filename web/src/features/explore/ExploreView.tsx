@@ -1,20 +1,26 @@
 /**
  * One checkpoint, one prompt: the pickers and the prompt box, the prompt's tokens with
  * one chosen, the "you are here" pipeline, and the panels in the order data flows
- * through the model, as many as the model's kind lists.
+ * through the model, as many as the model's kind lists, then Step through and Compare.
+ *
+ * Choosing a generated token in Step through makes it the *moment* every panel shows:
+ * the prompt and the generated text up to that token, with that token chosen. The
+ * prompt box and the address keep the prompt itself, so Step through is not started
+ * again; a new prompt or checkpoint ends the moment.
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import type { RunInfo } from "../../api/types";
+import type { RunInfo, Token } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { datasetQuery } from "../datasets/queries";
-import { describeShape, RUN_STATUS_LABELS, shortId } from "../runs/queries";
 import { kindsQuery } from "../train/queries";
 import { AttentionPanel } from "./AttentionPanel";
+import { CheckpointPicker } from "./CheckpointPicker";
+import { Compare } from "./Compare";
 import { EmbeddingsPanel } from "./EmbeddingsPanel";
 import { LayersPanel } from "./LayersPanel";
 import { OddsPanel } from "./OddsPanel";
@@ -23,6 +29,7 @@ import { Pipeline } from "./Pipeline";
 import { PromptForm } from "./PromptForm";
 import { type PromptInputs, promptQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
+import { type Moment, StepThrough } from "./StepThrough";
 import { TokensPanel } from "./TokensPanel";
 
 export interface ExploreViewProps {
@@ -33,6 +40,22 @@ export interface ExploreViewProps {
 
 function hasWords(value: unknown): boolean {
   return typeof value === "string" && value.trim() !== "";
+}
+
+/**
+ * The moment's marks on the tokens the panels were given. The server cuts the text
+ * into tokens again (and to the context), so the marks are placed only when its
+ * tokens are the moment's own, or their last ones.
+ */
+export function alignMarks(shown: Token[], moment: Moment): Record<number, TokenMark> {
+  const start = moment.tokens.length - shown.length;
+  if (start < 0 || shown.some((token, index) => token.id !== moment.tokens[start + index]?.id)) return {};
+  const marks: Record<number, TokenMark> = {};
+  for (const [key, mark] of Object.entries(moment.marks)) {
+    const index = Number(key) - start;
+    if (index >= 0) marks[index] = mark;
+  }
+  return marks;
 }
 
 function scrollToSection(section: Section): void {
@@ -77,7 +100,13 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: needsPreview });
   const choosingPrompt = needsPreview && dataset.isPending;
   const text = params.text ?? defaultPrompt(run, dataset.data?.preview);
-  const inputs: PromptInputs = { runId: run.id, step, text };
+  const base: PromptInputs = { runId: run.id, step, text };
+  const baseKey = `${run.id}\u0000${step}\u0000${text}`;
+  // A moment of Step through, kept only while the prompt it was made from is the one open.
+  const [chosenMoment, setMoment] = useState<{ key: string; moment: Moment } | null>(null);
+  const moment = chosenMoment?.key === baseKey ? chosenMoment.moment : null;
+  const inputs: PromptInputs = moment ? { ...base, text: moment.text } : base;
+  const basePrompt = useQuery({ ...promptQuery(base), enabled: !choosingPrompt, placeholderData: keepPreviousData });
   const prompt = useQuery({ ...promptQuery(inputs), enabled: !choosingPrompt, placeholderData: keepPreviousData });
 
   const [current, setCurrent] = useState<Section | null>(params.panel);
@@ -106,36 +135,16 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
 
   const kind = kinds.data?.find((one) => one.id === run.kind);
   const panels = SECTIONS.filter((section) => kind?.explore_panels.includes(section));
-  const choosable = runs.filter((one) => one.checkpoints.length > 0 || one.id === run.id);
-
   const pickers = (
     <div className="explore-pickers">
-      <label className="field">
-        <span className="field__label">Run</span>
-        <select className="field__input" value={run.id} onChange={(event) => update({ run: event.target.value, step: null, pos: null })}>
-          {choosable.map((one) => {
-            const shape = describeShape(one.config);
-            return (
-              <option key={one.id} value={one.id}>
-                {shortId(one.id)}
-                {shape ? ` · ${shape}` : ""} · {RUN_STATUS_LABELS[one.status] ?? one.status}
-              </option>
-            );
-          })}
-        </select>
-      </label>
-      <label className="field">
-        <span className="field__label">Checkpoint</span>
-        <select className="field__input field__input--mono" value={String(step)} onChange={(event) => update({ step: Number(event.target.value), pos: null })}>
-          {!run.checkpoints.includes(step) ? <option value={String(step)}>step {formatCount(step)}</option> : null}
-          {[...run.checkpoints].reverse().map((one, index) => (
-            <option key={one} value={String(one)}>
-              step {formatCount(one)}
-              {index === 0 ? " (latest)" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      <CheckpointPicker
+        runs={runs}
+        run={run}
+        step={step}
+        runLabel="Run"
+        stepLabel="Checkpoint"
+        onChange={(id, at) => update(id === run.id ? { step: at, pos: null } : { run: id, step: null, pos: null })}
+      />
       {prompt.data ? (
         <p className="explore-pickers__arch">
           {prompt.data.arch.n_layer} {prompt.data.arch.n_layer === 1 ? "layer" : "layers"} · {prompt.data.arch.n_head} heads · width{" "}
@@ -150,6 +159,11 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
     <PromptForm key={text} text={text} onSubmit={(next) => update({ text: next, pos: null })} busy={prompt.isFetching && !choosingPrompt} />
   );
 
+  // The chosen token, in the tokens the panels are given.
+  const T = prompt.data?.tokens.length ?? 0;
+  const position = params.pos !== null && params.pos < T ? params.pos : T - 1;
+  const choose = (next: number) => update({ pos: Math.max(0, Math.min(T - 1, next)) }, true);
+
   let body;
   if (choosingPrompt || prompt.isPending) body = <Loading label="Running the prompt through the model" />;
   else if (prompt.isError) body = <ErrorState error={prompt.error} retry={() => void prompt.refetch()} />;
@@ -157,10 +171,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   else if (kinds.isError) body = <ErrorState error={kinds.error} retry={() => void kinds.refetch()} />;
   else {
     const result = prompt.data;
-    const T = result.tokens.length;
-    const position = params.pos !== null && params.pos < T ? params.pos : T - 1;
-    const choose = (next: number) => update({ pos: Math.max(0, Math.min(T - 1, next)) }, true);
     const marks: Record<number, TokenMark> = {};
+    if (moment) Object.assign(marks, alignMarks(result.tokens, moment));
     for (const index of result.unknown) marks[index] = "unknown";
     const go = (section: Section) => {
       setCurrent(section);
@@ -171,6 +183,16 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
     body = (
       <>
         <div className={ready ? "explore-strip" : "explore-strip explore-strip--stale"} aria-busy={!ready}>
+          {moment ? (
+            <p className="explore-strip__moment">
+              <span>
+                The prompt and the text generated up to step <span className="num">{moment.step + 1}</span> of Step through, as every panel below sees it.
+              </span>
+              <button type="button" className="button button--small" onClick={() => setMoment(null)}>
+                Back to the prompt
+              </button>
+            </p>
+          ) : null}
           <TokenStrip tokens={result.tokens} marks={marks} selected={position} onSelect={choose} label="Tokens of the prompt" />
         </div>
         <Pipeline arch={result.arch} panels={panels} current={current} onGo={go} tokens={result.tokens} position={position} onSelectPosition={choose} />
@@ -190,6 +212,28 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
     );
   }
 
+  // Outside the panels' loading and error states: while they load a new moment, or
+  // fail on one, the generated text stays.
+  const stepThrough =
+    panels.includes("step") && basePrompt.isSuccess && !basePrompt.isPlaceholderData ? (
+      <StepThrough
+        key={baseKey}
+        runId={run.id}
+        step={step}
+        prompt={text}
+        promptResult={basePrompt.data}
+        chosenStep={moment?.step ?? null}
+        onChooseMoment={(next) => {
+          setMoment(next ? { key: baseKey, moment: next } : null);
+          update({ pos: null }, true);
+        }}
+      />
+    ) : null;
+  const compare =
+    panels.includes("compare") && ready && prompt.isSuccess ? (
+      <Compare run={run} step={step} runs={runs} params={params} inputs={inputs} result={prompt.data} position={position} onSelectPosition={choose} update={update} />
+    ) : null;
+
   return (
     <div className="explore">
       <div className="explore-controls">
@@ -197,6 +241,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
         {form}
       </div>
       {body}
+      {stepThrough}
+      {compare}
     </div>
   );
 }

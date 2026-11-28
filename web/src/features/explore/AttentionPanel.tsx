@@ -34,7 +34,7 @@ interface Head {
 type ScaleMode = "fixed" | "own";
 
 /** Weights are shares of 1: the fixed scale's domain. A constant, so the map is not repainted on every render. */
-const SHARE: [number, number] = [0, 1];
+export const SHARE: [number, number] = [0, 1];
 
 function headName({ layer, head }: Head): string {
   return `Layer ${layer + 1}, head ${head + 1}`;
@@ -90,12 +90,13 @@ interface HeadGridProps {
   position: number;
   opened: Head | null;
   mode: ScaleMode;
-  onActivate: (head: Head | null) => void;
-  onOpen: (head: Head) => void;
+  onActivate?: (head: Head | null) => void;
+  /** Makes each head a button that opens it; without it, the grid is only to be read. */
+  onOpen?: (head: Head) => void;
 }
 
 /** Every head's strip. Memoised: only a new pattern, token, open head or scale redraws it. */
-const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, opened, mode, onActivate, onOpen }: HeadGridProps) {
+export const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, opened, mode, onActivate, onOpen }: HeadGridProps) {
   const heads = pattern[0]?.length ?? 0;
   return (
     <div className="attn-grid" style={{ gridTemplateColumns: `max-content repeat(${heads}, minmax(0, 1fr))` }}>
@@ -113,21 +114,34 @@ const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, opened, mod
           const which = { layer, head };
           const isOpen = opened?.layer === layer && opened.head === head;
           const most = largest(weights, position);
+          const label = `${headName(which)}: looks most at ${describeLooks(weights, tokens, position)}`;
+          const strip = (
+            <>
+              <HeadStrip weights={weights} upTo={position} domain={domainFor(mode, weights, position)} />
+              {mode === "own" ? <span className="attn-grid__max">largest {formatPercent(most)}</span> : null}
+            </>
+          );
+          if (!onOpen) {
+            return (
+              <div key={`${layer}-${head}`} className="attn-grid__cell attn-grid__cell--static" role="img" aria-label={label}>
+                {strip}
+              </div>
+            );
+          }
           return (
             <button
               key={`${layer}-${head}`}
               type="button"
               className={isOpen ? "attn-grid__cell attn-grid__cell--open" : "attn-grid__cell"}
               aria-pressed={isOpen}
-              aria-label={`${headName(which)}: looks most at ${describeLooks(weights, tokens, position)}`}
-              onPointerEnter={() => onActivate(which)}
-              onPointerLeave={() => onActivate(null)}
-              onFocus={() => onActivate(which)}
-              onBlur={() => onActivate(null)}
+              aria-label={label}
+              onPointerEnter={() => onActivate?.(which)}
+              onPointerLeave={() => onActivate?.(null)}
+              onFocus={() => onActivate?.(which)}
+              onBlur={() => onActivate?.(null)}
               onClick={() => onOpen(which)}
             >
-              <HeadStrip weights={weights} upTo={position} domain={domainFor(mode, weights, position)} />
-              {mode === "own" ? <span className="attn-grid__max">largest {formatPercent(most)}</span> : null}
+              {strip}
             </button>
           );
         }),

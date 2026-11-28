@@ -1,7 +1,8 @@
 /**
  * Explore's state lives in the address, so a link from a run ("Open in Explore") lands
  * on that checkpoint and any view can be bookmarked:
- * `/explore?run=<id>&step=<n>&text=<prompt>&pos=<index>&panel=<name>`.
+ * `/explore?run=<id>&step=<n>&text=<prompt>&pos=<index>&panel=<name>`, and for
+ * Compare the second checkpoint, `run2=<id>&step2=<n>`.
  *
  * With no `run`, the newest run that has a checkpoint is opened; with no `step`, its
  * latest checkpoint; with no `text`, a short default prompt; with no `pos`, the last
@@ -11,7 +12,7 @@
 import type { RunInfo } from "../../api/types";
 
 /** The panels, in the order data flows through the model. */
-export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "odds"] as const;
+export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export interface ExploreParams {
@@ -22,6 +23,9 @@ export interface ExploreParams {
   /** The chosen token's index; null for the last. */
   pos: number | null;
   panel: Section | null;
+  /** Compare's second checkpoint: its run (none chosen yet when null), and its step (null for the latest). */
+  run2: string | null;
+  step2: number | null;
 }
 
 function whole(value: string | null): number | null {
@@ -38,6 +42,8 @@ export function readParams(search: URLSearchParams): ExploreParams {
     text: text === null || text === "" ? null : text,
     pos: whole(search.get("pos")),
     panel: SECTIONS.includes(panel as Section) ? (panel as Section) : null,
+    run2: search.get("run2") || null,
+    step2: whole(search.get("step2")),
   };
 }
 

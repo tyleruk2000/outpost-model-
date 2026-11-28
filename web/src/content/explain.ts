@@ -38,7 +38,11 @@ export type ExplainTopic =
   | "logit_lens"
   | "next_token_odds"
   | "temperature"
-  | "top_k";
+  | "top_k"
+  | "generation_loop"
+  | "sampling"
+  | "kv_cache"
+  | "compare";
 
 export const explain: Record<ExplainTopic, ExplainEntry> = {
   lab_overview: {
@@ -247,5 +251,53 @@ export const explain: Record<ExplainTopic, ExplainEntry> = {
       "Try `k` = 1, which is the same as greedy, then 5, and see how much probability the tail held.",
     ].join("\n\n"),
     excerpt: "top_k",
+  },
+  generation_loop: {
+    title: "The generation loop",
+    body: [
+      "The model only ever answers one question: given these tokens, how likely is each possible next token? Writing text is a loop around that question, and each turn of it is one *step*:",
+      "1. Run the tokens so far through the model, `idx` of shape `(1, T)` to logits of shape `(1, T, V)`, and keep only the last row, `(V,)`: the scores for the token after the last one.",
+      "2. Reshape those scores into probabilities with temperature and top-k.",
+      "3. Pick one token at random, in proportion to its probability.",
+      "4. Append it, so the next step reads it as part of its input, and go back to 1.",
+      "The diagram shows the step chosen above with its real numbers: how many tokens went in, the likeliest candidates, and the one picked. The model reads at most `block_size` tokens, so once the text is longer it reads only the last `block_size` and forgets the start.",
+      "Here, **Next token** is one request for one step on the text so far, and **Run 20** is one request for 20 steps, streamed as they are made. Every request starts its random numbers afresh from its seed, so step `i` is asked for with seed + `i`: each step gets its own random draw, and the same steps on the same seed write the same text again. Run 20 from step `n` starts from seed + `n` and draws on from there, so it can write different text from twenty presses of Next token, but it too writes the same text every time.",
+      "Clicking another candidate *branches*: that step is asked for again with the token *forced*, and what came after it is dropped. The server still makes the random draw for a forced step, then takes the forced token instead, so within one request the later draws are the same as they would have been. Each request sends the text so far as text, which the server cuts into tokens again; with byte-pair encoding a new token can merge with the one before it, so a later step may read slightly different tokens from the ones generated.",
+      "Try a few presses of Next token, then click a less likely candidate and watch the text go another way; Undo puts the old text back.",
+    ].join("\n\n"),
+    excerpt: "generate_loop",
+  },
+  sampling: {
+    title: "Picking a token at random",
+    body: [
+      "The bars are the step's 20 likeliest candidates, with the probabilities the pick was made from: after temperature and top-k, not the model's own. The highlighted one is the token taken.",
+      "To pick, lay the tokens end to end along a line from 0 to 1, each taking up as much of the line as its probability. The running sums `ends = probs.cumsum()`, shape `(V,)`, are where each token's stretch ends. A random point on the line, `rand() × ends[-1]`, lands on one of them: the first token whose stretch ends beyond the point (`searchsorted`). A token at 30% is picked about three times in ten, so the favourite is not always the one chosen, and a token with probability 0 (cut off by top-k) takes up no room and can never be picked.",
+      "The random numbers come from their own generator, started from the seed on the CPU, so a seed means the same thing on any machine. At temperature 0 all the probability is on the top score, so every draw lands on it and the seed makes no difference.",
+      "Try the same seed twice (Start again, then the same steps): the same text comes back. Then change the seed, or raise the temperature, and see how soon the text goes its own way.",
+    ].join("\n\n"),
+    excerpt: "sample",
+  },
+  kv_cache: {
+    title: "The key-value cache",
+    body: [
+      "In every block, attention makes a query, a key and a value for each token. A new token's query is compared with the keys of every token up to it, and it gathers their values. Without a cache, every step runs the whole text through the model again and makes every key and value again, though all but the newest are exactly what the last step made.",
+      "**What is stored:** for each layer, the keys and the values of every token so far, two tensors of shape `(1, H, T, D)`. With the cache, a step runs only the new token: its query, shape `(1, H, 1, D)`, is scored against the cached keys with its own appended, `(1, H, T, D)`, and its own key and value are added to the cache (`torch.cat` along the positions).",
+      "**Why the earlier ones never need making again:** attention is causal. A token's key and value come from its own vector in that layer, which depends only on it and the tokens before it, since no position can see a later one. Adding a token at the end changes nothing at the positions before it.",
+      "**What it costs:** memory. The cache holds `2 × n_layer × T × n_embd` numbers, growing by `2 × n_layer × n_embd` with every token; at 4 bytes a number, a 6-layer model 384 wide needs about 18 KB per token. Large models with long texts spend most of their memory here.",
+      "**What it changes:** speed, not the text. Both ways compute the same numbers, but add them up in a different order, so they can differ in the last decimal places; only a near tie between two tokens could ever tip the other way. The race below runs the same prompt, seed and length both ways and says whether the two texts came out identical.",
+      "The row of cells shows the step chosen above: each cell a position the model read, *computed* this step or *reused* from the cache. The first step of a request has an empty cache and computes the whole text; after that it is one position a step. Each Next token is a request of its own, and the cache lasts only for one request, so a single step always computes everything: Run 20 and the race show the reuse.",
+      "**Past the context:** once the text is longer than `block_size`, the model reads only the last `block_size` tokens, and the window slides along by one each step. Every token in it is now one position earlier than before, so its position embedding has changed, and with it every key and value made from it: everything cached would be wrong. So the cache is dropped and every step recomputes the whole window, and the cell row shows no reuse.",
+      "Try the race with a length that runs past the context, and watch the cache's line climb to meet the other once the window starts to slide.",
+    ].join("\n\n"),
+    excerpt: "kv_cache",
+  },
+  compare: {
+    title: "Two checkpoints on one prompt",
+    body: [
+      "The same prompt runs through two checkpoints, and each side shows what that model made of it: its tokens, the chosen token's attention in every head, the logit lens with the final answer traced through the stages, and the likeliest next tokens. Every number on each side comes from that checkpoint alone.",
+      "Two checkpoints of one run share their tokeniser and their shape, so the views line up token for token, and choosing a token on one side chooses it on both. Between an early and a late checkpoint, look for attention patterns that sharpen (a head that settles on the previous token), an answer that forms in an earlier block, and odds that go from nearly even to confident.",
+      "Two runs with different tokenisers cut the same text into different tokens, so token 3 on one side is not token 3 on the other: the two sides no longer line up, and each keeps its own chosen token. Two runs of different shapes have different numbers of layers and heads, so their grids differ in size too.",
+      "Try the run's first checkpoint against its last: the first often guesses almost evenly, or repeats the commonest tokens of the training text.",
+    ].join("\n\n"),
   },
 };

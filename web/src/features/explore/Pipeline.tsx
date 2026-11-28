@@ -1,6 +1,6 @@
 /**
- * "You are here": the model's stages in a row, from the text to the probabilities,
- * kept in view while the panels scroll past. The stage the current panel shows is
+ * "You are here": the model's stages in a row, from the text to the probabilities and
+ * the pick that sends generation round again, kept in view while the panels scroll past. The stage the current panel shows is
  * marked; choosing a stage scrolls to its panel. Beside it, the chosen token, with
  * buttons to step to its neighbours from anywhere on the page.
  */
@@ -9,7 +9,7 @@ import type { ArchInfo, Token } from "../../api/types";
 import { exactText } from "../../components/TokenStrip";
 import type { Section } from "./state";
 
-type Stage = "text" | "tokens" | "embeddings" | "blocks" | "unembed" | "probabilities";
+type Stage = "text" | "tokens" | "embeddings" | "blocks" | "unembed" | "probabilities" | "pick";
 
 /** Which stages each panel shows. */
 const SHOWN: Record<Section, Stage[]> = {
@@ -18,6 +18,8 @@ const SHOWN: Record<Section, Stage[]> = {
   attention: ["blocks"],
   layers: ["blocks", "unembed"],
   odds: ["probabilities"],
+  step: ["pick"],
+  compare: [],
 };
 
 /** The panel a stage leads to. */
@@ -28,6 +30,7 @@ const PANEL: Record<Stage, Section> = {
   blocks: "attention",
   unembed: "layers",
   probabilities: "odds",
+  pick: "step",
 };
 
 /** Where a stage leads when its own panel is not shown (a kind without attention still has layers). */
@@ -66,9 +69,11 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
         return "Final norm and unembed";
       case "probabilities":
         return "Probabilities";
+      case "pick":
+        return "Pick and repeat";
     }
   };
-  const stages: Stage[] = ["text", "tokens", "embeddings", "blocks", "unembed", "probabilities"];
+  const stages: Stage[] = ["text", "tokens", "embeddings", "blocks", "unembed", "probabilities", "pick"];
   const token = tokens[position];
 
   return (

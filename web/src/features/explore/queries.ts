@@ -8,8 +8,8 @@
  * under, since what a saved checkpoint answers never changes.
  */
 
-import { api } from "../../api/client";
-import type { InspectPart, InspectRequest, InspectResult, Neighbour, VocabPoint } from "../../api/types";
+import { api, streamPost } from "../../api/client";
+import type { DoneEvent, GenerateEvent, GenerateRequest, GenStep, InspectPart, InspectRequest, InspectResult, Neighbour, VocabPoint } from "../../api/types";
 
 type Signal = { signal: AbortSignal };
 
@@ -116,4 +116,25 @@ export function neighboursQuery(runId: string, step: number, tokenId: number) {
     queryFn: ({ signal }: Signal) => api.post<Neighbour[]>(`${runPath(runId)}/neighbours`, { step, token_id: tokenId, k: NEIGHBOURS }, { signal }),
     staleTime: Infinity,
   };
+}
+
+/**
+ * Continue a text with `POST /api/generate`, calling `onStep` with each step as it
+ * streams in. Resolves with the final event; rejects with the server's error, or
+ * with the abort when `signal` stops it part-way (the steps before it have been
+ * delivered). Not a query: each call is the person's action, and its answer is
+ * kept by the screen that asked.
+ */
+export async function generate(body: GenerateRequest, onStep: (step: GenStep) => void, signal?: AbortSignal): Promise<DoneEvent | null> {
+  let done: DoneEvent | null = null;
+  await streamPost<GenerateEvent>(
+    "/api/generate",
+    body,
+    (event) => {
+      if ("done" in event) done = event;
+      else onStep(event);
+    },
+    { signal },
+  );
+  return done;
 }
