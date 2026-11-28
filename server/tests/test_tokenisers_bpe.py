@@ -23,6 +23,9 @@ class RecordingBus:
     def publish(self, event: dict) -> None:
         self.events.append(event)
 
+    def close(self) -> None:
+        """Nothing listens to this bus, so there is no stream to end."""
+
 
 @pytest.fixture(scope="module")
 def sample_tokeniser() -> BPETokeniser:

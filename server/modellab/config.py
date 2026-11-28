@@ -10,12 +10,28 @@ from modellab.errors import LabError
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HOST = "127.0.0.1"
 PORT = 8321
+# The built web app the server hands to the browser (`cd web && pnpm build` makes it).
+WEB_DIST = REPO_ROOT / "web" / "dist"
 
 
 def default_data_dir() -> Path:
     """The data directory: `MODELLAB_DATA` if set, else `<repo>/data`."""
     configured = os.environ.get("MODELLAB_DATA")
     return Path(configured).expanduser().resolve() if configured else REPO_ROOT / "data"
+
+
+def default_port() -> int:
+    """The port to serve on: `PORT` if set, else 8321. The host is always 127.0.0.1."""
+    configured = os.environ.get("PORT", "").strip()
+    if not configured:
+        return PORT
+    if not configured.isdigit() or not 1 <= int(configured) <= 65535:
+        raise LabError(
+            "bad_port",
+            f"PORT is set to {configured!r}, which is not a port number.",
+            "Set PORT to a whole number from 1 to 65535, or unset it to use 8321.",
+        )
+    return int(configured)
 
 
 def available_devices() -> list[str]:

@@ -7,12 +7,13 @@ from pathlib import Path
 
 import torch
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from modellab import events
 from modellab.chat import routes as chat_routes
-from modellab.config import available_devices, pick_device
+from modellab.config import WEB_DIST, available_devices, pick_device
 from modellab.datasets import routes as datasets_routes
-from modellab.errors import install_error_handler
+from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
@@ -38,14 +39,75 @@ def system(request: Request) -> dict:
     }
 
 
-def create_app(data_dir: Path) -> FastAPI:
-    """Build the app around `data_dir`, which holds all of its state and is created if missing."""
+# Every method a request can use, so an unknown API path is the same 404 for each.
+ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+
+# Vite names everything under `assets/` after its content, so a changed file gets a
+# new name and the old one can be cached for good. Anything else (the page above
+# all) must be asked for afresh, or the browser would keep running an old app.
+CACHE_FOREVER = "public, max-age=31536000, immutable"
+CACHE_NEVER = "no-cache"
+
+NOT_BUILT = """The web app has not been built yet, so there is nothing to show here.
+
+To build it and start the lab, run this from the repository:
+
+    scripts/start.sh
+
+Or build it by hand, then reload this page:
+
+    cd web && pnpm install && pnpm build
+
+(The server looked for {index}.)
+"""
+
+
+def add_web_app(app: FastAPI, web_dist: Path) -> None:
+    """Serve the built web app from `web_dist`, after every API route.
+
+    A file in it is sent as it is; any other path that is not under /api gets the
+    page, whose router shows the screen for it. Unknown /api paths are LabError 404s.
+    """
+
+    @app.api_route("/api/{rest:path}", methods=ALL_METHODS, include_in_schema=False)
+    def unknown_api(request: Request, rest: str) -> None:
+        raise LabError(
+            "not_found",
+            f"There is nothing at {request.method} /api/{rest}.",
+            "Check the address and the method; if this page is from an older version of the lab, reload it.",
+            status=404,
+        )
+
+    root = web_dist.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def web_page(path: str) -> Response:
+        index = root / "index.html"
+        if not index.is_file():
+            return PlainTextResponse(NOT_BUILT.format(index=index), status_code=503)
+        wanted = (root / path).resolve()
+        # `resolve` has followed any `..`; whatever is outside the folder is not sent.
+        if wanted != root and wanted.is_relative_to(root) and wanted.is_file():
+            cache = CACHE_FOREVER if wanted.is_relative_to(root / "assets") else CACHE_NEVER
+            return FileResponse(wanted, headers={"Cache-Control": cache})
+        if path.startswith("assets/"):
+            # A page from an older build asking for a bundle that has gone: the page
+            # (HTML) in its place would only fail later, as a script that will not parse.
+            return PlainTextResponse(f"There is no file at /{path}.", status_code=404)
+        return FileResponse(index, headers={"Cache-Control": CACHE_NEVER})
+
+
+def create_app(data_dir: Path, web_dist: Path = WEB_DIST) -> FastAPI:
+    """Build the app around `data_dir`, which holds all of its state and is created if
+    missing, serving the built web app from `web_dist` (which need not exist yet)."""
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
+        # Open event streams end, so nothing waits on them.
+        app.state.bus.close()
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps serving.
         await asyncio.to_thread(app.state.worker.shutdown)
@@ -73,5 +135,7 @@ def create_app(data_dir: Path) -> FastAPI:
     app.include_router(inspect_routes.router)
     app.include_router(chat_routes.router)
     app.include_router(source_routes.router)
+    # Last, so every API route above is matched first.
+    add_web_app(app, Path(web_dist))
 
     return app

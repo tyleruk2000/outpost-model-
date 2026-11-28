@@ -1,0 +1,195 @@
+/**
+ * The main journey through the lab, as a person would take it, in a real browser
+ * with every request off this machine blocked.
+ */
+
+import { expect, type Locator, type Page, test as base } from "@playwright/test";
+
+/** Hosts the lab may talk to: this machine, and nothing else. */
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
+
+const test = base.extend<{ watch: void }>({
+  // Every test: block and remember any request off this machine, remember every
+  // console error and uncaught exception, and fail the test if there were any.
+  watch: [
+    async ({ context, page }, use) => {
+      const outbound: string[] = [];
+      const errors: string[] = [];
+      await context.route("**/*", (route) => {
+        const url = route.request().url();
+        if (LOCAL_HOSTS.has(new URL(url).hostname)) return route.fallback();
+        outbound.push(url);
+        return route.abort("blockedbyclient");
+      });
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(`console: ${message.text()}`);
+      });
+      page.on("pageerror", (error) => errors.push(`uncaught: ${error.message}`));
+      await use();
+      expect(outbound, "requests off this machine").toEqual([]);
+      expect(errors, "console errors").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+/** Chooses the option of `select` whose label starts with `start`. */
+async function choose(select: Locator, start: string): Promise<void> {
+  const value = await select.getByRole("option", { name: new RegExp(`^${start}`) }).getAttribute("value");
+  await select.selectOption(value ?? "");
+}
+
+function nav(page: Page) {
+  return page.getByRole("navigation", { name: "Main" });
+}
+
+function header(page: Page) {
+  return page.getByRole("banner");
+}
+
+/** Makes a dataset from the built-in sample, and a character tokeniser for it. */
+async function makeDatasetAndTokeniser(page: Page, name: string): Promise<void> {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New dataset" }).first().click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("radio", { name: /built-in sample/ }).check();
+  await page.getByRole("button", { name: "Make dataset" }).click();
+  await expect(page.getByRole("table", { name: "Datasets" }).getByRole("link", { name, exact: true })).toBeVisible();
+
+  await nav(page).getByRole("link", { name: "Tokenisers" }).click();
+  await page.getByRole("button", { name: "New tokeniser" }).first().click();
+  await choose(page.getByRole("combobox", { name: "Dataset" }), `${name} \\(`);
+  await page.getByRole("radio", { name: /^Character/ }).check();
+  await page.getByRole("button", { name: "Make tokeniser" }).click();
+  const row = page.getByRole("table", { name: "Tokenisers" }).getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+  await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
+}
+
+/** Fills in Train for `dataset` with the Tiny preset and `steps`, starts it, and returns the run's id. */
+async function startTinyRun(page: Page, dataset: string, steps: number): Promise<string> {
+  await nav(page).getByRole("link", { name: "Train" }).click();
+  await choose(page.getByRole("combobox", { name: "Dataset" }), `${dataset} \\(`);
+  await expect(page.getByRole("combobox", { name: "Tokeniser" })).toContainText("Character");
+  await page.getByRole("button", { name: "Tiny" }).click();
+  await page.getByRole("textbox", { name: "Training steps" }).fill(String(steps));
+  await page.getByRole("button", { name: "Start training" }).click();
+  await expect(page).toHaveURL(/\/runs\/[0-9a-f]+$/);
+  return new URL(page.url()).pathname.split("/").pop() as string;
+}
+
+/** The step the run page shows, from "step N of M". */
+async function shownStep(page: Page): Promise<number> {
+  const text = await page.getByRole("region", { name: "Run status" }).getByText(/^step [\d,]+ of/).textContent();
+  return Number((text ?? "").match(/step ([\d,]+)/)?.[1]?.replace(/,/g, "") ?? Number.NaN);
+}
+
+test("a first model, from the sample text to a chat", async ({ page }) => {
+  let runId = "";
+
+  await test.step("make a dataset from the built-in sample and a character tokeniser", async () => {
+    await makeDatasetAndTokeniser(page, "Sample");
+  });
+
+  await test.step("train the Tiny preset for 40 steps", async () => {
+    runId = await startTinyRun(page, "Sample", 40);
+    await expect(header(page).getByRole("link", { name: new RegExp(`^Running Run ${runId.slice(0, 6)} step`) })).toBeVisible();
+  });
+
+  await test.step("wait for it to finish", async () => {
+    const status = page.getByRole("region", { name: "Run status" });
+    await expect(status.getByText("Finished", { exact: true })).toBeVisible({ timeout: 45_000 });
+    await expect(status.getByText("step 40 of 40")).toBeVisible();
+    await expect(header(page).getByText("No run training")).toBeVisible();
+  });
+
+  await test.step("the loss chart has points and a sample is shown", async () => {
+    await expectLossChartFromStep1To40(page);
+    const samples = page.getByRole("region", { name: "Samples" });
+    await expect(samples.getByText(/Step 40 · validation loss/)).toBeVisible();
+    await expect(samples.getByRole("slider", { name: "Sample at evaluation" })).toBeVisible();
+  });
+
+  await test.step("after a reload the run still shows its loss chart, read from disk", async () => {
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Run status" }).getByText("Finished", { exact: true })).toBeVisible();
+    await expectLossChartFromStep1To40(page);
+  });
+
+  await test.step("open it in Explore, run a prompt, and see a 2 by 2 grid of heads", async () => {
+    await page.getByRole("link", { name: "Open step 40 in Explore" }).click();
+    // Explore opens on a prompt of its own; wait for it, then write another.
+    const promptTokens = page.getByRole("listbox", { name: "Tokens of the prompt" });
+    await expect(promptTokens.getByRole("option").first()).toBeVisible();
+    await page.getByRole("textbox", { name: "Prompt" }).fill("th");
+    await page.getByRole("button", { name: "Run the prompt" }).click();
+    await expect(promptTokens.getByRole("option")).toHaveCount(2);
+    await expect(promptTokens.getByRole("option").first()).toHaveAccessibleName(/^t \d+$/);
+    await expect(promptTokens.getByRole("option").last()).toHaveAccessibleName(/^h \d+$/);
+    const attention = page.getByRole("region", { name: "Attention" });
+    // Tiny has 2 layers of 2 heads: one cell of the grid for each.
+    const heads = attention.getByRole("button", { name: /^Layer \d, head \d: looks most at/ });
+    await expect(heads).toHaveCount(4);
+    for (const name of ["Layer 1, head 1", "Layer 1, head 2", "Layer 2, head 1", "Layer 2, head 2"]) {
+      await expect(attention.getByRole("button", { name: new RegExp(`^${name}:`) })).toBeVisible();
+    }
+    // Opened with the keyboard, the head's whole pattern: one row and column per token of "th".
+    await attention.getByRole("button", { name: /^Layer 1, head 1:/ }).press("Enter");
+    await expect(attention.getByRole("group", { name: /^Layer 1, head 1: every token's attention: 2 by 2;/ })).toBeVisible();
+  });
+
+  await test.step("step through three tokens", async () => {
+    const stepThrough = page.getByRole("region", { name: "Step through" });
+    const text = stepThrough.getByRole("listbox", { name: "The text so far" });
+    for (let made = 1; made <= 3; made++) {
+      await stepThrough.getByRole("button", { name: "Next token" }).click();
+      await expect(text.getByRole("option", { name: /\(generated\)$/ })).toHaveCount(made);
+    }
+    await expect(text.getByRole("option")).toHaveCount(2 + 3);
+    await expect(stepThrough.getByText("3 tokens generated after the prompt's 2.", { exact: false })).toBeVisible();
+  });
+
+  await test.step('chat: send "hello" and a reply appears', async () => {
+    await nav(page).getByRole("link", { name: "Chat" }).click();
+    await expect(page.getByRole("heading", { name: "Chat", level: 1 })).toBeVisible();
+    await page.getByRole("combobox", { name: "Run", exact: true }).selectOption(runId);
+    await page.getByRole("textbox", { name: "Your message" }).fill("hello");
+    await page.getByRole("button", { name: "Send" }).click();
+    const messages = page.getByRole("list", { name: "Messages" });
+    await expect(messages.getByRole("listitem").filter({ hasText: "You" }).getByText("hello")).toBeVisible();
+    const reply = messages.getByRole("listbox", { name: "Reply 1, token by token" });
+    await expect(reply.getByRole("option").first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Conversation" }).getByRole("status")).toHaveText(/^Model: \S/);
+  });
+});
+
+/** The loss chart reads, with the keyboard, from step 1 to step 40. */
+async function expectLossChartFromStep1To40(page: Page): Promise<void> {
+  const loss = page.getByRole("region", { name: "Loss" });
+  const chart = loss.getByRole("group", { name: "Loss against step: use the arrow keys to read the values" });
+  await expect(chart).toBeVisible();
+  await expect(loss.getByRole("list", { name: "Latest values" })).toContainText("Validation loss");
+  await chart.press("Home");
+  await expect(loss.getByText(/^Step 1: Training loss \(each step\) \d/)).toBeVisible();
+  await chart.press("End");
+  await expect(loss.getByText(/^Step 40: Training loss \(each step\) \d/)).toBeVisible();
+}
+
+test("a reload in the middle of a run carries on with the live view", async ({ page }) => {
+  await makeDatasetAndTokeniser(page, "Reload sample");
+  // Long enough to still be training after the reload; stopped at the end.
+  await startTinyRun(page, "Reload sample", 5000);
+  const status = page.getByRole("region", { name: "Run status" });
+  await expect(status.getByText("Running", { exact: true })).toBeVisible();
+  await expect.poll(() => shownStep(page)).toBeGreaterThan(0);
+
+  await page.reload();
+  await expect(status.getByText("Running", { exact: true })).toBeVisible();
+  const afterReload = await shownStep(page);
+  // The step keeps moving without another reload: the live stream is back.
+  await expect.poll(() => shownStep(page)).toBeGreaterThan(afterReload);
+  await expect(header(page).getByRole("link", { name: /^Running Run/ })).toBeVisible();
+
+  await status.getByRole("button", { name: "Stop" }).click();
+  await expect(status.getByText(/^Stopped at step/)).toBeVisible();
+  await expect(header(page).getByText("No run training")).toBeVisible();
+});

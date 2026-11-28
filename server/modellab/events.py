@@ -17,19 +17,28 @@ class Subscription:
     def __init__(self, bus: "EventBus", loop: asyncio.AbstractEventLoop):
         self._bus = bus
         self.loop = loop
-        # Each event as the JSON text it was published as.
-        self.queue: asyncio.Queue[str] = asyncio.Queue()
+        # Each event as the JSON text it was published as; None once the bus has closed.
+        self.queue: asyncio.Queue[str | None] = asyncio.Queue()
+        self._ended = False
 
     def __aiter__(self) -> "Subscription":
         return self
 
     async def __anext__(self) -> dict:
+        text = await self.next_text()
+        if text is None:
+            raise StopAsyncIteration
         # Parsed afresh for each listener, so no two share (and can change) one dict.
-        return json.loads(await self.next_text())
+        return json.loads(text)
 
-    async def next_text(self) -> str:
-        """The next event, as JSON text."""
-        return await self.queue.get()
+    async def next_text(self) -> str | None:
+        """The next event, as JSON text, or None once the bus has closed (and ever after)."""
+        if self._ended:
+            return None
+        text = await self.queue.get()
+        if text is None:
+            self._ended = True
+        return text
 
     async def aclose(self) -> None:
         self._bus._remove(self)
@@ -41,6 +50,7 @@ class EventBus:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._subscriptions: list[Subscription] = []
+        self._closed = False
 
     def publish(self, event: dict) -> None:
         """Deliver `event` to every current subscriber, each on its own event loop.
@@ -61,11 +71,34 @@ class EventBus:
                 self._remove(subscription)
 
     def subscribe(self) -> Subscription:
-        """Start listening; call from inside a running event loop. Events published after this arrive."""
+        """Start listening; call from inside a running event loop. Events published after this arrive.
+
+        Once the bus has closed, the subscription ends at once.
+        """
         subscription = Subscription(self, asyncio.get_running_loop())
         with self._lock:
-            self._subscriptions.append(subscription)
+            if self._closed:
+                subscription.queue.put_nowait(None)
+            else:
+                self._subscriptions.append(subscription)
         return subscription
+
+    def close(self) -> None:
+        """End every subscription, now and to come: the app is stopping.
+
+        An open event stream is a response that never finishes, and the server waits
+        for open responses before it stops; ending the streams lets it stop at once.
+        Safe to call from any thread, and more than once.
+        """
+        with self._lock:
+            self._closed = True
+            subscriptions = list(self._subscriptions)
+            self._subscriptions.clear()
+        for subscription in subscriptions:
+            try:
+                subscription.loop.call_soon_threadsafe(subscription.queue.put_nowait, None)
+            except RuntimeError:
+                pass  # Its loop has closed already; nothing is listening.
 
     def _remove(self, subscription: Subscription) -> None:
         with self._lock:
@@ -74,7 +107,10 @@ class EventBus:
 
 
 async def event_stream(bus: EventBus, heartbeat_seconds: float = HEARTBEAT_SECONDS) -> AsyncIterator[str]:
-    """SSE text: one JSON object per `data:` line, and a comment line when nothing has happened for a while."""
+    """SSE text: one JSON object per `data:` line, and a comment line when nothing has happened for a while.
+
+    Ends when the bus closes; the browser then reconnects on its own once the server is back.
+    """
     subscription = bus.subscribe()
     try:
         while True:
@@ -84,6 +120,8 @@ async def event_stream(bus: EventBus, heartbeat_seconds: float = HEARTBEAT_SECON
                 # A comment keeps proxies and the browser from treating the stream as dead.
                 yield ": heartbeat\n\n"
                 continue
+            if text is None:
+                return
             yield f"data: {text}\n\n"
     finally:
         await subscription.aclose()

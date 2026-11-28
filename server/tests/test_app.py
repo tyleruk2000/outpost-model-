@@ -4,7 +4,7 @@ import threading
 import pytest
 import torch
 
-from modellab.config import available_devices, pick_device
+from modellab.config import available_devices, default_port, pick_device
 from modellab.errors import LabError
 from modellab.events import event_stream
 
@@ -26,6 +26,8 @@ def test_lab_error_shape(lab):
     def boom():
         raise LabError("x", "m", "h", status=409)
 
+    # Ahead of the web app's catch-all route, which would otherwise answer first.
+    lab.app.router.routes.insert(0, lab.app.router.routes.pop())
     r = lab.client.get("/boom")
     assert r.status_code == 409
     assert r.json() == {"error": {"code": "x", "message": "m", "hint": "h"}}
@@ -78,3 +80,21 @@ def test_pick_device_refuses_a_device_that_is_not_there():
     with pytest.raises(LabError) as caught:
         pick_device(missing)
     assert caught.value.code == "device_unavailable"
+
+
+def test_port_defaults_to_8321(monkeypatch):
+    monkeypatch.delenv("PORT", raising=False)
+    assert default_port() == 8321
+
+
+def test_port_can_be_changed_with_PORT(monkeypatch):
+    monkeypatch.setenv("PORT", "9001")
+    assert default_port() == 9001
+
+
+@pytest.mark.parametrize("value", ["eighty", "0", "70000"])
+def test_a_port_that_cannot_be_used_is_refused(monkeypatch, value):
+    monkeypatch.setenv("PORT", value)
+    with pytest.raises(LabError) as caught:
+        default_port()
+    assert caught.value.code == "bad_port"
