@@ -11,7 +11,7 @@ import { TokenisersScreen } from "../features/tokenisers/TokenisersScreen";
 import { TrainScreen } from "../features/train/TrainScreen";
 import { Loading } from "../components/StateViews";
 import { Layout } from "./Layout";
-import { NotFound, PlaceholderPage, RouteError } from "./Placeholder";
+import { NotFound, RouteError } from "./Placeholder";
 
 export { navItems } from "./nav";
 
@@ -35,7 +35,11 @@ export const appRoutes: RouteObject[] = [
             // Shown while the screen's code loads, when the app is first opened on it.
             HydrateFallback: () => <Loading label="Loading Explore" />,
           },
-          { path: "chat/*", element: <PlaceholderPage title="Chat" lede="A trained model continuing a conversation, one token at a time." /> },
+          {
+            path: "chat/*",
+            lazy: async () => ({ Component: (await import("../features/chat/ChatScreen")).ChatScreen }),
+            HydrateFallback: () => <Loading label="Loading Chat" />,
+          },
           { path: "*", element: <NotFound /> },
         ],
       },

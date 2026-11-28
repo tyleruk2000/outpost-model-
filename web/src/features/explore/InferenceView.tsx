@@ -15,14 +15,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { GenStep } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { MAX_NEW_TOKENS } from "../../components/GenerationSettings";
 import { LineChart } from "../../components/LineChart";
 import { ErrorState } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import { formatPercent } from "./odds";
 import { generate } from "./queries";
 
-/** The routes' limit on new tokens (`chat/routes.py` `MAX_NEW_TOKENS`). */
-export const MAX_NEW_TOKENS = 500;
 
 /** What a request for steps is asked with, apart from the text, the length and the cache. */
 export interface SamplingSettings {

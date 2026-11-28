@@ -7,6 +7,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { BarList } from "../../components/BarList";
+import { MAX_TEMPERATURE } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import { useDebounced } from "../tokenisers/useDebounced";
@@ -14,8 +15,7 @@ import { describeOdds, mergeOdds } from "./odds";
 import { Panel, type StageProps } from "./Panel";
 import { oddsQuery } from "./queries";
 
-/** The routes' limit (`sampling.py` `MAX_TEMPERATURE`); the slider stops at 2, where most of the change has happened. */
-const MAX_TEMPERATURE = 100;
+// The slider stops at 2, where most of the change has happened; the box goes up to the routes' limit.
 const SLIDER_MAX = 2;
 const STEP = 0.05;
 /** How long the controls must be still before the odds are asked for again. */

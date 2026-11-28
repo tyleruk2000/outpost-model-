@@ -14,10 +14,11 @@
  * With `onSelect`, the strip is a listbox and each token an option that Enter, Space
  * or a click chooses; without it, a plain list.
  *
- * Used by the Tokenisers screen, Explore and Chat.
+ * Used by the Tokenisers screen, Explore and Chat; `VisibleWhitespace` draws a whole
+ * text the same way.
  */
 
-import { type FocusEvent, type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { type FocusEvent, Fragment, type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Token } from "../api/types";
 import "./TokenStrip.css";
 
@@ -95,6 +96,28 @@ export function visibleText(text: string): string {
   return segments(text)
     .map((segment) => segment.text)
     .join("");
+}
+
+/**
+ * A whole text drawn as the model reads it: its whitespace made visible as a token
+ * box draws it, with each newline still starting a new line. For a block of text
+ * (Chat's "exact text sent to the model"), inside a `pre`.
+ */
+export function VisibleWhitespace({ text }: { text: string }) {
+  return (
+    <>
+      {segments(text).map((segment, index) =>
+        segment.drawn ? (
+          <Fragment key={index}>
+            <span className="token__drawn">{segment.text}</span>
+            {segment.text === "↵" ? "\n" : null}
+          </Fragment>
+        ) : (
+          segment.text
+        ),
+      )}
+    </>
+  );
 }
 
 function TokenText({ text }: { text: string }) {

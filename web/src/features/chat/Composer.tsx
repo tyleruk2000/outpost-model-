@@ -1,0 +1,63 @@
+/**
+ * The box the person writes in. One line, since each message is one line of the
+ * script; disabled while a reply is being written, when Stop takes Send's place.
+ */
+
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+
+export interface ComposerProps {
+  streaming: boolean;
+  onSend: (text: string) => void;
+  onStop: () => void;
+}
+
+export function Composer({ streaming, onSend, onStop }: ComposerProps) {
+  const [draft, setDraft] = useState("");
+  const helpId = useId();
+  const input = useRef<HTMLInputElement | null>(null);
+
+  // When a reply ends, focus goes back to the box if nothing else holds it (the Stop
+  // button that had it is gone, and the box was disabled).
+  useEffect(() => {
+    if (!streaming && (document.activeElement === document.body || document.activeElement === null)) input.current?.focus();
+  }, [streaming]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (streaming || draft.trim() === "") return;
+    onSend(draft);
+    setDraft("");
+  };
+
+  return (
+    <form className="chat-composer" onSubmit={submit}>
+      <label className="field chat-composer__field">
+        <span className="field__label">Your message</span>
+        <input
+          ref={input}
+          type="text"
+          className="field__input"
+          value={draft}
+          disabled={streaming}
+          autoComplete="off"
+          aria-describedby={helpId}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+      </label>
+      <div className="chat-composer__actions">
+        {streaming ? (
+          <button type="button" className="button" onClick={onStop}>
+            Stop
+          </button>
+        ) : (
+          <button type="submit" className="button button--primary" disabled={draft.trim() === ""}>
+            Send
+          </button>
+        )}
+        <span className="field__help" id={helpId} aria-live="polite">
+          {streaming ? "The model is writing its reply…" : "Each message is one line of the script, and the whole conversation is sent with every message."}
+        </span>
+      </div>
+    </form>
+  );
+}

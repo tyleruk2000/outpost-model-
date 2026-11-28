@@ -26,3 +26,9 @@ export function charCount(text: string): number {
   for (const _ of text) count++;
   return count;
 }
+
+/** A probability to a tenth of a percent: 12.3%; under 0.05% (but not 0) as "<0.1%". */
+export function formatProbability(prob: number): string {
+  if (prob > 0 && prob < 0.0005) return "<0.1%";
+  return `${(prob * 100).toFixed(1)}%`;
+}

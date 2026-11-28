@@ -12,21 +12,20 @@
  * checkpoint changes (the screen gives this panel a new key).
  */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GenStep, InspectResult, Token } from "../../api/types";
 import { BarList } from "../../components/BarList";
-import { formatCount } from "../../components/format";
+import { formatCount, formatProbability } from "../../components/format";
+import { GenerationSettings, MAX_NEW_TOKENS } from "../../components/GenerationSettings";
 import { ErrorState } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { applyStep, type BranchState, branchAt, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
-import { InferenceView, MAX_NEW_TOKENS } from "./InferenceView";
+import { InferenceView } from "./InferenceView";
 import { formatPercent } from "./odds";
 import { Panel } from "./Panel";
 import { generate } from "./queries";
 
 const RUN_LENGTH = 20;
-/** The routes' limit (`sampling.py` `MAX_TEMPERATURE`). */
-const MAX_TEMPERATURE = 100;
 /** The largest seed whose step seeds this page can still count exactly (the server takes up to 2^63 − 1). */
 const MAX_SEED = Number.MAX_SAFE_INTEGER - MAX_NEW_TOKENS;
 
@@ -52,11 +51,6 @@ export interface StepThroughProps {
   onChooseMoment: (moment: Moment | null) => void;
 }
 
-function precise(prob: number): string {
-  if (prob > 0 && prob < 0.0005) return "<0.1%";
-  return `${(prob * 100).toFixed(1)}%`;
-}
-
 function momentOf(state: BranchState, index: number): Moment {
   const tokens = tokensOf(state).slice(0, state.promptTokens.length + index + 1);
   const all = marksOf(state);
@@ -70,12 +64,9 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
   const [undo, setUndo] = useState<BranchState | null>(null);
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [temperature, setTemperature] = useState(1);
-  const [topK, setTopK] = useState(0);
-  const [seed, setSeed] = useState(0);
+  const [{ temperature, topK, seed }, setValues] = useState({ temperature: 1, topK: 0, seed: 0 });
   const [useCache, setUseCache] = useState(true);
   const controller = useRef<AbortController | null>(null);
-  const ids = { temperature: useId(), topK: useId(), seed: useId() };
   useEffect(() => () => controller.current?.abort(), []);
 
   const { arch } = promptResult;
@@ -164,52 +155,12 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
       topics={["generation_loop", "sampling", "kv_cache"]}
     >
       <div className="step-controls">
-        <label className="field" htmlFor={ids.temperature}>
-          <span className="field__label">Temperature</span>
-          <input
-            id={ids.temperature}
-            type="number"
-            className="field__input field__input--mono field__input--short"
-            min={0}
-            max={MAX_TEMPERATURE}
-            step={0.05}
-            value={temperature}
-            onChange={(event) => {
-              const value = Number(event.target.value);
-              if (event.target.value !== "" && Number.isFinite(value)) setTemperature(Math.max(0, Math.min(MAX_TEMPERATURE, value)));
-            }}
-          />
-        </label>
-        <label className="field" htmlFor={ids.topK}>
-          <span className="field__label">Top-k</span>
-          <input
-            id={ids.topK}
-            type="number"
-            className="field__input field__input--mono field__input--short"
-            min={0}
-            max={arch.vocab_size}
-            value={topK}
-            onChange={(event) => {
-              const value = Math.floor(Number(event.target.value));
-              setTopK(Number.isFinite(value) && value > 0 ? Math.min(value, arch.vocab_size) : 0);
-            }}
-          />
-        </label>
-        <label className="field" htmlFor={ids.seed}>
-          <span className="field__label">Seed</span>
-          <input
-            id={ids.seed}
-            type="number"
-            className="field__input field__input--mono field__input--short"
-            min={0}
-            max={MAX_SEED}
-            value={seed}
-            onChange={(event) => {
-              const value = Math.floor(Number(event.target.value));
-              setSeed(Number.isFinite(value) ? Math.max(0, Math.min(MAX_SEED, value)) : 0);
-            }}
-          />
-        </label>
+        <GenerationSettings
+          values={{ temperature, topK, seed }}
+          onChange={(changes) => setValues((current) => ({ ...current, ...changes }))}
+          maxSeed={MAX_SEED}
+          vocabSize={arch.vocab_size}
+        />
         <div className="step-controls__actions">
           <button type="button" className="button button--primary" disabled={busy !== null} onClick={() => next(1)}>
             Next token
@@ -260,7 +211,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
             items={shown.candidates.map((candidate) => ({ key: candidate.id, label: visibleText(candidate.text) || "∅", value: candidate.prob }))}
             label={`Candidates at step ${shown.index + 1}`}
             max={shown.candidates[0]?.prob ?? 1}
-            format={precise}
+            format={formatProbability}
             selected={chosenCandidate >= 0 ? chosenCandidate : undefined}
             onSelect={(index) => {
               const candidate = shown.candidates[index];
