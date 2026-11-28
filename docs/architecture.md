@@ -190,10 +190,13 @@ How to add another is in [adding a model kind](adding-a-model-kind.md).
   `/api/inspect`), not the decoded text. Re-encoding text can cut it differently from
   how the model wrote it (with BPE, half a character, or two tokens that encoding would
   merge), and every panel would then show a different input from the one the model
-  generated from. Chat does not: each message re-sends the whole conversation as text,
-  earlier replies included, and its link into Explore carries the text up to the chosen
-  token. With a character tokeniser that changes nothing; with BPE the server may cut
-  the text into slightly different tokens from those the model wrote.
+  generated from. Chat does the same: `/api/chat` builds the script as token ids, line
+  by line, and a finished earlier reply is sent back with its own `ids` (from its `done`
+  event), which go into the script exactly as the model wrote them; the `prompt` event
+  carries the ids the model read. Its link into Explore carries those ids in the
+  address (`ids=`, which Explore uses instead of `text`), up to a length an address can
+  safely hold; past that the link carries the text alone and says that Explore cuts it
+  into tokens again. With a character tokeniser ids and text give the same tokens.
 - **Only 127.0.0.1, and no outbound requests.** The server listens on this machine only,
   and `modellab/hosts.py` refuses, before any route (API, event stream or web page), every
   request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` with any port

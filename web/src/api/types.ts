@@ -506,6 +506,8 @@ export type MessageRole = "you" | "model";
 export interface ChatMessage {
   role: MessageRole;
   text: string;
+  /** A model reply's own token ids (its done event's `ids`), read as they are instead of the text cut again. */
+  ids?: number[];
 }
 
 /** `POST /api/chat` body. The last message must be the person's. */
@@ -516,12 +518,15 @@ export interface ChatRequest extends GenerateOptions {
 /** First event of a chat stream: the exact text the model was given. */
 export interface PromptEvent {
   prompt: string;
+  /** The prompt as the token ids the model read. */
+  ids?: number[];
 }
 
-/** Last event of a successful stream. For chat, `text` is the reply alone. */
+/** Last event of a successful stream. For chat, `text` is the reply alone and `ids` its own tokens, without the line's end. */
 export interface DoneEvent {
   done: true;
   text: string;
+  ids?: number[];
   total_ms: number;
 }
 

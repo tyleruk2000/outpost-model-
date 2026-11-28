@@ -4,6 +4,10 @@
  * `/explore?run=<id>&step=<n>&text=<prompt>&pos=<index>&panel=<name>`, and for
  * Compare the second checkpoint and its own chosen token, `run2=<id>&step2=<n>&pos2=<index>`.
  *
+ * `ids=<id>,<id>,…` gives the prompt as token ids, which win over `text`: Chat links
+ * here with the very tokens the model read and wrote, which the text would not always
+ * cut back into (`text` comes too, for the prompt box).
+ *
  * With no `run`, the newest run that has a checkpoint is opened; with no `step`, its
  * latest checkpoint; with no `text`, a short default prompt; with no `pos`, the last
  * token.
@@ -20,6 +24,8 @@ export interface ExploreParams {
   step: number | null;
   /** The prompt as submitted; null for the default. */
   text: string | null;
+  /** The prompt as token ids, used instead of `text` when given; null for none. */
+  ids: number[] | null;
   /** The chosen token's index; null for the last. */
   pos: number | null;
   panel: Section | null;
@@ -35,6 +41,12 @@ function whole(value: string | null): number | null {
   return Number(value);
 }
 
+/** `1,2,3` as `[1, 2, 3]`; null unless it is whole numbers separated by commas. */
+function idList(value: string | null): number[] | null {
+  if (value === null || !/^\d+(,\d+)*$/.test(value)) return null;
+  return value.split(",").map(Number);
+}
+
 export function readParams(search: URLSearchParams): ExploreParams {
   const panel = search.get("panel");
   const text = search.get("text");
@@ -42,6 +54,7 @@ export function readParams(search: URLSearchParams): ExploreParams {
     run: search.get("run") || null,
     step: whole(search.get("step")),
     text: text === null || text === "" ? null : text,
+    ids: idList(search.get("ids")),
     pos: whole(search.get("pos")),
     panel: SECTIONS.includes(panel as Section) ? (panel as Section) : null,
     run2: search.get("run2") || null,

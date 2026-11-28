@@ -39,6 +39,7 @@ export function CandidatesPanel({ runId, checkpoint, turns, selection }: Candida
     const rank = rankOf(step);
     const prob = rank === null ? null : (step.candidates[rank - 1]?.prob ?? null);
     const listed = step.candidates.length;
+    const link = exploreLink(runId, checkpoint, turn.reply, selection.step);
     body = (
       <>
         <h3 className="chat-side__subtitle">
@@ -61,10 +62,14 @@ export function CandidatesPanel({ runId, checkpoint, turns, selection }: Candida
         <p className="chat-side__note">
           The {formatCount(listed)} likeliest tokens at this step, with the probabilities the draw was made from (after temperature and top-k). The marked one is the token taken.
         </p>
-        <Link className="button button--small chat-side__link" to={exploreLink(runId, checkpoint, turn.reply, selection.step)}>
+        <Link className="button button--small chat-side__link" to={link.href}>
           Open this point in Explore
         </Link>
-        <p className="chat-side__note">Explore's step-through, with the script up to and including this token as its prompt.</p>
+        <p className="chat-side__note">
+          {link.exact
+            ? "Explore's step-through, starting from exactly the tokens the model had read and written up to and including this one."
+            : "Explore's step-through, with the script up to and including this token as its prompt. The conversation is too long to pass as token ids in the address, so Explore cuts the text into tokens again, which can differ slightly from those the model read."}
+        </p>
       </>
     );
   }

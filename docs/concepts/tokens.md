@@ -115,9 +115,10 @@ The interface every tokeniser offers (`encode`, `decode`, `token_text`, `vocab_s
   canonical list of tokens, but a model can *write* tokens that encoding would never
   produce: half a character, or two tokens encoding would have merged into one. That is
   why Explore's step-through sends token ids back to the server, not text (see
-  [`tokenisers/prompt.py`](../../server/modellab/tokenisers/prompt.py)). Chat sends the
-  conversation as text, and its link into Explore carries text too, so with BPE the
-  tokens there can differ slightly from those the model wrote.
+  [`tokenisers/prompt.py`](../../server/modellab/tokenisers/prompt.py)). Chat does too:
+  each earlier reply goes back as the ids the model wrote, and its link into Explore
+  carries the ids the model read (only a conversation too long for an address falls
+  back to text, and the link says so).
 - **"Unknown characters are dropped."** The character tokeniser maps them to id 0, so
   the model still gets one position per character; it just cannot tell them apart. BPE
   never needs an unknown token.

@@ -393,6 +393,40 @@ describe("Step through", () => {
     expect(encodes).toEqual(["xyzxyzxyzx"]);
   });
 
+  it("opens on the token ids in the address, as they are, not the text cut again", async () => {
+    const inspects: InspectRequest[] = [];
+    const generates: GenerateRequest[] = [];
+    fakeFetch(routes(inspects, generates));
+    // "ab" as the model wrote it, two tokens (6, 7); the text would encode to one (9).
+    renderAt(`/explore?run=${NEW}&text=Hiab&ids=11,12,6,7&panel=step`);
+    const region = await stepThroughReady();
+    expect(stripTexts(region)).toEqual(["H", "i", "a", "b"]);
+    expect(inspects.every((request) => request.ids?.join(",") === "11,12,6,7" && request.text === undefined)).toBe(true);
+    expect(screen.getByText(/token ids the link gave, read exactly as they are/)).toBeInTheDocument();
+    await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
+    await waitFor(() => expect(generates[0]?.ids).toEqual([11, 12, 6, 7]));
+  });
+
+  it("names ids longer than the context from the run's vocabulary", async () => {
+    const vocab = Array.from({ length: 13 }, (_, id) => ({ id, text: VOCAB[id] ?? "?" }));
+    fakeFetch(routes([], [], { [`/api/runs/${NEW}/vocab?step=200`]: { body: vocab } }));
+    renderAt(`/explore?run=${NEW}&text=xyzxyzxyzx&ids=1,2,3,1,2,3,1,2,3,1`);
+    const region = await stepThroughReady();
+    expect(stripTexts(region)).toEqual([..."xyzxyzxyzx"]);
+  });
+
+  it("drops the ids when a prompt is typed", async () => {
+    const inspects: InspectRequest[] = [];
+    fakeFetch(routes(inspects, []));
+    renderAt(`/explore?run=${NEW}&text=Hiab&ids=11,12,6,7`);
+    await stepThroughReady();
+    const box = screen.getByRole("textbox", { name: /prompt/i });
+    await userEvent.clear(box);
+    await userEvent.type(box, "xy");
+    await userEvent.click(screen.getByRole("button", { name: "Run the prompt" }));
+    await waitFor(() => expect(inspects.some((request) => request.text === "xy" && request.ids === undefined)).toBe(true));
+  });
+
   it("races the cache against recomputing by ids, and says when the two wrote the same tokens", async () => {
     const generates: GenerateRequest[] = [];
     fakeFetch(routes([], generates));

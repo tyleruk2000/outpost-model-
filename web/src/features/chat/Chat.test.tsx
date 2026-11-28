@@ -71,7 +71,10 @@ function cannedChat(requests: ChatRequest[]) {
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as ChatRequest;
     requests.push(body);
-    return streamResponse([data({ prompt: scriptOf(body) }), data(step(0, " ok")), data(step(1, "\n")), data({ done: true, text: "ok", total_ms: 2 })]);
+    const prompt = scriptOf(body);
+    // The prompt's ids, in miniature: one per character, its code.
+    const ids = [...prompt].map((char) => char.charCodeAt(0));
+    return streamResponse([data({ prompt, ids }), data(step(0, " ok")), data(step(1, "\n")), data({ done: true, text: "ok", ids: [1], total_ms: 2 })]);
   };
 }
 
@@ -155,9 +158,10 @@ describe("Chat", () => {
 
     await say("and you?");
     await waitFor(() => expect(requests).toHaveLength(2));
+    // The finished reply goes back with its own token ids, as the done event gave them.
     expect(requests[1]?.messages).toEqual([
       { role: "you", text: "hi" },
-      { role: "model", text: "ok" },
+      { role: "model", text: "ok", ids: [1] },
       { role: "you", text: "and you?" },
     ]);
     expect(requests[1]?.seed).toBe(6);
@@ -277,7 +281,10 @@ describe("Chat", () => {
     const link = within(side).getByRole("link", { name: /Open this point in Explore/ });
     const url = new URL(link.getAttribute("href") ?? "", "http://lab");
     expect(url.pathname).toBe("/explore");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ run: NEW, step: "200", text: "You: hi\nModel: ok", panel: "step" });
+    // The very tokens the model read and wrote: the prompt's ids, then the reply's first.
+    const promptIds = [..."You: hi\nModel:"].map((char) => char.charCodeAt(0));
+    expect(Object.fromEntries(url.searchParams)).toEqual({ run: NEW, step: "200", text: "You: hi\nModel: ok", panel: "step", ids: [...promptIds, 1].join(",") });
+    expect(side).toHaveTextContent("starting from exactly the tokens the model had read and written");
   });
 
   it("shows a stream's error in place, keeps the conversation, and retries the reply", async () => {

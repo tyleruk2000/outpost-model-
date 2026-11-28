@@ -159,3 +159,12 @@ export function encodeQuery(runId: string, step: number, text: string) {
     staleTime: Infinity,
   };
 }
+
+/** Every token of the run's own model, in id order (`GET /api/runs/{id}/vocab`): for naming ids given without their text. */
+export function vocabQuery(runId: string, step: number) {
+  return {
+    queryKey: ["explore", "vocab", runId, step] as const,
+    queryFn: ({ signal }: Signal) => api.get<Token[]>(`${runPath(runId)}/vocab?step=${step}`, { signal }),
+    staleTime: Infinity,
+  };
+}

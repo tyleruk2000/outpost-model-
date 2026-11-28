@@ -27,7 +27,7 @@ import { OddsPanel } from "./OddsPanel";
 import { Panel, sectionId } from "./Panel";
 import { Pipeline } from "./Pipeline";
 import { PromptForm } from "./PromptForm";
-import { encodeQuery, type PromptInputs, promptQuery } from "./queries";
+import { encodeQuery, type PromptInputs, promptQuery, vocabQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
 import { type Moment, STEP_LEDE, STEP_TOPICS, StepThrough } from "./StepThrough";
 import { TokensPanel } from "./TokensPanel";
@@ -99,8 +99,11 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: needsPreview });
   const choosingPrompt = needsPreview && dataset.isPending;
   const text = params.text ?? defaultPrompt(run, dataset.data?.preview);
-  const base: PromptInputs = { runId: run.id, step, text };
-  const baseKey = `${run.id}\u0000${step}\u0000${text}`;
+  // Token ids in the address (a link from Chat) are the prompt as they are; the text
+  // stays for the prompt box, and for a second checkpoint with another tokeniser.
+  const givenIds = params.ids;
+  const base: PromptInputs = givenIds ? { runId: run.id, step, text, ids: givenIds } : { runId: run.id, step, text };
+  const baseKey = `${run.id}\u0000${step}\u0000${givenIds ? `ids:${givenIds.join(",")}` : text}`;
   // A moment of Step through, kept only while the prompt it was made from is the one open.
   const [chosenMoment, setMoment] = useState<{ key: string; moment: Moment } | null>(null);
   const moment = chosenMoment?.key === baseKey ? chosenMoment.moment : null;
@@ -108,9 +111,13 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const inputs: PromptInputs = moment ? { ...base, text: moment.text, ids: moment.ids } : base;
   const basePrompt = useQuery({ ...promptQuery(base), enabled: !choosingPrompt, placeholderData: keepPreviousData });
   // Inspection keeps only the last `block_size` tokens; Step through starts from all of them.
+  // With ids, the whole prompt is those ids, named from the model's vocabulary.
   const cut = basePrompt.isSuccess && !basePrompt.isPlaceholderData && basePrompt.data.truncated;
-  const wholePrompt = useQuery({ ...encodeQuery(run.id, step, text), enabled: cut });
-  const promptTokens = cut ? wholePrompt.data?.tokens : basePrompt.data?.tokens;
+  const wholeText = useQuery({ ...encodeQuery(run.id, step, text), enabled: cut && !givenIds });
+  const vocab = useQuery({ ...vocabQuery(run.id, step), enabled: cut && givenIds !== null });
+  const wholePrompt = givenIds ? vocab : wholeText;
+  const wholeTokens = givenIds ? vocab.data && givenIds.map((id) => vocab.data[id] ?? { id, text: "\ufffd" }) : wholeText.data?.tokens;
+  const promptTokens = cut ? wholeTokens : basePrompt.data?.tokens;
   const prompt = useQuery({ ...promptQuery(inputs), enabled: !choosingPrompt, placeholderData: keepPreviousData });
 
   const [current, setCurrent] = useState<Section | null>(params.panel);
@@ -147,7 +154,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
         step={step}
         runLabel="Run"
         stepLabel="Checkpoint"
-        onChange={(id, at) => update(id === run.id ? { step: at, pos: null } : { run: id, step: null, pos: null })}
+        // Ids belong to one run's vocabulary: another run is given the text.
+        onChange={(id, at) => update(id === run.id ? { step: at, pos: null } : { run: id, step: null, pos: null, ids: null })}
       />
       {prompt.data ? (
         <p className="explore-pickers__arch">
@@ -160,7 +168,15 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   );
 
   const form = (
-    <PromptForm key={text} text={text} onSubmit={(next) => update({ text: next, pos: null })} busy={prompt.isFetching && !choosingPrompt} />
+    <>
+      <PromptForm key={text} text={text} onSubmit={(next) => update({ text: next, pos: null, ids: null })} busy={prompt.isFetching && !choosingPrompt} />
+      {givenIds ? (
+        <p className="note">
+          This prompt is the <span className="num">{formatCount(givenIds.length)}</span> token ids the link gave, read exactly as they are, not cut from the text
+          again. Run a prompt to type your own.
+        </p>
+      ) : null}
+    </>
   );
 
   // The chosen token, in the tokens the panels are given.

@@ -167,7 +167,7 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
           step={step}
           runLabel="First run"
           stepLabel="First checkpoint"
-          onChange={(id, at) => update({ run: id, step: at, pos: null })}
+          onChange={(id, at) => update(id === run.id ? { step: at, pos: null } : { run: id, step: at, pos: null, ids: null })}
         />
       </div>
       <div className="compare-pickers__side">

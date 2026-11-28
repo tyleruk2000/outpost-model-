@@ -15,10 +15,14 @@ export interface Reply {
   status: ReplyStatus;
   /** The exact text the model was given (the stream's first event); null until it arrives. */
   prompt: string | null;
+  /** The token ids the model read, from the same event; null until it arrives. */
+  promptIds: number[] | null;
   /** Every step as it arrived, the one that wrote the newline included. */
   steps: GenStep[];
   /** The reply as the server gave it at the end; null until then. */
   text: string | null;
+  /** The reply's own token ids as the server gave them at the end (without the line's end); null until then. */
+  ids: number[] | null;
   /** The seed it was asked for with. */
   seed: number;
   /** The limit it was asked for with. */
@@ -62,12 +66,19 @@ export function replyText(reply: Reply): string {
   return written.split("\n", 1)[0]?.replace(/^ /, "") ?? "";
 }
 
-/** The messages before turn `index`, as `POST /api/chat` takes them; incomplete replies with no tokens are left out. */
+/**
+ * The messages before turn `index`, as `POST /api/chat` takes them; incomplete replies
+ * with no tokens are left out. A finished reply goes with its own token ids, so the
+ * model reads it as it wrote it; an unfinished one only as text.
+ */
 export function messagesBefore(turns: Turn[], index: number): ChatMessage[] {
   const messages: ChatMessage[] = [];
   for (const turn of turns.slice(0, index)) {
     if (turn.role === "you") messages.push({ role: "you", text: turn.text });
-    else if (inScript(turn.reply)) messages.push({ role: "model", text: replyText(turn.reply) });
+    else if (inScript(turn.reply)) {
+      const { reply } = turn;
+      messages.push(reply.status === "done" && reply.ids !== null ? { role: "model", text: replyText(reply), ids: reply.ids } : { role: "model", text: replyText(reply) });
+    }
   }
   return messages;
 }
@@ -88,18 +99,39 @@ export function promptUpTo(reply: Reply, index: number): string {
   );
 }
 
+/** The token ids the model had read once it wrote step `index` of `reply`, or null before the prompt's ids arrived. */
+export function idsUpTo(reply: Reply, index: number): number[] | null {
+  if (reply.promptIds === null) return null;
+  return [...reply.promptIds, ...reply.steps.slice(0, index + 1).map((step) => step.token.id)];
+}
+
 /**
- * Explore's step-through, on the same checkpoint, with that text as the prompt.
- *
- * Explore's address carries a prompt only as text, which it cuts into tokens again.
- * For a token holding part of a character (byte-pair encoding over bytes) the joined
- * text has U+FFFD in its place, and a pair byte-pair encoding would merge may be read
- * as one token: there Explore starts from slightly different tokens than the model
- * read here.
+ * The longest list of ids an Explore link carries, as written in the address. Past it
+ * the address would be too long for some servers and browsers to take back (a reload),
+ * so the link gives the text alone.
  */
-export function exploreLink(runId: string, checkpoint: number, reply: Reply, index: number): string {
+export const MAX_LINK_IDS_CHARS = 6000;
+
+export interface ExploreLink {
+  href: string;
+  /** Whether the link carries the token ids, so Explore starts from exactly what the model read. */
+  exact: boolean;
+}
+
+/**
+ * Explore's step-through, on the same checkpoint, at that point: the token ids the
+ * model had read and written (`ids`, which Explore uses as they are), with the text
+ * for its prompt box. Too many ids for an address, or none yet, and only the text goes,
+ * which Explore cuts into tokens again: then it may start from slightly different
+ * tokens than the model read (a token holding part of a character, a pair byte-pair
+ * encoding would merge), and `exact` is false.
+ */
+export function exploreLink(runId: string, checkpoint: number, reply: Reply, index: number): ExploreLink {
   const search = new URLSearchParams({ run: runId, step: String(checkpoint), text: promptUpTo(reply, index), panel: "step" });
-  return `/explore?${search.toString()}`;
+  const ids = idsUpTo(reply, index)?.join(",");
+  const exact = ids !== undefined && ids.length <= MAX_LINK_IDS_CHARS;
+  if (exact) search.set("ids", ids);
+  return { href: `/explore?${search.toString()}`, exact };
 }
 
 /** Where the drawn token stands among the candidates listed (1 for the likeliest), or null if it is not among them. */
