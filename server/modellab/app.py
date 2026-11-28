@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI, Request
 
 from modellab import events
 from modellab.config import available_devices, pick_device
+from modellab.datasets import routes as datasets_routes
 from modellab.errors import install_error_handler
 from modellab.events import EventBus
 
@@ -36,5 +37,6 @@ def create_app(data_dir: Path) -> FastAPI:
     # Every router is registered here.
     app.include_router(system_router)
     app.include_router(events.router)
+    app.include_router(datasets_routes.router)
 
     return app
