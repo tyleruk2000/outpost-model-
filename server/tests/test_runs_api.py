@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 import time
 
 import pytest
@@ -16,6 +17,7 @@ from modellab.events import EventBus, event_stream
 from modellab.kinds import registry
 from modellab.kinds.base import TrainContext
 from modellab.kinds.gpt_kind import GPTKind
+from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
 from modellab.training.worker import prepare_inputs, resolve_device
 from test_kinds import DummyKind
@@ -115,6 +117,104 @@ def test_second_run_is_refused_while_one_is_active(lab):
 
     lab.client.post(f"/api/runs/{first['id']}/stop")
     wait_for_status(lab.client, first["id"], "stopped")
+
+
+def test_racing_starts_leave_one_run_and_refuse_the_other(lab, monkeypatch):
+    # The first request is held while its inputs load; a second (a double-click on
+    # Start) arrives in that window. Whichever loses must leave nothing behind.
+    config = sample_config(lab, eval_interval=1)
+    entered, release = threading.Event(), threading.Event()
+    real_check = runs_routes.check_can_train
+    calls = []
+
+    def held_check(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            entered.set()
+            assert release.wait(TIMEOUT)
+        return real_check(*args)
+
+    monkeypatch.setattr(runs_routes, "check_can_train", held_check)
+    responses = {}
+
+    def first_post() -> None:
+        responses["first"] = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
+
+    first = threading.Thread(target=first_post)
+    first.start()
+    try:
+        assert entered.wait(TIMEOUT)
+        responses["second"] = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
+    finally:
+        release.set()
+        first.join(TIMEOUT)
+
+    codes = sorted(response.status_code for response in responses.values())
+    assert codes == [200, 409]
+    refused = next(response for response in responses.values() if response.status_code == 409)
+    assert refused.json()["error"]["code"] == "run_in_progress"
+    listed = lab.client.get("/api/runs").json()
+    assert len(listed) == 1 and len(list((lab.data_dir / "runs").iterdir())) == 1
+    lab.client.post(f"/api/runs/{listed[0]['id']}/stop")
+    wait_for_status(lab.client, listed[0]["id"], "stopped", "finished")
+
+
+def test_controls_for_another_run_do_not_touch_the_active_one(lab):
+    active = start(lab, sample_config(lab, eval_interval=1))
+    other = RunStore(lab.data_dir).create("gpt", TINY_RUN_CONFIG)
+    worker = lab.app.state.worker
+    for action in ("pause", "resume", "stop"):
+        response = lab.client.post(f"/api/runs/{other.id}/{action}")
+        assert (response.status_code, response.json()["error"]["code"]) == (409, "run_not_active")
+        # The worker checks the id itself, under its lock, not only the route.
+        with pytest.raises(LabError) as caught:
+            getattr(worker, action)(other.id)
+        assert caught.value.code == "run_not_active"
+    time.sleep(0.3)
+    assert get_run(lab.client, active["id"])["status"] == "running"
+    assert worker.active_run_id == active["id"]
+    lab.client.post(f"/api/runs/{active['id']}/stop")
+    wait_for_status(lab.client, active["id"], "stopped")
+
+
+def test_a_start_that_fails_to_launch_leaves_the_worker_free(lab, dummy_kind):
+    store = RunStore(lab.data_dir)
+    run = store.create("dummy", {"steps": 3})
+    store.set_status(run.id, "stopped")
+    worker = lab.app.state.worker
+    real_publish = lab.app.state.bus.publish
+
+    def broken_publish(event: dict) -> None:
+        raise RuntimeError("the bus is down")
+
+    lab.app.state.bus.publish = broken_publish
+    with pytest.raises(RuntimeError):
+        worker.start(run.id, resume=True)
+    lab.app.state.bus.publish = real_publish
+    assert worker.active_run_id is None
+    assert store.get(run.id).status == "failed"
+
+    # The next start is not refused as if a run were still training.
+    lab.client.post(f"/api/runs/{run.id}/continue")
+    assert wait_for_status(lab.client, run.id, "finished", "failed")["status"] == "finished"
+
+
+def test_a_failure_recording_the_end_marks_the_run_failed(lab, dummy_kind, monkeypatch):
+    store = lab.app.state.worker.store
+    real_get = store.get
+
+    def get(run_id: str):
+        # Only the training thread's read at the end of the run fails.
+        if threading.current_thread().name.startswith("run-"):
+            raise OSError("the disk went away")
+        return real_get(run_id)
+
+    monkeypatch.setattr(store, "get", get)
+    run = start(lab, {"steps": 3}, kind="dummy")
+    failed = wait_for_status(lab.client, run["id"], "failed", "finished")
+    assert failed["status"] == "failed" and failed["error"]["code"] == "training_failed"
+    assert "the disk went away" in failed["error"]["message"]
+    assert wait_for(lambda: lab.app.state.worker.active_run_id is None)
 
 
 def test_pause_resume_stop(lab):

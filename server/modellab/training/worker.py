@@ -204,23 +204,54 @@ class TrainingWorker:
                 # Steps after the checkpoint will be taken again, so their old rows go.
                 self.store.rewind(run_id, resume_step or 0)
                 run = self.store.get(run_id)
+            self._launch(kind, run, device, inputs, resume_step)
 
-            ctx = TrainContext(
-                run=run,
-                store=self.store,
-                data_dir=self.data_dir,
-                tokeniser=inputs.tokeniser,
-                train_ids=inputs.train_ids,
-                val_ids=inputs.val_ids,
-                device=device,
-                report=lambda row: self._report(run_id, row),
-                wait_if_paused=self._wait_if_paused,
-                should_stop=self._should_stop,
-                resume_step=resume_step,
-            )
-            self._run_id = run_id
-            self._paused = False
-            self._stop_requested = False
+    def create_and_start(self, kind_id: str, config: dict, inputs: TrainInputs) -> RunInfo:
+        """Store a new run of `kind_id` with `config` and begin training it.
+
+        `inputs` were built (and the settings checked) by the caller, outside the lock,
+        because encoding a big dataset takes a while. The idle check, the run's
+        creation and its start happen together under the lock, so a request that
+        loses a race (a double-click on Start) is refused with `run_in_progress`
+        before it has made a run directory.
+        """
+        kind = registry.get(kind_id)
+        device = resolve_device(config)
+        with self._changed:
+            self.check_idle()
+            run = self.store.create(kind_id, config)
+            self._launch(kind, run, device, inputs, resume_step=None)
+        return self.store.get(run.id)
+
+    def _launch(
+        self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, resume_step: int | None
+    ) -> None:
+        """Mark `run` running and start its thread. Call with `_changed` held, after `check_idle`.
+
+        If either fails, the worker is left free (so later starts are not refused for a
+        run that never began) and the run is marked failed with the reason.
+        """
+        run_id = run.id
+        ctx = TrainContext(
+            run=run,
+            store=self.store,
+            data_dir=self.data_dir,
+            tokeniser=inputs.tokeniser,
+            train_ids=inputs.train_ids,
+            val_ids=inputs.val_ids,
+            device=device,
+            report=lambda row: self._report(run_id, row),
+            wait_if_paused=self._wait_if_paused,
+            should_stop=self._should_stop,
+            resume_step=resume_step,
+        )
+        # Claimed before the thread starts, so the thread never runs as a run the
+        # worker does not know about. The thread cannot finish (and clear it) before
+        # this returns, because recording the end takes `_changed`, which is held here.
+        self._run_id = run_id
+        self._paused = False
+        self._stop_requested = False
+        try:
             self._set_status(run_id, "running")
             # A daemon thread does not keep the process alive if the app dies without
             # shutting down; the run is then marked interrupted when the lab next starts.
@@ -228,6 +259,29 @@ class TrainingWorker:
                 target=self._train, args=(kind, ctx), name=f"run-{run_id}", daemon=True
             )
             self._thread.start()
+        except BaseException as caught:
+            self._run_id = None
+            self._thread = None
+            logger.exception("Run %s could not start", run_id)
+            self._record_failure_quietly(run_id, caught)
+            raise
+
+    def _record_failure_quietly(self, run_id: str, error: BaseException) -> None:
+        """Mark the run failed with `error`, and announce it if the bus allows; never raises.
+
+        For when recording a status has itself gone wrong: the run must not be left
+        looking as if it were still training.
+        """
+        info = error_info(error)
+        try:
+            self.store.set_status(run_id, "failed", info)
+        except Exception:
+            logger.exception("Could not mark run %s failed", run_id)
+            return
+        try:
+            self.bus.publish({"type": "run.status", "run_id": run_id, "status": "failed", "error": info})
+        except Exception:
+            logger.exception("Could not announce that run %s failed", run_id)
 
     def _train(self, kind: ModelKind, ctx: TrainContext) -> None:
         """The background thread: train, then record how the run ended."""
@@ -248,6 +302,11 @@ class TrainingWorker:
                     stopped_early = self._stop_requested and reached.step < reached.total_steps
                     status = "stopped" if stopped_early else "finished"
                 self._set_status(run_id, status, error)
+            except Exception as caught:
+                # Recording the end went wrong (the disk, say); the run must not be left
+                # "running" with no thread behind it.
+                logger.exception("Could not record how run %s ended", run_id)
+                self._record_failure_quietly(run_id, caught)
             finally:
                 # Whatever happened above, the worker is free for the next run.
                 self._run_id = None
@@ -267,37 +326,48 @@ class TrainingWorker:
                 self._changed.wait()
 
     def _should_stop(self) -> bool:
+        """Whether a stop has been asked for; the training loop checks it between steps."""
         with self._changed:
             return self._stop_requested
 
-    def _active(self) -> str:
-        """The active run's id; raises `no_active_run` if nothing is training. Call with `_changed` held."""
-        if self._run_id is None:
-            raise LabError("no_active_run", "No run is training.", "Start a run first.", status=409)
-        return self._run_id
+    def _active(self, run_id: str) -> None:
+        """Raise `run_not_found`, or `run_not_active` unless `run_id` is the run training now.
 
-    def pause(self) -> None:
-        """Ask the active run to wait after the step it is on. Pausing a paused run does nothing."""
+        Call with `_changed` held, so the run cannot end or change between this check
+        and the request it guards.
+        """
+        run = self.store.get(run_id)  # raises run_not_found
+        if self._run_id != run_id:
+            raise LabError(
+                "run_not_active",
+                f"The run {run_id} is not training (it is {run.status}).",
+                "Pause, resume and stop apply to the run that is training now.",
+                status=409,
+            )
+
+    def pause(self, run_id: str) -> None:
+        """Ask run `run_id`, the active one, to wait after the step it is on. Pausing a paused run does nothing."""
         with self._changed:
-            run_id = self._active()
+            self._active(run_id)
             if not self._paused and not self._stop_requested:
                 self._paused = True
                 self._set_status(run_id, "paused")
 
-    def resume(self) -> None:
-        """Let a paused run carry on. Resuming a run that is not paused does nothing."""
+    def resume(self, run_id: str) -> None:
+        """Let run `run_id`, the active one, carry on if paused. Resuming a run that is not paused does nothing."""
         with self._changed:
-            run_id = self._active()
+            self._active(run_id)
             if self._paused and not self._stop_requested:
                 self._paused = False
                 self._set_status(run_id, "running")
                 self._changed.notify_all()
 
-    def stop(self) -> None:
-        """Ask the active run to save a checkpoint and stop after the step it is on; a paused
-        run stops at once. Returns without waiting: the run is "stopped" once it has."""
+    def stop(self, run_id: str) -> None:
+        """Ask run `run_id`, the active one, to save a checkpoint and stop after the step it
+        is on; a paused run stops at once. Returns without waiting: the run is "stopped"
+        once it has."""
         with self._changed:
-            self._active()
+            self._active(run_id)
             self._stop_requested = True
             self._changed.notify_all()
 

@@ -5,7 +5,6 @@ from dataclasses import asdict
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from modellab.errors import LabError
 from modellab.training.runs import RunStore
 from modellab.training.worker import TrainingWorker, check_can_train
 
@@ -49,14 +48,10 @@ def new_run(body: NewRun, request: Request) -> dict:
     # Refused before the inputs load, which can take a while for a big dataset.
     worker.check_idle()
     inputs = check_can_train(request.app.state.data_dir, body.kind, body.config)
-    run = worker.store.create(body.kind, body.config)
-    try:
-        worker.start(run.id, inputs=inputs)
-    except LabError as error:
-        # Another run started between the check above and now. Say why this one did not.
-        worker.store.set_status(run.id, "failed", {"code": error.code, "message": error.message, "hint": error.hint})
-        raise
-    return _run(request, run.id)
+    # Checked again, with the run's creation, under the worker's lock: a second
+    # request that loaded its inputs meanwhile is refused before it makes a run.
+    run = worker.create_and_start(body.kind, body.config, inputs)
+    return asdict(run)
 
 
 @router.get("/api/runs/{run_id}")
@@ -75,38 +70,24 @@ def metrics(run_id: str, request: Request) -> dict:
     }
 
 
-def _require_active(request: Request, run_id: str) -> TrainingWorker:
-    """The worker, if `run_id` exists and is the run it is training; else `run_not_active`."""
-    run = _store(request).get(run_id)  # raises run_not_found
-    worker = _worker(request)
-    if worker.active_run_id != run_id:
-        raise LabError(
-            "run_not_active",
-            f"The run {run_id} is not training (it is {run.status}).",
-            "Pause, resume and stop apply to the run that is training now.",
-            status=409,
-        )
-    return worker
-
-
 @router.post("/api/runs/{run_id}/pause")
 def pause(run_id: str, request: Request) -> dict:
     """Pause the run after the step it is on."""
-    _require_active(request, run_id).pause()
+    _worker(request).pause(run_id)
     return _run(request, run_id)
 
 
 @router.post("/api/runs/{run_id}/resume")
 def resume(run_id: str, request: Request) -> dict:
     """Let a paused run carry on."""
-    _require_active(request, run_id).resume()
+    _worker(request).resume(run_id)
     return _run(request, run_id)
 
 
 @router.post("/api/runs/{run_id}/stop")
 def stop(run_id: str, request: Request) -> dict:
     """Ask the run to save and stop; it is "stopped" once it has (watch for `run.status`)."""
-    _require_active(request, run_id).stop()
+    _worker(request).stop(run_id)
     return _run(request, run_id)
 
 
