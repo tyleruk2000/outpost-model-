@@ -25,6 +25,7 @@ A kind brings, as a `ModelKind`:
 | `name` | What a person sees, such as `"Text generator (GPT)"`. |
 | `capabilities` | What a trained model can do: `"generate"` for a text generator, or something of its own such as `"embed"`. |
 | `explore_panels` | Which Explore panels apply, from `tokens`, `embeddings`, `attention`, `layers`, `odds`, `step`, `compare`. |
+| `abilities` | Which optional views it can offer at best, from `ABILITIES` in `base.py`: `surprise`, `components`, `neurons`, `timeline` (and, for the hand-written GPT only, `walkthrough` and `one_step`). `[]` for none. |
 | `settings()` | The settings form: `{"presets": {...}, "fields": [...]}`. |
 | `validate(config, train_tokens, val_tokens)` | Raise a `LabError` if a run with these settings could not train on splits of these sizes. |
 | `train(ctx)` | The training loop, given a `TrainContext`. |
@@ -136,7 +137,8 @@ wrap its own tokeniser the same way.
 
 - `tokeniser`;
 - `describe()`: an `ArchInfo` with `kind`, `n_layer`, `n_head`, `n_embd`, `block_size`,
-  `vocab_size` and `parameters`;
+  `vocab_size`, `parameters` and `abilities` (the kind's, less any this model's build
+  rules out);
 - `forward(ids, want)`: one forward pass over a list of ids, returning a dict of what
   was asked for;
 - `embedding_table()`: the token embedding table `(V, C)`.
@@ -160,6 +162,15 @@ An adapter that can also write text is a `GeneratingAdapter`, with two more meth
   `forced`).
 
 A kind whose `capabilities` include `"generate"` must return one.
+
+A kind that offers `components` or `neurons` returns a `ComponentAdapter`, which adds
+`components(ids)` (each part's own addition to the residual stream: `embed` (T, C),
+`heads` (L, H, T, C), `attn_bias` (L, T, C) and `mlps` (L, T, C), summing to the final
+stream, with `final_scale` and `final_bias_logits` to score one part through the final
+norm; see `GPTAdapter.components`), `mlp_activations(ids)` (L, T, 4C), and an `ablation`
+argument to `forward` and `generate` (`model/edits.py`; a bad one is `bad_ablation`).
+A view checks the ability with `require_ability(adapter, name)`, which raises
+`ability_unavailable` when the model does not list it.
 
 ### What each view needs
 

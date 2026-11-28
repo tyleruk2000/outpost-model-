@@ -4,18 +4,25 @@ The kind is the GPT's entry in the lab: its settings form (with what each settin
 does and what goes wrong when it is set too low or too high), the checks a run's
 settings must pass, its training loop (`training/loop.py`), and an adapter through
 which Explore and Chat talk to a trained checkpoint.
+
+The adapter also splits an answer into the parts that produced it (`components`),
+reads the MLP neurons (`mlp_activations`), and runs the model with parts switched off
+(an `ablation`). It does these with forward hooks on the model's own modules, so
+`gpt.py` stays as it is to read.
 """
 
 import copy
 import math
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
 import torch
-from torch import Tensor
+from torch import Tensor, nn
 
 from modellab.errors import LabError
 from modellab.kinds.base import ArchInfo, TrainContext
+from modellab.model.edits import Ablation, Edits
 from modellab.model.gpt import GPT, PRESETS, Capture
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
@@ -64,6 +71,9 @@ def snapshot_count(steps: int, checkpoint_interval: int, snapshot_interval: int)
 FORWARD_EXTRAS = {"tok_emb", "pos_emb", "attn", "resid"}
 
 DEVICES = ["auto", "cpu", "mps", "cuda"]
+
+# The optional views (see `kinds/base.py`) the GPT offers when every part is built.
+ABILITIES = ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"]
 
 
 def _field(name, label, type, default, min, max, help, too_low, too_high, **extra) -> dict:
@@ -345,8 +355,63 @@ def _check_field(field: dict, value) -> None:
         raise _refuse(f"{name} must be at most {field['max']}, not {value}.")
 
 
+def _unavailable(message: str) -> LabError:
+    return LabError("ability_unavailable", message, "Open a model built with that part to use this view.")
+
+
+class _Recorder:
+    """Forward hooks that keep what some of the model's modules read or return, for
+    one forward pass, and are removed afterwards (use it in a `with`).
+
+    A loaded adapter is shared by every request, so another request may run the same
+    model at the same time on another thread: each hook keeps only what passes through
+    on the thread that made the recorder.
+    """
+
+    def __init__(self, inputs: list[nn.Module], outputs: list[nn.Module]):
+        """Record the input of each module in `inputs`, and the output of each in `outputs`."""
+        self.inputs: dict[nn.Module, Tensor] = {}
+        self.outputs: dict[nn.Module, Tensor] = {}
+        self._watch_inputs, self._watch_outputs = inputs, outputs
+        self._handles: list = []
+        self._thread = threading.get_ident()
+
+    def __enter__(self) -> "_Recorder":
+        def keep_input(module, args):
+            if threading.get_ident() == self._thread:
+                self.inputs[module] = args[0].detach().cpu()
+
+        def keep_output(module, args, output):
+            if threading.get_ident() == self._thread:
+                self.outputs[module] = output.detach().cpu()
+
+        self._handles = [module.register_forward_pre_hook(keep_input) for module in self._watch_inputs]
+        self._handles += [module.register_forward_hook(keep_output) for module in self._watch_outputs]
+        return self
+
+    def __exit__(self, *exc) -> None:
+        for handle in self._handles:
+            handle.remove()
+
+
+class _AblatedGPT(nn.Module):
+    """The GPT with `edits` applied on every call, for `sampling.generate`, which knows
+    nothing of edits. It holds the same model (no copy of the weights)."""
+
+    def __init__(self, model: GPT, edits: Edits):
+        """Wrap `model`, to be run with `edits`."""
+        super().__init__()
+        self.model = model
+        self.edits = edits
+        self.config = model.config
+
+    def forward(self, idx: Tensor, cache=None) -> tuple[Tensor, Tensor | None]:
+        """The logits (B, T, V) of `idx` (B, T) with the edits; generation runs it uncached."""
+        return self.model(idx, edits=self.edits)
+
+
 class GPTAdapter:
-    """Explore's and Chat's way into one loaded GPT checkpoint: a `GeneratingAdapter`."""
+    """Explore's and Chat's way into one loaded GPT checkpoint: a `ComponentAdapter`."""
 
     def __init__(self, model: GPT, tokeniser: Tokeniser):
         """Wrap `model`, already on its device and in evaluation mode, with its tokeniser."""
@@ -354,8 +419,18 @@ class GPTAdapter:
         self.tokeniser = tokeniser
 
     def describe(self) -> ArchInfo:
-        """The model's shape and parameter count."""
+        """The model's shape, parameter count and abilities.
+
+        A model built without residual connections has no running sum to split, so it
+        does not offer `components`; one built without MLPs has no neurons.
+        """
         config = self.model.config
+        abilities = [
+            ability
+            for ability in ABILITIES
+            if not (ability == "components" and not config.use_residual)
+            and not (ability == "neurons" and not config.use_mlp)
+        ]
         return ArchInfo(
             kind="gpt",
             n_layer=config.n_layer,
@@ -364,16 +439,14 @@ class GPTAdapter:
             block_size=config.block_size,
             vocab_size=config.vocab_size,
             parameters=self.model.parameter_count(),
+            abilities=abilities,
         )
 
     def _device(self) -> torch.device:
         return next(self.model.parameters()).device
 
-    def forward(self, ids: list[int], want: set[str]) -> dict:
-        """One forward pass over `ids`: always `"logits"` (T, V), and the extras in `want`."""
-        unknown = set(want) - FORWARD_EXTRAS
-        if unknown:
-            raise ValueError(f"Cannot return {sorted(unknown)}; choose from {sorted(FORWARD_EXTRAS)}.")
+    def _check_ids(self, ids: list[int]) -> None:
+        """Refuse an empty prompt, or one longer than the context, as `bad_prompt`."""
         block_size = self.model.config.block_size
         if not ids or len(ids) > block_size:
             raise LabError(
@@ -382,10 +455,28 @@ class GPTAdapter:
                 "Shorten the prompt, or write one if it is empty.",
             )
 
+    def _edits(self, ablation: Ablation | None) -> Edits | None:
+        """`ablation` checked against this model, or None for no ablation; raises `bad_ablation`."""
+        if ablation is None:
+            return None
+        try:
+            return Edits(ablation, self.model.config)
+        except ValueError as error:
+            raise LabError("bad_ablation", str(error), "Choose heads and MLPs this model has.") from error
+
+    def forward(self, ids: list[int], want: set[str], ablation: Ablation | None = None) -> dict:
+        """One forward pass over `ids`: always `"logits"` (T, V), and the extras in
+        `want`, with the components `ablation` names switched off (see `model/edits.py`)."""
+        unknown = set(want) - FORWARD_EXTRAS
+        if unknown:
+            raise ValueError(f"Cannot return {sorted(unknown)}; choose from {sorted(FORWARD_EXTRAS)}.")
+        self._check_ids(ids)
+        edits = self._edits(ablation)
+
         capture = Capture() if want else None
         idx = torch.tensor([ids], device=self._device())  # (1, T)
         with torch.no_grad():
-            logits, _ = self.model(idx, capture=capture)  # (1, T, V)
+            logits, _ = self.model(idx, capture=capture, edits=edits)  # (1, T, V)
 
         # Drop the batch of one: everything the adapter returns is about one prompt.
         out: dict = {"logits": logits[0].detach().cpu()}  # (T, V)
@@ -400,6 +491,111 @@ class GPTAdapter:
             out["resid"] = [stream[0] for stream in capture.resid]  # n_layer + 1 of (T, C)
         return out
 
+    def components(self, ids: list[int]) -> dict:
+        """What each part of the model adds to the residual stream for `ids`, and what is
+        needed to follow one part through to the next-token scores.
+
+        Returns, with L layers, H heads, T tokens, C the width and V the vocabulary:
+
+        - `"embed"` (T, C): the token embedding plus the position embedding, if any;
+        - `"heads"` (L, H, T, C): each head's own addition. The output projection is
+          linear, so the attention's output is the sum over heads of (that head's mixed
+          values, zeros in every other head's slice) through the projection's weight,
+          plus its bias once: head h adds z_h @ W[:, hD:(h+1)D].T, with z_h (T, D);
+        - `"attn_bias"` (L, T, C): each layer's projection bias, the same at every
+          position, kept apart from the heads;
+        - `"mlps"` (L, T, C): each MLP's output; zeros for a model built without MLPs.
+
+        So `embed + heads.sum((0, 1)) + attn_bias.sum(0) + mlps.sum(0)` is the final
+        residual stream x (T, C). Dropout is off in evaluation mode.
+
+        To score one part on its own, the final norm is held at the scale it had for x:
+
+        - `"final_scale"`: `{"mean_removed", "std" (T, 1), "weight" (C,), "bias" (C,)}`.
+          The final layer norm computes (x - mean(x)) / std * weight + bias per
+          position, with std = sqrt(var(x) + eps) (T, 1). Taking the mean is linear, so
+          with std fixed the norm of x is the sum over parts p of
+          (p - mean(p)) / std * weight, plus bias once. Without layer norm it is the
+          identity: `mean_removed` False, std 1, weight 1, bias 0.
+        - `"final_bias_logits"` (V,): that bias through the output projection,
+          head.weight @ bias.
+
+        The logits (T, V) are then exactly
+        sum over parts p of ((p - mean(p)) / std * weight) @ head.weight.T
+        plus `final_bias_logits` (subtract the mean only when `mean_removed`).
+
+        Raises `ability_unavailable` for a model built without residual connections:
+        each block replaces the stream instead of adding to it, so there is no running
+        sum to split. Raises `bad_prompt` for an empty prompt or one longer than the context.
+        """
+        config = self.model.config
+        if not config.use_residual:
+            raise _unavailable(
+                "This model was built without residual connections: each block replaces the "
+                "stream instead of adding to it, so there is no running sum to split into parts."
+            )
+        self._check_ids(ids)
+        blocks = list(self.model.blocks)
+        mlps = [block.mlp for block in blocks if block.mlp is not None]
+        capture = Capture()
+        idx = torch.tensor([ids], device=self._device())  # (1, T)
+        # The heads' mixed values, side by side, are what the output projection reads;
+        # each MLP's output is what it adds to the stream.
+        with torch.no_grad(), _Recorder([block.attn.proj for block in blocks], mlps) as seen:
+            self.model(idx, capture=capture)
+
+        H, C = config.n_head, config.n_embd
+        D = C // H
+        T = len(ids)
+        heads, biases, mlp_outputs = [], [], []
+        for block in blocks:
+            proj = block.attn.proj
+            z = seen.inputs[proj][0].view(T, H, D)  # (T, H, D): each head's mixed values
+            W = proj.weight.detach().cpu().view(C, H, D)  # (C, H, D): each head's slice of the weight
+            heads.append(torch.einsum("thd,chd->htc", z, W))  # (H, T, C)
+            biases.append(proj.bias.detach().cpu().expand(T, C))  # (T, C): the same at every position
+            if block.mlp is not None:
+                mlp_outputs.append(seen.outputs[block.mlp][0])  # (T, C)
+            else:
+                mlp_outputs.append(torch.zeros(T, C))  # (T, C): an attention-only block
+
+        final = capture.resid[-1][0]  # (T, C): the stream the final norm reads
+        ln_f = self.model.ln_f
+        if isinstance(ln_f, nn.LayerNorm):
+            # The same sums `nn.LayerNorm` does: the spread over the C numbers of each
+            # position, without Bessel's correction, plus the norm's eps.
+            variance = final.var(dim=-1, keepdim=True, unbiased=False)  # (T, 1)
+            scale = {
+                "mean_removed": True,
+                "std": torch.sqrt(variance + ln_f.eps),  # (T, 1)
+                "weight": ln_f.weight.detach().cpu(),  # (C,)
+                "bias": ln_f.bias.detach().cpu(),  # (C,)
+            }
+        else:
+            scale = {"mean_removed": False, "std": torch.ones(T, 1), "weight": torch.ones(C), "bias": torch.zeros(C)}
+        head_weight = self.model.head.weight.detach().cpu()  # (V, C)
+        return {
+            "embed": capture.resid[0][0],  # (T, C)
+            "heads": torch.stack(heads),  # (L, H, T, C)
+            "attn_bias": torch.stack(biases),  # (L, T, C)
+            "mlps": torch.stack(mlp_outputs),  # (L, T, C)
+            "final_scale": scale,
+            "final_bias_logits": head_weight @ scale["bias"],  # (V,)
+        }
+
+    def mlp_activations(self, ids: list[int]) -> Tensor:
+        """Every MLP neuron's activation for `ids`, after GELU: (L, T, 4C), what each
+        MLP's second layer reads. Raises `ability_unavailable` for a model built without
+        MLPs, and `bad_prompt` for an empty prompt or one longer than the context."""
+        if not self.model.config.use_mlp:
+            raise _unavailable("This model was built without MLP layers, so it has no neurons to show.")
+        self._check_ids(ids)
+        projections = [block.mlp.proj for block in self.model.blocks]
+        idx = torch.tensor([ids], device=self._device())  # (1, T)
+        with torch.no_grad(), _Recorder(projections, []) as seen:
+            self.model(idx)
+        return torch.stack([seen.inputs[proj][0] for proj in projections])  # (L, T, 4C)
+
     def embedding_table(self) -> Tensor:
         """The token embedding table (V, C)."""
         return self.model.tok_emb.weight.detach().cpu()
@@ -409,9 +605,18 @@ class GPTAdapter:
         with torch.no_grad():
             return self.model.unembed(resid.to(self._device())).detach().cpu()
 
-    def generate(self, ids: list[int], **options) -> Iterator[GenStep]:
-        """Continue `ids`; `options` are those of `sampling.generate`."""
-        return generate(self.model, self.tokeniser, ids, **options)
+    def generate(self, ids: list[int], ablation: Ablation | None = None, **options) -> Iterator[GenStep]:
+        """Continue `ids`; `options` are those of `sampling.generate`.
+
+        With an `ablation`, the text comes from the model with those components switched
+        off. It runs without the key-value cache (each step's `cache_used` is False): a
+        mean replacement needs every position, which the model refuses to combine with
+        the cache. Raises `bad_ablation` at once for one the model cannot apply.
+        """
+        edits = self._edits(ablation)
+        if edits is None:
+            return generate(self.model, self.tokeniser, ids, **options)
+        return generate(_AblatedGPT(self.model, edits), self.tokeniser, ids, **{**options, "use_cache": False})
 
 
 class GPTKind:
@@ -421,6 +626,7 @@ class GPTKind:
     name = "Text generator (GPT)"
     capabilities = ["generate"]
     explore_panels = ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"]
+    abilities = list(ABILITIES)
 
     def settings(self) -> dict:
         """The presets (shape and learning rate for each size) and every setting's field."""

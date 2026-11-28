@@ -77,6 +77,7 @@ def test_describe_embedding_table_and_generate(lab, ctx_factory):
         "block_size": 64,
         "vocab_size": vocab,
         "parameters": arch["parameters"],
+        "abilities": ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"],
     }
     assert arch["parameters"] > 0
     assert adapter.embedding_table().shape == (vocab, 64)
@@ -238,7 +239,7 @@ def test_get_api_kinds_lists_gpt_with_its_settings(lab):
     assert response.status_code == 200
     kinds = {kind["id"]: kind for kind in response.json()}
     gpt = kinds["gpt"]
-    assert set(gpt) == {"id", "name", "capabilities", "explore_panels", "settings"}
+    assert set(gpt) == {"id", "name", "capabilities", "explore_panels", "abilities", "settings"}
     assert gpt["name"] == "Text generator (GPT)"
     assert gpt["capabilities"] == ["generate"]
     assert gpt["explore_panels"] == ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"]
@@ -285,7 +286,7 @@ class DummyAdapter:
 
     def describe(self) -> dict:
         return {"kind": "dummy", "n_layer": 0, "n_head": 0, "n_embd": self.table.shape[1],
-                "block_size": 8, "vocab_size": 26, "parameters": self.table.numel()}
+                "block_size": 8, "vocab_size": 26, "parameters": self.table.numel(), "abilities": []}
 
     def forward(self, ids: list[int], want: set[str]) -> dict:
         return {"tok_emb": self.table[ids]} if "tok_emb" in want else {}
@@ -301,6 +302,7 @@ class DummyKind:
     name = "Counting dummy"
     capabilities = ["embed"]
     explore_panels = ["tokens", "embeddings"]
+    abilities: list[str] = []  # none of the optional views: it only embeds
 
     def settings(self) -> dict:
         return {"presets": {}, "fields": [{"name": "steps", "label": "Steps", "type": "int", "default": 3,

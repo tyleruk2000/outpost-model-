@@ -7,6 +7,10 @@ what it trained. A second kind can be added without changing the first.
 
 A kind may use the lab's datasets and tokenisers (the GPT does) or bring its own (an
 open model comes with its own tokeniser); it may generate text, or only embed it.
+
+Beyond the panels every kind can fill, a kind lists the optional views it can offer
+(its *abilities*, from `ABILITIES`), and each loaded model says which of them its own
+build allows: a GPT built without MLPs has no neurons to show.
 """
 
 from collections.abc import Callable, Iterator
@@ -17,9 +21,23 @@ from typing import Protocol, TypedDict
 from torch import Tensor
 
 from modellab.errors import LabError
+from modellab.model.edits import Ablation
 from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.training.runs import RunInfo, RunStore
+
+# The optional views a kind may offer, and what each is, as a refusal names it.
+# Surprise, components, neurons and the timeline go through the adapter, so any kind
+# can offer them; the walkthrough and one step follow the lines of the hand-written
+# GPT, so only it offers those.
+ABILITIES: dict[str, str] = {
+    "surprise": "how surprised the model is by each token of a text",
+    "components": "which part of the model produced an answer, and switching parts off",
+    "neurons": "what the MLP neurons respond to",
+    "timeline": "how the model changed over its run",
+    "walkthrough": "the walkthrough of one token through the code",
+    "one_step": "one training step in slow motion",
+}
 
 
 @dataclass
@@ -54,6 +72,9 @@ class ArchInfo(TypedDict):
     block_size: int  # the longest sequence the model can read at once
     vocab_size: int  # V
     parameters: int  # how many numbers the model learnt
+    # The optional views (`ABILITIES`) this model offers: its kind's, less any its
+    # build rules out.
+    abilities: list[str]
 
 
 class ModelAdapter(Protocol):
@@ -70,7 +91,7 @@ class ModelAdapter(Protocol):
     tokeniser: Tokeniser  # tokenises and detokenises for this model, whoever made it
 
     def describe(self) -> ArchInfo:
-        """The model's kind, depth, width, context, vocabulary and parameter count."""
+        """The model's kind, depth, width, context, vocabulary, parameter count and abilities."""
         ...
 
     def forward(self, ids: list[int], want: set[str]) -> dict:
@@ -119,6 +140,55 @@ def require_generating(adapter: ModelAdapter) -> GeneratingAdapter:
     return adapter  # type: ignore[return-value]
 
 
+class ComponentAdapter(GeneratingAdapter, Protocol):
+    """A generating adapter that can split its answer into the parts that produced it
+    (the "components" ability) and show its MLP activations ("neurons").
+
+    L is the number of layers. A component is the token and position embeddings, one
+    attention head, one layer's attention bias, or one MLP.
+    """
+
+    def forward(self, ids: list[int], want: set[str], ablation: Ablation | None = None) -> dict:
+        """As `ModelAdapter.forward`, with the components `ablation` names switched off
+        (`{"components": [{"kind", "layer", "head"}], "mode"}`, see `model/edits.py`).
+        Raises `bad_ablation` for one the model cannot apply."""
+        ...
+
+    def generate(self, ids: list[int], ablation: Ablation | None = None, **options) -> Iterator[GenStep]:
+        """As `GeneratingAdapter.generate`, from the model with `ablation` switched off."""
+        ...
+
+    def components(self, ids: list[int]) -> dict:
+        """Each component's own addition to the residual stream for `ids`, so that
+        `embed + heads.sum((0, 1)) + attn_bias.sum(0) + mlps.sum(0)` is the final stream:
+        `"embed"` (T, C), `"heads"` (L, H, T, C), `"attn_bias"` (L, T, C), `"mlps"`
+        (L, T, C), `"final_scale"` and `"final_bias_logits"` (V,). See the GPT's for
+        the final scale."""
+        ...
+
+    def mlp_activations(self, ids: list[int]) -> Tensor:
+        """Every MLP neuron's activation for `ids`, after GELU: (L, T, 4C)."""
+        ...
+
+
+def require_ability(adapter: ModelAdapter, name: str) -> ModelAdapter:
+    """`adapter` itself if its model offers the ability `name`; otherwise raise
+    `ability_unavailable`, saying what the view is and that this model cannot offer it.
+
+    An adapter whose `describe()` lists no abilities (one written before they existed)
+    offers none.
+    """
+    arch = adapter.describe()
+    if name not in arch.get("abilities", []):
+        what = ABILITIES.get(name, name)
+        raise LabError(
+            "ability_unavailable",
+            f"This {arch['kind']} model cannot show {what}.",
+            "Open a model that offers this view.",
+        )
+    return adapter
+
+
 class ModelKind(Protocol):
     """One sort of model the lab can train: its settings, its training loop and its loader."""
 
@@ -126,6 +196,9 @@ class ModelKind(Protocol):
     name: str  # as shown to a person
     capabilities: list[str]  # what a trained model can do, such as "generate"
     explore_panels: list[str]  # which Explore panels apply to it
+    # The optional views (`ABILITIES`) the kind can offer at best; a loaded model's
+    # `describe()` lists the ones its own build allows.
+    abilities: list[str]
 
     def settings(self) -> dict:
         """The settings form: `{"presets": {...}, "fields": [{"name", "label", "type",

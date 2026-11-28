@@ -21,13 +21,15 @@ class EstimateRequest(BaseModel):
 
 @router.get("/api/kinds")
 def kinds() -> list[dict]:
-    """Every kind the lab can train, with what it can do and its settings form."""
+    """Every kind the lab can train, with what it can do, the optional views it can
+    offer at best (`abilities`) and its settings form."""
     return [
         {
             "id": kind.id,
             "name": kind.name,
             "capabilities": kind.capabilities,
             "explore_panels": kind.explore_panels,
+            "abilities": kind.abilities,
             "settings": kind.settings(),
         }
         for kind in registry.all()

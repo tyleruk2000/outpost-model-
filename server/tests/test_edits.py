@@ -61,6 +61,39 @@ def test_zeroing_every_component_of_a_block_equals_skipping_it():
         assert torch.allclose(logits, net.unembed(skipped), atol=1e-5)
 
 
+def test_zeroing_a_blocks_heads_its_bias_and_its_mlp_skips_it_exactly():
+    net = model()
+    with torch.no_grad():
+        net.blocks[0].attn.proj.bias.normal_()
+    every = [("head", 0, head) for head in range(net.config.n_head)] + [("mlp", 0, None), ("attn_bias", 0, None)]
+    logits, capture = run(net, random_idx(), edits(net, *every))
+    assert torch.allclose(capture.resid[1], capture.resid[0], atol=1e-6)
+    with torch.no_grad():
+        skipped, _, _ = net.blocks[1](capture.resid[0])
+    assert torch.allclose(logits, net.unembed(skipped), atol=1e-5)
+
+
+def test_removing_only_the_attention_bias_takes_it_away_from_the_stream():
+    net = model(use_mlp=False)
+    with torch.no_grad():
+        net.blocks[1].attn.proj.bias.normal_()
+    _, plain = run(net, random_idx())
+    _, edited = run(net, random_idx(), edits(net, ("attn_bias", 1, None)))
+    bias = net.blocks[1].attn.proj.bias.detach()
+    assert torch.allclose(plain.resid[2] - edited.resid[2], bias.expand_as(plain.resid[2]), atol=1e-6)
+
+
+def test_the_mean_of_the_attention_bias_is_the_bias_itself():
+    """The bias is the same at every position, so its average over the prompt is
+    itself: mean replacement leaves it, as it leaves any constant output."""
+    net = model()
+    with torch.no_grad():
+        net.blocks[0].attn.proj.bias.normal_()
+    plain, _ = run(net, random_idx())
+    edited, _ = run(net, random_idx(), edits(net, ("attn_bias", 0, None), mode="mean"))
+    assert torch.allclose(plain, edited)
+
+
 def test_one_head_zeroed_changes_the_output_and_others_stay():
     net = model()
     plain, _ = run(net, random_idx())
@@ -124,6 +157,8 @@ def test_edits_with_cache_is_refused():
         ({"components": [{"kind": "head", "layer": 0, "head": None}], "mode": "zero"}, "head"),
         ({"components": [{"kind": "mlp", "layer": 0, "head": 1}], "mode": "zero"}, "head"),
         ({"components": [{"kind": "neuron", "layer": 0, "head": None}], "mode": "zero"}, "neuron"),
+        ({"components": [{"kind": "attn_bias", "layer": 0, "head": 0}], "mode": "zero"}, "head 0"),
+        ({"components": [{"kind": "attn_bias", "layer": 2}], "mode": "zero"}, "layer 2"),
         ({"components": [], "mode": "average"}, "average"),
         ({"components": [{"kind": "head", "layer": True, "head": 0}], "mode": "zero"}, "whole number"),
         ({"components": [{"kind": "head", "layer": "0", "head": 0}], "mode": "zero"}, "whole number"),

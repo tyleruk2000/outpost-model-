@@ -135,7 +135,7 @@ class CausalSelfAttention(nn.Module):
         self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits = NO_EDITS
     ) -> tuple[Tensor, Tensor, tuple[Tensor, Tensor]]:
         """Attend over `x` (B, T, C), after any cached `past` keys and values, with
-        any heads that `edits` switches off replaced.
+        any heads (or the bias) that `edits` switches off replaced.
 
         Returns the output (B, T, C), the attention pattern before dropout
         (B, H, T, T_total), and the keys and values for every position so far, for
@@ -194,6 +194,7 @@ class CausalSelfAttention(nn.Module):
         # Put the heads side by side again, then mix them.
         out = out.transpose(1, 2).contiguous().view(B, T, C)  # (B, T, C)
         out = self.proj(out)  # (B, T, C)
+        out = edits.edit_attn_bias(out, self.proj.bias)  # (B, T, C): unchanged unless an edit names it (edits.py)
         return out, pattern, (k, v)
 
 
@@ -362,7 +363,8 @@ class GPT(nn.Module):
         - `cache`, an empty list on the first call, makes later calls take only the
           new tokens in `idx`; it is updated in place with every layer's keys and
           values. Positions carry on from the number of tokens already cached.
-        - `edits`, an `Edits`, replaces the outputs of the heads and MLPs it names.
+        - `edits`, an `Edits`, replaces the outputs of the heads, MLPs and attention
+          biases it names.
 
         Returns the logits (B, T, V) and the loss, or None without `targets`.
         """

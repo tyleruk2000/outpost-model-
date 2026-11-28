@@ -6,7 +6,9 @@ changes. An `Edits` names the components to take away, and `GPT.forward` (given
 
 - an attention head's output is its slice of the mixed values, (B, T, D) for each
   head, before the heads are joined and passed through the output projection;
-- an MLP's output is what it adds to the residual stream, (B, T, C).
+- an MLP's output is what it adds to the residual stream, (B, T, C);
+- a layer's attention bias is the output projection's bias, (C,), which the
+  projection adds to every token whatever the heads say.
 
 Each is replaced in one of two ways:
 
@@ -18,6 +20,8 @@ Each is replaced in one of two ways:
 
 Zeroing every head of a layer does not quite remove its attention: the output
 projection adds its bias whatever comes in, the same small vector for every token.
+Switching off the layer's "attn_bias" as well removes it, so a whole block is taken
+away exactly by naming all its heads, its MLP and its attention bias.
 
 Shapes in the comments use the letters from `gpt.py`.
 """
@@ -36,11 +40,12 @@ MODES = ("zero", "mean")
 
 
 class Component(TypedDict):
-    """One part of the model to switch off: a head of one layer, or one layer's MLP."""
+    """One part of the model to switch off: a head of one layer, one layer's MLP, or
+    one layer's attention bias."""
 
-    kind: Literal["head", "mlp"]
+    kind: Literal["head", "mlp", "attn_bias"]
     layer: int  # 0 for the first block
-    head: int | None  # which head, for kind "head"; None for an MLP
+    head: int | None  # which head, for kind "head"; None (or left out) otherwise
 
 
 class Ablation(TypedDict):
@@ -59,13 +64,15 @@ def _replace(output: Tensor, mode: str) -> Tensor:
 
 
 class LayerEdits:
-    """The edits for one block: which of its heads, and whether its MLP, are switched off."""
+    """The edits for one block: which of its heads, and whether its MLP and its
+    attention bias, are switched off."""
 
-    def __init__(self, heads: list[int], mlp: bool, mode: str):
-        """Hold the heads to edit, whether to edit the MLP, and the mode."""
+    def __init__(self, heads: list[int], mlp: bool, mode: str, attn_bias: bool = False):
+        """Hold the heads to edit, whether to edit the MLP and the attention bias, and the mode."""
         self.heads = heads
         self.mlp = mlp
         self.mode = mode
+        self.attn_bias = attn_bias
 
     def edit_heads(self, out: Tensor) -> Tensor:
         """The per-head outputs `out` (B, H, T, D) with the named heads replaced."""
@@ -81,6 +88,16 @@ class LayerEdits:
         """The MLP's output `out` (B, T, C), replaced if this layer's MLP is switched off."""
         return _replace(out, self.mode) if self.mlp else out
 
+    def edit_attn_bias(self, out: Tensor, bias: Tensor | None) -> Tensor:
+        """The attention's projected output `out` (B, T, C), without the projection's
+        `bias` (C,) if this layer's attention bias is switched off and the mode is "zero".
+
+        The bias is the same at every position, so its mean over the prompt is the bias
+        itself: "mean" replacement leaves it where it is.
+        """
+        if not self.attn_bias or self.mode != "zero" or bias is None:
+            return out
+        return out - bias  # (B, T, C): the (C,) bias taken from every token
 
 # The edits of a layer where nothing is switched off: every output passes through
 # unchanged. It is what the model's layers use when no edits are asked for, so the
@@ -105,7 +122,7 @@ class Edits:
 
         Raises ValueError for an unknown mode or kind, a layer or head the model does
         not have, a head missing from (or given for) a component, or an MLP in a model
-        built without them.
+        built without them. A component's kind is "head", "mlp" or "attn_bias".
         """
         if not isinstance(ablation, dict) or not {"components", "mode"} <= ablation.keys():
             raise ValueError("An ablation needs its components and its mode.")
@@ -116,6 +133,7 @@ class Edits:
             raise ValueError(f"The mode must be one of {', '.join(MODES)}, not {mode!r}.")
         heads: dict[int, list[int]] = {}
         mlps: set[int] = set()
+        biases: set[int] = set()
         for component in ablation["components"]:
             if not isinstance(component, dict) or not {"kind", "layer"} <= component.keys():
                 raise ValueError(f"A component needs its kind and its layer, not {component!r}.")
@@ -134,12 +152,16 @@ class Edits:
                 if not config.use_mlp:
                     raise ValueError("This model was built without MLP layers.")
                 mlps.add(layer)
+            elif kind == "attn_bias":
+                if head is not None:
+                    raise ValueError(f"An attention bias belongs to the whole layer, but head {head} was given.")
+                biases.add(layer)
             else:
-                raise ValueError(f"A component is a head or an MLP, not {kind!r}.")
+                raise ValueError(f"A component is a head, an MLP or an attention bias, not {kind!r}.")
         self.mode = mode
         self._layers = {
-            layer: LayerEdits(sorted(set(heads.get(layer, []))), layer in mlps, mode)
-            for layer in sorted(set(heads) | mlps)
+            layer: LayerEdits(sorted(set(heads.get(layer, []))), layer in mlps, mode, layer in biases)
+            for layer in sorted(set(heads) | mlps | biases)
         }
 
     def layer(self, index: int) -> LayerEdits:

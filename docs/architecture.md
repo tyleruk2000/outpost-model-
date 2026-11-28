@@ -181,6 +181,20 @@ residual streams, and the embedding table; `GeneratingAdapter` adds `unembed` an
 `generate`). The hand-written GPT (`kinds/gpt_kind.py`) is the only kind built so far.
 How to add another is in [adding a model kind](adding-a-model-kind.md).
 
+The deeper views are optional **abilities** (`ABILITIES` in `kinds/base.py`): a kind
+lists the ones it can offer at best (`ModelKind.abilities`, in `GET /api/kinds`), and a
+loaded model the ones its build allows (`ArchInfo.abilities`, in every `arch`). A GPT
+built without residual connections cannot be split into components; one built without
+MLPs has no neurons. `require_ability` refuses the rest with `ability_unavailable`. A
+`ComponentAdapter` adds `components` (each embedding, head, attention bias and MLP's own
+addition to the residual stream, and the final norm's scale), `mlp_activations`, and an
+`ablation` argument to `forward` and `generate` (`model/edits.py`). The GPT's adapter
+reads these with forward hooks on the model's own modules.
+
+`modellab/lab.py` is a small public module for using a trained run from Python outside
+the app (`open_lab().load(run_id, step)`, then `encode`, `forward`, `decode`). Importing
+it starts nothing and does not import the app.
+
 ## Why things are the way they are
 
 - **Files, not a database.** Everything a person makes is a folder they can open, copy,
