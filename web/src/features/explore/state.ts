@@ -2,7 +2,7 @@
  * Explore's state lives in the address, so a link from a run ("Open in Explore") lands
  * on that checkpoint and any view can be bookmarked:
  * `/explore?run=<id>&step=<n>&text=<prompt>&pos=<index>&panel=<name>`, and for
- * Compare the second checkpoint, `run2=<id>&step2=<n>`.
+ * Compare the second checkpoint and its own chosen token, `run2=<id>&step2=<n>&pos2=<index>`.
  *
  * With no `run`, the newest run that has a checkpoint is opened; with no `step`, its
  * latest checkpoint; with no `text`, a short default prompt; with no `pos`, the last
@@ -26,6 +26,8 @@ export interface ExploreParams {
   /** Compare's second checkpoint: its run (none chosen yet when null), and its step (null for the latest). */
   run2: string | null;
   step2: number | null;
+  /** Compare's second side's own chosen token, when the two are not aligned; null for the last. */
+  pos2: number | null;
 }
 
 function whole(value: string | null): number | null {
@@ -44,6 +46,7 @@ export function readParams(search: URLSearchParams): ExploreParams {
     panel: SECTIONS.includes(panel as Section) ? (panel as Section) : null,
     run2: search.get("run2") || null,
     step2: whole(search.get("step2")),
+    pos2: whole(search.get("pos2")),
   };
 }
 

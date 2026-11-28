@@ -9,7 +9,7 @@
  */
 
 import { api, streamPost } from "../../api/client";
-import type { DoneEvent, GenerateEvent, GenerateRequest, GenStep, InspectPart, InspectRequest, InspectResult, Neighbour, VocabPoint } from "../../api/types";
+import type { DoneEvent, GenerateEvent, GenerateRequest, GenStep, InspectPart, InspectRequest, InspectResult, Neighbour, Token, VocabPoint } from "../../api/types";
 
 type Signal = { signal: AbortSignal };
 
@@ -17,16 +17,24 @@ type Signal = { signal: AbortSignal };
 export interface PromptInputs {
   runId: string;
   step: number;
+  /** The prompt as text: what is sent unless `ids` are given. */
   text: string;
+  /**
+   * The prompt as token ids, sent instead of the text and used as they are: tokens a
+   * model generated, which the text would not always encode back to.
+   */
+  ids?: number[];
 }
 
 function inspect(inputs: PromptInputs, parts: InspectPart[], extra: Partial<InspectRequest>, signal: AbortSignal): Promise<InspectResult> {
-  const body: InspectRequest = { run_id: inputs.runId, step: inputs.step, text: inputs.text, parts, ...extra };
+  const prompt = inputs.ids ? { ids: inputs.ids } : { text: inputs.text };
+  const body: InspectRequest = { run_id: inputs.runId, step: inputs.step, ...prompt, parts, ...extra };
   return api.post<InspectResult>("/api/inspect", body, { signal });
 }
 
 function base(inputs: PromptInputs) {
-  return ["explore", "inspect", inputs.runId, inputs.step, inputs.text] as const;
+  const prompt = inputs.ids ? `ids:${inputs.ids.join(",")}` : inputs.text;
+  return ["explore", "inspect", inputs.runId, inputs.step, prompt] as const;
 }
 
 /** The tokens and the model's shape: no parts, so the cheapest forward pass. */
@@ -137,4 +145,13 @@ export async function generate(body: GenerateRequest, onStep: (step: GenStep) =>
     { signal },
   );
   return done;
+}
+
+/** Every token of `text`, as the run's tokeniser cuts it: the whole prompt, where inspection keeps only the last `block_size`. */
+export function encodeQuery(tokeniserId: string, text: string) {
+  return {
+    queryKey: ["explore", "encode", tokeniserId, text] as const,
+    queryFn: ({ signal }: Signal) => api.post<{ tokens: Token[]; unknown: number[] }>(`/api/tokenisers/${encodeURIComponent(tokeniserId)}/encode`, { text }, { signal }),
+    staleTime: Infinity,
+  };
 }

@@ -33,6 +33,7 @@ from modellab.kinds.base import ModelAdapter, require_generating
 from modellab.kinds.registry import load_adapter
 from modellab.model.sampling import Candidate, adjust, candidates
 from modellab.tokenisers.base import Token
+from modellab.tokenisers.prompt import prompt_ids
 
 PARTS = ("embeddings", "attention_row", "attention_layer", "layers", "odds")
 
@@ -100,23 +101,25 @@ def inspect(
     data_dir: Path,
     run_id: str,
     step: int | None,
-    text: str,
+    text: str | None,
     position: int | None,
     parts: list[str],
     layer: int = 0,
     head: int = 0,
     temperature: float = 1.0,
     top_k: int | None = None,
+    ids: list[int] | None = None,
 ) -> dict:
     """Run `text` through `run_id`'s checkpoint at `step` (None for the latest) and
     return the `parts` asked for, at token `position` (None for the last token).
+    Instead of `text`, `ids` gives the prompt as token ids, used as they are.
 
     Always returns `tokens`, `arch`, `truncated`, `unknown` (the indexes of tokens the
-    tokeniser could not represent) and `position`. Raises `empty_prompt`,
+    tokeniser could not represent) and `position`. Raises `bad_prompt`, `bad_token`, `empty_prompt`,
     `bad_position`, `bad_layer`, `not_a_generator` or `capture_unavailable`, besides
     the errors of `load_adapter`.
     """
-    if text == "":
+    if text == "" and ids is None:
         raise LabError("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
     adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
     arch = adapter.describe()
@@ -124,9 +127,7 @@ def inspect(
 
     # 1. Tokens. The model reads at most `block_size` tokens, so a longer prompt is
     # cut to its last ones: what comes next depends on the end of the text.
-    ids = tokeniser.encode(text)
-    if not ids:
-        raise LabError("empty_prompt", "The prompt has no tokens.", "Type some text to run through the model.")
+    ids = prompt_ids(tokeniser, arch["vocab_size"], text, ids)
     truncated = len(ids) > arch["block_size"]
     ids = ids[-arch["block_size"] :]
     T = len(ids)

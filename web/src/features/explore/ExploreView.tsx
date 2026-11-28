@@ -27,7 +27,7 @@ import { OddsPanel } from "./OddsPanel";
 import { sectionId } from "./Panel";
 import { Pipeline } from "./Pipeline";
 import { PromptForm } from "./PromptForm";
-import { type PromptInputs, promptQuery } from "./queries";
+import { encodeQuery, type PromptInputs, promptQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
 import { type Moment, StepThrough } from "./StepThrough";
 import { TokensPanel } from "./TokensPanel";
@@ -43,9 +43,8 @@ function hasWords(value: unknown): boolean {
 }
 
 /**
- * The moment's marks on the tokens the panels were given. The server cuts the text
- * into tokens again (and to the context), so the marks are placed only when its
- * tokens are the moment's own, or their last ones.
+ * The moment's marks on the tokens the panels were given: the moment's own ids, or
+ * their last `block_size` when the server cut them to the context.
  */
 export function alignMarks(shown: Token[], moment: Moment): Record<number, TokenMark> {
   const start = moment.tokens.length - shown.length;
@@ -105,8 +104,14 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   // A moment of Step through, kept only while the prompt it was made from is the one open.
   const [chosenMoment, setMoment] = useState<{ key: string; moment: Moment } | null>(null);
   const moment = chosenMoment?.key === baseKey ? chosenMoment.moment : null;
-  const inputs: PromptInputs = moment ? { ...base, text: moment.text } : base;
+  // The moment is inspected by its ids, so the panels see exactly what the model generated from.
+  const inputs: PromptInputs = moment ? { ...base, text: moment.text, ids: moment.ids } : base;
   const basePrompt = useQuery({ ...promptQuery(base), enabled: !choosingPrompt, placeholderData: keepPreviousData });
+  // Inspection keeps only the last `block_size` tokens; Step through starts from all of them.
+  const tokeniserId = typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null;
+  const cut = basePrompt.isSuccess && !basePrompt.isPlaceholderData && basePrompt.data.truncated;
+  const wholePrompt = useQuery({ ...encodeQuery(tokeniserId ?? "", text), enabled: cut && tokeniserId !== null });
+  const promptTokens = cut ? wholePrompt.data?.tokens : basePrompt.data?.tokens;
   const prompt = useQuery({ ...promptQuery(inputs), enabled: !choosingPrompt, placeholderData: keepPreviousData });
 
   const [current, setCurrent] = useState<Section | null>(params.panel);
@@ -215,13 +220,14 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   // Outside the panels' loading and error states: while they load a new moment, or
   // fail on one, the generated text stays.
   const stepThrough =
-    panels.includes("step") && basePrompt.isSuccess && !basePrompt.isPlaceholderData ? (
+    panels.includes("step") && basePrompt.isSuccess && !basePrompt.isPlaceholderData && promptTokens ? (
       <StepThrough
         key={baseKey}
         runId={run.id}
         step={step}
         prompt={text}
         promptResult={basePrompt.data}
+        promptTokens={promptTokens}
         chosenStep={moment?.step ?? null}
         onChooseMoment={(next) => {
           setMoment(next ? { key: baseKey, moment: next } : null);

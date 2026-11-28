@@ -139,3 +139,37 @@ def trained_run(trained_lab) -> dict:
     finished = wait_for_status(trained_lab.client, started["id"], "finished", "failed")
     assert finished["status"] == "finished", finished["error"]
     return finished
+
+
+@pytest.fixture(scope="module")
+def bpe_run(trained_lab) -> dict:
+    """A tiny GPT trained for a few steps with a small byte-pair tokeniser (300 tokens).
+
+    For prompts given as ids that are not the canonical encoding of their text: a
+    merged token's two halves sent apart, or a byte that is half a character.
+    """
+    import time
+
+    from test_runs_api import start, wait_for_status
+
+    client = trained_lab.client
+    dataset = client.post("/api/datasets", json={"name": "Sample"}).json()
+    tokeniser = client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "bpe", "vocab_size": 300}).json()
+    deadline = time.monotonic() + 60
+    while client.get(f"/api/tokenisers/{tokeniser['id']}").json()["status"] == "training":
+        assert time.monotonic() < deadline, "the byte-pair tokeniser did not finish training"
+        time.sleep(0.05)
+    config = {
+        **TINY_RUN_CONFIG,
+        "dataset_id": dataset["id"],
+        "tokeniser_id": tokeniser["id"],
+        "steps": 5,
+        "warmup_steps": 1,
+        "eval_interval": 5,
+        "block_size": 16,
+    }
+    started = start(trained_lab, config)
+    finished = wait_for_status(client, started["id"], "finished", "failed")
+    assert finished["status"] == "finished", finished["error"]
+    merges = client.get(f"/api/tokenisers/{tokeniser['id']}/merges").json()
+    return {**finished, "merges": merges}

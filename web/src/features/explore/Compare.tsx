@@ -10,7 +10,6 @@
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import type { InspectResult, RunInfo } from "../../api/types";
 import { BarList } from "../../components/BarList";
 import { formatCount } from "../../components/format";
@@ -124,15 +123,17 @@ export interface CompareProps {
 export function Compare({ run, step, runs, params, inputs, result, position, onSelectPosition, update }: CompareProps) {
   const second = params.run2 !== null ? runs.find((one) => one.id === params.run2) : undefined;
   const step2 = second ? chooseStep(second, params.step2) : null;
-  const inputs2: PromptInputs | null = second && step2 !== null ? { runId: second.id, step: step2, text: inputs.text } : null;
+  const aligned = second ? sameTokeniser(run, second) : true;
+  // The same tokeniser reads the same ids; another cannot, so it is given the text.
+  const inputs2: PromptInputs | null =
+    second && step2 !== null ? { runId: second.id, step: step2, text: inputs.text, ...(aligned && inputs.ids ? { ids: inputs.ids } : {}) } : null;
   const prompt2 = useQuery({
     ...promptQuery(inputs2 ?? { runId: "", step: 0, text: "" }),
     enabled: inputs2 !== null,
     placeholderData: keepPreviousData,
   });
-  // Not aligned: the second side's own chosen token, the last until one is chosen.
-  const [own, setOwn] = useState<number | null>(null);
-  const aligned = second ? sameTokeniser(run, second) : true;
+  // Not aligned: the second side's own chosen token (in the address), the last until one is chosen.
+  const own = params.pos2;
   const first = run.checkpoints[0];
   const last = run.checkpoints[run.checkpoints.length - 1];
 
@@ -156,20 +157,14 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
           runLabel="Second run"
           stepLabel="Second checkpoint"
           placeholder="Choose a checkpoint to compare"
-          onChange={(id, at) => {
-            setOwn(null);
-            update({ run2: id === "" ? null : id, step2: at });
-          }}
+          onChange={(id, at) => update({ run2: id === "" ? null : id, step2: at, pos2: null })}
         />
       </div>
       <button
         type="button"
         className="button button--small"
         disabled={first === undefined || last === undefined || first === last}
-        onClick={() => {
-          setOwn(null);
-          update({ step: first ?? null, run2: run.id, step2: last ?? null, pos: null });
-        }}
+        onClick={() => update({ step: first ?? null, run2: run.id, step2: last ?? null, pos: null, pos2: null })}
       >
         First checkpoint against the last of this run
       </button>
@@ -184,21 +179,29 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
         hint="Any checkpoint of any run: an early one of this run to see what training changed, or another run to see what its settings did."
       />
     );
-  } else if (!second || !inputs2) {
+  } else if (!second) {
     body = <Empty title="No such run" hint={`There is no run ${params.run2}; it may have been deleted. Choose another.`} />;
+  } else if (!inputs2) {
+    body = (
+      <Empty
+        title="No checkpoint yet"
+        hint={`Run ${shortId(second.id)} has not saved a checkpoint yet. One is saved every so often while it trains, and when it stops or ends.`}
+      />
+    );
   } else if (prompt2.isPending) body = <Loading label="Running the prompt through the second checkpoint" />;
   else if (prompt2.isError) body = <ErrorState error={prompt2.error} retry={() => void prompt2.refetch()} />;
   else {
     const result2 = prompt2.data;
     const T2 = result2.tokens.length;
     const position2 = aligned ? Math.min(position, T2 - 1) : own !== null && own < T2 ? own : T2 - 1;
-    const choose2 = (next: number) => (aligned ? onSelectPosition(next) : setOwn(next));
+    const choose2 = (next: number) => (aligned ? onSelectPosition(next) : update({ pos2: Math.max(0, Math.min(T2 - 1, next)) }));
     body = (
       <>
         {!aligned ? (
           <p className="note">
             These two runs use different tokenisers, so they cut the prompt into different tokens ({formatCount(result.tokens.length)} against {formatCount(T2)}): the views are not
             aligned token for token, and each side keeps its own chosen token.
+            {inputs.ids ? " The second side reads the generated text decoded, not the first side's token ids, which mean nothing to its tokeniser." : null}
           </p>
         ) : null}
         <HeatLegend domain={SHARE} curve="sqrt" format={formatPercent} caption="of the token's attention" />

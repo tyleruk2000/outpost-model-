@@ -19,7 +19,7 @@ import { formatCount, formatProbability } from "../../components/format";
 import { GenerationSettings, MAX_NEW_TOKENS } from "../../components/GenerationSettings";
 import { ErrorState } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip, visibleText } from "../../components/TokenStrip";
-import { applyStep, type BranchState, branchAt, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
+import { applyStep, type BranchState, branchAt, idsOf, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
 import { InferenceView } from "./InferenceView";
 import { formatPercent } from "./odds";
 import { Panel } from "./Panel";
@@ -33,8 +33,10 @@ const MAX_SEED = Number.MAX_SAFE_INTEGER - MAX_NEW_TOKENS;
 export interface Moment {
   /** The step chosen. */
   step: number;
-  /** The prompt and the generated text up to and including that step. */
+  /** The prompt and the generated text up to and including that step, as text (for reading, and for another tokeniser). */
   text: string;
+  /** The same as token ids: exactly what the model generated from, which is what the panels are given. */
+  ids: number[];
   /** The prompt's tokens and the generated ones up to that step, with their marks. */
   tokens: Token[];
   marks: Record<number, TokenMark>;
@@ -44,8 +46,10 @@ export interface StepThroughProps {
   runId: string;
   step: number;
   prompt: string;
-  /** The prompt run through the checkpoint: its tokens and the model's shape. */
+  /** The prompt run through the checkpoint: the model's shape. */
   promptResult: InspectResult;
+  /** Every token of the prompt, not cut to the context: what the first request sends. */
+  promptTokens: Token[];
   /** The step whose moment the panels show, if any. */
   chosenStep: number | null;
   onChooseMoment: (moment: Moment | null) => void;
@@ -56,11 +60,14 @@ function momentOf(state: BranchState, index: number): Moment {
   const all = marksOf(state);
   const marks: Record<number, TokenMark> = {};
   for (const [key, mark] of Object.entries(all)) if (Number(key) < tokens.length) marks[Number(key)] = mark;
-  return { step: index, text: textOf(state, index), tokens, marks };
+  return { step: index, text: textOf(state, index), ids: idsOf(state, index), tokens, marks };
 }
 
-export function StepThrough({ runId, step: checkpoint, prompt, promptResult, chosenStep, onChooseMoment }: StepThroughProps) {
-  const [state, setState] = useState<BranchState>(() => startState(prompt, promptResult.tokens));
+export function StepThrough({ runId, step: checkpoint, prompt, promptResult, promptTokens, chosenStep, onChooseMoment }: StepThroughProps) {
+  const [state, setState] = useState<BranchState>(() => startState(prompt, promptTokens));
+  // Whether each step was asked for with the cache: without it, a step past the context had no cache to drop.
+  const [cacheAsked, setCacheAsked] = useState<Record<number, boolean>>({});
+  const [racing, setRacing] = useState(false);
   const [undo, setUndo] = useState<BranchState | null>(null);
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -82,20 +89,24 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
     controller.current = control;
     setBusy(count === 1 ? "one" : "run");
     setError(null);
+    const cache = useCache;
     try {
       await generate(
         {
           run_id: runId,
           step: checkpoint,
-          text: textOf(base, from - 1),
+          ids: idsOf(base, from - 1),
           max_new_tokens: count,
           temperature,
           top_k: settings.topK,
           seed: stepSeed(seed, from),
-          use_cache: useCache,
+          use_cache: cache,
           ...(forced !== undefined ? { forced: { 0: forced } } : {}),
         },
-        (step) => setState((current) => applyStep(current, { ...step, index: from + step.index })),
+        (step) => {
+          setState((current) => applyStep(current, { ...step, index: from + step.index }));
+          setCacheAsked((current) => ({ ...current, [from + step.index]: cache }));
+        },
         control.signal,
       );
     } catch (caught) {
@@ -110,10 +121,10 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
 
   const next = (count: number) => void request(state, state.steps.length, Math.min(count, MAX_NEW_TOKENS));
 
+  // Only while nothing is running, so Undo always holds the whole text from before the branch.
   const branch = (index: number, tokenId: number) => {
     const current = state.steps[index];
-    if (!current || current.token.id === tokenId) return;
-    controller.current?.abort();
+    if (busy !== null || racing || !current || current.token.id === tokenId) return;
     const branched = branchAt(state, index, tokenId);
     setUndo(state);
     setState(branched);
@@ -131,7 +142,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
 
   const startAgain = () => {
     controller.current?.abort();
-    setState(startState(prompt, promptResult.tokens));
+    setState(startState(prompt, promptTokens));
     setUndo(null);
     setError(null);
     onChooseMoment(null);
@@ -162,10 +173,10 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
           vocabSize={arch.vocab_size}
         />
         <div className="step-controls__actions">
-          <button type="button" className="button button--primary" disabled={busy !== null} onClick={() => next(1)}>
+          <button type="button" className="button button--primary" disabled={busy !== null || racing} onClick={() => next(1)}>
             Next token
           </button>
-          <button type="button" className="button" disabled={busy !== null} onClick={() => next(RUN_LENGTH)}>
+          <button type="button" className="button" disabled={busy !== null || racing} onClick={() => next(RUN_LENGTH)}>
             Run {RUN_LENGTH}
           </button>
           {busy !== null ? (
@@ -185,7 +196,9 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
             ? `Writing: ${formatCount(state.steps.length)} tokens so far…`
             : busy === "one"
               ? "Asking for the next token…"
-              : `Step i is drawn with seed + i (now ${formatCount(stepSeed(seed, state.steps.length))} for step ${formatCount(state.steps.length + 1)}), so the same steps give the same text.`}
+              : racing
+                ? "The race is running; the steps wait until it ends."
+                : `Next token draws step i with seed + i (step ${formatCount(state.steps.length + 1)}: ${formatCount(stepSeed(seed, state.steps.length))}); Run ${RUN_LENGTH} from step n draws all its steps from one generator seeded seed + n.`}
         </span>
       </div>
 
@@ -206,30 +219,39 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, cho
             Step {formatCount(shown.index + 1)}: <code>{exactText(shown.token.text)}</code>
             {forcedHere ? " (chosen by you)" : chosenCandidate >= 0 ? `, drawn at ${formatPercent(shown.candidates[chosenCandidate]?.prob ?? 0)}` : ""}
           </h3>
-          <p className="explore-panel__note">The 20 likeliest tokens at this step, with the probabilities it drew from. Click another to branch the text from here.</p>
+          <p className="explore-panel__note">
+            The 20 likeliest tokens at this step, with the probabilities it drew from.{" "}
+            {busy !== null || racing ? "Branching waits until the text has finished arriving." : "Click another to branch the text from here."}
+          </p>
           <BarList
             items={shown.candidates.map((candidate) => ({ key: candidate.id, label: visibleText(candidate.text) || "∅", value: candidate.prob }))}
             label={`Candidates at step ${shown.index + 1}`}
             max={shown.candidates[0]?.prob ?? 1}
             format={formatProbability}
             selected={chosenCandidate >= 0 ? chosenCandidate : undefined}
-            onSelect={(index) => {
-              const candidate = shown.candidates[index];
-              if (candidate) branch(shown.index, candidate.id);
-            }}
+            onSelect={
+              busy !== null || racing
+                ? undefined
+                : (index) => {
+                    const candidate = shown.candidates[index];
+                    if (candidate) branch(shown.index, candidate.id);
+                  }
+            }
           />
         </div>
       ) : null}
 
       <InferenceView
         step={shown}
+        cacheAsked={shown ? (cacheAsked[shown.index] ?? useCache) : useCache}
         promptLength={offset}
-        promptTruncated={promptResult.truncated}
         blockSize={arch.block_size}
         useCache={useCache}
         onUseCache={setUseCache}
         settings={settings}
-        prompt={prompt}
+        promptIds={state.promptTokens.map((token) => token.id)}
+        stepping={busy !== null}
+        onRacing={setRacing}
       />
     </Panel>
   );

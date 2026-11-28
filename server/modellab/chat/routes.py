@@ -25,6 +25,7 @@ from modellab.errors import LabError
 from modellab.kinds.base import GeneratingAdapter, require_generating
 from modellab.kinds.registry import load_adapter
 from modellab.model.sampling import MAX_TEMPERATURE, GenStep
+from modellab.tokenisers.prompt import prompt_ids
 
 router = APIRouter()
 
@@ -50,9 +51,14 @@ class GenerateOptions(BaseModel):
 
 
 class GenerateRequest(GenerateOptions):
-    """A text to continue."""
+    """A text to continue, as text or as token ids (exactly one of the two).
 
-    text: str
+    Ids are for carrying on from tokens the model wrote: they are used as they are,
+    where text would be cut into tokens afresh, perhaps differently.
+    """
+
+    text: str | None = None
+    ids: list[int] | None = None
 
 
 class Message(BaseModel):
@@ -72,20 +78,21 @@ def _empty_prompt() -> LabError:
     return LabError("empty_prompt", "The prompt is empty.", "Type some text for the model to continue.")
 
 
-def _prepare(request: Request, options: GenerateOptions, text: str) -> tuple[GeneratingAdapter, list[int]]:
-    """Load the model, tokenise `text` and check the options, all before streaming.
+def _prepare(
+    request: Request, options: GenerateOptions, text: str | None, given_ids: list[int] | None = None
+) -> tuple[GeneratingAdapter, list[int]]:
+    """Load the model, tokenise `text` (or check `given_ids`) and check the options,
+    all before streaming.
 
-    Raises `empty_prompt`, `bad_position`, `bad_token`, `not_a_generator` and the
-    errors of `load_adapter`. A prompt longer than the context is fine: generation
-    reads only its last `block_size` tokens.
+    Raises `bad_prompt`, `empty_prompt`, `bad_position`, `bad_token`,
+    `not_a_generator` and the errors of `load_adapter`. A prompt longer than the
+    context is fine: generation reads only its last `block_size` tokens.
     """
-    if text == "":
+    if text == "" and given_ids is None:
         raise _empty_prompt()
     adapter = require_generating(load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE))
-    ids = adapter.tokeniser.encode(text)
-    if not ids:
-        raise _empty_prompt()
     vocab_size = adapter.describe()["vocab_size"]
+    ids = prompt_ids(adapter.tokeniser, vocab_size, text, given_ids)
     for index, token_id in options.forced.items():
         if not 0 <= index < options.max_new_tokens:
             raise LabError(
@@ -151,8 +158,8 @@ def _stream(events: Iterator[str]) -> StreamingResponse:
 
 @router.post("/api/generate")
 def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
-    """Continue `text`: one event per new token, then the whole text."""
-    adapter, ids = _prepare(request, body, body.text)
+    """Continue `text` (or `ids`): one event per new token, then the whole text."""
+    adapter, ids = _prepare(request, body, body.text, body.ids)
 
     def events() -> Iterator[str]:
         try:
@@ -164,7 +171,11 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
                 yield _event(_rounded(step))
             # The prompt as it was typed, then what was written. The new tokens are
             # decoded together, since one character can be split across two of them.
-            text = body.text + adapter.tokeniser.decode(new_ids)
+            # A prompt given as ids is decoded with them, for the same reason.
+            if body.text is not None:
+                text = body.text + adapter.tokeniser.decode(new_ids)
+            else:
+                text = adapter.tokeniser.decode(ids + new_ids)
             yield _event({"done": True, "text": text, "total_ms": round(total_ms, 3)})
         except Exception as error:
             yield _error_event(error)

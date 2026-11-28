@@ -905,3 +905,13 @@ button.pipeline__stage:hover {
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
 }
+
+.race__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.race__result--stale > :not(.note) {
+  opacity: 0.6;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GenStep } from "../../api/types";
-import { applyStep, branchAt, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
+import { applyStep, branchAt, idsOf, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
 
 function step(index: number, id: number, text: string): GenStep {
   return {
@@ -39,6 +39,9 @@ describe("branching", () => {
     expect(textOf(state)).toBe("Hi to");
     expect(textOf(state, 0)).toBe("Hi t");
     expect(tokensOf(state).map((token) => token.id)).toEqual([1, 2, 3, 4]);
+    expect(idsOf(state)).toEqual([1, 2, 3, 4]);
+    expect(idsOf(state, 0)).toEqual([1, 2, 3]);
+    expect(idsOf(state, -1)).toEqual([1, 2]);
   });
 
   it("branching drops the steps after the index and records the forced id", () => {

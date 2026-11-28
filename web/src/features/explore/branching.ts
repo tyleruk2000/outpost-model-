@@ -14,7 +14,7 @@ import type { TokenMark } from "../../components/TokenStrip";
 export interface BranchState {
   /** The prompt as typed: what each request sends first. */
   prompt: string;
-  /** The prompt's tokens, as the model read them. */
+  /** Every token of the prompt (not cut to the context): the start of what each request sends. */
   promptTokens: Token[];
   /** The generated steps, in order; `steps[i].index` is i. */
   steps: GenStep[];
@@ -66,11 +66,23 @@ export function branchAt(state: BranchState, index: number, tokenId: number): Br
 
 /**
  * The prompt followed by the generated tokens' text, up to and including step
- * `upTo` (every step if left out): the text the next request continues.
+ * `upTo` (every step if left out). For reading, and for a checkpoint with another
+ * tokeniser, which cannot take these ids: a token that is part of a character
+ * shows as "\ufffd" here.
  */
 export function textOf(state: BranchState, upTo?: number): string {
   const steps = upTo === undefined ? state.steps : state.steps.slice(0, upTo + 1);
   return state.prompt + steps.map((step) => step.token.text).join("");
+}
+
+/**
+ * The token ids of the prompt and the steps, up to and including step `upTo` (every
+ * step if left out): what the next request sends. Sending ids rather than text keeps
+ * the tokens exactly as generated; the text would not always be cut back into them.
+ */
+export function idsOf(state: BranchState, upTo?: number): number[] {
+  const steps = upTo === undefined ? state.steps : state.steps.slice(0, upTo + 1);
+  return [...state.promptTokens.map((token) => token.id), ...steps.map((step) => step.token.id)];
 }
 
 /** The prompt's tokens, then each step's token. */

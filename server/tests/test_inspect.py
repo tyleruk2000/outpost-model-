@@ -223,3 +223,37 @@ def test_a_capture_the_model_does_not_give_is_reported(lab, dummy_run):
     for part in ("embeddings", "attention_row"):
         response = lab.client.post("/api/inspect", json={"run_id": dummy_run["id"], "text": "cab", "parts": [part]})
         assert error_code(response) == "capture_unavailable"
+
+
+def test_a_prompt_can_be_given_as_ids(lab, run):
+    by_text = ok(inspect(lab, run, parts=["odds"]))
+    ids = [token["id"] for token in by_text["tokens"]]
+    by_ids = ok(lab.client.post("/api/inspect", json={"run_id": run["id"], "ids": ids, "parts": ["odds"]}))
+    assert by_ids["tokens"] == by_text["tokens"]
+    assert by_ids["odds"] == by_text["odds"]
+
+
+def test_text_or_ids_but_not_both_or_neither(lab, run):
+    both = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": "Hi", "ids": [1]})
+    assert error_code(both) == "bad_prompt"
+    neither = lab.client.post("/api/inspect", json={"run_id": run["id"]})
+    assert error_code(neither) == "bad_prompt"
+    assert error_code(lab.client.post("/api/inspect", json={"run_id": run["id"], "ids": [10_000]})) == "bad_token"
+    assert error_code(lab.client.post("/api/inspect", json={"run_id": run["id"], "ids": [-1]})) == "bad_token"
+    assert error_code(lab.client.post("/api/inspect", json={"run_id": run["id"], "ids": []})) == "empty_prompt"
+
+
+def test_ids_are_used_as_they_are_even_when_text_would_encode_differently(lab, bpe_run):
+    merge = bpe_run["merges"][0]
+    left, right, merged = merge["left"]["id"], merge["right"]["id"], merge["new"]["id"]
+    # The merge's two halves, sent apart: their text re-encodes as the one merged token.
+    halves = ok(lab.client.post("/api/inspect", json={"run_id": bpe_run["id"], "ids": [left, right]}))
+    assert [token["id"] for token in halves["tokens"]] == [left, right]
+    as_text = ok(inspect(lab, bpe_run, text=merge["left"]["text"] + merge["right"]["text"]))
+    assert [token["id"] for token in as_text["tokens"]] == [merged]
+    # A lone byte that is half of "é" (0xC3 0xA9): shown as the replacement character, kept as it is.
+    half = ok(lab.client.post("/api/inspect", json={"run_id": bpe_run["id"], "ids": [0xC3], "parts": ["odds"]}))
+    assert half["tokens"] == [{"id": 0xC3, "text": "�"}]
+    # Ids beyond the context are cut to the last `block_size`, as text is.
+    long = ok(lab.client.post("/api/inspect", json={"run_id": bpe_run["id"], "ids": [left] * 20 + [right]}))
+    assert long["truncated"] is True and len(long["tokens"]) == 16 and long["tokens"][-1]["id"] == right

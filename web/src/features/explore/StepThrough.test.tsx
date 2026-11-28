@@ -10,7 +10,31 @@ import { ExploreScreen } from "./ExploreScreen";
 const NEW = "aaaaaaaaaaaa";
 const OTHER = "bbbbbbbbbbbb";
 const BLOCK = 8;
-const LETTERS = ["x", "y", "z"];
+
+/**
+ * A tokeniser in miniature: x, y and z are ids 1 to 3, H and i are 11 and 12, and
+ * "ab" is one token (9) when encoded, though a model may write "a" (6) and "b" (7)
+ * apart, as a byte-pair model can.
+ */
+const VOCAB: Record<number, string> = { 1: "x", 2: "y", 3: "z", 5: "?", 6: "a", 7: "b", 9: "ab", 11: "H", 12: "i" };
+const BY_TEXT = Object.fromEntries(Object.entries(VOCAB).map(([id, text]) => [text, Number(id)]));
+
+function encode(text: string): number[] {
+  const ids: number[] = [];
+  for (let at = 0; at < text.length; ) {
+    if (text.startsWith("ab", at)) {
+      ids.push(9);
+      at += 2;
+    } else {
+      ids.push(BY_TEXT[text[at] as string] ?? 5);
+      at += 1;
+    }
+  }
+  return ids;
+}
+
+const decode = (ids: number[]) => ids.map((id) => VOCAB[id] ?? "?").join("");
+const promptIdsOf = (body: { text?: string; ids?: number[] }) => body.ids ?? encode(body.text ?? "");
 
 function run(id: string, overrides: Partial<RunInfo> = {}, tokeniser = "cccccccccccc"): RunInfo {
   return {
@@ -37,77 +61,90 @@ const kind: KindInfo = {
   settings: { presets: {}, fields: [] },
 };
 
-const tokeniser: TokeniserInfo = { id: "cccccccccccc", type: "char", dataset_id: "dddddddddddd", vocab_size: 10, status: "ready", created_at: "", error: null };
-const ARCH = { kind: "gpt", n_layer: 1, n_head: 1, n_embd: 4, block_size: BLOCK, vocab_size: 10, parameters: 100 };
+const tokeniser: TokeniserInfo = { id: "cccccccccccc", type: "bpe", dataset_id: "dddddddddddd", vocab_size: 13, status: "ready", created_at: "", error: null };
+const ARCH = { kind: "gpt", n_layer: 1, n_head: 1, n_embd: 4, block_size: BLOCK, vocab_size: 13, parameters: 100 };
+const CANDIDATES = [1, 2, 3].map((id, at) => ({ id, text: VOCAB[id] as string, logit: 2 - at, prob: [0.6, 0.3, 0.1][at] as number }));
 
-/** One token per character; ids 1 to 3 are x, y and z. */
+/** Answers `/api/inspect` by the fake tokeniser, or with the ids as they are, cut to the context. */
 function inspectRoute(requests: InspectRequest[]) {
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as InspectRequest;
     requests.push(body);
-    const chars = [...body.text];
+    const all = promptIdsOf(body);
+    const ids = all.slice(-BLOCK);
     const parts = body.parts ?? [];
-    const position = body.position ?? chars.length - 1;
+    const position = body.position ?? ids.length - 1;
     const result: Record<string, unknown> = {
-      tokens: chars.map((char) => ({ id: LETTERS.indexOf(char) + 1 || 5, text: char })),
+      tokens: ids.map((id) => ({ id, text: VOCAB[id] ?? "?" })),
       arch: ARCH,
-      truncated: false,
+      truncated: all.length > BLOCK,
       unknown: [],
       position,
     };
-    const guesses = LETTERS.map((text, index) => ({ id: index + 1, text, logit: 1 - index, prob: 0.5 - index * 0.2 }));
-    if (parts.includes("attention_row")) result.attention_row = [[chars.map((_, j) => (j <= position ? 1 / (position + 1) : 0))]];
+    if (parts.includes("attention_row")) result.attention_row = [[ids.map((_, j) => (j <= position ? 1 / (position + 1) : 0))]];
     if (parts.includes("layers")) {
       result.layers = {
-        resid_norm: [chars.map(() => 1), chars.map(() => 2)],
-        lens: [guesses, guesses],
+        resid_norm: [ids.map(() => 1), ids.map(() => 2)],
+        lens: [CANDIDATES, CANDIDATES],
         answer: { token: { id: 1, text: "x" }, trace: [{ rank: 2, prob: 0.2 }, { rank: 1, prob: 0.5 }] },
       };
     }
-    if (parts.includes("odds")) result.odds = { raw: guesses, adjusted: guesses };
+    if (parts.includes("odds")) result.odds = { raw: CANDIDATES, adjusted: CANDIDATES };
     return { body: result };
   };
 }
 
+interface FakeGeneration {
+  /** The token drawn at step `index` of a request seeded `seed`; x, y, z in turn by default. */
+  draw?: (seed: number, index: number, cache: boolean) => number;
+  /** Stop sending after this many steps, leaving the stream open (a slow model). */
+  hangAfter?: number;
+}
+
 /**
- * Answers `/api/generate` as the server would, in miniature: the token drawn is
- * set by the seed (x, y, z in turn), a forced token is taken instead, and the
- * cache is used while the text fits the context.
+ * Answers `/api/generate` as the server would, in miniature: a forced token is taken
+ * instead of the draw, and the cache is used while the text fits the context.
  */
-function generateRoute(requests: GenerateRequest[], { differWithoutCache = false } = {}) {
+function generateRoute(requests: GenerateRequest[], { draw = (seed, index) => ((seed + index) % 3) + 1, hangAfter }: FakeGeneration = {}) {
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as GenerateRequest;
     requests.push(body);
-    let length = [...body.text].length;
+    const ids = promptIdsOf(body);
     const cache = body.use_cache !== false;
     const events: string[] = [];
-    let written = "";
+    const written: number[] = [];
     for (let index = 0; index < (body.max_new_tokens ?? 100); index++) {
-      const drawn = ((body.seed ?? 0) + index + (differWithoutCache && !cache ? 1 : 0)) % 3;
-      const forced = body.forced?.[index];
-      const id = forced ?? drawn + 1;
-      const text = LETTERS[id - 1] ?? "?";
+      const length = ids.length + written.length;
+      const id = body.forced?.[index] ?? draw(body.seed ?? 0, index, cache);
       const fits = length <= BLOCK;
       const step: GenStep = {
         index,
-        token: { id, text },
-        candidates: LETTERS.map((letter, at) => ({ id: at + 1, text: letter, logit: 2 - at, prob: [0.6, 0.3, 0.1][at] as number })),
+        token: { id, text: VOCAB[id] ?? "?" },
+        candidates: CANDIDATES,
         ms: cache ? 1 : 3,
         cache_used: cache && fits,
         computed_positions: cache && fits ? (index === 0 ? length : 1) : Math.min(length, BLOCK),
         reused_positions: cache && fits && index > 0 ? length - 1 : 0,
       };
       events.push(`data: ${JSON.stringify(step)}\n\n`);
-      written += text;
-      length += 1;
+      written.push(id);
     }
-    events.push(`data: ${JSON.stringify({ done: true, text: body.text + written, total_ms: 1 })}\n\n`);
-    return streamResponse(events);
+    const text = body.ids ? decode([...ids, ...written]) : (body.text ?? "") + decode(written);
+    events.push(`data: ${JSON.stringify({ done: true, text, total_ms: 1 })}\n\n`);
+    if (hangAfter === undefined) return streamResponse(events);
+    // Sends the first steps, then holds the stream open until the browser cancels it.
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const event of events.slice(0, hangAfter)) controller.enqueue(encoder.encode(event));
+      },
+    });
+    return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
   };
 }
 
 const excerpts: FakeRoutes = Object.fromEntries(
-  ["char_tokeniser", "generate_loop", "sample", "kv_cache"].map((name) => [
+  ["bpe_encode", "char_tokeniser", "generate_loop", "sample", "kv_cache"].map((name) => [
     `/api/source/${name}`,
     { body: { name, file: "server/modellab/model/sampling.py", start_line: 1, code: `# ${name}` } },
   ]),
@@ -116,9 +153,11 @@ const excerpts: FakeRoutes = Object.fromEntries(
 function routes(inspects: InspectRequest[], generates: GenerateRequest[], overrides: FakeRoutes = {}): FakeRoutes {
   return {
     ...excerpts,
-    "/api/runs": { body: [run(NEW), run(OTHER, { checkpoints: [50] }, "eeeeeeeeeeee")] },
+    "/api/runs": { body: [run(NEW), run(OTHER, { checkpoints: [50] }, "eeeeeeeeeeee"), run("ffffffffffff", { checkpoints: [], status: "running" })] },
     "/api/kinds": { body: [kind] },
     "/api/tokenisers/cccccccccccc": { body: tokeniser },
+    "/api/tokenisers/cccccccccccc/vocab": { body: [] },
+    "/api/tokenisers/cccccccccccc/merges": { body: [] },
     "POST /api/inspect": inspectRoute(inspects),
     "POST /api/generate": generateRoute(generates),
     ...overrides,
@@ -138,11 +177,12 @@ async function stepThrough() {
   return screen.findByRole("region", { name: "Step through" });
 }
 
+function options(region: HTMLElement): HTMLElement[] {
+  return within(within(region).getByRole("listbox", { name: "The text so far" })).getAllByRole("option");
+}
+
 function stripTexts(region: HTMLElement): string[] {
-  const strip = within(region).getByRole("listbox", { name: "The text so far" });
-  return within(strip)
-    .getAllByRole("option")
-    .map((option) => option.querySelector(".token__text")?.textContent ?? "");
+  return options(region).map((option) => option.querySelector(".token__text")?.textContent ?? "");
 }
 
 describe("Step through", () => {
@@ -150,92 +190,153 @@ describe("Step through", () => {
     fakeEventSource();
   });
 
-  it("asks for one token at a time, each with its own seed, and shows its candidates", async () => {
+  it("asks for one token at a time by ids, each with its own seed, and shows its candidates", async () => {
     const generates: GenerateRequest[] = [];
     fakeFetch(routes([], generates));
     renderAt(`/explore?run=${NEW}`);
     const region = await stepThrough();
     await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
     await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "x"]));
-    expect(generates[0]).toMatchObject({ run_id: NEW, step: 200, text: "Hi", max_new_tokens: 1, seed: 0, use_cache: true });
+    expect(generates[0]).toMatchObject({ run_id: NEW, step: 200, ids: [11, 12], max_new_tokens: 1, seed: 0, use_cache: true });
+    expect(generates[0]?.text).toBeUndefined();
     expect(generates[0]?.forced).toBeUndefined();
 
     await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
     await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "x", "y"]));
-    expect(generates[1]).toMatchObject({ text: "Hix", max_new_tokens: 1, seed: 1 });
+    expect(generates[1]).toMatchObject({ ids: [11, 12, 1], max_new_tokens: 1, seed: 1 });
     const candidates = within(region).getByRole("list", { name: /Candidates at step 2/ });
     expect(within(candidates).getAllByRole("button")).toHaveLength(3);
   });
 
-  it("branches when another candidate is clicked: the step is asked for again with that token forced, and later tokens go", async () => {
+  it("keeps tokens the text would merge apart, from step to step, in Run 20 and in every panel", async () => {
+    const inspects: InspectRequest[] = [];
+    const generates: GenerateRequest[] = [];
+    // The model writes "a" then "b": two tokens, though "ab" encodes as one.
+    const draw = (seed: number, index: number) => [6, 7][seed + index] ?? 1;
+    fakeFetch(routes(inspects, generates, { "POST /api/generate": generateRoute(generates, { draw }) }));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    const next = within(region).getByRole("button", { name: "Next token" });
+    await userEvent.click(next);
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(3));
+    await userEvent.click(next);
+    await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "a", "b"]));
+    await userEvent.click(next);
+    await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "a", "b", "x"]));
+    expect(generates[2]?.ids).toEqual([11, 12, 6, 7]);
+
+    await userEvent.click(within(region).getByRole("button", { name: "Run 20" }));
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(25));
+    expect(generates[3]?.ids).toEqual([11, 12, 6, 7, 1]);
+    expect(stripTexts(region).slice(0, 5)).toEqual(["H", "i", "a", "b", "x"]);
+
+    // Choosing "b" shows every panel at that point, by the same ids, marks and all.
+    await userEvent.click(options(region)[3] as HTMLElement);
+    await waitFor(() => expect(inspects.some((request) => request.ids?.join(",") === "11,12,6,7")).toBe(true));
+    const top = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
+    await waitFor(() => expect(within(top).getAllByRole("option")).toHaveLength(4));
+    expect(within(top).getAllByRole("option")[2]).toHaveClass("token--generated");
+    expect(within(top).getAllByRole("option")[3]).toHaveClass("token--generated");
+    expect(within(top).getAllByRole("option")[3]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("branches when another candidate is clicked, and Undo puts back the tokens and the marks", async () => {
     const generates: GenerateRequest[] = [];
     fakeFetch(routes([], generates));
     renderAt(`/explore?run=${NEW}`);
     const region = await stepThrough();
     await userEvent.click(within(region).getByRole("button", { name: "Run 20" }));
     await waitFor(() => expect(stripTexts(region)).toHaveLength(22));
-    expect(generates[0]).toMatchObject({ text: "Hi", max_new_tokens: 20, seed: 0 });
+    expect(generates[0]).toMatchObject({ ids: [11, 12], max_new_tokens: 20, seed: 0 });
+    const before = stripTexts(region);
 
-    // Choose the second token, then branch it to z.
-    const strip = within(region).getByRole("listbox", { name: "The text so far" });
-    await userEvent.click(within(strip).getAllByRole("option")[3] as HTMLElement);
+    await userEvent.click(options(region)[3] as HTMLElement);
     const candidates = within(region).getByRole("list", { name: /Candidates at step 2/ });
     await userEvent.click(within(candidates).getByRole("button", { name: /z/ }));
     await waitFor(() => expect(generates).toHaveLength(2));
-    expect(generates[1]).toMatchObject({ text: "Hix", max_new_tokens: 1, seed: 1, forced: { 0: 3 } });
+    expect(generates[1]).toMatchObject({ ids: [11, 12, 1], max_new_tokens: 1, seed: 1, forced: { 0: 3 } });
     await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "x", "z"]));
-    const tokens = within(within(region).getByRole("listbox", { name: "The text so far" })).getAllByRole("option");
-    expect(tokens[2]).toHaveClass("token--generated");
-    expect(tokens[3]).toHaveClass("token--forced");
+    expect(options(region)[2]).toHaveClass("token--generated");
+    expect(options(region)[3]).toHaveClass("token--forced");
 
     await userEvent.click(within(region).getByRole("button", { name: "Undo the branch" }));
-    expect(stripTexts(region)).toHaveLength(22);
+    expect(stripTexts(region)).toEqual(before);
+    expect(region.querySelectorAll(".token--forced")).toHaveLength(0);
+    expect(region.querySelectorAll(".token--generated")).toHaveLength(20);
   });
 
-  it("sends use_cache false when the cache is switched off", async () => {
+  it("stops a run part-way, keeps what came, and offers no branch while it runs", async () => {
+    const generates: GenerateRequest[] = [];
+    fakeFetch(routes([], generates, { "POST /api/generate": generateRoute(generates, { hangAfter: 3 }) }));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    await userEvent.click(within(region).getByRole("button", { name: "Run 20" }));
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(5));
+    const candidates = within(region).getByRole("list", { name: /Candidates at step 3/ });
+    expect(within(candidates).queryAllByRole("button")).toHaveLength(0);
+    expect(region).toHaveTextContent("Branching waits until the text has finished arriving.");
+    expect(within(region).getByRole("button", { name: "Next token" })).toBeDisabled();
+    expect(within(region).getByRole("button", { name: "Race: cache on against cache off" })).toBeDisabled();
+
+    await userEvent.click(within(region).getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(within(region).getByRole("button", { name: "Next token" })).toBeEnabled());
+    expect(stripTexts(region)).toEqual(["H", "i", "x", "y", "z"]);
+    expect(within(within(region).getByRole("list", { name: /Candidates at step 3/ })).getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("sends use_cache false when the cache is switched off, and says a step past the context had no cache to drop", async () => {
     const generates: GenerateRequest[] = [];
     fakeFetch(routes([], generates));
     renderAt(`/explore?run=${NEW}`);
     const region = await stepThrough();
     await userEvent.click(within(region).getByRole("checkbox", { name: "Use the key-value cache" }));
-    await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
-    await waitFor(() => expect(generates).toHaveLength(1));
+    await userEvent.click(within(region).getByRole("button", { name: "Run 20" }));
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(22));
     expect(generates[0]?.use_cache).toBe(false);
+    await userEvent.click(options(region)[9] as HTMLElement);
+    expect(region).toHaveTextContent("The cache is off, and this step is past the context");
+    expect(region).not.toHaveTextContent("So the cache was dropped");
   });
 
-  it("shows which positions were computed and which reused", async () => {
+  it("shows which positions were computed and which reused, and how many were dropped", async () => {
     fakeFetch(routes([], []));
     renderAt(`/explore?run=${NEW}`);
     const region = await stepThrough();
     await userEvent.click(within(region).getByRole("button", { name: "Run 20" }));
     await waitFor(() => expect(stripTexts(region)).toHaveLength(22));
-    const strip = within(region).getByRole("listbox", { name: "The text so far" });
     // Step 3 reads 4 tokens: 3 from the cache, 1 computed.
-    await userEvent.click(within(strip).getAllByRole("option")[4] as HTMLElement);
+    await userEvent.click(options(region)[4] as HTMLElement);
     expect(within(region).getByRole("img", { name: /Step 3: 1 position computed, 3 reused from the cache/ })).toBeInTheDocument();
-    // Step 8 reads 9 tokens, more than the context of 8: the cache is dropped.
-    await userEvent.click(within(strip).getAllByRole("option")[9] as HTMLElement);
+    // Step 8 reads the last 8 of 9 tokens: the cache is dropped.
+    await userEvent.click(options(region)[9] as HTMLElement);
     expect(within(region).getByRole("img", { name: /Step 8: 8 positions computed, none reused/ })).toBeInTheDocument();
     expect(region).toHaveTextContent("past the context");
+    expect(region).toHaveTextContent("So the cache was dropped");
+    expect(region).toHaveTextContent("1 earlier dropped");
   });
 
-  it("shows every panel at a generated token when it is chosen", async () => {
-    const inspects: InspectRequest[] = [];
-    fakeFetch(routes(inspects, []));
-    renderAt(`/explore?run=${NEW}`);
+  it("starts from every token of a prompt longer than the context, and counts from them", async () => {
+    const generates: GenerateRequest[] = [];
+    const prompt = "xyzxyzxyzx"; // 10 tokens, context 8
+    fakeFetch(
+      routes([], generates, {
+        "POST /api/tokenisers/cccccccccccc/encode": (init) => {
+          const { text } = JSON.parse(String(init?.body)) as { text: string };
+          return { body: { tokens: encode(text).map((id) => ({ id, text: VOCAB[id] })), unknown: [] } };
+        },
+      }),
+    );
+    renderAt(`/explore?run=${NEW}&text=${prompt}`);
     const region = await stepThrough();
+    expect(stripTexts(region)).toHaveLength(10);
+    expect(region).toHaveTextContent("the prompt has 10, so every step is past the context");
     await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
-    await waitFor(() => expect(stripTexts(region)).toHaveLength(3));
-    const strip = within(region).getByRole("listbox", { name: "The text so far" });
-    await userEvent.click(within(strip).getAllByRole("option")[2] as HTMLElement);
-    await waitFor(() => expect(inspects.some((request) => request.text === "Hix")).toBe(true));
-    const top = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
-    await waitFor(() => expect(within(top).getAllByRole("option")).toHaveLength(3));
-    expect(within(top).getAllByRole("option")[2]).toHaveClass("token--generated");
-    expect(within(top).getAllByRole("option")[2]).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(11));
+    expect(generates[0]?.ids).toHaveLength(10);
+    expect(region).toHaveTextContent("2 earlier dropped");
   });
 
-  it("races the cache against recomputing, and says when the two wrote the same text", async () => {
+  it("races the cache against recomputing by ids, and says when the two wrote the same tokens", async () => {
     const generates: GenerateRequest[] = [];
     fakeFetch(routes([], generates));
     renderAt(`/explore?run=${NEW}`);
@@ -243,17 +344,24 @@ describe("Step through", () => {
     await userEvent.click(within(region).getByRole("button", { name: "Race: cache on against cache off" }));
     await waitFor(() => expect(region).toHaveTextContent("Identical"));
     expect(generates.map((request) => request.use_cache)).toEqual([true, false]);
-    expect(generates.every((request) => request.text === "Hi" && request.seed === 0 && request.max_new_tokens === 20)).toBe(true);
+    expect(generates.every((request) => request.ids?.join(",") === "11,12" && request.seed === 0 && request.max_new_tokens === 20)).toBe(true);
     expect(region).toHaveTextContent("3 times as fast");
+    expect(region).not.toHaveTextContent("This race was run with other settings");
+
+    await userEvent.clear(within(region).getByRole("spinbutton", { name: "Seed" }));
+    await userEvent.type(within(region).getByRole("spinbutton", { name: "Seed" }), "4");
+    expect(region).toHaveTextContent("This race was run with other settings");
   });
 
-  it("says when the two runs of the race wrote different text", async () => {
+  it("says when the two runs of the race wrote different tokens", async () => {
     const generates: GenerateRequest[] = [];
-    fakeFetch(routes([], generates, { "POST /api/generate": generateRoute(generates, { differWithoutCache: true }) }));
+    const draw = (seed: number, index: number, cache: boolean) => ((seed + index + (cache ? 0 : 1)) % 3) + 1;
+    fakeFetch(routes([], generates, { "POST /api/generate": generateRoute(generates, { draw }) }));
     renderAt(`/explore?run=${NEW}`);
     const region = await stepThrough();
     await userEvent.click(within(region).getByRole("button", { name: "Race: cache on against cache off" }));
     await waitFor(() => expect(region).toHaveTextContent("Different"));
+    expect(region).toHaveTextContent("part from step 1");
     expect(region).not.toHaveTextContent("Identical");
   });
 });
@@ -273,6 +381,27 @@ describe("Compare", () => {
     expect(await within(region).findAllByRole("listbox")).toHaveLength(2);
   });
 
+  it("gives the second side the generated ids when it shares the tokeniser, and the text when it does not", async () => {
+    const inspects: InspectRequest[] = [];
+    const draw = (seed: number, index: number) => [6, 7][seed + index] ?? 1;
+    fakeFetch(routes(inspects, [], { "POST /api/generate": generateRoute([], { draw }) }));
+    renderAt(`/explore?run=${NEW}&run2=${OTHER}`);
+    const region = await stepThrough();
+    await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(3));
+    await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(4));
+    await userEvent.click(options(region)[3] as HTMLElement);
+    // Another tokeniser: the decoded text, which it cuts its own way.
+    await waitFor(() => expect(inspects.some((request) => request.run_id === OTHER && request.text === "Hiab" && request.ids === undefined)).toBe(true));
+    expect(await screen.findByText(/reads the generated text decoded/)).toBeInTheDocument();
+
+    // The same tokeniser: the very ids.
+    const compare = screen.getByRole("region", { name: "Compare" });
+    await userEvent.selectOptions(within(compare).getByRole("combobox", { name: "Second run" }), NEW);
+    await waitFor(() => expect(inspects.some((request) => request.run_id === NEW && request.step === 200 && request.ids?.join(",") === "11,12,6,7")).toBe(true));
+  });
+
   it("lines the two up when they share a tokeniser, and offers the run's first checkpoint against its last", async () => {
     fakeFetch(routes([], []));
     renderAt(`/explore?run=${NEW}`);
@@ -284,5 +413,24 @@ describe("Compare", () => {
     expect(within(region).getByRole("combobox", { name: "Second checkpoint" })).toHaveValue("200");
     expect(screen.getAllByRole("combobox", { name: "Checkpoint" })[0]).toHaveValue("100");
     expect(region).not.toHaveTextContent("not aligned token for token");
+  });
+
+  it("keeps the second side's own token when the first side's checkpoint changes", async () => {
+    fakeFetch(routes([], [], { "/api/tokenisers/eeeeeeeeeeee": { body: { ...tokeniser, id: "eeeeeeeeeeee" } } }));
+    renderAt(`/explore?run=${NEW}&run2=${OTHER}&pos2=0`);
+    const region = await screen.findByRole("region", { name: "Compare" });
+    await waitFor(() => expect(within(region).getAllByRole("listbox")).toHaveLength(2));
+    const second = () => within(screen.getByRole("region", { name: "Compare" })).getAllByRole("listbox")[1] as HTMLElement;
+    expect(within(second()).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+    await userEvent.selectOptions(within(region).getByRole("combobox", { name: "First checkpoint" }), "100");
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Compare" })).getAllByRole("listbox")).toHaveLength(2));
+    expect(within(second()).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("says when the second run has no checkpoint yet", async () => {
+    fakeFetch(routes([], []));
+    renderAt(`/explore?run=${NEW}&run2=ffffffffffff`);
+    const region = await screen.findByRole("region", { name: "Compare" });
+    expect(within(region).getByRole("heading", { name: "No checkpoint yet" })).toBeInTheDocument();
   });
 });

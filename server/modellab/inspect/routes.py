@@ -18,7 +18,10 @@ class InspectRequest(BaseModel):
 
     run_id: str
     step: int | None = None  # None: the latest checkpoint
-    text: str
+    # The prompt, as text or as token ids (exactly one): ids are used as they are,
+    # so tokens a model wrote are shown as it wrote them, not as the text re-encodes.
+    text: str | None = None
+    ids: list[int] | None = None
     position: int | None = None  # None: the last token
     parts: list[Part] = []
     layer: int = 0  # for attention_layer
@@ -46,6 +49,7 @@ def inspect(body: InspectRequest, request: Request) -> dict:
         body.text,
         body.position,
         list(body.parts),
+        ids=body.ids,
         layer=body.layer,
         head=body.head,
         temperature=body.temperature,

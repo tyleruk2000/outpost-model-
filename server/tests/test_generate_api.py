@@ -229,3 +229,34 @@ def test_a_model_that_cannot_generate_is_refused(lab, dummy_run):
     response = lab.client.post("/api/generate", json={"run_id": dummy_run["id"], "text": "cab"})
     assert error_code(response) == "not_a_generator"
     assert error_code(chat(lab, dummy_run, [{"role": "you", "text": "cab"}])) == "not_a_generator"
+
+
+def test_a_prompt_can_be_given_as_ids(lab, run):
+    ids = [token["id"] for token in lab.client.post("/api/inspect", json={"run_id": run["id"], "text": PROMPT}).json()["tokens"]]
+    by_text = ok_stream(lab.client.post("/api/generate", json={"run_id": run["id"], "text": PROMPT, "max_new_tokens": 6, "seed": 3}))
+    by_ids = ok_stream(lab.client.post("/api/generate", json={"run_id": run["id"], "ids": ids, "max_new_tokens": 6, "seed": 3}))
+    assert [step["token"] for step in by_ids[:-1]] == [step["token"] for step in by_text[:-1]]
+    assert by_ids[-1]["text"] == by_text[-1]["text"]
+
+
+def test_generate_takes_text_or_ids_but_not_both_or_neither(lab, run):
+    body = {"run_id": run["id"], "max_new_tokens": 2}
+    assert error_code(lab.client.post("/api/generate", json={**body, "text": "Hi", "ids": [1]})) == "bad_prompt"
+    assert error_code(lab.client.post("/api/generate", json=body)) == "bad_prompt"
+    assert error_code(lab.client.post("/api/generate", json={**body, "ids": [10_000]})) == "bad_token"
+    assert error_code(lab.client.post("/api/generate", json={**body, "ids": []})) == "empty_prompt"
+
+
+def test_generating_from_ids_reads_them_as_they_are(lab, bpe_run):
+    merge = bpe_run["merges"][0]
+    left, right = merge["left"]["id"], merge["right"]["id"]
+    halves = {"run_id": bpe_run["id"], "max_new_tokens": 3, "seed": 2, "use_cache": True}
+    stream = ok_stream(lab.client.post("/api/generate", json={**halves, "ids": [left, right]}))
+    # Two tokens went in, as sent: the text would have been one merged token.
+    assert stream[0]["computed_positions"] == 2
+    new = [step["token"]["id"] for step in stream[:-1]]
+    # The text is the decode of every id together, prompt included.
+    assert stream[-1]["text"].startswith(merge["new"]["text"])
+    # Continuing from those ids gives the same step as asking for it in the first request.
+    again = ok_stream(lab.client.post("/api/generate", json={**halves, "ids": [left, right], "max_new_tokens": 1}))
+    assert again[0]["token"]["id"] == new[0]

@@ -381,7 +381,9 @@ export interface InspectRequest {
   run_id: string;
   /** Omit (or null) for the latest checkpoint. */
   step?: number | null;
-  text: string;
+  /** The prompt as text, or as token `ids` used as they are: exactly one of the two. */
+  text?: string;
+  ids?: number[];
   /** Omit (or null) for the last token. */
   position?: number | null;
   parts?: InspectPart[];
@@ -481,7 +483,9 @@ export interface GenerateOptions {
 
 /** `POST /api/generate` body. */
 export interface GenerateRequest extends GenerateOptions {
-  text: string;
+  /** The text to continue, or its token `ids` used as they are: exactly one of the two. */
+  text?: string;
+  ids?: number[];
 }
 
 export type MessageRole = "you" | "model";

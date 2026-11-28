@@ -45,7 +45,7 @@ function inspectRoute(requests: InspectRequest[], overrides: Record<string, unkn
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as InspectRequest;
     requests.push(body);
-    const chars = [...body.text];
+    const chars = [...(body.text ?? "")];
     const T = chars.length;
     const position = body.position ?? T - 1;
     const parts = body.parts ?? [];

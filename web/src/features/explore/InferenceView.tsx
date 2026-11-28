@@ -115,18 +115,20 @@ function LoopDiagram({ step, before, blockSize, pastContext }: LoopDiagramProps)
 
 interface PositionCellsProps {
   step: GenStep;
+  /** Tokens in the text before this step: the ids the request read. */
   before: number;
   blockSize: number;
   pastContext: boolean;
+  /** Whether the step was asked for with the cache. */
+  cacheAsked: boolean;
 }
 
 /** One cell per position read this step: computed, or reused from the cache. */
-function PositionCells({ step, before, blockSize, pastContext }: PositionCellsProps) {
+function PositionCells({ step, before, blockSize, pastContext, cacheAsked }: PositionCellsProps) {
   const computed = step.computed_positions;
   const reused = step.reused_positions;
   const count = computed + reused;
-  // Known only when the whole text's length is: not when the prompt itself was cut.
-  const dropped = pastContext ? Math.max(0, before - count) : 0;
+  const dropped = Math.max(0, before - count);
   const label = `Step ${step.index + 1}: ${formatCount(computed)} ${computed === 1 ? "position" : "positions"} computed, ${
     reused > 0 ? `${formatCount(reused)} reused from the cache` : "none reused"
   }`;
@@ -136,15 +138,17 @@ function PositionCells({ step, before, blockSize, pastContext }: PositionCellsPr
   } else if (step.cache_used) {
     said =
       "The cache is empty at the start of a request, so the whole text was computed, and its keys and values went into the cache. Each Next token is a request of its own; Run 20 and the race keep the cache from one step to the next.";
+  } else if (pastContext && cacheAsked) {
+    said = `This step is past the context: the text has ${formatCount(before)} tokens, more than the model's context of ${formatCount(blockSize)}, so the model reads only the last ${formatCount(blockSize)}. The window slid along, so every token in it is one position earlier than before, its position embedding has changed, and every cached key and value would be wrong. So the cache was dropped and the whole window was computed again.`;
   } else if (pastContext) {
-    said = `This step is past the context: the text is longer than the model's context of ${formatCount(blockSize)} tokens, so the model reads only the last ${formatCount(blockSize)}. The window slid along, so every token in it is one position earlier than before, its position embedding has changed, and every cached key and value would be wrong. So the cache was dropped and the whole window was computed again.`;
+    said = `The cache is off, and this step is past the context: the text has ${formatCount(before)} tokens, more than the model's context of ${formatCount(blockSize)}, so the whole window of the last ${formatCount(blockSize)} was computed. With the cache on it would have been dropped here anyway: the window slides, every token's position shifts, and every cached key and value would be wrong.`;
   } else {
     said = "The cache is off: the whole text was run through the model again, its earlier keys and values made afresh.";
   }
   return (
     <div className="cells">
       <div className="cells__row">
-        {pastContext ? <span className="cells__dropped">{dropped > 0 ? `${formatCount(dropped)} earlier dropped` : "start dropped"}</span> : null}
+        {dropped > 0 ? <span className="cells__dropped">{formatCount(dropped)} earlier dropped</span> : null}
         <svg className="cells__svg" viewBox={`0 0 ${Math.max(1, count)} 1`} preserveAspectRatio="none" role="img" aria-label={label}>
           {Array.from({ length: count }, (_, index) => (
             <rect
@@ -190,7 +194,9 @@ export function describeRace(on: Lap, off: Lap): { times: string; verdict: "Iden
   let times = `With the cache: ${millis(onTotal)} in all. Without: ${millis(offTotal)}.`;
   if (onTotal > 0 && offTotal >= onTotal) times += ` The cache was ${speeds.format(offTotal / onTotal)} times as fast.`;
   else if (offTotal > 0) times += ` Recomputing was ${speeds.format(onTotal / offTotal)} times as fast here: with so few tokens, the work saved is smaller than the time each step takes anyway.`;
-  if (on.text !== null && on.text === off.text) return { times, verdict: "Identical", detail: "both ways wrote the same text." };
+  // The same tokens, one for one (and, as a check, the same text decoded from them).
+  const sameIds = on.ids.length === off.ids.length && on.ids.every((id, index) => id === off.ids[index]);
+  if (sameIds && on.text === off.text) return { times, verdict: "Identical", detail: "both ways wrote the same tokens." };
   const part = on.ids.findIndex((id, index) => id !== off.ids[index]);
   const where = part >= 0 ? ` from step ${part + 1}` : "";
   return {
@@ -202,21 +208,32 @@ export function describeRace(on: Lap, off: Lap): { times: string; verdict: "Iden
 
 interface RaceProps {
   settings: SamplingSettings;
-  prompt: string;
-  promptLength: number;
+  /** The prompt's token ids, every one of them. */
+  promptIds: number[];
   blockSize: number;
+  /** Step through is waiting for a step: the race waits too. */
+  stepping: boolean;
+  onRacing: (racing: boolean) => void;
+}
+
+/** What a race's result depends on, so a result for other settings can be marked. */
+function raceKey(settings: SamplingSettings, promptIds: number[], length: number): string {
+  return JSON.stringify([settings.runId, settings.step, settings.temperature, settings.topK, settings.seed, promptIds, length]);
 }
 
 /** The same prompt, seed and length run twice, cache on then cache off, with each step's time. */
-function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
+function Race({ settings, promptIds, blockSize, stepping, onRacing }: RaceProps) {
   const [length, setLength] = useState(20);
-  const [laps, setLaps] = useState<{ on: Lap; off: Lap } | null>(null);
+  const [laps, setLaps] = useState<{ on: Lap; off: Lap; key: string } | null>(null);
   const [running, setRunning] = useState<"on" | "off" | null>(null);
   const [error, setError] = useState<unknown>(null);
   const controller = useRef<AbortController | null>(null);
   const lengthId = useId();
   useEffect(() => () => controller.current?.abort(), []);
+  const racing = running !== null;
+  useEffect(() => onRacing(racing), [racing, onRacing]);
 
+  const promptLength = promptIds.length;
   const past = firstPastContext(promptLength, blockSize);
   const pastLength = Math.min(MAX_NEW_TOKENS, past + 20);
 
@@ -224,7 +241,7 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
     const control = new AbortController();
     controller.current = control;
     setError(null);
-    const fresh = { on: { ms: [], ids: [], text: null } as Lap, off: { ms: [], ids: [], text: null } as Lap };
+    const fresh = { on: { ms: [], ids: [], text: null } as Lap, off: { ms: [], ids: [], text: null } as Lap, key: raceKey(settings, promptIds, length) };
     setLaps(fresh);
     try {
       for (const mode of ["on", "off"] as const) {
@@ -234,7 +251,7 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
           {
             run_id: settings.runId,
             step: settings.step,
-            text: prompt,
+            ids: promptIds,
             max_new_tokens: length,
             temperature: settings.temperature,
             top_k: settings.topK,
@@ -244,12 +261,12 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
           (step) => {
             lap.ms.push(step.ms);
             lap.ids.push(step.token.id);
-            setLaps({ on: { ...fresh.on }, off: { ...fresh.off } });
+            setLaps({ ...fresh, on: { ...fresh.on }, off: { ...fresh.off } });
           },
           control.signal,
         );
         lap.text = done?.text ?? null;
-        setLaps({ on: { ...fresh.on }, off: { ...fresh.off } });
+        setLaps({ ...fresh, on: { ...fresh.on }, off: { ...fresh.off } });
       }
     } catch (caught) {
       if (!control.signal.aborted) setError(caught);
@@ -263,6 +280,7 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
 
   const finished = laps && running === null && laps.on.text !== null && laps.off.text !== null;
   const said = finished ? describeRace(laps.on, laps.off) : null;
+  const stale = laps !== null && running === null && laps.key !== raceKey(settings, promptIds, length);
   const points = (lap: Lap) => lap.ms.map((ms, index) => ({ x: index + 1, y: ms }));
   const markers = past < length ? [{ x: past + 1, label: "past the context" }] : [];
 
@@ -294,7 +312,7 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
         <button type="button" className="button button--small" disabled={running !== null || length === pastLength} onClick={() => setLength(pastLength)}>
           Run past the context ({formatCount(pastLength)})
         </button>
-        <button type="button" className="button button--primary" disabled={running !== null} onClick={() => void race()}>
+        <button type="button" className="button button--primary" disabled={running !== null || stepping} onClick={() => void race()}>
           Race: cache on against cache off
         </button>
         {running !== null ? (
@@ -307,12 +325,15 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
             ? `With the cache: step ${formatCount(laps?.on.ms.length ?? 0)} of ${formatCount(length)}…`
             : running === "off"
               ? `Without the cache: step ${formatCount(laps?.off.ms.length ?? 0)} of ${formatCount(length)}…`
-              : null}
+              : stepping
+                ? "The race waits while Step through is asking for a token."
+                : null}
         </span>
       </div>
       {error ? <ErrorState error={error} retry={() => void race()} /> : null}
       {laps && (laps.on.ms.length > 0 || laps.off.ms.length > 0) ? (
-        <>
+        <div className={stale ? "race__result race__result--stale" : "race__result"}>
+          {stale ? <p className="note">This race was run with other settings (seed, temperature, top-k or length). Race again to compare these.</p> : null}
           <LineChart
             series={[
               { name: "Cache on", points: points(laps.on), colour: 1 },
@@ -334,7 +355,7 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
           ) : !running ? (
             <p className="explore-panel__note">The race was stopped before both ways had finished.</p>
           ) : null}
-        </>
+        </div>
       ) : null}
     </div>
   );
@@ -343,21 +364,26 @@ function Race({ settings, prompt, promptLength, blockSize }: RaceProps) {
 export interface InferenceViewProps {
   /** The step to show; null before the first. */
   step: GenStep | null;
-  /** Tokens in the prompt, as the model read it. */
+  /** Whether that step was asked for with the cache. */
+  cacheAsked: boolean;
+  /** Every token of the prompt: with the steps before it, what each request sends. */
   promptLength: number;
-  /** The prompt was longer than the context. */
-  promptTruncated: boolean;
   blockSize: number;
   useCache: boolean;
   onUseCache: (on: boolean) => void;
   settings: SamplingSettings;
-  prompt: string;
+  promptIds: number[];
+  /** Step through is waiting for a step. */
+  stepping: boolean;
+  onRacing: (racing: boolean) => void;
 }
 
-export function InferenceView({ step, promptLength, promptTruncated, blockSize, useCache, onUseCache, settings, prompt }: InferenceViewProps) {
+export function InferenceView({ step, cacheAsked, promptLength, blockSize, useCache, onUseCache, settings, promptIds, stepping, onRacing }: InferenceViewProps) {
   const switchId = useId();
+  // The ids the step's request read: the prompt's and every step's before it, the
+  // same count the server's computed and reused positions add up to when it fits.
   const before = promptLength + (step?.index ?? 0);
-  const pastContext = promptTruncated || before > blockSize;
+  const pastContext = before > blockSize;
   return (
     <div className="inference">
       <div className="section__header">
@@ -369,11 +395,11 @@ export function InferenceView({ step, promptLength, promptTruncated, blockSize, 
       </div>
       <LoopDiagram step={step} before={before} blockSize={blockSize} pastContext={pastContext} />
       {step ? (
-        <PositionCells step={step} before={before} blockSize={blockSize} pastContext={pastContext} />
+        <PositionCells step={step} before={before} blockSize={blockSize} pastContext={pastContext} cacheAsked={cacheAsked} />
       ) : (
         <p className="explore-panel__note">Press Next token to run the loop once and see its numbers here.</p>
       )}
-      <Race settings={settings} prompt={prompt} promptLength={promptLength} blockSize={blockSize} />
+      <Race settings={settings} promptIds={promptIds} blockSize={blockSize} stepping={stepping} onRacing={onRacing} />
     </div>
   );
 }
