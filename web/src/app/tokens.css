@@ -78,7 +78,8 @@
 
   /* Hairlines. */
   --line-1: #e2e0d9; /* dividers inside a panel */
-  --line-2: #c9c6bc; /* panel and control borders */
+  --line-2: #c9c6bc; /* panel borders */
+  --line-control: #85827a; /* borders of controls: at least 3:1 on every surface */
 
   /* The one accent: focus, the current navigation item, the main action. */
   --accent: #3f4bc4;
@@ -105,20 +106,30 @@
 
   /*
    * Sequential heat scale, 0 (nothing) to 8 (most): one hue (blue), so more always
-   * reads as more. Step 0 sits close to the panel surface so that "nothing" recedes;
-   * in the dark theme the same ramp runs the other way, from dark to bright.
+   * reads as more. The steps are evenly spaced in perceived lightness (OKLab L about
+   * 0.08 apart), so the middle of a heatmap keeps as much resolution as its ends.
+   * Step 0 sits close to the panel surface so that "nothing" recedes; in the dark
+   * theme the ramp runs the other way, from dark to bright. `--heat-ink-N` is the
+   * text colour for a value drawn on step N (at least 4.5:1 on it).
    */
-  --heat-0: #f1f6fd;
-  --heat-1: #cce3fd;
-  --heat-2: #9dc8f7;
-  --heat-3: #6aabf1;
-  --heat-4: #338ced;
-  --heat-5: #2370cd;
-  --heat-6: #1b64be;
-  --heat-7: #1757ac;
-  --heat-8: #0e3d7e;
-  --heat-ink-low: #1b1b19; /* text drawn on steps 0-4 */
-  --heat-ink-high: #ffffff; /* text drawn on steps 5-8 */
+  --heat-0: #ecf4ff;
+  --heat-1: #c1dcfe;
+  --heat-2: #94c3ff;
+  --heat-3: #65a9fe;
+  --heat-4: #408fef;
+  --heat-5: #1e76d7;
+  --heat-6: #035eb7;
+  --heat-7: #024990;
+  --heat-8: #01346b;
+  --heat-ink-0: #1b1b19;
+  --heat-ink-1: #1b1b19;
+  --heat-ink-2: #1b1b19;
+  --heat-ink-3: #1b1b19;
+  --heat-ink-4: #1b1b19;
+  --heat-ink-5: #ffffff;
+  --heat-ink-6: #ffffff;
+  --heat-ink-7: #ffffff;
+  --heat-ink-8: #ffffff;
 
   /*
    * Diverging scale for signed values (embedding components, changes): blue for
@@ -187,6 +198,7 @@
 
     --line-1: #26282c;
     --line-2: #383b40;
+    --line-control: #70737a;
 
     --accent: #8f98ff;
     --accent-ink: #a6adff;
@@ -208,17 +220,24 @@
     --status-info-wash: #252a4a;
     --status-idle: #77756f;
 
-    --heat-0: #16202e;
-    --heat-1: #0e3d7e;
-    --heat-2: #134a95;
-    --heat-3: #1855a6;
-    --heat-4: #1d5fb3;
-    --heat-5: #338ced;
-    --heat-6: #6aabf1;
-    --heat-7: #9dc8f7;
-    --heat-8: #cce3fd;
-    --heat-ink-low: #e8e6e1;
-    --heat-ink-high: #111214;
+    --heat-0: #002148;
+    --heat-1: #01356d;
+    --heat-2: #014b95;
+    --heat-3: #0362bf;
+    --heat-4: #2b7fe0;
+    --heat-5: #4c98f5;
+    --heat-6: #7ab4fe;
+    --heat-7: #abcffe;
+    --heat-8: #d9eaff;
+    --heat-ink-0: #e8e6e1;
+    --heat-ink-1: #e8e6e1;
+    --heat-ink-2: #e8e6e1;
+    --heat-ink-3: #e8e6e1;
+    --heat-ink-4: #111214;
+    --heat-ink-5: #111214;
+    --heat-ink-6: #111214;
+    --heat-ink-7: #111214;
+    --heat-ink-8: #111214;
 
     --diverge-neg-4: #9dc8f7;
     --diverge-neg-3: #338ced;
@@ -275,6 +294,7 @@
 
   --line-1: #26282c;
   --line-2: #383b40;
+  --line-control: #70737a;
 
   --accent: #8f98ff;
   --accent-ink: #a6adff;
@@ -296,17 +316,24 @@
   --status-info-wash: #252a4a;
   --status-idle: #77756f;
 
-  --heat-0: #16202e;
-  --heat-1: #0e3d7e;
-  --heat-2: #134a95;
-  --heat-3: #1855a6;
-  --heat-4: #1d5fb3;
-  --heat-5: #338ced;
-  --heat-6: #6aabf1;
-  --heat-7: #9dc8f7;
-  --heat-8: #cce3fd;
-  --heat-ink-low: #e8e6e1;
-  --heat-ink-high: #111214;
+  --heat-0: #002148;
+  --heat-1: #01356d;
+  --heat-2: #014b95;
+  --heat-3: #0362bf;
+  --heat-4: #2b7fe0;
+  --heat-5: #4c98f5;
+  --heat-6: #7ab4fe;
+  --heat-7: #abcffe;
+  --heat-8: #d9eaff;
+  --heat-ink-0: #e8e6e1;
+  --heat-ink-1: #e8e6e1;
+  --heat-ink-2: #e8e6e1;
+  --heat-ink-3: #e8e6e1;
+  --heat-ink-4: #111214;
+  --heat-ink-5: #111214;
+  --heat-ink-6: #111214;
+  --heat-ink-7: #111214;
+  --heat-ink-8: #111214;
 
   --diverge-neg-4: #9dc8f7;
   --diverge-neg-3: #338ced;

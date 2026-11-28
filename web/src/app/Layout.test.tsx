@@ -82,4 +82,37 @@ describe("Layout", () => {
     await screen.findByText("mps");
     expect(eventSources.filter((source) => !source.closed)).toHaveLength(1);
   });
+
+  it("says it cannot tell which run is training when the run list fails", async () => {
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { status: 500, text: "Internal Server Error" } });
+    renderLayout();
+    expect(await screen.findByText("Cannot tell which run is training")).toBeInTheDocument();
+    expect(screen.queryByText("No run training")).not.toBeInTheDocument();
+  });
+
+  it("shows that live updates are reconnecting, and refetches what may have changed once they are back", async () => {
+    let runs: RunInfo[] = [run({ id: "0123456789ab", status: "running", step: 10, total_steps: 500 })];
+    let systemAnswer: { status?: number; body?: unknown; text?: string } = { status: 502, text: "Bad gateway" };
+    const fetch = fakeFetch({ "/api/system": () => systemAnswer, "/api/runs": () => ({ body: runs }) });
+    renderLayout();
+    await screen.findByRole("link", { name: /Run 012345/ });
+    // The server was not up when the page asked what device it computes on.
+    expect(await screen.findByText("not answering")).toBeInTheDocument();
+    systemAnswer = { body: system };
+    const source = eventSources[0];
+    act(() => source?.open());
+    expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
+
+    // The server goes away; the run finishes while nobody is listening.
+    act(() => source?.fail({ retrying: true }));
+    expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+    runs = [run({ id: "0123456789ab", status: "finished", step: 500, total_steps: 500 })];
+    const before = fetch.mock.calls.filter(([url]) => url === "/api/runs").length;
+
+    act(() => source?.open());
+    expect(await screen.findByText("No run training")).toBeInTheDocument();
+    expect(await screen.findByText("mps")).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => url === "/api/runs").length).toBeGreaterThan(before);
+    expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
+  });
 });

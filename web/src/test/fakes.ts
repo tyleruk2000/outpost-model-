@@ -33,12 +33,12 @@ export function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-/** A response whose body arrives as these chunks of text, as a stream would. */
-export function streamResponse(chunks: string[], status = 200): Response {
+/** A response whose body arrives as these chunks (text, or raw bytes), as a stream would. */
+export function streamResponse(chunks: (string | Uint8Array)[], status = 200): Response {
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
-      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      for (const chunk of chunks) controller.enqueue(typeof chunk === "string" ? encoder.encode(chunk) : chunk);
       controller.close();
     },
   });
@@ -49,6 +49,10 @@ export function streamResponse(chunks: string[], status = 200): Response {
 export const eventSources: FakeEventSource[] = [];
 
 export class FakeEventSource {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 2;
+
   url: string;
   readyState = 0;
   onmessage: ((event: MessageEvent) => void) | null = null;
@@ -61,6 +65,21 @@ export class FakeEventSource {
     eventSources.push(this);
   }
 
+  /** The connection succeeds (or succeeds again after the browser retried it). */
+  open(): void {
+    this.readyState = FakeEventSource.OPEN;
+    this.onopen?.(new Event("open"));
+  }
+
+  /**
+   * The connection fails. `retrying`: the browser will try again by itself (a dropped
+   * stream); otherwise it gives up for good (the server answered with an error).
+   */
+  fail({ retrying = false } = {}): void {
+    this.readyState = retrying ? FakeEventSource.CONNECTING : FakeEventSource.CLOSED;
+    this.onerror?.(new Event("error"));
+  }
+
   /** Deliver one event, as the server's `data: <json>` line would. */
   emit(data: unknown): void {
     this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(data) }));
@@ -68,7 +87,7 @@ export class FakeEventSource {
 
   close(): void {
     this.closed = true;
-    this.readyState = 2;
+    this.readyState = FakeEventSource.CLOSED;
   }
 }
 

@@ -74,14 +74,20 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(path, init);
   } catch (error) {
+    // An abort rejects with the signal's reason, whatever it is; pass it on as it is.
+    if (init.signal?.aborted) throw init.signal.reason ?? error;
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError({
-      status: 0,
-      code: "server_unreachable",
-      message: "The lab's server did not answer.",
-      hint: "Check that it is running (scripts/dev.sh starts it), then try again.",
-    });
+    throw unreachable("The lab's server did not answer.");
   }
+}
+
+function unreachable(message: string): ApiError {
+  return new ApiError({
+    status: 0,
+    code: "server_unreachable",
+    message,
+    hint: "Check that the lab's server is running (scripts/dev.sh starts it), then try again.",
+  });
 }
 
 async function request<T>(method: "GET" | "POST", path: string, body: unknown, options: RequestOptions): Promise<T> {
@@ -149,7 +155,17 @@ export async function streamPost<E = unknown>(
       .map((line) => line.slice(5).replace(/^ /, ""))
       .join("\n");
     if (data === "") return;
-    const event: unknown = JSON.parse(data);
+    let event: unknown;
+    try {
+      event = JSON.parse(data);
+    } catch {
+      throw new ApiError({
+        status: response.status,
+        code: "server_error",
+        message: "The server sent an event this app cannot read.",
+        hint: "Try again; if it keeps happening, the lab's log in the terminal has the details.",
+      });
+    }
     const error = errorInBody(event);
     if (error) {
       throw new ApiError({ status: response.status, code: error.code, message: error.message, hint: error.hint ?? null });
@@ -160,7 +176,14 @@ export async function streamPost<E = unknown>(
   try {
     for (;;) {
       if (signal?.aborted) break;
-      const { value, done } = await reader.read();
+      let chunk: ReadableStreamReadResult<string>;
+      try {
+        chunk = await reader.read();
+      } catch {
+        if (signal?.aborted) break; // cancelled by the abort, reported below
+        throw unreachable("The connection to the lab's server was lost part-way through.");
+      }
+      const { value, done } = chunk;
       if (done) break;
       // Line ends may be "\r\n", "\r" or "\n". A "\r" at the very end may be the
       // first half of a "\r\n" split across chunks, so it waits for the next one.

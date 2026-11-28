@@ -1,7 +1,7 @@
-import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eventSources, fakeEventSource } from "../test/fakes";
-import { queryKeyToRefresh, useLiveEvents } from "./events";
+import { FIRST_RETRY_MS, MAX_RETRY_MS, queryKeyToRefresh, useLiveConnection, useLiveEvents } from "./events";
 
 describe("useLiveEvents", () => {
   beforeEach(() => fakeEventSource());
@@ -58,5 +58,106 @@ describe("queryKeyToRefresh", () => {
   it("does not refetch for progress rows, which change nothing stored", () => {
     expect(queryKeyToRefresh({ type: "run.step", run_id: "r", step: 1, loss: 1, lr: 1, grad_norm: 1, tokens_per_s: 1 })).toBeNull();
     expect(queryKeyToRefresh({ type: "tokeniser.progress", tokeniser_id: "t", done: 16, total: 768 })).toBeNull();
+  });
+});
+
+describe("useLiveEvents after the stream drops", () => {
+  beforeEach(() => {
+    fakeEventSource();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("opens a new stream after a pause when the browser gives up, growing the pause up to a cap", () => {
+    const hook = renderHook(() => useLiveEvents(vi.fn()));
+    eventSources[0]?.fail(); // the server answered with an error: closed for good
+    expect(eventSources[0]?.closed).toBe(true);
+    expect(eventSources).toHaveLength(1);
+    vi.advanceTimersByTime(FIRST_RETRY_MS);
+    expect(eventSources).toHaveLength(2);
+
+    // Each failure waits longer, never more than the cap.
+    const waits: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const before = eventSources.length;
+      eventSources.at(-1)?.fail();
+      let waited = 0;
+      while (eventSources.length === before) {
+        vi.advanceTimersByTime(100);
+        waited += 100;
+      }
+      waits.push(waited);
+    }
+    expect(waits).toEqual([2000, 4000, 8000, MAX_RETRY_MS, MAX_RETRY_MS, MAX_RETRY_MS]);
+
+    // Once open, the next drop starts from the first pause again.
+    eventSources.at(-1)?.open();
+    eventSources.at(-1)?.fail();
+    const before = eventSources.length;
+    vi.advanceTimersByTime(FIRST_RETRY_MS);
+    expect(eventSources).toHaveLength(before + 1);
+    hook.unmount();
+  });
+
+  it("does not reopen once nobody is listening", () => {
+    const hook = renderHook(() => useLiveEvents(vi.fn()));
+    eventSources[0]?.fail();
+    hook.unmount();
+    vi.advanceTimersByTime(MAX_RETRY_MS * 2);
+    expect(eventSources).toHaveLength(1);
+  });
+
+  it("asks listeners to resync when the stream opens again, but not when it first opens", () => {
+    const onResync = vi.fn();
+    const hook = renderHook(() => useLiveEvents(vi.fn(), { onResync }));
+    eventSources[0]?.open();
+    expect(onResync).not.toHaveBeenCalled();
+
+    // A dropped stream the browser retries by itself.
+    eventSources[0]?.fail({ retrying: true });
+    eventSources[0]?.open();
+    expect(onResync).toHaveBeenCalledTimes(1);
+
+    // A stream the browser gave up on, reopened by the app.
+    eventSources[0]?.fail();
+    vi.advanceTimersByTime(FIRST_RETRY_MS);
+    eventSources[1]?.open();
+    expect(onResync).toHaveBeenCalledTimes(2);
+    hook.unmount();
+  });
+
+  it("reports the connection's state", () => {
+    const listener = renderHook(() => useLiveEvents(vi.fn()));
+    const state = renderHook(() => useLiveConnection());
+    expect(state.result.current).toBe("connecting");
+    act(() => eventSources[0]?.open());
+    expect(state.result.current).toBe("open");
+    act(() => eventSources[0]?.fail());
+    expect(state.result.current).toBe("reconnecting");
+    act(() => {
+      vi.advanceTimersByTime(FIRST_RETRY_MS);
+      eventSources[1]?.open();
+    });
+    expect(state.result.current).toBe("open");
+    listener.unmount();
+    state.unmount();
+  });
+
+  it("keeps calling the other handlers when one throws", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const after = vi.fn();
+    const a = renderHook(() =>
+      useLiveEvents(() => {
+        throw new Error("broken handler");
+      }),
+    );
+    const b = renderHook(() => useLiveEvents(after));
+    eventSources[0]?.emit({ type: "tokeniser.ready", tokeniser_id: "t1" });
+    expect(after).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledOnce();
+    a.unmount();
+    b.unmount();
   });
 });

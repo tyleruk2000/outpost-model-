@@ -9,25 +9,58 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
-import { queryKeyToRefresh, useLiveEvents } from "../api/events";
+import { queryKeyToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
 import { navItems } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
 import "./Layout.css";
 
-/** Keep the run list's step current from `run.step` rows, and refetch on changes that matter. */
+/**
+ * Refetched once the stream is back after a drop: what live events keep fresh, and
+ * the system description, which fails while the server is down and is otherwise
+ * never asked for again.
+ */
+const RESYNC_QUERY_KEYS = [["runs"], ["tokenisers"], ["system"]];
+
+/**
+ * Keep the run list's step current from `run.step` rows, refetch on changes that
+ * matter, and refetch everything live events cover once the stream is back after a
+ * drop, since whatever happened meanwhile (a run finishing, say) was never heard.
+ */
 function useLiveQueries(): void {
   const client = useQueryClient();
-  useLiveEvents((event: LabEvent) => {
-    if (event.type === "run.step") {
-      client.setQueryData<RunInfo[]>(runsQuery.queryKey, (runs) =>
-        runs?.map((run) => (run.id === event.run_id ? { ...run, step: event.step } : run)),
-      );
-    }
-    const key = queryKeyToRefresh(event);
-    if (key) void client.invalidateQueries({ queryKey: key });
-  });
+  useLiveEvents(
+    (event: LabEvent) => {
+      if (event.type === "run.step") {
+        client.setQueryData<RunInfo[]>(runsQuery.queryKey, (runs) =>
+          runs?.map((run) => (run.id === event.run_id ? { ...run, step: event.step } : run)),
+        );
+      }
+      const key = queryKeyToRefresh(event);
+      if (key) void client.invalidateQueries({ queryKey: key });
+    },
+    {
+      onResync: () => {
+        for (const queryKey of RESYNC_QUERY_KEYS) void client.invalidateQueries({ queryKey });
+      },
+    },
+  );
+}
+
+/** Says so while live updates are cut off; nothing while they flow. */
+function LiveConnectionNotice() {
+  const connection = useLiveConnection();
+  return (
+    <div role="status" aria-live="polite" className="live-notice">
+      {connection === "reconnecting" ? (
+        <span className="live-notice__text" title="Live updates stopped; the lab is trying to reach its server again">
+          <span className="live-notice__dot" aria-hidden="true" />
+          Reconnecting…
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 function DeviceBadge() {
@@ -52,6 +85,13 @@ const STATUS_LABELS: Record<string, string> = { running: "Running", paused: "Pau
 function ActiveRun() {
   const runs = useQuery(runsQuery);
   const run = activeRun(runs.data);
+  if (runs.isError) {
+    return (
+      <div className="header-item header-item--error" title={runs.error.message}>
+        <span className="header-item__value header-item__value--quiet">Cannot tell which run is training</span>
+      </div>
+    );
+  }
   if (!run) {
     return (
       <div className="header-item">
@@ -115,6 +155,7 @@ export function Layout() {
           Model lab
         </Link>
         <div className="shell__status">
+          <LiveConnectionNotice />
           <ActiveRun />
           <DeviceBadge />
         </div>

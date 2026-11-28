@@ -93,7 +93,7 @@
   column-gap: var(--space-3);
   align-items: baseline;
   padding: var(--space-1) var(--space-3);
-  border: var(--line-width) solid var(--line-2);
+  border: var(--line-width) solid var(--line-control);
   border-radius: var(--radius-md);
   color: var(--ink-1);
   font-size: var(--text-sm);
@@ -166,7 +166,7 @@
 .theme-switch {
   display: inline-flex;
   flex: none;
-  border: var(--line-width) solid var(--line-2);
+  border: var(--line-width) solid var(--line-control);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
@@ -181,7 +181,7 @@
 }
 
 .theme-switch__option + .theme-switch__option {
-  border-inline-start: var(--line-width) solid var(--line-2);
+  border-inline-start: var(--line-width) solid var(--line-control);
 }
 
 .theme-switch__option:hover {
@@ -190,8 +190,8 @@
 }
 
 .theme-switch__option[aria-pressed="true"] {
-  background: var(--surface-selected);
-  color: var(--ink-1);
+  background: var(--ink-1);
+  color: var(--ink-inverse);
   font-weight: var(--weight-medium);
 }
 
@@ -292,4 +292,23 @@
   grid-area: main;
   min-inline-size: 0;
   padding: var(--space-6) var(--space-7) var(--space-8);
+}
+
+/* Live updates cut off: a quiet warning, with the word, not only the colour. */
+
+.live-notice__text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--status-warn-ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.live-notice__dot {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--status-warn);
+  animation: active-run-pulse 1.6s ease-in-out infinite;
 }

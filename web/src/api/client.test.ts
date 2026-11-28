@@ -122,4 +122,69 @@ describe("streamPost", () => {
     expect(events).toEqual([step(0)]);
     expect(cancelled).toBe(true);
   });
+
+  it("joins a character whose bytes are split between two chunks", async () => {
+    const bytes = new TextEncoder().encode(`data: ${JSON.stringify({ prompt: "café →" })}\n\n`);
+    // Cut inside the three bytes of "→".
+    const cut = bytes.length - 6;
+    fakeFetch({ "POST /api/chat": () => streamResponse([bytes.slice(0, cut), bytes.slice(cut)]) });
+    const events: unknown[] = [];
+    await streamPost("/api/chat", {}, (event) => events.push(event));
+    expect(events).toEqual([{ prompt: "café →" }]);
+  });
+
+  it("delivers a last event that has no blank line after it", async () => {
+    fakeFetch({ "POST /api/generate": () => streamResponse([`data: ${JSON.stringify(step(0))}\n\ndata: {"done": true, "text": "a", "total_ms": 1}`]) });
+    const events: unknown[] = [];
+    await streamPost("/api/generate", {}, (event) => events.push(event));
+    expect(events).toEqual([step(0), { done: true, text: "a", total_ms: 1 }]);
+  });
+
+  it("rejects with a server_error ApiError for an event that is not JSON", async () => {
+    fakeFetch({ "POST /api/generate": () => streamResponse(["data: {not json\n\n"]) });
+    const error = await streamPost("/api/generate", {}, () => undefined).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "server_error" });
+    expect((error as ApiError).hint).toBeTruthy();
+  });
+
+  it("rejects with a server_unreachable ApiError when the connection drops part-way", async () => {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(step(0))}\n\n`));
+      },
+      pull(controller) {
+        controller.error(new TypeError("network error"));
+      },
+    });
+    fakeFetch({ "POST /api/generate": () => new Response(body, { status: 200 }) });
+    const events: unknown[] = [];
+    const error = await streamPost("/api/generate", {}, (event) => events.push(event)).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "server_unreachable" });
+    expect((error as ApiError).hint).toBeTruthy();
+    expect(events).toEqual([step(0)]);
+  });
+
+  it("rejects with the abort's own reason", async () => {
+    const reason = new Error("The person pressed Stop.");
+    const controller = new AbortController();
+    controller.abort(reason);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(reason));
+    await expect(streamPost("/api/generate", {}, () => undefined, { signal: controller.signal })).rejects.toBe(reason);
+  });
+
+  it("rejects with the abort's own reason when aborted mid-stream", async () => {
+    const reason = new Error("Stopped.");
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(step(0))}\n\n`));
+      },
+    });
+    fakeFetch({ "POST /api/generate": () => new Response(body, { status: 200 }) });
+    const controller = new AbortController();
+    const finished = streamPost("/api/generate", {}, () => controller.abort(reason), { signal: controller.signal });
+    await expect(finished).rejects.toBe(reason);
+  });
 });

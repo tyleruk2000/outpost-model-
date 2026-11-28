@@ -11,7 +11,22 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "/api": { target: API, changeOrigin: false } },
+    proxy: {
+      "/api": {
+        target: API,
+        changeOrigin: false,
+        configure(proxy) {
+          // When the server goes away mid-response (a restart), the proxy would leave
+          // the browser's end open and silent. The live event stream would then never
+          // notice the drop and never reconnect, so the browser's end is cut too.
+          proxy.on("proxyRes", (upstream, _request, response) => {
+            upstream.on("close", () => {
+              if (!response.writableEnded) response.destroy();
+            });
+          });
+        },
+      },
+    },
   },
   preview: { host: "127.0.0.1" },
   build: { outDir: "dist", sourcemap: true },
@@ -19,6 +34,10 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // The defaults, named explicitly, which also stops Vitest printing tips about
+    // sharing them: each test file keeps a worker and a jsdom of its own.
+    pool: "forks",
+    isolate: true,
     restoreMocks: true,
     unstubGlobals: true,
   },
