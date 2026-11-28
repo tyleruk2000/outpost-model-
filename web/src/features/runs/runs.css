@@ -1,0 +1,319 @@
+/* The Runs list and a run's live view. Values come from tokens.css only. */
+
+/* Run statuses: always the word, with a dot in its colour. */
+/* Doubled class: these must win over the plain `.status::before` wherever the sheets load. */
+.status.status--run-queued::before,
+.status.status--run-running::before {
+  background: var(--status-info);
+}
+
+.status.status--run-paused::before,
+.status.status--run-interrupted::before {
+  background: var(--status-warn);
+}
+
+.status.status--run-finished::before {
+  background: var(--status-ok);
+}
+
+.status.status--run-stopped::before {
+  background: var(--status-idle);
+}
+
+.status.status--run-failed {
+  color: var(--status-danger-ink);
+}
+
+.status.status--run-failed::before {
+  background: var(--status-danger);
+}
+
+.run-row__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.run-row__error {
+  max-inline-size: 40ch;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-lede__id {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* The header: status, progress and controls ------------------------------------ */
+
+.run-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.run-header__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.run-header__bar {
+  inline-size: 14rem;
+}
+
+.run-header__speed {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.run-header__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.run-header__note {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-header__refusal {
+  flex-basis: 100%;
+}
+
+.run-failure {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--focus-width) solid var(--status-danger);
+  background: var(--status-danger-wash);
+  border-radius: var(--radius-sm);
+}
+
+.run-failure__title {
+  font-weight: var(--weight-bold);
+  color: var(--status-danger-ink);
+}
+
+.run-failure__hint,
+.run-failure__footer {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-failure__footer code {
+  margin-inline-end: var(--space-3);
+}
+
+/* Sections: the chart, and its explanation beside it when there is room ----------- */
+
+.run-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.run-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.run-section__explain-link {
+  font-size: var(--text-sm);
+}
+
+.run-explain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* A panel scrolled to from its section's link keeps clear of the top edge. */
+.run-explain [id] {
+  scroll-margin-block-start: var(--space-5);
+}
+
+.run-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.run-chart__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.run-chart__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-chart__note {
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-chart-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* Samples ------------------------------------------------------------------------ */
+
+.sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sample__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.sample__slider {
+  flex: 1 1 14rem;
+  accent-color: var(--accent);
+}
+
+.sample__step {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.sample__meta {
+  color: var(--ink-3);
+}
+
+.sample__text {
+  min-block-size: 8rem;
+  max-block-size: 20rem;
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--code-surface);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  color: var(--ink-1);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Weights and gradients ------------------------------------------------------------- */
+
+.layers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.layers__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4) var(--space-6);
+}
+
+.layers__eval {
+  flex: 1 1 16rem;
+}
+
+.layers__slider {
+  inline-size: 100%;
+  accent-color: var(--accent);
+}
+
+.layers__hist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.layers__hist-title {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.layers__table {
+  font-size: var(--text-sm);
+}
+
+.layers__choose {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.layers__choose[aria-pressed="true"] {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
+
+.layers__bar {
+  display: inline-block;
+  inline-size: 5rem;
+  block-size: var(--space-2);
+  margin-inline-end: var(--space-3);
+  vertical-align: middle;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-round);
+  overflow: hidden;
+}
+
+.layers__bar-fill {
+  display: block;
+  block-size: 100%;
+  background: var(--series-1);
+}
+
+.layers__value {
+  display: inline-block;
+  min-inline-size: 6ch;
+}
+
+.checkpoints__links {
+  display: flex;
+  gap: var(--space-4);
+}

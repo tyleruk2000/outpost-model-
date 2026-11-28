@@ -1,0 +1,91 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { LineChart } from "./LineChart";
+
+const training = { name: "Training loss", points: [1, 2, 3, 4, 5].map((x) => ({ x, y: 4.6 - x * 0.3 })) };
+const validation = { name: "Validation loss", points: [{ x: 2, y: 4.1 }, { x: 4, y: 3.6 }], dots: true };
+
+describe("LineChart", () => {
+  it("draws one line per series", () => {
+    const { container } = render(<LineChart series={[training, validation]} xLabel="Step" yLabel="Loss" />);
+    const lines = container.querySelectorAll("path.chart__line");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toHaveAttribute("data-series", "Training loss");
+    expect(lines[1]).toHaveAttribute("data-series", "Validation loss");
+  });
+
+  it("colours series from the series scale, in order", () => {
+    const { container } = render(<LineChart series={[training, validation]} xLabel="Step" yLabel="Loss" />);
+    const lines = container.querySelectorAll("path.chart__line");
+    expect(lines[0]?.getAttribute("style")).toContain("var(--series-1)");
+    expect(lines[1]?.getAttribute("style")).toContain("var(--series-2)");
+  });
+
+  it("names the chart and says each series' latest value in words", () => {
+    render(<LineChart series={[training, validation]} xLabel="Step" yLabel="Loss" />);
+    expect(screen.getByRole("img", { name: "Loss against step" })).toBeInTheDocument();
+    const legend = screen.getByRole("list", { name: "Latest values" });
+    expect(legend).toHaveTextContent("Training loss 3.1 at step 5");
+    expect(legend).toHaveTextContent("Validation loss 3.6 at step 4");
+  });
+
+  it("says a series with no points has none yet", () => {
+    render(<LineChart series={[training, { name: "Validation loss", points: [] }]} xLabel="Step" yLabel="Loss" />);
+    expect(screen.getByRole("list", { name: "Latest values" })).toHaveTextContent("Validation loss: none yet");
+  });
+
+  it("reads out the exact values at a step, moved with the arrow keys", async () => {
+    const user = userEvent.setup();
+    render(<LineChart series={[training, validation]} xLabel="Step" yLabel="Loss" />);
+    const plot = screen.getByRole("group", { name: /loss against step/i });
+    act(() => plot.focus());
+    expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 5: Training loss 3.1, Validation loss 3.6 at step 4");
+    await user.keyboard("{Home}");
+    expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 1: Training loss 4.3, Validation loss 4.1 at step 2");
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 2: Training loss 4, Validation loss 4.1");
+  });
+
+  it("follows the pointer", () => {
+    const { container } = render(<LineChart series={[training]} xLabel="Step" yLabel="Loss" />);
+    const overlay = container.querySelector(".chart__overlay") as SVGRectElement;
+    fireEvent.pointerMove(overlay, { clientX: 0, clientY: 10 });
+    expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 1: Training loss 4.3");
+    fireEvent.pointerLeave(overlay);
+    expect(screen.getByTestId("chart-readout")).toHaveTextContent("");
+  });
+
+  it("draws markers and reference lines with their labels", () => {
+    const { container } = render(
+      <LineChart
+        series={[training]}
+        xLabel="Step"
+        yLabel="Loss"
+        markers={[{ x: 3, label: "Checkpoint" }]}
+        references={[{ y: 4.56, label: "ln 96 = 4.56" }]}
+      />,
+    );
+    expect(container.querySelectorAll(".chart__marker")).toHaveLength(1);
+    expect(container.querySelector(".chart__reference")).toBeInTheDocument();
+    expect(screen.getByText("ln 96 = 4.56")).toBeInTheDocument();
+  });
+
+  it("puts ticks at powers of ten on a log scale", () => {
+    const wide = { name: "Learning rate", points: [{ x: 1, y: 0.0001 }, { x: 2, y: 0.1 }] };
+    const { container } = render(<LineChart series={[wide]} xLabel="Step" yLabel="Learning rate" logY />);
+    const ticks = [...container.querySelectorAll(".chart__tick--y text")].map((tick) => tick.textContent);
+    expect(ticks).toEqual(["1e-4", "0.001", "0.01", "0.1"]);
+  });
+
+  it("draws a long series thinned, but reads out every point", async () => {
+    const user = userEvent.setup();
+    const long = { name: "Training loss", points: Array.from({ length: 5000 }, (_, i) => ({ x: i + 1, y: 5 - i / 2000 })) };
+    const { container } = render(<LineChart series={[long]} xLabel="Step" yLabel="Loss" />);
+    const d = container.querySelector("path.chart__line")?.getAttribute("d") ?? "";
+    expect(d.split("L").length).toBeLessThan(1500);
+    act(() => screen.getByRole("group", { name: /loss against step/i }).focus());
+    await user.keyboard("{End}{ArrowLeft}");
+    expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 4,999:");
+  });
+});

@@ -1,11 +1,3 @@
-/* Two teaching panels side by side when there is room. */
-.explain-pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
-  gap: var(--space-5);
-  align-items: start;
-}
-
 .tokeniser-status {
   display: flex;
   flex-wrap: wrap;

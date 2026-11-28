@@ -1,0 +1,143 @@
+/**
+ * One run, live (`/runs/<id>`): its status and controls, then the loss, the learning
+ * rate, the speed and gradient norm, the samples, the weights and gradients layer by
+ * layer, and the checkpoints. A failed run shows what went wrong above the metrics it
+ * kept. Each part links down to the teaching text that explains it, gathered at the end
+ * so the charts stay together while the run trains.
+ */
+
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { useParams } from "react-router";
+import { type ExplainTopic, explain } from "../../content/explain";
+import { ExplainPanel } from "../../components/ExplainPanel";
+import { formatDate } from "../../components/format";
+import { Page } from "../../components/Page";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { tokeniserQuery } from "../tokenisers/queries";
+import { CheckpointList } from "./CheckpointList";
+import { LayerStats } from "./LayerStats";
+import { useRunMetrics } from "./metrics";
+import { describeShape, isActive, runQuery, shortId } from "./queries";
+import { LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
+import { RunHeader } from "./RunHeader";
+import { SampleViewer } from "./SampleViewer";
+
+/** The teaching topics of the run view, in the order of the sections they explain. */
+const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints"];
+
+function explainId(topic: ExplainTopic): string {
+  return `explain-${topic}`;
+}
+
+/** One part of the run, with a link down to the text that explains it. */
+function RunSection({ title, topic, children }: { title: string; topic?: ExplainTopic; children: ReactNode }) {
+  return (
+    <section className="run-section" aria-label={title}>
+      {children}
+      {topic ? (
+        <a className="run-section__explain-link" href={`#${explainId(topic)}`}>
+          How to read this: {explain[topic].title.toLowerCase()}
+        </a>
+      ) : null}
+    </section>
+  );
+}
+
+function numberSetting(config: Record<string, unknown>, name: string): number | null {
+  const value = config[name];
+  return typeof value === "number" ? value : null;
+}
+
+export function RunView() {
+  const { id = "" } = useParams();
+  const run = useQuery(runQuery(id));
+  const metrics = useRunMetrics(id);
+  const tokeniserId = typeof run.data?.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
+  const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: tokeniserId !== null });
+
+  const title = `Run ${shortId(id)}`;
+  if (run.isPending) {
+    return (
+      <Page title={title}>
+        <Loading label="Loading the run" />
+      </Page>
+    );
+  }
+  if (run.isError) {
+    return (
+      <Page title={title}>
+        <ErrorState error={run.error} retry={() => void run.refetch()} />
+      </Page>
+    );
+  }
+
+  const info = run.data;
+  const config = info.config;
+  const shape = describeShape(config);
+  const lede = (
+    <>
+      <span className="run-lede__id">{info.id}</span> · {shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
+    </>
+  );
+
+  let body: ReactNode;
+  if (metrics.isPending) body = <Loading label="Loading the metrics" />;
+  else if (metrics.isError) body = <ErrorState error={metrics.error} retry={() => void metrics.refetch()} />;
+  else if (metrics.data.steps.length === 0) {
+    body = (
+      <Empty
+        title="No steps yet"
+        hint={
+          isActive(info)
+            ? "The first step appears here as soon as it is taken; the first evaluation and sample follow after the evaluation interval."
+            : "This run ended before it took a step."
+        }
+      />
+    );
+  } else {
+    const { steps, evals } = metrics.data;
+    const prompt = typeof config.sample_prompt === "string" ? config.sample_prompt : "";
+    body = (
+      <>
+        <RunSection title="Loss" topic="loss">
+          <LossChart steps={steps} evals={evals} checkpoints={info.checkpoints} vocabSize={tokeniser.data?.vocab_size ?? null} />
+        </RunSection>
+        <RunSection title="Learning rate" topic="learning_rate">
+          <LearningRateChart steps={steps} />
+        </RunSection>
+        <RunSection title="Speed and gradient norm" topic="training_loop">
+          <SpeedCharts steps={steps} gradClip={numberSetting(config, "grad_clip")} />
+        </RunSection>
+        <RunSection title="Samples" topic="checkpoints">
+          <h2 className="section__title">Samples</h2>
+          <SampleViewer evals={evals} prompt={prompt} />
+        </RunSection>
+        <RunSection title="Weights and gradients" topic="gradients">
+          <h2 className="section__title">Weights and gradients, layer by layer</h2>
+          <LayerStats evals={evals} />
+        </RunSection>
+      </>
+    );
+  }
+
+  return (
+    <Page title={title} lede={lede}>
+      <RunHeader run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
+      {body}
+      <RunSection title="Checkpoints">
+        <h2 className="section__title">Checkpoints</h2>
+        <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} />
+      </RunSection>
+      <section className="run-explain" aria-label="What you are looking at">
+        <div className="explain-pair">
+          {TOPICS.map((topic) => (
+            <div key={topic} id={explainId(topic)}>
+              <ExplainPanel topic={topic} />
+            </div>
+          ))}
+        </div>
+      </section>
+    </Page>
+  );
+}

@@ -1,0 +1,249 @@
+[
+  {
+    "id": "gpt",
+    "name": "Text generator (GPT)",
+    "capabilities": [
+      "generate"
+    ],
+    "explore_panels": [
+      "tokens",
+      "embeddings",
+      "attention",
+      "layers",
+      "odds",
+      "step",
+      "compare"
+    ],
+    "settings": {
+      "presets": {
+        "tiny": {
+          "n_layer": 2,
+          "n_head": 2,
+          "n_embd": 64,
+          "block_size": 64,
+          "learning_rate": 0.003
+        },
+        "small": {
+          "n_layer": 4,
+          "n_head": 4,
+          "n_embd": 128,
+          "block_size": 128,
+          "learning_rate": 0.001
+        },
+        "medium": {
+          "n_layer": 6,
+          "n_head": 6,
+          "n_embd": 288,
+          "block_size": 256,
+          "learning_rate": 0.0006
+        }
+      },
+      "fields": [
+        {
+          "name": "dataset_id",
+          "label": "Dataset",
+          "type": "text",
+          "default": null,
+          "min": null,
+          "max": null,
+          "help": "The text the model learns from. Its training split is what it trains on; its validation split is held back to show how well it does on text it has not seen.",
+          "too_low": "A small dataset is soon learnt by heart: the training loss keeps falling while the validation loss stops falling and starts to rise.",
+          "too_high": "A large dataset has more to learn than a small model can hold; it takes many more steps before the samples read like the text."
+        },
+        {
+          "name": "tokeniser_id",
+          "label": "Tokeniser",
+          "type": "text",
+          "default": null,
+          "min": null,
+          "max": null,
+          "help": "How the text is cut into tokens, the pieces the model reads and predicts one at a time. Its vocabulary size is the number of different tokens.",
+          "too_low": "A character tokeniser has a tiny vocabulary: each token says little, so a word takes many tokens and fills up the context quickly.",
+          "too_high": "A very large byte-pair vocabulary makes many tokens rare: the model sees too few examples of each to learn them, and the embedding table grows large."
+        },
+        {
+          "name": "n_layer",
+          "label": "Layers",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 12,
+          "help": "How many blocks are stacked. Each block lets every token gather information from earlier tokens (attention) and then work on it (the feed-forward layer).",
+          "too_low": "With one or two layers the model can only learn simple patterns, such as which letter tends to follow which.",
+          "too_high": "Many layers make each step slower and training less steady; on a small dataset the extra depth mostly learns the text by heart."
+        },
+        {
+          "name": "n_head",
+          "label": "Attention heads",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 16,
+          "help": "How many attention heads each block has. Each head looks for its own pattern, such as the previous letter or the start of the word. The width must divide evenly between them.",
+          "too_low": "With one head, each block can follow only one pattern at a time.",
+          "too_high": "Many heads share out the same width, so each head is narrow and can hold little; past a point more heads stop helping."
+        },
+        {
+          "name": "n_embd",
+          "label": "Width",
+          "type": "int",
+          "default": 64,
+          "min": 8,
+          "max": 1024,
+          "help": "How many numbers describe each token as it passes through the model (the residual stream). Most of the model's parameters grow with the square of it.",
+          "too_low": "A narrow model has too little room to keep what it has gathered, and the loss stops falling early.",
+          "too_high": "A wide model is slow to train on a CPU and learns a small dataset by heart."
+        },
+        {
+          "name": "block_size",
+          "label": "Context length",
+          "type": "int",
+          "default": 64,
+          "min": 8,
+          "max": 1024,
+          "help": "The longest stretch of tokens the model can read at once. Training cuts the text into windows of this length, and generation forgets anything earlier.",
+          "too_low": "A short context means the model cannot see far back: samples lose track of a sentence half-way through it.",
+          "too_high": "A long context makes each step slower (attention compares every pair of tokens) and needs a dataset longer than one window in both splits."
+        },
+        {
+          "name": "dropout",
+          "label": "Dropout",
+          "type": "float",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 0.5,
+          "help": "The fraction of values zeroed at random during training, so the model cannot lean on any single one. It is off when generating.",
+          "too_low": "With none, a model trained for long on a small dataset learns it by heart: the validation loss rises while the training loss falls.",
+          "too_high": "Too much leaves too little of each signal to learn from; both losses stay high."
+        },
+        {
+          "name": "batch_size",
+          "label": "Batch size",
+          "type": "int",
+          "default": 32,
+          "min": 1,
+          "max": 512,
+          "help": "How many windows of text each step learns from at once. The step follows their average, so a bigger batch gives a steadier direction.",
+          "too_low": "A small batch gives a noisy loss curve that jumps about from step to step.",
+          "too_high": "A big batch makes every step slower, and past a point steadies the curve no further."
+        },
+        {
+          "name": "steps",
+          "label": "Training steps",
+          "type": "int",
+          "default": 500,
+          "min": 1,
+          "max": 100000,
+          "help": "How many times the model looks at a batch and adjusts its weights.",
+          "too_low": "Stopped too early, the loss is still falling and the samples are still noise.",
+          "too_high": "Run too long on a small dataset, the model learns it by heart: the validation loss turns and rises."
+        },
+        {
+          "name": "learning_rate",
+          "label": "Learning rate",
+          "type": "float",
+          "default": 0.003,
+          "min": 1e-05,
+          "max": 0.1,
+          "help": "How big a step the optimiser takes each time it adjusts the weights. It warms up from zero, then falls to a tenth of this by the last step.",
+          "too_low": "Too small a step and the loss falls very slowly; the run ends before the model has learnt much.",
+          "too_high": "Too big a step overshoots: the loss jumps about, stops falling, or shoots up."
+        },
+        {
+          "name": "warmup_steps",
+          "label": "Warm-up steps",
+          "type": "int",
+          "default": 50,
+          "min": 0,
+          "max": 10000,
+          "help": "For how many steps the learning rate climbs from zero to its full size, so the first big, untrained-model gradients do not throw the weights off.",
+          "too_low": "With no warm-up the first few steps can be wild, and the loss may spike at the start.",
+          "too_high": "A long warm-up spends much of the run taking tiny steps, and the loss falls late."
+        },
+        {
+          "name": "weight_decay",
+          "label": "Weight decay",
+          "type": "float",
+          "default": 0.1,
+          "min": 0.0,
+          "max": 1.0,
+          "help": "How strongly every weight is pulled towards zero at each step, so the model keeps only the weights it really needs.",
+          "too_low": "With none, the weights can grow large to fit the training text exactly, and the validation loss suffers.",
+          "too_high": "Too strong a pull stops the weights from growing enough to learn; the loss stays high."
+        },
+        {
+          "name": "grad_clip",
+          "label": "Gradient clipping",
+          "type": "float",
+          "default": 1.0,
+          "min": 0.01,
+          "max": 100.0,
+          "help": "The largest a step's combined gradient may be. A bigger one is shrunk to this size, so one odd batch cannot undo what has been learnt.",
+          "too_low": "Clipping almost every step makes every step small; the loss falls slowly.",
+          "too_high": "Set high, clipping never happens, and a rare huge gradient shows as a spike in the loss."
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 2147483647,
+          "help": "Fixes the starting weights and the order of the batches, so the same settings always train the same model. Change it to see how much is luck.",
+          "too_low": "Any number is as good as any other; 0 is simply the default.",
+          "too_high": "Any number is as good as any other; very large numbers are refused."
+        },
+        {
+          "name": "eval_interval",
+          "label": "Evaluate every",
+          "type": "int",
+          "default": 50,
+          "min": 1,
+          "max": 100000,
+          "help": "How many steps between evaluations, when the lab measures the validation loss, writes a sample and records the size of every layer's weights and gradients.",
+          "too_low": "Evaluating very often slows training down, since each evaluation runs 40 extra batches and writes a sample.",
+          "too_high": "Evaluating rarely leaves few points on the validation curve and few samples to compare."
+        },
+        {
+          "name": "checkpoint_interval",
+          "label": "Save every",
+          "type": "int",
+          "default": 250,
+          "min": 1,
+          "max": 100000,
+          "help": "How many steps between checkpoints, the saved copies of the model that Explore and Chat open and that a stopped run carries on from.",
+          "too_low": "Saving very often fills the disk with checkpoints and slows training down.",
+          "too_high": "Saving rarely leaves few points in the run to explore or compare."
+        },
+        {
+          "name": "sample_prompt",
+          "label": "Sample prompt",
+          "type": "text",
+          "default": "\n",
+          "min": null,
+          "max": null,
+          "help": "The text each evaluation's sample starts from. The model writes what it thinks comes next.",
+          "too_low": "An empty prompt gives the model nothing to continue from, so it is refused.",
+          "too_high": "A prompt longer than the context length is cut to its last tokens."
+        },
+        {
+          "name": "device",
+          "label": "Device",
+          "type": "choice",
+          "default": "auto",
+          "min": null,
+          "max": null,
+          "help": "Where the sums are done: the CPU, or a graphics processor if this computer has one (\"mps\" on a Mac, \"cuda\" with an NVIDIA card). Auto picks the fastest.",
+          "too_low": "On the CPU a medium model trains slowly.",
+          "too_high": "A graphics processor helps little with a tiny model: copying the data to it takes about as long as the sums.",
+          "choices": [
+            "auto",
+            "cpu",
+            "mps",
+            "cuda"
+          ]
+        }
+      ]
+    }
+  }
+]

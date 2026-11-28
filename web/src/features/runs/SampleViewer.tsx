@@ -1,0 +1,100 @@
+/**
+ * The sample written at each evaluation, with a slider over the evaluations and Play
+ * to step through them: the text turning from noise into something like words.
+ * At the latest evaluation it follows new ones as they arrive.
+ */
+
+import { memo, useEffect, useId, useState } from "react";
+import type { RunEvalRow } from "../../api/types";
+import { formatCount } from "../../components/format";
+import { formatLoss } from "./queries";
+
+/** How long each evaluation's sample stays on screen while playing. */
+export const PLAY_MS = 900;
+
+export interface SampleViewerProps {
+  evals: RunEvalRow[];
+  prompt: string;
+}
+
+/** The prompt as it can be seen: line breaks and tabs shown as symbols. */
+function visiblePrompt(prompt: string): string {
+  return prompt.replace(/\n/g, "↵").replace(/\t/g, "⇥");
+}
+
+export const SampleViewer = memo(function SampleViewer({ evals, prompt }: SampleViewerProps) {
+  // null follows the latest evaluation; a number holds one in place.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const sliderId = useId();
+  const last = evals.length - 1;
+  const index = chosen === null ? last : Math.min(chosen, last);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => {
+      if (index >= last) {
+        setPlaying(false);
+        setChosen(null);
+      } else {
+        setChosen(index + 1 >= last ? null : index + 1);
+      }
+    }, PLAY_MS);
+    return () => clearTimeout(timer);
+  }, [playing, index, last]);
+
+  if (evals.length === 0) {
+    return <p className="run-chart__note">The first sample is written at the first evaluation.</p>;
+  }
+  const row = evals[index] as RunEvalRow;
+  const choose = (value: number) => {
+    setPlaying(false);
+    setChosen(value >= last ? null : value);
+  };
+
+  return (
+    <div className="sample">
+      <div className="sample__controls">
+        <button
+          type="button"
+          className="button button--small"
+          disabled={evals.length < 2}
+          onClick={() => {
+            if (playing) setPlaying(false);
+            else {
+              // From the start, unless part-way through already.
+              if (index >= last) setChosen(0);
+              setPlaying(true);
+            }
+          }}
+        >
+          {playing ? "Stop playing" : "Play"}
+        </button>
+        <label className="visually-hidden" htmlFor={sliderId}>
+          Sample at evaluation
+        </label>
+        <input
+          id={sliderId}
+          className="sample__slider"
+          type="range"
+          min={0}
+          max={last}
+          step={1}
+          value={index}
+          aria-valuetext={`Step ${row.step}, evaluation ${index + 1} of ${evals.length}`}
+          onChange={(event) => choose(Number(event.target.value))}
+        />
+        <span className="sample__step" data-testid="sample-step">
+          Step {formatCount(row.step)} <span className="sample__meta">· validation loss {formatLoss(row.val_loss)} · {index + 1} of {evals.length}</span>
+        </span>
+      </div>
+      <pre className="sample__text" data-testid="sample-text">
+        {row.sample}
+      </pre>
+      <p className="run-chart__note">
+        Each sample is 200 tokens continuing the prompt <code>{visiblePrompt(prompt)}</code>, at temperature 0.8 with the same seed every time, so
+        samples differ only because the model has changed.
+      </p>
+    </div>
+  );
+});

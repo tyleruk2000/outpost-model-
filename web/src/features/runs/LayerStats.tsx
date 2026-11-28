@@ -1,0 +1,173 @@
+/**
+ * Every parameter tensor's weights and gradients at the evaluations: for the one
+ * chosen, its norms over the run and its histograms at the chosen evaluation; for all
+ * of them, a table of their norms at that evaluation.
+ */
+
+import { memo, useId, useMemo, useState } from "react";
+import type { LayerStat, RunEvalRow } from "../../api/types";
+import { formatValue } from "../../components/chart";
+import { formatCount } from "../../components/format";
+import { Histogram } from "../../components/Histogram";
+import { LineChart } from "../../components/LineChart";
+
+/** Which part of the model a parameter belongs to, from its name (`model/gpt.py`). */
+export function partOf(name: string): string {
+  const block = /^blocks\.(\d+)\./.exec(name);
+  if (block) return `Block ${block[1]}`;
+  if (name.startsWith("tok_emb") || name.startsWith("pos_emb")) return "Embeddings";
+  if (name.startsWith("ln_f")) return "Final layer norm";
+  return "Other";
+}
+
+function groupByPart(names: string[]): [string, string[]][] {
+  const groups = new Map<string, string[]>();
+  for (const name of names) {
+    const part = partOf(name);
+    groups.set(part, [...(groups.get(part) ?? []), name]);
+  }
+  return [...groups];
+}
+
+/** The parameter shown first: the first block's attention projection if there is one, else the first. */
+function defaultParameter(names: string[]): string | undefined {
+  return names.find((name) => name.endsWith("attn.qkv.weight")) ?? names[0];
+}
+
+export const LayerStats = memo(function LayerStats({ evals }: { evals: RunEvalRow[] }) {
+  const pickerId = useId();
+  const sliderId = useId();
+  const names = useMemo(() => evals[evals.length - 1]?.layers.map((layer) => layer.name) ?? [], [evals]);
+  const [chosenName, setChosenName] = useState<string | null>(null);
+  // null follows the latest evaluation.
+  const [chosenEval, setChosenEval] = useState<number | null>(null);
+  const name = chosenName !== null && names.includes(chosenName) ? chosenName : defaultParameter(names);
+  const last = evals.length - 1;
+  const index = chosenEval === null ? last : Math.min(chosenEval, last);
+
+  const series = useMemo(() => {
+    const find = (row: RunEvalRow) => row.layers.find((layer) => layer.name === name);
+    const weights = evals.flatMap((row) => {
+      const layer = find(row);
+      return layer ? [{ x: row.step, y: layer.weight_norm }] : [];
+    });
+    const grads = evals.flatMap((row) => {
+      const layer = find(row);
+      return layer && layer.grad_norm !== null ? [{ x: row.step, y: layer.grad_norm }] : [];
+    });
+    return {
+      weights: [{ name: "Weight norm", points: weights, colour: 1, dots: true }],
+      grads: [{ name: "Gradient norm", points: grads, colour: 7, dots: true }],
+    };
+  }, [evals, name]);
+
+  if (evals.length === 0 || name === undefined) {
+    return <p className="run-chart__note">Weights and gradients are recorded at each evaluation; the first comes at the first evaluation.</p>;
+  }
+  const row = evals[index] as RunEvalRow;
+  const layer = row.layers.find((item) => item.name === name);
+  const markers = [{ x: row.step, label: "the evaluation shown below" }];
+
+  return (
+    <div className="layers">
+      <div className="layers__controls">
+        <div className="field">
+          <label className="field__label" htmlFor={pickerId}>
+            Parameter
+          </label>
+          <select id={pickerId} className="field__input field__input--mono" value={name} onChange={(event) => setChosenName(event.target.value)}>
+            {groupByPart(names).map(([part, members]) => (
+              <optgroup key={part} label={part}>
+                {members.map((member) => (
+                  <option key={member} value={member}>
+                    {member}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <div className="field layers__eval">
+          <label className="field__label" htmlFor={sliderId}>
+            Evaluation: step {formatCount(row.step)} ({index + 1} of {evals.length})
+          </label>
+          <input
+            id={sliderId}
+            className="layers__slider"
+            type="range"
+            min={0}
+            max={last}
+            step={1}
+            value={index}
+            aria-valuetext={`Step ${row.step}`}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              setChosenEval(value >= last ? null : value);
+            }}
+          />
+        </div>
+      </div>
+      <div className="run-chart-pair">
+        <LineChart series={series.weights} xLabel="Step" yLabel="Weight norm" markers={markers} labelMarkers={false} height={160} />
+        <LineChart series={series.grads} xLabel="Step" yLabel="Gradient norm" markers={markers} labelMarkers={false} logY height={160} />
+      </div>
+      {layer ? (
+        <div className="run-chart-pair">
+          <div className="layers__hist">
+            <h3 className="layers__hist-title">Weights at step {formatCount(row.step)}</h3>
+            <Histogram histogram={layer.weight_hist} label={`Weights of ${name} at step ${row.step}`} colour={1} />
+          </div>
+          <div className="layers__hist">
+            <h3 className="layers__hist-title">Gradients at step {formatCount(row.step)}</h3>
+            {layer.grad_hist ? (
+              <Histogram histogram={layer.grad_hist} label={`Gradients of ${name} at step ${row.step}`} colour={7} />
+            ) : (
+              <p className="run-chart__note">This parameter had no gradient at this step.</p>
+            )}
+          </div>
+        </div>
+      ) : null}
+      <LayerTable layers={row.layers} chosen={name} step={row.step} onChoose={setChosenName} />
+    </div>
+  );
+});
+
+function LayerTable({ layers, chosen, step, onChoose }: { layers: LayerStat[]; chosen: string; step: number; onChoose: (name: string) => void }) {
+  const highestWeight = Math.max(...layers.map((layer) => layer.weight_norm), 0);
+  return (
+    <div className="table-scroll">
+      <table className="data-table layers__table">
+        <caption className="visually-hidden">Every parameter's weight and gradient norms at step {step}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Parameter at step {formatCount(step)}</th>
+            <th scope="col" className="data-table__num">
+              Weight norm
+            </th>
+            <th scope="col" className="data-table__num">
+              Gradient norm
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {layers.map((layer) => (
+            <tr key={layer.name} className={layer.name === chosen ? "data-table__row--new" : undefined}>
+              <th scope="row" className="data-table__mono">
+                <button type="button" className="layers__choose" aria-pressed={layer.name === chosen} onClick={() => onChoose(layer.name)}>
+                  {layer.name}
+                </button>
+              </th>
+              <td className="data-table__num">
+                <span className="layers__bar" aria-hidden="true">
+                  <span className="layers__bar-fill" style={{ inlineSize: `${highestWeight > 0 ? (layer.weight_norm / highestWeight) * 100 : 0}%` }} />
+                </span>
+                <span className="layers__value">{formatValue(layer.weight_norm)}</span>
+              </td>
+              <td className="data-table__num">{layer.grad_norm === null ? "none" : formatValue(layer.grad_norm)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

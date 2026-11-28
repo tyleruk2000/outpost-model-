@@ -1,0 +1,104 @@
+/**
+ * The top of a run: its status and progress, the controls that apply to it now, and,
+ * for a run that failed, what went wrong and what to do.
+ *
+ * Pause, Resume and Stop apply to the run that is training; Continue carries an
+ * interrupted, stopped or failed run on from its last checkpoint. The server answers
+ * each with the run as it now is; a refusal is shown here, beside the controls.
+ */
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { RunInfo, RunStepRow } from "../../api/types";
+import { formatCount } from "../../components/format";
+import { ErrorState } from "../../components/StateViews";
+import { metricsKey } from "./metrics";
+import { isActive, RESUMABLE, type RunAction, runAction } from "./queries";
+import { RunStatusWord } from "./RunStatusWord";
+
+const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+
+export interface RunHeaderProps {
+  run: RunInfo;
+  /** The latest step reported, for its speed; undefined before the first. */
+  latest?: RunStepRow | undefined;
+}
+
+export function RunHeader({ run, latest }: RunHeaderProps) {
+  const client = useQueryClient();
+  // Set when Stop is accepted: the run saves a checkpoint before it stops.
+  const [stopAsked, setStopAsked] = useState(false);
+  const action = useMutation({
+    mutationFn: (name: RunAction) => runAction(run.id, name),
+    onSuccess: (updated, name) => {
+      client.setQueryData(["runs", run.id], updated);
+      void client.invalidateQueries({ queryKey: ["runs"], exact: true });
+      if (name === "stop") setStopAsked(true);
+      // Carrying on drops the rows after the checkpoint it starts from.
+      if (name === "continue") {
+        setStopAsked(false);
+        void client.invalidateQueries({ queryKey: metricsKey(run.id) });
+      }
+    },
+  });
+
+  const active = isActive(run);
+  const resumable = RESUMABLE.has(run.status);
+  const lastCheckpoint = run.checkpoints[run.checkpoints.length - 1];
+  const fraction = run.total_steps > 0 ? Math.min(1, run.step / run.total_steps) : 0;
+  const busy = action.isPending;
+
+  const button = (name: RunAction, label: string, primary = false) => (
+    <button type="button" className={`button${primary ? " button--primary" : ""}`} disabled={busy} onClick={() => action.mutate(name)}>
+      {label}
+    </button>
+  );
+
+  return (
+    <section className="run-header" aria-label="Run status">
+      <div className="run-header__status">
+        <RunStatusWord status={run.status} />
+        <span className="progress">
+          <span className="progress__bar run-header__bar" role="progressbar" aria-label="Steps taken" aria-valuemin={0} aria-valuemax={run.total_steps} aria-valuenow={run.step}>
+            <span className="progress__fill" style={{ inlineSize: `${fraction * 100}%` }} />
+          </span>
+          <span className="progress__text">
+            step {formatCount(run.step)} of {formatCount(run.total_steps)}
+          </span>
+        </span>
+        {latest && active ? <span className="run-header__speed num">{speeds.format(latest.tokens_per_s)} tokens/s</span> : null}
+        {stopAsked && active ? <span className="run-header__note">Saving a checkpoint, then stopping…</span> : null}
+      </div>
+      <div className="run-header__controls">
+        {run.status === "running" ? button("pause", "Pause") : null}
+        {run.status === "paused" ? button("resume", "Resume", true) : null}
+        {run.status === "running" || run.status === "paused" ? button("stop", "Stop") : null}
+        {resumable ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
+      </div>
+      {action.isError ? (
+        <div className="run-header__refusal">
+          <ErrorState error={action.error} />
+        </div>
+      ) : null}
+      {run.status === "failed" && run.error ? (
+        <div className="run-failure" role="alert">
+          <p className="run-failure__title">The run failed after step {formatCount(run.step)}</p>
+          <p>{run.error.message}</p>
+          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
+          <p className="run-failure__footer">
+            <code>{run.error.code}</code> Its metrics up to then are kept below
+            {lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
+          </p>
+        </div>
+      ) : null}
+      {run.status === "stopped" || run.status === "interrupted" ? (
+        <p className="run-header__note">
+          {run.status === "stopped" ? "Stopped" : "Cut off when the lab stopped"} at step {formatCount(run.step)}.{" "}
+          {lastCheckpoint !== undefined
+            ? `It can carry on from its checkpoint at step ${lastCheckpoint}; the steps after it are taken again.`
+            : "It has no checkpoint yet, so carrying on starts again from step 0."}
+        </p>
+      ) : null}
+    </section>
+  );
+}

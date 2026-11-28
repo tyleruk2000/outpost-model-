@@ -1,0 +1,381 @@
+/**
+ * A line chart drawn as plain SVG from the data it is given.
+ *
+ * - Its width follows its container; long series are thinned for drawing only, so
+ *   thousands of steps stay quick to draw, while the readout uses every point.
+ * - Hovering, or focusing it and using the arrow keys (Home and End for the ends,
+ *   Page Up and Page Down for big jumps), reads out the exact values at one x.
+ * - Under it, each series' latest value in words: the chart's text alternative.
+ * - Series take the categorical colours in order (`--series-1`, `--series-2` …);
+ *   `colour` picks a slot instead, so related lines can share one.
+ */
+
+import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { downsample, formatValue, logTicks, nearestIndex, niceTicks, type Point } from "./chart";
+import "./Chart.css";
+
+export interface ChartSeries {
+  name: string;
+  points: Point[];
+  /** Draw a dot at each point too (for sparse series, such as evaluations). */
+  dots?: boolean;
+  /** Which `--series-N` colour to use, 1 to 8; by default the series' place in the list. */
+  colour?: number;
+  /** A thinner, fainter line, for a noisy series drawn under a steadier one. */
+  faint?: boolean;
+}
+
+export interface ChartMarker {
+  x: number;
+  label: string;
+}
+
+export interface ChartReference {
+  y: number;
+  label: string;
+}
+
+export interface LineChartProps {
+  series: ChartSeries[];
+  xLabel: string;
+  yLabel: string;
+  logY?: boolean;
+  /** Vertical lines at these x values (checkpoints, evaluations). */
+  markers?: ChartMarker[];
+  /** Write the markers' labels on the chart (when there are few); the readout names them either way. */
+  labelMarkers?: boolean;
+  /** Horizontal dashed lines at these y values, labelled (a baseline, a limit). */
+  references?: ChartReference[];
+  height?: number;
+  formatX?: (value: number) => string;
+  formatY?: (value: number) => string;
+}
+
+const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
+const DEFAULT_WIDTH = 640;
+/** Marker labels are drawn only when there are this few; otherwise the readout names them. */
+const MAX_MARKER_LABELS = 6;
+const integers = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+
+function defaultFormatX(value: number): string {
+  return Number.isInteger(value) ? integers.format(value) : formatValue(value);
+}
+
+/** The width of `element`, kept up to date as it changes. */
+function useWidth(fallback: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const measured = entries[0]?.contentRect.width;
+      if (measured && measured > 0) setWidth(Math.round(measured));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+/** Every x value of every series, sorted, each once: the places the cursor can stop. */
+function allXs(series: ChartSeries[]): number[] {
+  let xs: number[] = [];
+  // Each series is sorted by x, so merging them one by one keeps the result sorted
+  // in linear time: this runs on every redraw of a live chart.
+  for (const one of series) {
+    const merged: number[] = [];
+    let i = 0;
+    let j = 0;
+    const points = one.points;
+    while (i < xs.length || j < points.length) {
+      const a = i < xs.length ? (xs[i] as number) : Number.POSITIVE_INFINITY;
+      const b = j < points.length ? (points[j] as Point).x : Number.POSITIVE_INFINITY;
+      const next = Math.min(a, b);
+      if (a === next) i++;
+      if (b === next) j++;
+      if (merged[merged.length - 1] !== next) merged.push(next);
+    }
+    xs = merged;
+  }
+  return xs;
+}
+
+function extent(values: number[]): [number, number] {
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+  return [low, high];
+}
+
+export function LineChart({
+  series,
+  xLabel,
+  yLabel,
+  logY = false,
+  markers = [],
+  labelMarkers = true,
+  references = [],
+  height = 220,
+  formatX = defaultFormatX,
+  formatY = formatValue,
+}: LineChartProps) {
+  const [frameRef, width] = useWidth(DEFAULT_WIDTH);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const titleId = useId();
+  const plotWidth = Math.max(40, width - MARGIN.left - MARGIN.right);
+  const plotHeight = Math.max(40, height - MARGIN.top - MARGIN.bottom);
+  const name = `${yLabel} against ${xLabel.toLowerCase()}`;
+
+  // A log axis cannot show zero or less, so such points are left out of it.
+  const shown = useMemo(
+    () => (logY ? series.map((one) => ({ ...one, points: one.points.filter((point) => point.y > 0) })) : series),
+    [series, logY],
+  );
+  const xs = useMemo(() => allXs(shown), [shown]);
+
+  const scales = useMemo(() => {
+    const [x0, x1] = extent([...xs, ...markers.map((marker) => marker.x)]);
+    const ys: number[] = [];
+    for (const one of shown) for (const point of one.points) ys.push(point.y);
+    for (const reference of references) if (!logY || reference.y > 0) ys.push(reference.y);
+    let [y0, y1] = extent(ys);
+    if (!Number.isFinite(x0)) return null;
+    if (!Number.isFinite(y0)) [y0, y1] = logY ? [1, 10] : [0, 1];
+    // A little room above and below, so lines do not run along the frame.
+    if (logY) {
+      const pad = y1 > y0 ? (y1 / y0) ** 0.05 : 2;
+      y0 /= pad;
+      y1 *= pad;
+    } else {
+      const pad = y1 > y0 ? (y1 - y0) * 0.06 : Math.abs(y0) * 0.1 || 1;
+      y0 -= pad;
+      y1 += pad;
+    }
+    const [xa, xb] = x1 > x0 ? [x0, x1] : [x0 - 1, x0 + 1];
+    const toX = (x: number) => ((x - xa) / (xb - xa)) * plotWidth;
+    const toY = logY
+      ? (y: number) => plotHeight - ((Math.log(y) - Math.log(y0)) / (Math.log(y1) - Math.log(y0))) * plotHeight
+      : (y: number) => plotHeight - ((y - y0) / (y1 - y0)) * plotHeight;
+    const fromX = (px: number) => xa + (px / plotWidth) * (xb - xa);
+    const xTicks = niceTicks(xa, xb, Math.max(2, Math.floor(plotWidth / 90)));
+    const yTicks = logY ? logTicks(y0, y1) : niceTicks(y0, y1, Math.max(2, Math.floor(plotHeight / 45)));
+    return { toX, toY, fromX, xTicks, yTicks };
+  }, [xs, shown, markers, references, logY, plotWidth, plotHeight]);
+
+  // Thinned to about two points per pixel column: no more can be seen.
+  const drawn = useMemo(
+    () => shown.map((one) => ({ ...one, points: downsample(one.points, Math.ceil(plotWidth / 2)) })),
+    [shown, plotWidth],
+  );
+
+  if (!scales) {
+    return (
+      <figure className="chart">
+        <p className="chart__empty">No points yet.</p>
+      </figure>
+    );
+  }
+  const { toX, toY, fromX, xTicks, yTicks } = scales;
+  const colourOf = (one: ChartSeries, index: number) => `var(--series-${one.colour ?? index + 1})`;
+
+  const nearestAt = (x: number) =>
+    shown.map((one) => {
+      const index = nearestIndex(one.points, x);
+      return index === -1 ? null : (one.points[index] as Point);
+    });
+
+  const moveTo = (index: number) => {
+    if (xs.length === 0) return;
+    setCursor(xs[Math.max(0, Math.min(xs.length - 1, index))] as number);
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const current = cursor === null ? xs.length - 1 : nearestIndex(xs.map((x) => ({ x })), cursor);
+    const jump = Math.max(1, Math.round(xs.length / 10));
+    const moves: Record<string, number> = {
+      ArrowLeft: current - 1,
+      ArrowRight: current + 1,
+      ArrowDown: current - 1,
+      ArrowUp: current + 1,
+      PageDown: current - jump,
+      PageUp: current + jump,
+      Home: 0,
+      End: xs.length - 1,
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    moveTo(next);
+  };
+
+  const onPointerMove = (event: PointerEvent<SVGRectElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const scale = box.width > 0 ? plotWidth / box.width : 1;
+    const x = fromX((event.clientX - box.left) * scale);
+    const index = nearestIndex(
+      xs.map((value) => ({ x: value })),
+      x,
+    );
+    if (index !== -1) setCursor(xs[index] as number);
+  };
+
+  let readout = "";
+  const cursorPoints = cursor === null ? [] : nearestAt(cursor);
+  if (cursor !== null) {
+    const parts = shown.flatMap((one, index) => {
+      const point = cursorPoints[index];
+      if (!point) return [];
+      const where = point.x === cursor ? "" : ` at ${xLabel.toLowerCase()} ${formatX(point.x)}`;
+      return [`${one.name} ${formatY(point.y)}${where}`];
+    });
+    const here = markers.filter((marker) => marker.x === cursor).map((marker) => marker.label);
+    readout = `${xLabel} ${formatX(cursor)}: ${parts.join(", ")}${here.length ? `; ${here.join(", ")}` : ""}`;
+  }
+
+  const path = (points: Point[]) =>
+    points.map((point, index) => `${index === 0 ? "M" : "L"}${toX(point.x).toFixed(1)},${toY(point.y).toFixed(1)}`).join("");
+
+  return (
+    <figure className="chart" aria-labelledby={titleId}>
+      <div
+        className="chart__plot"
+        ref={frameRef}
+        role="group"
+        aria-label={`${name}: use the arrow keys to read the values`}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onFocus={() => {
+          if (cursor === null) moveTo(xs.length - 1);
+        }}
+        onBlur={() => setCursor(null)}
+      >
+        <svg className="chart__svg" width={width} height={height} role="img" aria-label={name}>
+          <title id={titleId}>{name}</title>
+          <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
+            {yTicks.map((tick) => (
+              <g key={`y${tick}`} className="chart__tick chart__tick--y" transform={`translate(0,${toY(tick).toFixed(1)})`}>
+                <line className="chart__grid" x1={0} x2={plotWidth} />
+                <text x={-6} dy="0.32em" textAnchor="end">
+                  {formatY(tick)}
+                </text>
+              </g>
+            ))}
+            {xTicks.map((tick) => (
+              <g key={`x${tick}`} className="chart__tick chart__tick--x" transform={`translate(${toX(tick).toFixed(1)},${plotHeight})`}>
+                <line className="chart__axis" y1={0} y2={4} />
+                <text y={16} textAnchor="middle">
+                  {formatX(tick)}
+                </text>
+              </g>
+            ))}
+            <line className="chart__axis" x1={0} x2={plotWidth} y1={plotHeight} y2={plotHeight} />
+            <text className="chart__label" x={plotWidth} y={plotHeight + 30} textAnchor="end">
+              {xLabel}
+            </text>
+            {markers.map((marker) => (
+              <g key={`m${marker.x}${marker.label}`} className="chart__marker" transform={`translate(${toX(marker.x).toFixed(1)},0)`}>
+                <title>{`${marker.label}, ${xLabel.toLowerCase()} ${formatX(marker.x)}`}</title>
+                <line y1={0} y2={plotHeight} />
+                {labelMarkers && markers.length <= MAX_MARKER_LABELS ? (
+                  // Labels near the right edge run leftwards, so they are not cut off.
+                  toX(marker.x) > plotWidth * 0.75 ? (
+                    <text x={-3} y={9} textAnchor="end">
+                      {marker.label}
+                    </text>
+                  ) : (
+                    <text x={3} y={9}>
+                      {marker.label}
+                    </text>
+                  )
+                ) : null}
+              </g>
+            ))}
+            {references
+              .filter((reference) => !logY || reference.y > 0)
+              .map((reference) => (
+                <g key={`r${reference.y}`} className="chart__reference" transform={`translate(0,${toY(reference.y).toFixed(1)})`}>
+                  <line x1={0} x2={plotWidth} />
+                  {/* At the left, under the line: marker labels run along the top. */}
+                  <text x={4} y={12}>
+                    {reference.label}
+                  </text>
+                </g>
+              ))}
+            {drawn.map((one, index) => (
+              <g key={one.name}>
+                <path
+                  className={`chart__line${one.faint ? " chart__line--faint" : ""}`}
+                  data-series={one.name}
+                  d={path(one.points)}
+                  style={{ stroke: colourOf(one, index) }}
+                />
+                {one.dots
+                  ? one.points.map((point) => (
+                      <circle
+                        key={point.x}
+                        className="chart__dot"
+                        cx={toX(point.x).toFixed(1)}
+                        cy={toY(point.y).toFixed(1)}
+                        r={2.5}
+                        style={{ fill: colourOf(one, index) }}
+                      />
+                    ))
+                  : null}
+              </g>
+            ))}
+            {cursor !== null ? (
+              <g className="chart__cursor">
+                <line x1={toX(cursor)} x2={toX(cursor)} y1={0} y2={plotHeight} />
+                {cursorPoints.map((point, index) =>
+                  point ? (
+                    <circle
+                      key={(shown[index] as ChartSeries).name}
+                      cx={toX(point.x)}
+                      cy={toY(point.y)}
+                      r={4}
+                      style={{ stroke: colourOf(shown[index] as ChartSeries, index) }}
+                    />
+                  ) : null,
+                )}
+              </g>
+            ) : null}
+            <rect
+              className="chart__overlay"
+              width={plotWidth}
+              height={plotHeight}
+              onPointerMove={onPointerMove}
+              onPointerLeave={() => setCursor(null)}
+            />
+          </g>
+        </svg>
+      </div>
+      <p className="chart__readout" data-testid="chart-readout" aria-live="polite">
+        {readout}
+      </p>
+      <figcaption className="chart__caption">
+        <span className="chart__y-label">{yLabel}</span>
+        <ul className="chart__legend" aria-label="Latest values">
+          {shown.map((one, index) => {
+            const last = one.points[one.points.length - 1];
+            return (
+              <li key={one.name} className="chart__legend-item">
+                <span className="chart__swatch" aria-hidden="true" style={{ background: colourOf(one, index) }} />
+                {last ? (
+                  <>
+                    {one.name} <span className="num">{formatY(last.y)}</span> at {xLabel.toLowerCase()} {formatX(last.x)}
+                  </>
+                ) : (
+                  <>{one.name}: none yet</>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </figcaption>
+    </figure>
+  );
+}

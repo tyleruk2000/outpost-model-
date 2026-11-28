@@ -1,0 +1,113 @@
+/**
+ * The run's step-by-step charts: the loss (with the baseline of a uniform guess), the
+ * learning rate, and the speed and gradient norm. Each is memoised on the rows it
+ * draws, so evaluations arriving do not redraw the step charts and the other way round.
+ */
+
+import { memo, useMemo, useState } from "react";
+import type { RunEvalRow, RunStepRow } from "../../api/types";
+import { formatValue } from "../../components/chart";
+import { formatCount } from "../../components/format";
+import { LineChart } from "../../components/LineChart";
+import { formatLoss } from "./queries";
+
+export interface LossChartProps {
+  steps: RunStepRow[];
+  evals: RunEvalRow[];
+  checkpoints: number[];
+  /** The tokeniser's vocabulary size, for the baseline; null until it is known. */
+  vocabSize: number | null;
+}
+
+/**
+ * What the latest evaluation suggests: overfitting once the validation loss has
+ * risen clearly from its lowest point, a widening gap before that.
+ */
+export function lossVerdict(evals: RunEvalRow[]): string {
+  const last = evals[evals.length - 1];
+  if (!last) return "";
+  const where = `At step ${formatCount(last.step)} the validation loss is ${formatLoss(last.val_loss)} and the training loss ${formatLoss(last.train_loss)}`;
+  const best = evals.reduce((low, row) => (row.val_loss < low.val_loss ? row : low), last);
+  if (last.val_loss - best.val_loss > 0.1) {
+    return `${where}. The validation loss was lowest, ${formatLoss(best.val_loss)}, at step ${formatCount(best.step)} and has risen since: the model is learning its training text by heart (overfitting). The checkpoint nearest step ${formatCount(best.step)} is the one that does best on new text.`;
+  }
+  if (last.val_loss - last.train_loss > 0.15) {
+    return `${where}: the model does noticeably better on text it trains on, a sign it may be starting to learn that text by heart.`;
+  }
+  return `${where}: close together, so what it has learnt carries over to text it has not seen.`;
+}
+
+export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize }: LossChartProps) {
+  const [logY, setLogY] = useState(false);
+  const series = useMemo(
+    () => [
+      { name: "Training loss (each step)", points: steps.map((row) => ({ x: row.step, y: row.loss })), colour: 1, faint: true },
+      { name: "Training loss", points: evals.map((row) => ({ x: row.step, y: row.train_loss })), colour: 1, dots: true },
+      { name: "Validation loss", points: evals.map((row) => ({ x: row.step, y: row.val_loss })), colour: 2, dots: true },
+    ],
+    [steps, evals],
+  );
+  const markers = useMemo(() => checkpoints.map((step) => ({ x: step, label: "Checkpoint" })), [checkpoints]);
+  const baseline = vocabSize ? Math.log(vocabSize) : null;
+  const references = useMemo(() => (baseline === null ? [] : [{ y: baseline, label: `ln ${vocabSize} = ${baseline.toFixed(2)}` }]), [baseline, vocabSize]);
+  const verdict = lossVerdict(evals);
+
+  return (
+    <div className="run-chart">
+      <div className="run-chart__header">
+        <h2 className="section__title">Loss</h2>
+        <label className="run-chart__toggle">
+          <input type="checkbox" checked={logY} onChange={(event) => setLogY(event.target.checked)} />
+          Log scale
+        </label>
+      </div>
+      <LineChart series={series} xLabel="Step" yLabel="Loss" logY={logY} markers={markers} references={references} height={260} />
+      <p className="run-chart__note">
+        {baseline !== null ? (
+          <>
+            The dashed line is <code>ln {vocabSize}</code> = {baseline.toFixed(2)}: the loss of a model that gives each of the {vocabSize} tokens the same
+            chance. A new model starts there; every bit below it is something learnt.{" "}
+          </>
+        ) : null}
+        {checkpoints.length > 0 ? "Dotted lines mark checkpoints." : null}
+      </p>
+      {verdict ? <p className="run-chart__note">{verdict}</p> : null}
+    </div>
+  );
+});
+
+export const LearningRateChart = memo(function LearningRateChart({ steps }: { steps: RunStepRow[] }) {
+  const series = useMemo(() => [{ name: "Learning rate", points: steps.map((row) => ({ x: row.step, y: row.lr })), colour: 3 }], [steps]);
+  return (
+    <div className="run-chart">
+      <h2 className="section__title">Learning rate</h2>
+      <LineChart series={series} xLabel="Step" yLabel="Learning rate" height={180} />
+    </div>
+  );
+});
+
+export interface SpeedChartsProps {
+  steps: RunStepRow[];
+  /** The clipping limit, drawn on the gradient norm chart; null if the run has none. */
+  gradClip: number | null;
+}
+
+export const SpeedCharts = memo(function SpeedCharts({ steps, gradClip }: SpeedChartsProps) {
+  const speed = useMemo(() => [{ name: "Tokens per second", points: steps.map((row) => ({ x: row.step, y: row.tokens_per_s })), colour: 4 }], [steps]);
+  const norm = useMemo(() => [{ name: "Gradient norm", points: steps.map((row) => ({ x: row.step, y: row.grad_norm })), colour: 7 }], [steps]);
+  const references = useMemo(() => (gradClip === null ? [] : [{ y: gradClip, label: `clipped above ${formatValue(gradClip)}` }]), [gradClip]);
+  return (
+    <div className="run-chart-pair">
+      <div className="run-chart">
+        <h2 className="section__title">Speed</h2>
+        <LineChart series={speed} xLabel="Step" yLabel="Tokens per second" height={180} />
+        <p className="run-chart__note">Tokens learnt from per second of each step: batch size × context length ÷ the step's time, not counting evaluations.</p>
+      </div>
+      <div className="run-chart">
+        <h2 className="section__title">Gradient norm before clipping</h2>
+        <LineChart series={norm} xLabel="Step" yLabel="Gradient norm" logY references={references} height={180} />
+        <p className="run-chart__note">The size of all the gradients together. Above the dashed line, the step is shrunk to it.</p>
+      </div>
+    </div>
+  );
+});

@@ -6,7 +6,9 @@
 
 import { Navigate, type RouteObject } from "react-router";
 import { DatasetsScreen } from "../features/datasets/DatasetsScreen";
+import { RunsScreen } from "../features/runs/RunsScreen";
 import { TokenisersScreen } from "../features/tokenisers/TokenisersScreen";
+import { TrainScreen } from "../features/train/TrainScreen";
 import { Layout } from "./Layout";
 import { NotFound, PlaceholderPage, RouteError } from "./Placeholder";
 
@@ -23,8 +25,8 @@ export const appRoutes: RouteObject[] = [
           { index: true, element: <Navigate to="/datasets" replace /> },
           { path: "datasets/*", element: <DatasetsScreen /> },
           { path: "tokenisers/*", element: <TokenisersScreen /> },
-          { path: "train/*", element: <PlaceholderPage title="Train" lede="A model's settings, and a training run started from them." /> },
-          { path: "runs/*", element: <PlaceholderPage title="Runs" lede="Training runs, live as they train, and the checkpoints they save." /> },
+          { path: "train/*", element: <TrainScreen /> },
+          { path: "runs/*", element: <RunsScreen /> },
           { path: "explore/*", element: <PlaceholderPage title="Explore" lede="One checkpoint opened up: a prompt followed through every layer." topic="the_model" /> },
           { path: "chat/*", element: <PlaceholderPage title="Chat" lede="A trained model continuing a conversation, one token at a time." /> },
           { path: "*", element: <NotFound /> },

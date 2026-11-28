@@ -1,0 +1,334 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { LayerStat, RunEvalRow, RunInfo, RunMetrics, RunStepRow, TokeniserInfo } from "../../api/types";
+import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { RunsScreen } from "./RunsScreen";
+
+const RUN_ID = "123456789abc";
+
+function run(overrides: Partial<RunInfo> = {}): RunInfo {
+  return {
+    id: RUN_ID,
+    kind: "gpt",
+    config: {
+      dataset_id: "dddddddddddd",
+      tokeniser_id: "cccccccccccc",
+      n_layer: 2,
+      n_head: 2,
+      n_embd: 64,
+      block_size: 64,
+      steps: 500,
+      grad_clip: 1,
+      eval_interval: 2,
+      checkpoint_interval: 250,
+      sample_prompt: "\n",
+    },
+    status: "running",
+    step: 2,
+    total_steps: 500,
+    error: null,
+    created_at: "2026-11-28T12:00:00+00:00",
+    checkpoints: [],
+    ...overrides,
+  };
+}
+
+const tokeniser: TokeniserInfo = {
+  id: "cccccccccccc",
+  type: "char",
+  dataset_id: "dddddddddddd",
+  vocab_size: 96,
+  status: "ready",
+  created_at: "2026-11-28T11:00:00+00:00",
+  error: null,
+};
+
+function step(n: number, loss = 4.5 - n * 0.1): RunStepRow {
+  return { type: "run.step", run_id: RUN_ID, step: n, loss, lr: 0.003 * Math.min(1, n / 50), grad_norm: 1.5, tokens_per_s: 20_000 };
+}
+
+function layer(name: string): LayerStat {
+  return {
+    name,
+    weight_norm: 1.2,
+    grad_norm: 0.05,
+    weight_hist: { min: -0.1, max: 0.1, counts: [1, 4, 9, 4, 1] },
+    grad_hist: { min: -0.01, max: 0.01, counts: [0, 2, 12, 2, 0] },
+  };
+}
+
+function evalRow(n: number, sample: string): RunEvalRow {
+  return {
+    type: "run.eval",
+    run_id: RUN_ID,
+    step: n,
+    train_loss: 4 - n * 0.1,
+    val_loss: 4.1 - n * 0.1,
+    sample,
+    layers: [layer("tok_emb.weight"), layer("pos_emb.weight"), layer("blocks.0.attn.qkv.weight"), layer("ln_f.bias")],
+  };
+}
+
+const metrics: RunMetrics = { steps: [step(1), step(2)], evals: [evalRow(2, "xq#z!w")] };
+
+const excerpts: FakeRoutes = Object.fromEntries(
+  ["training_step", "loss", "lr_schedule", "evaluate"].map((name) => [
+    `/api/source/${name}`,
+    { body: { name, file: "server/modellab/training/loop.py", start_line: 1, code: `# ${name}` } },
+  ]),
+);
+
+function routes(overrides: FakeRoutes = {}): FakeRoutes {
+  return {
+    ...excerpts,
+    "/api/runs": { body: [run()] },
+    [`/api/runs/${RUN_ID}`]: { body: run() },
+    [`/api/runs/${RUN_ID}/metrics`]: { body: metrics },
+    "/api/tokenisers/cccccccccccc": { body: tokeniser },
+    ...overrides,
+  };
+}
+
+function renderAt(path: string) {
+  return renderWithApp(
+    <Routes>
+      <Route path="/runs/*" element={<RunsScreen />} />
+    </Routes>,
+    { path },
+  );
+}
+
+const never = () => new Promise<Response>(() => undefined);
+
+describe("Runs list", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("says it is loading", () => {
+    fakeFetch(routes({ "/api/runs": never }));
+    renderAt("/runs");
+    expect(screen.getByText("Loading runs…")).toBeInTheDocument();
+  });
+
+  it("says when there are none, and offers to train one", async () => {
+    fakeFetch(routes({ "/api/runs": { body: [] } }));
+    renderAt("/runs");
+    expect(await screen.findByRole("heading", { name: "No runs yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Train a model" })).toHaveAttribute("href", "/train");
+  });
+
+  it("shows the server's error", async () => {
+    fakeFetch(routes({ "/api/runs": { status: 500, body: { error: { code: "server_error", message: "Could not list runs.", hint: "Look at the log." } } } }));
+    renderAt("/runs");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not list runs.");
+    expect(alert).toHaveTextContent("Look at the log.");
+  });
+
+  it("lists each run with its status, step of total and last validation loss", async () => {
+    fakeFetch(routes());
+    renderAt("/runs");
+    const link = await screen.findByRole("link", { name: RUN_ID });
+    expect(link).toHaveAttribute("href", `/runs/${RUN_ID}`);
+    const row = link.closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Running");
+    expect(row).toHaveTextContent("2 / 500");
+    await waitFor(() => expect(row).toHaveTextContent("3.9"));
+  });
+});
+
+describe("Run view", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("says it is loading", () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: never }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(screen.getByText("Loading the run…")).toBeInTheDocument();
+  });
+
+  it("shows the server's error for a run that is not there", async () => {
+    fakeFetch(
+      routes({
+        [`/api/runs/${RUN_ID}`]: {
+          status: 404,
+          body: { error: { code: "run_not_found", message: `There is no run with the id '${RUN_ID}'.`, hint: "Choose a run from the list, or start a new one." } },
+        },
+      }),
+    );
+    renderAt(`/runs/${RUN_ID}`);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("There is no run with the id");
+    expect(alert).toHaveTextContent("Choose a run from the list");
+  });
+
+  it("says when no step has been taken yet", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ step: 0 }) }, [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [], evals: [] } } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByRole("heading", { name: "No steps yet" })).toBeInTheDocument();
+  });
+
+  it("shows the server's error when the metrics cannot be read", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}/metrics`]: { status: 500, body: { error: { code: "server_error", message: "Could not read metrics.", hint: null } } } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText("Could not read metrics.")).toBeInTheDocument();
+  });
+
+  it("draws the loss with the baseline of a uniform guess", async () => {
+    fakeFetch(routes());
+    renderAt(`/runs/${RUN_ID}`);
+    const chart = await screen.findByRole("figure", { name: "Loss against step" });
+    expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Training loss (each step) 4.3 at step 2");
+    expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Validation loss 3.9 at step 2");
+    await waitFor(() => expect(within(chart).getByText("ln 96 = 4.56")).toBeInTheDocument());
+  });
+
+  it("appends a live training step to the loss chart", async () => {
+    fakeFetch(routes());
+    renderAt(`/runs/${RUN_ID}`);
+    const chart = await screen.findByRole("figure", { name: "Loss against step" });
+    const lines = () => chart.querySelector('path[data-series="Training loss (each step)"]')?.getAttribute("d")?.split("L").length;
+    expect(lines()).toBe(2);
+    act(() => {
+      eventSources[0]?.emit(step(3, 4.05));
+      eventSources[0]?.emit({ ...step(3, 4.05), run_id: "someoneelse1" });
+    });
+    await waitFor(() => expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Training loss (each step) 4.05 at step 3"));
+    expect(lines()).toBe(3);
+    // The same step heard twice is drawn once.
+    act(() => eventSources[0]?.emit(step(3, 4.05)));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(lines()).toBe(3);
+  });
+
+  it("shows each evaluation's sample, moved through with the slider, and a new one live", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}/metrics`]: { body: { ...metrics, evals: [evalRow(2, "xq#z!w"), evalRow(4, "the ho")] } } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const sample = await screen.findByTestId("sample-text");
+    expect(sample).toHaveTextContent("the ho");
+    const slider = screen.getByRole("slider", { name: "Sample at evaluation" });
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(sample).toHaveTextContent("xq#z!w");
+    expect(screen.getByTestId("sample-step")).toHaveTextContent("Step 2");
+    // Back at the latest, the view follows new evaluations as they arrive.
+    fireEvent.change(slider, { target: { value: "1" } });
+    act(() => eventSources[0]?.emit(evalRow(6, "the house")));
+    await waitFor(() => expect(sample).toHaveTextContent("the house"));
+  });
+
+  it("shows a chosen parameter's norms and histograms", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes());
+    renderAt(`/runs/${RUN_ID}`);
+    const picker = await screen.findByRole("combobox", { name: "Parameter" });
+    await user.selectOptions(picker, "tok_emb.weight");
+    expect(screen.getByRole("img", { name: "Weights of tok_emb.weight at step 2" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Gradients of tok_emb.weight at step 2" })).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "Weight norm against step" })).toBeInTheDocument();
+  });
+
+  it("lists checkpoints with links to explore and chat with each", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ checkpoints: [2] }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const explore = await screen.findByRole("link", { name: "Open step 2 in Explore" });
+    expect(explore).toHaveAttribute("href", `/explore?run=${RUN_ID}&step=2`);
+    expect(screen.getByRole("link", { name: "Chat with step 2" })).toHaveAttribute("href", `/chat?run=${RUN_ID}&step=2`);
+  });
+
+  it("pauses a running run, and shows a refusal in place", async () => {
+    const user = userEvent.setup();
+    let paused = false;
+    fakeFetch(
+      routes({
+        [`POST /api/runs/${RUN_ID}/pause`]: () => {
+          paused = true;
+          return {
+            status: 409,
+            body: { error: { code: "run_not_active", message: `The run ${RUN_ID} is not training (it is finished).`, hint: "Pause, resume and stop apply to the run that is training now." } },
+          };
+        },
+      }),
+    );
+    renderAt(`/runs/${RUN_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Pause" }));
+    expect(paused).toBe(true);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("is not training (it is finished)");
+    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+  });
+
+  it("offers Resume and Stop for a paused run", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "paused" }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByRole("button", { name: "Resume" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+  });
+
+  it("shows a failed run's error and hint above its kept metrics, and carries it on", async () => {
+    const user = userEvent.setup();
+    const failed = run({
+      status: "failed",
+      checkpoints: [2],
+      error: {
+        code: "loss_not_finite",
+        message: "Training broke down at step 3: the loss (nan) or the size of the gradients (inf) is no longer a finite number.",
+        hint: "Lower the learning rate, or raise the warm-up steps, and start the run again.",
+      },
+    });
+    let continued = false;
+    fakeFetch(
+      routes({
+        [`/api/runs/${RUN_ID}`]: () => ({ body: continued ? run({ status: "running", checkpoints: [2] }) : failed }),
+        [`POST /api/runs/${RUN_ID}/continue`]: () => {
+          continued = true;
+          return { body: run({ status: "running", checkpoints: [2] }) };
+        },
+      }),
+    );
+    renderAt(`/runs/${RUN_ID}`);
+    const failure = await screen.findByRole("alert");
+    expect(failure).toHaveTextContent("Training broke down at step 3");
+    expect(failure).toHaveTextContent("Lower the learning rate, or raise the warm-up steps");
+    expect(await screen.findByRole("figure", { name: "Loss against step" })).toBeInTheDocument();
+    // The failure comes before the metrics it kept.
+    expect(failure.compareDocumentPosition(screen.getByRole("figure", { name: "Loss against step" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Continue from step 2" }));
+    expect(continued).toBe(true);
+    expect(await screen.findByRole("button", { name: "Pause" })).toBeInTheDocument();
+    expect(screen.queryByText("Training broke down at step 3", { exact: false })).not.toBeInTheDocument();
+  });
+
+  it("offers Continue for a stopped or interrupted run, but not a finished one", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "interrupted", checkpoints: [] }) } }));
+    const { unmount } = renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByRole("button", { name: "Start again from step 0" })).toBeInTheDocument();
+    unmount();
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "finished", step: 500, checkpoints: [500] }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    await screen.findByRole("figure", { name: "Loss against step" });
+    expect(screen.queryByRole("button", { name: /^Continue|^Start again/ })).not.toBeInTheDocument();
+  });
+
+  it("refetches the metrics when the run's status changes", async () => {
+    let fetches = 0;
+    fakeFetch(
+      routes({
+        [`/api/runs/${RUN_ID}/metrics`]: () => {
+          fetches++;
+          return { body: metrics };
+        },
+      }),
+    );
+    renderAt(`/runs/${RUN_ID}`);
+    await screen.findByRole("figure", { name: "Loss against step" });
+    expect(fetches).toBe(1);
+    act(() => eventSources[0]?.emit({ type: "run.status", run_id: RUN_ID, status: "finished", error: null }));
+    await waitFor(() => expect(fetches).toBe(2));
+  });
+});
