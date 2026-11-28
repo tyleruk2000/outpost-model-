@@ -42,19 +42,13 @@ def _datasets_dir(data_dir: Path) -> Path:
     return Path(data_dir) / "datasets"
 
 
-def _find_text_files(source: Path, data_dir: Path) -> list[tuple[str, Path]]:
-    """Every `.md` and `.txt` file under `source`, as (relative path, path), sorted by path.
-
-    The lab's own data directory is left out, so a dataset never feeds on earlier datasets.
-    """
-    data_dir = Path(data_dir).resolve()
-    found = []
-    for path in source.rglob("*"):
-        if path.suffix.lower() not in TEXT_SUFFIXES or not path.is_file():
-            continue
-        if path.resolve().is_relative_to(data_dir):
-            continue
-        found.append((path.relative_to(source).as_posix(), path))
+def _find_text_files(source: Path) -> list[tuple[str, Path]]:
+    """Every `.md` and `.txt` file under `source`, as (relative path, path), sorted by path."""
+    found = [
+        (path.relative_to(source).as_posix(), path)
+        for path in source.rglob("*")
+        if path.suffix.lower() in TEXT_SUFFIXES and path.is_file()
+    ]
     return sorted(found)
 
 
@@ -100,14 +94,24 @@ def create_dataset(data_dir: Path, name: str, source_dir: str | None) -> Dataset
     if source_dir is None:
         files = [("sample.txt", SAMPLE_PATH)]
     else:
-        source = Path(source_dir).expanduser()
+        source = Path(source_dir).expanduser().resolve()
         if not source.is_dir():
             raise LabError(
                 "source_not_found",
                 f"There is no folder at {source_dir}.",
                 "Check the path, or use the built-in sample.",
             )
-        files = _find_text_files(source, data_dir)
+        # The dataset is written under the data directory, so a source folder that
+        # holds it would be written into, and would feed on earlier datasets.
+        if Path(data_dir).resolve().is_relative_to(source):
+            raise LabError(
+                "source_contains_data",
+                f"The folder {source} contains the lab's own data folder ({Path(data_dir).resolve()}).",
+                "Pick a narrower folder, for example its docs subfolder, "
+                "or set MODELLAB_DATA to a data folder somewhere else.",
+            )
+        source_dir = str(source)
+        files = _find_text_files(source)
 
     texts, skipped = _read_texts(files)
     if not texts:
@@ -170,11 +174,15 @@ def list_datasets(data_dir: Path) -> list[DatasetInfo]:
     datasets = _datasets_dir(data_dir)
     if not datasets.is_dir():
         return []
-    found = [
-        get_dataset(data_dir, path.name)
-        for path in datasets.iterdir()
-        if _ID_PATTERN.fullmatch(path.name) and (path / "info.json").is_file()
-    ]
+    found = []
+    for path in datasets.iterdir():
+        if not (_ID_PATTERN.fullmatch(path.name) and (path / "info.json").is_file()):
+            continue
+        # One damaged or unreadable info.json must not hide every other dataset.
+        try:
+            found.append(get_dataset(data_dir, path.name))
+        except (OSError, ValueError, TypeError):
+            continue
     return sorted(found, key=lambda info: info.created_at, reverse=True)
 
 

@@ -52,7 +52,7 @@ def test_files_are_recursive_sorted_and_kept_as_written(lab, tmp_path):
     whole = load_split(lab.data_dir, info.id, "train") + load_split(lab.data_dir, info.id, "val")
     assert "\r\n" in whole and "# B" in whole
     assert info.preview == "zz" * 50 + "\n\n" + "# B\r\nline\r\n" * 10  # whole files, joined
-    assert info.source_dir == str(source)
+    assert info.source_dir == str(source.resolve())
 
 
 def test_preview_is_first_500_characters(lab, tmp_path):
@@ -68,13 +68,34 @@ def test_source_folder_is_untouched(lab, tmp_path):
     assert snapshot(source) == before
 
 
-def test_data_dir_inside_source_is_not_read(lab, tmp_path):
+def test_source_holding_the_data_dir_is_refused(lab, tmp_path):
     # The lab's data directory is tmp_path/data, so tmp_path holds it.
     (tmp_path / "top.txt").write_text("top " * 100, encoding="utf-8")
-    first = create_dataset(lab.data_dir, "first", str(tmp_path))
-    second = create_dataset(lab.data_dir, "second", str(tmp_path))
-    assert [f["path"] for f in first.files] == ["top.txt"]
-    assert [f["path"] for f in second.files] == ["top.txt"]
+    for source in [tmp_path, lab.data_dir]:
+        with pytest.raises(LabError) as caught:
+            create_dataset(lab.data_dir, "t", str(source))
+        assert caught.value.code == "source_contains_data" and "MODELLAB_DATA" in caught.value.hint
+    datasets = lab.data_dir / "datasets"
+    assert not datasets.exists() or list(datasets.iterdir()) == []
+
+
+def test_source_dir_is_stored_resolved(lab, tmp_path, monkeypatch):
+    source = make_source(tmp_path, {"a.md": "hello " * 100})
+    monkeypatch.chdir(tmp_path)
+    info = create_dataset(lab.data_dir, "t", "./src/../src")
+    assert info.source_dir == str(source.resolve())
+
+
+def test_corrupt_info_is_skipped_in_list(lab, tmp_path):
+    good = create_dataset(lab.data_dir, "good", None)
+    broken = lab.data_dir / "datasets" / "0123456789ab"
+    broken.mkdir()
+    (broken / "info.json").write_text("{not json", encoding="utf-8")
+    odd = lab.data_dir / "datasets" / "ba9876543210"
+    odd.mkdir()
+    (odd / "info.json").write_text('{"id": "ba9876543210"}', encoding="utf-8")
+    assert [d.id for d in list_datasets(lab.data_dir)] == [good.id]
+    assert [d["id"] for d in lab.client.get("/api/datasets").json()] == [good.id]
 
 
 def test_missing_folder_is_a_lab_error(lab, tmp_path):
