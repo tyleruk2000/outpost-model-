@@ -1,0 +1,173 @@
+import pytest
+import torch
+
+from modellab.model.gpt import GPT, PRESETS, GPTConfig
+from modellab.model.sampling import adjust, candidates, generate
+from modellab.tokenisers.char import CharTokeniser
+
+TEXT = "the quick brown fox jumps over the lazy dog. THE END!"
+BLOCK_SIZE = PRESETS["tiny"]["block_size"]  # 64
+
+
+def tokeniser() -> CharTokeniser:
+    return CharTokeniser.train(TEXT)
+
+
+def tiny_model(opinionated: bool = False) -> GPT:
+    """A tiny untrained GPT with fixed weights.
+
+    Untrained, it guesses every token about equally. With `opinionated`, its token
+    embeddings are made larger so its guesses depend strongly on the context, the way
+    a trained model's do; that is what makes a forced token change what follows.
+    """
+    torch.manual_seed(0)
+    model = GPT(GPTConfig(vocab_size=tokeniser().vocab_size, **PRESETS["tiny"]))
+    if opinionated:
+        with torch.no_grad():
+            model.tok_emb.weight.normal_(0.0, 0.05)
+    return model
+
+
+def prompt(length: int = 5) -> list[int]:
+    generator = torch.Generator().manual_seed(1)
+    return torch.randint(0, tokeniser().vocab_size, (length,), generator=generator).tolist()
+
+
+def token_ids(steps) -> list[int]:
+    return [step["token"]["id"] for step in steps]
+
+
+def run(model=None, ids=None, **settings) -> list[dict]:
+    settings.setdefault("max_new_tokens", 20)
+    return list(generate(model or tiny_model(), tokeniser(), ids or prompt(), **settings))
+
+
+def test_cache_and_no_cache_give_identical_tokens():
+    model = tiny_model()
+    # 5 + 100 tokens crosses the context of 64, so both halves of the window rule run.
+    cached = run(model, seed=3, max_new_tokens=100, use_cache=True)
+    uncached = run(model, seed=3, max_new_tokens=100, use_cache=False)
+    assert len(cached) == 100
+    assert token_ids(cached) == token_ids(uncached)
+
+
+def test_cache_reports_reuse():
+    ids = prompt()
+    steps = run(ids=ids, max_new_tokens=BLOCK_SIZE, use_cache=True)
+    assert steps[0]["cache_used"]
+    assert (steps[0]["computed_positions"], steps[0]["reused_positions"]) == (len(ids), 0)
+    assert (steps[1]["computed_positions"], steps[1]["reused_positions"]) == (1, len(ids))
+    # Once the text no longer fits the context, the cache is given up.
+    total = len(ids) + BLOCK_SIZE - 1  # tokens fed in at the last step
+    assert total > BLOCK_SIZE
+    assert not steps[-1]["cache_used"]
+    assert (steps[-1]["computed_positions"], steps[-1]["reused_positions"]) == (BLOCK_SIZE, 0)
+
+
+def test_no_cache_recomputes_everything():
+    ids = prompt()
+    steps = run(ids=ids, max_new_tokens=3, use_cache=False)
+    assert [step["computed_positions"] for step in steps] == [5, 6, 7]
+    assert all(step["reused_positions"] == 0 and not step["cache_used"] for step in steps)
+
+
+def test_same_seed_same_text_different_seed_differs():
+    model = tiny_model()
+    assert token_ids(run(model, seed=1)) == token_ids(run(model, seed=1))
+    assert token_ids(run(model, seed=1)) != token_ids(run(model, seed=2))
+
+
+def test_steps_are_numbered_and_described():
+    steps = run(max_new_tokens=3)
+    assert [step["index"] for step in steps] == [0, 1, 2]
+    step = steps[0]
+    assert step["token"]["text"] == tokeniser().token_text(step["token"]["id"])
+    assert len(step["candidates"]) == 20
+    assert step["ms"] >= 0
+
+
+def test_temperature_zero_is_greedy():
+    logits = torch.tensor([0.5, 2.0, -1.0, 1.9])
+    probs = adjust(logits, 0.0, None)
+    assert probs.tolist() == [0.0, 1.0, 0.0, 0.0]
+    # Greedy generation always picks the most likely candidate, whatever the seed.
+    steps = run(temperature=0.0, seed=5)
+    assert token_ids(steps) == token_ids(run(temperature=0.0, seed=6))
+    assert all(step["token"]["id"] == step["candidates"][0]["id"] for step in steps)
+
+
+def test_temperature_sharpens_and_flattens():
+    logits = torch.tensor([1.0, 2.0, 3.0])
+    assert adjust(logits, 0.5, None).max() > adjust(logits, 1.0, None).max()
+    assert adjust(logits, 2.0, None).max() < adjust(logits, 1.0, None).max()
+    assert torch.allclose(adjust(logits, 1.0, None), torch.softmax(logits, dim=-1))
+
+
+def test_top_k_zeroes_the_rest():
+    logits = torch.tensor([0.1, 3.0, -2.0, 2.5, 1.0, 0.0])
+    probs = adjust(logits, 1.0, 3)
+    assert int((probs > 0).sum()) == 3
+    assert set(torch.nonzero(probs).flatten().tolist()) == {1, 3, 4}
+    assert probs.sum().item() == pytest.approx(1.0)
+
+
+def test_top_k_off_or_too_large_changes_nothing():
+    logits = torch.tensor([0.1, 3.0, -2.0])
+    plain = adjust(logits, 1.0, None)
+    assert torch.equal(adjust(logits, 1.0, 0), plain)
+    assert torch.equal(adjust(logits, 1.0, 10), plain)
+
+
+def test_top_k_tokens_are_the_only_ones_sampled():
+    steps = run(top_k=2, max_new_tokens=30)
+    for step in steps:
+        allowed = {candidate["id"] for candidate in step["candidates"][:2]}
+        assert step["token"]["id"] in allowed
+        assert all(candidate["prob"] == 0 for candidate in step["candidates"][2:])
+
+
+def test_negative_temperature_is_refused():
+    with pytest.raises(ValueError):
+        adjust(torch.tensor([1.0, 2.0]), -1.0, None)
+
+
+def test_candidates_are_sorted_with_raw_logits():
+    tok = tokeniser()
+    logits = torch.tensor([1.0, 3.0, 2.0, 3.0] + [0.0] * (tok.vocab_size - 4))
+    probs = adjust(logits, 1.0, None)
+    listed = candidates(logits, probs, tok, k=3)
+    # Ids 1 and 3 tie on probability, so the lower id comes first.
+    assert [candidate["id"] for candidate in listed] == [1, 3, 2]
+    assert listed[0] == {
+        "id": 1,
+        "text": tok.token_text(1),
+        "logit": 3.0,
+        "prob": pytest.approx(probs[1].item()),
+    }
+
+
+def test_forced_token_is_taken():
+    model = tiny_model(opinionated=True)
+    plain = run(model, seed=4)
+    forced = run(model, seed=4, forced={2: 7})
+    assert plain[2]["token"]["id"] != 7
+    assert forced[2]["token"]["id"] == 7
+    assert token_ids(forced)[:2] == token_ids(plain)[:2]
+    # The candidates are still what the model thought; only the choice differs.
+    assert forced[2]["candidates"] == plain[2]["candidates"]
+    assert token_ids(forced)[3:] != token_ids(plain)[3:]
+    # A forced run is as repeatable as any other.
+    assert token_ids(run(model, seed=4, forced={2: 7})) == token_ids(forced)
+
+
+def test_prompt_longer_than_context_is_cropped():
+    long_prompt = prompt(200)
+    for use_cache in (True, False):
+        steps = run(ids=long_prompt, max_new_tokens=5, use_cache=use_cache)
+        assert len(steps) == 5
+        assert all(step["computed_positions"] == BLOCK_SIZE for step in steps)
+
+
+def test_empty_prompt_is_refused():
+    with pytest.raises(ValueError):
+        list(generate(tiny_model(), tokeniser(), [], max_new_tokens=1))
