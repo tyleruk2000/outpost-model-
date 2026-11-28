@@ -440,13 +440,49 @@ def dummy_kind():
     registry.unregister("dummy")
 
 
-def test_device_auto_is_the_machines_best():
+def test_device_auto_is_the_machines_best_when_the_size_is_unknown():
     assert resolve_device({"device": "auto"}) == pick_device()
     assert resolve_device({}) == pick_device()
     assert resolve_device({"device": "cpu"}) == "cpu"
     with pytest.raises(LabError) as caught:
         resolve_device({"device": "tpu"})
     assert caught.value.code == "device_unavailable"
+
+
+def test_device_auto_is_the_cpu_for_a_small_model(monkeypatch):
+    # As if this machine had a Mac's graphics processor.
+    monkeypatch.setattr("modellab.training.worker.pick_device", lambda force=None: force or "mps")
+    assert resolve_device({"device": "auto"}, parameters=999_999) == "cpu"
+    assert resolve_device({"device": "auto"}, parameters=1_000_000) == "mps"
+    assert resolve_device({"device": "auto"}, parameters=None) == "mps"
+    # A device chosen by hand is used whatever the size.
+    assert resolve_device({"device": "mps"}, parameters=10) == "mps"
+
+
+def test_the_gpt_counts_its_parameters_without_building_them():
+    from modellab.kinds.gpt_kind import GPTKind
+    from modellab.model.gpt import GPT, GPTConfig
+
+    config = {**TINY_RUN_CONFIG, "n_layer": 4, "n_head": 4, "n_embd": 128, "block_size": 128}
+    real = GPT(GPTConfig(vocab_size=97, n_layer=4, n_head=4, n_embd=128, block_size=128, dropout=0.0))
+    assert GPTKind().parameter_count(config, 97) == real.parameter_count()
+    assert GPTKind().parameter_count(config, None) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "The operator 'aten::foo' is not currently implemented for the MPS device.",
+        '"addmm_impl_cpu_" not implemented for \'Half\'',
+    ],
+)
+def test_a_run_failing_on_the_gpu_backend_is_told_to_switch_to_cpu(message):
+    from modellab.training.worker import error_info
+
+    info = error_info(NotImplementedError(message))
+    assert info["code"] == "training_failed"
+    assert info["hint"] == "Switch the device to CPU and start the run again."
+    assert error_info(RuntimeError("something else"))["hint"] != info["hint"]
 
 
 # The bus

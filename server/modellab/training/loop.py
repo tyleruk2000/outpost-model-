@@ -100,8 +100,13 @@ def clip_gradients(model: nn.Module, max_norm: float) -> float:
     """
     grads = [p.grad for p in model.parameters() if p.grad is not None]
     # The norm of all the gradients as if they were one long vector: the square root
-    # of the sum of every gradient number squared.
-    total_norm = math.sqrt(sum(float(grad.pow(2).sum()) for grad in grads))
+    # of the sum of every gradient number squared. The sum is kept as a tensor on the
+    # model's device and turned into a Python number once: each `float()` makes the
+    # CPU wait for a GPU to finish, and once per parameter would be dozens of waits.
+    squares = torch.zeros((), device=grads[0].device) if grads else torch.zeros(())
+    for grad in grads:
+        squares = squares + grad.pow(2).sum()
+    total_norm = math.sqrt(float(squares))
     if total_norm > max_norm:
         scale = max_norm / (total_norm + 1e-6)
         for grad in grads:

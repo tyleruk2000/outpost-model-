@@ -28,6 +28,29 @@ export function parameterCount({ n_layer: L, n_embd: C, block_size: T, vocab_siz
   return V * C + T * C + L * block + 2 * C;
 }
 
+/**
+ * Under this many parameters, a run whose device is "auto" trains on the CPU
+ * (`training/worker.py` `AUTO_CPU_BELOW`): a small model's steps are many small sums,
+ * and a graphics processor usually spends about as long launching and copying as summing.
+ */
+export const AUTO_CPU_BELOW = 1_000_000;
+
+/** The device "auto" stands for: the CPU for a small model, else `best` (the machine's best). */
+export function autoDevice(parameters: number | null, best: Device): Device {
+  return parameters !== null && parameters < AUTO_CPU_BELOW ? "cpu" : best;
+}
+
+/** Which device "auto" will use for a model of `parameters` (null: not known yet), and why. */
+export function autoReason(parameters: number | null, best: Device): string {
+  if (best === "cpu") return "Auto uses the cpu: it is the only device this computer has.";
+  if (parameters === null) return `Auto uses the cpu for a model of under 1,000,000 parameters and the ${best} for a bigger one; choose a tokeniser to see which.`;
+  const size = parameters.toLocaleString("en-GB");
+  if (parameters < AUTO_CPU_BELOW) {
+    return `Auto uses the cpu for these settings: ${size} parameters is under 1,000,000, and for a model this small the ${best} usually gains nothing. Choose ${best} to use it anyway.`;
+  }
+  return `Auto uses the ${best} for these settings: ${size} parameters is 1,000,000 or more, where a graphics processor usually pays off. Choose cpu to use the CPU instead.`;
+}
+
 export interface TrainingShape extends ModelShape {
   batch_size: number;
   steps: number;

@@ -54,8 +54,9 @@ Three details matter:
   weight on one token, which makes learning slow.
 - **The mask as minus infinity.** `exp(-inf)` is exactly 0, so softmax gives a masked
   position a weight of exactly 0, and the remaining weights still sum to 1. The code
-  builds the mask as `ones(T, T_total).tril(diagonal=T_total - T)`: with no cache,
-  `T_total = T` and it is the ordinary lower triangle.
+  builds the mask by comparing positions: query row `i` may see key column `j` when
+  `j <= i + (T_total - T)`. With no cache, `T_total = T` and it is the ordinary lower
+  triangle.
 - **Softmax over keys.** Each *row* (one query, all the keys it may see) sums to 1. A
   column can sum to anything: a token can be looked at a lot, or not at all.
 

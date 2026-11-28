@@ -73,9 +73,17 @@ high. **What this will train** counts the parameters (Tiny on the sample: about
 depends on your machine and how busy it is; the Train screen estimates it, and the run
 shows its real speed. As one measured point, Small on Outpost's guides (character
 tokeniser, 600 steps, batch 32) took about 80 seconds on an otherwise idle 4-core cloud
-CPU. Medium is better on a Mac's GPU. Each preset also sets a learning rate suited to its size. Change one setting
-at a time and compare runs to see what it does. See
+CPU. Each preset also sets a learning rate suited to its size. Change one setting at a
+time and compare runs to see what it does. See
 [the optimiser and learning rate](concepts/optimiser-and-learning-rate.md).
+
+**Where it runs.** The Device setting starts at **Auto**, and the form says which
+device that means for the current settings: the CPU for a model of under 1,000,000
+parameters (Tiny and Small with a character tokeniser), and the Mac's GPU (`mps`) or an
+NVIDIA card (`cuda`) for a bigger one (Medium). For a small model each step is many
+small sums, and a GPU usually spends about as long launching them and copying data as
+doing them. "Usually": this was not measured on a Mac. Choose a device by hand to try
+both.
 
 ## 4. Runs: watching it learn
 

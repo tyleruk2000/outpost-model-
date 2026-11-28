@@ -31,6 +31,7 @@ from modellab.training.runs import RunInfo, RunStatus, RunStore
 logger = logging.getLogger(__name__)
 
 OUT_OF_MEMORY_HINT = "Lower the batch size or the model size, or switch the device to CPU."
+DEVICE_FAILED_HINT = "Switch the device to CPU and start the run again."
 
 # How long the app waits, when it is shutting down, for the run to save and stop.
 SHUTDOWN_SECONDS = 60.0
@@ -73,11 +74,35 @@ def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
     return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
 
 
-def resolve_device(config: dict) -> str:
-    """The device a run with `config` computes on: its `device`, or the machine's best for
-    "auto" (or none given). Raises `device_unavailable`."""
+# Under this many parameters, "auto" means the CPU. A small model's steps are many small
+# sums, and a graphics processor spends about as long launching each one and copying
+# data to it as doing it, so for small models the CPU is usually as fast or faster. The
+# boundary is a judgement, not measured on every machine (and not measured on a Mac
+# at all while this was written); the device can always be chosen by hand.
+AUTO_CPU_BELOW = 1_000_000
+
+
+def model_parameters(kind: ModelKind, config: dict, inputs: TrainInputs) -> int | None:
+    """How many parameters a run of `kind` with `config` will have, if the kind can say
+    (a `parameter_count(config, vocab_size)` method); None otherwise."""
+    count = getattr(kind, "parameter_count", None)
+    if count is None:
+        return None
+    vocab_size = inputs.tokeniser.vocab_size if inputs.tokeniser is not None else None
+    return count(config, vocab_size)
+
+
+def resolve_device(config: dict, parameters: int | None = None) -> str:
+    """The device a run with `config` computes on: its `device` if one is named, else
+    ("auto", or none given) the CPU for a model of under `AUTO_CPU_BELOW` parameters and
+    the machine's best device otherwise or when the size is not known. Raises
+    `device_unavailable`."""
     device = config.get("device", "auto")
-    return pick_device(None if device in (None, "auto") else device)
+    if device not in (None, "auto"):
+        return pick_device(device)
+    if parameters is not None and parameters < AUTO_CPU_BELOW:
+        return "cpu"
+    return pick_device()
 
 
 def check_can_train(data_dir: Path, kind_id: str, config: dict) -> TrainInputs:
@@ -87,7 +112,7 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict) -> TrainInputs:
     kind = registry.get(kind_id)
     inputs = prepare_inputs(data_dir, config)
     kind.validate(config, *inputs.sizes())
-    resolve_device(config)
+    resolve_device(config, model_parameters(kind, config, inputs))
     return inputs
 
 
@@ -103,6 +128,15 @@ def error_info(error: BaseException) -> dict:
             "code": "out_of_memory",
             "message": f"The device ran out of memory: {error}",
             "hint": OUT_OF_MEMORY_HINT,
+        }
+    # Apple's GPU backend (MPS) does not implement every operation, and says so in the
+    # message; the same run works on the CPU.
+    text = str(error)
+    if "mps" in text.lower() or "not implemented for" in text:
+        return {
+            "code": "training_failed",
+            "message": f"Training failed on the device: {error}",
+            "hint": DEVICE_FAILED_HINT,
         }
     return {
         "code": "training_failed",
@@ -192,9 +226,9 @@ class TrainingWorker:
             self.check_idle()
             run = self._startable(run_id, resume)
         kind = registry.get(run.kind)
-        device = resolve_device(run.config)
         if inputs is None:
             inputs = prepare_inputs(self.data_dir, run.config)
+        device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
 
         with self._changed:
             # Checked again: another request may have started a run while this one loaded.
@@ -218,7 +252,7 @@ class TrainingWorker:
         before it has made a run directory.
         """
         kind = registry.get(kind_id)
-        device = resolve_device(config)
+        device = resolve_device(config, model_parameters(kind, config, inputs))
         with self._changed:
             self.check_idle()
             run = self.store.create(kind_id, config)

@@ -155,8 +155,12 @@ class CausalSelfAttention(nn.Module):
         # next token would be as easy as reading it. Query row i is the token at
         # position (T_total - T + i), so it may see columns 0 to T_total - T + i.
         # Setting the forbidden scores to minus infinity makes their weight exactly 0.
-        allowed = torch.ones(T, T_total, dtype=torch.bool, device=x.device)
-        allowed = allowed.tril(diagonal=T_total - T)  # (T, T_total)
+        # Built by comparing positions, which every device supports (`tril` on a
+        # true/false matrix is not implemented on every GPU backend).
+        offset = T_total - T
+        rows = torch.arange(T, device=x.device).unsqueeze(1)  # (T, 1): query row i
+        cols = torch.arange(T_total, device=x.device).unsqueeze(0)  # (1, T_total): key column j
+        allowed = cols <= rows + offset  # (T, T_total)
         scores = scores.masked_fill(~allowed, float("-inf"))  # (B, H, T, T_total)
 
         # Softmax turns each row of scores into weights between 0 and 1 that sum to 1.

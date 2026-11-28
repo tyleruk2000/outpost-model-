@@ -10,9 +10,11 @@ export interface EstimateProps {
   /** The chosen tokeniser's vocabulary size, if one is chosen. */
   vocabSize: number | null;
   device: Device;
+  /** Why "auto" chose `device`, when the device is "auto". */
+  autoNote?: string | null;
 }
 
-export function Estimate({ shape, vocabSize, device }: EstimateProps) {
+export function Estimate({ shape, vocabSize, device, autoNote = null }: EstimateProps) {
   let body;
   if (!shape) body = <p className="estimate__note">Correct the settings marked to see an estimate.</p>;
   else if (vocabSize === null) body = <p className="estimate__note">Choose a tokeniser to see an estimate: its vocabulary sets the embedding's size.</p>;
@@ -36,6 +38,7 @@ export function Estimate({ shape, vocabSize, device }: EstimateProps) {
           Training takes <strong>{formatDuration(estimateTrainingSeconds(full, device))}</strong> on the {device}, as a rough guess from the
           model's size. The run shows its real speed in tokens per second.
         </p>
+        {autoNote ? <p className="estimate__line">{autoNote}</p> : null}
       </>
     );
   }

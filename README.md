@@ -35,7 +35,12 @@ That is enough to see every part of how a language model works, which is the poi
 
 ## Requirements
 
-- macOS on Apple Silicon, or Linux. No GPU needed; a Mac's GPU is used if present.
+- macOS 14 (Sonoma) or later on Apple Silicon, or Linux. The macOS PyTorch wheels the
+  lab is locked to need macOS 14. No GPU needed. On a Mac, the Device setting's
+  **Auto** trains models of 1,000,000 parameters or more on the Mac's GPU (`mps`) and
+  smaller ones on the CPU, where for a model that small the GPU usually gains nothing.
+  The lab was built and tested without a Mac: the `mps` path has not been run or timed,
+  so if a run fails there, choose **cpu** as the device (the error says so too).
 - Python 3.13, through [uv](https://docs.astral.sh/uv/) (uv fetches Python for you).
 - [Node.js](https://nodejs.org/) 22 or later and [pnpm](https://pnpm.io/), to build the
   web app.
@@ -228,6 +233,10 @@ MODELLAB_THREADS=8 scripts/start.sh   # an idle one with 8 or more cores: train 
 ```
 
 The device in the header shows the number in use when you point at it.
+
+**A run fails on the Mac's GPU (`mps`).** Apple's GPU backend does not implement
+every PyTorch operation, and this lab has not been tested on it. Choose **cpu** as the
+device on the Train screen and start the run again.
 
 **Ctrl-C in the middle of a run.** The lab gives the run two seconds to save a
 checkpoint and stop. If it has not finished by then, the lab stops anyway, and the run

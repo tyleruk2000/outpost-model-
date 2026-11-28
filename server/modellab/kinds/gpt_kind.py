@@ -192,7 +192,9 @@ FIELDS: list[dict] = [
     _field(
         "device", "Device", "choice", "auto", None, None,
         "Where the sums are done: the CPU, or a graphics processor if this computer has "
-        "one (\"mps\" on a Mac, \"cuda\" with an NVIDIA card). Auto picks the fastest.",
+        "one (\"mps\" on a Mac, \"cuda\" with an NVIDIA card). Auto uses the CPU for a model "
+        "of under 1,000,000 parameters, where a graphics processor usually gains nothing, and "
+        "the graphics processor for bigger ones.",
         "On the CPU a medium model trains slowly.",
         "A graphics processor helps little with a tiny model: copying the data to it "
         "takes about as long as the sums.",
@@ -312,6 +314,25 @@ class GPTKind:
         # Deep copies, so a caller changing what it was given (a field's choices, say)
         # cannot change what the next caller gets.
         return {"presets": presets, "fields": copy.deepcopy(FIELDS)}
+
+    def parameter_count(self, config: dict, vocab_size: int | None) -> int | None:
+        """How many parameters the GPT that `config` describes has, with `vocab_size`
+        tokens, counted on a model built on PyTorch's "meta" device (shapes only, no
+        memory), so the count is exactly `GPT.parameter_count()`. None without a size."""
+        if vocab_size is None:
+            return None
+        with torch.device("meta"):
+            model = GPT(
+                GPTConfig(
+                    vocab_size=vocab_size,
+                    n_layer=config["n_layer"],
+                    n_head=config["n_head"],
+                    n_embd=config["n_embd"],
+                    block_size=config["block_size"],
+                    dropout=config["dropout"],
+                )
+            )
+        return model.parameter_count()
 
     def validate(self, config: dict, train_tokens: int, val_tokens: int) -> None:
         """Refuse settings that are missing, of the wrong type or out of range, a width

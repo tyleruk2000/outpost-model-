@@ -233,7 +233,7 @@
           "default": "auto",
           "min": null,
           "max": null,
-          "help": "Where the sums are done: the CPU, or a graphics processor if this computer has one (\"mps\" on a Mac, \"cuda\" with an NVIDIA card). Auto picks the fastest.",
+          "help": "Where the sums are done: the CPU, or a graphics processor if this computer has one (\"mps\" on a Mac, \"cuda\" with an NVIDIA card). Auto uses the CPU for a model of under 1,000,000 parameters, where a graphics processor usually gains nothing, and the graphics processor for bigger ones.",
           "too_low": "On the CPU a medium model trains slowly.",
           "too_high": "A graphics processor helps little with a tiny model: copying the data to it takes about as long as the sums.",
           "choices": [

@@ -188,6 +188,25 @@ describe("Train", () => {
     expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["Auto (cpu)", "cpu", "mps"]);
   });
 
+  it("says which device Auto will use for the settings, and why", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes({ "/api/system": { body: { ...system, device: "mps" } } }));
+    renderTrain();
+    const picker = await screen.findByRole("combobox", { name: "Device" });
+    // Tiny, the default: well under a million parameters, so the CPU.
+    await waitFor(() => expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (cpu)"));
+    expect(screen.getByTestId("auto-device")).toHaveTextContent(/Auto uses the cpu for these settings: .* is under 1,000,000/);
+    expect(screen.getByTestId("estimate")).toHaveTextContent("on the cpu");
+    await user.click(screen.getByRole("button", { name: "Medium" }));
+    expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (mps)");
+    expect(screen.getByTestId("auto-device")).toHaveTextContent(/Auto uses the mps for these settings/);
+    expect(screen.getByTestId("estimate")).toHaveTextContent("on the mps");
+    // Chosen by hand, the device is used whatever the size, and Auto's reason goes.
+    await user.selectOptions(picker, "cpu");
+    expect(screen.queryByTestId("auto-device")).toBeNull();
+    expect(screen.getByTestId("estimate")).toHaveTextContent("on the cpu");
+  });
+
   it("checks each value against its limits as it is typed", async () => {
     const user = userEvent.setup();
     fakeFetch(routes());

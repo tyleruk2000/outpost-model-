@@ -18,6 +18,7 @@ import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
 import { Estimate } from "./Estimate";
+import { autoDevice, autoReason, parameterCount } from "./estimate";
 import { buildConfig, type FormValues, formProblems, initialValue, matchingPreset, parseField, refusalField } from "./form";
 import { startRun } from "./queries";
 import { SettingRow } from "./SettingRow";
@@ -126,7 +127,12 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
     eval_interval: number("eval_interval"),
   };
   const shape = Object.values(shapeValues).every((value) => value !== null) ? (shapeValues as Record<keyof typeof shapeValues, number>) : null;
-  const device: Device = values.device && values.device !== "auto" ? (values.device as Device) : (system.data?.device ?? "cpu");
+  // "Auto" means the CPU for a small model and the machine's best device otherwise, as
+  // the server decides it (`training/worker.py` `resolve_device`).
+  const best: Device = system.data?.device ?? "cpu";
+  const parameters = shape && tokeniser ? parameterCount({ ...shape, vocab_size: tokeniser.vocab_size }) : null;
+  const auto = !values.device || values.device === "auto";
+  const device: Device = auto ? autoDevice(parameters, best) : (values.device as Device);
 
   const ids = (name: string) => ({
     inputId: `${formId}-${name}`,
@@ -175,13 +181,20 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
       // The device field lists only what this computer has, as `/api/system` reports it.
       const available = field.name === "device" ? (field.choices ?? []).filter((choice) => choice === "auto" || system.data?.devices.includes(choice as Device)) : (field.choices ?? []);
       return (
-        <select className="field__input field__input--mono" {...common} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
-          {available.map((choice) => (
-            <option key={choice} value={choice}>
-              {field.name === "device" && choice === "auto" ? `Auto (${system.data?.device ?? "the fastest"})` : choice}
-            </option>
-          ))}
-        </select>
+        <>
+          <select className="field__input field__input--mono" {...common} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
+            {available.map((choice) => (
+              <option key={choice} value={choice}>
+                {field.name === "device" && choice === "auto" ? `Auto (${system.data ? autoDevice(parameters, best) : "decided by size"})` : choice}
+              </option>
+            ))}
+          </select>
+          {field.name === "device" && auto && system.data ? (
+            <span className="field__help" data-testid="auto-device">
+              {autoReason(parameters, best)}
+            </span>
+          ) : null}
+        </>
       );
     }
     if (field.type === "text") {
@@ -254,7 +267,7 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
         ))}
       </div>
       <div className="train__aside">
-        <Estimate shape={shape} vocabSize={tokeniser?.vocab_size ?? null} device={device} />
+        <Estimate shape={shape} vocabSize={tokeniser?.vocab_size ?? null} device={device} autoNote={auto && system.data ? autoReason(parameters, best) : null} />
         {running ? (
           <p className="note">
             Run {running.id.slice(0, 6)} is training; only one run trains at a time. <Link to={`/runs/${running.id}`}>Watch run {running.id.slice(0, 6)}</Link>
