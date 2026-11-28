@@ -103,8 +103,8 @@ def inspect(
 
     Always returns `tokens`, `arch`, `truncated`, `unknown` (the indexes of tokens the
     tokeniser could not represent) and `position`. Raises `empty_prompt`,
-    `bad_position`, `bad_layer` or `not_a_generator`, besides the errors of
-    `load_adapter`.
+    `bad_position`, `bad_layer`, `not_a_generator` or `capture_unavailable`, besides
+    the errors of `load_adapter`.
     """
     if text == "":
         raise LabError("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
@@ -136,6 +136,14 @@ def inspect(
 
     want = set().union(*(_PART_NEEDS[part] for part in parts))
     captured = adapter.forward(ids, want)
+    # A kind need not capture everything the GPT can; say so rather than fail later.
+    missing = sorted(name for name in want | ({"logits"} if generating else set()) if name not in captured)
+    if missing:
+        raise LabError(
+            "capture_unavailable",
+            f"The panels asked for need {', '.join(missing)}, which this {arch['kind']} model does not report.",
+            "Choose a panel this model supports.",
+        )
 
     result: dict = {
         "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in ids],

@@ -9,6 +9,7 @@ import torch
 from fastapi import APIRouter, FastAPI, Request
 
 from modellab import events
+from modellab.chat import routes as chat_routes
 from modellab.config import available_devices, pick_device
 from modellab.datasets import routes as datasets_routes
 from modellab.errors import install_error_handler
@@ -16,6 +17,7 @@ from modellab.events import EventBus
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
+from modellab.source import routes as source_routes
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training
 from modellab.training import routes as runs_routes
@@ -66,5 +68,7 @@ def create_app(data_dir: Path) -> FastAPI:
     app.include_router(kinds_routes.router)
     app.include_router(runs_routes.router)
     app.include_router(inspect_routes.router)
+    app.include_router(chat_routes.router)
+    app.include_router(source_routes.router)
 
     return app

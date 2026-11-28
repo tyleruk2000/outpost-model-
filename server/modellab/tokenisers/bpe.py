@@ -56,39 +56,6 @@ def check_vocab_size(vocab_size: int) -> None:
         )
 
 
-def _count_pairs(chunks: list[list[int]], chunk_counts: list[int]) -> Counter[tuple[int, int]]:
-    """How often each pair of neighbouring ids occurs in the text.
-
-    Each distinct chunk is stored once with the number of times it occurs, so a pair
-    inside a chunk counts that many times. Pairs are taken within each chunk only, never
-    from the end of one chunk to the start of the next.
-    """
-    pair_counts: Counter[tuple[int, int]] = Counter()
-    for ids, count in zip(chunks, chunk_counts):
-        # zip(ids, ids[1:]) gives each neighbouring pair: [a, b, c] -> (a, b), (b, c).
-        for pair in zip(ids, ids[1:]):
-            pair_counts[pair] += count
-    return pair_counts
-
-
-def _merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
-    """`ids` with every occurrence of `pair`, read left to right, replaced by `new_id`.
-
-    Reading left to right settles overlaps: in [a, a, a] the pair (a, a) is merged once,
-    giving [aa, a], because the middle `a` cannot belong to two tokens.
-    """
-    merged = []
-    position = 0
-    while position < len(ids):
-        if position + 1 < len(ids) and (ids[position], ids[position + 1]) == pair:
-            merged.append(new_id)
-            position += 2  # both halves of the pair are used up
-        else:
-            merged.append(ids[position])
-            position += 1
-    return merged
-
-
 def _merge_record(index: int, left: int, right: int, count: int, vocab: list[bytes]) -> Merge:
     """Describe merge number `index` for a person, with each token's text."""
 
@@ -130,6 +97,8 @@ class BPETokeniser:
             self.merges.append(_merge_record(index, left, right, count, self._vocab))
         self.vocab_size = len(self._vocab)
 
+    # Training and encoding sit next to the helpers they call, so the code a screen
+    # shows for each is complete; the two excerpts share `_merge_pair`.
     # [excerpt: bpe_train]
     @classmethod
     def train(
@@ -157,7 +126,7 @@ class BPETokeniser:
         vocab = [bytes([byte]) for byte in range(BYTE_COUNT)]  # for the merge records
         merges: list[tuple[int, int, int]] = []
         for index in range(vocab_size - BYTE_COUNT):
-            pair_counts = _count_pairs(chunks, chunk_counts)
+            pair_counts = cls._count_pairs(chunks, chunk_counts)
             if not pair_counts:
                 break  # every chunk is a single token; there is nothing left to merge
 
@@ -170,7 +139,7 @@ class BPETokeniser:
 
             # The pair becomes a token of its own, with the next free id.
             new_id = BYTE_COUNT + index
-            chunks = [_merge_pair(ids, best, new_id) for ids in chunks]
+            chunks = [cls._merge_pair(ids, best, new_id) for ids in chunks]
             left, right = best
             vocab.append(vocab[left] + vocab[right])
             merges.append((left, right, count))
@@ -179,9 +148,42 @@ class BPETokeniser:
 
         return cls(merges)
 
-    # [/excerpt]
+    @staticmethod
+    def _count_pairs(chunks: list[list[int]], chunk_counts: list[int]) -> Counter[tuple[int, int]]:
+        """How often each pair of neighbouring ids occurs in the text.
+
+        Each distinct chunk is stored once with the number of times it occurs, so a pair
+        inside a chunk counts that many times. Pairs are taken within each chunk only, never
+        from the end of one chunk to the start of the next.
+        """
+        pair_counts: Counter[tuple[int, int]] = Counter()
+        for ids, count in zip(chunks, chunk_counts):
+            # zip(ids, ids[1:]) gives each neighbouring pair: [a, b, c] -> (a, b), (b, c).
+            for pair in zip(ids, ids[1:]):
+                pair_counts[pair] += count
+        return pair_counts
 
     # [excerpt: bpe_encode]
+    @staticmethod
+    def _merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
+        """`ids` with every occurrence of `pair`, read left to right, replaced by `new_id`.
+
+        Reading left to right settles overlaps: in [a, a, a] the pair (a, a) is merged once,
+        giving [aa, a], because the middle `a` cannot belong to two tokens.
+        """
+        merged = []
+        position = 0
+        while position < len(ids):
+            if position + 1 < len(ids) and (ids[position], ids[position + 1]) == pair:
+                merged.append(new_id)
+                position += 2  # both halves of the pair are used up
+            else:
+                merged.append(ids[position])
+                position += 1
+        return merged
+
+    # [/excerpt: bpe_train]
+
     def encode(self, text: str) -> list[int]:
         """Cut `text` into chunks as training did, then encode each chunk's bytes."""
         ids = []
@@ -204,7 +206,7 @@ class BPETokeniser:
             pair = min(zip(ids, ids[1:]), key=lambda pair: self._pair_ids.get(pair, float("inf")))
             if pair not in self._pair_ids:
                 break  # no learned merge applies to this chunk any more
-            ids = _merge_pair(ids, pair, self._pair_ids[pair])
+            ids = self._merge_pair(ids, pair, self._pair_ids[pair])
         return ids
 
     def decode(self, ids: list[int]) -> str:
@@ -216,7 +218,7 @@ class BPETokeniser:
         """
         return b"".join(self._token_bytes(id) for id in ids).decode("utf-8", errors="replace")
 
-    # [/excerpt]
+    # [/excerpt: bpe_encode]
 
     def token_text(self, id: int) -> str:
         """The text of one token; a token holding part of a character shows as "�"."""

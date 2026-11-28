@@ -1,0 +1,221 @@
+"""HTTP routes that stream a trained model's writing, one token at a time.
+
+`POST /api/generate` continues a text; the step-through and inference views use it.
+`POST /api/chat` lays a conversation out as a script ("You: ...", "Model: ...") and
+lets the model write its next line. Both run on the CPU, like inspection, and both
+answer with a `text/event-stream`: one JSON object per `data:` line, as
+`/api/events` frames them. Each step of generation is one event, then a final
+`{"done": true, "text", "total_ms"}`.
+
+Everything that can be wrong with a request is checked before the stream starts, so
+it is refused as an ordinary error. Something that goes wrong while the model is
+writing ends the stream with an `{"error": {...}}` event instead.
+"""
+
+import json
+from collections.abc import Iterator
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from modellab.errors import LabError
+from modellab.kinds.base import GeneratingAdapter, require_generating
+from modellab.kinds.registry import load_adapter
+from modellab.model.sampling import GenStep
+
+router = APIRouter()
+
+DEVICE = "cpu"
+MAX_NEW_TOKENS = 500
+DECIMALS = 4  # candidate scores and probabilities are rounded to this many places
+
+
+class GenerateOptions(BaseModel):
+    """Which checkpoint writes, and how it samples. Shared by generation and chat."""
+
+    run_id: str
+    step: int | None = None  # None: the latest checkpoint
+    max_new_tokens: int = Field(default=100, ge=1, le=MAX_NEW_TOKENS)
+    temperature: float = Field(default=1.0, ge=0)
+    top_k: int | None = Field(default=None, ge=0)  # None or 0: keep every token
+    seed: int = 0
+    use_cache: bool = True
+    # Step index -> the token id to take there instead of the sampled one.
+    forced: dict[int, int] = {}
+
+
+class GenerateRequest(GenerateOptions):
+    """A text to continue."""
+
+    text: str
+
+
+class Message(BaseModel):
+    """One line of a conversation."""
+
+    role: Literal["you", "model"]
+    text: str
+
+
+class ChatRequest(GenerateOptions):
+    """A conversation that ends with the person's message, for the model to answer."""
+
+    messages: list[Message]
+
+
+def _empty_prompt() -> LabError:
+    return LabError("empty_prompt", "The prompt is empty.", "Type some text for the model to continue.")
+
+
+def _prepare(request: Request, options: GenerateOptions, text: str) -> tuple[GeneratingAdapter, list[int]]:
+    """Load the model, tokenise `text` and check the options, all before streaming.
+
+    Raises `empty_prompt`, `bad_position`, `bad_token`, `not_a_generator` and the
+    errors of `load_adapter`. A prompt longer than the context is fine: generation
+    reads only its last `block_size` tokens.
+    """
+    if text == "":
+        raise _empty_prompt()
+    adapter = require_generating(load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE))
+    ids = adapter.tokeniser.encode(text)
+    if not ids:
+        raise _empty_prompt()
+    vocab_size = adapter.describe()["vocab_size"]
+    for index, token_id in options.forced.items():
+        if not 0 <= index < options.max_new_tokens:
+            raise LabError(
+                "bad_position",
+                f"There is no step {index} to force; this generation's steps are numbered "
+                f"0 to {options.max_new_tokens - 1}.",
+                "Force a token at one of the steps being generated.",
+            )
+        if not 0 <= token_id < vocab_size:
+            raise LabError(
+                "bad_token",
+                f"There is no token {token_id}; this vocabulary's ids run from 0 to {vocab_size - 1}.",
+                "Choose a token from the vocabulary.",
+            )
+    return adapter, ids
+
+
+def _steps(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions) -> Iterator[GenStep]:
+    return adapter.generate(
+        ids,
+        max_new_tokens=options.max_new_tokens,
+        temperature=options.temperature,
+        top_k=options.top_k,
+        seed=options.seed,
+        use_cache=options.use_cache,
+        forced=options.forced,
+    )
+
+
+def _rounded(step: GenStep) -> GenStep:
+    """`step` with its floats rounded, which keeps each event short."""
+    return {
+        **step,
+        "ms": round(step["ms"], 3),
+        "candidates": [
+            {**candidate, "logit": round(candidate["logit"], DECIMALS), "prob": round(candidate["prob"], DECIMALS)}
+            for candidate in step["candidates"]
+        ],
+    }
+
+
+def _event(payload: dict) -> str:
+    # NaN and infinity are not JSON; raising here ends the stream with an error event.
+    return f"data: {json.dumps(payload, allow_nan=False)}\n\n"
+
+
+def _error_event(error: Exception) -> str:
+    if not isinstance(error, LabError):
+        error = LabError(
+            "generation_failed",
+            f"Generation stopped with an error: {error}",
+            "Try again; if it happens again, try another checkpoint or fewer tokens.",
+        )
+    return _event({"error": {"code": error.code, "message": error.message, "hint": error.hint}})
+
+
+def _stream(events: Iterator[str]) -> StreamingResponse:
+    # A plain iterator is run in a worker thread, a step at a time. If the browser goes
+    # away the response stops asking for steps, and since generation is lazy, the
+    # model stops writing.
+    return StreamingResponse(events, media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@router.post("/api/generate")
+def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
+    """Continue `text`: one event per new token, then the whole text."""
+    adapter, ids = _prepare(request, body, body.text)
+
+    def events() -> Iterator[str]:
+        try:
+            new_ids: list[int] = []
+            total_ms = 0.0
+            for step in _steps(adapter, ids, body):
+                new_ids.append(step["token"]["id"])
+                total_ms += step["ms"]
+                yield _event(_rounded(step))
+            # The prompt as it was typed, then what was written. The new tokens are
+            # decoded together, since one character can be split across two of them.
+            text = body.text + adapter.tokeniser.decode(new_ids)
+            yield _event({"done": True, "text": text, "total_ms": round(total_ms, 3)})
+        except Exception as error:
+            yield _error_event(error)
+
+    return _stream(events())
+
+
+def chat_prompt(messages: list[Message]) -> str:
+    """The conversation laid out as a script, ending where the model's line begins.
+
+    `[you "Hi", model "Hello", you "How?"]` becomes
+    `"You: Hi\\nModel: Hello\\nYou: How?\\nModel:"`. A small model has never seen a
+    chat; it has seen plenty of text, and a script is text whose next line is plainly
+    the model's to write.
+    """
+    lines = "".join(f"{'You' if message.role == 'you' else 'Model'}: {message.text}\n" for message in messages)
+    return lines + "Model:"
+
+
+@router.post("/api/chat")
+def chat(body: ChatRequest, request: Request) -> StreamingResponse:
+    """The model's reply to the conversation: first the exact prompt it was given, then
+    one event per token until it starts a new line, then the reply on its own."""
+    if not body.messages:
+        raise _empty_prompt()
+    if body.messages[-1].role != "you":
+        raise LabError(
+            "bad_messages",
+            "The conversation ends with the model's message, so there is nothing for it to answer.",
+            "Write your message last.",
+        )
+    if body.messages[-1].text == "":
+        raise LabError("empty_prompt", "Your message is empty.", "Type a message for the model to answer.")
+    prompt = chat_prompt(body.messages)
+    adapter, ids = _prepare(request, body, prompt)
+
+    def events() -> Iterator[str]:
+        yield _event({"prompt": prompt})
+        try:
+            new_ids: list[int] = []
+            total_ms = 0.0
+            for step in _steps(adapter, ids, body):
+                new_ids.append(step["token"]["id"])
+                total_ms += step["ms"]
+                yield _event(_rounded(step))
+                # The script's next line would be the person's, so the reply ends at
+                # the first newline. The step that wrote it is still shown.
+                if "\n" in step["token"]["text"]:
+                    break
+            written = adapter.tokeniser.decode(new_ids)
+            # "Model:" is followed by a space, as every line of the script is.
+            reply = written.split("\n", 1)[0].removeprefix(" ")
+            yield _event({"done": True, "text": reply, "total_ms": round(total_ms, 3)})
+        except Exception as error:
+            yield _error_event(error)
+
+    return _stream(events())

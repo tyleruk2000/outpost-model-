@@ -57,6 +57,13 @@ def test_cache_reports_reuse():
     assert steps[0]["cache_used"]
     assert (steps[0]["computed_positions"], steps[0]["reused_positions"]) == (len(ids), 0)
     assert (steps[1]["computed_positions"], steps[1]["reused_positions"]) == (1, len(ids))
+    # The step whose input exactly fills the context still uses the cache...
+    full = BLOCK_SIZE - len(ids)  # the index of the step that reads BLOCK_SIZE tokens
+    assert steps[full]["cache_used"]
+    assert (steps[full]["computed_positions"], steps[full]["reused_positions"]) == (1, BLOCK_SIZE - 1)
+    # ...and the one after it, one token over, cannot.
+    assert not steps[full + 1]["cache_used"]
+    assert (steps[full + 1]["computed_positions"], steps[full + 1]["reused_positions"]) == (BLOCK_SIZE, 0)
     # Once the text no longer fits the context, the cache is given up.
     total = len(ids) + BLOCK_SIZE - 1  # tokens fed in at the last step
     assert total > BLOCK_SIZE
@@ -124,6 +131,15 @@ def test_top_k_tokens_are_the_only_ones_sampled():
         allowed = {candidate["id"] for candidate in step["candidates"][:2]}
         assert step["token"]["id"] in allowed
         assert all(candidate["prob"] == 0 for candidate in step["candidates"][2:])
+
+
+def test_candidates_with_equal_probability_are_listed_by_raw_score():
+    # After top-k the tail all has probability 0; it lists the next-best tokens
+    # by their raw score, and tokens with equal scores lowest id first.
+    logits = torch.tensor([1.0, 3.0, 2.0, 2.0, 2.5, 0.5])
+    found = candidates(logits, adjust(logits, 1.0, 2), tokeniser(), k=6)
+    assert [candidate["id"] for candidate in found] == [1, 4, 2, 3, 0, 5]
+    assert [candidate["prob"] == 0 for candidate in found] == [False, False, True, True, True, True]
 
 
 def test_negative_temperature_is_refused():

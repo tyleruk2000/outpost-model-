@@ -111,3 +111,31 @@ def ctx_factory(tmp_path: Path):
         return ctx, rows
 
     return make
+
+
+@pytest.fixture(scope="module")
+def trained_lab(tmp_path_factory):
+    """One app for each module of tests that read a trained model, so the run below is
+    trained once per module. Tests may add runs to it but must not change the trained one.
+
+    Per module rather than per session: while one app stayed alive for the whole
+    session, the training tests after it ran about twice as slowly (probably the
+    PyTorch thread pools of the request threads it keeps).
+    """
+    data_dir = tmp_path_factory.mktemp("trained") / "data"
+    app = create_app(data_dir)
+    with TestClient(app) as client:
+        yield Lab(app=app, client=client, data_dir=data_dir)
+
+
+@pytest.fixture(scope="module")
+def trained_run(trained_lab) -> dict:
+    """A tiny GPT trained for 30 steps on the sample with a character tokeniser."""
+    # Imported here: test_runs_api imports this module.
+    from test_runs_api import sample_config, start, wait_for_status
+
+    config = sample_config(trained_lab, steps=30, warmup_steps=5, eval_interval=30)
+    started = start(trained_lab, config)
+    finished = wait_for_status(trained_lab.client, started["id"], "finished", "failed")
+    assert finished["status"] == "finished", finished["error"]
+    return finished

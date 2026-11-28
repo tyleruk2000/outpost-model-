@@ -5,15 +5,18 @@ each possible next token?" Writing text is a loop around that question:
 
 1. Run the tokens so far through the model and keep the scores (logits) for the
    position after the last token: one score per vocabulary entry.
-2. Reshape those scores into probabilities. Temperature makes the model bolder or
-   more adventurous; top-k rules out everything but the k likeliest tokens.
+2. Reshape those scores into probabilities. A low temperature makes the model more
+   cautious and predictable, a high one more adventurous; top-k rules out
+   everything but the k likeliest tokens.
 3. Pick one token at random, in proportion to its probability.
 4. Append it to the tokens and go back to step 1.
 
 Step 1 is where nearly all the time goes, and most of it is repeated work: the keys
 and values attention computes for earlier tokens are the same every time round. A
 key-value cache keeps them, so each step only runs the one new token through the
-model. `generate` can run the loop either way, and both give exactly the same text.
+model. `generate` can run the loop either way, and both give the same text, up to
+rounding: the two ways add the same numbers in a different order, so a near tie
+between two tokens could in principle tip the other way.
 
 Shapes in the comments use the letters from `gpt.py`; here B is always 1 (one text
 is written at a time) and V is the vocabulary size.
@@ -61,8 +64,9 @@ class GenStep(TypedDict):
 def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
     """Turn one position's logits (V,) into the probabilities (V,) to sample from.
 
-    `temperature` 1 leaves the model's own probabilities; lower is bolder, higher more
-    adventurous, and 0 is greedy (all the probability on the highest score).
+    `temperature` 1 leaves the model's own probabilities; lower is more cautious and
+    predictable, higher more adventurous, and 0 is greedy (all the probability on the
+    highest score).
     `top_k` keeps only the k highest-scoring tokens; 0 or None keeps them all.
     """
     if temperature < 0:
@@ -85,9 +89,9 @@ def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
     # [excerpt: temperature]
     # Temperature divides every score before softmax. Softmax cares about the gaps
     # between scores: dividing by less than 1 widens the gaps, so the favourite gets
-    # even more of the probability (bolder, more repetitive text); dividing by more
-    # than 1 narrows them, so the probability spreads out (more surprising text,
-    # and more mistakes).
+    # even more of the probability (more cautious, predictable and repetitive text);
+    # dividing by more than 1 narrows them, so the probability spreads out (more
+    # adventurous, surprising text, and more mistakes).
     if temperature == 0:
         # The limit as temperature falls to 0: every bit of probability goes to the
         # single highest score. This is "greedy" decoding, and it ignores the seed.
@@ -125,10 +129,16 @@ def candidates(
 ) -> list[Candidate]:
     """The `k` likeliest tokens by `probs` (V,), with their raw `logits` (V,).
 
-    Most likely first; tokens with equal probability are listed lowest id first.
+    Most likely first. Tokens with equal probability are listed by raw score, highest
+    first, then lowest id first: after top-k every token outside the k has
+    probability 0, and this lists the next-best of them rather than the lowest ids.
     """
-    # A stable sort keeps tied tokens in their original order, which is id order.
-    order = torch.sort(probs, descending=True, stable=True).indices[:k]  # (k,)
+    # Two stable sorts: first by raw score, then by probability. A stable sort keeps
+    # tied items in the order they arrive, so tokens of equal probability stay in
+    # score order, and tokens of equal score stay in id order.
+    by_logit = torch.sort(logits, descending=True, stable=True).indices  # (V,)
+    by_prob = torch.sort(probs[by_logit], descending=True, stable=True).indices  # (V,)
+    order = by_logit[by_prob][:k]  # (k,)
     return [
         Candidate(
             id=int(id),
@@ -204,8 +214,9 @@ def generate(
 
     Yields a `GenStep` as each token is picked, so the browser can show the text
     growing. The same model, prompt, settings and `seed` always give the same tokens,
-    with or without the cache. `forced` maps a step index to a token id to take
-    instead of the sampled one, to see where a different choice would have led.
+    with or without the cache (up to rounding). `forced` maps a step index to a token
+    id to take instead of the sampled one, to see where a different choice would have
+    led.
     """
     if not ids:
         raise ValueError("Generation needs at least one token to start from.")

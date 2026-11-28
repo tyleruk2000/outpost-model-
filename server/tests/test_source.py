@@ -1,0 +1,91 @@
+"""Source excerpts: the marked regions of the teaching code, for "where this happens in the code"."""
+
+from pathlib import Path
+
+import pytest
+
+from modellab.source import excerpts
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_every_required_name_resolves_to_code(lab):
+    listed = lab.client.get("/api/source").json()
+    assert {item["name"] for item in listed} == set(excerpts.REQUIRED)
+    assert all(set(item) == {"name", "file", "title"} and item["title"] for item in listed)
+    for name in excerpts.REQUIRED:
+        response = lab.client.get(f"/api/source/{name}")
+        assert response.status_code == 200, (name, response.json())
+        excerpt = response.json()
+        assert set(excerpt) == {"name", "file", "start_line", "code"}
+        assert excerpt["name"] == name and excerpt["code"].strip()
+        # `start_line` is the real line of the first line of code in that file.
+        lines = (REPO_ROOT / excerpt["file"]).read_text(encoding="utf-8").splitlines()
+        first = excerpt["code"].splitlines()[0]
+        assert lines[excerpt["start_line"] - 1].strip() == first.strip()
+        assert "[excerpt" not in excerpt["code"] and "[/excerpt" not in excerpt["code"]
+
+
+def test_excerpts_are_dedented_and_files_are_relative(lab):
+    excerpt = lab.client.get("/api/source/top_k").json()
+    assert excerpt["file"] == "server/modellab/model/sampling.py"
+    # The region is indented inside `adjust`; the excerpt starts at the margin.
+    assert excerpt["code"].startswith("# Top-k")
+
+
+def test_the_bpe_excerpts_show_the_helpers_they_call(lab):
+    train = lab.client.get("/api/source/bpe_train").json()["code"]
+    assert "def _count_pairs(" in train and "def _merge_pair(" in train and "def train(" in train
+    encode = lab.client.get("/api/source/bpe_encode").json()["code"]
+    assert "def _merge_pair(" in encode and "def encode(" in encode
+    assert "def train(" not in encode and "def _count_pairs(" not in encode
+
+
+def test_unknown_name_is_not_found(lab):
+    response = lab.client.get("/api/source/no_such_thing")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "excerpt_not_found"
+
+
+def write(root: Path, name: str, text: str) -> None:
+    path = root / "pkg" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_regions_nest_and_overlap(tmp_path):
+    write(tmp_path, "a.py", "\n".join([
+        "x = 0",
+        "    # [excerpt: outer]",
+        "    a = 1",
+        "    # [excerpt: inner]",
+        "    b = 2",
+        "    # [/excerpt: outer]",
+        "    c = 3",
+        "    # [/excerpt]",
+        "",
+    ]))
+    found = excerpts.scan(tmp_path, tmp_path / "pkg")
+    assert found["outer"].code == "a = 1\nb = 2"
+    assert (found["outer"].file, found["outer"].start_line) == ("pkg/a.py", 3)
+    assert found["inner"].code == "b = 2\nc = 3"
+    assert found["inner"].start_line == 5
+
+
+def test_a_duplicated_name_is_an_error(tmp_path):
+    write(tmp_path, "a.py", "# [excerpt: twice]\nx = 1\n# [/excerpt]\n")
+    write(tmp_path, "b.py", "# [excerpt: twice]\ny = 1\n# [/excerpt]\n")
+    with pytest.raises(ValueError, match="twice"):
+        excerpts.scan(tmp_path, tmp_path / "pkg")
+
+
+@pytest.mark.parametrize("text", [
+    "# [excerpt: open]\nx = 1\n",  # never closed
+    "x = 1\n# [/excerpt]\n",  # closed but never opened
+    "# [excerpt: a]\nx = 1\n# [/excerpt: b]\n",  # closes a different name
+    "# [excerpt: empty]\n\n# [/excerpt]\n",  # no code
+])
+def test_a_broken_region_is_an_error(tmp_path, text):
+    write(tmp_path, "a.py", text)
+    with pytest.raises(ValueError):
+        excerpts.scan(tmp_path, tmp_path / "pkg")

@@ -1,39 +1,25 @@
 """Inspection: what happened inside a trained model for one prompt, for Explore."""
 
-from pathlib import Path
-
 import pytest
 import torch
-from fastapi.testclient import TestClient
 
-from conftest import Lab
-from modellab.app import create_app
 from modellab.kinds import registry
 from modellab.training.runs import RunStore
 from test_kinds import DummyKind
-from test_runs_api import sample_config, start, wait_for_status
 
 PARTS = ["embeddings", "attention_row", "attention_layer", "layers", "odds"]
 PROMPT = "The quick brown fox"
 
 
-@pytest.fixture(scope="module")
-def lab(tmp_path_factory):
-    """One app for the whole module, so the run below is trained only once."""
-    data_dir: Path = tmp_path_factory.mktemp("inspect") / "data"
-    app = create_app(data_dir)
-    with TestClient(app) as client:
-        yield Lab(app=app, client=client, data_dir=data_dir)
+@pytest.fixture
+def lab(trained_lab):
+    """The shared app with a trained run (see conftest)."""
+    return trained_lab
 
 
-@pytest.fixture(scope="module")
-def run(lab) -> dict:
-    """A tiny GPT trained for 30 steps on the sample with a character tokeniser."""
-    config = sample_config(lab, steps=30, warmup_steps=5, eval_interval=30)
-    started = start(lab, config)
-    finished = wait_for_status(lab.client, started["id"], "finished", "failed")
-    assert finished["status"] == "finished", finished["error"]
-    return finished
+@pytest.fixture
+def run(trained_run) -> dict:
+    return trained_run
 
 
 def inspect(lab, run, **body):
@@ -207,3 +193,10 @@ def test_a_model_that_cannot_generate_has_no_odds_or_lens(lab, dummy_run):
     assert len(ok(lab.client.get(f"/api/runs/{dummy_run['id']}/vocab-map"))) == 26
     neighbours = lab.client.post(f"/api/runs/{dummy_run['id']}/neighbours", json={"token_id": 0, "k": 3})
     assert len(ok(neighbours)) == 3
+
+
+def test_a_capture_the_model_does_not_give_is_reported(lab, dummy_run):
+    # The dummy returns token embeddings but no position embeddings or attention.
+    for part in ("embeddings", "attention_row"):
+        response = lab.client.post("/api/inspect", json={"run_id": dummy_run["id"], "text": "cab", "parts": [part]})
+        assert error_code(response) == "capture_unavailable"
