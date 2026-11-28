@@ -1,6 +1,7 @@
 """Errors a person can act on, and how they reach the browser."""
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -20,6 +21,29 @@ async def _render_lab_error(request: Request, error: LabError) -> JSONResponse:
     return JSONResponse(body, status_code=error.status)
 
 
+def _field_name(location: tuple) -> str:
+    """`("body", "name")` becomes "name"; a missing body, `("body",)`, stays "body"."""
+    parts = location[1:] if len(location) > 1 else location
+    return ".".join(str(part) for part in parts)
+
+
+async def _render_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    # FastAPI rejects a request that does not match its route's model before the route
+    # runs. Render that in the same shape as a LabError so the browser has one shape to read.
+    problems = "; ".join(f"{_field_name(item['loc'])}: {item['msg']}" for item in error.errors())
+    return await _render_lab_error(
+        request,
+        LabError(
+            "invalid_request",
+            f"The request was not valid ({problems}).",
+            "Correct the fields named and try again.",
+            status=422,
+        ),
+    )
+
+
 def install_error_handler(app: FastAPI) -> None:
-    """Render every LabError as `{"error": {"code", "message", "hint"}}` with its status."""
+    """Render every LabError, and every request FastAPI rejects as invalid,
+    as `{"error": {"code", "message", "hint"}}` with its status."""
     app.add_exception_handler(LabError, _render_lab_error)
+    app.add_exception_handler(RequestValidationError, _render_validation_error)
