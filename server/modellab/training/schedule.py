@@ -9,7 +9,7 @@ FINAL_FRACTION = 0.1
 
 # [excerpt: lr_schedule]
 def lr_at(step: int, *, base_lr: float, warmup_steps: int, total_steps: int) -> float:
-    """The learning rate after `step` optimiser updates: a linear warm-up, then cosine decay.
+    """The learning rate for step number `step`: a linear warm-up, then cosine decay.
 
     - Warm-up: from 0 up to `base_lr` over the first `warmup_steps` updates. At the
       start the weights are random and the gradients large and inconsistent, and

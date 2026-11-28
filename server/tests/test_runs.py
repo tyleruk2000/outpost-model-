@@ -89,3 +89,13 @@ def test_unknown_status_is_refused(tmp_path):
     run = store.create("gpt", CONFIG)
     with pytest.raises(ValueError):
         store.set_status(run.id, "exploded")
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_a_metric_row_holding_nan_or_infinity_is_refused(tmp_path, value):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", CONFIG)
+    with pytest.raises(ValueError):
+        store.append_metric(run.id, {"type": "run.step", "step": 1, "loss": value})
+    assert store.read_metrics(run.id) == []
+    assert store.get(run.id).step == 0

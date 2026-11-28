@@ -136,7 +136,8 @@ class RunStore:
         """Add one reported row to metrics.jsonl, and note its step as the run's latest."""
         directory = self._run_dir(run_id)
         with open(directory / "metrics.jsonl", "a", encoding="utf-8") as file:
-            file.write(json.dumps(row) + "\n")
+            # NaN and infinity are not JSON; refusing them keeps the file readable everywhere.
+            file.write(json.dumps(row, allow_nan=False) + "\n")
         if "step" in row:
             with _status_lock:
                 current = _read_json(directory / "status.json")

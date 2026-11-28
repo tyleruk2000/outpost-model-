@@ -23,10 +23,12 @@ window length (`block_size`), V the vocabulary size.
 
 import math
 import time
+from pathlib import Path
 
 import torch
 from torch import Tensor, nn
 
+from modellab.errors import LabError
 from modellab.kinds.base import TrainContext
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.model.sampling import generate
@@ -111,8 +113,11 @@ def training_step(
     targets: Tensor,
     lr: float,
     grad_clip: float,
-) -> float:
-    """One optimiser update on one batch: inputs (B, T), targets (B, T). Returns the loss."""
+) -> tuple[float, float]:
+    """One optimiser update on one batch: inputs (B, T), targets (B, T).
+
+    Returns the loss and the combined size of the gradients before clipping.
+    """
     # Forget the previous step's gradients: `backward` adds to whatever is there.
     optimiser.zero_grad(set_to_none=True)
 
@@ -123,11 +128,11 @@ def training_step(
     loss.backward()
 
     # Cap the size of the step, then take it at this step's learning rate.
-    clip_gradients(model, grad_clip)
+    grad_norm = clip_gradients(model, grad_clip)
     for group in optimiser.param_groups:
         group["lr"] = lr
     optimiser.step()
-    return loss.item()
+    return loss.item(), grad_norm
 
 
 # [/excerpt]
@@ -160,8 +165,9 @@ def evaluate(ctx: TrainContext, model: GPT, step: int) -> dict:
     """The `run.eval` row for `step`: losses on both splits, a sample and layer statistics."""
     config = ctx.run.config
     batch_size, block_size = config["batch_size"], config["block_size"]
-    # A different seed from the training batches, so evaluation is not measured on
-    # exactly the windows the model has just trained on.
+    # A different seed from the training batches only means different random windows
+    # of the same text: the training loss is still measured on text the model trains
+    # on. Only the validation loss measures text it has never seen.
     eval_seed = config["seed"] + 1
     train_loss = estimate_loss(model, ctx.train_ids, batch_size, block_size, eval_seed, ctx.device)
     val_loss = estimate_loss(model, ctx.val_ids, batch_size, block_size, eval_seed, ctx.device)
@@ -215,7 +221,9 @@ def layer_stats(model: GPT) -> list[dict]:
     """The size and spread of every parameter tensor and of its latest gradient.
 
     Watching these shows training's health: weights that grow without limit, or
-    gradients that vanish to nothing or explode, mean something is wrong.
+    gradients that vanish to nothing or explode, mean something is wrong. The
+    gradients are as the optimiser used them, after clipping; the size before
+    clipping is in each `run.step` row as `grad_norm`.
     """
     stats = []
     # The tied output projection is the token embedding itself, so it is listed once.
@@ -256,6 +264,38 @@ def save_checkpoint(
     ctx.report({"type": "run.checkpoint", "run_id": ctx.run.id, "step": step})
 
 
+def restore_checkpoint(
+    path: Path, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator
+) -> int:
+    """Load a checkpoint saved by `save_checkpoint` into the model, optimiser and batch
+    generator, wherever the model is; returns the step it was saved after."""
+    # Everything is loaded onto the CPU first. The batch generator lives on the CPU and
+    # only takes a CPU state; the model and optimiser copy their tensors across to
+    # whichever device the model's parameters are on as they load them.
+    saved = torch.load(path, map_location="cpu", weights_only=True)
+    model.load_state_dict(saved["model"])
+    optimiser.load_state_dict(saved["optimiser"])
+    generator.set_state(saved["batch_rng"])
+    return saved["step"]
+
+
+def check_finite(loss: float, grad_norm: float, step: int) -> None:
+    """Stop the run if the loss or the gradients are no longer ordinary numbers.
+
+    When steps are too big the weights can overshoot so far that the arithmetic
+    overflows to infinity, and from then on it is NaN ("not a number") everywhere.
+    Nothing useful can be learnt after that, so the run stops instead of carrying on.
+    """
+    if math.isfinite(loss) and math.isfinite(grad_norm):
+        return
+    raise LabError(
+        "loss_not_finite",
+        f"Training broke down at step {step}: the loss ({loss}) or the size of the "
+        f"gradients ({grad_norm}) is no longer a finite number.",
+        "Lower the learning rate, or raise the warm-up steps, and start the run again.",
+    )
+
+
 def train_gpt(ctx: TrainContext) -> None:
     """Train a GPT for the run in `ctx`, from scratch or from `ctx.resume_step`.
 
@@ -287,14 +327,11 @@ def train_gpt(ctx: TrainContext) -> None:
 
     completed = 0  # how many optimiser updates have been made
     if ctx.resume_step is not None:
-        saved = torch.load(
-            ctx.store.checkpoint_path(ctx.run.id, ctx.resume_step), map_location=ctx.device, weights_only=True
-        )
-        model.load_state_dict(saved["model"])
-        optimiser.load_state_dict(saved["optimiser"])
-        generator.set_state(saved["batch_rng"])
-        completed = saved["step"]
-    last_saved = completed if ctx.resume_step is not None else None
+        checkpoint = ctx.store.checkpoint_path(ctx.run.id, ctx.resume_step)
+        completed = restore_checkpoint(checkpoint, model, optimiser, generator)
+    # The step the latest checkpoint holds. A fresh run has nothing to save until it
+    # has taken a step, and a resumed run's starting point is already saved.
+    last_saved = completed
 
     model.train()
     while completed < steps:
@@ -308,14 +345,15 @@ def train_gpt(ctx: TrainContext) -> None:
         step = completed + 1
         started = time.perf_counter()
         inputs, targets = get_batch(ctx.train_ids, batch_size, block_size, generator)  # (B, T) each
-        # The learning rate for this step depends on how many updates came before it.
-        lr = lr_at(
-            completed, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"], total_steps=steps
-        )
-        loss = training_step(
+        # The learning rate for this step: still warming up, or decaying. The warm-up
+        # reaches the full rate at step `warmup_steps`, and step 1 already moves a little.
+        lr = lr_at(step, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"], total_steps=steps)
+        loss, grad_norm = training_step(
             model, optimiser, inputs.to(ctx.device), targets.to(ctx.device), lr, config["grad_clip"]
         )
         seconds = time.perf_counter() - started
+        # Checked before anything is reported, so no NaN ever reaches the charts or disk.
+        check_finite(loss, grad_norm, step)
         completed = step
 
         ctx.report(
@@ -325,6 +363,7 @@ def train_gpt(ctx: TrainContext) -> None:
                 "step": step,
                 "loss": loss,
                 "lr": lr,
+                "grad_norm": grad_norm,
                 "tokens_per_s": batch_size * block_size / seconds,
             }
         )

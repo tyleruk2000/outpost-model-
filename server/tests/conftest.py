@@ -64,7 +64,7 @@ def ctx_factory(tmp_path: Path):
     `(ctx, rows)`: `rows` collects every row the loop reports (each is also written
     to the run's metrics.jsonl). Without `run` a new run is created from
     `TINY_RUN_CONFIG` updated with `config`. With `stop_after`, `should_stop` turns
-    true once that step has been reported.
+    true once that step has been reported (at once for 0).
     """
     import torch
 
@@ -90,7 +90,8 @@ def ctx_factory(tmp_path: Path):
 
         def should_stop() -> bool:
             steps = [row["step"] for row in rows if row["type"] == "run.step"]
-            return stop_after is not None and bool(steps) and steps[-1] >= stop_after
+            last = steps[-1] if steps else 0
+            return stop_after is not None and last >= stop_after
 
         ctx = TrainContext(
             run=run,

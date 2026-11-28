@@ -1,10 +1,13 @@
 import json
+import math
 
 import pytest
 import torch
 
-from modellab.model.gpt import GPT
-from modellab.training.loop import HIST_BUCKETS, train_gpt
+from modellab.errors import LabError
+from modellab.model.gpt import GPT, GPTConfig
+from modellab.training.loop import HIST_BUCKETS, make_optimiser, restore_checkpoint, train_gpt
+from modellab.training.schedule import lr_at
 
 
 def of_type(rows: list[dict], type: str) -> list[dict]:
@@ -32,10 +35,20 @@ def test_reports_step_eval_and_checkpoint_rows(ctx_factory):
 
     steps = of_type(rows, "run.step")
     assert [row["step"] for row in steps] == list(range(1, 41))
-    assert set(steps[0]) == {"type", "run_id", "step", "loss", "lr", "tokens_per_s"}
+    assert set(steps[0]) == {"type", "run_id", "step", "loss", "lr", "grad_norm", "tokens_per_s"}
     assert steps[0]["run_id"] == ctx.run.id
-    assert steps[0]["lr"] == 0.0  # the first update is the start of the warm-up
-    assert all(row["tokens_per_s"] > 0 for row in steps)
+    # Step n uses lr_at(n), so even the first update moves the weights.
+    config = ctx.run.config
+    for row in steps:
+        expected = lr_at(
+            row["step"],
+            base_lr=config["learning_rate"],
+            warmup_steps=config["warmup_steps"],
+            total_steps=config["steps"],
+        )
+        assert row["lr"] == pytest.approx(expected)
+    assert steps[0]["lr"] > 0
+    assert all(row["tokens_per_s"] > 0 and row["grad_norm"] > 0 for row in steps)
 
     evals = of_type(rows, "run.eval")
     assert [row["step"] for row in evals] == [15, 30, 40]
@@ -122,3 +135,66 @@ def test_training_steps_run_in_training_mode_after_an_evaluation(ctx_factory, mo
 
     assert [row["step"] for row in of_type(rows, "run.eval")] == [2, 4, 6]
     assert modes == [True] * 6
+
+
+def test_stop_before_the_first_step_saves_no_checkpoint(ctx_factory):
+    ctx, rows = ctx_factory(steps=60, stop_after=0)
+    train_gpt(ctx)
+
+    assert rows == []
+    assert ctx.store.get(ctx.run.id).checkpoints == []
+
+
+# Copying real numbers into "meta" tensors keeps nothing, and PyTorch warns so.
+@pytest.mark.filterwarnings("ignore:for .*copying from a non-meta parameter")
+def test_restore_loads_a_checkpoint_into_a_model_on_another_device(ctx_factory):
+    # Resuming on a Mac or a GPU: the model and optimiser are on that device, but the
+    # batch generator is on the CPU and only takes a CPU state. The "meta" device
+    # (tensors with shapes but no data) stands in for any non-CPU device here.
+    ctx, _ = ctx_factory(steps=60, stop_after=5)
+    train_gpt(ctx)
+    path = ctx.store.checkpoint_path(ctx.run.id, 5)
+    saved = torch.load(path, weights_only=True)
+
+    config = GPTConfig(
+        vocab_size=ctx.tokeniser.vocab_size, n_layer=2, n_head=2, n_embd=64, block_size=64
+    )
+    with torch.device("meta"):
+        model = GPT(config)
+    optimiser = make_optimiser(model, 3e-3, 0.1)
+    generator = torch.Generator()
+
+    assert restore_checkpoint(path, model, optimiser, generator) == 5
+    assert torch.equal(generator.get_state(), saved["batch_rng"])
+    assert next(model.parameters()).device.type == "meta"
+    first_state = next(iter(optimiser.state.values()))
+    assert first_state["exp_avg"].device.type == "meta"
+
+
+def test_a_loss_that_is_not_finite_stops_the_run(ctx_factory, monkeypatch):
+    # Make the fourth training forward pass return NaN, as a learning rate far too
+    # high eventually would.
+    original_forward = GPT.forward
+    calls = []
+
+    def breaking(self, *args, **kwargs):
+        logits, loss = original_forward(self, *args, **kwargs)
+        if torch.is_grad_enabled():
+            calls.append(1)
+            if len(calls) == 4:
+                loss = loss * float("nan")
+        return logits, loss
+
+    monkeypatch.setattr(GPT, "forward", breaking)
+    ctx, rows = ctx_factory(steps=10, eval_interval=2)
+
+    with pytest.raises(LabError) as caught:
+        train_gpt(ctx)
+
+    assert caught.value.code == "loss_not_finite"
+    assert "step 4" in caught.value.message
+    assert "learning rate" in caught.value.hint
+    assert [row["step"] for row in rows if row["type"] == "run.step"] == [1, 2, 3]
+    text = (ctx.store.root / ctx.run.id / "metrics.jsonl").read_text()
+    assert "NaN" not in text and "Infinity" not in text
+    assert all(math.isfinite(row["loss"]) for row in rows if row["type"] == "run.step")
