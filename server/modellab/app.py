@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from modellab import events
 from modellab.chat import routes as chat_routes
-from modellab.config import WEB_DIST, available_devices, pick_device
+from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
 from modellab.datasets import routes as datasets_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
@@ -36,8 +36,15 @@ def system(request: Request) -> dict:
         "devices": available_devices(),
         "torch_version": torch.__version__,
         "data_dir": str(request.app.state.data_dir),
+        "threads": request.app.state.threads,
     }
 
+
+# How long stopping the lab waits for a training run to save and stop. Less than the
+# server's own limit for open responses (`GRACEFUL_SHUTDOWN_SECONDS`), so Ctrl-C is quick
+# even mid-run; a run that is not done by then is marked interrupted at the next start
+# and carries on from its last checkpoint.
+STOP_RUN_SECONDS = 2.0
 
 # Every method a request can use, so an unknown API path is the same 404 for each.
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
@@ -108,6 +115,8 @@ def create_app(data_dir: Path, web_dist: Path = WEB_DIST) -> FastAPI:
     missing, serving the built web app from `web_dist` (which need not exist yet)."""
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
+    threads = torch_threads()
+    apply_torch_threads(threads)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -115,13 +124,15 @@ def create_app(data_dir: Path, web_dist: Path = WEB_DIST) -> FastAPI:
         # Open event streams end, so nothing waits on them.
         app.state.bus.close()
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
-        # and can carry on next time. Waited for off the event loop, which keeps serving.
-        await asyncio.to_thread(app.state.worker.shutdown)
+        # and can carry on next time. Waited for off the event loop, which keeps
+        # serving, and for at most STOP_RUN_SECONDS.
+        await asyncio.to_thread(app.state.worker.shutdown, STOP_RUN_SECONDS)
 
     # FastAPI's /docs and /redoc pages load their scripts from a CDN, and the lab
     # makes no outbound request, so they are off (with the schema they read).
     app = FastAPI(title="Model lab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.data_dir = data_dir
+    app.state.threads = threads
     app.state.bus = EventBus()
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)

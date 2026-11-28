@@ -34,6 +34,34 @@ def default_port() -> int:
     return int(configured)
 
 
+def torch_threads() -> int:
+    """How many CPU threads PyTorch may use: `MODELLAB_THREADS` if set, else half the CPUs.
+
+    Half, so the lab leaves room for everything else the machine is doing: when every
+    core is busy, PyTorch's threads wait on one another and small models slow badly.
+    """
+    configured = os.environ.get("MODELLAB_THREADS", "").strip()
+    if not configured:
+        return max(1, (os.cpu_count() or 1) // 2)
+    if not configured.isdigit() or int(configured) < 1:
+        raise LabError(
+            "bad_threads",
+            f"MODELLAB_THREADS is set to {configured!r}, which is not a number of threads.",
+            "Set MODELLAB_THREADS to a whole number of 1 or more, or unset it to use half the CPUs.",
+        )
+    return int(configured)
+
+
+def apply_torch_threads(threads: int) -> None:
+    """Give PyTorch `threads` threads for its sums, and one for running work side by side."""
+    torch.set_num_threads(threads)
+    try:
+        torch.set_num_interop_threads(1)
+    except RuntimeError:
+        # It can be set only once, before any parallel work; after that the first setting stands.
+        pass
+
+
 def available_devices() -> list[str]:
     """Devices PyTorch can use here, best first; `cpu` is always last."""
     devices = []

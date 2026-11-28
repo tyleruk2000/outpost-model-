@@ -55,8 +55,8 @@ function header(page: Page) {
   return page.getByRole("banner");
 }
 
-/** Makes a dataset from the built-in sample, and a character tokeniser for it. */
-async function makeDatasetAndTokeniser(page: Page, name: string): Promise<void> {
+/** Makes a dataset from the built-in sample, and a tokeniser of `type` for it. */
+async function makeDatasetAndTokeniser(page: Page, name: string, type: "Character" | "Byte-pair" = "Character"): Promise<void> {
   await page.goto("/");
   await page.getByRole("button", { name: "New dataset" }).first().click();
   await page.getByLabel("Name").fill(name);
@@ -67,17 +67,18 @@ async function makeDatasetAndTokeniser(page: Page, name: string): Promise<void> 
   await nav(page).getByRole("link", { name: "Tokenisers" }).click();
   await page.getByRole("button", { name: "New tokeniser" }).first().click();
   await choose(page.getByRole("combobox", { name: "Dataset" }), `${name} \\(`);
-  await page.getByRole("radio", { name: /^Character/ }).check();
+  await page.getByRole("radio", { name: new RegExp(`^${type}`) }).check();
   await page.getByRole("button", { name: "Make tokeniser" }).click();
   const row = page.getByRole("table", { name: "Tokenisers" }).getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
-  await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
+  // A byte-pair tokeniser trains in the background first.
+  await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible({ timeout: 60_000 });
 }
 
 /** Fills in Train for `dataset` with the Tiny preset and `steps`, starts it, and returns the run's id. */
-async function startTinyRun(page: Page, dataset: string, steps: number): Promise<string> {
+async function startTinyRun(page: Page, dataset: string, steps: number, tokeniser = "Character"): Promise<string> {
   await nav(page).getByRole("link", { name: "Train" }).click();
   await choose(page.getByRole("combobox", { name: "Dataset" }), `${dataset} \\(`);
-  await expect(page.getByRole("combobox", { name: "Tokeniser" })).toContainText("Character");
+  await expect(page.getByRole("combobox", { name: "Tokeniser" })).toContainText(tokeniser);
   await page.getByRole("button", { name: "Tiny" }).click();
   await page.getByRole("textbox", { name: "Training steps" }).fill(String(steps));
   await page.getByRole("button", { name: "Start training" }).click();
@@ -103,7 +104,8 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
     // So short a run may be over before the header is read; the next test watches a long one.
     const running = header(page).getByRole("link", { name: new RegExp(`^Running Run ${runId.slice(0, 6)} step`) });
     const finished = page.getByRole("region", { name: "Run status" }).getByText("Finished", { exact: true });
-    await expect(running.or(finished)).toBeVisible();
+    // Both can show at once, as the run ends; either will do.
+    await expect(running.or(finished).first()).toBeVisible();
   });
 
   await test.step("wait for it to finish", async () => {
@@ -211,4 +213,43 @@ test("a reload in the middle of a run carries on with the live view", async ({ p
   await status.getByRole("button", { name: "Stop" }).click();
   await expect(status.getByText(/^Stopped at step/)).toBeVisible();
   await expect(header(page).getByText("No run training")).toBeVisible();
+});
+
+test("hovering the heads never moves the attention grid (byte-pair tokens, a narrow window)", async ({ page }) => {
+  // Long token pieces and a narrow window make the text above the grid as long as it
+  // gets. Were its height to follow the hovered head, the grid would move under the
+  // pointer, the pointer would leave the head, and the hover would come and go without end.
+  await makeDatasetAndTokeniser(page, "Byte-pair sample", "Byte-pair");
+  await startTinyRun(page, "Byte-pair sample", 20, "Byte-pair");
+  await expect(page.getByRole("region", { name: "Run status" }).getByText("Finished", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("link", { name: "Open step 20 in Explore" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const promptTokens = page.getByRole("listbox", { name: "Tokens of the prompt" });
+  await expect(promptTokens.getByRole("option").first()).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Prompt" })
+    .fill("A household that keeps water in the cupboard and a torch by the door is not expecting the worst");
+  await page.getByRole("button", { name: "Run the prompt" }).click();
+  await expect(promptTokens.getByRole("option").first()).toHaveAccessibleName(/^A /);
+
+  const attention = page.getByRole("region", { name: "Attention" });
+  const names = ["Layer 1, head 1", "Layer 1, head 2", "Layer 2, head 1", "Layer 2, head 2"];
+  const head = (name: string) => attention.getByRole("button", { name: new RegExp(`^${name}:`) });
+  // Where the grid starts on the page (not in the window, which scrolls to the head).
+  const gridTop = () => head(names[0]).evaluate((cell) => Math.round(cell.getBoundingClientRect().top + window.scrollY));
+
+  for (const opened of [false, true]) {
+    if (opened) {
+      await head(names[0]).click();
+      await expect(attention.getByRole("group", { name: /^Layer 1, head 1: every token's attention:/ })).toBeVisible();
+    }
+    const tops = [await gridTop()];
+    for (const name of [...names.slice(1), names[0], ...names.slice(1)]) {
+      await head(name).hover({ timeout: 5_000 });
+      await expect(attention.getByText(new RegExp(`^${name}$`))).toBeVisible();
+      await page.waitForTimeout(100);
+      tops.push(await gridTop());
+    }
+    expect(new Set(tops).size, `grid top moved while hovering: ${tops.join(", ")}`).toBe(1);
+  }
 });

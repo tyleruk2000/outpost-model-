@@ -7,7 +7,7 @@ import { eventSources, fakeEventSource, fakeFetch } from "../test/fakes";
 import { renderWithApp, testQueryClient } from "../test/render";
 import { Layout } from "./Layout";
 
-const system = { device: "mps", devices: ["mps", "cpu"], torch_version: "2.9.0", data_dir: "/tmp/data" };
+const system = { device: "mps", devices: ["mps", "cpu"], torch_version: "2.9.0", data_dir: "/tmp/data", threads: 4 };
 
 function run(overrides: Partial<RunInfo>): RunInfo {
   return {
@@ -121,6 +121,13 @@ describe("Layout", () => {
     }
     expect(within(nav).getByRole("link", { name: "Datasets" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("Datasets page")).toBeInTheDocument();
+  });
+
+  it("names the PyTorch version, the devices and the CPU threads in the device's tooltip", async () => {
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
+    renderLayout();
+    const device = (await screen.findByText("mps")).closest("[title]");
+    expect(device).toHaveAttribute("title", "PyTorch 2.9.0; available: mps, cpu; 4 CPU threads");
   });
 
   it("says when no run is training", async () => {

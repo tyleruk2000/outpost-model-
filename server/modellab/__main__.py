@@ -28,11 +28,13 @@ class LabServer(uvicorn.Server):
 def main() -> None:
     try:
         port = default_port()
+        app = create_app(default_data_dir())
     except LabError as error:
+        # A setting that cannot be used (PORT, MODELLAB_THREADS): said plainly, no traceback.
         print(f"{error.message} {error.hint}", file=sys.stderr)
         sys.exit(2)
     config = uvicorn.Config(
-        create_app(default_data_dir()),
+        app,
         host=HOST,
         port=port,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,

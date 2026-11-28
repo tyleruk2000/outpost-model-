@@ -393,10 +393,16 @@ button.pipeline__stage:hover {
   gap: var(--space-3);
 }
 
-/* Which head and what it looks at changes on hover; two lines are kept for it
-   either way, so the grid below stays where it is. */
+/* Which head and what it looks at changes on hover, so the line is exactly two lines
+   high whatever it says (cut short with an ellipsis when longer; the whole sentence is
+   in its tooltip): nothing above the grid can change height, and the grid stays put. */
 .attn-over__looks {
-  min-block-size: 2lh;
+  display: -webkit-box;
+  block-size: 2lh;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .attn-tokens {

@@ -37,7 +37,7 @@ function tokeniser(overrides: Partial<TokeniserInfo> = {}): TokeniserInfo {
   };
 }
 
-const system: SystemInfo = { device: "cpu", devices: ["cpu", "mps"], torch_version: "2.9.0", data_dir: "/tmp/data" };
+const system: SystemInfo = { device: "cpu", devices: ["cpu", "mps"], torch_version: "2.9.0", data_dir: "/tmp/data", threads: 4 };
 
 const excerpts: FakeRoutes = {
   "/api/source/training_step": { body: { name: "training_step", file: "server/modellab/training/loop.py", start_line: 1, code: "def training_step():" } },

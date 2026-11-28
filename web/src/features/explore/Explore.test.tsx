@@ -258,6 +258,8 @@ describe("Explore", () => {
 
     await userEvent.hover(within(attention).getByRole("button", { name: /Layer 1, head 2/ }));
     expect(within(over).getByText(/^Layer 1, head 2$/)).toBeInTheDocument();
+    // Cut to two lines on screen, the whole sentence is kept in the tooltip.
+    expect(within(over).getByText(/^Layer 1, head 2$/).closest("p")).toHaveAttribute("title", expect.stringMatching(/^Layer 1, head 2: the chosen token .+ looks most at .+\.$/));
     expect(within(over).getByText(note)).toBeInTheDocument();
     expect(shape()).toEqual(before);
   });

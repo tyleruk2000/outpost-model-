@@ -471,3 +471,41 @@ def test_an_event_that_is_not_json_raises_in_the_publisher_and_streams_carry_on(
             await stream.aclose()
 
     assert asyncio.run(read()) == 'data: {"type": "ok"}\n\n'
+
+
+class StubbornKind(DummyKind):
+    """Trains one step, then ignores every request to stop until `release` is set."""
+
+    id = "stubborn"
+    name = "Stubborn dummy"
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+
+    def train(self, ctx: TrainContext) -> None:
+        ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": 1, "loss": 1.0})
+        self.release.wait(30)
+
+
+def test_shutdown_gives_up_on_a_run_that_will_not_stop(tmp_path):
+    from modellab.app import STOP_RUN_SECONDS
+
+    kind = StubbornKind()
+    registry.register(kind)
+    data_dir = tmp_path / "data"
+    try:
+        with TestClient(create_app(data_dir)) as client:
+            lab = type("Lab", (), {"client": client, "data_dir": data_dir})()
+            run = start(lab, {"steps": 3}, kind="stubborn")
+            wait_for(lambda: get_run(client, run["id"])["step"] >= 1)
+            asked = time.monotonic()
+        took = time.monotonic() - asked
+        # Shutdown waited its limit, not the run's 30 seconds.
+        assert STOP_RUN_SECONDS <= took < STOP_RUN_SECONDS + 2
+        assert RunStore(data_dir).get(run["id"]).status == "running"
+        # The next start marks it interrupted, so it can be carried on.
+        with TestClient(create_app(data_dir)) as client:
+            assert get_run(client, run["id"])["status"] == "interrupted"
+    finally:
+        kind.release.set()
+        registry.unregister("stubborn")

@@ -29,6 +29,7 @@ That is enough to see every part of how a language model works, which is the poi
 - [Reading the code](#reading-the-code)
 - [Documentation](#documentation)
 - [Roadmap](#roadmap)
+- [Troubleshooting](#troubleshooting)
 - [Development](#development)
 - [Licence](#licence)
 
@@ -202,6 +203,24 @@ This repository is the first of several projects sharing one framework and one a
 The socket they will plug into, model kinds and adapters, is in place and tested with a
 dummy second kind; see [adding a model kind](docs/adding-a-model-kind.md). Models of
 images and sound are out of scope.
+
+## Troubleshooting
+
+**Training, Explore or Chat is slow while the computer is busy.** The lab lets PyTorch
+use half of the computer's CPU threads, leaving the rest for everything else. When
+every core is busy, PyTorch's threads wait on one another and a small model slows down
+badly. Set `MODELLAB_THREADS` to choose the number yourself:
+
+```bash
+MODELLAB_THREADS=1 scripts/start.sh   # a busy computer: one thread is plenty for a tiny model
+MODELLAB_THREADS=8 scripts/start.sh   # an idle one with 8 or more cores: train faster
+```
+
+The device in the header shows the number in use when you point at it.
+
+**Ctrl-C in the middle of a run.** The lab gives the run two seconds to save a
+checkpoint and stop. If it has not finished by then, the lab stops anyway, and the run
+shows as interrupted next time; carry it on from its last checkpoint.
 
 ## Development
 

@@ -225,6 +225,8 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
     const from = hoverToken !== null && fullMap ? hoverToken : position;
     const weights = from === position ? (pattern[shown.layer]?.[shown.head] ?? []) : (fullMap?.[from] ?? []);
     const overlayDomain = domainFor(mode, weights, from);
+    const looker = `${from === position ? "the chosen token" : `token ${from + 1}`} ${exactText(tokens[from]?.text ?? "")}`;
+    const looks = `looks most at ${describeLooks(weights, tokens, from)}`;
 
     content = (
       <>
@@ -232,7 +234,9 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
             would move under the pointer, the pointer would leave the head, and the
             hover would come and go without end. */}
         <div className="attn-over">
-          <p className="explore-panel__text attn-over__looks" aria-live="polite">
+          {/* Always two lines high, whatever the head and its tokens: a longer sentence
+              is cut short on screen, and kept whole for screen readers and in the tooltip. */}
+          <p className="explore-panel__text attn-over__looks" aria-live="polite" title={`${headName(shown)}: ${looker} ${looks}.`}>
             <strong>{headName(shown)}</strong>: {from === position ? "the chosen token" : `token ${from + 1}`} <code>{exactText(tokens[from]?.text ?? "")}</code> looks most at{" "}
             {describeLooks(weights, tokens, from)}.
           </p>

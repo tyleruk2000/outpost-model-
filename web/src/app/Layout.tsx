@@ -77,7 +77,8 @@ function DeviceBadge() {
   if (system.isError) value = "not answering";
   if (system.data) {
     value = system.data.device;
-    title = `PyTorch ${system.data.torch_version}; available: ${system.data.devices.join(", ")}`;
+    const threads = `${system.data.threads} CPU thread${system.data.threads === 1 ? "" : "s"}`;
+    title = `PyTorch ${system.data.torch_version}; available: ${system.data.devices.join(", ")}; ${threads}`;
   }
   return (
     <div className={`header-item${system.isError ? " header-item--error" : ""}`} title={title}>

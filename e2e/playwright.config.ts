@@ -49,9 +49,9 @@ export default defineConfig({
     // serve.mjs runs the server and removes the data folder once it has stopped.
     command: "pnpm --dir ../web build && exec node serve.mjs",
     url: `${baseURL}/api/system`,
-    // One PyTorch thread: the tiny model gains nothing from more, and with more a busy
-    // machine slows each small step badly as the threads wait for one another.
-    env: { PORT: port, MODELLAB_DATA: process.env.MODELLAB_E2E_DATA, OMP_NUM_THREADS: "1" },
+    // One PyTorch thread, through the lab's own setting: the tiny model gains nothing
+    // from more, and with more a busy machine slows each small step badly.
+    env: { PORT: port, MODELLAB_DATA: process.env.MODELLAB_E2E_DATA, MODELLAB_THREADS: "1" },
     reuseExistingServer: false,
     timeout: 120_000,
     // What Ctrl-C sends. A run still training saves a checkpoint first; past this the

@@ -4,7 +4,7 @@ import threading
 import pytest
 import torch
 
-from modellab.config import available_devices, default_port, pick_device
+from modellab.config import available_devices, default_port, pick_device, torch_threads
 from modellab.errors import LabError
 from modellab.events import event_stream
 
@@ -14,6 +14,7 @@ def test_system_reports_a_device(lab):
     assert body["device"] in body["devices"] and "cpu" in body["devices"]
     assert body["torch_version"] == torch.__version__
     assert body["data_dir"] == str(lab.data_dir)
+    assert body["threads"] == torch_threads() == torch.get_num_threads()
 
 
 def test_create_app_makes_the_data_dir(lab):
@@ -98,3 +99,38 @@ def test_a_port_that_cannot_be_used_is_refused(monkeypatch, value):
     with pytest.raises(LabError) as caught:
         default_port()
     assert caught.value.code == "bad_port"
+
+
+def test_threads_default_to_half_the_cpus(monkeypatch):
+    monkeypatch.delenv("MODELLAB_THREADS", raising=False)
+    monkeypatch.setattr("os.cpu_count", lambda: 8)
+    assert torch_threads() == 4
+    monkeypatch.setattr("os.cpu_count", lambda: 1)
+    assert torch_threads() == 1
+    monkeypatch.setattr("os.cpu_count", lambda: None)
+    assert torch_threads() == 1
+
+
+def test_threads_can_be_set_with_MODELLAB_THREADS(monkeypatch):
+    monkeypatch.setenv("MODELLAB_THREADS", "3")
+    assert torch_threads() == 3
+
+
+@pytest.mark.parametrize("value", ["none", "0", "-2", "1.5"])
+def test_a_thread_count_that_cannot_be_used_is_refused(monkeypatch, value):
+    monkeypatch.setenv("MODELLAB_THREADS", value)
+    with pytest.raises(LabError) as caught:
+        torch_threads()
+    assert caught.value.code == "bad_threads"
+
+
+def test_the_app_uses_the_thread_count(tmp_path, monkeypatch):
+    from modellab.app import create_app
+
+    before = torch.get_num_threads()
+    monkeypatch.setenv("MODELLAB_THREADS", "1")
+    try:
+        create_app(tmp_path / "data")
+        assert torch.get_num_threads() == 1
+    finally:
+        torch.set_num_threads(before)

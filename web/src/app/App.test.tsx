@@ -20,7 +20,7 @@ function renderAt(path: string) {
 describe("routes", () => {
   beforeEach(() => {
     fakeEventSource();
-    fakeFetch({ "/api/system": { body: { device: "cpu", devices: ["cpu"], torch_version: "2", data_dir: "/d" } }, "/api/runs": { body: [] } });
+    fakeFetch({ "/api/system": { body: { device: "cpu", devices: ["cpu"], torch_version: "2", data_dir: "/d", threads: 2 } }, "/api/runs": { body: [] } });
   });
 
   it("opens the datasets screen first", async () => {

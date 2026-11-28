@@ -75,20 +75,78 @@ def test_a_missing_asset_is_a_404_not_the_page(served):
     assert response.status_code == 404
 
 
+def raw_get(app, path: str) -> tuple[int, bytes]:
+    """GET `path` exactly as written, straight into the app.
+
+    An HTTP client tidies a path before sending it (httpx drops `..` segments, and
+    reads `//x/...` as the host `x`); a person's browser may not, and curl's
+    `--path-as-is` certainly does not, so the server must cope with the raw form.
+    """
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
+        "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
+        "query_string": b"", "headers": [(b"host", b"testserver")],
+        "client": ("127.0.0.1", 1), "server": ("testserver", 80),
+    }
+    status, body = 0, b""
+
+    async def run() -> None:
+        sent = asyncio.Event()
+        requested = False
+
+        async def receive() -> dict:
+            nonlocal requested
+            if not requested:
+                requested = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            # Then the client goes away, once the whole response has arrived.
+            await sent.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message: dict) -> None:
+            nonlocal status, body
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            elif message["type"] == "http.response.body":
+                body += message.get("body", b"")
+                if not message.get("more_body", False):
+                    sent.set()
+
+        await asyncio.wait_for(app(scope, receive, send), timeout=10)
+
+    asyncio.run(run())
+    return status, body
+
+
 def test_a_path_cannot_climb_out_of_the_dist_folder(served, web_dist):
-    secret = web_dist.parent / "secret.txt"
     for path in (
-        "/../secret.txt",
         "/%2e%2e/secret.txt",
         "/..%2fsecret.txt",
         "/%2e%2e%2fsecret.txt",
-        f"/{secret}",  # an absolute path: //<tmp>/secret.txt
         "/outside.txt",  # a link inside the folder that points out of it
     ):
         response = served.get(path)
         assert "not for the browser" not in response.text, path
         assert response.status_code == 200, path
         assert response.text == INDEX, path
+
+
+def test_a_raw_path_cannot_climb_out_of_the_dist_folder(served, web_dist):
+    secret = web_dist.parent / "secret.txt"
+    for path in ("/../secret.txt", "/assets/../../secret.txt", f"/{secret}"):  # the last is //<tmp>/secret.txt
+        status, body = raw_get(served.app, path)
+        assert b"not for the browser" not in body, path
+        assert status in (200, 404), path
+    assert raw_get(served.app, "/../secret.txt") == (200, INDEX.encode())
+    assert raw_get(served.app, f"/{secret}") == (200, INDEX.encode())
+
+
+def test_an_absolute_path_through_the_client_is_not_followed(served, web_dist):
+    # Written out in full, so httpx sends the path //<tmp>/secret.txt as it is.
+    secret = web_dist.parent / "secret.txt"
+    response = served.get(f"http://testserver/{secret}")
+    assert response.status_code == 200
+    assert response.text == INDEX
 
 
 def test_climbing_out_through_assets_gets_a_404_not_the_file(served):

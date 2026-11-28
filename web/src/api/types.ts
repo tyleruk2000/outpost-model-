@@ -108,6 +108,8 @@ export interface SystemInfo {
   devices: Device[];
   torch_version: string;
   data_dir: string;
+  /** CPU threads PyTorch may use: `MODELLAB_THREADS`, or half the CPUs. */
+  threads: number;
 }
 
 // ---------------------------------------------------------------- datasets
