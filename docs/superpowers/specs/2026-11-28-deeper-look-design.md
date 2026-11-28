@@ -1,6 +1,6 @@
 # Deeper look: design
 
-Date: 2026-11-28. Status: awaiting approval. Builds on
+Date: 2026-11-28. Status: approved by the owner, 2026-11-28. Builds on
 [the model lab design](2026-11-28-model-lab-design.md), which stays in force: its goals,
 non-goals, anti-goals and constraints apply here unless this document says otherwise.
 
@@ -295,6 +295,22 @@ this lab uses for that layer and why; and **where in the lab the layer can be se
 working**, marked "here now", or "comes with the embedding / tuning / retrieval lab".
 The page is honest that today the lab demonstrates the bottom of the stack in depth and
 the upper layers hardly at all.
+
+### M. Talk to it from other programs
+
+The lab offers the chat API that Ollama, LM Studio and llama.cpp's server offer (the
+"OpenAI-compatible" one): list models, and chat completions with and without streaming.
+Each run with a checkpoint appears as a model. Outpost's Chat, or any other program
+that can use such a server, can then be pointed at the lab and will get replies from a
+model the person trained. The conversation is laid out as the lab's Chat lays it out,
+and the same honesty applies: a reply is a continuation, not an answer. Off by default,
+switched on in the lab (it lets another local program drive the model); loopback only,
+like everything else. The stack page uses it as the live example of the "model access
+and serving" layer, with instructions for pointing Outpost at it.
+
+Exporting a from-scratch model to a file Ollama can load is not attempted: its
+home-made tokeniser does not fit the formats those tools expect. Export belongs to the
+tuning lab, where it is the normal route.
 
 ## Which views work for other model kinds
 

@@ -1,0 +1,396 @@
+# Deeper Look Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Turn the model lab from "watch a model work" into "take it apart, break it, and learn to build one": the arithmetic of a forward pass and of a training step, attribution and ablation, surprise, neurons, a timeline, break-it switches and experiments, run comparison, runnable code, exercises, more data sources, a stack guide, and an OpenAI-compatible chat API.
+
+**Architecture:** Everything is another view of the same checkpoints. The server gains new modules beside the existing ones (`inspect/trace.py`, `inspect/attribution.py`, `inspect/surprise.py`, `inspect/neurons.py`, `training/one_step.py`, `training/experiments.py`, `openai/`, `snippets/`, `lab.py`); the teaching code gains only plain switches and one `edits` argument. The web app gains panels in Explore, views under Runs and Train, a Map page and a Settings page.
+
+**Tech Stack:** As the model lab (Python 3.13, uv, FastAPI, PyTorch, pytest; React, Vite, TypeScript, TanStack Query, Vitest; Playwright). New: `python-multipart` (uploads), `pypdf` (PDF text), NumPy (already present) for the plain-arrays example.
+
+**Spec:** `docs/superpowers/specs/2026-11-28-deeper-look-design.md`, which builds on `docs/superpowers/specs/2026-11-28-model-lab-design.md`. Read both. `docs/architecture.md` and `CONTRIBUTING.md` describe the code as built.
+
+## Global Constraints
+
+- Everything in the model lab plan's Global Constraints still binds: no black boxes in `server/modellab/{model,tokenisers,training}`; comments explain why, shapes at each step, docstrings on public functions; loopback only, no outbound request; state is files under the data directory; errors are `LabError(code, message, hint)`; British spelling, sentence case; every web screen has loading, empty and error states, an `ExplainPanel` and (where code exists) a `CodeExcerpt`; styling from tokens only; tests on CPU with no network.
+- Every value shown is computed from the person's checkpoint and prompt. No illustrative data anywhere.
+- `model/gpt.py` and `training/loop.py` must stay as readable as they are. A switch is one plain `if` with a comment on what is left out and why anyone would. If a feature cannot be added plainly it goes in a new file that calls the model's own modules.
+- Inspection and all new checkpoint work run on the CPU adapter. No request may take more than about 3 seconds on a Medium model on a laptop CPU; longer work is a background task with progress events.
+- New Explore abilities go through the adapter as optional abilities a kind lists (`surprise`, `components`, `neurons`, `timeline`); the Walkthrough and One step are for the hand-written GPT only (`walkthrough`, `one_step`). A panel a model cannot offer is absent with a line saying why.
+- Old runs and checkpoints (made before this plan) keep working everywhere they did; a new view that needs something an old checkpoint lacks says what is missing.
+- Prompts are sent as token ids wherever ids are available (as Explore does now).
+- Full server suite stays under three minutes; anything slower is marked `slow` and excluded by default.
+- Commit after each task on branch `claude/friendly-edison-ja2seg`. Commands: `cd server && uv run pytest`; `cd web && pnpm test && pnpm typecheck && pnpm build`; `pnpm --dir e2e exec playwright test --trace off`.
+
+## Review Focus
+
+1. **A prompt or text at the limits** (one token; longer than the context; containing unknown characters; 20,000 tokens pasted into Surprise): each new view states what it did (truncated, windowed, refused with a limit). Tests in Tasks 5, 7, 8.
+2. **Switching off everything, or nothing**: ablating nothing returns identical odds; ablating a whole block equals removing it; ablating every component still returns finite odds. Tests in Task 7.
+3. **A model trained with a switch off** (no position embeddings, no MLP, no layer norm): every existing and new view still works or says why not (the embeddings panel with no position table; the walkthrough skipping absent steps). Tests in Tasks 1, 5, 7.
+4. **Uploads that are not what they claim** (a 200 MB file; a PDF with no text layer; a binary file named `.txt`; a file name with `../`): refused or skipped with a reason, nothing written outside the data directory. Tests in Task 11.
+5. **Deleting or queueing while things run** (delete the active run; delete a run whose adapter is in memory; queue three runs and stop the first; restart the server with a queue): clear refusals and a queue that survives. Tests in Tasks 2, 3.
+
+## File Structure
+
+```
+server/modellab/
+  lab.py                      public helpers for snippets and examples
+  model/gpt.py                + switches on GPTConfig, + `edits` on forward, + step anchors
+  model/edits.py              Edits: which component outputs to replace, and how
+  training/loop.py            + snapshots, + clipping/warm-up off
+  training/one_step.py        one training step taken apart
+  training/experiments.py     the guided-experiment catalogue; queueing a pair
+  training/worker.py, runs.py + queue, delete, disk use, snapshots, experiment tags
+  kinds/base.py, gpt_kind.py  + abilities, component outputs, switches as fields
+  inspect/trace.py            the forward pass as ordered steps
+  inspect/attribution.py      direct contribution per component
+  inspect/surprise.py         per-token loss over any text
+  inspect/neurons.py          top-activating passages index (background task)
+  inspect/timeline.py         one head's row / aligned vocab map across snapshots
+  datasets/sources.py         folder, upload and pasted sources; HTML and PDF text
+  openai/routes.py            /v1/models, /v1/chat/completions
+  settings.py                 small persisted settings (the API switch)
+  snippets/                   templates.py, routes.py
+examples/                     runnable scripts, incl. attention_numpy.py
+exercises/                    stubs + tests; solutions are the lab's own code
+web/src/features/
+  explore/  Walkthrough, Attribution, Surprise, Neurons panels
+  runs/     OneStep, Timeline, CompareRuns, experiment page, delete
+  train/    switches, snapshots and disk, Experiments
+  datasets/ sources (folder, upload, paste), statistics
+  map/      the stack page          settings/  the API switch
+docs/       concepts/*, experiments.md, build-your-own.md, the-stack.md, updates
+```
+
+Shared shapes (Python; mirrored in `web/src/api/types.ts` by the web task that first uses each):
+
+```python
+Component = {"kind": "embed" | "head" | "mlp", "layer": int | None, "head": int | None}   # "embed" has no layer
+Ablation  = {"components": list[Component], "mode": "zero" | "mean"}                      # a block = all its heads + its mlp
+TraceStep = {"id": str, "title": str, "formula": str, "layer": int | None, "head": int | None,
+             "excerpt": str, "line": int, "inputs": list[Value], "output": Value, "note": str}
+Value     = {"name": str, "shape": list[int], "kind": "vector" | "matrix" | "scalar",
+             "values": list, "row": int | None, "labels": list[str] | None}
+```
+
+---
+
+### Task 1: Break-it switches in the model and loop
+
+**Files:** Modify `server/modellab/model/gpt.py`, `training/loop.py`, `kinds/gpt_kind.py`, `inspect/service.py`; create `server/modellab/model/edits.py`; tests in `server/tests/test_switches.py`, `test_edits.py`.
+
+**Interfaces — produces:**
+- `GPTConfig` gains `use_position: bool = True`, `use_causal_mask: bool = True`, `use_residual: bool = True`, `use_layer_norm: bool = True`, `use_mlp: bool = True`, `tie_weights: bool = True`. Run config gains the same keys (same defaults) plus `grad_clip` accepting `0` for "off" and `warmup_steps` `0` for "off" (already valid). A checkpoint without the keys loads with the defaults.
+- `Edits` (in `model/edits.py`): built from an `Ablation`; `GPT.forward(..., edits: Edits | None = None)`. With `edits`, a named head's output (its slice of the per-head mixed values, before the output projection) or an MLP's output is replaced by zeros, or by its mean over positions. `Edits` and `cache` cannot be combined (`ValueError`).
+- `GPTKind.settings()` lists the six switches as fields of a new type `"switch"` in a group `"Break it"`, each with `help` (what is removed), `look_for` (what the person should see) and `why`. `validate` accepts them. `parameter_count` accounts for `use_position`, `use_mlp`, `use_layer_norm`, `tie_weights`.
+- `inspect` embeddings part returns `position: null` when `use_position` is false (already supported for adapters without a table).
+
+- [ ] **Step 1: Failing tests**
+
+```python
+def test_defaults_change_nothing():            # same seed: logits with all-default switches equal a model built from the old config
+def test_no_causal_mask_lets_early_positions_see_later_ones():   # change idx[:, 7] → logits[:, :7] change
+def test_no_position_makes_output_order_blind(): # with a single block and no mask: permuting earlier tokens leaves the last logits unchanged (atol 1e-5)
+def test_no_residual_no_layer_norm_no_mlp_untied_each_build_and_train_one_step(): ...   # finite loss, right parameter_count
+def test_old_checkpoint_without_switch_keys_loads(): ...
+def test_empty_edits_change_nothing():         # allclose to no edits
+def test_zeroing_every_component_of_a_block_equals_skipping_it(): ...
+def test_mean_edit_replaces_with_position_mean(): ...
+def test_edits_with_cache_is_refused(): ...
+def test_settings_list_switches_with_look_for_text(lab): ...
+```
+
+- [ ] **Step 2:** Run, fail, implement, pass; existing suite green; excerpt regions intact. Commit.
+
+### Task 2: Snapshots, disk use and deleting runs
+
+**Files:** Modify `training/loop.py`, `runs.py`, `worker.py`, `routes.py`, `kinds/registry.py`, `kinds/gpt_kind.py`; tests `test_snapshots.py`, extend `test_runs_api.py`.
+
+**Interfaces — produces:**
+- Run config `snapshot_interval: int` (0 = none, default 0). A snapshot is `snapshots/step_<N>.pt` holding `{"model", "step", "config"}` only. The loop saves one at each multiple and never at a step that has a full checkpoint.
+- `RunInfo` gains `snapshots: list[int]`, `disk_bytes: int`. `load_adapter` accepts any step in `checkpoints ∪ snapshots`. `RunInfo.steps_available` is their sorted union.
+- `GPTKind.disk_estimate(config, vocab_size) -> {"checkpoint_bytes", "snapshot_bytes", "total_bytes"}`, included in a new `POST /api/kinds/{id}/estimate {config}` → `{"parameters", "device", "disk"}`.
+- `DELETE /api/runs/{id}` (refused with `run_in_progress` for the active or a queued run; clears the adapter memory for it) and `DELETE /api/runs/{id}/snapshots`. Deleting removes the folder under the data directory and nothing else.
+- Continue and One step need a full checkpoint: asking for a snapshot step is `LabError("needs_full_checkpoint")`.
+
+- [ ] **Step 1: Failing tests:** snapshots saved at their interval and are under 40% of a full checkpoint's size; explore-style `load_adapter` works from a snapshot; continue from a snapshot step is refused; `disk_bytes` matches the folder; delete removes the folder and a later GET is 404; deleting the active run is 409; the estimate is within 10% of what a tiny run actually wrote.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 3: Run queue and experiments
+
+**Files:** Modify `training/worker.py`, `runs.py`, `routes.py`, `app.py`; create `training/experiments.py`; tests `test_queue.py`, `test_experiments.py`.
+
+**Interfaces — produces:**
+- `POST /api/runs` while a run is active now queues (status `queued`, position reported) instead of refusing; queue limit 10 (`queue_full`). The worker starts the next queued run when one ends, whatever its end state. `POST /api/runs/{id}/stop` on a queued run removes it from the queue (status `stopped`). The queue is the set of `queued` runs ordered by `created_at`, so it survives a restart; at start-up queued runs stay queued and the first starts.
+- `RunInfo` gains `experiment: {"id", "name", "role": "baseline" | "variant"} | None`, `queue_position: int | None`.
+- `experiments.CATALOGUE: list[Experiment]`: `{"id", "title", "question", "look_for", "why", "where": "<screen/panel to open>", "base": {...config overrides}, "variant": {...config overrides}, "measured": {...} | None}` covering the eight switches of the spec plus: learning rate too high; too low; one head against four; wide-shallow against narrow-deep; tiny context; character against byte-pair tokens; overfitting a tiny dataset. `measured` is filled by Task 13.
+- `GET /api/experiments/catalogue`; `POST /api/experiments {catalogue_id, dataset_id, tokeniser_id, overrides?}` → creates both runs (tagged, queued in order) and returns `{"id", "runs": [RunInfo, RunInfo]}`; `GET /api/experiments` (those started), `GET /api/experiments/{id}`.
+- `GET /api/runs/{id}/losses` → `{"steps": [{"step","loss"}], "evals": [{"step","train_loss","val_loss","sample"}], "tokens_per_step": int}` (light: no histograms), for comparison.
+
+- [ ] **Step 1: Failing tests:** a second POST is queued and starts when the first finishes; three queued, stop the first active → the next starts; a queued run can be removed; the queue survives `create_app` being called again; the eleventh is `queue_full`; an experiment creates two tagged runs that both finish; the catalogue has an entry for every switch and each has non-empty `look_for` and `why`; `/losses` carries no histograms.
+- [ ] **Step 2:** Run, fail, implement, pass. Update the one existing test that expected `run_in_progress` on a second POST. Commit.
+
+### Task 4: Abilities, component outputs and the public `lab` module
+
+**Files:** Modify `kinds/base.py`, `gpt_kind.py`, `kinds/routes.py`; create `server/modellab/lab.py`; tests `test_abilities.py`, `test_lab.py`.
+
+**Interfaces — produces:**
+- `ModelKind.abilities: list[str]`; GPT: `["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"]`. Exposed in `/api/kinds` and on `ArchInfo` as `abilities`.
+- `ComponentAdapter(GeneratingAdapter, Protocol)`:
+  - `components(ids) -> {"embed": Tensor (T, C), "heads": Tensor (L, H, T, C), "mlps": Tensor (L, T, C), "final_scale": Tensor (T, 1), "final_bias_logits": Tensor (V,)}`: each component's own addition to the residual stream (a head's is its mixed values passed through its slice of the output projection), such that `embed + heads.sum((0,1)) + mlps.sum(0)` equals the final residual stream (atol 1e-4) when residuals are on.
+  - `forward(ids, want, ablation: Ablation | None = None)`; `generate(ids, ablation=None, **options)`.
+  - `mlp_activations(ids) -> Tensor (L, T, 4C)` (after GELU).
+  - `require_ability(adapter, name)` raises `LabError("ability_unavailable", …)`.
+- `modellab.lab`: `open_lab(data_dir=None)`, `lab.runs()`, `lab.load(run_id, step=None) -> Loaded` with `.model` (the `GPT`), `.tokeniser`, `.adapter`, `.encode(text)`, `.decode(ids)`, `.forward(ids, capture=True) -> (logits, Capture)`, `.config`. Importing it starts no server.
+
+- [ ] **Step 1: Failing tests:** components sum to the residual stream; `unembed`-ing the summed components equals the logits; a model with `use_mlp` off reports zero MLP contributions; `require_ability` refuses the test `DummyKind`; `lab.load` on a trained run reproduces `/api/inspect`'s top candidate; importing `modellab.lab` does not import `modellab.app`.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 5: The forward pass as a trace
+
+**Files:** Create `inspect/trace.py`; modify `model/gpt.py` (line anchors only), `inspect/routes.py`, `source/excerpts.py`; tests `test_trace.py`.
+
+**Interfaces — produces:**
+- Line anchors in `gpt.py`: a trailing comment `# [step: <id>]` on the line that performs each operation. `excerpts.py` exposes `step_line(step_id) -> {"excerpt", "file", "line"}`.
+- `trace(adapter, ids, position, head) -> list[TraceStep]`, computed by calling the model's own modules in order (not by re-implementing them), in the spec's order. For each block: `ln1, qkv, scores, mask, softmax, mix, proj, add_attn, ln2, mlp_up, gelu, mlp_down, add_mlp`; before: `tok_emb, pos_emb, add_emb`; after: `ln_f, unembed, softmax_out`. Steps for a part switched off in the config are omitted. Attention steps are for the chosen head. `Value.values` for vectors are the chosen position's (length C or D, or V truncated to the top 50 with `labels`); matrices are capped at 64 × 64 around the row in use, with `row` set; numbers rounded to 4 places. `note` is a sentence built from the numbers ("the largest score, 3.12, is against 'm' (token 24)").
+- `POST /api/inspect/trace {run_id, step, text | ids, position, head}` → `{"tokens", "position", "steps": [TraceStep], "truncated"}`. Needs ability `walkthrough`.
+
+- [ ] **Step 1: Failing tests:**
+
+```python
+def test_trace_final_output_equals_the_forward_pass():   # softmax_out values match /api/inspect odds.raw (1e-3)
+def test_every_operation_is_a_step_and_every_anchor_resolves():   # the set of step ids equals the set of `# [step: …]` anchors in gpt.py; each line contains real code
+def test_residual_adds_are_consistent():                 # add_attn.output == its inputs' sum (1e-4)
+def test_attention_step_rows_sum_to_one_and_respect_the_mask(): ...
+def test_switched_off_parts_are_omitted():               # model with use_mlp False has no mlp_* steps; use_position False has no pos_emb
+def test_single_token_prompt_and_truncated_prompt(): ...
+def test_kind_without_walkthrough_is_refused(): ...
+```
+
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 6: One training step, taken apart
+
+**Files:** Create `training/one_step.py`; modify `training/loop.py` (only if a helper must be exposed), `training/routes.py`; tests `test_one_step.py`.
+
+**Interfaces — produces:**
+- `POST /api/runs/{id}/one-step {step: int | null, seed: int, steps: int (1–20), weight: "largest" | {"parameter": str, "index": list[int]}}`; `step: null` means fresh weights from the run's config and seed. Stateless: it rebuilds the model and optimiser from the checkpoint, takes `steps` steps on batches seeded `seed, seed+1, …` in memory, and reports the last one in full:
+  - `batch`: up to 4 windows as `{"inputs": [Token], "targets": [Token]}`;
+  - `forward`: `{"loss", "per_position": [[float]]}` for those windows;
+  - `backward`: `[{"name", "grad_norm"}]` ordered from the output back to the embeddings, `total_norm`, `clip_at`, `clipped: bool`;
+  - `update`: for the chosen weight `{"parameter", "index", "value", "grad", "grad_after_clip", "m", "v", "m_hat", "v_hat", "lr", "weight_decay", "decayed": bool, "step_size", "new_value"}` and `arithmetic`: the AdamW update written out as strings with the numbers in;
+  - `after`: `{"loss_before", "loss_after"}` on the same batch;
+  - `history`: `[{"loss_before", "loss_after"}]` for every step taken.
+- Nothing is written to the run. Needs ability `one_step` and a full checkpoint.
+
+- [ ] **Step 1: Failing tests:** one sandbox step from checkpoint N on the batch the loop would draw equals the real loop's step N+1 (loss and the chosen weight's new value, 1e-6); `new_value` equals `value − step_size − decay term` recomputed in the test from the reported numbers; `loss_after < loss_before` for a fresh model at a sane learning rate; `steps: 3` returns three history rows and is deterministic; the run's files are untouched (mtimes); a snapshot step is `needs_full_checkpoint`; 1-D parameters report `decayed: false`.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 7: Attribution and switching components off
+
+**Files:** Create `inspect/attribution.py`; modify `inspect/service.py`, `inspect/routes.py`, `chat/routes.py`; tests `test_attribution.py`.
+
+**Interfaces — produces:**
+- `POST /api/inspect/attribution {run_id, step, text | ids, position, candidate: int | null}` → `{"candidate": Token, "logit", "contributions": [{"component": Component, "logit": float}], "bias": float, "approximation": "…"}`: each component's addition at `position`, scaled by the final layer norm's actual scale at that position (held fixed) and passed through the unembedding; contributions plus `bias` sum to `logit`.
+- `/api/inspect` and `/api/generate` accept `ablation: Ablation | null`; the response of `/api/inspect` with `odds` and an ablation also carries `odds.baseline` (the raw odds without it).
+- Ability `components` required.
+
+- [ ] **Step 1: Failing tests:** contributions + bias equal the candidate's logit (1e-3); the top head by contribution, when zero-ablated, lowers the candidate's probability; ablating nothing gives identical odds; ablating every head and MLP of a block equals a model with that block removed; ablating everything still returns finite odds; `mean` and `zero` differ; generation with an ablation runs and differs from without; a model with `use_layer_norm` off still attributes (scale 1).
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 8: Surprise
+
+**Files:** Create `inspect/surprise.py`; modify `inspect/routes.py`; tests `test_surprise.py`.
+
+**Interfaces — produces:** `POST /api/inspect/surprise {run_id, step, text | ids, step2: int | null, run2: str | null}` → `{"tokens": [{"token": Token, "loss": float | null, "prob", "rank", "expected": Token}], "mean_loss", "windows": int, "stride": int, "truncated": bool, "second": [...same per token...] | null}`. The first token has `loss: null` (nothing to predict it from). Texts longer than the context are read in windows of `block_size` with stride `block_size // 2`, each token scored from the window that gives it the most context; limit 20,000 tokens (`text_too_long`, naming the limit). A second checkpoint must share the tokeniser (`tokeniser_mismatch`). Ability `surprise`.
+
+- [ ] **Step 1: Failing tests:** `mean_loss` over a validation passage shorter than the context equals `F.cross_entropy` on it (1e-4); windowed scoring gives each token at least `block_size // 2` tokens of context once available; an unseen-character token has high loss and is reported, not an error; 20,001 tokens is refused; `second` differences are finite; a model's own greedy continuation scores lower mean loss than shuffled text.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 9: Neurons
+
+**Files:** Create `inspect/neurons.py`; modify `inspect/routes.py`, `app.py`; tests `test_neurons.py`.
+
+**Interfaces — produces:**
+- A background task (thread; work is torch on CPU, bounded) that scans a fixed, seeded sample of the training split (at most 2,000 windows) and keeps, per layer and neuron, the top 12 activations with their context (token ids of the window, the position) and the firing rate (fraction of positions with activation > 0). Stored at `runs/<id>/neurons/step_<N>.pt`; progress as `neurons.progress` events; one build at a time.
+- `POST /api/runs/{id}/neurons/build {step}`; `GET /api/runs/{id}/neurons/status?step=` → `{"state": "none" | "building" | "ready", "done", "total"}`; `GET /api/runs/{id}/neurons?step=&layer=&neuron=` → `{"firing_rate", "examples": [{"tokens": [Token], "position", "activations": [float]}], "raises": [Candidate-like top 10], "lowers": [...]}` where raises/lowers are the neuron's output weights through the unembedding; `POST /api/runs/{id}/neurons/active {step, text | ids, position, layer}` → the 20 most active neurons at that position.
+- Ability `neurons`. A model with `use_mlp` off has none (`ability_unavailable`).
+
+- [ ] **Step 1: Failing tests:** build reaches `ready` and reports progress; each example's stored activation equals a fresh forward pass's; examples are sorted and distinct; `raises[0]`'s logit effect is the largest; asking before building is `neurons_not_built`; deleting the run removes the index; building twice is idempotent.
+- [ ] **Step 2:** Run, fail, implement, pass; the test build uses a tiny run and under 200 windows. Commit.
+
+### Task 10: Timeline data
+
+**Files:** Create `inspect/timeline.py`; modify `inspect/routes.py`; tests `test_timeline.py`.
+
+**Interfaces — produces:**
+- `POST /api/runs/{id}/timeline/attention {text | ids, position, layer, head}` → `{"steps": [int], "rows": [[float]]}`: that head's attention row at every available step (checkpoints and snapshots; at most 60, evenly thinned beyond that).
+- `GET /api/runs/{id}/timeline/vocab-map` → `{"steps": [int], "frames": [[{"id","x","y"}]], "tokens": [Token]}`: each step's PCA map rotated (orthogonal Procrustes, reflection allowed) to best match the previous frame.
+- `POST /api/runs/{id}/timeline/surprise {text | ids}` → per-step per-token losses and mean.
+- Ability `timeline`.
+
+- [ ] **Step 1: Failing tests:** rows sum to 1 at every step; the aligned map's frame-to-frame movement is no larger than the unaligned one's (and strictly smaller when a frame was mirrored on purpose in the test); mean surprise falls from the first to the last snapshot of a trained run; a run with one checkpoint returns one frame; more than 60 steps are thinned to 60 including first and last.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 11: More data sources
+
+**Files:** Create `datasets/sources.py`; modify `datasets/store.py`, `datasets/routes.py`, `server/pyproject.toml`, `THIRD-PARTY.md`; tests `test_sources.py`, extend `test_datasets.py`.
+
+**Interfaces — produces:**
+- `POST /api/uploads` (multipart, one file, limit 50 MB → `upload_too_large`) → `{"id", "name", "bytes"}`; stored under `<data>/uploads/<id>/` with a sanitised name; uploads unused after 24 hours are cleared at start-up.
+- `POST /api/datasets {name, sources: [Source], source_dir?}` where `Source` is `{"type": "folder", "path", "extensions": [str] | null}` | `{"type": "upload", "id"}` | `{"type": "text", "title", "text"}` | `{"type": "sample"}`. The old body (`source_dir`) still works. `extensions` adds to the defaults (`.md`, `.txt`, `.html`, `.htm`, `.pdf`); named extras are read as plain text.
+- Extraction: HTML with the standard library parser (text of the body; scripts, styles and markup dropped; block elements become line breaks); PDF with `pypdf` (a PDF yielding no text is skipped with reason "no text layer; this looks like a scan"); anything that is not valid UTF-8 text is skipped with a reason. Each file still gives its last 10% to validation.
+- `DatasetInfo` gains `sources: [{"type", "label", "files": int, "chars": int}]` and `stats: {"chars", "words", "lines", "top_chars": [[str, int]], "top_words": [[str, int]], "distinct_chars"}`. Uploaded and pasted text is copied into the dataset folder; source folders are only read; the two-way folder rule still holds.
+
+- [ ] **Step 1: Failing tests:** a dataset from a folder + an upload + pasted text records three sources with right counts; HTML markup and script text are absent from `train.txt`; a text PDF (generate one in the test with `pypdf` or a fixture) is read and an image-only one is skipped with the reason; a binary file named `.txt` is skipped; an upload named `../../x.txt` is stored under the uploads folder with a safe name; a 51 MB upload is refused without being buffered whole in memory; a `.py` file is read only when `.py` is named; the old request body still works; stats are right on a known text.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 12: The OpenAI-compatible chat API
+
+**Files:** Create `server/modellab/settings.py`, `openai/__init__.py`, `openai/routes.py`; modify `app.py`, `hosts.py` (only if needed); tests `test_openai_api.py`, `test_settings.py`.
+
+**Interfaces — produces:**
+- `settings.py`: `<data>/settings.json`, atomic; `GET /api/settings`, `PUT /api/settings {"openai_api": bool}`; default off.
+- `GET /v1/models` → `{"object": "list", "data": [{"id": "lab-<run_id>" , "object": "model", "owned_by": "model-lab", …}]}` for every run with a checkpoint (latest step).
+- `POST /v1/chat/completions {model, messages: [{role: "system" | "user" | "assistant", content}], stream?, temperature?, max_tokens?, top_k?, seed?}` → the standard completion object, or with `stream: true` server-sent `chat.completion.chunk` events ending `data: [DONE]`. `user` → "You", `assistant` → "Model"; `system` messages are placed first as plain lines; laid out and cut exactly as `/api/chat` does (reuse its functions). Unknown model → 404 in the OpenAI error shape (`{"error": {"message", "type", "code"}}`); when the switch is off every `/v1` route is 403 in that shape with a message saying where to turn it on. Usage token counts are real.
+- The loopback Host/Origin rule applies unchanged; a request with no `Origin` (a server-side program such as Outpost) passes.
+
+- [ ] **Step 1: Failing tests:** off by default → 403; on → models lists the trained run; a completion's text equals `/api/chat`'s reply for the same messages and seed; streaming yields chunks whose concatenation equals the non-streamed text and ends with `[DONE]`; a foreign Host is still refused; unknown model is a 404 in the OpenAI shape; `max_tokens` is honoured; content given as the list-of-parts form (`[{type: "text", text}]`) is accepted.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 13: Calibrate the experiments
+
+**Files:** Create `scripts/calibrate_experiments.py`, `docs/experiments.md`, `server/tests/test_experiment_effects.py` (marked `slow`); modify `training/experiments.py`, `kinds/gpt_kind.py` (switch wording), `server/pyproject.toml` (register the `slow` marker, excluded by default).
+
+- For every catalogue entry: run baseline and variant on the built-in sample text (and, where the effect needs more text, say so and use a documented synthetic text the script generates), at a size that trains in at most about two minutes each on a laptop CPU; choose the preset (size, steps, learning rate, depth) at which the stated effect appears in at least 3 of 3 seeds; record the numbers (final losses, the step of any spike, gradient norms by layer where relevant).
+- Write what was observed into each entry's `measured` and reword `look_for` / `why` and the switch fields' `look_for` to match what actually happens. An effect that cannot be shown reliably is reworded to what does happen, or the entry is dropped; the report lists each such case and why.
+- `docs/experiments.md`: one section per experiment with the settings, the measured numbers, a sentence on what they show, and how to rerun (`uv run python scripts/calibrate_experiments.py --only <id>`).
+- The slow test asserts each kept effect in its calibrated form (for example `variant.val_loss > baseline.val_loss * 1.1`), one seed.
+
+- [ ] **Step 1:** Write the script and the slow test first; run the calibration; record results.
+- [ ] **Step 2:** Update catalogue and wording; `uv run pytest -m slow tests/test_experiment_effects.py` passes; default suite unchanged in time. Commit. The report must state, per experiment: kept as specified / reworded (old → new) / dropped (why).
+
+### Task 14: Train — switches, snapshots, disk, experiments, queue
+
+**Files:** Modify `web/src/features/train/*`, `web/src/api/types.ts`, `web/src/content/explain.ts`; create `web/src/features/train/{Experiments,BreakIt}.tsx`; tests alongside.
+
+**Behaviour:** The form renders the `"switch"` fields in a "Break it" group, each with its help, `look_for` and `why`; a model with any switch on is marked on the run page and list. The live estimate comes from `POST /api/kinds/{id}/estimate` (debounced; parameters, the device Auto will use, disk for checkpoints and snapshots). Snapshot interval field with an "about 20 across the run" button. Starting while a run is active says "This will queue behind run X" and queues. An **Experiments** tab lists the catalogue: the question, what to look for, the measured result if any, dataset and tokeniser pickers, and "Run both" (posts the experiment, opens its page). Explain topics: `break_it`, `experiments`, `snapshots`.
+
+- [ ] **Step 1: Failing tests:** switches render with look-for text; the estimate request carries the current config and its disk figure shows; "about 20" sets `snapshot_interval = max(1, steps // 20)`; submitting while active shows the queue notice and posts; "Run both" posts `{catalogue_id, dataset_id, tokeniser_id}` and navigates; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; checked in the browser. Commit.
+
+### Task 15: Runs — compare, experiment page, delete, disk, queue
+
+**Files:** Create `web/src/features/runs/{CompareRuns,ExperimentPage,DeleteRun}.tsx`, `compare.ts`; modify the runs list, run view and routes; tests.
+
+**Behaviour:** The runs list shows queue position, experiment tag, switches-on marker, disk used, and checkboxes with "Compare selected" → `/runs/compare?ids=a,b,c`. Compare: one `LineChart` of training and validation loss for every run (x by step or by tokens seen), a table of only the settings that differ (`settingsDiff(runs) -> rows`, pure, in `compare.ts`), final losses, and samples at the nearest matching evaluation steps side by side. Experiment page (`/experiments/:id`): the question, what to look for, why, the two runs' status, then the compare view for them and a link to the panel named in `where`. Delete run and delete snapshots with a confirmation naming what is removed and how much disk; refused states shown. Uses `/losses`, never `/metrics`, for comparison.
+
+- [ ] **Step 1: Failing tests:** `settingsDiff` returns only differing keys and is empty for identical configs; the chart gets one training and one validation series per run; x-by-tokens multiplies steps by `tokens_per_step`; delete asks, calls DELETE and leaves the page; a 409 on delete is shown; the experiment page shows both runs and the look-for text; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check. Commit.
+
+### Task 16: Explore — the Walkthrough
+
+**Files:** Create `web/src/features/explore/{Walkthrough,TraceValue,walk.ts}.tsx`; modify `CodeExcerpt` (a `highlightLine` prop), Explore sections, explain topics `walkthrough` and one per step group (`walk_embeddings`, `walk_attention`, `walk_mlp`, `walk_unembed`); tests.
+
+**Behaviour:** A panel (shown when the kind has `walkthrough`) for the chosen prompt and token: a list of the steps grouped by stage and block, the current step in the centre with its formula, shapes, inputs and output drawn by `TraceValue` (a vector as a strip of cells with the number on hover and focus and a copy-as-list button; a matrix as a `Heatmap` with the row in use marked; a scalar as a number), the sentence `note`, and beside it the `CodeExcerpt` with that step's line highlighted and scrolled into view. Next and Previous (buttons and arrow keys), a head picker for attention steps, "jump to block N". `walk.ts`: `groupSteps`, `nextStep`, `prevStep`, pure. One request per (checkpoint, ids, position, head).
+
+- [ ] **Step 1: Failing tests:** stepping moves through every step in order and stops at the ends; choosing a head re-requests with that head; the excerpt receives the step's `excerpt` and `line`; a vector cell exposes its exact value to keyboard users; a model whose trace lacks MLP steps shows no MLP group; the panel is absent for a kind without the ability; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check in both themes on a Tiny and a Medium-shaped run (the step view must stay readable at width 288). Commit.
+
+### Task 17: Runs — One step
+
+**Files:** Create `web/src/features/runs/{OneStep,UpdateArithmetic}.tsx`; modify the run view and checkpoint list (an "Open one step" link per full checkpoint and "from fresh weights"); explain topics `one_step_batch`, `one_step_backward`, `one_step_update`; tests.
+
+**Behaviour:** `/runs/:id/one-step?step=N&seed=S`: five stages down the page as in the spec — the batch (inputs above targets, shifted by one, as `TokenStrip`s); forward (loss, and per-position loss shaded over the text); backward (gradient norm per layer as bars ordered output → embeddings, total against the clipping threshold); the optimiser (a weight picker: "largest gradient" or a parameter name and index; `UpdateArithmetic` renders the reported arithmetic line by line with each number labelled); after (loss before and after, the fall). "Step again" increases `steps` by one and shows the history as a small chart; "New batch" changes the seed. Excerpts: `get_batch`, `training_step`, `lr_schedule`, and the optimiser's.
+
+- [ ] **Step 1: Failing tests:** the request carries step, seed, steps and weight; "Step again" requests `steps + 1` and the history chart gains a point; choosing a weight re-requests; the arithmetic shows the reported numbers; a snapshot-only run explains it needs a full checkpoint; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check. Commit.
+
+### Task 18: Explore — Attribution and switching off
+
+**Files:** Create `web/src/features/explore/{Attribution,SwitchOff,ablation.ts}.tsx`; modify `OddsPanel`, `StepThrough`, Explore state (`off=` in the URL), explain topics `attribution`, `ablation`; tests.
+
+**Behaviour:** Attribution panel (ability `components`): candidate picker (default the top guess; any candidate from the odds list), a signed bar per component grouped by layer (embeddings, each head, each MLP), sorted or in model order, with the sum and the stated approximation. Switch-off control: a layers × heads grid of toggles plus an MLP toggle per layer and a "whole block" toggle, zero or average mode; with anything off, the odds panel shows before and after bars and the change in the candidate's probability, a banner says the model is damaged and lists what is off, and step-through generates from the damaged model. State lives in the URL (`off=h0.1,m2&mode=mean`). `ablation.ts`: `parseOff`, `formatOff`, `toggle`, pure.
+
+- [ ] **Step 1: Failing tests:** `parseOff`/`formatOff` round-trip; toggling a head adds it to the URL and the odds request carries the ablation; the odds panel shows baseline against damaged; the banner lists components; step-through's generate request carries the ablation; clicking a bar in Attribution toggles that component; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check. Commit.
+
+### Task 19: Explore — Surprise and Neurons
+
+**Files:** Create `web/src/features/explore/{Surprise,Neurons}.tsx`; explain topics `surprise`, `neurons`; tests.
+
+**Behaviour:** Surprise: a text box (default: a passage of the run's validation text if the dataset is available, else the prompt), the text drawn as tokens shaded by loss on the heat scale with a legend in nats and as probability, the mean ("this is the loss"), a selected token's probability, rank and what was expected, notes on windows and truncation, and a second-checkpoint picker that switches the shading to the difference on the diverging scale. Neurons: status and a "Build the index" button with progress from `neurons.progress`; a layer picker and a neuron picker ordered by "most active at the chosen token"; for a neuron its firing rate, its top passages with the activation drawn across each, and the tokens it raises and lowers; the honest note that most neurons here have no tidy meaning.
+
+- [ ] **Step 1: Failing tests:** submitting text posts it and shades tokens by loss; the first token is drawn as "nothing to predict from"; choosing a second checkpoint requests with `step2` and uses the diverging scale; `text_too_long` shows the limit; Neurons shows the build button when `none`, progress when building, the picker when ready; choosing a neuron requests it; panels absent without the abilities; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check. Commit.
+
+### Task 20: Runs — Timeline
+
+**Files:** Create `web/src/features/runs/{Timeline,Scrubber}.tsx`; explain topic `timeline`; tests.
+
+**Behaviour:** `/runs/:id/timeline`: a `Scrubber` over the run's available steps (slider, play/pause, speed, keyboard) driving four views that share it: one head's attention over a fixed prompt (layer and head pickers; the strip animates), the aligned vocabulary map (points move between frames; a note says frames are rotated to match), the surprise shading of a fixed passage with its mean loss, and the sample text at the nearest evaluation. A run with fewer than three steps available explains how to get more (the snapshot setting) with a link to Train pre-filled from this run.
+
+- [ ] **Step 1: Failing tests:** the scrubber steps through the steps and play advances on a fake timer; each view shows the frame for the scrubbed step; changing head re-requests the attention timeline; fewer than three steps shows the explanation and link; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check on a run with 20 snapshots. Commit.
+
+### Task 21: Datasets — sources and statistics
+
+**Files:** Modify `web/src/features/datasets/*`; create `Sources.tsx`, `Stats.tsx`; `api/client.ts` (multipart upload with progress); explain topic `datasets_sources`; tests.
+
+**Behaviour:** The new-dataset form builds a list of sources: add a folder (path, extra extensions as chips), upload files (drag and drop or picker, progress per file, size limit stated), paste text (title and text), or the built-in sample; any mixture; remove a source before creating. The detail page lists sources with what was taken from each, skipped files with reasons, and statistics (characters, words, lines, distinct characters, commonest characters and words as `BarList`s) with the note on what a model can learn from this much text. The Outpost guides stay the suggested first folder.
+
+- [ ] **Step 1: Failing tests:** adding three kinds of source posts them in order; an upload posts multipart and its returned id is used; `upload_too_large` shows the limit; removing a source removes it from the request; the detail page renders sources and stats; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check. Commit.
+
+### Task 22: "Reproduce this" snippets
+
+**Files:** Create `server/modellab/snippets/{__init__,templates,routes}.py`, `server/tests/test_snippets.py`; `web/src/components/ReproduceThis.tsx`; add it to every Explore panel, One step, and the run view's loss chart; tests.
+
+**Interfaces — produces:** `GET /api/snippets` → names; `POST /api/snippets/{name} {run_id, step, ids | text, position?, layer?, head?, temperature?, top_k?, candidate?, ablation?, seed?}` → `{"code": str, "expects": str}`: a Python snippet of at most about 25 lines using only `modellab.lab`, `torch` and the model's own modules, with the values filled in, that prints the same number(s) the panel shows; `expects` says what it prints. Names: `tokens`, `embeddings`, `attention_row`, `logit_lens`, `odds`, `attribution`, `ablation`, `surprise`, `neuron`, `trace_step`, `one_step`, `loss_curve`. `ReproduceThis` shows the code with copy and "how to run this" (from the repository: `cd server && uv run python`, then paste).
+
+- [ ] **Step 1: Failing tests:** for every name, the rendered snippet is executed in a subprocess against a trained test run and its printed value matches the corresponding API's (parsed, 1e-3); snippets import nothing outside `modellab.lab`, `torch`, `math`, `json`; an unknown name is 404; the web button requests with the panel's current inputs and copies the code.
+- [ ] **Step 2:** Run, fail, implement, pass. Commit.
+
+### Task 23: Examples and attention in plain NumPy
+
+**Files:** Create `examples/{README.md,train_tiny.py,sample.py,read_attention.py,logit_lens.py,one_training_step.py,train_bpe.py,score_text.py,attention_numpy.py}`, `docs/concepts/attention-in-numpy.md`, `server/tests/test_examples.py`.
+
+- Each script: under about 60 lines with comments, runnable as `cd server && uv run python ../examples/<name>.py` with no arguments (it uses the built-in sample text and a temporary data folder, and takes seconds), printing what it did. `train_tiny.py` trains in about 30 lines of its own using the lab's `GPT`, tokeniser and `training_step`.
+- `attention_numpy.py`: loads a checkpoint's weights into NumPy arrays and computes one whole block (layer norm, attention with the causal mask, MLP with GELU written out, residual adds) and the final unembedding with arrays only, printing the top next tokens; no `torch` import after the weights are exported. The concept guide walks through it beside the PyTorch code.
+
+- [ ] **Step 1: Failing tests:** every example runs with exit code 0 in under 30 s and prints non-empty output; `attention_numpy`'s logits match the PyTorch model's (1e-4) and the module's source contains no `torch.` use after the export function; the examples README lists every script.
+- [ ] **Step 2:** Run, fail, write, pass. Commit.
+
+### Task 24: Build-it-yourself exercises
+
+**Files:** Create `exercises/{README.md,conftest.py}`, `exercises/NN_<name>/{exercise.py,test_exercise.py,HINTS.md}` for: `01_char_tokeniser`, `02_bpe_merge_step`, `03_embeddings`, `04_one_attention_head`, `05_causal_mask`, `06_multi_head_attention`, `07_mlp`, `08_block`, `09_full_model`, `10_loss`, `11_training_step`, `12_sampling`; `docs/build-your-own.md`; `server/tests/test_exercises.py`.
+
+- Each `exercise.py` has the function or class to write with its signature, a docstring stating exactly what it must do with shapes, and `raise NotImplementedError`. Each `test_exercise.py` tests behaviour (shapes, a worked small example with known numbers, properties such as "rows sum to 1" and "an earlier output does not change when a later token changes"), not the lab's internals. `HINTS.md` gives graded hints and names the concept guide, the app screen and the lab file that is the answer.
+- Run as `cd server && uv run pytest ../exercises/04_one_attention_head`. `conftest.py` lets `EXERCISE_SOLUTIONS=lab` substitute the lab's own implementation (through a small adapter per exercise in `exercises/solutions.py`).
+- `docs/build-your-own.md`: the route through the twelve, what each teaches, and what to do afterwards (train your own model with your own pieces: a final script that assembles the person's twelve answers and trains on the sample text).
+
+- [ ] **Step 1: Failing tests** (`test_exercises.py`): with the stubs every exercise's tests fail with `NotImplementedError` (not an import or collection error); with `EXERCISE_SOLUTIONS=lab` every exercise's tests pass; every exercise has a HINTS file naming a concept guide that exists; the final assembly script trains for 20 steps using the lab solutions.
+- [ ] **Step 2:** Run, fail, write, pass. Commit.
+
+### Task 25: The Map page, Settings and the stack guide
+
+**Files:** Create `web/src/features/map/*`, `web/src/features/settings/*`, `docs/the-stack.md`; modify navigation, routes, `explain.ts`; tests.
+
+**Behaviour:** **Map** (`/map`): an original diagram (SVG, from tokens) of the six layers in the spec's table, each selectable; for a layer: what problem it solves in plain words, well-known open tools as examples (with the note that these change quickly and none is endorsed), what this lab uses there and why, and "see it working": a link into the lab marked **here now** (Models → Explore and Walkthrough; Model access and serving → the chat API in Settings; Frontend → this app; Backend → `docs/architecture.md`) or **comes with** the embedding, tuning or retrieval lab. An honest summary line: today the lab shows the bottom of the stack in depth and the upper layers hardly at all. **Settings** (`/settings`): the chat API switch with what it does and its risk in a sentence, the address to give another program (`http://127.0.0.1:<port>/v1`), the model names, a "Try it" that sends one request and shows the reply, and step-by-step instructions for pointing Outpost's Chat at it (Settings → Answers from your library → More options: address and model), with the reminder that replies are continuations. `docs/the-stack.md` matches the page.
+
+- [ ] **Step 1: Failing tests:** every layer renders with its three parts and a marked link; "here now" links resolve to routes that exist; the switch reads and writes `/api/settings`; the address uses the page's port; "Try it" posts to `/v1/chat/completions` and shows the text; with the switch off the instructions say to turn it on; states.
+- [ ] **Step 2:** Run, fail, implement, pass; typecheck, build; browser check. Commit.
+
+### Task 26: Documentation, end-to-end and a final pass over the teaching text
+
+**Files:** Modify `README.md`, `docs/walkthrough.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/concepts/README.md`, `docs/adding-a-model-kind.md`, `CONTRIBUTING.md`, `THIRD-PARTY.md`, `server/tests/test_docs.py`, `e2e/lab.spec.ts`; create `docs/concepts/{following-one-token,one-training-step,attribution-and-ablation,surprise,neurons}.md`, new screenshots.
+
+- Concept guides for each new idea in the established form (plain idea; arithmetic with shapes in the code's names; See it; Read it; common misunderstandings), agreeing with `explain.ts` and the code.
+- README: the new screens in the map of screens and screenshots; "Break it" and experiments; other data; the exercises and examples; the chat API and Outpost; the programme (projects 2 to 5 from the spec, marked not built, with the stated aim of exporting for Outpost and scoring with Outpost's own tests).
+- Architecture: new routes, abilities, snapshots against checkpoints, the queue, uploads, settings, the `/v1` API; `adding-a-model-kind.md`: the new abilities and what each needs from an adapter.
+- Glossary: every new term in `explain.ts` and the new settings fields. `test_docs.py` covers the new guides, excerpts, step anchors and screenshots.
+- End to end (internet blocked, as now): one journey — upload a text file and paste a note into a dataset; run a guided experiment (both runs queued, Tiny, few steps); open Compare; open the Walkthrough and step three steps; switch a head off and see the odds change; open Surprise; open One step and step again; turn the chat API on and call `/v1/chat/completions` from the test.
+- A final read of every new `explain.ts` topic and guide against the code it describes, fixing anything inaccurate, and a check that every new panel has its "Reproduce this".
+
+- [ ] **Step 1: Failing tests:** extend `test_docs.py` and the e2e spec first; see them fail.
+- [ ] **Step 2:** Write, pass all three suites (e2e twice). Commit.
