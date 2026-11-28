@@ -24,12 +24,12 @@ import { Compare } from "./Compare";
 import { EmbeddingsPanel } from "./EmbeddingsPanel";
 import { LayersPanel } from "./LayersPanel";
 import { OddsPanel } from "./OddsPanel";
-import { sectionId } from "./Panel";
+import { Panel, sectionId } from "./Panel";
 import { Pipeline } from "./Pipeline";
 import { PromptForm } from "./PromptForm";
 import { encodeQuery, type PromptInputs, promptQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
-import { type Moment, StepThrough } from "./StepThrough";
+import { type Moment, STEP_LEDE, STEP_TOPICS, StepThrough } from "./StepThrough";
 import { TokensPanel } from "./TokensPanel";
 
 export interface ExploreViewProps {
@@ -108,9 +108,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const inputs: PromptInputs = moment ? { ...base, text: moment.text, ids: moment.ids } : base;
   const basePrompt = useQuery({ ...promptQuery(base), enabled: !choosingPrompt, placeholderData: keepPreviousData });
   // Inspection keeps only the last `block_size` tokens; Step through starts from all of them.
-  const tokeniserId = typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null;
   const cut = basePrompt.isSuccess && !basePrompt.isPlaceholderData && basePrompt.data.truncated;
-  const wholePrompt = useQuery({ ...encodeQuery(tokeniserId ?? "", text), enabled: cut && tokeniserId !== null });
+  const wholePrompt = useQuery({ ...encodeQuery(run.id, step, text), enabled: cut });
   const promptTokens = cut ? wholePrompt.data?.tokens : basePrompt.data?.tokens;
   const prompt = useQuery({ ...promptQuery(inputs), enabled: !choosingPrompt, placeholderData: keepPreviousData });
 
@@ -219,8 +218,21 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
 
   // Outside the panels' loading and error states: while they load a new moment, or
   // fail on one, the generated text stays.
+  const showStep = panels.includes("step") && basePrompt.isSuccess && !basePrompt.isPlaceholderData;
+  // A prompt longer than the context is encoded whole first, since generation starts
+  // from all of it: until that answers, the panel says so (or why it cannot start).
+  const stepWaiting =
+    showStep && !promptTokens ? (
+      <Panel section="step" title="Step through" lede={STEP_LEDE} topics={STEP_TOPICS}>
+        {wholePrompt.isError ? (
+          <ErrorState error={wholePrompt.error} retry={() => void wholePrompt.refetch()} />
+        ) : (
+          <Loading label="Reading the whole prompt, which is longer than the context" />
+        )}
+      </Panel>
+    ) : null;
   const stepThrough =
-    panels.includes("step") && basePrompt.isSuccess && !basePrompt.isPlaceholderData && promptTokens ? (
+    showStep && promptTokens ? (
       <StepThrough
         key={baseKey}
         runId={run.id}
@@ -247,7 +259,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
         {form}
       </div>
       {body}
-      {stepThrough}
+      {stepThrough ?? stepWaiting}
       {compare}
     </div>
   );

@@ -65,19 +65,28 @@ const tokeniser: TokeniserInfo = { id: "cccccccccccc", type: "bpe", dataset_id: 
 const ARCH = { kind: "gpt", n_layer: 1, n_head: 1, n_embd: 4, block_size: BLOCK, vocab_size: 13, parameters: 100 };
 const CANDIDATES = [1, 2, 3].map((id, at) => ({ id, text: VOCAB[id] as string, logit: 2 - at, prob: [0.6, 0.3, 0.1][at] as number }));
 
-/** Answers `/api/inspect` by the fake tokeniser, or with the ids as they are, cut to the context. */
+/** A run with the same tokeniser as NEW but a context of 4 tokens, half NEW's. */
+const SHORT = "999999999999";
+const SHORT_BLOCK = 4;
+
+/**
+ * Answers `/api/inspect` by the fake tokeniser, or with the ids as they are, cut to the
+ * run's context. OTHER's tokeniser ("eeeeeeeeeeee") gives every token other ids.
+ */
 function inspectRoute(requests: InspectRequest[]) {
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as InspectRequest;
     requests.push(body);
     const all = promptIdsOf(body);
-    const ids = all.slice(-BLOCK);
+    const block = body.run_id === SHORT ? SHORT_BLOCK : BLOCK;
+    const ids = all.slice(-block);
     const parts = body.parts ?? [];
     const position = body.position ?? ids.length - 1;
+    const offset = body.run_id === OTHER ? 100 : 0;
     const result: Record<string, unknown> = {
-      tokens: ids.map((id) => ({ id, text: VOCAB[id] ?? "?" })),
-      arch: ARCH,
-      truncated: all.length > BLOCK,
+      tokens: ids.map((id) => ({ id: id + offset, text: VOCAB[id] ?? "?" })),
+      arch: { ...ARCH, block_size: block },
+      truncated: all.length > block,
       unknown: [],
       position,
     };
@@ -153,7 +162,14 @@ const excerpts: FakeRoutes = Object.fromEntries(
 function routes(inspects: InspectRequest[], generates: GenerateRequest[], overrides: FakeRoutes = {}): FakeRoutes {
   return {
     ...excerpts,
-    "/api/runs": { body: [run(NEW), run(OTHER, { checkpoints: [50] }, "eeeeeeeeeeee"), run("ffffffffffff", { checkpoints: [], status: "running" })] },
+    "/api/runs": {
+      body: [
+        run(NEW),
+        run(OTHER, { checkpoints: [50] }, "eeeeeeeeeeee"),
+        run("ffffffffffff", { checkpoints: [], status: "running" }),
+        { ...run(SHORT, { checkpoints: [50] }), config: { ...run(SHORT).config, block_size: SHORT_BLOCK } },
+      ],
+    },
     "/api/kinds": { body: [kind] },
     "/api/tokenisers/cccccccccccc": { body: tokeniser },
     "/api/tokenisers/cccccccccccc/vocab": { body: [] },
@@ -175,6 +191,12 @@ function renderAt(path: string) {
 
 async function stepThrough() {
   return screen.findByRole("region", { name: "Step through" });
+}
+
+/** The Step through panel once its text is there (a long prompt is encoded whole first). */
+async function stepThroughReady() {
+  const strip = await screen.findByRole("listbox", { name: "The text so far" });
+  return strip.closest("section") as HTMLElement;
 }
 
 function options(region: HTMLElement): HTMLElement[] {
@@ -320,20 +342,55 @@ describe("Step through", () => {
     const prompt = "xyzxyzxyzx"; // 10 tokens, context 8
     fakeFetch(
       routes([], generates, {
-        "POST /api/tokenisers/cccccccccccc/encode": (init) => {
-          const { text } = JSON.parse(String(init?.body)) as { text: string };
+        [`POST /api/runs/${NEW}/encode`]: (init) => {
+          const { text, step } = JSON.parse(String(init?.body)) as { text: string; step: number };
+          expect(step).toBe(200);
           return { body: { tokens: encode(text).map((id) => ({ id, text: VOCAB[id] })), unknown: [] } };
         },
       }),
     );
     renderAt(`/explore?run=${NEW}&text=${prompt}`);
-    const region = await stepThrough();
+    const region = await stepThroughReady();
     expect(stripTexts(region)).toHaveLength(10);
     expect(region).toHaveTextContent("the prompt has 10, so every step is past the context");
     await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
     await waitFor(() => expect(stripTexts(region)).toHaveLength(11));
     expect(generates[0]?.ids).toHaveLength(10);
     expect(region).toHaveTextContent("2 earlier dropped");
+  });
+
+  it("says it is reading a long prompt whole, and why it cannot start if that fails", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    fakeFetch(routes([], [], { [`POST /api/runs/${NEW}/encode`]: () => new Promise<Response>((resolve) => (answer = resolve)) }));
+    renderAt(`/explore?run=${NEW}&text=xyzxyzxyzx`);
+    const region = await stepThrough();
+    expect(await within(region).findByText(/Reading the whole prompt/)).toBeInTheDocument();
+    answer(
+      new Response(JSON.stringify({ error: { code: "checkpoint_unreadable", message: "The checkpoint step_200.pt cannot be read.", hint: "Open another checkpoint" } }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    expect(await within(region).findByRole("alert")).toHaveTextContent("The checkpoint step_200.pt cannot be read.");
+  });
+
+  it("works for a run with no lab tokeniser, through the run's own encode", async () => {
+    const encodes: string[] = [];
+    const own = { ...run(NEW), config: { ...run(NEW).config, tokeniser_id: undefined } };
+    fakeFetch(
+      routes([], [], {
+        "/api/runs": { body: [own] },
+        [`POST /api/runs/${NEW}/encode`]: (init) => {
+          const { text } = JSON.parse(String(init?.body)) as { text: string };
+          encodes.push(text);
+          return { body: { tokens: encode(text).map((id) => ({ id, text: VOCAB[id] })), unknown: [] } };
+        },
+      }),
+    );
+    renderAt(`/explore?run=${NEW}&text=xyzxyzxyzx`);
+    const region = await stepThroughReady();
+    expect(stripTexts(region)).toHaveLength(10);
+    expect(encodes).toEqual(["xyzxyzxyzx"]);
   });
 
   it("races the cache against recomputing by ids, and says when the two wrote the same tokens", async () => {
@@ -394,7 +451,7 @@ describe("Compare", () => {
     await userEvent.click(options(region)[3] as HTMLElement);
     // Another tokeniser: the decoded text, which it cuts its own way.
     await waitFor(() => expect(inspects.some((request) => request.run_id === OTHER && request.text === "Hiab" && request.ids === undefined)).toBe(true));
-    expect(await screen.findByText(/reads the generated text decoded/)).toBeInTheDocument();
+    expect(await screen.findByText(/reads the text: the prompt followed by each generated token's text, joined/)).toBeInTheDocument();
 
     // The same tokeniser: the very ids.
     const compare = screen.getByRole("region", { name: "Compare" });
@@ -425,6 +482,36 @@ describe("Compare", () => {
     await userEvent.selectOptions(within(region).getByRole("combobox", { name: "First checkpoint" }), "100");
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Compare" })).getAllByRole("listbox")).toHaveLength(2));
     expect(within(second()).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("lines up two contexts of different lengths from the end, not by index", async () => {
+    fakeFetch(routes([], []));
+    // NEW reads all six tokens; SHORT, with the same tokeniser, only the last four: "zxyz".
+    renderAt(`/explore?run=${NEW}&run2=${SHORT}&text=xyzxyz&pos=2`);
+    const region = await screen.findByRole("region", { name: "Compare" });
+    await waitFor(() => expect(within(region).getAllByRole("listbox")).toHaveLength(2));
+    const sides = () => within(screen.getByRole("region", { name: "Compare" })).getAllByRole("listbox") as HTMLElement[];
+    const selected = (listbox: HTMLElement) => within(listbox).getAllByRole("option").findIndex((option) => option.getAttribute("aria-selected") === "true");
+    expect(region).toHaveTextContent("lined up from the end");
+    expect(region).not.toHaveTextContent("not aligned token for token");
+    // Token 3 of the first side ("z") is token 1 of the second, not its token 3 ("y").
+    expect(selected(sides()[0] as HTMLElement)).toBe(2);
+    expect(selected(sides()[1] as HTMLElement)).toBe(0);
+    // Choosing on the second side moves the first side to the same text.
+    await userEvent.click(within(sides()[1] as HTMLElement).getAllByRole("option")[1] as HTMLElement);
+    await waitFor(() => expect(selected(sides()[0] as HTMLElement)).toBe(3));
+    expect(selected(sides()[1] as HTMLElement)).toBe(1);
+  });
+
+  it("does not line up two checkpoints that read different tokens", async () => {
+    fakeFetch(routes([], [], { "/api/tokenisers/eeeeeeeeeeee": { body: { ...tokeniser, id: "eeeeeeeeeeee" } } }));
+    renderAt(`/explore?run=${NEW}&run2=${OTHER}&text=xyz&pos=0`);
+    const region = await screen.findByRole("region", { name: "Compare" });
+    await waitFor(() => expect(within(region).getAllByRole("listbox")).toHaveLength(2));
+    expect(region).toHaveTextContent("not aligned token for token");
+    // The second side keeps its own token: the last, until one is chosen there.
+    const second = within(region).getAllByRole("listbox")[1] as HTMLElement;
+    expect(within(second).getAllByRole("option")[2]).toHaveAttribute("aria-selected", "true");
   });
 
   it("says when the second run has no checkpoint yet", async () => {

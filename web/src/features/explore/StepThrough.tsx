@@ -14,6 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GenStep, InspectResult, Token } from "../../api/types";
+import type { ExplainTopic } from "../../content/explain";
 import { BarList } from "../../components/BarList";
 import { formatCount, formatProbability } from "../../components/format";
 import { GenerationSettings, MAX_NEW_TOKENS } from "../../components/GenerationSettings";
@@ -28,6 +29,10 @@ import { generate } from "./queries";
 const RUN_LENGTH = 20;
 /** The largest seed whose step seeds this page can still count exactly (the server takes up to 2^63 − 1). */
 const MAX_SEED = Number.MAX_SAFE_INTEGER - MAX_NEW_TOKENS;
+
+export const STEP_LEDE =
+  "And then one token is picked and the loop runs again: the prompt continued a token at a time, with every step's candidates, so you can take another and see where it leads.";
+export const STEP_TOPICS: ExplainTopic[] = ["generation_loop", "sampling", "kv_cache"];
 
 /** A moment of the generated text, for the panels above to show. */
 export interface Moment {
@@ -159,12 +164,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
   const forcedHere = shown ? state.forced[shown.index] === shown.token.id : false;
 
   return (
-    <Panel
-      section="step"
-      title="Step through"
-      lede="And then one token is picked and the loop runs again: the prompt continued a token at a time, with every step's candidates, so you can take another and see where it leads."
-      topics={["generation_loop", "sampling", "kv_cache"]}
-    >
+    <Panel section="step" title="Step through" lede={STEP_LEDE} topics={STEP_TOPICS}>
       <div className="step-controls">
         <GenerationSettings
           values={{ temperature, topK, seed }}

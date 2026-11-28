@@ -231,6 +231,23 @@ describe("Explore", () => {
     expect(within(odds).getByRole("slider", { name: "Temperature" })).toHaveValue("0.5");
   });
 
+  it("explains a model with no learned position table instead of failing", async () => {
+    const requests: InspectRequest[] = [];
+    const real = inspectRoute(requests);
+    const withoutPositions = (init: RequestInit | undefined) => {
+      const answer = real(init) as { body: Record<string, unknown> };
+      const embeddings = answer.body.embeddings as { token: number[][] } | undefined;
+      if (embeddings) answer.body.embeddings = { token: embeddings.token, position: null, sum: null };
+      return answer;
+    };
+    fakeFetch(routes(requests, { "POST /api/inspect": withoutPositions }));
+    renderAt("/explore");
+    const panel = await screen.findByRole("region", { name: "Embeddings" });
+    expect(await within(panel).findByText(/This model has no learned position table/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("alert")).toBeNull();
+    expect(within(panel).queryByText(/Position \d+ embedding/)).toBeNull();
+  });
+
   it("opens one head's whole pattern when its cell is clicked", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests));

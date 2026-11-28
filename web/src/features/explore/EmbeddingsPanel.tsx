@@ -54,8 +54,8 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
   else {
     const { token: tokenRows, position: positionRows, sum: sumRows } = embeddings.data.embeddings;
     const tokenVector = tokenRows[position] ?? [];
-    const positionVector = positionRows[position] ?? [];
-    const sumVector = sumRows[position] ?? [];
+    const positionVector = positionRows?.[position] ?? [];
+    const sumVector = sumRows?.[position] ?? tokenVector;
     // One scale for all three strips, so the same colour means the same number in each.
     const size = Math.max(...[...tokenVector, ...positionVector, ...sumVector].map(Math.abs), 1e-6);
     const domain: [number, number] = [-size, size];
@@ -81,7 +81,18 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
         />
       </div>
     );
-    vectors = (
+    vectors = positionRows === null ? (
+      <div className="embedding-sum">
+        <p className="explore-panel__text">
+          Token id <span className="num">{token.id}</span> <code>{exactText(token.text)}</code>: its row of the token table, <span className="num">{C}</span> numbers.
+        </p>
+        <p className="note">
+          This model has no learned position table, so nothing is added for where the token stands: the token's row is what enters the first layer. Such a model
+          learns order some other way, or not at all.
+        </p>
+        {strip("Token embedding", tokenVector, false)}
+      </div>
+    ) : (
       <div className="embedding-sum">
         <p className="explore-panel__text">
           Token id <span className="num">{token.id}</span> <code>{exactText(token.text)}</code> at position <span className="num">{position}</span>: its row of the

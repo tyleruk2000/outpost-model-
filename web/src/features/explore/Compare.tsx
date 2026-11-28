@@ -4,13 +4,13 @@
  * and the likeliest next tokens.
  *
  * The first checkpoint is the one the screen has open; the second is chosen here
- * and kept in the address (`run2`, `step2`). Two checkpoints with the same tokeniser
- * cut the prompt the same way, so one chosen token serves both sides; with
- * different tokenisers the sides are not aligned and each keeps its own.
+ * and kept in the address (`run2`, `step2`). When both read the same tokens (or one
+ * reads the end of the other's, as a shorter context does), one chosen token serves
+ * both sides, lined up from the end; otherwise each side keeps its own.
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { InspectResult, RunInfo } from "../../api/types";
+import type { InspectResult, RunInfo, Token } from "../../api/types";
 import { BarList } from "../../components/BarList";
 import { formatCount } from "../../components/format";
 import { HeatLegend } from "../../components/Heatmap";
@@ -29,10 +29,31 @@ function tokeniserOf(run: RunInfo): string | null {
   return typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null;
 }
 
-/** Whether two runs cut text the same way: the same tokeniser. */
+/** Whether two runs cut text the same way: the same tokeniser, so token ids mean the same to both. */
 export function sameTokeniser(a: RunInfo, b: RunInfo): boolean {
   const first = tokeniserOf(a);
   return first !== null && first === tokeniserOf(b);
+}
+
+function sameToken(a: Token, b: Token): boolean {
+  return a.id === b.id && a.text === b.text;
+}
+
+/**
+ * How the two sides' tokens line up, from what each checkpoint actually read: the
+ * shift from a first-side index to the same token's second-side index (`index -
+ * shift`), or null when they read different tokens.
+ *
+ * The same tokeniser is not enough: two runs with different context lengths cut a
+ * long prompt to different last-N tokens, so index 3 would name different text on
+ * each side. When one side's tokens are the end of the other's, the sides are lined
+ * up from the end.
+ */
+export function alignSides(first: Token[], second: Token[]): number | null {
+  const [longer, shorter] = first.length >= second.length ? [first, second] : [second, first];
+  const start = longer.length - shorter.length;
+  if (!shorter.every((token, index) => sameToken(token, longer[start + index] as Token))) return null;
+  return first.length - second.length;
 }
 
 function checkpointName(run: RunInfo, step: number): string {
@@ -123,10 +144,10 @@ export interface CompareProps {
 export function Compare({ run, step, runs, params, inputs, result, position, onSelectPosition, update }: CompareProps) {
   const second = params.run2 !== null ? runs.find((one) => one.id === params.run2) : undefined;
   const step2 = second ? chooseStep(second, params.step2) : null;
-  const aligned = second ? sameTokeniser(run, second) : true;
+  const shared = second ? sameTokeniser(run, second) : true;
   // The same tokeniser reads the same ids; another cannot, so it is given the text.
   const inputs2: PromptInputs | null =
-    second && step2 !== null ? { runId: second.id, step: step2, text: inputs.text, ...(aligned && inputs.ids ? { ids: inputs.ids } : {}) } : null;
+    second && step2 !== null ? { runId: second.id, step: step2, text: inputs.text, ...(shared && inputs.ids ? { ids: inputs.ids } : {}) } : null;
   const prompt2 = useQuery({
     ...promptQuery(inputs2 ?? { runId: "", step: 0, text: "" }),
     enabled: inputs2 !== null,
@@ -192,16 +213,32 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
   else if (prompt2.isError) body = <ErrorState error={prompt2.error} retry={() => void prompt2.refetch()} />;
   else {
     const result2 = prompt2.data;
+    const T1 = result.tokens.length;
     const T2 = result2.tokens.length;
-    const position2 = aligned ? Math.min(position, T2 - 1) : own !== null && own < T2 ? own : T2 - 1;
-    const choose2 = (next: number) => (aligned ? onSelectPosition(next) : update({ pos2: Math.max(0, Math.min(T2 - 1, next)) }));
+    const shift = alignSides(result.tokens, result2.tokens);
+    const aligned = shift !== null;
+    // Aligned: one chosen token for both, the same token on each side. A token the
+    // shorter side's context does not reach falls back to that side's first.
+    const mapped = shift !== null ? position - shift : null;
+    const outside = mapped !== null && (mapped < 0 || mapped >= T2);
+    const position2 = mapped !== null ? Math.max(0, Math.min(T2 - 1, mapped)) : own !== null && own < T2 ? own : T2 - 1;
+    const choose2 = (next: number) => (shift !== null ? onSelectPosition(next + shift) : update({ pos2: Math.max(0, Math.min(T2 - 1, next)) }));
     body = (
       <>
         {!aligned ? (
           <p className="note">
-            These two runs use different tokenisers, so they cut the prompt into different tokens ({formatCount(result.tokens.length)} against {formatCount(T2)}): the views are not
-            aligned token for token, and each side keeps its own chosen token.
-            {inputs.ids ? " The second side reads the generated text decoded, not the first side's token ids, which mean nothing to its tokeniser." : null}
+            {shared
+              ? `These two checkpoints read different tokens (${formatCount(T1)} against ${formatCount(T2)}), so the views are not aligned token for token, and each side keeps its own chosen token.`
+              : `These two runs use different tokenisers, so they cut the prompt into different tokens (${formatCount(T1)} against ${formatCount(T2)}): the views are not aligned token for token, and each side keeps its own chosen token.`}
+            {inputs.ids && !shared
+              ? " The second side reads the text: the prompt followed by each generated token's text, joined (a token that is only part of a character shows as �), not the first side's token ids, which mean nothing to its tokeniser."
+              : null}
+          </p>
+        ) : shift !== 0 ? (
+          <p className="note">
+            The two contexts differ, so the {shift > 0 ? "second" : "first"} checkpoint reads only the last {formatCount(Math.min(T1, T2))} of the {formatCount(Math.max(T1, T2))} tokens the
+            other reads. The sides are lined up from the end: one chosen token, the same text on both.
+            {outside ? " The token chosen is before the start of the second side's context, which shows its first token instead." : null}
           </p>
         ) : null}
         <HeatLegend domain={SHARE} curve="sqrt" format={formatPercent} caption="of the token's attention" />

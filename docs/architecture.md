@@ -108,7 +108,7 @@ happened, the hint what to do.
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form) |
 | Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue` |
-| Explore | `POST /api/inspect`, `GET /api/runs/{id}/vocab-map`, `POST /api/runs/{id}/neighbours` |
+| Explore | `POST /api/inspect`, `POST /api/runs/{id}/encode`, `GET /api/runs/{id}/vocab`, `GET /api/runs/{id}/vocab-map`, `POST /api/runs/{id}/neighbours` |
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
 | Code excerpts | `GET /api/source`, `GET /api/source/{name}` |
 

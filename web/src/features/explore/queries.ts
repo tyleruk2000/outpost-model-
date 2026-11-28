@@ -147,11 +147,15 @@ export async function generate(body: GenerateRequest, onStep: (step: GenStep) =>
   return done;
 }
 
-/** Every token of `text`, as the run's tokeniser cuts it: the whole prompt, where inspection keeps only the last `block_size`. */
-export function encodeQuery(tokeniserId: string, text: string) {
+/**
+ * Every token of `text`, as the run's own model cuts it (`POST /api/runs/{id}/encode`,
+ * through the model's adapter, so a kind with a tokeniser of its own works too): the
+ * whole prompt, where inspection keeps only the last `block_size`.
+ */
+export function encodeQuery(runId: string, step: number, text: string) {
   return {
-    queryKey: ["explore", "encode", tokeniserId, text] as const,
-    queryFn: ({ signal }: Signal) => api.post<{ tokens: Token[]; unknown: number[] }>(`/api/tokenisers/${encodeURIComponent(tokeniserId)}/encode`, { text }, { signal }),
+    queryKey: ["explore", "encode", runId, step, text] as const,
+    queryFn: ({ signal }: Signal) => api.post<{ tokens: Token[]; unknown: number[] }>(`${runPath(runId)}/encode`, { text, step }, { signal }),
     staleTime: Infinity,
   };
 }

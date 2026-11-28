@@ -407,8 +407,10 @@ export interface InspectRequest {
 export interface InspectEmbeddings {
   /** (T, C) each. */
   token: number[][];
-  position: number[][];
-  sum: number[][];
+  /** Null for a model with no learned position table (it encodes position another way, or not at all). */
+  position: number[][] | null;
+  /** Token plus position; null with no position table, where the token vectors enter block 1 as they are. */
+  sum: number[][] | null;
 }
 
 /** Where the final answer stands at one stage of the logit lens. */

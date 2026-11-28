@@ -147,7 +147,7 @@ Every tensor it returns is on the CPU, detached from autograd, with no batch dim
 | Key | Shape | Explore uses it for |
 | --- | --- | --- |
 | `"logits"` | `(T, V)` | Next-token odds; always present for a generating adapter |
-| `"tok_emb"`, `"pos_emb"` | `(T, C)` each | Embeddings |
+| `"tok_emb"`, `"pos_emb"` | `(T, C)` each | Embeddings (`pos_emb` is optional: without it the panel shows the token vectors and says the model has no learned position table) |
 | `"attn"` | a list of `(H, T, T)`, one per layer | Attention |
 | `"resid"` | a list of `(T, C)`, after the embeddings and after each layer | Layers |
 
@@ -166,7 +166,7 @@ A kind whose `capabilities` include `"generate"` must return one.
 | View | Needs |
 | --- | --- |
 | Tokens | `tokeniser`, `describe()` |
-| Embeddings, heat strips | `forward` with `tok_emb` and `pos_emb` |
+| Embeddings, heat strips | `forward` with `tok_emb` (and `pos_emb`, if the model has a position table) |
 | Embeddings, neighbours and vocabulary map | `embedding_table()` only, so these work for any kind |
 | Attention | `forward` with `attn` |
 | Layers | `forward` with `resid`, and `unembed` |
@@ -178,8 +178,12 @@ If a panel asks for something the adapter does not return, the server answers
 (`require_generating` in `base.py`). Listing only the panels that apply in
 `explore_panels` keeps Explore from asking: it shows just those.
 
+Explore cuts a prompt into tokens through the run itself (`POST /api/runs/{id}/encode`
+and `GET /api/runs/{id}/vocab`, both from the adapter's `tokeniser`), so a kind with a
+tokeniser of its own needs no lab `tokeniser_id` for that.
+
 The dummy's adapter returns only `tok_emb` and the table, so a `dummy` run can show
-tokens, embeddings, neighbours and the map, and nothing else:
+tokens, embeddings (token vectors only), neighbours and the map, and nothing else:
 
 ```python
 class DummyAdapter:
@@ -225,13 +229,22 @@ Explore routes against the dummy kind (`test_a_model_that_cannot_generate_has_no
 
 ## What the web app does not do yet
 
-The web app was built with one kind. Two gaps a second kind will meet:
+The web app was built with one kind. The known obstacles a second kind will meet:
 
 - **Train** shows the form of the first kind listed (`kinds[0]` in
   `web/src/features/train/TrainScreen.tsx`); a picker between kinds is to be added with
-  the second. The form itself is built from any kind's `settings()`.
+  the second. The form itself is built from any kind's `settings()`, though its grouping
+  of fields (`GROUPS` in `TrainForm.tsx`) and its estimate are the GPT's.
 - **Chat** does not check `capabilities`: for a kind that cannot generate, the server
   refuses each message with `not_a_generator`, which the screen shows as an error. It
   should offer only runs that can generate.
+- **The teaching text** in `web/src/content/explain.ts` is written for the GPT: the
+  causal mask, learned position embeddings, the shared output projection. An encoder or
+  an open model needs topics of its own, chosen per kind; today every kind gets the
+  GPT's.
+- **Compare** sends token ids to the second side only when both runs name the same lab
+  `tokeniser_id`; two runs of a kind with its own tokeniser are given the text and
+  lined up only if they read the same tokens.
 
-Explore already follows `explore_panels`.
+Explore already follows `explore_panels`, and finished or stopped is recorded from
+whether the loop was told to stop, so a kind needs no `steps` setting.
