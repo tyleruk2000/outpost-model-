@@ -142,6 +142,15 @@ def test_candidates_with_equal_probability_are_listed_by_raw_score():
     assert [candidate["prob"] == 0 for candidate in found] == [False, False, True, True, True, True]
 
 
+def test_a_tiny_temperature_is_greedy():
+    # Dividing by a temperature this small would overflow to infinity, and softmax of
+    # infinities is NaN; below the threshold the answer is the greedy one anyway.
+    logits = torch.tensor([0.5, 2.0, -1.0, 1.9])
+    for temperature in (1e-40, 1e-5):
+        assert adjust(logits, temperature, None).tolist() == [0.0, 1.0, 0.0, 0.0]
+    assert not torch.isnan(adjust(logits * 1000, 1e-4, None)).any()
+
+
 def test_negative_temperature_is_refused():
     with pytest.raises(ValueError):
         adjust(torch.tensor([1.0, 2.0]), -1.0, None)

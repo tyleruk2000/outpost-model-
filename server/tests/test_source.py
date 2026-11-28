@@ -4,9 +4,11 @@ from pathlib import Path
 
 import pytest
 
+from modellab.app import create_app
 from modellab.source import excerpts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+TITLES = {"outer": "Outer", "inner": "Inner", "twice": "Twice", "open": "Open", "a": "A", "empty": "Empty"}
 
 
 def test_every_required_name_resolves_to_code(lab):
@@ -65,18 +67,38 @@ def test_regions_nest_and_overlap(tmp_path):
         "    # [/excerpt]",
         "",
     ]))
-    found = excerpts.scan(tmp_path, tmp_path / "pkg")
+    found = excerpts.scan(tmp_path, tmp_path / "pkg", TITLES)
     assert found["outer"].code == "a = 1\nb = 2"
     assert (found["outer"].file, found["outer"].start_line) == ("pkg/a.py", 3)
     assert found["inner"].code == "b = 2\nc = 3"
     assert found["inner"].start_line == 5
+    assert found["outer"].title == "Outer"
+
+
+def test_a_region_without_a_title_is_an_error(tmp_path):
+    write(tmp_path, "a.py", "# [excerpt: untitled]\nx = 1\n# [/excerpt]\n")
+    with pytest.raises(ValueError, match="untitled"):
+        excerpts.scan(tmp_path, tmp_path / "pkg", TITLES)
+
+
+def test_a_broken_region_stops_the_app_starting(tmp_path, monkeypatch):
+    package = tmp_path / "pkg"
+    write(tmp_path, "a.py", "# [excerpt: twice]\nx = 1\n# [/excerpt]\n# [excerpt: twice]\ny = 1\n# [/excerpt]\n")
+    monkeypatch.setattr(excerpts, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(excerpts, "PACKAGE_DIR", package)
+    excerpts.all_excerpts.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="twice"):
+            create_app(tmp_path / "data")
+    finally:
+        excerpts.all_excerpts.cache_clear()
 
 
 def test_a_duplicated_name_is_an_error(tmp_path):
     write(tmp_path, "a.py", "# [excerpt: twice]\nx = 1\n# [/excerpt]\n")
     write(tmp_path, "b.py", "# [excerpt: twice]\ny = 1\n# [/excerpt]\n")
     with pytest.raises(ValueError, match="twice"):
-        excerpts.scan(tmp_path, tmp_path / "pkg")
+        excerpts.scan(tmp_path, tmp_path / "pkg", TITLES)
 
 
 @pytest.mark.parametrize("text", [
@@ -88,4 +110,4 @@ def test_a_duplicated_name_is_an_error(tmp_path):
 def test_a_broken_region_is_an_error(tmp_path, text):
     write(tmp_path, "a.py", text)
     with pytest.raises(ValueError):
-        excerpts.scan(tmp_path, tmp_path / "pkg")
+        excerpts.scan(tmp_path, tmp_path / "pkg", TITLES)

@@ -17,6 +17,7 @@ from modellab.events import EventBus
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
+from modellab.source import excerpts
 from modellab.source import routes as source_routes
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training
@@ -59,6 +60,8 @@ def create_app(data_dir: Path) -> FastAPI:
     fail_interrupted_training(data_dir)
     mark_interrupted_runs(runs)
     registry.register_builtin()
+    # Read the code excerpts now, so a broken region fails here, not on a request.
+    excerpts.all_excerpts()
 
     # Every router is registered here.
     app.include_router(system_router)

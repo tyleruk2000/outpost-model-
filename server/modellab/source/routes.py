@@ -11,7 +11,7 @@ router = APIRouter()
 def list_excerpts() -> list[dict]:
     """Every excerpt's name, file and title, in the order they appear in the code."""
     return [
-        {"name": excerpt.name, "file": excerpt.file, "title": excerpts.TITLES.get(excerpt.name, excerpt.name)}
+        {"name": excerpt.name, "file": excerpt.file, "title": excerpt.title}
         for excerpt in excerpts.all_excerpts().values()
     ]
 

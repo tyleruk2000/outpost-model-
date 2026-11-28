@@ -13,6 +13,7 @@ writing ends the stream with an `{"error": {...}}` event instead.
 """
 
 import json
+import re
 from collections.abc import Iterator
 from typing import Literal
 
@@ -23,11 +24,12 @@ from pydantic import BaseModel, Field
 from modellab.errors import LabError
 from modellab.kinds.base import GeneratingAdapter, require_generating
 from modellab.kinds.registry import load_adapter
-from modellab.model.sampling import GenStep
+from modellab.model.sampling import MAX_TEMPERATURE, GenStep
 
 router = APIRouter()
 
 DEVICE = "cpu"
+MAX_SEED = 2**63 - 1  # the largest seed torch.Generator accepts
 MAX_NEW_TOKENS = 500
 DECIMALS = 4  # candidate scores and probabilities are rounded to this many places
 
@@ -38,9 +40,10 @@ class GenerateOptions(BaseModel):
     run_id: str
     step: int | None = None  # None: the latest checkpoint
     max_new_tokens: int = Field(default=100, ge=1, le=MAX_NEW_TOKENS)
-    temperature: float = Field(default=1.0, ge=0)
+    # Finite and at most MAX_TEMPERATURE: far beyond it every token is equally likely.
+    temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
     top_k: int | None = Field(default=None, ge=0)  # None or 0: keep every token
-    seed: int = 0
+    seed: int = Field(default=0, ge=0, le=MAX_SEED)
     use_cache: bool = True
     # Step index -> the token id to take there instead of the sampled one.
     forced: dict[int, int] = {}
@@ -169,15 +172,24 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
     return _stream(events())
 
 
+def _one_line(text: str) -> str:
+    # Each message must stay on its own line of the script: a newline inside one would
+    # start what looks like another speaker's line, and the reply ends at a newline.
+    return re.sub(r"\r\n|\r|\n", " ", text)
+
+
 def chat_prompt(messages: list[Message]) -> str:
     """The conversation laid out as a script, ending where the model's line begins.
 
     `[you "Hi", model "Hello", you "How?"]` becomes
-    `"You: Hi\\nModel: Hello\\nYou: How?\\nModel:"`. A small model has never seen a
+    `"You: Hi\\nModel: Hello\\nYou: How?\\nModel:"`; a newline inside a message
+    becomes a space. A small model has never seen a
     chat; it has seen plenty of text, and a script is text whose next line is plainly
     the model's to write.
     """
-    lines = "".join(f"{'You' if message.role == 'you' else 'Model'}: {message.text}\n" for message in messages)
+    lines = "".join(
+        f"{'You' if message.role == 'you' else 'Model'}: {_one_line(message.text)}\n" for message in messages
+    )
     return lines + "Model:"
 
 
@@ -193,7 +205,7 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
             "The conversation ends with the model's message, so there is nothing for it to answer.",
             "Write your message last.",
         )
-    if body.messages[-1].text == "":
+    if body.messages[-1].text.strip() == "":
         raise LabError("empty_prompt", "Your message is empty.", "Type a message for the model to answer.")
     prompt = chat_prompt(body.messages)
     adapter, ids = _prepare(request, body, prompt)

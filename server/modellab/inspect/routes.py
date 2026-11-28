@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from modellab.inspect import service
+from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
 
@@ -22,7 +23,8 @@ class InspectRequest(BaseModel):
     parts: list[Part] = []
     layer: int = 0  # for attention_layer
     head: int = 0  # for attention_layer
-    temperature: float = Field(default=1.0, ge=0)
+    # Finite and at most MAX_TEMPERATURE: far beyond it every token is equally likely.
+    temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
     top_k: int | None = Field(default=None, ge=0)
 
 

@@ -36,6 +36,12 @@ from modellab.model.gpt import GPT, KVCache
 # the same shape here, so it is reused rather than defined twice.
 from modellab.tokenisers.base import Token, Tokeniser
 
+# Temperatures below this are treated as 0 (greedy); see `adjust`.
+GREEDY_BELOW = 1e-4
+# The highest temperature the routes accept. Far beyond 1 every token is about
+# equally likely, so higher would show nothing new.
+MAX_TEMPERATURE = 100.0
+
 # How many of the likeliest next tokens each step reports to the browser.
 CANDIDATE_COUNT = 20
 
@@ -66,7 +72,7 @@ def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
 
     `temperature` 1 leaves the model's own probabilities; lower is more cautious and
     predictable, higher more adventurous, and 0 is greedy (all the probability on the
-    highest score).
+    highest score); so is anything below `GREEDY_BELOW`.
     `top_k` keeps only the k highest-scoring tokens; 0 or None keeps them all.
     """
     if temperature < 0:
@@ -92,9 +98,12 @@ def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
     # even more of the probability (more cautious, predictable and repetitive text);
     # dividing by more than 1 narrows them, so the probability spreads out (more
     # adventurous, surprising text, and more mistakes).
-    if temperature == 0:
+    if temperature < GREEDY_BELOW:
         # The limit as temperature falls to 0: every bit of probability goes to the
         # single highest score. This is "greedy" decoding, and it ignores the seed.
+        # A temperature just above 0 is treated the same way: dividing by a number
+        # that small overflows the scores to infinity, and softmax of infinities is
+        # NaN. The answer it would approach is this one anyway.
         probs = torch.zeros_like(logits)  # (V,)
         probs[torch.argmax(logits)] = 1.0
         return probs

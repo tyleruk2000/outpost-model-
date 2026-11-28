@@ -57,9 +57,10 @@ class Excerpt:
     file: str  # relative to the repository root, with forward slashes
     start_line: int  # 1-based line, in `file`, of the first line of `code`
     code: str
+    title: str
 
 
-def _excerpt(name: str, file: str, lines: list[tuple[int, str]]) -> Excerpt:
+def _excerpt(name: str, file: str, lines: list[tuple[int, str]], titles: dict[str, str]) -> Excerpt:
     """Build one excerpt from its (line number, text) pairs, trimmed of blank lines at either end."""
     while lines and not lines[0][1].strip():
         lines.pop(0)
@@ -67,13 +68,16 @@ def _excerpt(name: str, file: str, lines: list[tuple[int, str]]) -> Excerpt:
         lines.pop()
     if not lines:
         raise ValueError(f"The excerpt {name!r} in {file} has no code.")
+    if name not in titles:
+        raise ValueError(f"The excerpt {name!r} in {file} has no title; add one to TITLES.")
     code = textwrap.dedent("\n".join(text for _, text in lines))
-    return Excerpt(name=name, file=file, start_line=lines[0][0], code=code)
+    return Excerpt(name=name, file=file, start_line=lines[0][0], code=code, title=titles[name])
 
 
-def scan(root: Path, package_dir: Path) -> dict[str, Excerpt]:
-    """Every region in the `.py` files under `package_dir`, by name; files are named
-    relative to `root`. Raises ValueError for a name used twice or a broken region."""
+def scan(root: Path, package_dir: Path, titles: dict[str, str]) -> dict[str, Excerpt]:
+    """Every region in the `.py` files under `package_dir`, by name, each titled from
+    `titles`; files are named relative to `root`. Raises ValueError for a name used
+    twice, a name without a title, or a broken region."""
     found: dict[str, Excerpt] = {}
     for path in sorted(package_dir.rglob("*.py")):
         file = path.relative_to(root).as_posix()
@@ -92,7 +96,7 @@ def scan(root: Path, package_dir: Path) -> dict[str, Excerpt]:
                 name = closed.group(1) or list(open_regions)[-1]
                 if name not in open_regions:
                     raise ValueError(f"{file}:{number} closes the excerpt {name!r}, which is not open.")
-                found[name] = _excerpt(name, file, open_regions.pop(name))
+                found[name] = _excerpt(name, file, open_regions.pop(name), titles)
             else:
                 for lines in open_regions.values():
                     lines.append((number, text))
@@ -103,8 +107,9 @@ def scan(root: Path, package_dir: Path) -> dict[str, Excerpt]:
 
 @cache
 def all_excerpts() -> dict[str, Excerpt]:
-    """Every region in the lab's own code, scanned once on first use."""
-    return scan(REPO_ROOT, PACKAGE_DIR)
+    """Every region in the lab's own code, scanned once; `create_app` calls it, so a
+    broken region stops the app starting rather than failing a request."""
+    return scan(REPO_ROOT, PACKAGE_DIR, TITLES)
 
 
 def get(name: str) -> Excerpt:

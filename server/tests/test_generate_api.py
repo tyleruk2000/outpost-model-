@@ -33,6 +33,12 @@ def events(response) -> list[dict]:
     return [json.loads(line[len("data: "):]) for line in response.text.splitlines() if line.startswith("data: ")]
 
 
+def ok_stream(response) -> list[dict]:
+    stream = events(response)
+    assert "error" not in stream[-1], stream[-1]
+    return stream
+
+
 def generate(lab, run, **body) -> list[dict]:
     body = {"run_id": run["id"], "text": PROMPT, "max_new_tokens": 8, "seed": 1, **body}
     return events(lab.client.post("/api/generate", json=body))
@@ -94,6 +100,18 @@ def test_bad_requests_are_refused_before_the_stream(lab, run):
         assert error_code(post(max_new_tokens=count), 422) == "invalid_request"
     assert error_code(post(temperature=-0.1), 422) == "invalid_request"
     assert error_code(post(top_k=-1), 422) == "invalid_request"
+    assert error_code(post(temperature=100.1), 422) == "invalid_request"
+    # The JSON parser accepts Infinity and NaN, though httpx will not send them.
+    for word in ("Infinity", "NaN"):
+        raw = f'{{"run_id": "{run["id"]}", "text": "{PROMPT}", "temperature": {word}}}'
+        response = lab.client.post("/api/generate", content=raw, headers={"content-type": "application/json"})
+        assert error_code(response, 422) == "invalid_request"
+    assert ok_stream(post(temperature=1e-40, max_new_tokens=2))[-1]["done"]
+    for seed in (-1, 2**63):
+        assert error_code(post(seed=seed), 422) == "invalid_request"
+    assert ok_stream(post(seed=2**63 - 1, max_new_tokens=1))[-1]["done"]
+    # Spaces are real tokens, so a prompt of spaces is fine.
+    assert ok_stream(post(text="   ", max_new_tokens=1))[-1]["done"]
     assert error_code(post(max_new_tokens=3, forced={"3": 0})) == "bad_position"
     assert error_code(post(max_new_tokens=3, forced={"-1": 0})) == "bad_position"
     vocab_size = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": "a"}).json()["arch"]["vocab_size"]
@@ -169,15 +187,29 @@ def test_chat_shows_its_prompt_and_replies_on_one_line(lab, run):
 
 
 def test_chat_without_a_newline_stops_at_the_limit(lab, run):
-    stream = events(chat(lab, run, [{"role": "you", "text": "Hello"}], max_new_tokens=3, temperature=0))
-    steps = stream[1:-1]
-    assert stream[0]["prompt"].endswith("Model:")
-    assert len(steps) <= 3 and "\n" not in stream[-1]["text"]
+    letters = {str(index): token_id(lab, run, letter) for index, letter in enumerate("abc")}
+    stream = events(chat(lab, run, [{"role": "you", "text": "Hello"}], max_new_tokens=3, forced=letters))
+    steps, done = stream[1:-1], stream[-1]
+    assert len(steps) == 3
+    assert done["text"] == "abc"
+
+
+def test_chat_reply_is_empty_when_the_model_starts_a_new_line_at_once(lab, run):
+    newline = token_id(lab, run, "\n")
+    stream = events(chat(lab, run, [{"role": "you", "text": "Hello"}], forced={"0": newline}))
+    assert len(stream) == 3 and stream[-1]["text"] == ""
+
+
+def test_chat_keeps_each_message_on_one_line(lab, run):
+    messages = [{"role": "you", "text": "one\ntwo"}, {"role": "model", "text": "a\r\nb"}, {"role": "you", "text": "x"}]
+    stream = events(chat(lab, run, messages, max_new_tokens=1))
+    assert stream[0]["prompt"] == "You: one two\nModel: a b\nYou: x\nModel:"
 
 
 def test_chat_needs_your_message_last(lab, run):
     assert error_code(chat(lab, run, [])) == "empty_prompt"
     assert error_code(chat(lab, run, [{"role": "you", "text": ""}])) == "empty_prompt"
+    assert error_code(chat(lab, run, [{"role": "you", "text": " \n "}])) == "empty_prompt"
     response = chat(lab, run, [{"role": "you", "text": "Hi"}, {"role": "model", "text": "Hello"}])
     assert error_code(response) == "bad_messages"
     assert error_code(chat(lab, run, [{"role": "them", "text": "Hi"}]), 422) == "invalid_request"
