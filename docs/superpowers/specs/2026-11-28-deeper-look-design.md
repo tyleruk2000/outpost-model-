@@ -73,7 +73,8 @@ and score it with Outpost's own tests**.
 - A better model. Nothing here improves output quality.
 - New model kinds, open models, embeddings, retrieval (projects 2 to 4).
 - Notebooks inside the app, or running the person's code in the app.
-- Downloading data or models from the internet.
+- Downloading models (project 2), crawling a site (one address is one page or file),
+  or fetching anything the person did not ask for.
 
 ## Anti-goals
 
@@ -89,12 +90,20 @@ and score it with Outpost's own tests**.
 
 ## Constraints
 
-Unchanged from the model lab: one person, localhost only, no outbound requests, files on
-disk, CPU-only tests in a few minutes, no black boxes in the teaching code, British
-spelling, every screen has loading, empty and error states and an explanation.
-Inspection stays on the CPU. All new server work on a checkpoint must be bounded: no
-request may take more than a few seconds on a Medium model on a laptop CPU without being
-a background task with progress.
+As the model lab, with one change the owner made on 2026-11-28: **the model lab may use
+the internet.** Outpost itself must work offline; this is a training tool and need not.
+The rule is now: the lab connects out only as the direct result of something the person
+does (downloading a text or, later, a model; calling a model provider), says what it is
+fetching or sending and where, and never connects on its own. It still listens on the
+loopback address only and keeps its Host and Origin checks; that is about who can reach
+the lab, not what the lab can reach.
+
+Otherwise unchanged: one person, files on disk, CPU-only tests in a few minutes that
+need no network, no black boxes in the teaching code, British spelling, every screen
+has loading, empty and error states and an explanation. Inspection stays on the CPU.
+All new server work on a checkpoint must be bounded: no request may take more than a
+few seconds on a Medium model on a laptop CPU without being a background task with
+progress.
 
 ## Approaches
 
@@ -288,13 +297,20 @@ A dataset can be made from any mixture of:
 
 - **folders** (as now), with a choice of which file types to read;
 - **uploaded files**;
-- **pasted text**.
+- **pasted text**;
+- **a web address**: the lab fetches that one page or file when asked (plain text,
+  Markdown, HTML or PDF), with a size limit, and records where it came from;
+- **a short list of well-known public texts** offered for download, each with its
+  source, size and licence stated (for example a collection of plays, a public-domain
+  novel, a set of simple stories), so there is larger and more varied data to try than
+  Outpost's guides. An entry is listed only if its address and licence were checked
+  when the list was written.
 
 Readable types: plain text and Markdown (as now); HTML (text extracted, markup
 dropped); PDF (text extracted; a scanned PDF with no text layer is reported as such and
 skipped); and any other extension the person names, read as plain text (source code,
-CSV, logs). A dataset records each source and what was taken from it. Uploaded and
-pasted text is stored in the data folder; source folders are still only read. The
+CSV, logs). A dataset records each source and what was taken from it. Uploaded, pasted
+and downloaded text is stored in the data folder; source folders are still only read. The
 dataset page gains statistics: characters, words, the commonest characters and words,
 and a note on what a model can be expected to learn from this much text.
 
@@ -419,8 +435,9 @@ journey through the walkthrough, one ablation, one queued experiment compared.
 
 - Everything in G beyond "break it", H, J, and the run queue: added because the owner
   asked for a playground to "tweak, break and train" and to "build my own after".
-- The app still downloads nothing; other data arrives by folder, upload or paste. PDF
-  and HTML are read; anything else is read as plain text if the person names it.
+- Other data arrives by folder, upload, paste, a web address or the list of public
+  texts. PDF and HTML are read; anything else is read as plain text if the person names
+  it.
 - Ablation offers zero and average replacement; attribution is direct effect only.
   Activation patching between two prompts is left for a later round.
 - The stack page names tools as examples and adopts none of them here. The lab keeps
