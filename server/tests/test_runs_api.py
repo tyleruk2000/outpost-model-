@@ -254,6 +254,29 @@ def test_pause_resume_stop(lab):
     assert statuses == ["running", "paused", "running", "paused", "stopped"]
 
 
+def test_the_active_run_and_its_snapshots_cannot_be_deleted(lab):
+    run = start(lab, sample_config(lab, eval_interval=1, snapshot_interval=1))
+    wait_for(lambda: get_run(lab.client, run["id"])["step"] >= 2)
+    lab.client.post(f"/api/runs/{run['id']}/pause")
+
+    for path in (f"/api/runs/{run['id']}", f"/api/runs/{run['id']}/snapshots"):
+        response = lab.client.delete(path)
+        assert response.status_code == 409
+        error = response.json()["error"]
+        assert error["code"] == "run_in_progress" and run["id"] in error["message"]
+    assert (lab.data_dir / "runs" / run["id"] / "config.json").is_file()
+
+    lab.client.post(f"/api/runs/{run['id']}/stop")
+    stopped = wait_for_status(lab.client, run["id"], "stopped", "failed")
+    # The step it stopped at has a snapshot from before the stop and the checkpoint the
+    # stop saved; only the checkpoint is kept.
+    assert stopped["checkpoints"] == [stopped["step"]]
+    assert stopped["snapshots"] == list(range(1, stopped["step"]))
+    # Once it has stopped, it can.
+    assert lab.client.delete(f"/api/runs/{run['id']}").status_code == 200
+    assert not (lab.data_dir / "runs" / run["id"]).exists()
+
+
 def test_controls_refuse_a_run_that_is_not_training(lab):
     for action in ("pause", "resume", "stop"):
         response = lab.client.post(f"/api/runs/0123456789ab/{action}")

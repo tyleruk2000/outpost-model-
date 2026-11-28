@@ -15,7 +15,8 @@
 Every so often the loop stops to evaluate: it measures the loss on text the model
 never trains on (the validation split), writes a short sample, and records how big
 the weights and gradients are, layer by layer. Now and then it saves a checkpoint,
-so a run can be explored, compared or carried on later.
+so a run can be explored, compared or carried on later, and, if asked, snapshots in
+between: the weights alone, for watching the model change over the run.
 
 Shapes in the comments use the letters from `gpt.py`: B is the batch size, T the
 window length (`block_size`), V the vocabulary size.
@@ -295,11 +296,35 @@ def save_checkpoint(
     temporary = path.with_name(f".{path.name}.tmp")
     torch.save(checkpoint, temporary)
     temporary.replace(path)
+    # A run stopped just after a snapshot saves a checkpoint at the same step; the
+    # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
+    ctx.store.snapshot_path(ctx.run.id, step).unlink(missing_ok=True)
     ctx.report({"type": "run.checkpoint", "run_id": ctx.run.id, "step": step})
 
 
+def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:
+    """Save the model's weights alone at `step`: enough to explore, not to carry on from.
+
+    A full checkpoint is about three times the weights, because AdamW keeps two running
+    averages for every weight. A snapshot leaves those (and the batch generator) out,
+    so many of them fit where a few checkpoints would, for watching the model learn.
+    """
+    path = ctx.store.snapshot_path(ctx.run.id, step)
+    path.parent.mkdir(exist_ok=True)
+    snapshot = {
+        "model": model.state_dict(),
+        "step": step,
+        "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
+    }
+    # Under a temporary name and renamed, as a checkpoint is.
+    temporary = path.with_name(f".{path.name}.tmp")
+    torch.save(snapshot, temporary)
+    temporary.replace(path)
+    ctx.report({"type": "run.snapshot", "run_id": ctx.run.id, "step": step})
+
+
 def read_checkpoint(path: Path) -> dict:
-    """The dictionary `save_checkpoint` stored at `path`, loaded onto the CPU.
+    """The dictionary `save_checkpoint` (or `save_snapshot`) stored at `path`, loaded onto the CPU.
 
     A file cut short (the disk filled, the machine lost power) or not a checkpoint at
     all is a LabError saying so, rather than a crash deep inside PyTorch.
@@ -359,12 +384,15 @@ def train_gpt(ctx: TrainContext) -> None:
     """Train a GPT for the run in `ctx`, from scratch or from `ctx.resume_step`.
 
     Reports a `run.step` row after every step, a `run.eval` row every `eval_interval`
-    steps and at the end, and a `run.checkpoint` row whenever it saves. Between steps
+    steps and at the end, a `run.checkpoint` row whenever it saves a checkpoint and a
+    `run.snapshot` row whenever it saves a snapshot. Between steps
     it waits while the run is paused, and on a stop it saves a checkpoint and returns.
     """
     config = ctx.run.config
     steps = config["steps"]
     batch_size, block_size = config["batch_size"], config["block_size"]
+    # 0 (or a run from before snapshots existed) saves none.
+    snapshot_interval = config.get("snapshot_interval", 0)
 
     # The seed fixes the starting weights and the order of the batches, so the same
     # settings always train the same model.
@@ -423,3 +451,6 @@ def train_gpt(ctx: TrainContext) -> None:
         if step % config["checkpoint_interval"] == 0 or is_last:
             save_checkpoint(ctx, model, optimiser, generator, step)
             last_saved = step
+        # A step with a full checkpoint needs no snapshot: the checkpoint holds the same weights.
+        elif snapshot_interval > 0 and step % snapshot_interval == 0:
+            save_snapshot(ctx, model, step)

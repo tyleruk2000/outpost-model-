@@ -55,6 +55,7 @@ TINY_RUN_CONFIG = {
     "seed": 0,
     "eval_interval": 50,
     "checkpoint_interval": 250,
+    "snapshot_interval": 0,
     "sample_prompt": "\n",
     "device": "cpu",
 }

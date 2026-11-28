@@ -1,4 +1,4 @@
-"""HTTP routes for training runs: list, start, watch, pause, resume, stop and continue."""
+"""HTTP routes for training runs: list, start, watch, pause, resume, stop, continue and delete."""
 
 from dataclasses import asdict
 
@@ -16,6 +16,12 @@ class NewRun(BaseModel):
 
     kind: str
     config: dict
+
+
+class CarryOn(BaseModel):
+    """Where to carry a run on from: its latest full checkpoint, the only step allowed."""
+
+    step: int | None = None  # None: the latest full checkpoint
 
 
 def _store(request: Request) -> RunStore:
@@ -94,8 +100,28 @@ def stop(run_id: str, request: Request) -> dict:
 
 
 @router.post("/api/runs/{run_id}/continue")
-def carry_on(run_id: str, request: Request) -> dict:
-    """Carry an interrupted, stopped or failed run on from its last checkpoint."""
+def carry_on(run_id: str, request: Request, body: CarryOn | None = None) -> dict:
+    """Carry an interrupted, stopped or failed run on from its last full checkpoint.
+
+    A snapshot step is refused with `needs_full_checkpoint`: it has no optimiser state.
+    """
     _store(request).get(run_id)  # raises run_not_found
-    _worker(request).start(run_id, resume=True)
+    _worker(request).start(run_id, resume=True, step=body.step if body else None)
+    return _run(request, run_id)
+
+
+@router.delete("/api/runs/{run_id}")
+def delete_run(run_id: str, request: Request) -> dict:
+    """Delete the run's folder (`runs/<id>/` under the data folder, and nothing else).
+
+    Refused with `run_in_progress` while the run trains.
+    """
+    _worker(request).delete(run_id)
+    return {"id": run_id, "deleted": True}
+
+
+@router.delete("/api/runs/{run_id}/snapshots")
+def delete_snapshots(run_id: str, request: Request) -> dict:
+    """Delete the run's snapshots and keep its checkpoints; returns the run as it now is."""
+    _worker(request).delete_snapshots(run_id)
     return _run(request, run_id)

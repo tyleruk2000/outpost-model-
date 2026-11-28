@@ -329,6 +329,14 @@ when a run is stopped. See [loss and gradients](concepts/loss-and-gradients.md).
 *(setting)* The number random draws start from, so the same settings give the same
 starting weights, batches or text. See [sampling](concepts/sampling.md).
 
+### Snapshot every (`snapshot_interval`)
+
+*(setting)* How many steps between snapshots, 0 for none. A snapshot is the weights
+alone, without the optimiser's running averages, so it is about a third of the size of
+a [checkpoint](#checkpoint): Explore and Chat open it like one, but a run cannot carry
+on from it. A step that saves a checkpoint saves no snapshot. See
+[loss and gradients](concepts/loss-and-gradients.md).
+
 ### Softmax
 
 Turning scores into probabilities: `exp(zᵢ) / Σ exp(zⱼ)`, each between 0 and 1, all

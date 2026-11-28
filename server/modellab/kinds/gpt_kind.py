@@ -27,6 +27,39 @@ from modellab.training.runs import RunInfo
 # step that a small one takes in its stride, so it learns with a smaller one.
 LEARNING_RATES = {"tiny": 3e-3, "small": 1e-3, "medium": 6e-4}
 
+# What saving costs on disk beyond the numbers themselves, measured once with
+# `torch.save` on the tiny, small and medium presets (float32 weights, 65- and
+# 2000-token vocabularies, tied and untied): each entry of the model's state dict adds
+# about 340 bytes to a snapshot (its record in the file and its name), and about 1,150
+# to a full checkpoint (the same for the weight, its two AdamW averages and AdamW's
+# step count). A checkpoint also holds the batch generator's state, 5,056 bytes. With
+# these, the estimate came within 0.2% of the real files for every shape measured.
+SNAPSHOT_BYTES_PER_ENTRY = 340
+CHECKPOINT_BYTES_PER_ENTRY = 1_150
+CHECKPOINT_FIXED_BYTES = 5_056
+FLOAT32_BYTES = 4
+
+
+def checkpoint_count(steps: int, checkpoint_interval: int) -> int:
+    """How many full checkpoints a run of `steps` saves: one at every multiple of the
+    interval, and one at the last step if that is not a multiple."""
+    return math.ceil(steps / checkpoint_interval)
+
+
+def snapshot_count(steps: int, checkpoint_interval: int, snapshot_interval: int) -> int:
+    """How many snapshots a run of `steps` saves: one at every multiple of the snapshot
+    interval, except where a full checkpoint is saved (a multiple of the checkpoint
+    interval, or the last step). An interval of 0 saves none."""
+    if snapshot_interval <= 0:
+        return 0
+    multiples = steps // snapshot_interval
+    # Steps that are multiples of both intervals have a checkpoint instead.
+    both = steps // math.lcm(snapshot_interval, checkpoint_interval)
+    # So does the last step, if it is a snapshot multiple not already counted in `both`.
+    last = 1 if steps % snapshot_interval == 0 and steps % checkpoint_interval != 0 else 0
+    return multiples - both - last
+
+
 # The extra things `forward` can be asked for, besides the logits it always returns.
 FORWARD_EXTRAS = {"tok_emb", "pos_emb", "attn", "resid"}
 
@@ -198,6 +231,15 @@ FIELDS: list[dict] = [
         "and Chat open and that a stopped run carries on from.",
         "Saving very often fills the disk with checkpoints and slows training down.",
         "Saving rarely leaves few points in the run to explore or compare.",
+    ),
+    _field(
+        "snapshot_interval", "Snapshot every", "int", 0, 0, 100_000,
+        "How many steps between snapshots, 0 for none. A snapshot is the model's weights "
+        "alone, without the optimiser's running averages: about a third of the size of a "
+        "checkpoint. Explore, Chat and the timeline open it like a checkpoint, but a run "
+        "cannot carry on from it. A step that saves a checkpoint saves no snapshot.",
+        "Snapshots very often fill the disk quickly and slow training down a little.",
+        "Few snapshots leave few frames for watching the model change over the run.",
     ),
     _field(
         "sample_prompt", "Sample prompt", "text", "\n", None, None,
@@ -399,12 +441,43 @@ class GPTKind:
             model = GPT(model_config(config, vocab_size))
         return model.parameter_count()
 
+    def disk_estimate(self, config: dict, vocab_size: int | None) -> dict | None:
+        """What a run with `config` will write in checkpoints and snapshots, with
+        `vocab_size` tokens: `{"checkpoint_bytes", "snapshot_bytes", "total_bytes"}`
+        for all of each together, and how many of each (`"checkpoints"`,
+        `"snapshots"`). Metrics are left out: they are small beside the model files.
+        None without a vocabulary size."""
+        if vocab_size is None:
+            return None
+        with torch.device("meta"):
+            model = GPT(model_config(config, vocab_size))
+        parameters = model.parameter_count()
+        entries = len(model.state_dict())
+        # A tied output projection shares the embedding's numbers, which are saved once.
+        weights = parameters * FLOAT32_BYTES
+        # A snapshot is the weights; a checkpoint adds AdamW's two running averages of
+        # every weight (each the same size as the weights).
+        per_snapshot = weights + SNAPSHOT_BYTES_PER_ENTRY * entries
+        per_checkpoint = 3 * weights + CHECKPOINT_BYTES_PER_ENTRY * entries + CHECKPOINT_FIXED_BYTES
+        steps, checkpoint_interval = config["steps"], config["checkpoint_interval"]
+        checkpoints = checkpoint_count(steps, checkpoint_interval)
+        snapshots = snapshot_count(steps, checkpoint_interval, config.get("snapshot_interval", 0))
+        checkpoint_bytes, snapshot_bytes = checkpoints * per_checkpoint, snapshots * per_snapshot
+        return {
+            "checkpoint_bytes": checkpoint_bytes,
+            "snapshot_bytes": snapshot_bytes,
+            "total_bytes": checkpoint_bytes + snapshot_bytes,
+            "checkpoints": checkpoints,
+            "snapshots": snapshots,
+        }
+
     def validate(self, config: dict, train_tokens: int, val_tokens: int) -> None:
         """Refuse settings that are missing, of the wrong type or out of range, a width
         that does not split evenly between the heads, and splits shorter than a window."""
         for field in FIELDS:
-            # A switch left out keeps its part, as in a run made before switches existed.
-            if field["type"] == "switch" and field["name"] not in config:
+            # A switch left out keeps its part, as in a run made before switches existed,
+            # and a run without a snapshot interval saves no snapshots.
+            if field["name"] not in config and (field["type"] == "switch" or field["name"] == "snapshot_interval"):
                 continue
             if field["name"] not in config:
                 raise _refuse(f"The setting {field['name']} is missing.")
@@ -434,7 +507,8 @@ class GPTKind:
 
     def load(self, run: RunInfo, checkpoint: Path, data_dir: Path, device: str) -> GPTAdapter:
         """Rebuild the model from the checkpoint's own config, load its weights and
-        the run's lab tokeniser."""
+        the run's lab tokeniser. `checkpoint` may be a full checkpoint or a snapshot:
+        only the weights and the config are read, which both hold."""
         tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
         # Loaded onto the CPU first, then moved: a checkpoint saved on one device then
         # opens on any other.

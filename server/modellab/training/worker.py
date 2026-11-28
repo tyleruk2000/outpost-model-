@@ -26,7 +26,7 @@ from modellab.kinds import registry
 from modellab.kinds.base import ModelKind, TrainContext
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser
-from modellab.training.runs import RunInfo, RunStatus, RunStore
+from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
 
 logger = logging.getLogger(__name__)
 
@@ -197,36 +197,84 @@ class TrainingWorker:
                 status=409,
             )
 
-    def _startable(self, run_id: str, resume: bool) -> RunInfo:
-        """The run, if it can start now; raises `run_not_found` or `run_not_resumable`."""
+    def check_can_delete(self, run_id: str) -> None:
+        """Raise `run_in_progress` if `run_id`'s files are in use by training, so they
+        cannot be deleted now. Call with `_changed` held, so the run cannot start
+        between this check and the deletion."""
+        if self._run_id == run_id:
+            raise LabError(
+                "run_in_progress",
+                f"The run {run_id} is still training, so its files are in use.",
+                "Stop it first, then delete it.",
+                status=409,
+            )
+
+    def delete(self, run_id: str) -> None:
+        """Delete the run's folder and forget any model loaded from it; refused while it
+        trains. Raises `run_not_found` or `run_in_progress`. A run whose files cannot be
+        read can still be deleted: that is what its error says to do."""
+        with self._changed:
+            self.check_can_delete(run_id)
+            registry.forget_adapters(run_id)
+            self.store.delete(run_id)
+
+    def delete_snapshots(self, run_id: str) -> None:
+        """Delete the run's snapshots, keeping its checkpoints; refused while it trains."""
+        with self._changed:
+            self.check_can_delete(run_id)
+            registry.forget_adapters(run_id)
+            self.store.delete_snapshots(run_id)
+
+    def _startable(self, run_id: str, resume: bool, step: int | None = None) -> tuple[RunInfo, int | None]:
+        """The run, if it can start now, and the step it carries on from (None to start
+        afresh); raises `run_not_found` or `run_not_resumable`, and for a `step` given
+        that is not the latest full checkpoint, `needs_full_checkpoint`,
+        `not_latest_checkpoint` or `checkpoint_not_found`."""
         run = self.store.get(run_id)
-        if resume and run.status not in RESUMABLE:
+        if not resume:
+            return run, None
+        if run.status not in RESUMABLE:
             raise LabError(
                 "run_not_resumable",
                 f"The run {run_id} is {run.status}, so there is nothing to carry on.",
                 "Only an interrupted, stopped or failed run can carry on.",
                 status=409,
             )
-        return run
+        latest = run.checkpoints[-1] if run.checkpoints else None
+        if step is None or step == latest:
+            return run, latest
+        # A snapshot has no optimiser state to carry on with.
+        require_full_checkpoint(run, step)
+        # Carrying on from an earlier checkpoint would leave the later ones describing a
+        # future that is then trained differently; that is not offered.
+        raise LabError(
+            "not_latest_checkpoint",
+            f"The run {run_id} carries on from its latest full checkpoint, step {latest}, not step {step}.",
+            f"Carry it on from step {latest}.",
+            status=409,
+        )
 
     def _set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
         """Record a status and announce it."""
         self.store.set_status(run_id, status, error)
         self.bus.publish({"type": "run.status", "run_id": run_id, "status": status, "error": error})
 
-    def start(self, run_id: str, resume: bool = False, *, inputs: TrainInputs | None = None) -> None:
+    def start(
+        self, run_id: str, resume: bool = False, *, step: int | None = None, inputs: TrainInputs | None = None
+    ) -> None:
         """Begin training `run_id` on the background thread.
 
-        With `resume`, carry on from the run's last checkpoint, which needs the run to
-        be interrupted, stopped or failed; rows reported after that checkpoint are
-        dropped, and a run with no checkpoint starts again from step 0 with its rows
-        cleared. `inputs` are the tokeniser and splits if the caller has already built
-        them. Raises `run_in_progress` while another run is active.
+        With `resume`, carry on from the run's last full checkpoint, which needs the
+        run to be interrupted, stopped or failed; rows and snapshots after that
+        checkpoint are dropped, and a run with no checkpoint starts again from step 0
+        with its rows cleared. A `step` given must be that checkpoint (see
+        `_startable`). `inputs` are the tokeniser and splits if the caller has already
+        built them. Raises `run_in_progress` while another run is active.
         """
         # The quick checks come first, so a refusal does not wait for the inputs to load.
         with self._changed:
             self.check_idle()
-            run = self._startable(run_id, resume)
+            run, _ = self._startable(run_id, resume, step)
         kind = registry.get(run.kind)
         if inputs is None:
             inputs = prepare_inputs(self.data_dir, run.config)
@@ -235,12 +283,12 @@ class TrainingWorker:
         with self._changed:
             # Checked again: another request may have started a run while this one loaded.
             self.check_idle()
-            run = self._startable(run_id, resume)
-            resume_step = None
+            run, resume_step = self._startable(run_id, resume, step)
             if resume:
-                resume_step = run.checkpoints[-1] if run.checkpoints else None
-                # Steps after the checkpoint will be taken again, so their old rows go.
+                # Steps after the checkpoint will be taken again, so their old rows and
+                # snapshots go, and no model loaded from them is kept.
                 self.store.rewind(run_id, resume_step or 0)
+                registry.forget_adapters(run_id)
                 run = self.store.get(run_id)
             self._launch(kind, run, device, inputs, resume_step)
 

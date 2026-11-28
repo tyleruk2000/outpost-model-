@@ -81,8 +81,10 @@ data/
     ├── config.json        id, kind, settings, total steps, created_at; written once
     ├── status.json        status, last step, last evaluation's losses, error; rewritten as it changes
     ├── metrics.jsonl      every reported row, one JSON object per line
-    └── checkpoints/
-        └── step_<N>.pt    model weights, optimiser state, step, config, batch generator state
+    ├── checkpoints/
+    │   └── step_<N>.pt    model weights, optimiser state, step, config, batch generator state
+    └── snapshots/
+        └── step_<N>.pt    model weights, step, config: for exploring, not for carrying on
 ```
 
 For scale: the Outpost guides' dataset is about 1.1 MB of text; a Small run of 600
@@ -106,8 +108,8 @@ happened, the hint what to do.
 | Live events | `GET /api/events` (SSE) |
 | Datasets | `GET /api/datasets`, `POST /api/datasets`, `GET /api/datasets/default-source`, `GET /api/datasets/{id}` |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
-| Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form) |
-| Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue` |
+| Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
+| Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
 | Explore | `POST /api/inspect`, `POST /api/runs/{id}/encode`, `GET /api/runs/{id}/vocab`, `GET /api/runs/{id}/vocab-map`, `POST /api/runs/{id}/neighbours` |
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
 | Code excerpts | `GET /api/source`, `GET /api/source/{name}` |
@@ -120,7 +122,9 @@ The essentials of the main requests and answers:
   stopping and carrying on a run, and each item of `GET /api/runs`): `id`, `kind`,
   `config` (the settings), `status` (`queued`, `running`, `paused`, `stopped`,
   `finished`, `failed` or `interrupted`), `step` (the last step reported),
-  `total_steps`, `checkpoints` (the steps with a saved checkpoint), `last_train_loss`
+  `total_steps`, `checkpoints` (the steps with a full checkpoint), `snapshots` (the
+  steps with a snapshot), `steps_available` (both, for Explore), `disk_bytes` (what its
+  folder holds), `last_train_loss`
   and `last_val_loss` (the latest evaluation's, or null), `error`
   (`{code, message, hint}` or null) and `created_at`. `POST /api/runs` takes
   `{kind, config}`.

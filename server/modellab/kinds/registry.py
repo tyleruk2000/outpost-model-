@@ -59,8 +59,17 @@ def register_builtin() -> None:
     register(GPTKind())
 
 
+def forget_adapters(run_id: str) -> None:
+    """Drop every adapter kept in memory for `run_id`, for when its files are deleted or
+    rewritten, so a step that is gone (or saved again) is never answered from memory."""
+    with _adapters_lock:
+        for key in [key for key in _adapters if key[0] == run_id]:
+            del _adapters[key]
+
+
 def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu") -> ModelAdapter:
-    """Load the checkpoint of `run_id` at `step` (the latest if None) with its kind's loader.
+    """Load the checkpoint or snapshot of `run_id` at `step` (the latest of either if
+    None) with its kind's loader.
 
     `device` "auto" or None means the best device this machine has. Raises
     `run_not_found`, `checkpoint_not_found`, `kind_not_found` or `device_unavailable`.
@@ -71,22 +80,28 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
     device = pick_device(None if device in (None, "auto") else device)
     store = RunStore(data_dir)
     run = store.get(run_id)
+    # Exploring needs only the weights, which a snapshot holds as well as a checkpoint.
     if step is None:
-        if not run.checkpoints:
+        if not run.steps_available:
             raise LabError(
                 "checkpoint_not_found",
                 f"The run {run_id} has no checkpoints yet.",
                 "Wait for the run to save its first checkpoint.",
                 status=404,
             )
-        step = run.checkpoints[-1]
-    elif step not in run.checkpoints:
+        step = run.steps_available[-1]
+    elif step not in run.steps_available:
         raise LabError(
             "checkpoint_not_found",
-            f"The run {run_id} has no checkpoint at step {step}.",
+            f"The run {run_id} has no checkpoint or snapshot at step {step}.",
             "Choose one of the run's saved checkpoints.",
             status=404,
         )
+    # A full checkpoint where there is one; the loop never saves both at one step.
+    if step in run.checkpoints:
+        path = store.checkpoint_path(run_id, step)
+    else:
+        path = store.snapshot_path(run_id, step)
 
     key = (run_id, step, device)
     with _adapters_lock:
@@ -96,7 +111,7 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
 
     kind = get(run.kind)
     # The kind loads its own tokeniser: the lab's for the GPT, its own for an open model.
-    adapter = kind.load(run, store.checkpoint_path(run_id, step), data_dir, device)
+    adapter = kind.load(run, path, data_dir, device)
 
     with _adapters_lock:
         _adapters[key] = adapter
