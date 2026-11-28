@@ -21,6 +21,14 @@ const test = base.extend<{ watch: void }>({
         outbound.push(url);
         return route.abort("blockedbyclient");
       });
+      // WebSockets do not pass through `route`; any to another host is closed unopened.
+      await context.routeWebSocket(
+        (url) => !LOCAL_HOSTS.has(url.hostname),
+        (socket) => {
+          outbound.push(socket.url());
+          return socket.close();
+        },
+      );
       page.on("console", (message) => {
         if (message.type() === "error") errors.push(`console: ${message.text()}`);
       });
@@ -92,7 +100,10 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
 
   await test.step("train the Tiny preset for 40 steps", async () => {
     runId = await startTinyRun(page, "Sample", 40);
-    await expect(header(page).getByRole("link", { name: new RegExp(`^Running Run ${runId.slice(0, 6)} step`) })).toBeVisible();
+    // So short a run may be over before the header is read; the next test watches a long one.
+    const running = header(page).getByRole("link", { name: new RegExp(`^Running Run ${runId.slice(0, 6)} step`) });
+    const finished = page.getByRole("region", { name: "Run status" }).getByText("Finished", { exact: true });
+    await expect(running.or(finished)).toBeVisible();
   });
 
   await test.step("wait for it to finish", async () => {
@@ -132,8 +143,16 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
     for (const name of ["Layer 1, head 1", "Layer 1, head 2", "Layer 2, head 1", "Layer 2, head 2"]) {
       await expect(attention.getByRole("button", { name: new RegExp(`^${name}:`) })).toBeVisible();
     }
-    // Opened with the keyboard, the head's whole pattern: one row and column per token of "th".
-    await attention.getByRole("button", { name: /^Layer 1, head 1:/ }).press("Enter");
+    // Opened, the head's whole pattern: one row and column per token of "th".
+    await attention.getByRole("button", { name: /^Layer 1, head 1:/ }).click();
+    await expect(attention.getByRole("group", { name: /^Layer 1, head 1: every token's attention: 2 by 2;/ })).toBeVisible();
+    // With the pointer resting on another head, the page stays put: the open pattern
+    // stays open, and a button below can still be clicked (it would not be, were the
+    // layout to keep shifting under the pointer).
+    await attention.getByRole("button", { name: /^Layer 2, head 2:/ }).hover();
+    await expect(attention.getByText("Hover over a token to see what it looks at in this head.")).toBeVisible();
+    await attention.getByRole("button", { name: "Close" }).click({ timeout: 5_000 });
+    await attention.getByRole("button", { name: /^Layer 1, head 1:/ }).click();
     await expect(attention.getByRole("group", { name: /^Layer 1, head 1: every token's attention: 2 by 2;/ })).toBeVisible();
   });
 

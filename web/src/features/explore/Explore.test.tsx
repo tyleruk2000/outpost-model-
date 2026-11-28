@@ -242,6 +242,26 @@ describe("Explore", () => {
     expect(await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ })).toBeInTheDocument();
   });
 
+  it("keeps everything above the heads the same when another head is hovered while one is open", async () => {
+    // Were the text above the grid to change, the grid would move under the pointer,
+    // the pointer would leave the head, and the page would flicker without end.
+    fakeFetch(routes([]));
+    renderAt("/explore");
+    const attention = await screen.findByRole("region", { name: "Attention" });
+    await userEvent.click(await within(attention).findByRole("button", { name: /Layer 2, head 1/ }));
+    await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ });
+    const over = attention.querySelector(".attn-over") as HTMLElement;
+    const shape = () => Array.from(over.children, (child) => `${child.tagName}.${child.className}`);
+    const before = shape();
+    const note = "Hover over a token to see what it looks at in this head.";
+    expect(within(over).getByText(note)).toBeInTheDocument();
+
+    await userEvent.hover(within(attention).getByRole("button", { name: /Layer 1, head 2/ }));
+    expect(within(over).getByText(/^Layer 1, head 2$/)).toBeInTheDocument();
+    expect(within(over).getByText(note)).toBeInTheDocument();
+    expect(shape()).toEqual(before);
+  });
+
   it("runs a new prompt when it is submitted, not while it is typed", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests));

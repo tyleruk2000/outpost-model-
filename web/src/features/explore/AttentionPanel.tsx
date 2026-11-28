@@ -228,14 +228,18 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
 
     content = (
       <>
+        {/* Nothing in here may change height when a head is hovered: the grid below
+            would move under the pointer, the pointer would leave the head, and the
+            hover would come and go without end. */}
         <div className="attn-over">
-          <p className="explore-panel__text" aria-live="polite">
+          <p className="explore-panel__text attn-over__looks" aria-live="polite">
             <strong>{headName(shown)}</strong>: {from === position ? "the chosen token" : `token ${from + 1}`} <code>{exactText(tokens[from]?.text ?? "")}</code> looks most at{" "}
             {describeLooks(weights, tokens, from)}.
           </p>
           <PatternOverTokens tokens={tokens} weights={weights} from={from} domain={overlayDomain} onHoverToken={setHoverToken} />
           <p className="explore-panel__note">
-            {fullMap
+            {/* Keyed on the open head, which hovering does not change. */}
+            {opened
               ? "Hover over a token to see what it looks at in this head."
               : "Hover over or focus a head below to lay its pattern over the prompt; open a head to see what every other token looks at too."}
           </p>

@@ -8,7 +8,9 @@
 # no `wait -n`, no arrays, no `[[ ]]`.
 set -eu
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+# `CDPATH=`: with CDPATH set (common in shell dotfiles) `cd` would print the folder,
+# and `root` would hold it twice.
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
 (cd "$root/server" && uv sync)
 (cd "$root/web" && pnpm install)

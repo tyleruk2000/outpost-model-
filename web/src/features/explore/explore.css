@@ -393,6 +393,12 @@ button.pipeline__stage:hover {
   gap: var(--space-3);
 }
 
+/* Which head and what it looks at changes on hover; two lines are kept for it
+   either way, so the grid below stays where it is. */
+.attn-over__looks {
+  min-block-size: 2lh;
+}
+
 .attn-tokens {
   /* Hovering re-shades these tokens many times a second: keep the repaint to them. */
   contain: layout paint;
@@ -423,7 +429,11 @@ button.pipeline__stage:hover {
 }
 
 .attn-tokens__weight {
+  /* Room for "100%" or "none" whatever the head, so the tokens never rewrap on hover. */
+  min-inline-size: 4.5ch;
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .attn-tokens__token--after {

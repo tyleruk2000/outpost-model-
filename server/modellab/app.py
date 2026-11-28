@@ -69,11 +69,12 @@ def add_web_app(app: FastAPI, web_dist: Path) -> None:
     page, whose router shows the screen for it. Unknown /api paths are LabError 404s.
     """
 
+    @app.api_route("/api", methods=ALL_METHODS, include_in_schema=False)
     @app.api_route("/api/{rest:path}", methods=ALL_METHODS, include_in_schema=False)
-    def unknown_api(request: Request, rest: str) -> None:
+    def unknown_api(request: Request) -> None:
         raise LabError(
             "not_found",
-            f"There is nothing at {request.method} /api/{rest}.",
+            f"There is nothing at {request.method} {request.url.path}.",
             "Check the address and the method; if this page is from an older version of the lab, reload it.",
             status=404,
         )
@@ -85,9 +86,14 @@ def add_web_app(app: FastAPI, web_dist: Path) -> None:
         index = root / "index.html"
         if not index.is_file():
             return PlainTextResponse(NOT_BUILT.format(index=index), status_code=503)
-        wanted = (root / path).resolve()
-        # `resolve` has followed any `..`; whatever is outside the folder is not sent.
-        if wanted != root and wanted.is_relative_to(root) and wanted.is_file():
+        try:
+            # `resolve` follows any `..` and any link; whatever ends up outside the folder is not sent.
+            wanted = (root / path).resolve()
+            found = wanted != root and wanted.is_relative_to(root) and wanted.is_file()
+        except (OSError, ValueError):
+            # A path no file can have (one holding a NUL byte, say): there is no such file.
+            found = False
+        if found:
             cache = CACHE_FOREVER if wanted.is_relative_to(root / "assets") else CACHE_NEVER
             return FileResponse(wanted, headers={"Cache-Control": cache})
         if path.startswith("assets/"):
@@ -112,7 +118,9 @@ def create_app(data_dir: Path, web_dist: Path = WEB_DIST) -> FastAPI:
         # and can carry on next time. Waited for off the event loop, which keeps serving.
         await asyncio.to_thread(app.state.worker.shutdown)
 
-    app = FastAPI(title="Model lab", lifespan=lifespan)
+    # FastAPI's /docs and /redoc pages load their scripts from a CDN, and the lab
+    # makes no outbound request, so they are off (with the schema they read).
+    app = FastAPI(title="Model lab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.data_dir = data_dir
     app.state.bus = EventBus()
     runs = RunStore(data_dir)

@@ -10,7 +10,24 @@
 # no `wait -n`, no arrays, no `[[ ]]`.
 set -eu
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+# `CDPATH=`: with CDPATH set (common in shell dotfiles) `cd` would print the folder,
+# and `root` would hold it twice.
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+
+# A port that cannot be used is said now, not after a minute of installing.
+port="${PORT:-8321}"
+case "$port" in
+  "" | *[!0-9]*) port_ok=no ;;
+  *)
+    # More than five digits is out of range, and too long for `[` to compare safely.
+    if [ "${#port}" -gt 5 ] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then port_ok=no; else port_ok=yes; fi
+    ;;
+esac
+if [ "$port_ok" = no ]; then
+  echo "PORT is set to '$PORT', which is not a port number." >&2
+  echo "Set PORT to a whole number from 1 to 65535, or unset it to use 8321." >&2
+  exit 1
+fi
 
 # Say everything that is missing at once, with how to get it, before doing anything.
 missing=""
@@ -35,10 +52,9 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 
+
 # The server is started from here, so a relative MODELLAB_DATA already means a folder
 # relative to where this was run; nothing below changes directory except in subshells.
-port="${PORT:-8321}"
-
 (cd "$root/server" && uv sync)
 (cd "$root/web" && pnpm install)
 # Built every time: it takes seconds, and the page served is then never out of date.

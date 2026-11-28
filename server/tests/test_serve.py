@@ -29,6 +29,7 @@ def web_dist(tmp_path: Path) -> Path:
     (dist / "favicon.svg").write_text("<svg/>")
     # Beside the dist folder, so a path that climbs out of it would reach this.
     (tmp_path / "secret.txt").write_text("not for the browser")
+    (dist / "outside.txt").symlink_to(tmp_path / "secret.txt")
     return dist
 
 
@@ -74,10 +75,51 @@ def test_a_missing_asset_is_a_404_not_the_page(served):
     assert response.status_code == 404
 
 
-def test_a_path_cannot_climb_out_of_the_dist_folder(served):
-    for path in ("/../secret.txt", "/%2e%2e/secret.txt", "/assets/%2e%2e/%2e%2e/secret.txt"):
+def test_a_path_cannot_climb_out_of_the_dist_folder(served, web_dist):
+    secret = web_dist.parent / "secret.txt"
+    for path in (
+        "/../secret.txt",
+        "/%2e%2e/secret.txt",
+        "/..%2fsecret.txt",
+        "/%2e%2e%2fsecret.txt",
+        f"/{secret}",  # an absolute path: //<tmp>/secret.txt
+        "/outside.txt",  # a link inside the folder that points out of it
+    ):
         response = served.get(path)
         assert "not for the browser" not in response.text, path
+        assert response.status_code == 200, path
+        assert response.text == INDEX, path
+
+
+def test_climbing_out_through_assets_gets_a_404_not_the_file(served):
+    response = served.get("/assets/%2e%2e/%2e%2e/secret.txt")
+    assert "not for the browser" not in response.text
+    assert response.status_code == 404
+
+
+def test_a_nul_in_the_path_is_not_a_server_error(served):
+    for path in ("/%00", "/runs/%00x", "/assets/%00.js"):
+        response = served.get(path)
+        assert response.status_code in (200, 404), path
+        assert "not for the browser" not in response.text, path
+    assert served.get("/runs/%00x").text == INDEX
+
+
+def test_api_on_its_own_is_a_json_404(served):
+    for path in ("/api", "/api/"):
+        response = served.get(path)
+        assert response.status_code == 404, path
+        assert response.json()["error"]["code"] == "not_found", path
+
+
+def test_the_cdn_api_pages_are_not_served(served):
+    # FastAPI's /docs and /redoc pages load their scripts from a CDN: the lab makes no
+    # outbound request, so they are off, and their paths are only the web app's.
+    for path in ("/docs", "/redoc"):
+        response = served.get(path)
+        assert response.status_code == 200, path
+        assert response.text == INDEX, path
+    assert served.get("/openapi.json").text == INDEX
 
 
 def test_unknown_api_paths_stay_json_errors(served):

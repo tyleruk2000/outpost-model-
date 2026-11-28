@@ -38,7 +38,6 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: "list",
-  globalTeardown: "./teardown.ts",
   use: {
     baseURL,
     headless: true,
@@ -47,14 +46,17 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    // `exec`, so the process Playwright stops at the end is the server itself.
-    command: "pnpm --dir ../web build && exec ../server/.venv/bin/python -m modellab",
+    // serve.mjs runs the server and removes the data folder once it has stopped.
+    command: "pnpm --dir ../web build && exec node serve.mjs",
     url: `${baseURL}/api/system`,
-    env: { PORT: port, MODELLAB_DATA: process.env.MODELLAB_E2E_DATA },
+    // One PyTorch thread: the tiny model gains nothing from more, and with more a busy
+    // machine slows each small step badly as the threads wait for one another.
+    env: { PORT: port, MODELLAB_DATA: process.env.MODELLAB_E2E_DATA, OMP_NUM_THREADS: "1" },
     reuseExistingServer: false,
     timeout: 120_000,
-    // What Ctrl-C sends; the server must stop well within this.
-    gracefulShutdown: { signal: "SIGINT", timeout: 10_000 },
+    // What Ctrl-C sends. A run still training saves a checkpoint first; past this the
+    // server is killed, and its temporary data folder is left behind.
+    gracefulShutdown: { signal: "SIGINT", timeout: 30_000 },
     stdout: "ignore",
     stderr: "pipe",
   },
