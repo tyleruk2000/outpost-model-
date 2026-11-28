@@ -398,11 +398,20 @@ export interface InspectEmbeddings {
   sum: number[][];
 }
 
+/** Where the final answer stands at one stage of the logit lens. */
+export interface AnswerStage {
+  /** 1 for the stage's top guess. */
+  rank: number;
+  prob: number;
+}
+
 export interface InspectLayers {
   /** (L + 1, T): the residual stream's length after the embeddings and after each block. */
   resid_norm: number[][];
   /** L + 1 lists of the top 5 guesses at the chosen position. */
   lens: Candidate[][];
+  /** The model's final top token at the chosen position, and its rank and probability at each of the L + 1 stages. */
+  answer: { token: Token; trace: AnswerStage[] };
 }
 
 export interface InspectOdds {

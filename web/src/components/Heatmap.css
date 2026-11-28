@@ -111,6 +111,7 @@
 }
 
 .heatmap__readout {
+  contain: layout paint;
   min-block-size: calc(var(--text-sm) * var(--leading-normal));
   color: var(--ink-1);
   font-family: var(--font-mono);
@@ -154,4 +155,44 @@
 
 .heatmap__empty {
   color: var(--ink-3);
+}
+
+/* A stepped legend: each colour with the value it runs up to under it. */
+.heatmap__legend--steps {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.heatmap__step {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 4ch;
+}
+
+.heatmap__step .heatmap__swatch {
+  inline-size: 100%;
+  border: var(--line-width) solid var(--line-1);
+}
+
+/* None: a cell that cannot have a value, drawn as a hole in the map. */
+.heatmap__swatch--none {
+  border-style: dashed !important;
+  border-color: var(--line-control) !important;
+}
+
+.heatmap__step-label {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.heatmap__legend-caption {
+  align-self: center;
+  margin-inline-start: var(--space-2);
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
 }

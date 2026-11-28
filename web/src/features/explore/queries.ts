@@ -74,11 +74,22 @@ export function layersQuery(inputs: PromptInputs, position: number) {
   };
 }
 
+/** The odds, with the settings they were asked for: a view kept on screen while new odds load must describe its own settings. */
+export interface OddsAnswer {
+  result: InspectResult;
+  temperature: number;
+  topK: number | null;
+}
+
 /** The next-token candidates at the chosen token, raw and after temperature and top-k. */
 export function oddsQuery(inputs: PromptInputs, position: number, temperature: number, topK: number | null) {
   return {
     queryKey: [...base(inputs), "odds", position, temperature, topK] as const,
-    queryFn: ({ signal }: Signal) => inspect(inputs, ["odds"], { position, temperature, top_k: topK }, signal),
+    queryFn: async ({ signal }: Signal): Promise<OddsAnswer> => ({
+      result: await inspect(inputs, ["odds"], { position, temperature, top_k: topK }, signal),
+      temperature,
+      topK,
+    }),
     staleTime: Infinity,
   };
 }

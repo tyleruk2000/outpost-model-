@@ -151,11 +151,14 @@ FIELDS: list[dict] = [
     ),
     _field(
         "grad_clip", "Gradient clipping", "float", 1.0, 0.01, 100.0,
-        "The largest a step's combined gradient may be. A bigger one is shrunk to this "
-        "size, so one odd batch cannot undo what has been learnt.",
-        "Clipping almost every step makes every step small; the loss falls slowly.",
-        "Set high, clipping never happens, and a rare huge gradient shows as a spike in "
-        "the loss.",
+        "The largest a step's combined gradient may be. A bigger one is scaled down to "
+        "this size before the optimiser sees it, so one unusual batch cannot swamp "
+        "AdamW's running averages and throw the weights off.",
+        "Clipping almost every step does not make the steps smaller (AdamW scales its "
+        "step to the learning rate's size either way), but it hides which batches were "
+        "unusual, so a real spike is treated like any other step.",
+        "Set high, clipping never happens: a rare huge gradient dominates AdamW's "
+        "running averages for a while, and shows as a spike in the loss.",
     ),
     _field(
         "seed", "Seed", "int", 0, 0, 2**31 - 1,

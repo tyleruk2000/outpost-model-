@@ -13,7 +13,7 @@
  *   text alternative.
  */
 
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, memo, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatValue } from "./chart";
 import "./Heatmap.css";
 
@@ -53,6 +53,17 @@ export interface HeatmapProps {
   drawLabels?: boolean;
   /** Leave out the legend and keep the readout for screen readers only, for maps stacked under one legend. */
   compact?: boolean;
+  /** How values map onto the colours (see `HeatCurve`). */
+  curve?: HeatCurve;
+  /** Cells that cannot have a value (a token after the one looking), drawn as none; `noneLabel` names them in the legend. */
+  isNone?: (row: number, col: number) => boolean;
+  noneLabel?: string;
+  /** Scale each row to its own largest value instead of the domain. */
+  rowScale?: boolean;
+  /** Name the strongest cells of this row only (in an attention map, the chosen token's row). */
+  strongestRow?: number;
+  /** Said after the legend (what the scale is relative to). */
+  legendCaption?: string;
 }
 
 const STEPS = 9;
@@ -99,11 +110,96 @@ export function defaultDomain(values: number[][], scale: HeatScale): [number, nu
   return [start, high > start ? high : start + 1];
 }
 
-/** Which of the nine colour steps `value` falls in, 0 to 8. */
-export function stepOf(value: number, [low, high]: [number, number]): number {
+/**
+ * How values map onto the colour steps.
+ * - "linear": nine equal steps from the low end of the domain (0) to the high end (8).
+ * - "sqrt": stretched to show small values, for shares such as attention weights.
+ *   The step follows the square root of the value's place in the domain, so the
+ *   first steps are narrow: with a domain of 0 to 1 they end at 1.6%, 6.3%, 14%,
+ *   25%, 39%, 56%, 77% and 100%. It uses steps 1 to 8 only, so every value, however
+ *   small, is visibly coloured; step 0, nearly the colour of the page, is never
+ *   mistaken for a weight. A cell that cannot have a value (a masked, later token)
+ *   is drawn as none instead (see `isNone`).
+ */
+export type HeatCurve = "linear" | "sqrt";
+
+const SQRT_STEPS = STEPS - 1;
+
+/** Which colour step `value` falls in: 0 to 8 for "linear", 1 to 8 for "sqrt". */
+export function stepOf(value: number, [low, high]: [number, number], curve: HeatCurve = "linear"): number {
   const t = (value - low) / (high - low);
+  if (curve === "sqrt") {
+    if (!Number.isFinite(t) || t <= 0) return 1;
+    return 1 + Math.min(SQRT_STEPS - 1, Math.floor(Math.sqrt(Math.min(1, t)) * SQRT_STEPS));
+  }
   if (!Number.isFinite(t)) return 0;
   return Math.max(0, Math.min(STEPS - 1, Math.floor(t * STEPS)));
+}
+
+/** The steps a scale uses, each with the value it runs up to (for a legend). */
+export function scaleSteps([low, high]: [number, number], curve: HeatCurve): { step: number; upTo: number }[] {
+  if (curve === "sqrt") {
+    return Array.from({ length: SQRT_STEPS }, (_, index) => ({ step: index + 1, upTo: low + (high - low) * ((index + 1) / SQRT_STEPS) ** 2 }));
+  }
+  return Array.from({ length: STEPS }, (_, index) => ({ step: index, upTo: low + ((high - low) * (index + 1)) / STEPS }));
+}
+
+/** The colour token of a cell that cannot have a value: a hole in the map, unlike any step. */
+const NONE = "--surface-sunken";
+
+export interface HeatLegendProps {
+  domain: [number, number];
+  scale?: HeatScale;
+  curve?: HeatCurve;
+  format?: (value: number) => string;
+  /** Show the mark for cells that cannot have a value, with this meaning. */
+  none?: string;
+  /** Said after the scale, for screen readers and on the page (what the numbers are shares of). */
+  caption?: string;
+}
+
+/** The colour scale: each step with the value it runs up to, or the two ends for a linear scale. */
+export function HeatLegend({ domain, scale = "sequential", curve = "linear", format = formatValue, none, caption }: HeatLegendProps) {
+  const names = scale === "diverging" ? DIVERGING : SEQUENTIAL;
+  if (curve === "linear") {
+    return (
+      <span className="heatmap__legend" role="img" aria-label={`Colour scale from ${format(domain[0])} to ${format(domain[1])}${caption ? `, ${caption}` : ""}`}>
+        <span className="heatmap__legend-end">{format(domain[0])}</span>
+        <span className="heatmap__ramp" aria-hidden="true">
+          {names.map((name) => (
+            <span key={name} className="heatmap__swatch" style={{ background: `var(${name})` }} />
+          ))}
+        </span>
+        <span className="heatmap__legend-end">{format(domain[1])}</span>
+        {caption ? <span className="heatmap__legend-caption">{caption}</span> : null}
+      </span>
+    );
+  }
+  const steps = scaleSteps(domain, curve);
+  const words = steps.map((entry) => `up to ${format(entry.upTo)}`).join(", ");
+  return (
+    <span
+      className="heatmap__legend heatmap__legend--steps"
+      role="img"
+      aria-label={`Colour scale, stretched to show small values: ${none ? `${none}; ` : ""}${words}${caption ? `; ${caption}` : ""}`}
+    >
+      {none ? (
+        <span className="heatmap__step" aria-hidden="true">
+          <span className="heatmap__swatch heatmap__swatch--none" style={{ background: `var(${NONE})` }} />
+          <span className="heatmap__step-label">{none}</span>
+        </span>
+      ) : null}
+      {steps.map((entry) => (
+        <span key={entry.step} className="heatmap__step" aria-hidden="true">
+          <span className="heatmap__swatch" style={{ background: `var(${names[entry.step]})` }} />
+          <span className="heatmap__step-label">{format(entry.upTo)}</span>
+        </span>
+      ))}
+      <span className="heatmap__legend-caption" aria-hidden="true">
+        stretched to show small values{caption ? `; ${caption}` : ""}
+      </span>
+    </span>
+  );
 }
 
 function cellName(row: number, col: number, rowLabels?: string[], colLabels?: string[]): string {
@@ -112,7 +208,7 @@ function cellName(row: number, col: number, rowLabels?: string[], colLabels?: st
   return `${rowName} → ${colName}`;
 }
 
-export function Heatmap({
+export const Heatmap = memo(function Heatmap({
   values,
   rowLabels,
   colLabels,
@@ -129,6 +225,12 @@ export function Heatmap({
   note,
   drawLabels = true,
   compact = false,
+  curve = "linear",
+  isNone,
+  noneLabel = "none",
+  rowScale = false,
+  strongestRow,
+  legendCaption,
 }: HeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<HeatCell | null>(null);
@@ -137,7 +239,13 @@ export function Heatmap({
   const readoutId = useId();
   const rows = values.length;
   const cols = values[0]?.length ?? 0;
-  const range = useMemo(() => domain ?? defaultDomain(values, scale), [domain, values, scale]);
+  // Keyed on the domain's two numbers, not the array, so a caller's fresh array does not repaint every cell.
+  const low = domain?.[0];
+  const high = domain?.[1];
+  const range = useMemo<[number, number]>(
+    () => (low !== undefined && high !== undefined ? [low, high] : defaultDomain(values, scale)),
+    [low, high, values, scale],
+  );
   const names = scale === "diverging" ? DIVERGING : SEQUENTIAL;
 
   // Paint: every cell in the colour of its step, one fill colour at a time.
@@ -146,11 +254,21 @@ export function Heatmap({
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
     const styles = getComputedStyle(document.documentElement);
-    const colours = names.map((name) => styles.getPropertyValue(name).trim());
+    // The step colours, then the colour for none as one more.
+    const colours = [...names, NONE].map((name) => styles.getPropertyValue(name).trim());
+    const none = names.length;
     const byStep: number[][] = colours.map(() => []);
     values.forEach((row, r) => {
+      let rowRange = range;
+      if (rowScale) {
+        let largest = 0;
+        row.forEach((value, c) => {
+          if (!isNone?.(r, c) && value > largest) largest = value;
+        });
+        rowRange = [range[0], largest > range[0] ? largest : range[1]];
+      }
       row.forEach((value, c) => {
-        (byStep[stepOf(value, range)] as number[]).push(r, c);
+        (byStep[isNone?.(r, c) ? none : stepOf(value, rowRange, curve)] as number[]).push(r, c);
       });
     });
     context.clearRect(0, 0, cols, rows);
@@ -158,7 +276,7 @@ export function Heatmap({
       context.fillStyle = colours[step] ?? "";
       for (let i = 0; i < cells.length; i += 2) context.fillRect(cells[i + 1] as number, cells[i] as number, 1, 1);
     });
-  }, [values, range, names, rows, cols, theme]);
+  }, [values, range, names, rows, cols, theme, curve, isNone, rowScale]);
 
   const cellAt = (event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): HeatCell | null => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -203,11 +321,13 @@ export function Heatmap({
   const top = useMemo(() => {
     if (strongest <= 0) return [];
     const cells: HeatCell[] = [];
-    values.forEach((row, r) => row.forEach((value, c) => cells.push({ row: r, col: c, value })));
+    values.forEach((row, r) => {
+      if (strongestRow === undefined || r === strongestRow) row.forEach((value, c) => cells.push({ row: r, col: c, value }));
+    });
     const size = (cell: HeatCell) => (scale === "diverging" ? Math.abs(cell.value) : cell.value);
     // Stable: equal values keep reading order.
     return cells.sort((a, b) => size(b) - size(a)).slice(0, strongest);
-  }, [values, scale, strongest]);
+  }, [values, scale, strongest, strongestRow]);
 
   if (rows === 0 || cols === 0) return <p className="heatmap__empty">Nothing to show.</p>;
 
@@ -287,23 +407,22 @@ export function Heatmap({
       </p>
       <figcaption className="heatmap__caption">
         {compact ? null : (
-        <span className="heatmap__legend" role="img" aria-label={`Colour scale from ${format(range[0])} to ${format(range[1])}`}>
-          <span className="heatmap__legend-end">{format(range[0])}</span>
-          <span className="heatmap__ramp" aria-hidden="true">
-            {names.map((name) => (
-              <span key={name} className="heatmap__swatch" style={{ background: `var(${name})` }} />
-            ))}
-          </span>
-          <span className="heatmap__legend-end">{format(range[1])}</span>
-        </span>
+          <HeatLegend
+            domain={rowScale ? [range[0], 1] : range}
+            scale={scale}
+            curve={curve}
+            format={rowScale ? (value) => `${Math.round(value * 100)}%` : format}
+            none={isNone ? noneLabel : undefined}
+            caption={legendCaption}
+          />
         )}
         {top.length > 0 ? (
           <span className="heatmap__strongest">
-            Strongest: {top.map((cell) => `${cellName(cell.row, cell.col, rowLabels, colLabels)} ${format(cell.value)}`).join(", ")}.
+            {strongestRow === undefined ? "Strongest" : `Strongest in ${rowLabels?.[strongestRow] ?? `row ${strongestRow + 1}`}'s row`}: {top.map((cell) => `${cellName(cell.row, cell.col, rowLabels, colLabels)} ${format(cell.value)}`).join(", ")}.
           </span>
         ) : null}
         {note}
       </figcaption>
     </figure>
   );
-}
+});

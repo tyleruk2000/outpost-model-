@@ -10,7 +10,8 @@ Explore shows the stages of a forward pass in the order data flows through them:
 3. **Attention**: how much the chosen token looks at each earlier token, for every
    head in every layer; and one head's whole token-to-token pattern.
 4. **Layers**: how big the residual stream is after each block, and the "logit
-   lens": the model's top guesses if it had to answer straight after each block.
+   lens": the model's top guesses if it had to answer straight after each block,
+   with the final answer's rank and probability traced back through every stage.
 5. **Odds**: the likeliest next tokens at the chosen position, before and after
    temperature and top-k reshape them.
 
@@ -68,6 +69,15 @@ def _rounded_candidates(found: list[Candidate]) -> list[Candidate]:
         Candidate(id=c["id"], text=c["text"], logit=round(c["logit"], DECIMALS), prob=round(c["prob"], DECIMALS))
         for c in found
     ]
+
+
+def _rank(scores: Tensor, probs: Tensor, id: int) -> int:
+    """Where token `id` comes (1 for first) when `probs` (V,) are listed as `candidates`
+    lists them: most likely first, ties by raw score, then by lowest id."""
+    p, s = probs[id], scores[id]
+    ids = torch.arange(probs.shape[0])
+    before = (probs > p) | ((probs == p) & ((scores > s) | ((scores == s) & (ids < id))))
+    return int(before.sum()) + 1
 
 
 def _check_layer_and_head(adapter: ModelAdapter, layer: int, head: int) -> None:
@@ -174,15 +184,28 @@ def inspect(
     # 4. Layers. The residual stream is the running total every block adds to.
     if "layers" in parts:
         streams = torch.stack(captured["resid"])  # (L + 1, T, C)
-        lens = []
-        for stream in captured["resid"]:
-            # The logit lens: turn the stream at the chosen token into next-token
-            # scores, as if the model stopped after this block.
-            scores = generating.unembed(stream[position])  # (V,)
-            lens.append(_rounded_candidates(candidates(scores, F.softmax(scores, dim=-1), tokeniser, LENS_GUESSES)))
+        # The logit lens: turn the stream at the chosen token into next-token scores,
+        # as if the model stopped after this block.
+        stage_scores = [generating.unembed(stream[position]).float() for stream in captured["resid"]]  # L + 1 of (V,)
+        stage_probs = [F.softmax(scores, dim=-1) for scores in stage_scores]  # L + 1 of (V,)
+        lens = [
+            _rounded_candidates(candidates(scores, probs, tokeniser, LENS_GUESSES))
+            for scores, probs in zip(stage_scores, stage_probs, strict=True)
+        ]
+        # The final answer is the last stage's top guess: after the last block the
+        # lens is the model's own output. Its rank at every stage shows where it forms,
+        # even at stages where it is far outside the five guesses listed.
+        answer_id = lens[-1][0]["id"]
         result["layers"] = {
             "resid_norm": _rounded(streams.norm(dim=-1)),  # (L + 1, T): each vector's length
             "lens": lens,
+            "answer": {
+                "token": Token(id=answer_id, text=tokeniser.token_text(answer_id)),
+                "trace": [
+                    {"rank": _rank(scores, probs, answer_id), "prob": round(float(probs[answer_id]), DECIMALS)}
+                    for scores, probs in zip(stage_scores, stage_probs, strict=True)
+                ],
+            },
         }
 
     # 5. Odds: the model's own probabilities, then as sampling would reshape them.

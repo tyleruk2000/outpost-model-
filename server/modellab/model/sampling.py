@@ -101,9 +101,10 @@ def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
     if temperature < GREEDY_BELOW:
         # The limit as temperature falls to 0: every bit of probability goes to the
         # single highest score. This is "greedy" decoding, and it ignores the seed.
-        # A temperature just above 0 is treated the same way: dividing by a number
-        # that small overflows the scores to infinity, and softmax of infinities is
-        # NaN. The answer it would approach is this one anyway.
+        # A temperature just above 0 is treated the same way: dividing by it already
+        # stretches the gaps between scores so far that all but a vanishing share of
+        # the probability lands on the top score (unless two scores are all but
+        # tied), indistinguishable from greedy; and an exact 0 cannot be divided by.
         probs = torch.zeros_like(logits)  # (V,)
         probs[torch.argmax(logits)] = 1.0
         return probs

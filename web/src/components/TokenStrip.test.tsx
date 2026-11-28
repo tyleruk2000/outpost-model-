@@ -6,7 +6,7 @@ import { TokenStrip, visibleText } from "./TokenStrip";
 const tokens = [
   { id: 5, text: "Hi" },
   { id: 1, text: "\n" },
-  { id: 0, text: "�" },
+  { id: 0, text: "\ufffd" },
   { id: 7, text: " there" },
 ];
 
@@ -32,7 +32,7 @@ describe("TokenStrip", () => {
   });
 
   it("shows each token's id, and describes each token by its id and exact text", () => {
-    render(<TokenStrip tokens={[...tokens, { id: 9, text: "a b" }]} marks={{ 2: "unknown" }} />);
+    render(<TokenStrip tokens={[...tokens, { id: 9, text: "a\u00a0b" }]} marks={{ 2: "unknown" }} />);
     const first = screen.getAllByRole("listitem")[0] as HTMLElement;
     expect(within(first).getByText("5")).toBeInTheDocument();
     const boxes = tokenBoxes();
@@ -45,7 +45,7 @@ describe("TokenStrip", () => {
     render(<TokenStrip tokens={tokens} marks={{ 2: "unknown" }} onSelect={() => undefined} />);
     const box = tokenBoxes()[2] as HTMLElement;
     expect(box).toHaveAccessibleName(expect.stringContaining("unknown token"));
-    expect(box).toHaveAccessibleDescription('id 0: "�"');
+    expect(box).toHaveAccessibleDescription('id 0: "\ufffd"');
     // The tooltip still shows the note to the eye.
     expect(box.querySelector(".token__tip")).toHaveTextContent("unknown token");
   });
@@ -113,6 +113,34 @@ describe("TokenStrip", () => {
     expect(boxes.map((box) => box.tabIndex)).toEqual([-1, 0]);
   });
 
+  it("does not take focus back after a shrink once the person has moved it elsewhere", async () => {
+    const { rerender } = render(
+      <>
+        <TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />
+        <button type="button">after</button>
+      </>,
+    );
+    act(() => tokenBoxes()[3]?.focus());
+    await userEvent.tab();
+    const after = screen.getByRole("button", { name: "after" });
+    expect(after).toHaveFocus();
+    rerender(
+      <>
+        <TokenStrip tokens={tokens.slice(0, 2)} selected={0} onSelect={() => undefined} />
+        <button type="button">after</button>
+      </>,
+    );
+    expect(after).toHaveFocus();
+  });
+
+  it("does not take focus from the page after a shrink once the person has clicked away", () => {
+    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />);
+    act(() => tokenBoxes()[3]?.focus());
+    act(() => (document.activeElement as HTMLElement).blur());
+    rerender(<TokenStrip tokens={tokens.slice(0, 2)} selected={0} onSelect={() => undefined} />);
+    expect(document.body).toHaveFocus();
+  });
+
   it("forgets the last focused token when the tokens are replaced, starting again from the chosen one", () => {
     const { rerender } = render(<TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />);
     act(() => tokenBoxes()[2]?.focus());
@@ -148,7 +176,7 @@ describe("TokenStrip", () => {
   });
 
   it("shows a byte that is not text on its own apart from the rest", () => {
-    render(<TokenStrip tokens={[{ id: 195, text: "�" }]} />);
+    render(<TokenStrip tokens={[{ id: 195, text: "\ufffd" }]} />);
     expect(screen.getByRole("listitem").querySelector(".token")).toHaveClass("token--partial");
     expect(screen.getByRole("listitem")).toHaveTextContent("part of a character");
   });

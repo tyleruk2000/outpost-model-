@@ -138,6 +138,9 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
   const stop = Math.min(focused ?? selected ?? 0, Math.max(0, tokens.length - 1));
   const signature = tokens.map((token) => `${token.id}:${token.text}`).join("\u0000");
   const lastSignature = useRef(signature);
+  // The token element holding focus, kept while it is removed from under the focus
+  // (no blur says it was given up), and cleared when the person moves focus away.
+  const holding = useRef<HTMLElement | null>(null);
 
   // When the tokens change under the strip, the remembered position may no longer make sense.
   useLayoutEffect(() => {
@@ -145,13 +148,19 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
     lastSignature.current = signature;
     const active = document.activeElement;
     const focusInside = active instanceof Node && stripRef.current?.contains(active) === true;
-    if (focused !== null && focused >= tokens.length && tokens.length > 0 && (focusInside || active === document.body || active === null)) {
-      // The focused token is gone (removing it dropped focus on the page): carry
-      // focus on to the token that is now last, rather than losing it.
+    const held = holding.current;
+    if (focusInside) {
+      // Still in the strip: keep the Tab stop where it is, within the new tokens.
+      if (focused !== null && focused >= tokens.length) setFocused(Math.max(0, tokens.length - 1));
+    } else if (held && !held.isConnected && tokens.length > 0 && (active === document.body || active === null)) {
+      // The token that had focus was removed, which dropped focus on the page: carry
+      // it on to the token that is now last, rather than losing it. Only then: focus
+      // the person moved elsewhere is never taken back.
+      holding.current = null;
       const last = tokens.length - 1;
       setFocused(last);
-      if (!focusInside) boxes.current[last]?.focus();
-    } else if (!focusInside) {
+      boxes.current[last]?.focus();
+    } else {
       // New tokens, and the person is elsewhere: the Tab stop goes back to the chosen one.
       setFocused(null);
     }
@@ -194,7 +203,17 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
       "aria-describedby": tipId,
       onFocus: (event: FocusEvent<HTMLElement>) => {
         setFocused(index);
+        holding.current = event.currentTarget;
         placeTip(event.currentTarget);
+      },
+      onBlur: (event: FocusEvent<HTMLElement>) => {
+        // Focus going to another token is handled by its own onFocus. Going anywhere
+        // else (another control, or nowhere: a click on the page, another window)
+        // gives it up; a blur with no new target from an element already removed
+        // does not, since the person did not move it.
+        const next = event.relatedTarget;
+        if (next instanceof Node && stripRef.current?.contains(next)) return;
+        if (next !== null || event.currentTarget.isConnected) holding.current = null;
       },
       onPointerEnter: (event: PointerEvent<HTMLElement>) => placeTip(event.currentTarget),
       ref: (element: HTMLElement | null) => {

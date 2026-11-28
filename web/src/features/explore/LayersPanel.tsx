@@ -9,7 +9,8 @@ import { BarList } from "../../components/BarList";
 import { formatRatio } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
-import { answerForms, stageLabel, traceAnswer } from "./lens";
+import { formatCount } from "../../components/format";
+import { answerForms, stageLabel } from "./lens";
 import { formatPercent } from "./odds";
 import { Panel, type StageProps } from "./Panel";
 import { layersQuery } from "./queries";
@@ -23,8 +24,10 @@ export function LayersPanel({ inputs, position, result }: StageProps) {
   else if (query.isError) content = <ErrorState error={query.error} retry={() => void query.refetch()} />;
   else if (!query.data.layers) content = <ErrorState error={new Error("The server did not send the layers.")} />;
   else {
-    const { resid_norm: norms, lens } = query.data.layers;
-    const { answer, stages } = traceAnswer(lens);
+    const { resid_norm: norms, lens, answer: traced } = query.data.layers;
+    const answer = traced.token;
+    const stages = traced.trace;
+    const finalProb = stages[stages.length - 1]?.prob ?? 0;
     const forms = answerForms(stages);
     const last = lens.length - 1;
     content = (
@@ -52,7 +55,7 @@ export function LayersPanel({ inputs, position, result }: StageProps) {
               {answer ? (
                 <>
                   The model's answer after {chosen ? <code>{exactText(chosen.text)}</code> : "the chosen token"} is <code>{exactText(answer.text)}</code> (
-                  {formatPercent(answer.prob)}).{" "}
+                  {formatPercent(finalProb)}).{" "}
                   {forms === null
                     ? null
                     : forms === 0
@@ -65,6 +68,12 @@ export function LayersPanel({ inputs, position, result }: StageProps) {
                 "No guesses to trace."
               )}
             </p>
+            <BarList
+              items={stages.map((stage, index) => ({ key: index, label: stageLabel(index), value: stage.prob }))}
+              label={`The probability of ${exactText(answer.text)} at each stage`}
+              max={1}
+              format={formatPercent}
+            />
           </div>
         </div>
         <div className="table-scroll">
@@ -101,8 +110,8 @@ export function LayersPanel({ inputs, position, result }: StageProps) {
                         ))}
                       </ol>
                     </td>
-                    <td className="data-table__num">{trace?.rank ?? "not in the top 5"}</td>
-                    <td className="data-table__num">{trace?.prob === null || trace === undefined ? "–" : formatPercent(trace.prob)}</td>
+                    <td className="data-table__num">{trace ? `${formatCount(trace.rank)} of ${formatCount(result.arch.vocab_size)}` : "–"}</td>
+                    <td className="data-table__num">{trace ? formatPercent(trace.prob) : "–"}</td>
                   </tr>
                 );
               })}

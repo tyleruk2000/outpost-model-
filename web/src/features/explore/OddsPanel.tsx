@@ -46,15 +46,15 @@ export function OddsPanel({ inputs, position, result }: StageProps) {
   let content;
   if (query.isPending) content = <Loading label="Working out the odds" />;
   else if (query.isError) content = <ErrorState error={query.error} retry={() => void query.refetch()} />;
-  else if (!query.data.odds) content = <ErrorState error={new Error("The server did not send the odds.")} />;
+  else if (!query.data.result.odds) content = <ErrorState error={new Error("The server did not send the odds.")} />;
   else {
-    const { raw, adjusted } = query.data.odds;
+    const { raw, adjusted } = query.data.result.odds;
     const rows = mergeOdds(raw, adjusted);
     const stale = query.isPlaceholderData || settled.temperature !== temperature || settled.topK !== topK;
     content = (
       <div className={stale ? "odds odds--stale" : "odds"} aria-busy={stale}>
         <p className="odds__said" aria-live="polite">
-          {describeOdds(raw, adjusted, settled.temperature, settled.topK === 0 ? null : settled.topK, V)}
+          {describeOdds(raw, adjusted, query.data.temperature, query.data.topK, V)}
         </p>
         <BarList
           items={rows.map((row) => ({ key: row.id, label: visibleText(row.text) || "∅", value: row.adjusted, compare: row.raw }))}

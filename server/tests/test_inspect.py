@@ -48,6 +48,29 @@ def test_lens_at_last_layer_matches_odds(lab, run):
     assert len(norms) == arch["n_layer"] + 1 and all(len(row) == len(result["tokens"]) for row in norms)
 
 
+def test_layers_trace_the_final_answer_through_every_stage(lab, run):
+    result = ok(inspect(lab, run, parts=["layers", "odds"], position=2))
+    answer, raw = result["layers"]["answer"], result["odds"]["raw"]
+    trace = answer["trace"]
+    assert answer["token"] == {"id": raw[0]["id"], "text": raw[0]["text"]}
+    assert len(trace) == result["arch"]["n_layer"] + 1
+    # After the last block the lens is the model's own output: the answer is its top token.
+    assert trace[-1]["rank"] == 1
+    assert trace[-1]["prob"] == pytest.approx(raw[0]["prob"], abs=1e-3)
+    V = result["arch"]["vocab_size"]
+    assert all(isinstance(stage["rank"], int) and 1 <= stage["rank"] <= V for stage in trace)
+    assert all(0 <= stage["prob"] <= 1 for stage in trace)
+    # Where the answer is among a stage's five guesses, its rank and probability agree with them.
+    for guesses, stage in zip(result["layers"]["lens"], trace, strict=True):
+        ids = [guess["id"] for guess in guesses]
+        if answer["token"]["id"] in ids:
+            index = ids.index(answer["token"]["id"])
+            assert stage["rank"] == index + 1
+            assert stage["prob"] == pytest.approx(guesses[index]["prob"], abs=1e-4)
+        else:
+            assert stage["rank"] > len(guesses)
+
+
 def test_odds_are_reshaped_by_temperature_and_top_k(lab, run):
     odds = ok(inspect(lab, run, parts=["odds"], temperature=0.5, top_k=3))["odds"]
     adjusted = odds["adjusted"]

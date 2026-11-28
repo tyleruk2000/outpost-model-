@@ -3,8 +3,9 @@
  * out on the server), drawn as a scatter plot. The prompt's tokens are always
  * labelled, the chosen one most strongly; any other token is named on hover.
  *
- * Zoom with the wheel or the buttons, pan by dragging; with the map focused, the
- * arrow keys pan, + and - zoom and 0 goes back to the whole map.
+ * Zoom with the buttons, or the wheel with Ctrl or ⌘ held (or once the map is
+ * focused), pan by dragging; with the map focused, the arrow keys pan, + and - zoom
+ * and 0 goes back to the whole map.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -106,11 +107,14 @@ export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
     return { placed, path };
   }, [points, width]);
 
-  // The wheel zooms the map, not the page; React's wheel listener cannot stop the page scrolling.
+  // The wheel zooms the map only with Ctrl or ⌘ held, or once the map has focus, so
+  // scrolling the page over it still scrolls the page. Then it must not scroll the
+  // page as well, which React's (passive) wheel listener cannot prevent.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
     const onWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey || document.activeElement === svg)) return;
       event.preventDefault();
       const box = svg.getBoundingClientRect();
       const factor = event.deltaY < 0 ? 1.25 : 0.8;
@@ -187,6 +191,7 @@ export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
           Whole map
         </button>
         <span className="vocab-map__zoom num">×{formatValue(view.zoom)}</span>
+        <span className="vocab-map__hint">Drag to move; Ctrl or ⌘ and the wheel to zoom (or click the map first).</span>
       </div>
       <div className="vocab-map__frame" ref={frameRef}>
         <svg

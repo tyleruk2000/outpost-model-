@@ -178,9 +178,9 @@
           "default": 1.0,
           "min": 0.01,
           "max": 100.0,
-          "help": "The largest a step's combined gradient may be. A bigger one is shrunk to this size, so one odd batch cannot undo what has been learnt.",
-          "too_low": "Clipping almost every step makes every step small; the loss falls slowly.",
-          "too_high": "Set high, clipping never happens, and a rare huge gradient shows as a spike in the loss."
+          "help": "The largest a step's combined gradient may be. A bigger one is scaled down to this size before the optimiser sees it, so one unusual batch cannot swamp AdamW's running averages and throw the weights off.",
+          "too_low": "Clipping almost every step does not make the steps smaller (AdamW scales its step to the learning rate's size either way), but it hides which batches were unusual, so a real spike is treated like any other step.",
+          "too_high": "Set high, clipping never happens: a rare huge gradient dominates AdamW's running averages for a while, and shows as a spike in the loss."
         },
         {
           "name": "seed",

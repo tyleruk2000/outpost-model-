@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Heatmap } from "./Heatmap";
+import { Heatmap, scaleSteps, stepOf } from "./Heatmap";
 
 interface Painted {
   x: number;
@@ -102,5 +102,59 @@ describe("Heatmap", () => {
     fakeCanvas();
     render(<Heatmap values={values} label="Attention" selected={{ row: 1 }} />);
     expect(document.querySelector(".heatmap__mark--row")).toBeInTheDocument();
+  });
+
+  it("paints cells that cannot have a value as none, apart from every step", () => {
+    const painted = fakeCanvas();
+    document.documentElement.style.setProperty("--surface-sunken", "#eeeeee");
+    render(<Heatmap values={[[1, 0], [0.5, 0.5]]} curve="sqrt" domain={[0, 1]} isNone={(row, col) => col > row} noneLabel="later token" label="Attention" />);
+    expect(painted.find((cell) => cell.x === 1 && cell.y === 0)?.colour).toBe("#eeeeee");
+    // A weight rounded to 0 that was allowed is still the smallest step, not none.
+    expect(painted.find((cell) => cell.x === 0 && cell.y === 0)?.colour).toBe("#000008");
+    expect(screen.getByRole("img", { name: /Colour scale, stretched to show small values: later token; up to/ })).toBeInTheDocument();
+  });
+
+  it("names the strongest cells of one row when asked", () => {
+    fakeCanvas();
+    render(<Heatmap values={values} rowLabels={["a", "b", "c"]} colLabels={["w", "x", "y", "z"]} label="Attention" strongestRow={1} strongest={2} />);
+    expect(screen.getByText(/Strongest/)).toHaveTextContent("Strongest in b's row: b → z 0.8, b → y 0.7.");
+  });
+
+  it("can scale each row to its own largest value", () => {
+    const painted = fakeCanvas();
+    render(<Heatmap values={[[0.1, 0.05], [1, 0.5]]} domain={[0, 1]} rowScale label="Rows" />);
+    // 0.1 is its row's largest, so it takes the top step, as 1 does in the row below.
+    expect(painted.find((cell) => cell.x === 0 && cell.y === 0)?.colour).toBe("#000008");
+    expect(painted.find((cell) => cell.x === 0 && cell.y === 1)?.colour).toBe("#000008");
+  });
+});
+
+describe("stepOf", () => {
+  it("cuts a linear domain into nine equal steps", () => {
+    expect(stepOf(0, [0, 1])).toBe(0);
+    expect(stepOf(0.11, [0, 1])).toBe(0);
+    expect(stepOf(0.12, [0, 1])).toBe(1);
+    expect(stepOf(1, [0, 1])).toBe(8);
+    expect(stepOf(-2, [-2, 2])).toBe(0);
+    expect(stepOf(0, [-2, 2])).toBe(4);
+  });
+
+  it("stretches small values with the square-root curve, keeping every value off step 0", () => {
+    expect(stepOf(0, [0, 1], "sqrt")).toBe(1);
+    expect(stepOf(0.01, [0, 1], "sqrt")).toBe(1);
+    // A tenth spread evenly over ten tokens: visible, and above the smallest step.
+    expect(stepOf(0.1, [0, 1], "sqrt")).toBe(3);
+    expect(stepOf(0.25, [0, 1], "sqrt")).toBe(5);
+    expect(stepOf(0.5, [0, 1], "sqrt")).toBe(6);
+    expect(stepOf(1, [0, 1], "sqrt")).toBe(8);
+    expect(stepOf(2, [0, 1], "sqrt")).toBe(8);
+    // Scaled to a head's own largest weight of 0.2, 0.2 is the top step.
+    expect(stepOf(0.2, [0, 0.2], "sqrt")).toBe(8);
+  });
+
+  it("gives the value each step runs up to", () => {
+    const steps = scaleSteps([0, 1], "sqrt");
+    expect(steps.map((entry) => entry.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(steps.map((entry) => Math.round(entry.upTo * 1000) / 1000)).toEqual([0.016, 0.063, 0.141, 0.25, 0.391, 0.563, 0.766, 1]);
   });
 });

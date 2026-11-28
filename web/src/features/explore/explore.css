@@ -310,6 +310,11 @@ button.pipeline__stage:hover {
   font-size: var(--text-sm);
 }
 
+.vocab-map__hint {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
 .vocab-map__frame {
   inline-size: 100%;
   overflow: hidden;
@@ -389,6 +394,8 @@ button.pipeline__stage:hover {
 }
 
 .attn-tokens {
+  /* Hovering re-shades these tokens many times a second: keep the repaint to them. */
+  contain: layout paint;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-1);
@@ -440,13 +447,15 @@ button.pipeline__stage:hover {
 .attn-tokens__token--7 { background: var(--heat-7); color: var(--heat-ink-7); }
 .attn-tokens__token--8 { background: var(--heat-8); color: var(--heat-ink-8); }
 
-/* Tokens after the chosen one carry no weight; they are shown only to keep the prompt whole. */
+/* Tokens after the one looking cannot be looked at: drawn as none, the same hole as in the map's legend. */
 .attn-tokens__token.attn-tokens__token--after {
-  background: var(--surface-panel);
+  background: var(--surface-sunken);
+  border-color: var(--line-control);
   color: var(--ink-3);
 }
 
 .attn-grid {
+  contain: layout paint;
   display: grid;
   gap: var(--space-2);
   align-items: center;
@@ -594,4 +603,32 @@ button.pipeline__stage:hover {
 .odds__said {
   max-inline-size: var(--measure);
   color: var(--ink-1);
+}
+
+.attn-scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+.attn-scale__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.attn-scale__toggle input {
+  accent-color: var(--accent);
+}
+
+.attn-grid__max {
+  display: block;
+  margin-block-start: var(--space-1);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }

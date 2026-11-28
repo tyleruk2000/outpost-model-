@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -63,7 +63,11 @@ function inspectRoute(requests: InspectRequest[], overrides: Record<string, unkn
     if (parts.includes("attention_row")) result.attention_row = [[row, row], [row, row]];
     if (parts.includes("attention_layer")) result.attention_layer = chars.map((_, i) => chars.map((__, j) => (j <= i ? 1 / (i + 1) : 0)));
     if (parts.includes("layers")) {
-      result.layers = { resid_norm: [chars.map(() => 1), chars.map(() => 2), chars.map(() => 3)], lens: [candidates(), candidates(), candidates()] };
+      result.layers = {
+        resid_norm: [chars.map(() => 1), chars.map(() => 2), chars.map(() => 3)],
+        lens: [candidates(), candidates(), candidates()],
+        answer: { token: { id: 1, text: "a" }, trace: [{ rank: 7, prob: 0.02 }, { rank: 2, prob: 0.3 }, { rank: 1, prob: 0.5 }] },
+      };
     }
     if (parts.includes("odds")) {
       const t = body.temperature ?? 1;
@@ -250,5 +254,67 @@ describe("Explore", () => {
     await waitFor(() => expect(requests.some((request) => request.text === "Ho")).toBe(true));
     const strip = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
     await waitFor(() => expect(within(strip).getAllByRole("option")).toHaveLength(2));
+  });
+
+  it("says when the run asked for has no checkpoint yet", async () => {
+    fakeFetch(routes([], { "/api/runs": { body: [run(NEW, { checkpoints: [], status: "running" }), run(OLD)] } }));
+    renderAt(`/explore?run=${NEW}`);
+    expect(await screen.findByRole("heading", { name: "No checkpoint yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Watch the run" })).toHaveAttribute("href", `/runs/${NEW}`);
+  });
+
+  it("asks for a head's whole pattern only once a head is opened", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt("/explore");
+    const attention = await screen.findByRole("region", { name: "Attention" });
+    const head = await within(attention).findByRole("button", { name: /Layer 1, head 2/ });
+    await waitFor(() => expect(partsOf(requests, "odds")).toHaveLength(1));
+    await userEvent.hover(head);
+    expect(partsOf(requests, "attention_layer")).toHaveLength(0);
+    await userEvent.click(head);
+    await waitFor(() => expect(partsOf(requests, "attention_layer")).toHaveLength(1));
+  });
+
+  it("traces the final answer's rank and probability through every stage", async () => {
+    fakeFetch(routes([]));
+    renderAt("/explore");
+    const layers = await screen.findByRole("region", { name: "Layers" });
+    const table = await within(layers).findByRole("table");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("after embeddings");
+    expect(rows[0]).toHaveTextContent("7 of 10");
+    expect(rows[0]).toHaveTextContent("2%");
+    expect(rows[2]).toHaveTextContent("1 of 10");
+    expect(within(layers).getByRole("list", { name: 'The probability of "a" at each stage' })).toHaveTextContent("after block 1");
+    expect(layers).toHaveTextContent("It becomes the top guess only after the last block.");
+  });
+
+  it("does not let a late answer for earlier settings replace the odds for the current ones", async () => {
+    const requests: InspectRequest[] = [];
+    let release: (() => void) | null = null;
+    const answer = inspectRoute(requests);
+    fakeFetch(
+      routes(requests, {
+        "POST /api/inspect": async (init) => {
+          const body = JSON.parse(String(init?.body)) as InspectRequest;
+          // The answer for temperature 0.5 is held back until after 0.8's has arrived.
+          if (body.temperature === 0.5) await new Promise<void>((resolve) => (release = resolve));
+          return answer(init);
+        },
+      }),
+    );
+    renderAt("/explore");
+    const odds = await screen.findByRole("region", { name: "Next-token odds" });
+    await waitFor(() => expect(partsOf(requests, "odds")).toHaveLength(1));
+    const box = within(odds).getByRole("spinbutton", { name: "Temperature value" });
+    fireEvent.change(box, { target: { value: "0.5" } });
+    await waitFor(() => expect(release).not.toBeNull());
+    fireEvent.change(box, { target: { value: "0.8" } });
+    await waitFor(() => expect(odds).toHaveTextContent("Temperature 0.8 sharpens the odds"));
+    act(() => release?.());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(odds).toHaveTextContent("Temperature 0.8 sharpens the odds");
+    expect(odds).not.toHaveTextContent("Temperature 0.5");
   });
 });
