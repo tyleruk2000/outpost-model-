@@ -199,22 +199,34 @@ def new_experiment(body: NewExperiment, request: Request) -> dict:
     configs = experiments.build_configs(
         entry, body.dataset_id, body.tokeniser_id, body.variant_tokeniser_id, body.overrides
     )
-    inputs = [check_can_train(data_dir, experiments.KIND, config) for config in configs]
+    # Two runs on the same dataset and tokeniser share one encoding of it.
+    baseline_inputs = check_can_train(data_dir, experiments.KIND, configs[0])
+    same_text = configs[1]["tokeniser_id"] == configs[0]["tokeniser_id"]
+    variant_inputs = check_can_train(data_dir, experiments.KIND, configs[1], baseline_inputs if same_text else None)
 
+    # The record is written first, naming the runs about to be made, so no run ever
+    # carries the tag of an experiment that cannot be found.
     store = ExperimentStore(data_dir)
     experiment_id = store.new_id()
-    runs = worker.create_runs(
-        [
-            WorkerRun(
-                experiments.KIND,
-                config,
-                built,
-                experiment={"id": experiment_id, "name": entry["title"], "role": role},
-            )
-            for config, built, role in zip(configs, inputs, ("baseline", "variant"), strict=True)
-        ]
-    )
-    record = store.record(experiment_id, entry, [run.id for run in runs])
+    run_ids = [RunStore.new_id(), RunStore.new_id()]
+    record = store.record(experiment_id, entry, run_ids)
+    new_runs = [
+        WorkerRun(
+            experiments.KIND,
+            config,
+            built,
+            experiment={"id": experiment_id, "name": entry["title"], "role": role},
+            run_id=run_id,
+        )
+        for config, built, role, run_id in zip(
+            configs, (baseline_inputs, variant_inputs), ("baseline", "variant"), run_ids, strict=True
+        )
+    ]
+    try:
+        runs = worker.create_runs(new_runs)
+    except Exception:
+        store.remove(experiment_id)  # neither run was made
+        raise
     return {**record, "runs": [_run(request, run.id) for run in runs]}
 
 

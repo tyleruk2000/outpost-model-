@@ -230,3 +230,62 @@ def test_a_request_without_its_ids_is_refused(lab, missing):
     del body[missing]
     assert lab.client.post("/api/experiments", json=body).status_code in (400, 422)
 
+
+
+def test_every_change_an_entry_makes_is_a_real_setting():
+    # The kind's checks ignore unknown keys, so a misspelt one would silently do nothing.
+    names = {field["name"] for field in GPTKind().settings()["fields"]}
+    for entry in experiments.CATALOGUE:
+        for side in ("base", "variant"):
+            assert set(entry[side]) <= names, (entry["id"], side, set(entry[side]) - names)
+
+
+def test_the_request_cannot_change_what_the_experiment_sets(lab):
+    response = start_experiment(lab, "learning_rate_too_high", overrides={"learning_rate": 3e-3})
+
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "bad_config" and "learning_rate" in error["message"] and "compares" in error["message"]
+    # So does a setting both runs share but the experiment chose (the deeper model).
+    response = start_experiment(lab, "no_residual", overrides={"n_layer": 2})
+    assert response.json()["error"]["code"] == "bad_config"
+    assert lab.client.get("/api/runs").json() == []
+
+
+def test_both_runs_on_one_tokeniser_encode_the_text_once(lab, monkeypatch):
+    from modellab.training import worker as worker_module
+
+    calls = []
+    real = worker_module.prepare_inputs
+
+    def counting(data_dir, config):
+        calls.append(config["tokeniser_id"])
+        return real(data_dir, config)
+
+    monkeypatch.setattr(worker_module, "prepare_inputs", counting)
+    started = start_experiment(lab, "no_mlp", overrides=QUICK).json()
+    assert len(calls) == 1
+    for run in started["runs"]:
+        wait_for_status(lab.client, run["id"], "finished")
+
+
+def test_an_experiment_whose_first_run_cannot_launch_is_still_recorded(lab, monkeypatch):
+    real_launch = lab.app.state.worker._launch
+
+    def broken_launch(kind, run, *args, **kwargs):
+        if run.experiment and run.experiment["role"] == "baseline":
+            lab.app.state.worker._record_failure_quietly(run.id, RuntimeError("no thread for you"))
+            raise RuntimeError("no thread for you")
+        return real_launch(kind, run, *args, **kwargs)
+
+    monkeypatch.setattr(lab.app.state.worker, "_launch", broken_launch)
+    response = start_experiment(lab, "no_mlp", overrides=QUICK)
+
+    assert response.status_code == 200, response.json()
+    started = response.json()
+    baseline, variant = started["runs"]
+    assert baseline["status"] == "failed"
+    # The variant does not wait behind a run that never began.
+    assert wait_for_status(lab.client, variant["id"], "finished", "failed")["status"] == "finished"
+    one = lab.client.get(f"/api/experiments/{started['id']}")
+    assert one.status_code == 200 and [run["id"] for run in one.json()["runs"]] == [baseline["id"], variant["id"]]

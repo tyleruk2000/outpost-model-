@@ -10,8 +10,8 @@ Pause and stop are requests: the kind's loop honours them between steps, by call
 `wait_if_paused` and `should_stop`, so a step is never cut off half-way.
 
 A run asked for while another is training waits in the queue: it is stored with the
-status "queued", and the queue is simply the queued runs, oldest first (see
-`RunStore.queue`). Whenever the active run ends, however it ends, the worker starts the
+status "queued", and the queue is simply the queued runs, first in, first out by when
+each joined (see `RunStore.queue`). Whenever the active run ends, however it ends, the worker starts the
 next queued run. Pausing does not: a paused run still holds its place.
 """
 
@@ -113,12 +113,14 @@ def resolve_device(config: dict, parameters: int | None = None) -> str:
     return pick_device()
 
 
-def check_can_train(data_dir: Path, kind_id: str, config: dict) -> TrainInputs:
+def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInputs | None = None) -> TrainInputs:
     """Everything a new run is checked for before it is created: its kind exists, its
     tokeniser and dataset load, its settings pass the kind's checks against the splits'
-    sizes, and its device is here. Returns the inputs, so they are not built twice."""
+    sizes, and its device is here. Returns the inputs, so they are not built twice;
+    `inputs` already built for the same dataset and tokeniser are checked, not rebuilt."""
     kind = registry.get(kind_id)
-    inputs = prepare_inputs(data_dir, config)
+    if inputs is None:
+        inputs = prepare_inputs(data_dir, config)
     kind.validate(config, *inputs.sizes())
     resolve_device(config, model_parameters(kind, config, inputs))
     return inputs
@@ -176,6 +178,7 @@ class NewRun:
     config: dict
     inputs: TrainInputs
     experiment: dict | None = None
+    run_id: str | None = None  # chosen beforehand with `RunStore.new_id`, or None for a new one
 
 
 class TrainingWorker:
@@ -199,6 +202,10 @@ class TrainingWorker:
         self._stop_seen = False
         # Set by `shutdown`: a run ending then must not start the next one.
         self._closing = False
+        # The queued run whose inputs are loading to start it next (see `_hand_over`),
+        # or None. It holds the worker's one place as `_run_id` does, so nothing else
+        # starts meanwhile, but without the lock held while it loads.
+        self._starting: str | None = None
 
     @property
     def active_run_id(self) -> str | None:
@@ -207,9 +214,9 @@ class TrainingWorker:
             return self._run_id
 
     def _busy(self) -> bool:
-        """Whether a new run must wait its turn: one is training, or others are already
-        waiting (they go first). Call with `_changed` held."""
-        return self._run_id is not None or bool(self.store.queue())
+        """Whether a new run must wait its turn: one is training or about to, or others
+        are already waiting (they go first). Call with `_changed` held."""
+        return self._run_id is not None or self._starting is not None or bool(self.store.queue())
 
     def check_queue_room(self, joining: int = 1) -> None:
         """Raise `queue_full` unless `joining` more runs can wait in the queue.
@@ -307,12 +314,10 @@ class TrainingWorker:
         self.store.set_status(run_id, status, error)
         self.bus.publish({"type": "run.status", "run_id": run_id, "status": status, "error": error})
 
-    def _queue(self, run_id: str) -> None:
-        """Put a stored run in the queue, after `check_queue_room`. Call with `_changed` held."""
-        self._set_status(run_id, "queued")
-        # Nothing may be training while others wait (between one run and the next, say);
-        # then the queue moves on now rather than at the next run's end.
-        self._start_next()
+    def _queue(self, run: RunInfo) -> None:
+        """Put a stored run in the queue, after `check_queue_room`. Call with `_changed`
+        held. A failed run carried on keeps its error on show while it waits."""
+        self._set_status(run.id, "queued", run.error)
 
     def start(
         self, run_id: str, resume: bool = False, *, step: int | None = None, inputs: TrainInputs | None = None
@@ -336,8 +341,15 @@ class TrainingWorker:
             run, _ = self._startable(run_id, resume, step)
             if self._busy():
                 self.check_queue_room()
-                self._queue(run_id)
-                return
+                self._queue(run)
+                queued = True
+            else:
+                queued = False
+        if queued:
+            # Nothing may be training while others wait (between one run and the next,
+            # say); then the queue moves on now rather than at the next run's end.
+            self._hand_over_in_background()
+            return
         kind = registry.get(run.kind)
         if inputs is None:
             inputs = prepare_inputs(self.data_dir, run.config)
@@ -346,17 +358,25 @@ class TrainingWorker:
         with self._changed:
             # Checked again: another request may have started a run while this one loaded.
             run, resume_step = self._startable(run_id, resume, step)
-            if self._busy():
+            queued = self._busy()
+            if queued:
                 self.check_queue_room()
-                self._queue(run_id)
-                return
-            if resume:
-                # Steps after the checkpoint will be taken again, so their old rows and
-                # snapshots go, and no model loaded from them is kept.
-                self.store.rewind(run_id, resume_step or 0)
-                registry.forget_adapters(run_id)
-                run = self.store.get(run_id, measure=False)
-            self._launch(kind, run, device, inputs, resume_step)
+                self._queue(run)
+            else:
+                if resume:
+                    # Steps after the checkpoint will be taken again, so their old rows and
+                    # snapshots go, and no model loaded from them is kept.
+                    self.store.rewind(run_id, resume_step or 0)
+                    registry.forget_adapters(run_id)
+                    run = self.store.get(run_id, measure=False)
+                try:
+                    self._launch(kind, run, device, inputs, resume_step)
+                except Exception:
+                    # Marked failed by `_launch`; any queued runs must not wait behind it.
+                    self._hand_over_in_background()
+                    raise
+        if queued:
+            self._hand_over_in_background()
 
     def create_runs(self, runs: list[NewRun]) -> list[RunInfo]:
         """Store new runs, in order, and begin training the first if nothing is
@@ -368,6 +388,10 @@ class TrainingWorker:
         so two requests that race (a double-click on Start) make one running run and
         one queued one, never two running. Raises `queue_full`, before any run is
         made, when there is no room for all of them.
+
+        If the first run cannot be launched, it is returned marked failed (`_launch`
+        records why) rather than raised, so the caller still learns of every run made
+        (an experiment still records both of its runs).
         """
         kinds = [registry.get(new.kind) for new in runs]
         devices = [
@@ -377,62 +401,116 @@ class TrainingWorker:
         with self._changed:
             self.check_queue_room(len(runs))
             start_first = not self._busy()
-            created = [self.store.create(new.kind, new.config, new.experiment) for new in runs]
+            created = [self.store.create(new.kind, new.config, new.experiment, new.run_id) for new in runs]
             waiting = created[1:] if start_first else created
             for run in waiting:
                 # Stored as "queued" already; announced, so the lists show it waiting.
                 self.bus.publish({"type": "run.status", "run_id": run.id, "status": "queued", "error": None})
-            if not start_first:
-                # As in `_queue`: if nothing is training, the oldest waiting run starts.
-                self._start_next()
-                return created
-            try:
-                self._launch(kinds[0], created[0], devices[0], runs[0].inputs, resume_step=None)
-            except Exception:
-                # The first is marked failed; the others must not wait behind nothing.
-                self._start_next()
-                raise
-        return created
+            if start_first:
+                try:
+                    self._launch(kinds[0], created[0], devices[0], runs[0].inputs, resume_step=None)
+                except Exception:
+                    logger.exception("Run %s was created but could not start", created[0].id)
+        # If nothing is training now (the first failed to launch, or the worker was
+        # between runs), the oldest waiting run starts.
+        self._hand_over_in_background()
+        return [self.store.get(run.id, measure=False) for run in created]
 
-    def _start_next(self) -> None:
-        """Start the first queued run that can start, if nothing is training.
+    def _claim_next(self) -> str | None:
+        """Take the worker's place for the first queued run and return its id, or None
+        if a run is training or starting, the lab is closing or nothing waits."""
+        with self._changed:
+            if self._run_id is not None or self._starting is not None or self._closing:
+                return None
+            queue = self.store.queue()
+            if not queue:
+                return None
+            self._starting = queue[0]
+            return self._starting
 
-        Call with `_changed` held. A queued run whose inputs are no longer good (its
+    def _hand_over(self) -> None:
+        """Start the first queued run that can start, if nothing is training or starting.
+
+        Call without `_changed` held. The run's place is claimed under the lock
+        (`_starting`), its inputs load with the lock released, so pause, stop, new runs
+        and every other request carry on meanwhile, and the lock is taken again to
+        launch it. If it has left the queue meanwhile (it was stopped) or the lab is
+        closing, it is not launched. A queued run whose inputs are no longer good (its
         dataset or tokeniser deleted, its settings refused) is marked failed with the
-        reason, and the next is tried. A run that has checkpoints (one carried on while
-        another trained) carries on from its latest, as `start` with `resume` would.
-        Its inputs load with the lock held, so nothing can start in between; a
-        request to pause or stop waits for them.
+        reason. Either way the next queued run is tried. A run with checkpoints (one
+        carried on while another trained) carries on from its latest, as `start` with
+        `resume` would.
         """
-        if self._run_id is not None or self._closing:
-            return
-        for run_id in self.store.queue():
+        while (run_id := self._claim_next()) is not None:
             try:
                 run = self.store.get(run_id, measure=False)
                 kind = registry.get(run.kind)
                 inputs = prepare_inputs(self.data_dir, run.config)
                 kind.validate(run.config, *inputs.sizes())
                 device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
-                resume_step = run.checkpoints[-1] if run.checkpoints else None
-                # As for a run carried on: rows and snapshots after the checkpoint go
-                # (a fresh run has none), and no model loaded from them is kept.
-                self.store.rewind(run_id, resume_step or 0)
-                registry.forget_adapters(run_id)
-                run = self.store.get(run_id, measure=False)
             except Exception as caught:  # whatever stops this run, the next may still start
                 logger.warning("Queued run %s cannot start: %s", run_id, caught)
-                self._record_failure_quietly(run_id, caught)
+                with self._changed:
+                    self._starting = None
+                    if self._still_queued(run_id):
+                        self._record_failure_quietly(run_id, caught)
                 continue
+            with self._changed:
+                self._starting = None
+                if self._closing:
+                    return
+                if not self._still_queued(run_id):
+                    continue  # stopped while its inputs loaded
+                try:
+                    resume_step = run.checkpoints[-1] if run.checkpoints else None
+                    # As for a run carried on: rows and snapshots after the checkpoint go
+                    # (a fresh run has none), and no model loaded from them is kept.
+                    self.store.rewind(run_id, resume_step or 0)
+                    registry.forget_adapters(run_id)
+                    run = self.store.get(run_id, measure=False)
+                    self._launch(kind, run, device, inputs, resume_step)
+                except Exception as caught:
+                    # `_launch` marks its own failures; anything before it is marked here.
+                    logger.warning("Queued run %s could not be launched: %s", run_id, caught)
+                    if self._still_queued(run_id):
+                        self._record_failure_quietly(run_id, caught)
+                    continue
+                return
+
+    def _still_queued(self, run_id: str) -> bool:
+        """Whether `run_id` still exists and waits in the queue."""
+        try:
+            return self.store.get(run_id, measure=False).status == "queued"
+        except LabError:
+            return False
+
+    def _hand_over_safely(self) -> None:
+        """`_hand_over`, logging anything it raises outside its per-run handling (the
+        disk, say) and trying once more, so the queue does not sit idle until the next
+        request."""
+        for attempt in (1, 2):
             try:
-                self._launch(kind, run, device, inputs, resume_step)
+                self._hand_over()
+                return
             except Exception:
-                continue  # `_launch` has marked it failed and logged why
-            return
+                logger.exception("Handing over to the next queued run failed (attempt %d)", attempt)
+                with self._changed:
+                    self._starting = None
+
+    def _hand_over_in_background(self) -> None:
+        """Run `_hand_over_safely` on its own thread if there may be work for it, so the
+        caller (a request, or the lab starting) does not wait for inputs to load."""
+        with self._changed:
+            if self._run_id is not None or self._starting is not None or self._closing:
+                return
+            if not self.store.queue():
+                return
+        threading.Thread(target=self._hand_over_safely, name="queue-hand-over", daemon=True).start()
 
     def start_queued(self) -> None:
-        """Start the first queued run if nothing is training: for when the lab starts."""
-        with self._changed:
-            self._start_next()
+        """Start the first queued run, if nothing is training, on a background thread:
+        for when the lab starts, which does not wait for it."""
+        self._hand_over_in_background()
 
     def _launch(
         self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, resume_step: int | None
@@ -526,12 +604,10 @@ class TrainingWorker:
                 self._paused = False
                 self._stop_requested = False
                 self._changed.notify_all()
-            # However this run ended, the next in the queue starts (unless the lab is
-            # shutting down, when the queue is left for the next start).
-            try:
-                self._start_next()
-            except Exception:
-                logger.exception("Could not start the next queued run after run %s", run_id)
+        # However this run ended, the next in the queue starts (unless the lab is
+        # shutting down, when the queue is left for the next start). On this thread,
+        # with the lock released: its inputs load while requests carry on.
+        self._hand_over_safely()
 
     def _report(self, run_id: str, row: dict) -> None:
         """Write a reported row to metrics.jsonl and publish it."""
@@ -595,9 +671,14 @@ class TrainingWorker:
         on (or started afresh, if it had not begun) later.
         """
         with self._changed:
-            if self._run_id != run_id and self.store.get(run_id, measure=False).status == "queued":
-                self._set_status(run_id, "stopped")
-                return
+            if self._run_id != run_id:
+                run = self.store.get(run_id, measure=False)
+                if run.status == "queued":
+                    # Also for the run whose inputs are loading to start it: the hand-over
+                    # sees it has left the queue and moves on to the next. A failed run
+                    # carried on keeps its error on show.
+                    self._set_status(run_id, "stopped", run.error)
+                    return
             self._active(run_id)
             self._stop_requested = True
             self._changed.notify_all()

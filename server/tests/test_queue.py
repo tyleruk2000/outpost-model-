@@ -3,7 +3,6 @@
 import shutil
 import threading
 import time
-from collections import defaultdict
 
 import pytest
 import torch
@@ -18,6 +17,7 @@ from modellab.kinds import registry
 from modellab.kinds.base import TrainContext
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
+from modellab.training import worker as worker_module
 from modellab.training.worker import QUEUE_LIMIT
 
 
@@ -29,7 +29,7 @@ class GateKind(DummyKind):
     name = "Gated dummy"
 
     def __init__(self) -> None:
-        self.gates: defaultdict[str, threading.Event] = defaultdict(threading.Event)
+        self._gates: dict[str, threading.Event] = {}
         self.starts: list[tuple[str, int | None]] = []  # (run id, resume step), in order
         self.refused: set[str] = set()  # labels whose settings are now refused
         self.training = 0
@@ -48,7 +48,7 @@ class GateKind(DummyKind):
         try:
             ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": 1, "loss": 1.0})
             torch.save({"table": torch.zeros(26, 4)}, ctx.store.checkpoint_path(ctx.run.id, 1))
-            while not self.gates[ctx.run.id].wait(0.01):
+            while not self.gate(ctx.run.id).wait(0.01):
                 if ctx.should_stop():
                     return
             if ctx.run.config.get("fail"):
@@ -57,8 +57,23 @@ class GateKind(DummyKind):
             with self._lock:
                 self.training -= 1
 
+    def gate(self, run_id: str) -> threading.Event:
+        """The event that lets `run_id` finish, made on first use by either thread."""
+        with self._lock:
+            return self._gates.setdefault(run_id, threading.Event())
+
+    def open(self, run_id: str) -> None:
+        self.gate(run_id).set()
+
+    def open_all(self) -> None:
+        with self._lock:
+            gates = list(self._gates.values())
+        for event in gates:
+            event.set()
+
     def started(self) -> list[str]:
-        return [run_id for run_id, _ in self.starts]
+        with self._lock:
+            return [run_id for run_id, _ in self.starts]
 
 
 @pytest.fixture
@@ -67,8 +82,7 @@ def gate():
     registry.register(kind)
     yield kind
     # Let any run still waiting finish, so no thread outlives its test.
-    for event in kind.gates.values():
-        event.set()
+    kind.open_all()
     registry.unregister(kind.id)
 
 
@@ -94,13 +108,16 @@ def test_a_second_run_is_queued_and_starts_when_the_first_finishes(lab, gate):
     assert get_run(lab.client, second["id"])["queue_position"] == 1
     assert queue(lab.client) == [(second["id"], 1)]
 
-    gate.gates[first["id"]].set()
+    gate.open(first["id"])
     assert wait_for_status(lab.client, first["id"], "finished", "failed")["status"] == "finished"
     running = wait_for_status(lab.client, second["id"], "running", "failed")
     assert (running["status"], running["queue_position"]) == ("running", None)
-    gate.gates[second["id"]].set()
+    gate.open(second["id"])
     wait_for_status(lab.client, second["id"], "finished")
 
+    # status.json is written just before the event goes out; wait for the event itself.
+    last = {"type": "run.status", "run_id": second["id"], "status": "finished", "error": None}
+    wait_for(lambda: last in events)
     statuses = [(event["run_id"], event["status"]) for event in events if event["type"] == "run.status"]
     assert statuses == [
         (first["id"], "running"),
@@ -122,14 +139,15 @@ def test_stopping_the_active_run_starts_the_next_in_order(lab, gate):
     assert wait_for_status(lab.client, active["id"], "stopped", "finished")["status"] == "stopped"
     wait_for_status(lab.client, queued[0]["id"], "running")
     assert queue(lab.client) == [(queued[1]["id"], 1), (queued[2]["id"], 2)]
-    assert gate.started() == [active["id"], queued[0]["id"]]
+    # "running" is written just before the training thread starts; wait for the thread.
+    wait_for(lambda: gate.started() == [active["id"], queued[0]["id"]])
 
 
 def test_a_failed_run_also_starts_the_next(lab, gate):
     failing = lab.client.post("/api/runs", json={"kind": "gate", "config": {"steps": 3, "fail": True}}).json()
     after = post(lab.client, "after").json()
 
-    gate.gates[failing["id"]].set()
+    gate.open(failing["id"])
 
     failed = wait_for_status(lab.client, failing["id"], "failed", "finished")
     assert failed["status"] == "failed" and "the gate broke" in failed["error"]["message"]
@@ -149,9 +167,9 @@ def test_a_queued_run_can_be_removed_from_the_queue(lab, gate):
     assert get_run(lab.client, active["id"])["status"] == "running"
     assert {"type": "run.status", "run_id": leaving["id"], "status": "stopped", "error": None} in events
 
-    gate.gates[active["id"]].set()
+    gate.open(active["id"])
     wait_for_status(lab.client, staying["id"], "running")
-    gate.gates[staying["id"]].set()
+    gate.open(staying["id"])
     wait_for_status(lab.client, staying["id"], "finished")
     # The run that left the queue never trained.
     assert leaving["id"] not in gate.started()
@@ -203,7 +221,7 @@ def test_a_queued_run_that_is_no_longer_valid_fails_and_the_next_starts(lab, gat
     after = post(lab.client, "after").json()
     gate.refused.add("doomed")
 
-    gate.gates[active["id"]].set()
+    gate.open(active["id"])
 
     failed = wait_for_status(lab.client, doomed["id"], "failed", "running")
     assert failed["status"] == "failed" and failed["error"]["code"] == "bad_config"
@@ -221,7 +239,7 @@ def test_a_queued_gpt_run_whose_dataset_was_deleted_fails(lab, gate):
     # The lab has no way to delete a dataset yet; a person can remove its folder.
     shutil.rmtree(lab.data_dir / "datasets" / config["dataset_id"])
 
-    gate.gates[active["id"]].set()
+    gate.open(active["id"])
 
     failed = wait_for_status(lab.client, queued["id"], "failed", "running", "finished")
     assert failed["status"] == "failed" and failed["error"]["code"] == "dataset_not_found"
@@ -238,10 +256,10 @@ def test_continue_while_another_run_is_active_queues_it_and_resumes_later(lab, g
 
     assert response.status_code == 200, response.json()
     assert (response.json()["status"], response.json()["queue_position"]) == ("queued", 1)
-    gate.gates[active["id"]].set()
+    gate.open(active["id"])
     wait_for_status(lab.client, earlier["id"], "running")
     # It carried on from its checkpoint, not from the start.
-    assert gate.starts[-1] == (earlier["id"], 1)
+    wait_for(lambda: gate.starts[-1:] == [(earlier["id"], 1)])
 
 
 def test_two_simultaneous_posts_make_one_active_and_one_queued_run(lab, gate, monkeypatch):
@@ -282,7 +300,7 @@ def test_there_is_never_more_than_one_active_run(lab, gate):
         wait_for_status(lab.client, run["id"], "running")
         active = [listed for listed in lab.client.get("/api/runs").json() if listed["status"] in ("running", "paused")]
         assert [listed["id"] for listed in active] == [run["id"]]
-        gate.gates[run["id"]].set()
+        gate.open(run["id"])
         wait_for_status(lab.client, run["id"], "finished")
     assert gate.most_at_once == 1
     assert gate.started() == [run["id"] for run in runs]
@@ -302,9 +320,9 @@ def test_the_queue_survives_a_restart(tmp_path, gate):
     with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
         wait_for_status(client, first["id"], "running")
         assert queue(client) == [(second["id"], 1)]
-        gate.gates[first["id"]].set()
+        gate.open(first["id"])
         wait_for_status(client, second["id"], "running")
-        gate.gates[second["id"]].set()
+        gate.open(second["id"])
         wait_for_status(client, second["id"], "finished")
 
 
@@ -314,3 +332,128 @@ def test_a_queued_run_of_an_unknown_kind_fails_at_start_up(tmp_path):
     with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
         failed = wait_for_status(client, run.id, "failed")
         assert failed["error"]["code"] == "kind_not_found"
+
+
+class HeldInputs:
+    """Holds the loading of inputs for runs labelled "slow", once armed, until released:
+    a stand-in for encoding a large dataset."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.armed = False
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        real = worker_module.prepare_inputs
+
+        def prepare(data_dir, config):
+            if self.armed and config.get("label") == "slow":
+                self.entered.set()
+                assert self.release.wait(TIMEOUT)
+            return real(data_dir, config)
+
+        monkeypatch.setattr(worker_module, "prepare_inputs", prepare)
+
+
+def quickly(call, seconds: float = 2.0):
+    """Make `call` and fail unless it answers within `seconds`."""
+    began = time.monotonic()
+    result = call()
+    assert time.monotonic() - began < seconds, "the request waited for the inputs to load"
+    return result
+
+
+def test_requests_carry_on_while_the_next_runs_inputs_load(lab, gate, monkeypatch):
+    held = HeldInputs(monkeypatch)
+    active = post(lab.client, "active").json()
+    slow, after = post(lab.client, "slow").json(), post(lab.client, "after").json()
+    held.armed = True
+    try:
+        gate.open(active["id"])
+        assert held.entered.wait(TIMEOUT)
+
+        # The hand-over is loading the slow run's inputs; nothing waits for it.
+        listed = quickly(lambda: lab.client.get("/api/runs").json())
+        assert {run["id"]: run["status"] for run in listed}[slow["id"]] == "queued"
+        late = quickly(lambda: post(lab.client, "late"))
+        assert (late.status_code, late.json()["status"]) == (200, "queued")
+        assert quickly(lambda: lab.client.post(f"/api/runs/{after['id']}/pause")).status_code == 409
+        # Stopping the run being prepared takes it out of the queue at once.
+        stopped = quickly(lambda: lab.client.post(f"/api/runs/{slow['id']}/stop"))
+        assert stopped.json()["status"] == "stopped"
+    finally:
+        held.release.set()
+
+    # The hand-over sees it has gone and starts the next one instead.
+    wait_for_status(lab.client, after["id"], "running")
+    assert get_run(lab.client, slow["id"])["status"] == "stopped"
+    assert slow["id"] not in gate.started()
+    gate.open(after["id"])
+    wait_for_status(lab.client, late.json()["id"], "running")
+    assert gate.most_at_once == 1
+
+
+def test_stopping_the_active_run_is_prompt_while_a_hand_over_waits(lab, gate, monkeypatch):
+    held = HeldInputs(monkeypatch)
+    active = post(lab.client, "active").json()
+    slow = post(lab.client, "slow").json()
+    held.armed = True
+    try:
+        assert quickly(lambda: lab.client.post(f"/api/runs/{active['id']}/stop")).status_code == 200
+        assert wait_for_status(lab.client, active["id"], "stopped")["status"] == "stopped"
+        assert held.entered.wait(TIMEOUT)
+        # Still loading: it is neither running nor started twice.
+        assert quickly(lambda: get_run(lab.client, slow["id"]))["status"] == "queued"
+        assert quickly(lambda: lab.client.delete(f"/api/runs/{slow['id']}")).json()["error"]["code"] == "run_queued"
+    finally:
+        held.release.set()
+    wait_for_status(lab.client, slow["id"], "running")
+    assert gate.most_at_once == 1
+
+
+def test_start_up_does_not_wait_for_a_queued_runs_inputs(tmp_path, gate, monkeypatch):
+    held = HeldInputs(monkeypatch)
+    held.armed = True
+    data_dir = tmp_path / "data"
+    slow = RunStore(data_dir).create("gate", {"steps": 3, "label": "slow"})
+    try:
+        began = time.monotonic()
+        with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
+            assert time.monotonic() - began < 5
+            assert held.entered.wait(TIMEOUT)
+            assert quickly(lambda: get_run(client, slow.id))["status"] == "queued"
+            held.release.set()
+            wait_for_status(client, slow.id, "running")
+            gate.open(slow.id)
+            wait_for_status(client, slow.id, "finished")
+    finally:
+        held.release.set()
+
+
+def test_the_queue_is_first_in_first_out_by_when_a_run_joined_it(lab, gate):
+    old = post(lab.client, "old").json()
+    lab.client.post(f"/api/runs/{old['id']}/stop")
+    wait_for_status(lab.client, old["id"], "stopped")
+    active = post(lab.client, "active").json()
+    newer = post(lab.client, "newer").json()
+
+    # The old run was made first, but joins the queue after the newer one.
+    continued = lab.client.post(f"/api/runs/{old['id']}/continue").json()
+
+    assert continued["queue_position"] == 2
+    assert queue(lab.client) == [(newer["id"], 1), (old["id"], 2)]
+    gate.open(active["id"])
+    wait_for_status(lab.client, newer["id"], "running")
+    assert get_run(lab.client, old["id"])["status"] == "queued"
+
+
+def test_stopping_a_continued_failed_run_in_the_queue_keeps_its_error(lab, gate):
+    broken = lab.client.post("/api/runs", json={"kind": "gate", "config": {"steps": 3, "fail": True}}).json()
+    gate.open(broken["id"])
+    error = wait_for_status(lab.client, broken["id"], "failed")["error"]
+    active = post(lab.client, "active").json()
+
+    queued = lab.client.post(f"/api/runs/{broken['id']}/continue").json()
+    assert (queued["status"], queued["error"]) == ("queued", error)
+    stopped = lab.client.post(f"/api/runs/{broken['id']}/stop").json()
+
+    assert (stopped["status"], stopped["error"]) == ("stopped", error)
+    assert get_run(lab.client, active["id"])["status"] == "running"

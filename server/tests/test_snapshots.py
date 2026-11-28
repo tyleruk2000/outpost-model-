@@ -415,3 +415,39 @@ def test_continuing_a_run_forgets_the_models_loaded_from_it(lab, ctx_factory):
     from test_runs_api import wait_for_status
 
     assert wait_for_status(lab.client, run.id, "finished", "failed")["status"] == "finished"
+
+
+def test_a_run_deleted_while_it_is_read_is_not_found(tmp_path, monkeypatch):
+    from modellab.training import runs as runs_module
+
+    store = RunStore(tmp_path)
+    run = store.create("gpt", TINY_RUN_CONFIG)
+    real_read = runs_module._read_json
+
+    def read_after_delete(path):
+        # The delete's move aside lands between finding the folder and reading it.
+        if (tmp_path / "runs" / run.id).exists():
+            os.rename(tmp_path / "runs" / run.id, tmp_path / "runs" / f".deleting-{run.id}")
+        return real_read(path)
+
+    monkeypatch.setattr(runs_module, "_read_json", read_after_delete)
+    with pytest.raises(LabError) as caught:
+        store.get(run.id)
+    assert (caught.value.code, caught.value.status) == ("run_not_found", 404)
+
+
+def test_snapshots_removed_while_they_are_listed_are_none(tmp_path, monkeypatch):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", TINY_RUN_CONFIG)
+    snapshots = tmp_path / "runs" / run.id / "snapshots"
+    snapshots.mkdir()
+    (snapshots / "step_2.pt").write_bytes(b"w")
+    real_iterdir = Path.iterdir
+
+    def iterdir(self):
+        if self == snapshots:
+            raise FileNotFoundError(2, "No such file or directory", str(self))
+        return real_iterdir(self)
+
+    monkeypatch.setattr(Path, "iterdir", iterdir)
+    assert store.get(run.id, measure=False).snapshots == []

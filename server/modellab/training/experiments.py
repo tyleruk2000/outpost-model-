@@ -241,11 +241,19 @@ def find(catalogue_id: str) -> Experiment:
     )
 
 
-def _check_overrides(overrides: dict) -> None:
-    """Refuse a change to a setting the GPT does not have, or to the dataset or tokeniser
-    (which the request names on its own). Values are checked with the whole config."""
+def _check_overrides(entry: Experiment, overrides: dict) -> None:
+    """Refuse a change to a setting the GPT does not have, to the dataset or tokeniser
+    (which the request names on its own), or to a setting the experiment sets itself
+    (changing it would undo what the experiment compares). Values are checked with the
+    whole config."""
     names = {field["name"] for field in registry.get(KIND).settings()["fields"]}
     for name in overrides:
+        if name in entry["base"] or name in entry["variant"]:
+            raise LabError(
+                "bad_config",
+                f"The experiment {entry['title']!r} sets {name} itself: it is part of what the experiment compares.",
+                f"Leave {name} out of the changes, or start a run of your own instead.",
+            )
         if name in OWN_SETTINGS:
             raise LabError(
                 "bad_config",
@@ -263,7 +271,7 @@ def build_configs(
     preset, then the entry's changes for that run, then the request's `overrides`
     (the same for both, such as a number of steps). The variant uses
     `variant_tokeniser_id` when the entry needs one. Not yet checked."""
-    _check_overrides(overrides)
+    _check_overrides(entry, overrides)
     settings = registry.get(KIND).settings()
     defaults = {field["name"]: field["default"] for field in settings["fields"]}
     tiny = settings["presets"]["tiny"]
@@ -307,6 +315,10 @@ class ExperimentStore:
         temporary.write_text(json.dumps(record, indent=2), encoding="utf-8")
         os.replace(temporary, path)
         return record
+
+    def remove(self, experiment_id: str) -> None:
+        """Forget a record whose runs could not be made after all."""
+        (self.root / f"{experiment_id}.json").unlink(missing_ok=True)
 
     def get(self, experiment_id: str) -> dict:
         """The experiment with this id; raises `experiment_not_found`."""

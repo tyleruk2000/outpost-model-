@@ -204,9 +204,11 @@ it starts nothing and does not import the app.
   runs would each go at half speed and make timings meaningless. A run started (or
   carried on) while another trains waits as `queued`, and the next queued run starts
   whenever the active one ends, however it ends. The queue is not a separate file: it
-  is the runs whose status is `queued`, oldest first, so it survives a restart. A
-  queued run whose dataset or tokeniser has gone, or whose settings no longer pass, is
-  marked failed when its turn comes. Stopping a queued run takes it out of the queue.
+  is the runs whose status is `queued`, first in, first out by when each joined it (a
+  run carried on joins at the back), so it survives a restart. The next run's inputs
+  load without holding up other requests or the lab's start. A queued run whose
+  dataset or tokeniser has gone, or whose settings no longer pass, is marked failed
+  when its turn comes. Stopping a queued run takes it out of the queue.
 - **Training in a thread of the server process.** No job queue or second process to
   install or keep alive. Pause and stop are honoured between steps, so a step is never
   cut in half. A run cut off by the server stopping is marked `interrupted` next time

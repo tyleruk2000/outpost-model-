@@ -12,7 +12,8 @@ Each run directory holds:
   the size: enough to explore, not to carry on from).
 
 The queue of runs waiting to train is not stored separately: it is every run whose
-status is "queued", oldest first (see `RunStore.queue`), so it survives a restart.
+status is "queued", first in first out by the `queued_at` time in its status.json (see
+`RunStore.queue`), so it survives a restart.
 """
 
 import json
@@ -177,13 +178,17 @@ def _list_steps(directory: Path) -> tuple[list[int], list[int]]:
         if folder.is_symlink() or not folder.is_dir():
             found[name] = []
             continue
-        matches = (_STEP_FILE_PATTERN.fullmatch(path.name) for path in folder.iterdir() if not path.is_dir())
+        try:
+            names = [path.name for path in folder.iterdir() if not path.is_dir()]
+        except FileNotFoundError:
+            names = []  # removed while being listed (its snapshots being deleted, say)
+        matches = (_STEP_FILE_PATTERN.fullmatch(name) for name in names)
         found[name] = sorted(int(match.group(1)) for match in matches if match)
     return found["checkpoints"], found["snapshots"]
 
 
-# The last creation time given out, so two runs created within the same microsecond
-# still get times in the order they were created (the queue is ordered by them).
+# The last time given out, so two runs created (or queued) within the same microsecond
+# still get times in the order it happened (the queue is ordered by them).
 _last_created: datetime | None = None
 _created_lock = threading.Lock()
 
@@ -246,15 +251,22 @@ class RunStore:
             )
         return self.root / run_id
 
-    def create(self, kind: str, config: dict, experiment: dict | None = None) -> RunInfo:
+    @staticmethod
+    def new_id() -> str:
+        """A fresh run id, for a caller that must name a run before it is created."""
+        return uuid.uuid4().hex[:12]
+
+    def create(self, kind: str, config: dict, experiment: dict | None = None, run_id: str | None = None) -> RunInfo:
         """Store a new run of `kind` with `config`, queued and at step 0; `experiment` is
-        its tag if it belongs to a guided experiment (see `RunInfo.experiment`)."""
-        run_id = uuid.uuid4().hex[:12]
+        its tag if it belongs to a guided experiment (see `RunInfo.experiment`), and
+        `run_id` its id if one was chosen with `new_id`."""
+        run_id = run_id or self.new_id()
         directory = self.root / run_id
         (directory / "checkpoints").mkdir(parents=True)
         # The status file is written before config.json, because config.json is what
         # makes the run exist: a run that is found always has a status.
-        _write_json(directory / "status.json", {"status": "queued", "step": 0, "error": None})
+        now = _creation_time()
+        _write_json(directory / "status.json", {"status": "queued", "step": 0, "error": None, "queued_at": now})
         _write_json(
             directory / "config.json",
             {
@@ -262,7 +274,7 @@ class RunStore:
                 "kind": kind,
                 "config": config,
                 "total_steps": int(config.get("steps", 0)),
-                "created_at": _creation_time(),
+                "created_at": now,
                 "experiment": experiment,
             },
         )
@@ -280,14 +292,18 @@ class RunStore:
             stored = _read_json(directory / "config.json")
             status = _read_json(directory / "status.json")
             info = self._info(directory, stored, status, measure)
+        except FileNotFoundError as error:
+            if not directory.exists():
+                # Deleted while being read (a delete moves the folder aside first).
+                raise LabError(
+                    "run_not_found",
+                    f"There is no run with the id {run_id!r}; it has just been deleted.",
+                    "Choose a run from the list, or start a new one.",
+                    status=404,
+                ) from error
+            raise self._unreadable(run_id, error) from error
         except (OSError, ValueError, KeyError, TypeError) as error:
-            # Damaged by hand or by a disk problem: say which run, and what can be done.
-            raise LabError(
-                "run_unreadable",
-                f"Run {run_id}'s files cannot be read ({type(error).__name__}), so it cannot be shown.",
-                f"Delete the folder runs/{run_id} from the data folder ({self.root.parent}); other runs are not affected.",
-                status=500,
-            ) from error
+            raise self._unreadable(run_id, error) from error
         if info.status == "queued":
             queue = self.queue()
             # It may have left the queue since its status was read (it started); then
@@ -295,20 +311,31 @@ class RunStore:
             info.queue_position = queue.index(run_id) + 1 if run_id in queue else None
         return info
 
+    def _unreadable(self, run_id: str, error: BaseException) -> LabError:
+        """The error for a run damaged by hand or by a disk problem: which run, and what can be done."""
+        return LabError(
+            "run_unreadable",
+            f"Run {run_id}'s files cannot be read ({type(error).__name__}), so it cannot be shown.",
+            f"Delete the folder runs/{run_id} from the data folder ({self.root.parent}); other runs are not affected.",
+            status=500,
+        )
+
     def _stored(self, run_id: str) -> tuple[dict, dict]:
         """A run's config.json and status.json, read and nothing else."""
         directory = self._run_dir(run_id)
         return _read_json(directory / "config.json"), _read_json(directory / "status.json")
 
     def queue(self) -> list[str]:
-        """The ids of the queued runs, in the order they will train: by creation time,
-        then id. A run whose files cannot be read is left out, as `list` leaves it out."""
+        """The ids of the queued runs, in the order they will train: first in, first out,
+        by when each joined the queue (`queued_at`; its creation for a run stored before
+        that was kept), then id. A run whose files cannot be read is left out, as `list`
+        leaves it out."""
         queued = []
         for run_id in self._ids():
             try:
                 stored, status = self._stored(run_id)
                 if status["status"] == "queued":
-                    queued.append((stored["created_at"], run_id))
+                    queued.append((status.get("queued_at") or stored["created_at"], run_id))
             except (LabError, OSError, ValueError, KeyError, TypeError):
                 continue
         return [run_id for _, run_id in sorted(queued)]
@@ -347,13 +374,15 @@ class RunStore:
         )
 
     def set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
-        """Record a new status; `error` says why a run failed and is cleared otherwise."""
+        """Record a new status; `error` says why a run failed and is cleared otherwise.
+        A run that becomes "queued" is stamped with when it joined the queue."""
         if status not in get_args(RunStatus):
             raise ValueError(f"Unknown run status {status!r}.")
         path = self._run_dir(run_id) / "status.json"
+        joined = {"queued_at": _creation_time()} if status == "queued" else {}
         with _status_lock:
             current = _read_json(path)
-            _write_json(path, {**current, "status": status, "error": error})
+            _write_json(path, {**current, "status": status, "error": error, **joined})
 
     def append_metric(self, run_id: str, row: dict) -> None:
         """Add one reported row to metrics.jsonl, and note its step as the run's latest
@@ -489,8 +518,9 @@ class RunStore:
                 found.append(self._info(directory, stored, status, measure=True))
             except (LabError, OSError, ValueError, KeyError, TypeError):
                 continue
-        # Numbered here from the list itself, rather than by reading every run again per run.
-        queued = sorted((run for run in found if run.status == "queued"), key=lambda run: (run.created_at, run.id))
-        for position, run in enumerate(queued, start=1):
-            run.queue_position = position
+        # Numbered from one reading of the queue, rather than once per queued run.
+        positions = {run_id: position for position, run_id in enumerate(self.queue(), start=1)}
+        for run in found:
+            if run.status == "queued":
+                run.queue_position = positions.get(run.id)
         return sorted(found, key=lambda run: (run.created_at, run.id), reverse=True)
