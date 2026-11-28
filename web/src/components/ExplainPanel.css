@@ -1,0 +1,55 @@
+/* The teaching panel: set apart from the data by a rule and a quieter surface. */
+
+.explain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-1);
+  border-block-start: var(--focus-width) solid var(--ink-1);
+  border-radius: var(--radius-md);
+}
+
+.explain__eyebrow {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  color: var(--ink-3);
+}
+
+.explain__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.explain__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-inline-size: var(--measure);
+  color: var(--ink-1);
+}
+
+.explain__body ul,
+.explain__body ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.explain__body code {
+  white-space: nowrap;
+  padding: 0 var(--space-1);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.explain__code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block-start: var(--space-3);
+}

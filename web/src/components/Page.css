@@ -1,0 +1,36 @@
+.page {
+  max-inline-size: var(--content-max);
+}
+
+.page__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding-block-end: var(--space-4);
+  margin-block-end: var(--space-5);
+  border-block-end: var(--line-width) solid var(--line-1);
+}
+
+.page__title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.page__lede {
+  margin-block-start: var(--space-2);
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+}
+
+.page__actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.page__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}

@@ -1,0 +1,548 @@
+/**
+ * The shapes the lab's server sends and accepts, field for field.
+ *
+ * The server (`server/modellab`) is the source of truth: each type names the Python
+ * code it mirrors. Fields the server may send as null are typed `| null`; fields a
+ * request may leave out are optional.
+ */
+
+// ---------------------------------------------------------------- errors
+
+/** The body of every refused request: `errors.py` (`LabError`, and FastAPI's 422s as `invalid_request`). */
+export interface ErrorBody {
+  error: ErrorInfo;
+}
+
+/** What went wrong and what to do: a `LabError` as JSON. Also stored on failed tokenisers and runs. */
+export interface ErrorInfo {
+  code: ErrorCode | (string & {});
+  message: string;
+  hint: string | null;
+}
+
+/** Every code the server can send. Unknown codes are still accepted as strings. */
+export type ErrorCode =
+  | "invalid_request"
+  | "device_unavailable"
+  | "source_not_found"
+  | "source_empty"
+  | "source_contains_data"
+  | "dataset_not_found"
+  | "tokeniser_not_found"
+  | "tokeniser_not_ready"
+  | "tokeniser_unsupported"
+  | "bad_tokeniser_type"
+  | "bad_vocab_size"
+  | "training_failed"
+  | "training_interrupted"
+  | "kind_not_found"
+  | "run_not_found"
+  | "checkpoint_not_found"
+  | "run_in_progress"
+  | "run_not_active"
+  | "run_not_resumable"
+  | "dataset_too_small"
+  | "bad_config"
+  | "loss_not_finite"
+  | "out_of_memory"
+  | "empty_prompt"
+  | "bad_prompt"
+  | "bad_position"
+  | "bad_layer"
+  | "bad_token"
+  | "bad_messages"
+  | "not_a_generator"
+  | "capture_unavailable"
+  | "generation_failed"
+  | "excerpt_not_found";
+
+// ---------------------------------------------------------------- shared
+
+/** One token: `tokenisers/base.py` `Token`. */
+export interface Token {
+  id: number;
+  text: string;
+}
+
+/** One possible next token: `model/sampling.py` `Candidate`. */
+export interface Candidate {
+  id: number;
+  text: string;
+  /** The raw score straight out of the model. */
+  logit: number;
+  /** Its probability (after temperature and top-k, in a generation step). */
+  prob: number;
+}
+
+/** A trained model's shape: `kinds/base.py` `ArchInfo`. */
+export interface ArchInfo {
+  kind: string;
+  n_layer: number;
+  n_head: number;
+  n_embd: number;
+  block_size: number;
+  vocab_size: number;
+  parameters: number;
+}
+
+/** One turn of the generation loop: `model/sampling.py` `GenStep`. */
+export interface GenStep {
+  /** 0 for the first new token. */
+  index: number;
+  token: Token;
+  /** The likeliest tokens, most likely first (up to 20). */
+  candidates: Candidate[];
+  ms: number;
+  cache_used: boolean;
+  computed_positions: number;
+  reused_positions: number;
+}
+
+// ---------------------------------------------------------------- system
+
+export type Device = "mps" | "cuda" | "cpu";
+
+/** `GET /api/system`: `app.py`. */
+export interface SystemInfo {
+  device: Device;
+  devices: Device[];
+  torch_version: string;
+  data_dir: string;
+}
+
+// ---------------------------------------------------------------- datasets
+
+export interface DatasetFile {
+  path: string;
+  chars: number;
+}
+
+export interface SkippedFile {
+  path: string;
+  reason: string;
+}
+
+/** `datasets/store.py` `DatasetInfo`: `GET /api/datasets`, `GET /api/datasets/{id}`. */
+export interface DatasetInfo {
+  id: string;
+  name: string;
+  /** The folder it was read from; null for the built-in sample. */
+  source_dir: string | null;
+  files: DatasetFile[];
+  skipped: SkippedFile[];
+  train_chars: number;
+  val_chars: number;
+  created_at: string;
+  preview: string;
+}
+
+/** `POST /api/datasets`. Leave `source_dir` out (or null) for the built-in sample. */
+export interface NewDataset {
+  name: string;
+  source_dir?: string | null;
+}
+
+/** `GET /api/datasets/default-source`. */
+export interface DefaultSource {
+  path: string;
+  exists: boolean;
+}
+
+// ---------------------------------------------------------------- tokenisers
+
+export type TokeniserType = "char" | "bpe";
+export type TokeniserStatus = "ready" | "training" | "failed";
+
+/** `tokenisers/store.py` `TokeniserInfo`: `GET /api/tokenisers`, `GET /api/tokenisers/{id}`. */
+export interface TokeniserInfo {
+  id: string;
+  type: TokeniserType | (string & {});
+  dataset_id: string;
+  vocab_size: number;
+  status: TokeniserStatus;
+  created_at: string;
+  /** Why training failed, when the status is "failed". */
+  error: ErrorInfo | null;
+}
+
+/** `POST /api/tokenisers`. `vocab_size` is for byte-pair only (1,024 if left out). */
+export interface NewTokeniser {
+  dataset_id: string;
+  type: TokeniserType;
+  vocab_size?: number | null;
+}
+
+/** One learned merge: `tokenisers/bpe.py` `Merge`. `GET /api/tokenisers/{id}/merges`. */
+export interface Merge {
+  index: number;
+  left: Token;
+  right: Token;
+  new: Token;
+  /** How often the pair occurred when it was chosen. */
+  count: number;
+}
+
+/** `POST /api/tokenisers/{id}/encode` body. */
+export interface EncodeRequest {
+  text: string;
+}
+
+/** `POST /api/tokenisers/{id}/encode` response. `unknown` indexes into `tokens`. */
+export interface EncodeResult {
+  tokens: Token[];
+  unknown: number[];
+}
+
+// ---------------------------------------------------------------- kinds
+
+export type FieldType = "int" | "float" | "text" | "choice";
+
+/** One setting of a kind's form: `kinds/gpt_kind.py` `_field`. */
+export interface SettingField {
+  name: string;
+  label: string;
+  type: FieldType;
+  default: number | string | null;
+  min: number | null;
+  max: number | null;
+  help: string;
+  too_low: string;
+  too_high: string;
+  /** For a "choice" field. */
+  choices?: string[];
+}
+
+/** A preset: values for some of the fields (for the GPT, the shape and learning rate). */
+export type Preset = Record<string, number | string>;
+
+export interface KindSettings {
+  presets: Record<string, Preset>;
+  fields: SettingField[];
+}
+
+export type Capability = "generate" | (string & {});
+export type ExplorePanel = "tokens" | "embeddings" | "attention" | "layers" | "odds" | "step" | "compare";
+
+/** `GET /api/kinds`: `kinds/routes.py`. */
+export interface KindInfo {
+  id: string;
+  name: string;
+  capabilities: Capability[];
+  explore_panels: (ExplorePanel | (string & {}))[];
+  settings: KindSettings;
+}
+
+// ---------------------------------------------------------------- runs
+
+export type RunStatus = "queued" | "running" | "paused" | "stopped" | "finished" | "failed" | "interrupted";
+
+/** A GPT run's settings, as the Train form sends them (`kinds/gpt_kind.py` `FIELDS`). */
+export interface GPTConfig {
+  dataset_id: string;
+  tokeniser_id: string;
+  n_layer: number;
+  n_head: number;
+  n_embd: number;
+  block_size: number;
+  dropout: number;
+  batch_size: number;
+  steps: number;
+  learning_rate: number;
+  warmup_steps: number;
+  weight_decay: number;
+  grad_clip: number;
+  seed: number;
+  eval_interval: number;
+  checkpoint_interval: number;
+  sample_prompt: string;
+  device: "auto" | Device;
+}
+
+/** A run's settings: any kind's, so a plain record; a GPT run's is a `GPTConfig`. */
+export type RunConfig = Record<string, unknown>;
+
+/** `training/runs.py` `RunInfo`: `GET /api/runs`, `GET /api/runs/{id}`, and every run action. */
+export interface RunInfo {
+  id: string;
+  kind: string;
+  config: RunConfig;
+  status: RunStatus;
+  /** The last step reported. */
+  step: number;
+  total_steps: number;
+  error: ErrorInfo | null;
+  created_at: string;
+  /** Steps with a saved checkpoint, in order. */
+  checkpoints: number[];
+}
+
+/** `POST /api/runs`. */
+export interface NewRun {
+  kind: string;
+  config: RunConfig;
+}
+
+/** A training step, reported by `training/loop.py`. */
+export interface RunStepRow {
+  type: "run.step";
+  run_id: string;
+  step: number;
+  loss: number;
+  lr: number;
+  /** The gradient's size before clipping. */
+  grad_norm: number;
+  tokens_per_s: number;
+}
+
+/** Equal-width buckets from `min` to `max`: `training/loop.py` `histogram`. */
+export interface Histogram {
+  min: number;
+  max: number;
+  counts: number[];
+}
+
+/** One parameter tensor at an evaluation: `training/loop.py` `layer_stats`. */
+export interface LayerStat {
+  name: string;
+  weight_norm: number;
+  /** After clipping; null if the parameter had no gradient. */
+  grad_norm: number | null;
+  weight_hist: Histogram;
+  grad_hist: Histogram | null;
+}
+
+/** An evaluation, reported by `training/loop.py` `evaluate`. */
+export interface RunEvalRow {
+  type: "run.eval";
+  run_id: string;
+  step: number;
+  train_loss: number;
+  val_loss: number;
+  sample: string;
+  layers: LayerStat[];
+}
+
+/** `GET /api/runs/{id}/metrics`. */
+export interface RunMetrics {
+  steps: RunStepRow[];
+  evals: RunEvalRow[];
+}
+
+// ---------------------------------------------------------------- live events (GET /api/events)
+
+export interface RunCheckpointEvent {
+  type: "run.checkpoint";
+  run_id: string;
+  step: number;
+}
+
+/** Published by `training/worker.py` at every change of status. */
+export interface RunStatusEvent {
+  type: "run.status";
+  run_id: string;
+  status: RunStatus;
+  error: ErrorInfo | null;
+}
+
+/** Published by `tokenisers/store.py` while a byte-pair tokeniser trains. */
+export interface TokeniserProgressEvent {
+  type: "tokeniser.progress";
+  tokeniser_id: string;
+  /** Merges learned so far. */
+  done: number;
+  /** Merges to learn in all. */
+  total: number;
+}
+
+export interface TokeniserReadyEvent {
+  type: "tokeniser.ready";
+  tokeniser_id: string;
+}
+
+/** The reason is stored on the tokeniser: fetch it to show it. */
+export interface TokeniserFailedEvent {
+  type: "tokeniser.failed";
+  tokeniser_id: string;
+}
+
+export type RunEvent = RunStepRow | RunEvalRow | RunCheckpointEvent | RunStatusEvent;
+export type TokeniserEvent = TokeniserProgressEvent | TokeniserReadyEvent | TokeniserFailedEvent;
+export type LabEvent = RunEvent | TokeniserEvent;
+
+// ---------------------------------------------------------------- inspection
+
+export type InspectPart = "embeddings" | "attention_row" | "attention_layer" | "layers" | "odds";
+
+/** `POST /api/inspect` body: `inspect/routes.py` `InspectRequest`. */
+export interface InspectRequest {
+  run_id: string;
+  /** Omit (or null) for the latest checkpoint. */
+  step?: number | null;
+  text: string;
+  /** Omit (or null) for the last token. */
+  position?: number | null;
+  parts?: InspectPart[];
+  layer?: number;
+  head?: number;
+  temperature?: number;
+  top_k?: number | null;
+}
+
+export interface InspectEmbeddings {
+  /** (T, C) each. */
+  token: number[][];
+  position: number[][];
+  sum: number[][];
+}
+
+export interface InspectLayers {
+  /** (L + 1, T): the residual stream's length after the embeddings and after each block. */
+  resid_norm: number[][];
+  /** L + 1 lists of the top 5 guesses at the chosen position. */
+  lens: Candidate[][];
+}
+
+export interface InspectOdds {
+  /** The model's own probabilities. */
+  raw: Candidate[];
+  /** After temperature and top-k. */
+  adjusted: Candidate[];
+}
+
+/** `POST /api/inspect` response: `inspect/service.py` `inspect`. Parts are present only when asked for. */
+export interface InspectResult {
+  tokens: Token[];
+  arch: ArchInfo;
+  /** The prompt was longer than the context and was cut to its last tokens. */
+  truncated: boolean;
+  /** Indexes into `tokens` of the unknown token. */
+  unknown: number[];
+  position: number;
+  embeddings?: InspectEmbeddings;
+  /** (L, H, T): the chosen token's attention in every head of every layer. */
+  attention_row?: number[][][];
+  /** (T, T): one head's whole pattern. */
+  attention_layer?: number[][];
+  layers?: InspectLayers;
+  odds?: InspectOdds;
+}
+
+/** `GET /api/runs/{id}/vocab-map?step=`: one point per token. */
+export interface VocabPoint {
+  id: number;
+  text: string;
+  x: number;
+  y: number;
+}
+
+/** `POST /api/runs/{id}/neighbours` body. `k` above 50 is cut to 50. */
+export interface NeighboursRequest {
+  step?: number | null;
+  token_id: number;
+  k?: number;
+}
+
+/** `POST /api/runs/{id}/neighbours` response row, most similar first. */
+export interface Neighbour {
+  id: number;
+  text: string;
+  /** Cosine similarity, from -1 to 1. */
+  similarity: number;
+}
+
+// ---------------------------------------------------------------- generation and chat
+
+/** Options shared by generation and chat: `chat/routes.py` `GenerateOptions`. */
+export interface GenerateOptions {
+  run_id: string;
+  step?: number | null;
+  /** 1 to 500; 100 if left out. */
+  max_new_tokens?: number;
+  temperature?: number;
+  /** null or 0 keeps every token. */
+  top_k?: number | null;
+  seed?: number;
+  use_cache?: boolean;
+  /** Step index (as a string key in JSON) to the token id to take there. */
+  forced?: Record<number, number>;
+}
+
+/** `POST /api/generate` body. */
+export interface GenerateRequest extends GenerateOptions {
+  text: string;
+}
+
+export type MessageRole = "you" | "model";
+
+export interface ChatMessage {
+  role: MessageRole;
+  text: string;
+}
+
+/** `POST /api/chat` body. The last message must be the person's. */
+export interface ChatRequest extends GenerateOptions {
+  messages: ChatMessage[];
+}
+
+/** First event of a chat stream: the exact text the model was given. */
+export interface PromptEvent {
+  prompt: string;
+}
+
+/** Last event of a successful stream. For chat, `text` is the reply alone. */
+export interface DoneEvent {
+  done: true;
+  text: string;
+  total_ms: number;
+}
+
+/** Ends a stream that failed after it began. */
+export interface StreamErrorEvent {
+  error: ErrorInfo;
+}
+
+/** Every event of `/api/generate`. */
+export type GenerateEvent = GenStep | DoneEvent;
+/** Every event of `/api/chat`. */
+export type ChatEvent = PromptEvent | GenStep | DoneEvent;
+
+// ---------------------------------------------------------------- source excerpts
+
+/** `GET /api/source` row. */
+export interface ExcerptSummary {
+  name: string;
+  file: string;
+  title: string;
+}
+
+/** `GET /api/source/{name}`. */
+export interface Excerpt {
+  name: string;
+  /** Relative to the repository root. */
+  file: string;
+  /** 1-based line of the first line of `code`. */
+  start_line: number;
+  code: string;
+}
+
+/** Every excerpt name the server has (`source/excerpts.py` `TITLES`). */
+export type ExcerptName =
+  | "dataset_split"
+  | "char_tokeniser"
+  | "bpe_train"
+  | "bpe_encode"
+  | "embeddings"
+  | "attention"
+  | "mlp"
+  | "block"
+  | "unembed"
+  | "loss"
+  | "temperature"
+  | "top_k"
+  | "sample"
+  | "kv_cache"
+  | "generate_loop"
+  | "get_batch"
+  | "training_step"
+  | "lr_schedule"
+  | "evaluate";

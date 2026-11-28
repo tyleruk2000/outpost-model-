@@ -1,0 +1,78 @@
+/**
+ * Test doubles for the browser's network: a `fetch` that answers from a table of
+ * routes, and an `EventSource` the test can push events through.
+ */
+import { vi } from "vitest";
+
+export type Route = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> };
+export type Routes = Record<string, Route | ((init: RequestInit | undefined) => Route | Response)>;
+
+/** Replace `fetch` with one that answers `"METHOD /path"` (or `"/path"` for GET) from `routes`. */
+export function fakeFetch(routes: Routes) {
+  const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const path = url.replace(/^https?:\/\/[^/]+/, "");
+    const method = (init?.method ?? "GET").toUpperCase();
+    const found = routes[`${method} ${path}`] ?? (method === "GET" ? routes[path] : undefined);
+    if (found === undefined) {
+      return jsonResponse(404, { error: { code: "not_in_test", message: `No fake for ${method} ${path}`, hint: null } });
+    }
+    const answer = typeof found === "function" ? found(init) : found;
+    if (answer instanceof Response) return answer;
+    if (answer.text !== undefined) {
+      return new Response(answer.text, { status: answer.status ?? 200, headers: answer.headers });
+    }
+    return jsonResponse(answer.status ?? 200, answer.body ?? null);
+  });
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}
+
+export function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+
+/** A response whose body arrives as these chunks of text, as a stream would. */
+export function streamResponse(chunks: string[], status = 200): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+  return new Response(body, { status, headers: { "Content-Type": "text/event-stream" } });
+}
+
+/** Every `EventSource` the code under test has opened. */
+export const eventSources: FakeEventSource[] = [];
+
+export class FakeEventSource {
+  url: string;
+  readyState = 0;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  onopen: ((event: Event) => void) | null = null;
+  closed = false;
+
+  constructor(url: string) {
+    this.url = url;
+    eventSources.push(this);
+  }
+
+  /** Deliver one event, as the server's `data: <json>` line would. */
+  emit(data: unknown): void {
+    this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(data) }));
+  }
+
+  close(): void {
+    this.closed = true;
+    this.readyState = 2;
+  }
+}
+
+/** Replace `EventSource` with `FakeEventSource`, forgetting earlier instances. */
+export function fakeEventSource(): void {
+  eventSources.length = 0;
+  vi.stubGlobal("EventSource", FakeEventSource);
+}

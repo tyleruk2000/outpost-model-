@@ -1,0 +1,295 @@
+/* The app's frame: a header across the top, the navigation down the left, the screen. */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  grid-template-rows: var(--header-height) minmax(0, 1fr);
+  grid-template-areas:
+    "header header"
+    "nav main";
+  min-block-size: 100vh;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  inset-block-start: calc(-1 * var(--header-height));
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-raised);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.skip-link:focus-visible {
+  inset-block-start: var(--space-2);
+}
+
+/* Header ------------------------------------------------------------------ */
+
+.shell__header {
+  grid-area: header;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding-inline: var(--space-5);
+  background: var(--surface-panel);
+  border-block-end: var(--line-width) solid var(--line-2);
+}
+
+.brand {
+  inline-size: calc(var(--nav-width) - var(--space-5));
+  flex: none;
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-md);
+  letter-spacing: var(--tracking-label);
+  text-decoration: none;
+}
+
+.shell__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+
+.header-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.header-item__label {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.header-item__value {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-1);
+}
+
+.header-item__value--quiet {
+  font-family: var(--font-sans);
+  color: var(--ink-3);
+}
+
+.header-item--error .header-item__value {
+  color: var(--status-danger-ink);
+}
+
+/* The run training now: a compact readout that links to it. */
+.active-run {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.active-run:hover {
+  background: var(--surface-hover);
+}
+
+.active-run__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.active-run__dot {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--status-ok);
+}
+
+.active-run--running .active-run__dot {
+  animation: active-run-pulse 1.6s ease-in-out infinite;
+}
+
+.active-run--paused .active-run__dot {
+  background: var(--status-warn);
+}
+
+.active-run--queued .active-run__dot {
+  background: var(--status-idle);
+}
+
+.active-run__id,
+.active-run__step {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+}
+
+.active-run__bar {
+  grid-column: 1 / -1;
+  block-size: var(--space-1);
+  margin-block: var(--space-1);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-round);
+  overflow: hidden;
+}
+
+.active-run__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--status-ok);
+  transition: inline-size var(--duration-fast) linear;
+}
+
+.active-run--paused .active-run__fill {
+  background: var(--status-warn);
+}
+
+@keyframes active-run-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Theme: three small segments. */
+.theme-switch {
+  display: inline-flex;
+  flex: none;
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.theme-switch__option {
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.theme-switch__option + .theme-switch__option {
+  border-inline-start: var(--line-width) solid var(--line-2);
+}
+
+.theme-switch__option:hover {
+  background: var(--surface-hover);
+  color: var(--ink-1);
+}
+
+.theme-switch__option[aria-pressed="true"] {
+  background: var(--surface-selected);
+  color: var(--ink-1);
+  font-weight: var(--weight-medium);
+}
+
+.theme-switch__option:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+/* Navigation -------------------------------------------------------------- */
+
+.shell__nav {
+  grid-area: nav;
+  position: sticky;
+  inset-block-start: var(--header-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  block-size: calc(100vh - var(--header-height));
+  padding: var(--space-4) var(--space-3);
+  background: var(--surface-page);
+  border-inline-end: var(--line-width) solid var(--line-1);
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  background: var(--surface-hover);
+  color: var(--ink-1);
+}
+
+.nav-link[aria-current="page"] {
+  background: var(--surface-selected);
+  color: var(--ink-1);
+  font-weight: var(--weight-medium);
+}
+
+/* A bar at the edge marks the current screen without relying on the tint alone. */
+.nav-link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: 0;
+  inline-size: var(--focus-width);
+  border-radius: var(--radius-round);
+  background: var(--accent);
+}
+
+.nav-link__number {
+  inline-size: 1ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.nav-link[aria-current="page"] .nav-link__number {
+  color: var(--accent-ink);
+}
+
+.shell__data-dir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.shell__data-label {
+  color: var(--ink-3);
+}
+
+.shell__data-path {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* The screen ---------------------------------------------------------------- */
+
+.shell__main {
+  grid-area: main;
+  min-inline-size: 0;
+  padding: var(--space-6) var(--space-7) var(--space-8);
+}

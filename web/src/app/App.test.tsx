@@ -1,0 +1,41 @@
+import { screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it } from "vitest";
+import { fakeEventSource, fakeFetch } from "../test/fakes";
+import { testQueryClient } from "../test/render";
+import { appRoutes, navItems } from "./routes";
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={testQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+describe("routes", () => {
+  beforeEach(() => {
+    fakeEventSource();
+    fakeFetch({ "/api/system": { body: { device: "cpu", devices: ["cpu"], torch_version: "2", data_dir: "/d" } }, "/api/runs": { body: [] } });
+  });
+
+  it("opens the datasets screen first", async () => {
+    const router = renderAt("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Datasets" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/datasets");
+  });
+
+  it.each(navItems.map((item) => [item.label, item.path]))("has a page for %s", async (label, path) => {
+    renderAt(path);
+    expect(await screen.findByRole("heading", { level: 1, name: label })).toBeInTheDocument();
+  });
+
+  it("says when a page does not exist", async () => {
+    renderAt("/nowhere");
+    expect(await screen.findByRole("heading", { name: "There is no page here" })).toBeInTheDocument();
+  });
+});

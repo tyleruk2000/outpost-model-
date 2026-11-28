@@ -1,0 +1,189 @@
+/**
+ * Talking to the lab's server: JSON requests, and the event streams that generation
+ * and chat answer with.
+ *
+ * Every refusal reaches the caller as an `ApiError` carrying the server's own code,
+ * message and hint (`{"error": {"code", "message", "hint"}}`), so a screen can show
+ * what happened and what to do without knowing which request failed.
+ */
+
+import type { ErrorInfo } from "./types";
+
+export interface ApiErrorInit {
+  /** The HTTP status, or 0 when the server could not be reached. */
+  status: number;
+  code: string;
+  message: string;
+  hint?: string | null;
+}
+
+/** An error the server sent (or one standing in for a server that did not answer). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly hint: string | null;
+
+  constructor({ status, code, message, hint = null }: ApiErrorInit) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.hint = hint;
+  }
+}
+
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
+function isErrorInfo(value: unknown): value is ErrorInfo {
+  if (typeof value !== "object" || value === null) return false;
+  const info = value as Record<string, unknown>;
+  return typeof info.code === "string" && typeof info.message === "string";
+}
+
+/** The lab's error out of a parsed body, if it holds one. */
+function errorInBody(body: unknown): ErrorInfo | null {
+  if (typeof body !== "object" || body === null || !("error" in body)) return null;
+  const error = (body as { error: unknown }).error;
+  return isErrorInfo(error) ? error : null;
+}
+
+/** An `ApiError` for a response that was not ok, from its body if it is the lab's shape. */
+async function errorFromResponse(response: Response): Promise<ApiError> {
+  const text = await response.text().catch(() => "");
+  let info: ErrorInfo | null = null;
+  try {
+    info = errorInBody(JSON.parse(text));
+  } catch {
+    // Not JSON: something other than the lab answered (a proxy, a crash page).
+  }
+  if (info) {
+    return new ApiError({ status: response.status, code: info.code, message: info.message, hint: info.hint ?? null });
+  }
+  return new ApiError({
+    status: response.status,
+    code: "server_error",
+    message: `The server answered with an error (status ${response.status}).`,
+    hint: "Try again; if it keeps happening, the lab's log in the terminal has the details.",
+  });
+}
+
+/** `fetch`, with a failure to connect turned into an `ApiError`. An abort is passed on as it is. */
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError({
+      status: 0,
+      code: "server_unreachable",
+      message: "The lab's server did not answer.",
+      hint: "Check that it is running (scripts/dev.sh starts it), then try again.",
+    });
+  }
+}
+
+async function request<T>(method: "GET" | "POST", path: string, body: unknown, options: RequestOptions): Promise<T> {
+  const init: RequestInit = { method, headers: { Accept: "application/json" }, signal: options.signal ?? null };
+  if (method === "POST") {
+    init.headers = { Accept: "application/json", "Content-Type": "application/json" };
+    init.body = JSON.stringify(body ?? {});
+  }
+  const response = await send(path, init);
+  if (!response.ok) throw await errorFromResponse(response);
+  return (await response.json()) as T;
+}
+
+export const api = {
+  /** GET `path` and return its JSON body; throws `ApiError` if the server refuses. */
+  get<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    return request<T>("GET", path, undefined, options);
+  },
+  /** POST `body` as JSON to `path` and return the JSON answer; throws `ApiError` if refused. */
+  post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+    return request<T>("POST", path, body, options);
+  },
+};
+
+/**
+ * POST `body` to a route that answers with a `text/event-stream`, and call `onEvent`
+ * with each JSON object as it arrives.
+ *
+ * Resolves when the stream ends. Rejects with an `ApiError` if the request is
+ * refused (a JSON error body) or if the stream itself ends with an `{"error": ...}`
+ * event; events before the error have already been delivered. Aborting `signal`
+ * stops reading and rejects with the abort.
+ */
+export async function streamPost<E = unknown>(
+  path: string,
+  body: unknown,
+  onEvent: (event: E) => void,
+  options: RequestOptions = {},
+): Promise<void> {
+  const { signal } = options;
+  const response = await send(path, {
+    method: "POST",
+    headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+    signal: signal ?? null,
+  });
+  if (!response.ok) throw await errorFromResponse(response);
+  if (!response.body) return;
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  // The body only stops on its own when the server ends it; an abort has to cancel it.
+  const cancel = () => {
+    reader.cancel().catch(() => undefined);
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
+
+  // An event is a block of lines ended by a blank line; only `data:` lines matter
+  // here (`:` lines are comments). Chunks can end anywhere, even mid-line, so
+  // whatever follows the last blank line waits for the next chunk.
+  let buffer = "";
+  const deliver = (block: string) => {
+    const data = block
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).replace(/^ /, ""))
+      .join("\n");
+    if (data === "") return;
+    const event: unknown = JSON.parse(data);
+    const error = errorInBody(event);
+    if (error) {
+      throw new ApiError({ status: response.status, code: error.code, message: error.message, hint: error.hint ?? null });
+    }
+    onEvent(event as E);
+  };
+
+  try {
+    for (;;) {
+      if (signal?.aborted) break;
+      const { value, done } = await reader.read();
+      if (done) break;
+      // Line ends may be "\r\n", "\r" or "\n". A "\r" at the very end may be the
+      // first half of a "\r\n" split across chunks, so it waits for the next one.
+      buffer += value;
+      const tail = buffer.endsWith("\r") ? "\r" : "";
+      buffer = buffer.slice(0, buffer.length - tail.length).replace(/\r\n?/g, "\n") + tail;
+      let end = buffer.indexOf("\n\n");
+      while (end !== -1) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        deliver(block);
+        // A handler may abort; nothing after that point is delivered.
+        if (signal?.aborted) break;
+        end = buffer.indexOf("\n\n");
+      }
+    }
+    if (signal?.aborted) throw signal.reason ?? new DOMException("The stream was stopped.", "AbortError");
+    // A last event the server did not follow with a blank line still counts.
+    if (buffer.trim() !== "") deliver(buffer);
+  } catch (error) {
+    cancel();
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+}
