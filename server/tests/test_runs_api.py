@@ -102,31 +102,32 @@ def test_run_trains_to_finished_and_streams_events(lab):
     assert lab.app.state.worker.active_run_id is None
 
 
-def test_second_run_is_refused_while_one_is_active(lab):
+def test_a_second_run_waits_in_the_queue_while_one_is_active(lab):
     config = sample_config(lab, eval_interval=1)
     first = start(lab, config)
 
-    response = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
-    assert response.status_code == 409
-    error = response.json()["error"]
-    assert error["code"] == "run_in_progress" and first["id"] in error["message"]
-    assert [run["id"] for run in lab.client.get("/api/runs").json()] == [first["id"]]
-    # Carrying on another run is refused the same way.
+    second = start(lab, config)
+    assert (second["status"], second["queue_position"]) == ("queued", 1)
+    # Carrying on another run joins the queue the same way.
     other = RunStore(lab.data_dir).create("gpt", config)
     RunStore(lab.data_dir).set_status(other.id, "stopped")
     response = lab.client.post(f"/api/runs/{other.id}/continue")
-    assert response.status_code == 409
-    error = response.json()["error"]
-    assert error["code"] == "run_in_progress" and first["id"] in error["message"]
-    assert get_run(lab.client, other.id)["status"] == "stopped"
+    assert response.status_code == 200, response.json()
+    assert (response.json()["status"], response.json()["queue_position"]) == ("queued", 2)
+    assert get_run(lab.client, first["id"])["status"] == "running"
 
+    # Out of the queue, they do not start when the first stops.
+    for queued in (second["id"], other.id):
+        assert lab.client.post(f"/api/runs/{queued}/stop").json()["status"] == "stopped"
     lab.client.post(f"/api/runs/{first['id']}/stop")
     wait_for_status(lab.client, first["id"], "stopped")
+    assert lab.app.state.worker.active_run_id is None
+    assert get_run(lab.client, second["id"])["status"] == "stopped"
 
 
-def test_racing_starts_leave_one_run_and_refuse_the_other(lab, monkeypatch):
+def test_racing_starts_make_one_running_run_and_one_queued(lab, monkeypatch):
     # The first request is held while its inputs load; a second (a double-click on
-    # Start) arrives in that window. Whichever loses must leave nothing behind.
+    # Start) arrives in that window. Never two running, never a stray failed one.
     config = sample_config(lab, eval_interval=1)
     entered, release = threading.Event(), threading.Event()
     real_check = runs_routes.check_can_train
@@ -154,19 +155,22 @@ def test_racing_starts_leave_one_run_and_refuse_the_other(lab, monkeypatch):
         release.set()
         first.join(TIMEOUT)
 
-    codes = sorted(response.status_code for response in responses.values())
-    assert codes == [200, 409]
-    refused = next(response for response in responses.values() if response.status_code == 409)
-    assert refused.json()["error"]["code"] == "run_in_progress"
+    assert [response.status_code for response in responses.values()] == [200, 200]
     listed = lab.client.get("/api/runs").json()
-    assert len(listed) == 1 and len(list((lab.data_dir / "runs").iterdir())) == 1
-    lab.client.post(f"/api/runs/{listed[0]['id']}/stop")
-    wait_for_status(lab.client, listed[0]["id"], "stopped", "finished")
+    assert sorted(run["status"] for run in listed) == ["queued", "running"]
+    assert len(list((lab.data_dir / "runs").iterdir())) == 2
+    queued = next(run for run in listed if run["status"] == "queued")
+    running = next(run for run in listed if run["status"] == "running")
+    lab.client.post(f"/api/runs/{queued['id']}/stop")
+    lab.client.post(f"/api/runs/{running['id']}/stop")
+    wait_for_status(lab.client, running["id"], "stopped", "finished")
 
 
 def test_controls_for_another_run_do_not_touch_the_active_one(lab):
     active = start(lab, sample_config(lab, eval_interval=1))
     other = RunStore(lab.data_dir).create("gpt", TINY_RUN_CONFIG)
+    # Not queued (a queued run can be stopped: it leaves the queue).
+    RunStore(lab.data_dir).set_status(other.id, "finished")
     worker = lab.app.state.worker
     for action in ("pause", "resume", "stop"):
         response = lab.client.post(f"/api/runs/{other.id}/{action}")
@@ -364,13 +368,16 @@ def test_interrupted_run_can_continue(lab):
         assert finished["last_val_loss"] == metrics["evals"][-1]["val_loss"]
 
 
-def test_start_up_marks_paused_and_queued_runs_interrupted(lab):
+def test_start_up_marks_running_and_paused_runs_interrupted_and_keeps_the_queue(lab):
     store = RunStore(lab.data_dir)
-    paused, queued, finished = (store.create("gpt", TINY_RUN_CONFIG) for _ in range(3))
+    running, paused, queued, finished = (store.create("gpt", TINY_RUN_CONFIG) for _ in range(4))
+    store.set_status(running.id, "running")
     store.set_status(paused.id, "paused")
     store.set_status(finished.id, "finished")
+    # Not entered (no lifespan), so nothing starts the queued run.
     create_app(lab.data_dir)
-    assert store.get(paused.id).status == store.get(queued.id).status == "interrupted"
+    assert store.get(running.id).status == store.get(paused.id).status == "interrupted"
+    assert store.get(queued.id).status == "queued"
     assert store.get(finished.id).status == "finished"
 
 

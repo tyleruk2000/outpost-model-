@@ -28,6 +28,9 @@ def trained_run(lab, ctx_factory, **config):
     ctx.train_ids = torch.tensor(tokeniser.encode(load_split(lab.data_dir, dataset.id, "train")[:3000]))
     ctx.val_ids = torch.tensor(tokeniser.encode(load_split(lab.data_dir, dataset.id, "val")[:1000]))
     GPTKind().train(ctx)
+    # Trained by hand, not by the worker: record that it finished, so it is not left
+    # in the queue (a run is created "queued").
+    RunStore(lab.data_dir).set_status(run.id, "finished")
     return ctx.run
 
 

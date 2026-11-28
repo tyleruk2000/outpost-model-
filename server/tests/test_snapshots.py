@@ -265,6 +265,7 @@ def test_deleting_an_unknown_run_is_not_found(lab, run_id):
 def test_a_run_folder_that_is_a_link_is_unlinked_not_followed(lab, tmp_path):
     outside = tmp_path / "elsewhere"
     run = RunStore(outside).create("gpt", TINY_RUN_CONFIG)
+    RunStore(outside).set_status(run.id, "finished")  # not waiting in the queue
     target = outside / "runs" / run.id
     (lab.data_dir / "runs").mkdir(exist_ok=True)
     link = lab.data_dir / "runs" / run.id
@@ -292,3 +293,125 @@ def test_deleting_snapshots_keeps_the_checkpoints(lab, ctx_factory):
     assert not any(key[0] == run.id for key in registry._adapters)
     # Deleting them again finds nothing to delete, which is not an error.
     assert lab.client.delete(f"/api/runs/{run.id}/snapshots").status_code == 200
+
+
+def test_a_failed_delete_leaves_no_run_listed_and_says_what_could_not_be_removed(lab, ctx_factory, monkeypatch):
+    import shutil
+
+    from modellab.training import runs as runs_module
+
+    run = trained_run(lab, ctx_factory)
+    real_rmtree = shutil.rmtree
+
+    def broken_rmtree(path, *args, **kwargs):
+        raise PermissionError(13, "Permission denied", str(Path(path) / "checkpoints" / "step_4.pt"))
+
+    monkeypatch.setattr(runs_module.shutil, "rmtree", broken_rmtree)
+    response = lab.client.delete(f"/api/runs/{run.id}")
+
+    assert response.status_code == 500
+    error = response.json()["error"]
+    assert error["code"] == "delete_failed" and "step_4.pt" in error["message"] and run.id in error["message"]
+    # Moved aside before removing, so the half-deleted run is not listed as a broken one.
+    assert lab.client.get("/api/runs").json() == []
+    assert lab.client.get(f"/api/runs/{run.id}").status_code == 404
+    staged = [path.name for path in (lab.data_dir / "runs").iterdir()]
+    assert len(staged) == 1 and staged[0].startswith(".deleting-")
+
+    # The next start removes what was left.
+    monkeypatch.setattr(runs_module.shutil, "rmtree", real_rmtree)
+    RunStore(lab.data_dir).clear_temporary_files()
+    assert list((lab.data_dir / "runs").iterdir()) == []
+
+
+def test_a_run_read_without_measuring_skips_the_walk(lab, ctx_factory, monkeypatch):
+    from modellab.training import runs as runs_module
+
+    run = trained_run(lab, ctx_factory, steps=4, checkpoint_interval=2, snapshot_interval=1)
+    measured = RunStore(lab.data_dir).get(run.id)
+
+    def no_walk(directory):
+        raise AssertionError("the folder was walked")
+
+    monkeypatch.setattr(runs_module, "_scan", no_walk)
+    light = RunStore(lab.data_dir).get(run.id, measure=False)
+
+    assert light.disk_bytes is None and measured.disk_bytes > 0
+    assert (light.checkpoints, light.snapshots, light.steps_available) == (
+        measured.checkpoints,
+        measured.snapshots,
+        measured.steps_available,
+    )
+    # Explore's loader needs only the steps.
+    registry.forget_adapters(run.id)
+    assert load_adapter(lab.data_dir, run.id, 1).describe()["kind"] == "gpt"
+
+
+class Listing(list):
+    """A finished directory listing, usable as `os.scandir`'s result is (also in a `with`)."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_a_file_that_goes_while_the_run_is_measured_is_not_counted(tmp_path, monkeypatch):
+    from modellab.training import runs as runs_module
+
+    store = RunStore(tmp_path)
+    run = store.create("gpt", TINY_RUN_CONFIG)
+    store.checkpoint_path(run.id, 2).write_bytes(b"12345")
+    passing = store.checkpoint_path(run.id, 4).with_name(".step_4.pt.tmp")
+    passing.write_bytes(b"half")
+    real_scandir = os.scandir
+
+    def scandir(path):
+        if Path(path) != passing.parent:
+            return real_scandir(path)
+        entries = list(real_scandir(path))
+        # As a save renames its temporary file into place between listing and measuring.
+        passing.unlink(missing_ok=True)
+        return Listing(entries)
+
+    monkeypatch.setattr(runs_module.os, "scandir", scandir)
+    got = store.get(run.id)
+    monkeypatch.undo()
+    assert got.checkpoints == [2]
+    assert got.disk_bytes == file_sizes(tmp_path / "runs" / run.id)
+
+
+def test_a_checkpoint_removed_while_it_is_opened_is_not_found(lab, ctx_factory, monkeypatch):
+    run = trained_run(lab, ctx_factory)
+    kind = registry.get("gpt")
+    real_load = kind.load
+
+    def load_after_removal(run, checkpoint, data_dir, device):
+        checkpoint.unlink()  # deleted between the listing and the load
+        return real_load(run, checkpoint, data_dir, device)
+
+    monkeypatch.setattr(kind, "load", load_after_removal)
+    with pytest.raises(LabError) as caught:
+        load_adapter(lab.data_dir, run.id, 4)
+    assert (caught.value.code, caught.value.status) == ("checkpoint_not_found", 404)
+    assert "4" in caught.value.message
+
+
+def test_continuing_a_run_forgets_the_models_loaded_from_it(lab, ctx_factory):
+    run = trained_run(lab, ctx_factory, steps=4, checkpoint_interval=2)
+    store = RunStore(lab.data_dir)
+    store.set_status(run.id, "stopped")
+    # A model from the step about to be trained again is held in memory.
+    store.rewind(run.id, 2)
+    store.checkpoint_path(run.id, 4).unlink()
+    load_adapter(lab.data_dir, run.id, 2)
+    assert any(key[0] == run.id for key in registry._adapters)
+
+    response = lab.client.post(f"/api/runs/{run.id}/continue")
+
+    assert response.status_code == 200, response.json()
+    assert not any(key[0] == run.id for key in registry._adapters)
+    from test_runs_api import wait_for_status
+
+    assert wait_for_status(lab.client, run.id, "finished", "failed")["status"] == "finished"

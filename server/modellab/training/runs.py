@@ -1,7 +1,8 @@
 """Keep training runs under `<data>/runs/<id>/`.
 
 Each run directory holds:
-- `config.json`: the run's id, kind, settings and creation time, written once;
+- `config.json`: the run's id, kind, settings, creation time and, for a run started
+  from a guided experiment, which experiment and its role in it; written once;
 - `status.json`: its status, the last step reported, the latest evaluation's losses and
   any error, rewritten as it changes;
 - `metrics.jsonl`: every row the training loop reported, one JSON object per line;
@@ -9,6 +10,9 @@ Each run directory holds:
   checkpoint: enough to explore the model or carry training on);
 - `snapshots/step_<N>.pt`: the model's weights alone after step N (about a third of
   the size: enough to explore, not to carry on from).
+
+The queue of runs waiting to train is not stored separately: it is every run whose
+status is "queued", oldest first (see `RunStore.queue`), so it survives a restart.
 """
 
 import json
@@ -18,7 +22,7 @@ import shutil
 import threading
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, get_args
 
@@ -28,6 +32,11 @@ RunStatus = Literal["queued", "running", "paused", "stopped", "finished", "faile
 
 _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 _STEP_FILE_PATTERN = re.compile(r"step_(\d+)\.pt")
+
+# A run being deleted is renamed to this first (see `RunStore.delete`). The dot hides it
+# from the listing, and the id pattern never matches it, so a delete cut short cannot
+# leave a run that is listed but broken.
+_DELETING_PREFIX = ".deleting-"
 
 # `set_status` and `append_metric` both rewrite status.json, possibly from different
 # threads; one lock for the whole process keeps either from losing the other's change.
@@ -54,7 +63,13 @@ class RunInfo:
     snapshots: list[int] = field(default_factory=list)  # the steps with a snapshot, in order
     # Every step that can be explored: the checkpoints and snapshots together, in order.
     steps_available: list[int] = field(default_factory=list)
-    disk_bytes: int = 0  # what the run's folder holds, measured when the run is read
+    # What the run's folder holds, measured when the run is read; None when it was read
+    # without measuring (`RunStore.get(..., measure=False)`).
+    disk_bytes: int | None = None
+    # {"id", "name", "role": "baseline" | "variant"} for a run started from a guided
+    # experiment; None otherwise.
+    experiment: dict | None = None
+    queue_position: int | None = None  # 1 for the next run to train, None unless queued
 
 
 def require_full_checkpoint(run: RunInfo, step: int) -> None:
@@ -125,23 +140,63 @@ def _scan(directory: Path) -> tuple[list[int], list[int], int]:
 
     Measured each time a run is read rather than stored, so it is never out of date.
     Links are counted as themselves, never followed: a link inside the folder cannot
-    make it look bigger with someone else's files.
+    make it look bigger with someone else's files. A run that is training renames and
+    deletes files as it saves; one that goes between being listed and being measured
+    is simply not counted.
     """
     steps: dict[str, list[int]] = {"checkpoints": [], "snapshots": []}
     total = 0
     pending = [directory]
     while pending:
-        with os.scandir(pending.pop()) as entries:
-            for entry in entries:
+        try:
+            entries = list(os.scandir(pending.pop()))
+        except FileNotFoundError:
+            continue  # a folder removed meanwhile (snapshots being deleted, say)
+        for entry in entries:
+            try:
                 if entry.is_dir(follow_symlinks=False):
                     pending.append(Path(entry.path))
                     continue
                 total += entry.stat(follow_symlinks=False).st_size
-                parent = Path(entry.path).parent
-                match = _STEP_FILE_PATTERN.fullmatch(entry.name)
-                if match and parent.parent == directory and parent.name in steps:
-                    steps[parent.name].append(int(match.group(1)))
+            except FileNotFoundError:
+                continue
+            parent = Path(entry.path).parent
+            match = _STEP_FILE_PATTERN.fullmatch(entry.name)
+            if match and parent.parent == directory and parent.name in steps:
+                steps[parent.name].append(int(match.group(1)))
     return sorted(steps["checkpoints"]), sorted(steps["snapshots"]), total
+
+
+def _list_steps(directory: Path) -> tuple[list[int], list[int]]:
+    """The checkpoint steps and the snapshot steps of a run's folder, from its two step
+    folders alone: no walk of the rest, and no file measured."""
+    found: dict[str, list[int]] = {}
+    for name in ("checkpoints", "snapshots"):
+        folder = directory / name
+        # A link in place of the folder is not followed, as in `_scan`.
+        if folder.is_symlink() or not folder.is_dir():
+            found[name] = []
+            continue
+        matches = (_STEP_FILE_PATTERN.fullmatch(path.name) for path in folder.iterdir() if not path.is_dir())
+        found[name] = sorted(int(match.group(1)) for match in matches if match)
+    return found["checkpoints"], found["snapshots"]
+
+
+# The last creation time given out, so two runs created within the same microsecond
+# still get times in the order they were created (the queue is ordered by them).
+_last_created: datetime | None = None
+_created_lock = threading.Lock()
+
+
+def _creation_time() -> str:
+    """Now, as ISO text to the microsecond, and always later than the last time given."""
+    global _last_created
+    with _created_lock:
+        now = datetime.now(UTC)
+        if _last_created is not None and now <= _last_created:
+            now = _last_created + timedelta(microseconds=1)
+        _last_created = now
+        return now.isoformat(timespec="microseconds")
 
 
 def _losses_of(row: dict) -> dict:
@@ -151,14 +206,26 @@ def _losses_of(row: dict) -> dict:
     return {"last_train_loss": row.get("train_loss"), "last_val_loss": row.get("val_loss")}
 
 
-def _remove(path: Path) -> None:
+def _remove(path: Path, what: str) -> None:
     """Delete the folder at `path` with everything in it, unlinking (not following) a
-    link, whether `path` itself or anything inside it. Nothing there is not an error."""
-    if path.is_symlink():
-        path.unlink()
-    elif path.is_dir():
-        # rmtree removes links inside the folder as links, without going into them.
-        shutil.rmtree(path)
+    link, whether `path` itself or anything inside it. Nothing there is not an error.
+
+    A file that cannot be removed (permissions, a disk error) is `delete_failed`,
+    naming `what` was being deleted and the file.
+    """
+    try:
+        if path.is_symlink():
+            path.unlink()
+        elif path.is_dir():
+            # rmtree removes links inside the folder as links, without going into them.
+            shutil.rmtree(path)
+    except OSError as error:
+        raise LabError(
+            "delete_failed",
+            f"Could not remove {error.filename or path} while deleting {what}: {error.strerror or error}.",
+            f"Check that the lab may change files in {path.parent}, then delete it again.",
+            status=500,
+        ) from error
 
 
 class RunStore:
@@ -179,8 +246,9 @@ class RunStore:
             )
         return self.root / run_id
 
-    def create(self, kind: str, config: dict) -> RunInfo:
-        """Store a new run of `kind` with `config`, queued and at step 0."""
+    def create(self, kind: str, config: dict, experiment: dict | None = None) -> RunInfo:
+        """Store a new run of `kind` with `config`, queued and at step 0; `experiment` is
+        its tag if it belongs to a guided experiment (see `RunInfo.experiment`)."""
         run_id = uuid.uuid4().hex[:12]
         directory = self.root / run_id
         (directory / "checkpoints").mkdir(parents=True)
@@ -194,18 +262,24 @@ class RunStore:
                 "kind": kind,
                 "config": config,
                 "total_steps": int(config.get("steps", 0)),
-                "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "created_at": _creation_time(),
+                "experiment": experiment,
             },
         )
         return self.get(run_id)
 
-    def get(self, run_id: str) -> RunInfo:
-        """The run with this id; raises `run_not_found` if there is none."""
+    def get(self, run_id: str, measure: bool = True) -> RunInfo:
+        """The run with this id; raises `run_not_found` if there is none.
+
+        With `measure` False its folder is not walked to measure it (`disk_bytes` is
+        None): for callers that only need its status and steps, such as the worker and
+        Explore's loader. A queued run's place in the queue is found either way.
+        """
         directory = self._run_dir(run_id)
         try:
             stored = _read_json(directory / "config.json")
             status = _read_json(directory / "status.json")
-            return self._info(directory, stored, status)
+            info = self._info(directory, stored, status, measure)
         except (OSError, ValueError, KeyError, TypeError) as error:
             # Damaged by hand or by a disk problem: say which run, and what can be done.
             raise LabError(
@@ -214,11 +288,44 @@ class RunStore:
                 f"Delete the folder runs/{run_id} from the data folder ({self.root.parent}); other runs are not affected.",
                 status=500,
             ) from error
+        if info.status == "queued":
+            queue = self.queue()
+            # It may have left the queue since its status was read (it started); then
+            # it has no place to report.
+            info.queue_position = queue.index(run_id) + 1 if run_id in queue else None
+        return info
+
+    def _stored(self, run_id: str) -> tuple[dict, dict]:
+        """A run's config.json and status.json, read and nothing else."""
+        directory = self._run_dir(run_id)
+        return _read_json(directory / "config.json"), _read_json(directory / "status.json")
+
+    def queue(self) -> list[str]:
+        """The ids of the queued runs, in the order they will train: by creation time,
+        then id. A run whose files cannot be read is left out, as `list` leaves it out."""
+        queued = []
+        for run_id in self._ids():
+            try:
+                stored, status = self._stored(run_id)
+                if status["status"] == "queued":
+                    queued.append((stored["created_at"], run_id))
+            except (LabError, OSError, ValueError, KeyError, TypeError):
+                continue
+        return [run_id for _, run_id in sorted(queued)]
+
+    def _ids(self) -> list[str]:
+        """The id of every run folder, in no particular order."""
+        if not self.root.is_dir():
+            return []
+        return [path.name for path in self.root.iterdir() if _ID_PATTERN.fullmatch(path.name)]
 
     @staticmethod
-    def _info(directory: Path, stored: dict, status: dict) -> RunInfo:
-        """A RunInfo from a run's two JSON files."""
-        checkpoints, snapshots, disk_bytes = _scan(directory)
+    def _info(directory: Path, stored: dict, status: dict, measure: bool) -> RunInfo:
+        """A RunInfo from a run's two JSON files (without its queue position)."""
+        if measure:
+            checkpoints, snapshots, disk_bytes = _scan(directory)
+        else:
+            (checkpoints, snapshots), disk_bytes = _list_steps(directory), None
         return RunInfo(
             id=stored["id"],
             kind=stored["kind"],
@@ -235,6 +342,8 @@ class RunStore:
             snapshots=snapshots,
             steps_available=sorted({*checkpoints, *snapshots}),
             disk_bytes=disk_bytes,
+            # Runs stored before experiments existed have none.
+            experiment=stored.get("experiment"),
         )
 
     def set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
@@ -289,20 +398,29 @@ class RunStore:
                     losses.update(_losses_of(row))
             current = _read_json(directory / "status.json")
             _write_json(directory / "status.json", {**current, "step": step, **losses})
-        for later in self.get(run_id).snapshots:
+        for later in self.get(run_id, measure=False).snapshots:
             if later > step:
                 self.snapshot_path(run_id, later).unlink(missing_ok=True)
 
     def clear_temporary_files(self) -> list[Path]:
-        """Delete the `*.tmp` files left in run folders, for use when the lab starts.
+        """Delete the `*.tmp` files left in run folders, and run folders a delete was cut
+        short in, for use when the lab starts.
 
         Every file here is written under a temporary name and renamed into place; a
         save cut short (a kill mid-checkpoint) leaves the temporary file behind, which
-        nothing would ever read or remove. Returns what was deleted.
+        nothing would ever read or remove. A run being deleted is renamed first (see
+        `delete`), so what a failed delete left is already out of the list. Returns
+        what was deleted.
         """
         removed: list[Path] = []
         if not self.root.is_dir():
             return removed
+        for staged in self.root.glob(f"{_DELETING_PREFIX}*"):
+            try:
+                _remove(staged, "a run whose delete was cut short")
+            except LabError:
+                continue  # still not removable; it is not listed, and is tried again next start
+            removed.append(staged)
         for directory in self.root.iterdir():
             if not _ID_PATTERN.fullmatch(directory.name) or not directory.is_dir():
                 continue
@@ -327,30 +445,52 @@ class RunStore:
         return self._run_dir(run_id) / "snapshots" / f"step_{int(step)}.pt"
 
     def delete(self, run_id: str) -> None:
-        """Remove the run's folder, `runs/<run_id>/`, and nothing else; raises `run_not_found`.
+        """Remove the run's folder, `runs/<run_id>/`, and nothing else; raises
+        `run_not_found`, or `delete_failed` saying what could not be removed.
 
-        If the folder is a link to somewhere else, the link is removed and what it
-        points to is left alone: deleting a run must never reach outside the data folder.
+        The folder is first renamed to a hidden name, so from then on the run is not
+        listed; only then is it removed. A removal that fails part-way leaves files
+        nobody sees as a run (they are cleared at the next start), never a run that is
+        listed with half its files. If the folder is a link to somewhere else, the
+        link is removed and what it points to is left alone: deleting a run must never
+        reach outside the data folder.
         """
-        _remove(self._run_dir(run_id))
+        directory = self._run_dir(run_id)
+        if directory.is_symlink():
+            _remove(directory, f"the run {run_id}")
+            return
+        staged = self.root / f"{_DELETING_PREFIX}{run_id}-{uuid.uuid4().hex[:8]}"
+        try:
+            os.rename(directory, staged)
+        except OSError as error:
+            raise LabError(
+                "delete_failed",
+                f"Could not move the run {run_id}'s folder aside to delete it: {error.strerror or error}.",
+                f"Check that the lab may change files in {self.root}, then delete it again.",
+                status=500,
+            ) from error
+        _remove(staged, f"the run {run_id}")
 
     def delete_snapshots(self, run_id: str) -> None:
-        """Remove the run's `snapshots/` folder (its checkpoints stay); raises `run_not_found`."""
-        _remove(self._run_dir(run_id) / "snapshots")
+        """Remove the run's `snapshots/` folder (its checkpoints stay); raises
+        `run_not_found`, or `delete_failed` saying what could not be removed."""
+        _remove(self._run_dir(run_id) / "snapshots", f"the snapshots of run {run_id}")
 
     # Last, because inside the class body this name hides the built-in `list` from
     # the annotations of any method defined after it.
     def list(self) -> list[RunInfo]:
-        """Every run, newest first."""
-        if not self.root.is_dir():
-            return []
+        """Every run, newest first, each measured, with its queue position if queued."""
         found = []
-        for path in self.root.iterdir():
-            if not _ID_PATTERN.fullmatch(path.name):
-                continue
+        for run_id in self._ids():
             # One damaged run must not hide every other run.
             try:
-                found.append(self.get(path.name))
+                directory = self._run_dir(run_id)
+                stored, status = self._stored(run_id)
+                found.append(self._info(directory, stored, status, measure=True))
             except (LabError, OSError, ValueError, KeyError, TypeError):
                 continue
+        # Numbered here from the list itself, rather than by reading every run again per run.
+        queued = sorted((run for run in found if run.status == "queued"), key=lambda run: (run.created_at, run.id))
+        for position, run in enumerate(queued, start=1):
+            run.queue_position = position
         return sorted(found, key=lambda run: (run.created_at, run.id), reverse=True)

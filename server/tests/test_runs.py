@@ -221,6 +221,7 @@ def test_temporary_files_a_cut_short_save_left_are_cleared_at_start(tmp_path):
     for path in left:
         path.write_bytes(b"half")
     store.checkpoint_path(run.id, 4).write_bytes(b"x")
+    store.set_status(run.id, "running")  # as a save cut short by a crash would leave it
     with TestClient(create_app(tmp_path / "data", web_dist=tmp_path / "nowhere", allowed_hosts=TEST_HOSTS)):
         pass
     assert not any(path.exists() for path in left)

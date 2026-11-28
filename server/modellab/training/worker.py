@@ -8,6 +8,11 @@ kind reports is written to `metrics.jsonl` and published as it is.
 
 Pause and stop are requests: the kind's loop honours them between steps, by calling
 `wait_if_paused` and `should_stop`, so a step is never cut off half-way.
+
+A run asked for while another is training waits in the queue: it is stored with the
+status "queued", and the queue is simply the queued runs, oldest first (see
+`RunStore.queue`). Whenever the active run ends, however it ends, the worker starts the
+next queued run. Pausing does not: a paused run still holds its place.
 """
 
 import logging
@@ -38,6 +43,9 @@ SHUTDOWN_SECONDS = 60.0
 
 # The statuses a run can be carried on from: it ended before its last step.
 RESUMABLE: set[RunStatus] = {"interrupted", "stopped", "failed"}
+
+# How many runs may wait in the queue behind the one training.
+QUEUE_LIMIT = 10
 
 
 @dataclass
@@ -146,16 +154,28 @@ def error_info(error: BaseException) -> dict:
 
 
 def mark_interrupted_runs(store: RunStore) -> None:
-    """Mark as interrupted every run left running, paused or queued, for use when the lab starts.
+    """Mark as interrupted every run left running or paused, for use when the lab starts.
 
     No thread survives a restart, so such a run would otherwise look busy for ever.
-    An interrupted run can be carried on from its last checkpoint. Temporary files a
-    save cut short left behind are deleted too.
+    An interrupted run can be carried on from its last checkpoint. Queued runs stay
+    queued: they had not started, and the worker starts the first once the lab is up.
+    Temporary files a save cut short left behind are deleted too.
     """
     store.clear_temporary_files()
     for run in store.list():
-        if run.status in ("running", "paused", "queued"):
+        if run.status in ("running", "paused"):
             store.set_status(run.id, "interrupted")
+
+
+@dataclass
+class NewRun:
+    """A run to create: its kind, its settings, the inputs already built from them, and
+    its experiment tag (see `RunInfo.experiment`), if it belongs to one."""
+
+    kind: str
+    config: dict
+    inputs: TrainInputs
+    experiment: dict | None = None
 
 
 class TrainingWorker:
@@ -177,6 +197,8 @@ class TrainingWorker:
         self._stop_requested = False
         # Whether the training loop has been told to stop (see `_should_stop`).
         self._stop_seen = False
+        # Set by `shutdown`: a run ending then must not start the next one.
+        self._closing = False
 
     @property
     def active_run_id(self) -> str | None:
@@ -184,28 +206,54 @@ class TrainingWorker:
         with self._changed:
             return self._run_id
 
-    def check_idle(self) -> None:
-        """Raise `run_in_progress`, naming the active run, if one is training."""
+    def _busy(self) -> bool:
+        """Whether a new run must wait its turn: one is training, or others are already
+        waiting (they go first). Call with `_changed` held."""
+        return self._run_id is not None or bool(self.store.queue())
+
+    def check_queue_room(self, joining: int = 1) -> None:
+        """Raise `queue_full` unless `joining` more runs can wait in the queue.
+
+        Called by the routes before the inputs load, so a refusal is quick; checked
+        again under the lock when the runs are made. A run that can start at once
+        does not wait, so it takes no place.
+        """
         # The condition's lock is re-entrant, so this is also called with it held.
         with self._changed:
-            if self._run_id is None:
+            waiting = len(self.store.queue())
+            waits = joining if self._busy() else joining - 1
+            if waiting + waits <= QUEUE_LIMIT:
                 return
             raise LabError(
-                "run_in_progress",
-                f"The run {self._run_id} is still training; only one run trains at a time.",
-                "Wait for it to finish, or stop it, then try again.",
+                "queue_full",
+                f"{waiting} runs are already waiting, and the queue holds at most {QUEUE_LIMIT}.",
+                "Wait for a run to finish, or stop a queued one to take it out of the queue.",
                 status=409,
             )
 
     def check_can_delete(self, run_id: str) -> None:
-        """Raise `run_in_progress` if `run_id`'s files are in use by training, so they
-        cannot be deleted now. Call with `_changed` held, so the run cannot start
-        between this check and the deletion."""
+        """Raise `run_in_progress` if `run_id`'s files are in use by training, or
+        `run_queued` if it is waiting to train, so it cannot be deleted now. Call with
+        `_changed` held, so the run cannot start between this check and the deletion."""
         if self._run_id == run_id:
             raise LabError(
                 "run_in_progress",
                 f"The run {run_id} is still training, so its files are in use.",
                 "Stop it first, then delete it.",
+                status=409,
+            )
+        try:
+            queued = self.store.get(run_id, measure=False).status == "queued"
+        except LabError as error:
+            if error.code == "run_not_found":
+                raise
+            # A run whose files cannot be read is not waiting to train; it can be deleted.
+            queued = False
+        if queued:
+            raise LabError(
+                "run_queued",
+                f"The run {run_id} is waiting in the queue to train; take it out of the queue before deleting it.",
+                "Stop it to take it out of the queue, then delete it.",
                 status=409,
             )
 
@@ -230,7 +278,7 @@ class TrainingWorker:
         afresh); raises `run_not_found` or `run_not_resumable`, and for a `step` given
         that is not the latest full checkpoint, `needs_full_checkpoint`,
         `not_latest_checkpoint` or `checkpoint_not_found`."""
-        run = self.store.get(run_id)
+        run = self.store.get(run_id, measure=False)
         if not resume:
             return run, None
         if run.status not in RESUMABLE:
@@ -259,6 +307,13 @@ class TrainingWorker:
         self.store.set_status(run_id, status, error)
         self.bus.publish({"type": "run.status", "run_id": run_id, "status": status, "error": error})
 
+    def _queue(self, run_id: str) -> None:
+        """Put a stored run in the queue, after `check_queue_room`. Call with `_changed` held."""
+        self._set_status(run_id, "queued")
+        # Nothing may be training while others wait (between one run and the next, say);
+        # then the queue moves on now rather than at the next run's end.
+        self._start_next()
+
     def start(
         self, run_id: str, resume: bool = False, *, step: int | None = None, inputs: TrainInputs | None = None
     ) -> None:
@@ -269,12 +324,20 @@ class TrainingWorker:
         checkpoint are dropped, and a run with no checkpoint starts again from step 0
         with its rows cleared. A `step` given must be that checkpoint (see
         `_startable`). `inputs` are the tokeniser and splits if the caller has already
-        built them. Raises `run_in_progress` while another run is active.
+        built them.
+
+        While another run is active (or others wait), the run joins the queue instead,
+        and carries on from its checkpoint when its turn comes. Raises `queue_full`
+        when there is no room.
         """
-        # The quick checks come first, so a refusal does not wait for the inputs to load.
+        # The quick checks come first, so a refusal (or a run that only joins the
+        # queue) does not wait for the inputs to load.
         with self._changed:
-            self.check_idle()
             run, _ = self._startable(run_id, resume, step)
+            if self._busy():
+                self.check_queue_room()
+                self._queue(run_id)
+                return
         kind = registry.get(run.kind)
         if inputs is None:
             inputs = prepare_inputs(self.data_dir, run.config)
@@ -282,37 +345,99 @@ class TrainingWorker:
 
         with self._changed:
             # Checked again: another request may have started a run while this one loaded.
-            self.check_idle()
             run, resume_step = self._startable(run_id, resume, step)
+            if self._busy():
+                self.check_queue_room()
+                self._queue(run_id)
+                return
             if resume:
                 # Steps after the checkpoint will be taken again, so their old rows and
                 # snapshots go, and no model loaded from them is kept.
                 self.store.rewind(run_id, resume_step or 0)
                 registry.forget_adapters(run_id)
-                run = self.store.get(run_id)
+                run = self.store.get(run_id, measure=False)
             self._launch(kind, run, device, inputs, resume_step)
 
-    def create_and_start(self, kind_id: str, config: dict, inputs: TrainInputs) -> RunInfo:
-        """Store a new run of `kind_id` with `config` and begin training it.
+    def create_runs(self, runs: list[NewRun]) -> list[RunInfo]:
+        """Store new runs, in order, and begin training the first if nothing is
+        training and nothing waits; the rest (or all of them) join the queue.
 
-        `inputs` were built (and the settings checked) by the caller, outside the lock,
-        because encoding a big dataset takes a while. The idle check, the run's
-        creation and its start happen together under the lock, so a request that
-        loses a race (a double-click on Start) is refused with `run_in_progress`
-        before it has made a run directory.
+        Each run's inputs were built (and its settings checked) by the caller, outside
+        the lock, because encoding a big dataset takes a while. The check for room,
+        the runs' creation and the first one's start happen together under the lock,
+        so two requests that race (a double-click on Start) make one running run and
+        one queued one, never two running. Raises `queue_full`, before any run is
+        made, when there is no room for all of them.
         """
-        kind = registry.get(kind_id)
-        device = resolve_device(config, model_parameters(kind, config, inputs))
+        kinds = [registry.get(new.kind) for new in runs]
+        devices = [
+            resolve_device(new.config, model_parameters(kind, new.config, new.inputs))
+            for kind, new in zip(kinds, runs, strict=True)
+        ]
         with self._changed:
-            self.check_idle()
-            run = self.store.create(kind_id, config)
-            self._launch(kind, run, device, inputs, resume_step=None)
-        return self.store.get(run.id)
+            self.check_queue_room(len(runs))
+            start_first = not self._busy()
+            created = [self.store.create(new.kind, new.config, new.experiment) for new in runs]
+            waiting = created[1:] if start_first else created
+            for run in waiting:
+                # Stored as "queued" already; announced, so the lists show it waiting.
+                self.bus.publish({"type": "run.status", "run_id": run.id, "status": "queued", "error": None})
+            if not start_first:
+                # As in `_queue`: if nothing is training, the oldest waiting run starts.
+                self._start_next()
+                return created
+            try:
+                self._launch(kinds[0], created[0], devices[0], runs[0].inputs, resume_step=None)
+            except Exception:
+                # The first is marked failed; the others must not wait behind nothing.
+                self._start_next()
+                raise
+        return created
+
+    def _start_next(self) -> None:
+        """Start the first queued run that can start, if nothing is training.
+
+        Call with `_changed` held. A queued run whose inputs are no longer good (its
+        dataset or tokeniser deleted, its settings refused) is marked failed with the
+        reason, and the next is tried. A run that has checkpoints (one carried on while
+        another trained) carries on from its latest, as `start` with `resume` would.
+        Its inputs load with the lock held, so nothing can start in between; a
+        request to pause or stop waits for them.
+        """
+        if self._run_id is not None or self._closing:
+            return
+        for run_id in self.store.queue():
+            try:
+                run = self.store.get(run_id, measure=False)
+                kind = registry.get(run.kind)
+                inputs = prepare_inputs(self.data_dir, run.config)
+                kind.validate(run.config, *inputs.sizes())
+                device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
+                resume_step = run.checkpoints[-1] if run.checkpoints else None
+                # As for a run carried on: rows and snapshots after the checkpoint go
+                # (a fresh run has none), and no model loaded from them is kept.
+                self.store.rewind(run_id, resume_step or 0)
+                registry.forget_adapters(run_id)
+                run = self.store.get(run_id, measure=False)
+            except Exception as caught:  # whatever stops this run, the next may still start
+                logger.warning("Queued run %s cannot start: %s", run_id, caught)
+                self._record_failure_quietly(run_id, caught)
+                continue
+            try:
+                self._launch(kind, run, device, inputs, resume_step)
+            except Exception:
+                continue  # `_launch` has marked it failed and logged why
+            return
+
+    def start_queued(self) -> None:
+        """Start the first queued run if nothing is training: for when the lab starts."""
+        with self._changed:
+            self._start_next()
 
     def _launch(
         self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, resume_step: int | None
     ) -> None:
-        """Mark `run` running and start its thread. Call with `_changed` held, after `check_idle`.
+        """Mark `run` running and start its thread. Call with `_changed` held, with no run active.
 
         If either fails, the worker is left free (so later starts are not refused for a
         run that never began) and the run is marked failed with the reason.
@@ -401,6 +526,12 @@ class TrainingWorker:
                 self._paused = False
                 self._stop_requested = False
                 self._changed.notify_all()
+            # However this run ended, the next in the queue starts (unless the lab is
+            # shutting down, when the queue is left for the next start).
+            try:
+                self._start_next()
+            except Exception:
+                logger.exception("Could not start the next queued run after run %s", run_id)
 
     def _report(self, run_id: str, row: dict) -> None:
         """Write a reported row to metrics.jsonl and publish it."""
@@ -429,7 +560,7 @@ class TrainingWorker:
         Call with `_changed` held, so the run cannot end or change between this check
         and the request it guards.
         """
-        run = self.store.get(run_id)  # raises run_not_found
+        run = self.store.get(run_id, measure=False)  # raises run_not_found
         if self._run_id != run_id:
             raise LabError(
                 "run_not_active",
@@ -458,15 +589,24 @@ class TrainingWorker:
     def stop(self, run_id: str) -> None:
         """Ask run `run_id`, the active one, to save a checkpoint and stop after the step it
         is on; a paused run stops at once. Returns without waiting: the run is "stopped"
-        once it has."""
+        once it has.
+
+        A queued run is taken out of the queue at once, as "stopped": it can be carried
+        on (or started afresh, if it had not begun) later.
+        """
         with self._changed:
+            if self._run_id != run_id and self.store.get(run_id, measure=False).status == "queued":
+                self._set_status(run_id, "stopped")
+                return
             self._active(run_id)
             self._stop_requested = True
             self._changed.notify_all()
 
     def shutdown(self, timeout: float = SHUTDOWN_SECONDS) -> None:
-        """Stop the active run, if any, and wait up to `timeout` seconds for it to save."""
+        """Stop the active run, if any, and wait up to `timeout` seconds for it to save.
+        Queued runs stay queued, for the next start."""
         with self._changed:
+            self._closing = True
             thread = self._thread
             if self._run_id is not None:
                 self._stop_requested = True

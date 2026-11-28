@@ -1,11 +1,16 @@
-"""HTTP routes for training runs: list, start, watch, pause, resume, stop, continue and delete."""
+"""HTTP routes for training runs (list, start or queue, watch, pause, resume, stop,
+continue and delete) and for guided experiments."""
 
 from dataclasses import asdict
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from modellab.errors import LabError
+from modellab.training import experiments
+from modellab.training.experiments import ExperimentStore
 from modellab.training.runs import RunStore
+from modellab.training.worker import NewRun as WorkerRun
 from modellab.training.worker import TrainingWorker, check_can_train
 
 router = APIRouter()
@@ -22,6 +27,18 @@ class CarryOn(BaseModel):
     """Where to carry a run on from: its latest full checkpoint, the only step allowed."""
 
     step: int | None = None  # None: the latest full checkpoint
+
+
+class NewExperiment(BaseModel):
+    """Which guided experiment to start, on which dataset and tokeniser(s), with
+    `overrides` applied to both runs (a number of steps, say)."""
+
+    catalogue_id: str
+    dataset_id: str
+    tokeniser_id: str
+    # The variant's tokeniser, for an experiment that compares two (its `needs` says so).
+    variant_tokeniser_id: str | None = None
+    overrides: dict = Field(default_factory=dict)
 
 
 def _store(request: Request) -> RunStore:
@@ -47,19 +64,20 @@ def runs(request: Request) -> list[dict]:
 
 @router.post("/api/runs")
 def new_run(body: NewRun, request: Request) -> dict:
-    """Check the settings, store the run and start training it.
+    """Check the settings, store the run and start training it, or queue it (status
+    "queued", with its `queue_position`) while another run trains.
 
     Everything is checked before the run's directory is made, so a refused run leaves
-    nothing behind.
+    nothing behind. Refused with `queue_full` when the queue has no room.
     """
     worker = _worker(request)
     # Refused before the inputs load, which can take a while for a big dataset.
-    worker.check_idle()
+    worker.check_queue_room()
     inputs = check_can_train(request.app.state.data_dir, body.kind, body.config)
-    # Checked again, with the run's creation, under the worker's lock: a second
-    # request that loaded its inputs meanwhile is refused before it makes a run.
-    run = worker.create_and_start(body.kind, body.config, inputs)
-    return asdict(run)
+    # Checked again, with the run's creation, under the worker's lock: of two requests
+    # that race, one run starts and the other waits behind it.
+    [run] = worker.create_runs([WorkerRun(body.kind, body.config, inputs)])
+    return _run(request, run.id)
 
 
 @router.get("/api/runs/{run_id}")
@@ -75,6 +93,27 @@ def metrics(run_id: str, request: Request) -> dict:
     return {
         "steps": [row for row in rows if row.get("type") == "run.step"],
         "evals": [row for row in rows if row.get("type") == "run.eval"],
+    }
+
+
+@router.get("/api/runs/{run_id}/losses")
+def losses(run_id: str, request: Request) -> dict:
+    """The run's losses alone, for comparing runs: each step's `{"step", "loss"}`, each
+    evaluation's `{"step", "train_loss", "val_loss", "sample"}` (no layer statistics),
+    and `tokens_per_step` (batch size times context length; None for a kind without
+    them), to put runs on a tokens-seen axis."""
+    store = _store(request)
+    config = store.get(run_id, measure=False).config
+    rows = store.read_metrics(run_id)
+    batch_size, block_size = config.get("batch_size"), config.get("block_size")
+    return {
+        "steps": [{"step": row["step"], "loss": row["loss"]} for row in rows if row.get("type") == "run.step"],
+        "evals": [
+            {key: row.get(key) for key in ("step", "train_loss", "val_loss", "sample")}
+            for row in rows
+            if row.get("type") == "run.eval"
+        ],
+        "tokens_per_step": batch_size * block_size if batch_size and block_size else None,
     }
 
 
@@ -94,14 +133,16 @@ def resume(run_id: str, request: Request) -> dict:
 
 @router.post("/api/runs/{run_id}/stop")
 def stop(run_id: str, request: Request) -> dict:
-    """Ask the run to save and stop; it is "stopped" once it has (watch for `run.status`)."""
+    """Ask the run to save and stop; it is "stopped" once it has (watch for `run.status`).
+    A queued run is taken out of the queue, as "stopped", at once."""
     _worker(request).stop(run_id)
     return _run(request, run_id)
 
 
 @router.post("/api/runs/{run_id}/continue")
 def carry_on(run_id: str, request: Request, body: CarryOn | None = None) -> dict:
-    """Carry an interrupted, stopped or failed run on from its last full checkpoint.
+    """Carry an interrupted, stopped or failed run on from its last full checkpoint, or
+    queue it to carry on when its turn comes while another run trains.
 
     A snapshot step is refused with `needs_full_checkpoint`: it has no optimiser state.
     """
@@ -114,7 +155,8 @@ def carry_on(run_id: str, request: Request, body: CarryOn | None = None) -> dict
 def delete_run(run_id: str, request: Request) -> dict:
     """Delete the run's folder (`runs/<id>/` under the data folder, and nothing else).
 
-    Refused with `run_in_progress` while the run trains.
+    Refused with `run_in_progress` while the run trains, and `run_queued` while it
+    waits in the queue.
     """
     _worker(request).delete(run_id)
     return {"id": run_id, "deleted": True}
@@ -125,3 +167,72 @@ def delete_snapshots(run_id: str, request: Request) -> dict:
     """Delete the run's snapshots and keep its checkpoints; returns the run as it now is."""
     _worker(request).delete_snapshots(run_id)
     return _run(request, run_id)
+
+
+# Guided experiments
+
+
+@router.get("/api/experiments/catalogue")
+def catalogue() -> list[dict]:
+    """Every guided experiment the lab offers, with its two runs' changes to the Tiny preset."""
+    return [dict(entry) for entry in experiments.CATALOGUE]
+
+
+@router.post("/api/experiments")
+def new_experiment(body: NewExperiment, request: Request) -> dict:
+    """Start a guided experiment: create its baseline and variant runs, tagged with it,
+    and queue them in that order (the baseline starts at once if nothing trains).
+
+    Both runs' settings are checked before either is made; if either is refused,
+    nothing is created. Returns the experiment's record with `runs`, the two runs.
+    """
+    entry = experiments.find(body.catalogue_id)
+    if "variant_tokeniser" in entry["needs"] and body.variant_tokeniser_id is None:
+        raise LabError(
+            "variant_tokeniser_needed",
+            f"The experiment {entry['title']!r} compares two tokenisers, so it needs a second one for the variant.",
+            "Choose a tokeniser for the variant (a byte-pair one, to compare with characters).",
+        )
+    worker = _worker(request)
+    worker.check_queue_room(2)
+    data_dir = request.app.state.data_dir
+    configs = experiments.build_configs(
+        entry, body.dataset_id, body.tokeniser_id, body.variant_tokeniser_id, body.overrides
+    )
+    inputs = [check_can_train(data_dir, experiments.KIND, config) for config in configs]
+
+    store = ExperimentStore(data_dir)
+    experiment_id = store.new_id()
+    runs = worker.create_runs(
+        [
+            WorkerRun(
+                experiments.KIND,
+                config,
+                built,
+                experiment={"id": experiment_id, "name": entry["title"], "role": role},
+            )
+            for config, built, role in zip(configs, inputs, ("baseline", "variant"), strict=True)
+        ]
+    )
+    record = store.record(experiment_id, entry, [run.id for run in runs])
+    return {**record, "runs": [_run(request, run.id) for run in runs]}
+
+
+@router.get("/api/experiments")
+def experiments_started(request: Request) -> list[dict]:
+    """Every experiment started, newest first."""
+    return ExperimentStore(request.app.state.data_dir).list()
+
+
+@router.get("/api/experiments/{experiment_id}")
+def experiment(experiment_id: str, request: Request) -> dict:
+    """One experiment's record, with `runs`: those of its runs that still exist, in order."""
+    record = ExperimentStore(request.app.state.data_dir).get(experiment_id)
+    runs = []
+    for run_id in record["run_ids"]:
+        try:
+            runs.append(_run(request, run_id))
+        except LabError as error:
+            if error.code != "run_not_found":
+                raise
+    return {**record, "runs": runs}

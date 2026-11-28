@@ -129,6 +129,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Runs left queued by the last session wait their turn as before; the first starts
+        # now (off the event loop: its inputs may take a moment to load).
+        await asyncio.to_thread(app.state.worker.start_queued)
         yield
         # Open event streams end, so nothing waits on them.
         app.state.bus.close()

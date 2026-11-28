@@ -79,7 +79,8 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
     # Resolved first, so "auto" and the device it stands for share one cache entry.
     device = pick_device(None if device in (None, "auto") else device)
     store = RunStore(data_dir)
-    run = store.get(run_id)
+    # Only the steps are needed, not what the folder holds on disk.
+    run = store.get(run_id, measure=False)
     # Exploring needs only the weights, which a snapshot holds as well as a checkpoint.
     if step is None:
         if not run.steps_available:
@@ -111,7 +112,16 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
 
     kind = get(run.kind)
     # The kind loads its own tokeniser: the lab's for the GPT, its own for an open model.
-    adapter = kind.load(run, path, data_dir, device)
+    try:
+        adapter = kind.load(run, path, data_dir, device)
+    except FileNotFoundError as error:
+        # Listed a moment ago, gone now: deleted (with its run or its snapshots) meanwhile.
+        raise LabError(
+            "checkpoint_not_found",
+            f"The checkpoint of run {run_id} at step {step} was removed while it was being opened.",
+            "Choose one of the run's saved checkpoints.",
+            status=404,
+        ) from error
 
     with _adapters_lock:
         _adapters[key] = adapter

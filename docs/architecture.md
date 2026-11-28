@@ -77,8 +77,10 @@ data/
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
 │   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
+├── experiments/
+│   └── <id>.json          a guided experiment started: catalogue id, title, run ids, its wording then
 └── runs/<id>/
-    ├── config.json        id, kind, settings, total steps, created_at; written once
+    ├── config.json        id, kind, settings, total steps, created_at, experiment tag; written once
     ├── status.json        status, last step, last evaluation's losses, error; rewritten as it changes
     ├── metrics.jsonl      every reported row, one JSON object per line
     ├── checkpoints/
@@ -109,7 +111,8 @@ happened, the hint what to do.
 | Datasets | `GET /api/datasets`, `POST /api/datasets`, `GET /api/datasets/default-source`, `GET /api/datasets/{id}` |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
-| Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
+| Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `GET /api/runs/{id}/losses` (losses and samples only, with `tokens_per_step`, for comparing runs), `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
+| Experiments | `GET /api/experiments/catalogue`, `POST /api/experiments` (`{catalogue_id, dataset_id, tokeniser_id, variant_tokeniser_id?, overrides?}` → the record with its two `runs`), `GET /api/experiments`, `GET /api/experiments/{id}` |
 | Explore | `POST /api/inspect`, `POST /api/runs/{id}/encode`, `GET /api/runs/{id}/vocab`, `GET /api/runs/{id}/vocab-map`, `POST /api/runs/{id}/neighbours` |
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
 | Code excerpts | `GET /api/source`, `GET /api/source/{name}` |
@@ -126,8 +129,11 @@ The essentials of the main requests and answers:
   steps with a snapshot), `steps_available` (both, for Explore), `disk_bytes` (what its
   folder holds), `last_train_loss`
   and `last_val_loss` (the latest evaluation's, or null), `error`
-  (`{code, message, hint}` or null) and `created_at`. `POST /api/runs` takes
-  `{kind, config}`.
+  (`{code, message, hint}` or null), `created_at`, `experiment` (`{id, name, role}`
+  with `role` `baseline` or `variant`, for a run started from a guided experiment, or
+  null) and `queue_position` (1 for the next to train, null unless queued).
+  `POST /api/runs` takes `{kind, config}`; while another run trains, the new run is
+  `queued` (at most 10 wait: `queue_full`).
 - **`POST /api/inspect`** takes `run_id`, `step` (null for the latest checkpoint), the
   prompt as `text` *or* `ids` (exactly one), `position` (null for the last token),
   `parts` (any of `embeddings`, `attention_row`, `attention_layer`, `layers`, `odds`),
@@ -145,7 +151,7 @@ every 15 seconds when nothing happens:
 
 | Type | Fields | When |
 | --- | --- | --- |
-| `run.status` | `run_id`, `status`, `error` | a run starts, pauses, resumes, stops, finishes or fails |
+| `run.status` | `run_id`, `status`, `error` | a run is queued, starts, pauses, resumes, stops (or leaves the queue), finishes or fails |
 | `run.step` | `run_id`, `step`, `loss`, `lr`, `grad_norm`, `tokens_per_s` | after every training step |
 | `run.eval` | `run_id`, `step`, `train_loss`, `val_loss`, `sample`, `layers` | at every evaluation |
 | `run.checkpoint` | `run_id`, `step` | when a checkpoint is saved |
@@ -180,9 +186,13 @@ How to add another is in [adding a model kind](adding-a-model-kind.md).
 - **Files, not a database.** Everything a person makes is a folder they can open, copy,
   back up or delete by hand: text, JSON and PyTorch files. There is one user and little
   data, so a database would add a dependency and hide the state for no gain.
-- **One run at a time.** Training uses all of a laptop's CPU or GPU; two runs would each
-  go at half speed and make timings meaningless. A second start is refused with
-  `run_in_progress`, naming the run that is training.
+- **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
+  runs would each go at half speed and make timings meaningless. A run started (or
+  carried on) while another trains waits as `queued`, and the next queued run starts
+  whenever the active one ends, however it ends. The queue is not a separate file: it
+  is the runs whose status is `queued`, oldest first, so it survives a restart. A
+  queued run whose dataset or tokeniser has gone, or whose settings no longer pass, is
+  marked failed when its turn comes. Stopping a queued run takes it out of the queue.
 - **Training in a thread of the server process.** No job queue or second process to
   install or keep alive. Pause and stop are honoured between steps, so a step is never
   cut in half. A run cut off by the server stopping is marked `interrupted` next time
