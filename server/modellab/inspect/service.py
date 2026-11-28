@@ -1,0 +1,244 @@
+"""Inspection: run one prompt through a trained model and report what happened inside.
+
+Explore shows the stages of a forward pass in the order data flows through them:
+
+1. **Tokens**: the prompt cut into tokens. A prompt longer than the model's context is
+   cut to its last tokens, as generation would; characters the tokeniser never saw
+   are listed, since the model reads them all as one "unknown" token.
+2. **Embeddings**: each token's vector, each position's vector, and their sum, which
+   is what enters the first block.
+3. **Attention**: how much the chosen token looks at each earlier token, for every
+   head in every layer; and one head's whole token-to-token pattern.
+4. **Layers**: how big the residual stream is after each block, and the "logit
+   lens": the model's top guesses if it had to answer straight after each block.
+5. **Odds**: the likeliest next tokens at the chosen position, before and after
+   temperature and top-k reshape them.
+
+Everything runs on the CPU: it is one forward pass, and keeping it off the
+accelerator leaves that to a training run that may be using it.
+
+The vocabulary map and nearest neighbours need only the embedding table, so they work
+for any kind of model, including one that cannot write text.
+"""
+
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from torch import Tensor
+
+from modellab.errors import LabError
+from modellab.kinds.base import ModelAdapter, require_generating
+from modellab.kinds.registry import load_adapter
+from modellab.model.sampling import Candidate, adjust, candidates
+from modellab.tokenisers.base import Token
+
+PARTS = ("embeddings", "attention_row", "attention_layer", "layers", "odds")
+
+# What each part needs `ModelAdapter.forward` to capture, besides the logits.
+_PART_NEEDS = {
+    "embeddings": {"tok_emb", "pos_emb"},
+    "attention_row": {"attn"},
+    "attention_layer": {"attn"},
+    "layers": {"resid"},
+    "odds": set(),
+}
+
+# The parts that need next-token scores, which only a generating model has.
+_GENERATING_PARTS = {"layers", "odds"}
+
+LENS_GUESSES = 5  # how many guesses the logit lens shows for each layer
+ODDS_SHOWN = 20  # how many candidates the odds panel shows
+DECIMALS = 4  # every float in a response is rounded to this many places
+DEFAULT_NEIGHBOURS = 10
+MAX_NEIGHBOURS = 50
+
+DEVICE = "cpu"
+
+
+def _rounded(values: Tensor) -> list:
+    """`values` as nested lists of floats rounded to `DECIMALS` places, ready for JSON."""
+    # In double precision: a float32 such as 0.1234 is really 0.12340000271..., and
+    # would reach JSON with all those digits.
+    return torch.round(values.double(), decimals=DECIMALS).tolist()
+
+
+def _rounded_candidates(found: list[Candidate]) -> list[Candidate]:
+    return [
+        Candidate(id=c["id"], text=c["text"], logit=round(c["logit"], DECIMALS), prob=round(c["prob"], DECIMALS))
+        for c in found
+    ]
+
+
+def _check_layer_and_head(adapter: ModelAdapter, layer: int, head: int) -> None:
+    arch = adapter.describe()
+    if not 0 <= layer < arch["n_layer"]:
+        raise LabError(
+            "bad_layer",
+            f"There is no layer {layer}; this model's layers are numbered 0 to {arch['n_layer'] - 1}.",
+            "Choose one of the model's layers.",
+        )
+    if not 0 <= head < arch["n_head"]:
+        raise LabError(
+            "bad_layer",
+            f"There is no head {head}; each layer's heads are numbered 0 to {arch['n_head'] - 1}.",
+            "Choose one of the layer's heads.",
+        )
+
+
+def inspect(
+    data_dir: Path,
+    run_id: str,
+    step: int | None,
+    text: str,
+    position: int | None,
+    parts: list[str],
+    layer: int = 0,
+    head: int = 0,
+    temperature: float = 1.0,
+    top_k: int | None = None,
+) -> dict:
+    """Run `text` through `run_id`'s checkpoint at `step` (None for the latest) and
+    return the `parts` asked for, at token `position` (None for the last token).
+
+    Always returns `tokens`, `arch`, `truncated`, `unknown` (the indexes of tokens the
+    tokeniser could not represent) and `position`. Raises `empty_prompt`,
+    `bad_position`, `bad_layer` or `not_a_generator`, besides the errors of
+    `load_adapter`.
+    """
+    if text == "":
+        raise LabError("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    arch = adapter.describe()
+    tokeniser = adapter.tokeniser
+
+    # 1. Tokens. The model reads at most `block_size` tokens, so a longer prompt is
+    # cut to its last ones: what comes next depends on the end of the text.
+    ids = tokeniser.encode(text)
+    if not ids:
+        raise LabError("empty_prompt", "The prompt has no tokens.", "Type some text to run through the model.")
+    truncated = len(ids) > arch["block_size"]
+    ids = ids[-arch["block_size"] :]
+    T = len(ids)
+
+    if position is None:
+        position = T - 1
+    if not 0 <= position < T:
+        raise LabError(
+            "bad_position",
+            f"There is no token {position}; the prompt's tokens are numbered 0 to {T - 1}.",
+            "Choose one of the prompt's tokens.",
+        )
+    # Checked before the forward pass, so a request that cannot be answered costs nothing.
+    if "attention_layer" in parts:
+        _check_layer_and_head(adapter, layer, head)
+    generating = require_generating(adapter) if _GENERATING_PARTS & set(parts) else None
+
+    want = set().union(*(_PART_NEEDS[part] for part in parts))
+    captured = adapter.forward(ids, want)
+
+    result: dict = {
+        "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in ids],
+        "arch": arch,
+        "truncated": truncated,
+        "unknown": [index for index, id in enumerate(ids) if id == tokeniser.unknown_id],
+        "position": position,
+    }
+
+    # 2. Embeddings: what each token is, where it is, and what goes into the first block.
+    if "embeddings" in parts:
+        token_vectors = captured["tok_emb"]  # (T, C)
+        position_vectors = captured["pos_emb"]  # (T, C)
+        result["embeddings"] = {
+            "token": _rounded(token_vectors),
+            "position": _rounded(position_vectors),
+            "sum": _rounded(token_vectors + position_vectors),  # (T, C)
+        }
+
+    # 3. Attention. Each pattern's row t says how much token t looks at each token; a
+    # token cannot look ahead, so the row is zero after t.
+    if "attention_row" in parts:
+        # n_layer of (H, T, T) -> (L, H, T): the chosen token's row, in every head.
+        result["attention_row"] = [_rounded(pattern[:, position, :]) for pattern in captured["attn"]]
+    if "attention_layer" in parts:
+        result["attention_layer"] = _rounded(captured["attn"][layer][head])  # (T, T)
+
+    # 4. Layers. The residual stream is the running total every block adds to.
+    if "layers" in parts:
+        streams = torch.stack(captured["resid"])  # (L + 1, T, C)
+        lens = []
+        for stream in captured["resid"]:
+            # The logit lens: turn the stream at the chosen token into next-token
+            # scores, as if the model stopped after this block.
+            scores = generating.unembed(stream[position])  # (V,)
+            lens.append(_rounded_candidates(candidates(scores, F.softmax(scores, dim=-1), tokeniser, LENS_GUESSES)))
+        result["layers"] = {
+            "resid_norm": _rounded(streams.norm(dim=-1)),  # (L + 1, T): each vector's length
+            "lens": lens,
+        }
+
+    # 5. Odds: the model's own probabilities, then as sampling would reshape them.
+    if "odds" in parts:
+        logits = captured["logits"][position].float()  # (V,)
+        result["odds"] = {
+            "raw": _rounded_candidates(candidates(logits, F.softmax(logits, dim=-1), tokeniser, ODDS_SHOWN)),
+            "adjusted": _rounded_candidates(
+                candidates(logits, adjust(logits, temperature, top_k), tokeniser, ODDS_SHOWN)
+            ),
+        }
+    return result
+
+
+def vocab_map(data_dir: Path, run_id: str, step: int | None) -> list[dict]:
+    """Every token's embedding squashed to a point in 2-D: `[{"id", "text", "x", "y"}]`.
+
+    This is principal component analysis (PCA). The table is centred on its average
+    row, and the two directions along which the rows spread out most are found from
+    its singular value decomposition; each token's point is how far its row lies
+    along each of them. Tokens the model treats alike land close together.
+    """
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    table = adapter.embedding_table().float()  # (V, C)
+    centred = table - table.mean(dim=0, keepdim=True)  # (V, C)
+    # The rows of `directions` are the directions of greatest spread, widest first.
+    _, _, directions = torch.linalg.svd(centred, full_matrices=False)  # (min(V, C), C)
+    axes = torch.zeros(2, table.shape[1])  # (2, C)
+    found = min(2, directions.shape[0])
+    axes[:found] = directions[:found]
+    # A direction and its opposite are equally good answers, and the SVD may return
+    # either. Fixing each axis so its largest entry is positive keeps the picture
+    # from flipping between requests.
+    for axis in axes:
+        if axis[axis.abs().argmax()] < 0:
+            axis.neg_()
+    points = _rounded(centred @ axes.T)  # (V, 2)
+    tokeniser = adapter.tokeniser
+    return [{"id": id, "text": tokeniser.token_text(id), "x": x, "y": y} for id, (x, y) in enumerate(points)]
+
+
+def neighbours(data_dir: Path, run_id: str, step: int | None, token_id: int, k: int = DEFAULT_NEIGHBOURS) -> list[dict]:
+    """The `k` tokens (at most `MAX_NEIGHBOURS`) whose embeddings point most nearly the
+    same way as `token_id`'s: `[{"id", "text", "similarity"}]`, most similar first.
+
+    Similarity is the cosine of the angle between two rows of the embedding table: 1
+    for the same direction, 0 for unrelated, -1 for opposite. Raises `bad_token`.
+    """
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    table = adapter.embedding_table().float()  # (V, C)
+    V = table.shape[0]
+    if not 0 <= token_id < V:
+        raise LabError(
+            "bad_token",
+            f"There is no token {token_id}; this vocabulary's ids run from 0 to {V - 1}.",
+            "Choose a token from the vocabulary.",
+        )
+    # Scaled to length 1, the dot product of two rows is the cosine between them.
+    unit = F.normalize(table, dim=-1)  # (V, C)
+    similarity = unit @ unit[token_id]  # (V,)
+    # A stable sort lists tied tokens lowest id first; the token itself is left out.
+    order = [int(id) for id in torch.sort(similarity, descending=True, stable=True).indices if id != token_id]
+    tokeniser = adapter.tokeniser
+    return [
+        {"id": id, "text": tokeniser.token_text(id), "similarity": round(float(similarity[id]), DECIMALS)}
+        for id in order[: min(k, MAX_NEIGHBOURS)]
+    ]

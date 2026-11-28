@@ -1,0 +1,209 @@
+"""Inspection: what happened inside a trained model for one prompt, for Explore."""
+
+from pathlib import Path
+
+import pytest
+import torch
+from fastapi.testclient import TestClient
+
+from conftest import Lab
+from modellab.app import create_app
+from modellab.kinds import registry
+from modellab.training.runs import RunStore
+from test_kinds import DummyKind
+from test_runs_api import sample_config, start, wait_for_status
+
+PARTS = ["embeddings", "attention_row", "attention_layer", "layers", "odds"]
+PROMPT = "The quick brown fox"
+
+
+@pytest.fixture(scope="module")
+def lab(tmp_path_factory):
+    """One app for the whole module, so the run below is trained only once."""
+    data_dir: Path = tmp_path_factory.mktemp("inspect") / "data"
+    app = create_app(data_dir)
+    with TestClient(app) as client:
+        yield Lab(app=app, client=client, data_dir=data_dir)
+
+
+@pytest.fixture(scope="module")
+def run(lab) -> dict:
+    """A tiny GPT trained for 30 steps on the sample with a character tokeniser."""
+    config = sample_config(lab, steps=30, warmup_steps=5, eval_interval=30)
+    started = start(lab, config)
+    finished = wait_for_status(lab.client, started["id"], "finished", "failed")
+    assert finished["status"] == "finished", finished["error"]
+    return finished
+
+
+def inspect(lab, run, **body):
+    return lab.client.post("/api/inspect", json={"run_id": run["id"], "text": PROMPT, **body})
+
+
+def ok(response) -> dict:
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def error_code(response, status: int = 400) -> str:
+    assert response.status_code == status, response.json()
+    return response.json()["error"]["code"]
+
+
+def test_lens_at_last_layer_matches_odds(lab, run):
+    result = ok(inspect(lab, run, parts=["layers", "odds"]))
+    lens, raw = result["layers"]["lens"], result["odds"]["raw"]
+    arch = result["arch"]
+    assert len(lens) == arch["n_layer"] + 1 and all(len(guesses) == 5 for guesses in lens)
+    assert lens[-1][0]["id"] == raw[0]["id"]
+    assert abs(lens[-1][0]["prob"] - raw[0]["prob"]) < 1e-3
+    assert len(raw) == len(result["odds"]["adjusted"]) == 20
+    norms = result["layers"]["resid_norm"]
+    assert len(norms) == arch["n_layer"] + 1 and all(len(row) == len(result["tokens"]) for row in norms)
+
+
+def test_odds_are_reshaped_by_temperature_and_top_k(lab, run):
+    odds = ok(inspect(lab, run, parts=["odds"], temperature=0.5, top_k=3))["odds"]
+    adjusted = odds["adjusted"]
+    assert sum(candidate["prob"] for candidate in adjusted[:3]) == pytest.approx(1.0, abs=1e-3)
+    assert all(candidate["prob"] == 0 for candidate in adjusted[3:])
+    # A lower temperature makes the favourite likelier than the raw odds made it.
+    assert adjusted[0]["id"] == odds["raw"][0]["id"] and adjusted[0]["prob"] > odds["raw"][0]["prob"]
+
+
+def test_attention_row_sums_to_one(lab, run):
+    result = ok(inspect(lab, run, parts=["attention_row"], position=5))
+    assert result["position"] == 5
+    T = len(result["tokens"])
+    rows = result["attention_row"]
+    assert len(rows) == result["arch"]["n_layer"]
+    for layer in rows:
+        assert len(layer) == result["arch"]["n_head"]
+        for row in layer:
+            assert len(row) == T
+            assert sum(row) == pytest.approx(1.0, abs=1e-3)
+            assert all(weight == 0 for weight in row[6:])
+
+
+def test_attention_layer_is_one_heads_pattern(lab, run):
+    result = ok(inspect(lab, run, parts=["attention_layer", "attention_row"], layer=1, head=1))
+    T = len(result["tokens"])
+    pattern = result["attention_layer"]
+    assert len(pattern) == T and all(len(row) == T for row in pattern)
+    # The last token's row of the pattern is that head's attention row (position defaults to the last).
+    assert result["position"] == T - 1
+    assert pattern[-1] == result["attention_row"][1][1]
+    assert all(pattern[i][j] == 0 for i in range(T) for j in range(i + 1, T))
+
+
+def test_embeddings_sum_is_token_plus_position(lab, run):
+    result = ok(inspect(lab, run, parts=["embeddings"]))
+    embeddings = result["embeddings"]
+    T, C = len(result["tokens"]), result["arch"]["n_embd"]
+    for name in ("token", "position", "sum"):
+        assert len(embeddings[name]) == T and all(len(row) == C for row in embeddings[name])
+    for t in range(T):
+        for c in range(C):
+            expected = embeddings["token"][t][c] + embeddings["position"][t][c]
+            assert embeddings["sum"][t][c] == pytest.approx(expected, abs=2e-4)
+    # Floats are rounded to 4 decimal places.
+    assert all(round(value, 4) == value for value in embeddings["token"][0])
+
+
+def test_long_prompt_is_truncated_to_context(lab, run):
+    text = ("abcdefghij" * 50)[:500]
+    result = ok(lab.client.post("/api/inspect", json={"run_id": run["id"], "text": text, "parts": ["odds"]}))
+    assert len(result["tokens"]) == 64 and result["truncated"] is True
+    # The last tokens are kept: generation reads the end of a text.
+    assert "".join(token["text"] for token in result["tokens"]) == text[-64:]
+    assert result["position"] == 63
+    assert ok(inspect(lab, run))["truncated"] is False
+
+
+def test_unknown_characters_are_reported(lab, run):
+    response = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": "ab☃c"})
+    result = ok(response)
+    assert result["unknown"] == [2]
+    assert ok(inspect(lab, run))["unknown"] == []
+
+
+def test_empty_prompt_is_refused(lab, run):
+    response = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": ""})
+    assert error_code(response) == "empty_prompt"
+
+
+def test_bad_position_and_layer_are_refused(lab, run):
+    T = len(PROMPT)
+    for position in (T, -1):
+        assert error_code(inspect(lab, run, position=position)) == "bad_position"
+    response = inspect(lab, run, parts=["attention_layer"], layer=2)
+    assert error_code(response) == "bad_layer" and "layer" in response.json()["error"]["message"]
+    response = inspect(lab, run, parts=["attention_layer"], head=2)
+    assert error_code(response) == "bad_layer" and "head" in response.json()["error"]["message"]
+
+
+def test_only_requested_parts_are_returned(lab, run):
+    always = {"tokens", "arch", "truncated", "unknown", "position"}
+    result = ok(inspect(lab, run))
+    assert set(result) == always
+    assert result["arch"]["kind"] == "gpt" and result["arch"]["block_size"] == 64
+    assert [token["text"] for token in result["tokens"]] == list(PROMPT)
+    for part in PARTS:
+        assert set(ok(inspect(lab, run, parts=[part]))) == always | {part}
+    assert set(ok(inspect(lab, run, parts=PARTS))) == always | set(PARTS)
+
+
+def test_a_missing_run_or_checkpoint_is_reported(lab, run):
+    response = lab.client.post("/api/inspect", json={"run_id": "0123456789ab", "text": PROMPT})
+    assert error_code(response, 404) == "run_not_found"
+    assert error_code(inspect(lab, run, step=7), 404) == "checkpoint_not_found"
+    assert ok(inspect(lab, run, step=30))["tokens"]
+
+
+def test_vocab_map_and_neighbours(lab, run):
+    vocab_size = ok(inspect(lab, run))["arch"]["vocab_size"]
+    points = ok(lab.client.get(f"/api/runs/{run['id']}/vocab-map"))
+    assert [point["id"] for point in points] == list(range(vocab_size))
+    assert all(set(point) == {"id", "text", "x", "y"} for point in points)
+    # The picture is the same on every request, and the same at the named step.
+    assert ok(lab.client.get(f"/api/runs/{run['id']}/vocab-map", params={"step": 30})) == points
+    # Centred: the points average to the origin.
+    assert abs(sum(point["x"] for point in points) / vocab_size) < 1e-3
+
+    token_id = points[10]["id"]
+    neighbours = ok(lab.client.post(f"/api/runs/{run['id']}/neighbours", json={"token_id": token_id}))
+    assert len(neighbours) == 10
+    assert token_id not in [neighbour["id"] for neighbour in neighbours]
+    similarities = [neighbour["similarity"] for neighbour in neighbours]
+    assert similarities == sorted(similarities, reverse=True)
+    assert all(-1 <= similarity <= 1 for similarity in similarities)
+    assert set(neighbours[0]) == {"id", "text", "similarity"}
+
+    capped = ok(lab.client.post(f"/api/runs/{run['id']}/neighbours", json={"token_id": token_id, "k": 500}))
+    assert len(capped) == min(50, vocab_size - 1)
+    response = lab.client.post(f"/api/runs/{run['id']}/neighbours", json={"token_id": vocab_size})
+    assert error_code(response) == "bad_token"
+
+
+@pytest.fixture
+def dummy_run(lab):
+    """A run of the embedding-only dummy kind, with one checkpoint."""
+    registry.register(DummyKind())
+    store = RunStore(lab.data_dir)
+    run = store.create("dummy", {"steps": 3})
+    torch.save({"table": torch.randn(26, 4, generator=torch.Generator().manual_seed(0))},
+               store.checkpoint_path(run.id, 3))
+    yield {"id": run.id}
+    registry.unregister("dummy")
+
+
+def test_a_model_that_cannot_generate_has_no_odds_or_lens(lab, dummy_run):
+    for part in ("odds", "layers"):
+        response = lab.client.post("/api/inspect", json={"run_id": dummy_run["id"], "text": "cab", "parts": [part]})
+        assert error_code(response) == "not_a_generator"
+    result = ok(lab.client.post("/api/inspect", json={"run_id": dummy_run["id"], "text": "cab"}))
+    assert [token["id"] for token in result["tokens"]] == [2, 0, 1]
+    # The embedding table still has a map and neighbours.
+    assert len(ok(lab.client.get(f"/api/runs/{dummy_run['id']}/vocab-map"))) == 26
+    neighbours = lab.client.post(f"/api/runs/{dummy_run['id']}/neighbours", json={"token_id": 0, "k": 3})
+    assert len(ok(neighbours)) == 3
