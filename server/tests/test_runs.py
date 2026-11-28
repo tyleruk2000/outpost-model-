@@ -99,3 +99,19 @@ def test_a_metric_row_holding_nan_or_infinity_is_refused(tmp_path, value):
         store.append_metric(run.id, {"type": "run.step", "step": 1, "loss": value})
     assert store.read_metrics(run.id) == []
     assert store.get(run.id).step == 0
+
+
+def test_rewind_drops_rows_after_the_step_and_sets_it_as_latest(tmp_path):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 10})
+    for step in (1, 2, 3, 4):
+        store.append_metric(run.id, {"type": "run.step", "step": step})
+    store.append_metric(run.id, {"type": "note"})
+
+    store.rewind(run.id, 2)
+    assert store.read_metrics(run.id) == [{"type": "run.step", "step": 1}, {"type": "run.step", "step": 2}, {"type": "note"}]
+    assert store.get(run.id).step == 2
+
+    store.rewind(run.id, 0)
+    assert store.read_metrics(run.id) == [{"type": "note"}]
+    assert store.get(run.id).step == 0

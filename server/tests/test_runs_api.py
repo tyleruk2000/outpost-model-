@@ -1,0 +1,363 @@
+"""The training worker and the run routes: start, watch, pause, resume, stop, continue."""
+
+import asyncio
+import json
+import time
+
+import pytest
+import torch
+from fastapi.testclient import TestClient
+
+from conftest import TINY_RUN_CONFIG
+from modellab.app import create_app
+from modellab.config import pick_device
+from modellab.errors import LabError
+from modellab.events import EventBus, event_stream
+from modellab.kinds import registry
+from modellab.kinds.base import TrainContext
+from modellab.kinds.gpt_kind import GPTKind
+from modellab.training.runs import RunStore
+from modellab.training.worker import prepare_inputs, resolve_device
+from test_kinds import DummyKind
+
+TIMEOUT = 30.0
+
+
+def wait_for(check, timeout: float = TIMEOUT, interval: float = 0.02):
+    """Call `check` until it returns something truthy, and return that; fail after `timeout`."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = check()
+        if result:
+            return result
+        time.sleep(interval)
+    raise AssertionError(f"Timed out after {timeout} seconds")
+
+
+def get_run(client: TestClient, run_id: str) -> dict:
+    response = client.get(f"/api/runs/{run_id}")
+    assert response.status_code == 200
+    return response.json()
+
+
+def wait_for_status(client: TestClient, run_id: str, *statuses: str) -> dict:
+    return wait_for(lambda: (run := get_run(client, run_id))["status"] in statuses and run)
+
+
+def sample_config(lab, **change) -> dict:
+    """A tiny GPT config on the sample dataset with a stored character tokeniser."""
+    dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    return {**TINY_RUN_CONFIG, "dataset_id": dataset["id"], "tokeniser_id": tokeniser["id"], **change}
+
+
+def record_events(bus: EventBus) -> list[dict]:
+    """Every event published on `bus` from now on, as it was published."""
+    published: list[dict] = []
+    original = bus.publish
+
+    def publish(event: dict) -> None:
+        original(event)
+        published.append(event)
+
+    bus.publish = publish
+    return published
+
+
+def start(lab, config: dict, kind: str = "gpt") -> dict:
+    response = lab.client.post("/api/runs", json={"kind": kind, "config": config})
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def test_run_trains_to_finished_and_streams_events(lab):
+    config = sample_config(lab, eval_interval=30)
+    events = record_events(lab.app.state.bus)
+
+    run = start(lab, config)
+    assert run["kind"] == "gpt" and run["total_steps"] == 60
+    finished = wait_for_status(lab.client, run["id"], "finished", "failed")
+
+    assert finished["status"] == "finished", finished["error"]
+    assert finished["step"] == 60 and finished["error"] is None
+    assert finished["checkpoints"] == [60]
+    metrics = lab.client.get(f"/api/runs/{run['id']}/metrics").json()
+    assert [row["step"] for row in metrics["steps"]] == list(range(1, 61))
+    assert [row["step"] for row in metrics["evals"]] == [30, 60]
+    assert all(row["type"] == "run.step" for row in metrics["steps"])
+    # It is listed, and every change went out on the bus.
+    assert [listed["id"] for listed in lab.client.get("/api/runs").json()] == [run["id"]]
+    statuses = [event["status"] for event in events if event["type"] == "run.status"]
+    assert statuses == ["running", "finished"]
+    status = next(event for event in events if event["type"] == "run.status")
+    assert status == {"type": "run.status", "run_id": run["id"], "status": "running", "error": None}
+    assert len([event for event in events if event["type"] == "run.step"]) == 60
+    assert lab.app.state.worker.active_run_id is None
+
+
+def test_second_run_is_refused_while_one_is_active(lab):
+    config = sample_config(lab, eval_interval=1)
+    first = start(lab, config)
+
+    response = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["code"] == "run_in_progress" and first["id"] in error["message"]
+    assert [run["id"] for run in lab.client.get("/api/runs").json()] == [first["id"]]
+    # Carrying on another run is refused the same way.
+    other = RunStore(lab.data_dir).create("gpt", config)
+    RunStore(lab.data_dir).set_status(other.id, "stopped")
+    response = lab.client.post(f"/api/runs/{other.id}/continue")
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["code"] == "run_in_progress" and first["id"] in error["message"]
+    assert get_run(lab.client, other.id)["status"] == "stopped"
+
+    lab.client.post(f"/api/runs/{first['id']}/stop")
+    wait_for_status(lab.client, first["id"], "stopped")
+
+
+def test_pause_resume_stop(lab):
+    # An evaluation after every step keeps the run slow enough to catch mid-way.
+    events = record_events(lab.app.state.bus)
+    run = start(lab, sample_config(lab, eval_interval=1))
+    run_id = run["id"]
+
+    paused = lab.client.post(f"/api/runs/{run_id}/pause").json()
+    assert paused["status"] == "paused"
+    time.sleep(0.5)  # lets the step in progress finish
+    held = get_run(lab.client, run_id)["step"]
+    time.sleep(0.5)
+    assert get_run(lab.client, run_id)["step"] == held
+
+    assert lab.client.post(f"/api/runs/{run_id}/resume").json()["status"] == "running"
+    wait_for(lambda: get_run(lab.client, run_id)["step"] > held)
+    lab.client.post(f"/api/runs/{run_id}/pause")
+    time.sleep(0.5)  # lets the step in progress finish
+    held = get_run(lab.client, run_id)["step"]
+    time.sleep(0.5)
+    assert get_run(lab.client, run_id)["step"] == held
+    assert 0 < held < 60
+
+    # A stop during a pause ends the run, with a checkpoint at the last step it took.
+    lab.client.post(f"/api/runs/{run_id}/stop")
+    stopped = wait_for_status(lab.client, run_id, "stopped", "failed")
+    assert stopped["status"] == "stopped", stopped["error"]
+    assert stopped["step"] == held and stopped["checkpoints"] == [held]
+    assert lab.app.state.worker.active_run_id is None
+    statuses = [event["status"] for event in events if event["type"] == "run.status"]
+    assert statuses == ["running", "paused", "running", "paused", "stopped"]
+
+
+def test_controls_refuse_a_run_that_is_not_training(lab):
+    for action in ("pause", "resume", "stop"):
+        response = lab.client.post(f"/api/runs/0123456789ab/{action}")
+        assert (response.status_code, response.json()["error"]["code"]) == (404, "run_not_found")
+    run = RunStore(lab.data_dir).create("gpt", TINY_RUN_CONFIG)
+    response = lab.client.post(f"/api/runs/{run.id}/pause")
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "run_not_active")
+    # Only a run that stopped before its end can carry on.
+    response = lab.client.post(f"/api/runs/{run.id}/continue")
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "run_not_resumable")
+
+
+def test_dataset_too_small_is_refused_before_starting(lab, tmp_path):
+    source = tmp_path / "notes"
+    source.mkdir()
+    (source / "short.txt").write_text("A few words are not enough to fill a window of 64 characters. " * 3)
+    dataset = lab.client.post("/api/datasets", json={"name": "Short", "source_dir": str(source)}).json()
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    config = {**TINY_RUN_CONFIG, "dataset_id": dataset["id"], "tokeniser_id": tokeniser["id"]}
+
+    response = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "dataset_too_small"
+    assert not (lab.data_dir / "runs").exists() or not any((lab.data_dir / "runs").iterdir())
+
+
+def test_unknown_kind_and_unready_tokeniser_are_refused(lab):
+    response = lab.client.post("/api/runs", json={"kind": "nope", "config": {}})
+    assert (response.status_code, response.json()["error"]["code"]) == (404, "kind_not_found")
+    config = sample_config(lab)
+    info_path = lab.data_dir / "tokenisers" / config["tokeniser_id"] / "info.json"
+    info = json.loads(info_path.read_text())
+    info_path.write_text(json.dumps({**info, "status": "training"}))
+    response = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
+    assert response.json()["error"]["code"] == "tokeniser_not_ready"
+    assert not (lab.data_dir / "runs").exists() or not any((lab.data_dir / "runs").iterdir())
+
+
+def test_interrupted_run_can_continue(lab):
+    config = sample_config(lab, eval_interval=30)
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", config)
+    # Train to step 30 the way the worker would, then leave the run as a crash would:
+    # still "running", with rows reported after its last checkpoint.
+    inputs = prepare_inputs(lab.data_dir, config)
+
+    def report(row: dict) -> None:
+        store.append_metric(run.id, row)
+
+    ctx = TrainContext(
+        run=run,
+        store=store,
+        data_dir=lab.data_dir,
+        tokeniser=inputs.tokeniser,
+        train_ids=inputs.train_ids,
+        val_ids=inputs.val_ids,
+        device="cpu",
+        report=report,
+        wait_if_paused=lambda: None,
+        should_stop=lambda: store.get(run.id).step >= 30,
+        resume_step=None,
+    )
+    GPTKind().train(ctx)
+    assert store.get(run.id).checkpoints == [30]
+    for step in (31, 32):
+        store.append_metric(run.id, {"type": "run.step", "run_id": run.id, "step": step, "loss": 9.0})
+    store.set_status(run.id, "running")
+
+    with TestClient(create_app(lab.data_dir)) as client:
+        assert get_run(client, run.id)["status"] == "interrupted"
+        assert client.post(f"/api/runs/{run.id}/continue").json()["status"] == "running"
+        finished = wait_for_status(client, run.id, "finished", "failed")
+        assert finished["status"] == "finished", finished["error"]
+        assert finished["step"] == finished["total_steps"] == 60
+        assert finished["checkpoints"] == [30, 60]
+        metrics = client.get(f"/api/runs/{run.id}/metrics").json()
+        assert [row["step"] for row in metrics["steps"]] == list(range(1, 61))
+        assert all(row["loss"] != 9.0 for row in metrics["steps"])
+        assert [row["step"] for row in metrics["evals"]] == [30, 60]
+
+
+def test_start_up_marks_paused_and_queued_runs_interrupted(lab):
+    store = RunStore(lab.data_dir)
+    paused, queued, finished = (store.create("gpt", TINY_RUN_CONFIG) for _ in range(3))
+    store.set_status(paused.id, "paused")
+    store.set_status(finished.id, "finished")
+    create_app(lab.data_dir)
+    assert store.get(paused.id).status == store.get(queued.id).status == "interrupted"
+    assert store.get(finished.id).status == "finished"
+
+
+class FailingKind(DummyKind):
+    """Reports three rows, saves a checkpoint, then raises what it was given."""
+
+    id = "failing"
+
+    def __init__(self, error: Exception):
+        self.error = error
+
+    def train(self, ctx: TrainContext) -> None:
+        for step in (1, 2, 3):
+            ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": step, "loss": 1 / step})
+        torch.save({"table": torch.zeros(26, 4)}, ctx.store.checkpoint_path(ctx.run.id, 3))
+        raise self.error
+
+
+@pytest.fixture
+def failing_kind():
+    def register(error: Exception) -> None:
+        registry.register(FailingKind(error))
+
+    yield register
+    registry.unregister("failing")
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (RuntimeError("the abacus fell over"), {"code": "training_failed", "message": "the abacus fell over"}),
+        (
+            LabError("loss_not_finite", "Training broke down.", "Lower the learning rate."),
+            {"code": "loss_not_finite", "message": "Training broke down.", "hint": "Lower the learning rate."},
+        ),
+        (
+            torch.OutOfMemoryError("CUDA out of memory"),
+            {"code": "out_of_memory", "hint": "Lower the batch size or the model size, or switch the device to CPU."},
+        ),
+    ],
+)
+def test_failed_run_keeps_metrics_and_error(lab, failing_kind, error, expected):
+    failing_kind(error)
+    events = record_events(lab.app.state.bus)
+    run = start(lab, {"steps": 5}, kind="failing")
+
+    failed = wait_for_status(lab.client, run["id"], "failed", "finished")
+    assert failed["status"] == "failed"
+    for key, value in expected.items():
+        assert value in failed["error"][key]
+    assert set(failed["error"]) == {"code", "message", "hint"} and failed["error"]["hint"]
+    assert failed["checkpoints"] == [3]
+    metrics = lab.client.get(f"/api/runs/{run['id']}/metrics").json()
+    assert [row["step"] for row in metrics["steps"]] == [1, 2, 3]
+    last = [event for event in events if event["type"] == "run.status"][-1]
+    assert last == {"type": "run.status", "run_id": run["id"], "status": "failed", "error": failed["error"]}
+    assert lab.app.state.worker.active_run_id is None
+
+
+def test_a_failed_run_can_continue_from_its_last_checkpoint(lab, dummy_kind):
+    store = RunStore(lab.data_dir)
+    run = store.create("dummy", {"steps": 3})
+    for step in (1, 2):
+        store.append_metric(run.id, {"type": "run.step", "run_id": run.id, "step": step, "loss": 1.0})
+    store.set_status(run.id, "failed", {"code": "x", "message": "m", "hint": "h"})
+
+    # No checkpoint: it starts again from step 0, with its metrics cleared.
+    lab.client.post(f"/api/runs/{run.id}/continue")
+    finished = wait_for_status(lab.client, run.id, "finished", "failed")
+    assert finished["status"] == "finished" and finished["error"] is None
+    steps = lab.client.get(f"/api/runs/{run.id}/metrics").json()["steps"]
+    assert [row["step"] for row in steps] == [1, 2, 3]
+
+
+def test_shutdown_stops_an_active_run(tmp_path):
+    data_dir = tmp_path / "data"
+    with TestClient(create_app(data_dir)) as client:
+        lab = type("Lab", (), {"client": client, "data_dir": data_dir})()
+        run = start(lab, sample_config(lab, eval_interval=1))
+        wait_for(lambda: get_run(client, run["id"])["step"] >= 1)
+    stored = RunStore(data_dir).get(run["id"])
+    assert stored.status == "stopped"
+    assert stored.checkpoints == [stored.step]
+
+
+@pytest.fixture
+def dummy_kind():
+    registry.register(DummyKind())
+    yield
+    registry.unregister("dummy")
+
+
+def test_device_auto_is_the_machines_best():
+    assert resolve_device({"device": "auto"}) == pick_device()
+    assert resolve_device({}) == pick_device()
+    assert resolve_device({"device": "cpu"}) == "cpu"
+    with pytest.raises(LabError) as caught:
+        resolve_device({"device": "tpu"})
+    assert caught.value.code == "device_unavailable"
+
+
+# The bus
+
+
+def test_an_event_that_is_not_json_raises_in_the_publisher_and_streams_carry_on():
+    bus = EventBus()
+
+    async def read():
+        stream = event_stream(bus, heartbeat_seconds=60)
+        try:
+            pending = asyncio.ensure_future(anext(stream))
+            await asyncio.sleep(0)  # the stream subscribes
+            with pytest.raises((TypeError, ValueError)):
+                bus.publish({"type": "bad", "value": object()})
+            with pytest.raises(ValueError):
+                bus.publish({"type": "bad", "value": float("nan")})
+            bus.publish({"type": "ok"})
+            return await asyncio.wait_for(pending, timeout=5)
+        finally:
+            if not pending.done():
+                pending.cancel()
+            await stream.aclose()
+
+    assert asyncio.run(read()) == 'data: {"type": "ok"}\n\n'

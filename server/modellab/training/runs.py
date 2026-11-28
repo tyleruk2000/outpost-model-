@@ -151,6 +151,25 @@ class RunStore:
         lines = path.read_text(encoding="utf-8").splitlines()
         return [json.loads(line) for line in lines if line.strip()]
 
+    def rewind(self, run_id: str, step: int) -> None:
+        """Forget every reported row after `step`, and make `step` the run's latest.
+
+        A run carried on from its checkpoint at `step` reports the steps after it
+        again; rows from before the interruption would otherwise appear twice.
+        Rows without a step are kept.
+        """
+        directory = self._run_dir(run_id)
+        path = directory / "metrics.jsonl"
+        with _status_lock:
+            if path.is_file():
+                lines = path.read_text(encoding="utf-8").splitlines()
+                kept = [line for line in lines if line.strip() and json.loads(line).get("step", 0) <= step]
+                temporary = path.with_name(f".{path.name}.tmp")
+                temporary.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8")
+                os.replace(temporary, path)
+            current = _read_json(directory / "status.json")
+            _write_json(directory / "status.json", {**current, "step": step})
+
     def checkpoint_path(self, run_id: str, step: int) -> Path:
         """Where the checkpoint after `step` is (or would be) saved."""
         return self._run_dir(run_id) / "checkpoints" / f"step_{int(step)}.pt"

@@ -1,0 +1,312 @@
+"""The training worker: runs one training run at a time on a background thread.
+
+The routes ask the worker to start, pause, resume or stop a run; the worker builds the
+run's `TrainContext`, hands it to the run's model kind, and records how it ended.
+Every change of status is written to the run's `status.json` and published on the
+event bus as `{"type": "run.status", "run_id", "status", "error"}`, and every row the
+kind reports is written to `metrics.jsonl` and published as it is.
+
+Pause and stop are requests: the kind's loop honours them between steps, by calling
+`wait_if_paused` and `should_stop`, so a step is never cut off half-way.
+"""
+
+import logging
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+
+import torch
+from torch import Tensor
+
+from modellab.config import pick_device
+from modellab.datasets.store import load_split
+from modellab.errors import LabError
+from modellab.events import EventBus
+from modellab.kinds import registry
+from modellab.kinds.base import ModelKind, TrainContext
+from modellab.tokenisers.base import Tokeniser
+from modellab.tokenisers.store import load_tokeniser
+from modellab.training.runs import RunInfo, RunStatus, RunStore
+
+logger = logging.getLogger(__name__)
+
+OUT_OF_MEMORY_HINT = "Lower the batch size or the model size, or switch the device to CPU."
+
+# How long the app waits, when it is shutting down, for the run to save and stop.
+SHUTDOWN_SECONDS = 60.0
+
+# The statuses a run can be carried on from: it ended before its last step.
+RESUMABLE: set[RunStatus] = {"interrupted", "stopped", "failed"}
+
+
+@dataclass
+class TrainInputs:
+    """The lab tokeniser and dataset splits a run trains on, or Nones for a kind that
+    brings its own."""
+
+    tokeniser: Tokeniser | None
+    train_ids: Tensor | None  # (N_train,): the training split, as token ids
+    val_ids: Tensor | None  # (N_val,): the validation split, as token ids
+
+    def sizes(self) -> tuple[int, int]:
+        """How many tokens each split has, 0 when the kind brings its own data."""
+        if self.train_ids is None or self.val_ids is None:
+            return 0, 0
+        return len(self.train_ids), len(self.val_ids)
+
+
+def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
+    """Load the tokeniser named in `config` and encode both splits of its dataset.
+
+    A config without both a `dataset_id` and a `tokeniser_id` belongs to a kind that
+    brings its own tokeniser and data, and gets Nones. Raises `tokeniser_not_found`,
+    `tokeniser_not_ready` or `dataset_not_found`.
+    """
+    if "dataset_id" not in config or "tokeniser_id" not in config:
+        return TrainInputs(tokeniser=None, train_ids=None, val_ids=None)
+    tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
+
+    def encode(split) -> Tensor:
+        text = load_split(data_dir, config["dataset_id"], split)
+        return torch.tensor(tokeniser.encode(text), dtype=torch.long)  # (N,)
+
+    return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
+
+
+def resolve_device(config: dict) -> str:
+    """The device a run with `config` computes on: its `device`, or the machine's best for
+    "auto" (or none given). Raises `device_unavailable`."""
+    device = config.get("device", "auto")
+    return pick_device(None if device in (None, "auto") else device)
+
+
+def check_can_train(data_dir: Path, kind_id: str, config: dict) -> TrainInputs:
+    """Everything a new run is checked for before it is created: its kind exists, its
+    tokeniser and dataset load, its settings pass the kind's checks against the splits'
+    sizes, and its device is here. Returns the inputs, so they are not built twice."""
+    kind = registry.get(kind_id)
+    inputs = prepare_inputs(data_dir, config)
+    kind.validate(config, *inputs.sizes())
+    resolve_device(config)
+    return inputs
+
+
+def error_info(error: BaseException) -> dict:
+    """What to store and show for a run that failed with `error`: `{"code", "message", "hint"}`."""
+    if isinstance(error, LabError):
+        return {"code": error.code, "message": error.message, "hint": error.hint}
+    # CUDA raises its own out-of-memory error; Apple's MPS raises a plain RuntimeError.
+    if isinstance(error, torch.OutOfMemoryError) or (
+        isinstance(error, RuntimeError) and "out of memory" in str(error).lower()
+    ):
+        return {
+            "code": "out_of_memory",
+            "message": f"The device ran out of memory: {error}",
+            "hint": OUT_OF_MEMORY_HINT,
+        }
+    return {
+        "code": "training_failed",
+        "message": f"Training failed: {error}",
+        "hint": "Look at the settings and start the run again; if it fails again, the lab's log has the details.",
+    }
+
+
+def mark_interrupted_runs(store: RunStore) -> None:
+    """Mark as interrupted every run left running, paused or queued, for use when the lab starts.
+
+    No thread survives a restart, so such a run would otherwise look busy for ever.
+    An interrupted run can be carried on from its last checkpoint.
+    """
+    for run in store.list():
+        if run.status in ("running", "paused", "queued"):
+            store.set_status(run.id, "interrupted")
+
+
+class TrainingWorker:
+    """Trains one run at a time on a background thread, and takes pause, resume and stop
+    requests for it from any thread."""
+
+    def __init__(self, data_dir: Path, bus: EventBus, store: RunStore):
+        """A worker that trains runs from `store`, with inputs from `data_dir`, and
+        publishes on `bus`. Nothing runs until `start` is called."""
+        self.data_dir = Path(data_dir)
+        self.bus = bus
+        self.store = store
+        # One condition guards the state below and wakes a paused run when it changes.
+        # Its lock is re-entrant, so a method holding it can call another that takes it.
+        self._changed = threading.Condition(threading.RLock())
+        self._thread: threading.Thread | None = None
+        self._run_id: str | None = None
+        self._paused = False
+        self._stop_requested = False
+
+    @property
+    def active_run_id(self) -> str | None:
+        """The run being trained (or paused) now, or None."""
+        with self._changed:
+            return self._run_id
+
+    def check_idle(self) -> None:
+        """Raise `run_in_progress`, naming the active run, if one is training."""
+        # The condition's lock is re-entrant, so this is also called with it held.
+        with self._changed:
+            if self._run_id is None:
+                return
+            raise LabError(
+                "run_in_progress",
+                f"The run {self._run_id} is still training; only one run trains at a time.",
+                "Wait for it to finish, or stop it, then try again.",
+                status=409,
+            )
+
+    def _startable(self, run_id: str, resume: bool) -> RunInfo:
+        """The run, if it can start now; raises `run_not_found` or `run_not_resumable`."""
+        run = self.store.get(run_id)
+        if resume and run.status not in RESUMABLE:
+            raise LabError(
+                "run_not_resumable",
+                f"The run {run_id} is {run.status}, so there is nothing to carry on.",
+                "Only an interrupted, stopped or failed run can carry on.",
+                status=409,
+            )
+        return run
+
+    def _set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
+        """Record a status and announce it."""
+        self.store.set_status(run_id, status, error)
+        self.bus.publish({"type": "run.status", "run_id": run_id, "status": status, "error": error})
+
+    def start(self, run_id: str, resume: bool = False, *, inputs: TrainInputs | None = None) -> None:
+        """Begin training `run_id` on the background thread.
+
+        With `resume`, carry on from the run's last checkpoint, which needs the run to
+        be interrupted, stopped or failed; rows reported after that checkpoint are
+        dropped, and a run with no checkpoint starts again from step 0 with its rows
+        cleared. `inputs` are the tokeniser and splits if the caller has already built
+        them. Raises `run_in_progress` while another run is active.
+        """
+        # The quick checks come first, so a refusal does not wait for the inputs to load.
+        with self._changed:
+            self.check_idle()
+            run = self._startable(run_id, resume)
+        kind = registry.get(run.kind)
+        device = resolve_device(run.config)
+        if inputs is None:
+            inputs = prepare_inputs(self.data_dir, run.config)
+
+        with self._changed:
+            # Checked again: another request may have started a run while this one loaded.
+            self.check_idle()
+            run = self._startable(run_id, resume)
+            resume_step = None
+            if resume:
+                resume_step = run.checkpoints[-1] if run.checkpoints else None
+                # Steps after the checkpoint will be taken again, so their old rows go.
+                self.store.rewind(run_id, resume_step or 0)
+                run = self.store.get(run_id)
+
+            ctx = TrainContext(
+                run=run,
+                store=self.store,
+                data_dir=self.data_dir,
+                tokeniser=inputs.tokeniser,
+                train_ids=inputs.train_ids,
+                val_ids=inputs.val_ids,
+                device=device,
+                report=lambda row: self._report(run_id, row),
+                wait_if_paused=self._wait_if_paused,
+                should_stop=self._should_stop,
+                resume_step=resume_step,
+            )
+            self._run_id = run_id
+            self._paused = False
+            self._stop_requested = False
+            self._set_status(run_id, "running")
+            # A daemon thread does not keep the process alive if the app dies without
+            # shutting down; the run is then marked interrupted when the lab next starts.
+            self._thread = threading.Thread(
+                target=self._train, args=(kind, ctx), name=f"run-{run_id}", daemon=True
+            )
+            self._thread.start()
+
+    def _train(self, kind: ModelKind, ctx: TrainContext) -> None:
+        """The background thread: train, then record how the run ended."""
+        run_id = ctx.run.id
+        error = None
+        try:
+            kind.train(ctx)
+        except Exception as caught:  # any failure must end the run as failed, not kill the thread
+            logger.exception("Run %s failed", run_id)
+            error = error_info(caught)
+        with self._changed:
+            try:
+                if error is not None:
+                    status: RunStatus = "failed"
+                else:
+                    # A stop asked for as the last step finished still finished the run.
+                    reached = self.store.get(run_id)
+                    stopped_early = self._stop_requested and reached.step < reached.total_steps
+                    status = "stopped" if stopped_early else "finished"
+                self._set_status(run_id, status, error)
+            finally:
+                # Whatever happened above, the worker is free for the next run.
+                self._run_id = None
+                self._paused = False
+                self._stop_requested = False
+                self._changed.notify_all()
+
+    def _report(self, run_id: str, row: dict) -> None:
+        """Write a reported row to metrics.jsonl and publish it."""
+        self.store.append_metric(run_id, row)
+        self.bus.publish(row)
+
+    def _wait_if_paused(self) -> None:
+        """Block the training thread while the run is paused, until it is resumed or stopped."""
+        with self._changed:
+            while self._paused and not self._stop_requested:
+                self._changed.wait()
+
+    def _should_stop(self) -> bool:
+        with self._changed:
+            return self._stop_requested
+
+    def _active(self) -> str:
+        """The active run's id; raises `no_active_run` if nothing is training. Call with `_changed` held."""
+        if self._run_id is None:
+            raise LabError("no_active_run", "No run is training.", "Start a run first.", status=409)
+        return self._run_id
+
+    def pause(self) -> None:
+        """Ask the active run to wait after the step it is on. Pausing a paused run does nothing."""
+        with self._changed:
+            run_id = self._active()
+            if not self._paused and not self._stop_requested:
+                self._paused = True
+                self._set_status(run_id, "paused")
+
+    def resume(self) -> None:
+        """Let a paused run carry on. Resuming a run that is not paused does nothing."""
+        with self._changed:
+            run_id = self._active()
+            if self._paused and not self._stop_requested:
+                self._paused = False
+                self._set_status(run_id, "running")
+                self._changed.notify_all()
+
+    def stop(self) -> None:
+        """Ask the active run to save a checkpoint and stop after the step it is on; a paused
+        run stops at once. Returns without waiting: the run is "stopped" once it has."""
+        with self._changed:
+            self._active()
+            self._stop_requested = True
+            self._changed.notify_all()
+
+    def shutdown(self, timeout: float = SHUTDOWN_SECONDS) -> None:
+        """Stop the active run, if any, and wait up to `timeout` seconds for it to save."""
+        with self._changed:
+            thread = self._thread
+            if self._run_id is not None:
+                self._stop_requested = True
+                self._changed.notify_all()
+        if thread is not None:
+            thread.join(timeout)

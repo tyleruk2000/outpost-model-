@@ -17,12 +17,18 @@ class Subscription:
     def __init__(self, bus: "EventBus", loop: asyncio.AbstractEventLoop):
         self._bus = bus
         self.loop = loop
-        self.queue: asyncio.Queue[dict] = asyncio.Queue()
+        # Each event as the JSON text it was published as.
+        self.queue: asyncio.Queue[str] = asyncio.Queue()
 
     def __aiter__(self) -> "Subscription":
         return self
 
     async def __anext__(self) -> dict:
+        # Parsed afresh for each listener, so no two share (and can change) one dict.
+        return json.loads(await self.next_text())
+
+    async def next_text(self) -> str:
+        """The next event, as JSON text."""
         return await self.queue.get()
 
     async def aclose(self) -> None:
@@ -37,12 +43,19 @@ class EventBus:
         self._subscriptions: list[Subscription] = []
 
     def publish(self, event: dict) -> None:
-        """Deliver `event` to every current subscriber, each on its own event loop."""
+        """Deliver `event` to every current subscriber, each on its own event loop.
+
+        The event is turned into JSON once, here, so an event that cannot be (one
+        holding NaN, or an object JSON has no form for) raises in the caller instead of
+        breaking every open stream later.
+        """
+        # NaN and infinity are not JSON, and the browser could not parse them.
+        text = json.dumps(event, allow_nan=False)
         with self._lock:
             subscriptions = list(self._subscriptions)
         for subscription in subscriptions:
             try:
-                subscription.loop.call_soon_threadsafe(subscription.queue.put_nowait, event)
+                subscription.loop.call_soon_threadsafe(subscription.queue.put_nowait, text)
             except RuntimeError:
                 # The subscriber's loop has closed; it can no longer listen.
                 self._remove(subscription)
@@ -66,12 +79,12 @@ async def event_stream(bus: EventBus, heartbeat_seconds: float = HEARTBEAT_SECON
     try:
         while True:
             try:
-                event = await asyncio.wait_for(anext(subscription), timeout=heartbeat_seconds)
+                text = await asyncio.wait_for(subscription.next_text(), timeout=heartbeat_seconds)
             except TimeoutError:
                 # A comment keeps proxies and the browser from treating the stream as dead.
                 yield ": heartbeat\n\n"
                 continue
-            yield f"data: {json.dumps(event)}\n\n"
+            yield f"data: {text}\n\n"
     finally:
         await subscription.aclose()
 
