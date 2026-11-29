@@ -15,8 +15,9 @@ thinned evenly (`thin`). Each step means opening its file and building the model
 again, about a tenth of a second on a Medium model, so a request opens at most
 `STEPS_PER_REQUEST`: the screen asks for the timeline in pieces and shows frames as
 they arrive. Every response says which steps the whole timeline covers
-(`all_steps`), which it answered (`steps`) and which it could not open (`missing`,
-for a file removed meanwhile, or a step the run does not have).
+(`all_steps`), which it answered (`steps`) and which it could not open (`missing`:
+a step the run does not have, a file removed meanwhile, or one that would not load,
+which is also listed in `unreadable`). One bad file costs its frame, not the request.
 
 The sweep loads each step straight through the run's kind and lets it go before the
 next, rather than through `registry.load_adapter`: that keeps the two models Explore
@@ -25,6 +26,7 @@ last used in memory, and a sweep would push them out and fill memory on the way.
 
 import math
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import torch
@@ -35,7 +37,7 @@ from modellab.inspect import surprise as scoring
 from modellab.inspect.service import DECIMALS, DEVICE, _check_layer_and_head, pca_points, resolve_prompt
 from modellab.kinds import registry
 from modellab.kinds.base import ModelAdapter, require_ability
-from modellab.tokenisers.base import Token
+from modellab.tokenisers.base import Token, Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
 from modellab.training.runs import RunInfo, RunStore
 
@@ -125,13 +127,26 @@ def _timeline(data_dir: Path, run_id: str, steps: list[int] | None) -> tuple[Run
     return run, covered, chosen
 
 
-def _sweep(data_dir: Path, run: RunInfo, steps: list[int], missing: list[int]) -> Iterator[tuple[int, ModelAdapter]]:
-    """Each of `steps` the run has, loaded in turn as `(step, adapter)`, each checked
-    to offer the timeline. A step the run does not have, or whose file is gone by the
-    time it is opened, is added to `missing` and skipped.
+@dataclass
+class _Skipped:
+    """The steps a sweep could not use: every one in `missing`, and those whose file
+    was there but could not be read (damaged, or from a version of the lab whose
+    checkpoints this one cannot rebuild) also in `unreadable`, so the screen can say why."""
 
-    Only one model is held at a time (two while the next is loading): the caller
-    takes what it needs from each before asking for the next.
+    missing: list[int] = field(default_factory=list)
+    unreadable: list[int] = field(default_factory=list)
+
+
+def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) -> Iterator[tuple[int, ModelAdapter]]:
+    """Each of `steps` the run has, loaded in turn as `(step, adapter)`, each checked
+    to offer the timeline. A step that cannot be loaded is recorded in `skipped` and
+    passed over: one the run does not have, one whose file is gone by the time it is
+    opened, and one that fails to load for any other reason (`unreadable`). One bad
+    file costs its frame, not the whole timeline.
+
+    Only one model is held at a time (two while the next is loading): the sweep drops
+    its reference after each yield, and the caller drops its own before asking for the
+    next.
     """
     store = RunStore(data_dir)
     kind = registry.get(run.kind)
@@ -142,24 +157,54 @@ def _sweep(data_dir: Path, run: RunInfo, steps: list[int], missing: list[int]) -
         elif step in run.snapshots:
             path = store.snapshot_path(run.id, step)
         else:
-            missing.append(step)
+            skipped.missing.append(step)
             continue
         try:
             adapter = kind.load(run, path, data_dir, DEVICE)
         except FileNotFoundError:
-            missing.append(step)  # listed when the request began, deleted since
+            skipped.missing.append(step)  # listed when the request began, deleted since
+            continue
+        # Any other failure to load is this file's fault, not the request's: damaged
+        # (`checkpoint_unreadable`), or saved by a version of the lab this one cannot rebuild.
+        except Exception:  # noqa: BLE001
+            skipped.missing.append(step)
+            skipped.unreadable.append(step)
             continue
         yield step, require_ability(adapter, "timeline")
+        del adapter
 
 
-def _nothing_opened(run_id: str, missing: list[int]) -> LabError:
+def _nothing_opened(run_id: str, skipped: _Skipped) -> LabError:
     return LabError(
         "checkpoint_not_found",
-        f"None of the steps asked for ({', '.join(map(str, missing))}) could be opened in run {run_id}: "
-        "they are not saved, or were removed.",
+        f"None of the steps asked for ({', '.join(map(str, skipped.missing))}) could be opened in run {run_id}: "
+        + (
+            f"{', '.join(map(str, skipped.unreadable))} could not be read, the rest are not saved or were removed."
+            if skipped.unreadable
+            else "they are not saved, or were removed."
+        ),
         "Ask for the run's timeline again, to see which steps it has now.",
         status=404,
     )
+
+
+def _check_shape(run: RunInfo, layer: int, head: int) -> None:
+    """Refuse a layer or head the run's settings say its model does not have, before
+    any checkpoint is opened. A kind whose settings do not name its shape is checked
+    on its first loaded model instead."""
+    n_layer, n_head = run.config.get("n_layer"), run.config.get("n_head")
+    if isinstance(n_layer, int) and not 0 <= layer < n_layer:
+        raise LabError(
+            "bad_layer",
+            f"There is no layer {layer}; this model's layers are numbered 0 to {n_layer - 1}.",
+            "Choose one of the model's layers.",
+        )
+    if isinstance(n_head, int) and not 0 <= head < n_head:
+        raise LabError(
+            "bad_layer",
+            f"There is no head {head}; each layer's heads are numbered 0 to {n_head - 1}.",
+            "Choose one of the layer's heads.",
+        )
 
 
 def attention(
@@ -177,21 +222,22 @@ def attention(
     The prompt (`text`, or token ids) is read as Explore reads it: cut to the model's
     context, `position` None for its last token. Returns `{"tokens", "position",
     "truncated", "unknown", "layer", "head", "rows", "entropy", "uniform_entropy",
-    "steps", "all_steps", "missing"}`: `rows[k]` is the row (T,) at `steps[k]`, how
-    much the token looks at each token (zero after it, summing to 1); `entropy[k]` is
-    that row's entropy in nats, -sum p ln p: 0 for a head that looks at one token
-    alone, and `uniform_entropy`, ln(position + 1), for one that looks at every token
-    up to it evenly.
+    "steps", "all_steps", "missing", "unreadable"}`: `rows[k]` is the row (T,) at
+    `steps[k]`, how much the token looks at each token (zero after it, summing to 1);
+    `entropy[k]` is that row's entropy in nats, -sum p ln p: 0 for a head that looks
+    at one token alone, and `uniform_entropy`, ln(position + 1), for one that looks at
+    every token up to it evenly.
 
     Raises `bad_steps`, `bad_layer`, `bad_position`, `capture_unavailable`,
     `ability_unavailable`, the prompt's errors (`prompt_ids`), and
     `checkpoint_not_found` when no step could be opened.
     """
     run, covered, chosen = _timeline(data_dir, run_id, steps)
-    missing: list[int] = []
+    _check_shape(run, layer, head)
+    skipped = _Skipped()
     answered, rows, entropies = [], [], []
     prompt = None
-    for step, adapter in _sweep(data_dir, run, chosen, missing):
+    for step, adapter in _sweep(data_dir, run, chosen, skipped):
         if prompt is None:
             # Every step of a run has the same tokeniser and shape, so the prompt and
             # the head are checked once, on the first step opened.
@@ -206,13 +252,14 @@ def attention(
                 f"The timeline's attention needs attn, which this {adapter.describe()['kind']} model does not report.",
                 "Choose a panel this model supports.",
             )
-        row = captured["attn"][layer][head][at].double()  # (T,): token `at` looking at each token
+        del adapter  # before the next is loaded: one model at a time
+        row = captured.pop("attn")[layer][head][at].double()  # (T,): token `at` looking at each token
         looked = row[row > 0]  # 0 ln 0 counts as 0
         answered.append(step)
         rows.append(torch.round(row, decimals=DECIMALS).tolist())
         entropies.append(round(float(-(looked * looked.log()).sum()), DECIMALS))
     if prompt is None:
-        raise _nothing_opened(run_id, missing)
+        raise _nothing_opened(run_id, skipped)
     prompt_tokens, truncated, at = prompt
     return {
         "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in prompt_tokens],
@@ -226,66 +273,135 @@ def attention(
         "uniform_entropy": round(math.log(at + 1), DECIMALS),
         "steps": answered,
         "all_steps": covered,
-        "missing": missing,
+        "missing": skipped.missing,
+        "unreadable": skipped.unreadable,
     }
 
 
-def vocab_map(data_dir: Path, run_id: str, steps: list[int] | None = None) -> dict:
-    """The vocabulary map at each step asked for, each frame turned to match the run's
-    last step.
+def _reference(
+    data_dir: Path, run: RunInfo, covered: list[int], asked: int | None
+) -> tuple[int, tuple[Tensor, float], Tokeniser, list[int]]:
+    """The step every frame of the map is turned to match, its map
+    (`service.pca_points`), the run's tokeniser, and the later steps passed over
+    because they could not be read.
+
+    `asked` None means the timeline's final step; if that file is there but cannot be
+    read, the latest step before it that can be read is used instead, so one damaged
+    file does not make the whole map unusable. A step asked for must be one the run
+    has. Raises `bad_reference_step` for one it does not have, and
+    `checkpoint_not_found` when the reference (asked for, or the final step) is gone,
+    or cannot be read when asked for, or no step at all can be read.
+    """
+    if asked is not None and asked not in run.steps_available:
+        raise LabError(
+            "bad_reference_step",
+            f"The run {run.id} has no saved step {asked} to turn the map's frames to match.",
+            "Send the reference_step of the timeline's first response, or none for the run's final step.",
+        )
+    candidates = [asked] if asked is not None else list(reversed(covered))
+    passed_over: list[int] = []
+    for candidate in candidates:
+        skipped = _Skipped()
+        for step, adapter in _sweep(data_dir, run, [candidate], skipped):
+            return step, pca_points(adapter.embedding_table()), adapter.tokeniser, passed_over
+        if candidate not in skipped.unreadable or asked is not None:
+            # Gone rather than unreadable, or the very step asked for: say so.
+            how = "could not be read" if candidate in skipped.unreadable else "was removed while the map was being read"
+            which = "the step asked for" if asked is not None else "the run's final step"
+            raise LabError(
+                "checkpoint_not_found",
+                f"Every frame of the map is turned to match one step, here {which} ({candidate}), "
+                f"and step {candidate} of run {run.id} {how}.",
+                "Ask for the run's timeline again.",
+                status=404,
+            )
+        passed_over.append(candidate)
+    raise LabError(
+        "checkpoint_not_found",
+        f"None of run {run.id}'s timeline steps could be read, so there is no map to turn the others to match.",
+        "Open the run in Explore to see whether its checkpoints load.",
+        status=404,
+    )
+
+
+def vocab_map(
+    data_dir: Path, run_id: str, steps: list[int] | None = None, reference_step: int | None = None
+) -> dict:
+    """The vocabulary map at each step asked for, each frame turned to match one
+    reference step: the run's final step, unless `reference_step` names another.
 
     Each frame is that step's embedding table projected onto its own first two
     principal directions, exactly as Explore's vocabulary map (`service.pca_points`).
     Then the whole frame is rotated, or reflected, to lie as close as it can to the
-    final step's map (`align`, over every token's point). Aligning to one fixed frame,
-    rather than each frame to the one before, means a frame's points do not depend on
-    which other steps were fetched with it, so the screen can fetch the timeline in
-    pieces and still get the same coordinates; and the last frame is Explore's own map
-    of that step. It costs one more step opened per request (the final one).
+    reference step's map (`align`, over every token's point). It is never scaled: when
+    the points spread out or draw together, the embeddings did. Aligning to one fixed
+    frame, rather than each frame to the one before, means a frame's points do not
+    depend on which other steps were fetched with it, so the screen can fetch the
+    timeline in pieces and still get the same coordinates; and the reference frame is
+    left as it is, so it is Explore's own map of that step. It costs one more step
+    opened per request.
 
-    Returns `{"steps", "frames", "explained", "tokens", "shown", "of", "chosen_by",
-    "reference_step", "all_steps", "missing"}`: `frames[k]` is `[{"id", "x", "y"}]`
-    for the tokens in `tokens` at `steps[k]`; `explained[k]` is the fraction of that
-    step's embeddings' spread its two axes show together (per axis would mean
-    nothing once the frame is turned); `shown` of the vocabulary's `of` tokens are
-    drawn, chosen by `chosen_by` (see `shown_ids`).
+    A run still training saves new steps between pieces, which would move its final
+    step: the screen should send back the `reference_step` of its first response with
+    every later piece, so every frame is turned to match the same one.
 
-    Raises `bad_steps`, `ability_unavailable`, and `checkpoint_not_found` when the
-    final step or every step asked for could not be opened.
+    Turning only makes sense between two pictures of the same kind. Early in a run the
+    embeddings are near their random start, and their two widest directions span a
+    different plane of the C-dimensional space from the final map's, so the best turn
+    still leaves them far from it: `fit[k]` says how far, as |X R - Ref|^2 / |Ref|^2 over
+    every token (0 for a perfect match, about 1 or more for a frame with nothing in
+    common with the reference). A frame with a large `fit` is placed as well as it can
+    be, which means little.
+
+    Returns `{"steps", "frames", "explained", "fit", "tokens", "shown", "of",
+    "chosen_by", "reference_step", "all_steps", "missing", "unreadable"}`: `frames[k]`
+    is `[{"id", "x", "y"}]` for the tokens in `tokens` at `steps[k]`; `explained[k]` is
+    the fraction of that step's embeddings' spread its two axes show together (per axis
+    would mean nothing once the frame is turned); `shown` of the vocabulary's `of`
+    tokens are drawn, chosen by `chosen_by` (see `shown_ids`). If the final step cannot
+    be read, the latest that can is the reference, and `reference_step` says which.
+
+    Raises `bad_steps`, `bad_reference_step`, `ability_unavailable`, and
+    `checkpoint_not_found` when the reference or every step asked for could not be
+    opened (see `_reference`).
     """
     run, covered, chosen = _timeline(data_dir, run_id, steps)
-    reference_step = covered[-1]
-    missing: list[int] = []
-    # Every point of each step (V, 2) is small, so all are kept and turned at the end,
-    # once the reference is known. The reference is the latest step, so it comes last.
-    found: dict[int, tuple[Tensor, float]] = {}
-    for step, adapter in _sweep(data_dir, run, sorted({*chosen, reference_step}), missing):
+    reference_step, reference_map, tokeniser, passed_over = _reference(data_dir, run, covered, reference_step)
+    skipped = _Skipped()
+    # The reference has been opened already; any later step it passed over could not be read.
+    for step in passed_over:
+        if step in chosen:
+            skipped.missing.append(step)
+            skipped.unreadable.append(step)
+    # Every point of each step (V, 2) is small, so all are kept and turned at the end.
+    found: dict[int, tuple[Tensor, float]] = {reference_step: reference_map}
+    to_load = [step for step in chosen if step != reference_step and step not in passed_over]
+    for step, adapter in _sweep(data_dir, run, to_load, skipped):
         found[step] = pca_points(adapter.embedding_table())
-        tokeniser = adapter.tokeniser
-    if reference_step not in found:
-        raise LabError(
-            "checkpoint_not_found",
-            f"The last saved step of run {run_id} ({reference_step}), which every frame is turned to match, "
-            "was removed while the timeline was being read.",
-            "Ask for the run's timeline again.",
-            status=404,
-        )
-    missing = [step for step in missing if step in chosen]
+        del adapter  # before the next is loaded: one model at a time
     answered = [step for step in chosen if step in found]
     if not answered:
-        raise _nothing_opened(run_id, missing)
-    reference = found[reference_step][0].double()  # (V, 2)
+        raise _nothing_opened(run_id, skipped)
+    missing = sorted(skipped.missing)
+    unreadable = sorted(skipped.unreadable)
+    reference = reference_map[0].double()  # (V, 2)
     vocab_size = reference.shape[0]
     shown, chosen_by = shown_ids(vocab_size)
-    frames = []
+    reference_size = float(reference.square().sum())
+    frames, fits = [], []
     for step in answered:
-        points, _ = found[step]
-        turned = torch.round(align(points.double(), reference)[shown], decimals=DECIMALS).tolist()  # (shown, 2)
-        frames.append([{"id": id, "x": x, "y": y} for id, (x, y) in zip(shown, turned, strict=True)])
+        points = found[step][0].double()  # (V, 2)
+        # The reference is left exactly as Explore draws it.
+        turned = points if step == reference_step else align(points, reference)  # (V, 2)
+        residual = float((turned - reference).square().sum())
+        fits.append(round(residual / reference_size, DECIMALS) if reference_size > 0 else 0.0)
+        rounded = torch.round(turned[shown], decimals=DECIMALS).tolist()  # (shown, 2)
+        frames.append([{"id": id, "x": x, "y": y} for id, (x, y) in zip(shown, rounded, strict=True)])
     return {
         "steps": answered,
         "frames": frames,
         "explained": [round(found[step][1], DECIMALS) for step in answered],
+        "fit": fits,
         "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in shown],
         "shown": len(shown),
         "of": vocab_size,
@@ -293,6 +409,7 @@ def vocab_map(data_dir: Path, run_id: str, steps: list[int] | None = None) -> di
         "reference_step": reference_step,
         "all_steps": covered,
         "missing": missing,
+        "unreadable": unreadable,
     }
 
 
@@ -303,38 +420,37 @@ def surprise(
 
     Each step scores the passage as Explore's Surprise does (`surprise.surprise`).
     Returns `{"tokens", "unknown", "uniform_loss", "mean_loss", "losses", "steps",
-    "all_steps", "missing"}`: `losses[k]` has each token's loss at `steps[k]` (None
-    for the first token, which nothing came before), and `mean_loss[k]` their mean.
+    "all_steps", "missing", "unreadable"}`: `losses[k]` has each token's loss at
+    `steps[k]` (None for the first token, which nothing came before), and
+    `mean_loss[k]` their mean.
 
     Raises `text_too_long` past `MAX_SURPRISE_TOKENS` tokens (the passage is read once
-    for every step), `bad_steps`, `ability_unavailable` (for the timeline or for
-    surprise), the prompt's errors, and `checkpoint_not_found` when no step could be
-    opened.
+    for every step; ids are counted before any checkpoint is opened), `bad_steps`,
+    `ability_unavailable` (for the timeline or for surprise), the prompt's errors, and
+    `checkpoint_not_found` when no step could be opened.
     """
     run, covered, chosen = _timeline(data_dir, run_id, steps)
-    missing: list[int] = []
+    if ids is not None and len(ids) > MAX_SURPRISE_TOKENS:
+        raise _too_long(len(ids))
+    skipped = _Skipped()
     answered, losses, means = [], [], []
     passage = None
-    for step, adapter in _sweep(data_dir, run, chosen, missing):
+    for step, adapter in _sweep(data_dir, run, chosen, skipped):
         require_ability(adapter, "surprise")
         if passage is None:
             passage = prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], text, ids)
             if len(passage) > MAX_SURPRISE_TOKENS:
-                raise LabError(
-                    "text_too_long",
-                    f"The passage is {len(passage):,} tokens; the timeline reads at most {MAX_SURPRISE_TOKENS}, "
-                    "since it reads the passage once for every step.",
-                    "Choose a shorter passage.",
-                )
+                raise _too_long(len(passage))
             tokeniser = adapter.tokeniser
             vocab_size = adapter.describe()["vocab_size"]
         scored = scoring.surprise(adapter, passage)
+        del adapter  # before the next is loaded: one model at a time
         mean = scoring.mean_loss(scored)
         answered.append(step)
         losses.append([None if token["loss"] is None else round(token["loss"], DECIMALS) for token in scored])
         means.append(None if mean is None else round(mean, DECIMALS))
     if passage is None:
-        raise _nothing_opened(run_id, missing)
+        raise _nothing_opened(run_id, skipped)
     return {
         "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in passage],
         "unknown": [index for index, id in enumerate(passage) if id == tokeniser.unknown_id],
@@ -343,5 +459,15 @@ def surprise(
         "losses": losses,
         "steps": answered,
         "all_steps": covered,
-        "missing": missing,
+        "missing": skipped.missing,
+        "unreadable": skipped.unreadable,
     }
+
+
+def _too_long(tokens: int) -> LabError:
+    return LabError(
+        "text_too_long",
+        f"The passage is {tokens:,} tokens; the timeline reads at most {MAX_SURPRISE_TOKENS}, "
+        "since it reads the passage once for every step.",
+        "Choose a shorter passage.",
+    )

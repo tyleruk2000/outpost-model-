@@ -15,6 +15,7 @@ import torch
 from test_kinds import trained_run as train_by_hand
 from test_runs_api import sample_config, start, wait_for_status
 
+from modellab.errors import LabError
 from modellab.inspect import timeline
 from modellab.kinds import gpt_kind, registry
 from modellab.kinds.gpt_kind import GPTKind
@@ -129,9 +130,73 @@ def test_a_step_that_cannot_be_opened_is_listed_as_missing(trained_lab, run, mon
     monkeypatch.setattr(GPTKind, "load", load)
     found = ok(attention(trained_lab, run["id"], text=PROMPT))
     assert found["steps"] == [5, 15, 20, 25, 30] and found["missing"] == [10]
-    assert len(found["rows"]) == 5
+    assert found["unreadable"] == [] and len(found["rows"]) == 5
     # A step asked for that the run does not have is missing too.
     assert ok(surprise(trained_lab, run["id"], text=PASSAGE, steps=[5, 6]))["missing"] == [6]
+
+
+def unreadable_at(monkeypatch, *names: str) -> None:
+    """Make the files with these names fail to load as a damaged checkpoint does."""
+    real = GPTKind.load
+
+    def load(self, info, checkpoint, data_dir, device):
+        if checkpoint.name in names:
+            raise LabError("checkpoint_unreadable", f"The checkpoint {checkpoint.name} cannot be read.", "")
+        return real(self, info, checkpoint, data_dir, device)
+
+    monkeypatch.setattr(GPTKind, "load", load)
+
+
+def test_a_step_that_cannot_be_read_is_skipped_and_said_so(trained_lab, run, monkeypatch):
+    unreadable_at(monkeypatch, "step_15.pt")
+    for found in (ok(attention(trained_lab, run["id"], text=PROMPT)), ok(vocab_map(trained_lab, run["id"])),
+                  ok(surprise(trained_lab, run["id"], text=PASSAGE))):
+        assert found["steps"] == [5, 10, 20, 25, 30]
+        assert (found["missing"], found["unreadable"]) == ([15], [15])
+    # Nothing readable at all: a refusal that says why.
+    refused = error(attention(trained_lab, run["id"], text=PROMPT, steps=[15]), 404)
+    assert refused["code"] == "checkpoint_not_found" and "could not be read" in refused["message"]
+
+
+def test_an_unreadable_final_step_makes_the_latest_readable_one_the_maps_reference(trained_lab, run, monkeypatch):
+    unreadable_at(monkeypatch, "step_30.pt")
+    found = ok(vocab_map(trained_lab, run["id"]))
+    assert found["reference_step"] == 25
+    assert found["steps"] == [5, 10, 15, 20, 25]
+    assert (found["missing"], found["unreadable"]) == ([30], [30])
+    assert found["fit"][-1] == 0  # the reference, left as it is
+    final = unaligned(trained_lab, run["id"], [25])[0]
+    assert found["frames"][-1] == [{"id": point["id"], "x": point["x"], "y": point["y"]} for point in final]
+
+
+def test_a_missing_or_unknown_reference_is_refused_clearly(trained_lab, run, monkeypatch):
+    with pytest.raises(LabError) as caught:
+        timeline.vocab_map(trained_lab.data_dir, run["id"], [5], reference_step=7)
+    assert caught.value.code == "bad_reference_step" and "7" in caught.value.message
+    unreadable_at(monkeypatch, "step_20.pt")
+    with pytest.raises(LabError) as caught:
+        timeline.vocab_map(trained_lab.data_dir, run["id"], [5], reference_step=20)
+    assert caught.value.code == "checkpoint_not_found"
+    assert "step asked for (20)" in caught.value.message and "turned to match" in caught.value.message
+
+
+def test_a_reference_step_sent_back_keeps_every_piece_turned_to_the_same_frame(trained_lab, run):
+    together = timeline.vocab_map(trained_lab.data_dir, run["id"], [5, 10, 15, 20], reference_step=20)
+    first = timeline.vocab_map(trained_lab.data_dir, run["id"], [5, 10], reference_step=20)
+    rest = timeline.vocab_map(trained_lab.data_dir, run["id"], [15, 20], reference_step=20)
+    assert first["reference_step"] == rest["reference_step"] == 20
+    assert first["frames"] + rest["frames"] == together["frames"]
+    assert together["frames"] != ok(vocab_map(trained_lab, run["id"], [5, 10, 15, 20]))["frames"]
+
+
+def test_what_can_be_checked_is_checked_before_any_step_is_opened(trained_lab, run, monkeypatch):
+    def load(*args):
+        raise AssertionError("a checkpoint was opened")
+
+    monkeypatch.setattr(GPTKind, "load", load)
+    assert error(attention(trained_lab, run["id"], text=PROMPT, layer=2))["code"] == "bad_layer"
+    assert error(attention(trained_lab, run["id"], text=PROMPT, head=2))["code"] == "bad_layer"
+    assert error(surprise(trained_lab, run["id"], ids=[1] * 513))["code"] == "text_too_long"
 
 
 def test_the_timeline_needs_the_ability(trained_lab, run, monkeypatch):
@@ -203,8 +268,11 @@ def test_the_vocab_map_has_a_frame_for_every_step_ending_at_explores_map(trained
     assert found["steps"] == [5, 10, 15, 20, 25, 30] and found["reference_step"] == 30
     assert (found["shown"], found["of"], found["chosen_by"]) == (len(vocab), len(vocab), "all")
     assert found["tokens"] == vocab
-    assert len(found["frames"]) == len(found["explained"]) == 6
+    assert len(found["frames"]) == len(found["explained"]) == len(found["fit"]) == 6
     assert all(0 < explained <= 1 for explained in found["explained"])
+    # The reference fits itself exactly; the others as well as a turn allows.
+    assert found["fit"][-1] == 0 and all(fit >= 0 for fit in found["fit"])
+    assert found["unreadable"] == []
     # Every frame is turned to match the last, which is therefore Explore's own map.
     final = unaligned(trained_lab, run["id"], [30])[0]
     assert found["frames"][-1] == [{"id": point["id"], "x": point["x"], "y": point["y"]} for point in final]
