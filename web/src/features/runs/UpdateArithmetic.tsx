@@ -5,9 +5,28 @@
  * value, as the step left it, is shown underneath to compare.
  */
 
-import { useId } from "react";
+import { Fragment, useId } from "react";
 import type { OneStepResult } from "../../api/types";
 import { agreement, FIGURES, type SumLine, updateLines, written } from "./oneStep";
+
+/** `text` with a line-break opportunity after each ".", so `blocks.1.ln_2.bias` wraps between its parts, not inside a word. */
+function BreakAtDots({ text }: { text: string }) {
+  const pieces = text.split(".");
+  return (
+    <>
+      {pieces.map((piece, index) => (
+        <Fragment key={index}>
+          {piece}
+          {index < pieces.length - 1 ? (
+            <>
+              .<wbr />
+            </>
+          ) : null}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 /**
  * One written-out sum: its title, its rule in symbols, then the numbers, each with
@@ -33,7 +52,7 @@ export function SumLineView({ line }: { line: SumLine }) {
               <span className="visually-hidden">{part.label}, </span>
               <span className="sum__value">{written(part.value)}</span>
               <span className="sum__label" aria-hidden="true">
-                {part.label}
+                <BreakAtDots text={part.label} />
               </span>
             </span>
           ),

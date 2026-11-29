@@ -285,20 +285,29 @@ function Controls({ run, request, go }: { run: RunInfo; request: OneStepRequest;
 }
 
 /**
- * What a step on the run's own batch has in common with the step the run itself took:
- * always the batch; the numbers too, unless dropout drew differently here or the run
- * trained on another device, whose arithmetic rounds differently from this CPU's.
+ * What a step on the run's own batch has in common with the run's own step: always
+ * the batch; the numbers too only when that is known to hold. It holds when the run
+ * has no dropout and trained on the CPU throughout. The run records the device of its
+ * last session only (`hardware_summary`, and nothing until a session ends), so the
+ * CPU is known only when the run's settings name it (`device: "cpu"`, the same for
+ * every session); with "auto" a session may have used a GPU.
  */
 export function sameAsTheRun(result: OneStepResult, run: RunInfo): string {
-  const which = result.from_step === null ? "first" : "next";
-  const device = run.hardware_summary?.device;
+  const fresh = result.from_step === null;
+  const batch = fresh ? "the run's very first batch" : "the run's very next batch";
+  const setting = typeof run.config.device === "string" ? run.config.device : null;
+  const last = run.hardware_summary?.device ?? null;
+  const gpu = setting === "cuda" || setting === "mps" ? setting : last !== null && last !== "cpu" ? last : null;
   if (result.dropout > 0) {
-    return `It is the run's very ${which} batch. With dropout on, the numbers dropped here are not the ones the run dropped, so the step differs a little from the run's.`;
+    return `It is ${batch}. With dropout on, the numbers dropped here are not the ones the run dropped, so the run's own step differs a little.`;
   }
-  if (device && device !== "cpu") {
-    return `It is the run's very ${which} batch. The run trained on ${device}, which rounds its arithmetic a little differently from the CPU used here, so the numbers may differ from the run's in their last figures.`;
+  if (gpu) {
+    return `It is ${batch}. The run trained on ${gpu}, which rounds its arithmetic a little differently from the CPU used here, so the numbers may differ from the run's own step in their last figures.`;
   }
-  return `It is the very step the run took ${which === "first" ? "first" : "next"}.`;
+  if (setting === "cpu" && (last === null || last === "cpu")) {
+    return fresh ? "It is the run's own first step, number for number." : "It is the very step the run took next, number for number.";
+  }
+  return `It is ${batch}; if the run trained on a GPU, its own step differs a little, in the last figures.`;
 }
 
 interface StepsProps {

@@ -928,7 +928,8 @@
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   text-align: center;
-  overflow-wrap: anywhere;
+  /* Break at the "." the label offers (`<wbr>`), and inside a word only when one part alone is too long. */
+  overflow-wrap: break-word;
 }
 
 .update-arithmetic__check {

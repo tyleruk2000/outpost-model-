@@ -260,11 +260,22 @@ describe("One step", () => {
     expect(seedProblemOf("-3")).not.toBeNull();
   });
 
-  it("says a step on the run's own batch is the run's step only when it can be", () => {
-    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, run)).toBe("It is the very step the run took next.");
-    expect(sameAsTheRun({ ...withDropout, seed: null }, dropoutRun)).toMatch(/very next batch\. With dropout on, the numbers dropped here are not the ones the run dropped/);
-    const onGpu: RunInfo = { ...run, hardware_summary: { ...(run.hardware_summary ?? {}), device: "cuda" } as RunInfo["hardware_summary"] };
-    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, onGpu)).toMatch(/The run trained on cuda/);
+  it("says a step on the run's own batch is the run's step only when that is known", () => {
+    const onCpu: RunInfo = { ...run, config: { ...run.config, device: "cpu" } };
+    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, onCpu)).toBe("It is the very step the run took next, number for number.");
+    expect(sameAsTheRun({ ...fromCheckpoint, seed: null, from_step: null }, onCpu)).toBe("It is the run's own first step, number for number.");
+    // "auto" with no summary yet: a session may have used a GPU.
+    const auto: RunInfo = { ...run, config: { ...run.config, device: "auto" }, hardware_summary: null };
+    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, auto)).toBe("It is the run's very next batch; if the run trained on a GPU, its own step differs a little, in the last figures.");
+    // A GPU named in the settings, before any summary is written.
+    const cuda: RunInfo = { ...run, config: { ...run.config, device: "cuda" }, hardware_summary: null };
+    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, cuda)).toMatch(/The run trained on cuda/);
+    // A summary naming a GPU, with "auto" in the settings.
+    const lastOnGpu: RunInfo = { ...auto, hardware_summary: { ...(run.hardware_summary ?? {}), device: "mps" } as RunInfo["hardware_summary"] };
+    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, lastOnGpu)).toMatch(/The run trained on mps/);
+    expect(sameAsTheRun({ ...withDropout, seed: null }, { ...dropoutRun, config: { ...dropoutRun.config, device: "cpu" } })).toMatch(
+      /very next batch\. With dropout on, the numbers dropped here are not the ones the run dropped/,
+    );
   });
 
   it("says plainly when the run is gone", async () => {

@@ -195,7 +195,7 @@ export function BackwardStage({ result }: { result: OneStepResult }) {
           </ol>
           <p className="one-step__text">
             The loop measures it from every gradient number itself: {written(total)}
-            {sameTotal.kind === "same" ? ", the same to the figures shown." : `, ${written(sameTotal.difference)} away, from rounding each norm to the figures shown.`}
+            {sameTotal.kind === "same" ? ", the same to the figures shown." : `, ${written(sameTotal.difference)} away, most likely from rounding each norm to the figures shown.`}
           </p>
         </details>
       </div>
