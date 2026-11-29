@@ -405,8 +405,9 @@ def test_a_split_with_files_over_50_mb_says_what_it_would_download(lab, site):
     train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
     assert train["fetchable"] is True and train["needs_download"] is True and train["reason"] is None
     assert train["needs_confirmation"] is True and train["download_bytes_at_most"] == train["parquet_bytes"]
-    assert train["largest_file_bytes"] == 60_000_000
+    assert train["first_file_bytes"] == train["largest_file_bytes"] == 60_000_000
     mixed = lab.client.get("/api/hub/datasets/lab/mixed").json()["configs"][0]["splits"][0]
+    assert 0 < mixed["first_file_bytes"] < mixed["largest_file_bytes"]
     assert mixed["needs_download"] is True and mixed["download_bytes_at_most"] == mixed["parquet_bytes"] > 60_000_000
     small = lab.client.get("/api/hub/datasets/lab/stories").json()["configs"][0]["splits"][0]
     assert small["needs_download"] is False and small["needs_confirmation"] is False
@@ -415,6 +416,7 @@ def test_a_split_with_files_over_50_mb_says_what_it_would_download(lab, site):
 def test_a_split_whose_first_file_is_larger_than_a_dataset_may_take_says_so(lab, site, monkeypatch):
     monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", "50000000")
     train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
+    assert train["cap_bytes"] == 50_000_000
     assert train["fetchable"] is False and "first Parquet file is 60 MB" in train["reason"] and "a dataset may take" in train["reason"]
 
 

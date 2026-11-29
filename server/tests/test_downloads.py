@@ -1267,6 +1267,45 @@ def test_a_file_of_unknown_size_is_taken_once_confirmed_and_held_to_what_the_cap
     lab.client.post(f"/api/datasets/{dataset_id}/cancel")
 
 
+@pytest.mark.parametrize(("shown", "active"), [(100_023, 300_000), (300_000, 100_023)])
+def test_unknown_size_download_obeys_both_the_confirmed_ceiling_and_the_active_cap(site, api, monkeypatch, shown, active):
+    lab, service, _ = api
+    site.files["novel.txt"] = Served(story_text(140_000), ranges=False, no_length=True)
+    url = site.url("novel.txt")
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", str(shown))
+    checked = lab.client.post("/api/downloads/check", json={"url": url}).json()
+    assert checked["bytes"] is None and checked["cap_bytes"] == shown
+    # A different cap is in force when the saved choice is used.
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", str(active))
+    source = {"type": "url", "url": url, "confirmed_bytes": "unknown", "confirmed_limit_bytes": checked["cap_bytes"]}
+    response = lab.client.post("/api/datasets", json={"name": "bounded", "sources": [source]})
+    assert response.status_code == 200, response.text
+    dataset_id = response.json()["id"]
+    try:
+        until(lambda: service.for_dataset(dataset_id) and service.for_dataset(dataset_id)[0]["state"] == "needs_attention")
+        transfer, = service.for_dataset(dataset_id)
+        assert transfer["error"]["code"] == "too_large"
+        assert f"{min(shown, active):,} bytes" in transfer["error"]["message"]
+        assert transfer["received_bytes"] <= min(shown, active)
+        assert not (lab.data_dir / transfer["file_path"]).exists()
+    finally:
+        lab.client.post(f"/api/datasets/{dataset_id}/cancel")
+
+
+@pytest.mark.parametrize("consent", [
+    {"confirmed_limit_bytes": 1200},
+    {"confirmed_bytes": 500, "confirmed_limit_bytes": 1200},
+    {"confirmed_bytes": "unknown", "confirmed_limit_bytes": 0},
+    {"confirmed_bytes": "unknown", "confirmed_limit_bytes": True},
+])
+def test_unknown_size_ceiling_requires_positive_bytes_and_unknown_size_consent(api, consent):
+    lab, _, _ = api
+    source = {"type": "url", "url": "https://example.org/file", **consent}
+    reply = lab.client.post("/api/datasets", json={"name": "invalid", "sources": [source]})
+    assert reply.status_code == 422
+    assert lab.client.get("/api/datasets").json() == []
+
+
 def test_downloads_leave_three_checkpoints_of_the_run_ahead_free(tmp_path):
     service = dl.DownloadService(tmp_path / "data", **{**FAST_OPTIONS, "reserve_bytes": 1_000_000_000})
     assert service.reserve() == 1_000_000_000

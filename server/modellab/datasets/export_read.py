@@ -29,8 +29,8 @@ def _too_large():
                     "Choose a smaller export or increase MODELLAB_MAX_DATASET_BYTES.")
 
 
-def batches(file, row_budget):
-    """Read bounded batches of primitive columns; ignore embedded Arrow extension metadata."""
+def checked_parquet(file, row_budget):
+    """Open a bounded primitive schema without restoring Arrow extension metadata."""
     import pyarrow.parquet as pq
 
     # Arrow reads the entire footer before applying its Thrift decoding limits.
@@ -48,7 +48,12 @@ def batches(file, row_budget):
     if parquet.metadata.num_rows > row_budget or not parquet.schema_arrow.equals(records._schema()):
         raise _invalid()
     _check_parts(parquet.metadata, None)
-    yield from parquet.iter_batches(batch_size=64, use_threads=False)
+    return parquet
+
+
+def batches(file, row_budget):
+    """Read bounded batches from a portable shard."""
+    yield from checked_parquet(file, row_budget).iter_batches(batch_size=64, use_threads=False)
 
 
 def _manifest(root, max_bytes):

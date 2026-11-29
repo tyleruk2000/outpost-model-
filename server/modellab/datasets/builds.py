@@ -657,11 +657,16 @@ def _gather(
             name = src.safe_file_name(url.rstrip("/").rsplit("/", 1)[-1].split("?", 1)[0], "download")
             unknown = size == "unknown"  # the person confirmed a file whose server states no size, up to the cap
             if source.confirmed_bytes is not None and (unknown or size > src.MAX_BYTES):
-                if not unknown:
+                limit = None
+                if unknown:
+                    limit = budget.left()
+                    if source.confirmed_limit_bytes is not None:
+                        limit = min(limit, source.confirmed_limit_bytes)
+                else:
                     budget.take(size, summary["label"])  # before any of it is fetched
                 download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
                 completed = download(url, None if unknown else size, sha256, summary["label"], f"source {index}", name,
-                                f"{number}-{name}", budget.left() if unknown else None)  # fmt: skip
+                                f"{number}-{name}", limit)  # fmt: skip
                 if unknown:
                     budget.take(completed.size, summary["label"])
                 found = downloads.service_for(data_dir).detail(used[-1].download_id)
@@ -708,7 +713,7 @@ def _gather(
 
 def _read_in_child(
     manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None, data_dir: Path | None = None,
-    *, estimated_bytes: int = 0, disk_path: Path | None = None,
+    *, estimated_bytes: int = 0, disk_path: Path | None = None, seconds_limit: float | None = None,
 ) -> dict:
     """`read` (`READ`, unless given) in a child process writing into `out`, with
     `options` as its keywords, ended if the build stops or takes too long, or (given the
@@ -735,6 +740,8 @@ def _read_in_child(
         # while parsing keeps its existing CPU budget. Slow sites can time out.
         seconds += 10 * manifest[0]["max_pages"]
     cpu_seconds = build_process.CPU_LIMIT_SECONDS + extra
+    if seconds_limit is not None:
+        seconds = cpu_seconds = seconds_limit
     process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
     deadline = time.monotonic() + seconds
     service = downloads.available(data_dir) if data_dir is not None else None

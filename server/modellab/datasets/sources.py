@@ -129,11 +129,19 @@ class UrlSource(_FileSource):
     """One page or file from the web, fetched once when the dataset is made; over 50 MB,
     downloaded, once its size is confirmed (`confirmed_bytes`: the file's exact size, or
     "unknown" for a file whose server states none, taken up to the per-dataset cap and
-    counted as it arrives)."""
+    counted as it arrives). For an unknown size, confirmed_limit_bytes preserves the
+    ceiling shown when the person approved this source, including across restarts."""
 
     type: Literal["url"]
     url: str = Field(min_length=1, max_length=2000)
     confirmed_bytes: Annotated[int, Field(ge=1)] | Literal["unknown"] | None = None
+    confirmed_limit_bytes: int | None = Field(default=None, ge=1, strict=True)
+
+    @model_validator(mode="after")
+    def _ceiling_for_unknown_size(self):
+        if self.confirmed_limit_bytes is not None and self.confirmed_bytes != "unknown":
+            raise ValueError("confirmed_limit_bytes requires an explicitly confirmed unknown size")
+        return self
 
 
 class PublicSource(_Source):
@@ -454,41 +462,65 @@ class TextStats:
         self.words: Counter[str] = Counter()
         self.chars = self.word_count = self.lines = 0
         self.words_approximate = False
+        self.word_fragments = False
+        self.line_lengths: Counter[int] = Counter()
 
     def add(self, text: str) -> None:
         """Count one more text."""
         self.chars += len(text)
-        if text:
-            self.lines += text.count("\n") + (0 if text.endswith("\n") else 1)
+        unfinished = 0
         for piece in _slices(text):
+            unfinished = self._lines(piece, unfinished)
             self.characters.update(piece)
             self._words(piece)
+        self._finish_line(unfinished)
+
+    def _lines(self, piece: str, unfinished: int) -> int:
+        """Count completed lines, carrying only the length of a line crossing a read."""
+        parts = piece.split("\n")
+        if len(parts) == 1:
+            return unfinished + len(piece)
+        self.line_lengths[unfinished + len(parts[0])] += 1
+        self.line_lengths.update(map(len, parts[1:-1]))
+        self.lines += len(parts) - 1
+        return len(parts[-1])
+
+    def _finish_line(self, unfinished: int) -> None:
+        if unfinished:
+            self.line_lengths[unfinished] += 1
+            self.lines += 1
 
     def add_stream(self, pieces) -> None:
         """Count one more text that arrives in `pieces`, never held whole. The end of each
         piece after its last white space is held back for the next, so no word is cut
-        in two (as `_slices` cuts only at white space)."""
-        carry, last = "", ""
+        in two, except when an uninterrupted piece exceeds the carry limit."""
+        carry, unfinished = "", 0
+        possible_word_end = False
         for piece in pieces:
             if not piece:
                 continue
+            if possible_word_end and (piece[0].isalnum() or piece[0] in "_'’"):
+                self.word_fragments = True
+            possible_word_end = False
             self.chars += len(piece)
-            self.lines += piece.count("\n")
-            last = piece[-1]
+            unfinished = self._lines(piece, unfinished)
             self.characters.update(piece)
             text = carry + piece
             space = _LAST_SPACE.search(text)
             if space is None and len(text) < _LONGEST_CARRY:
                 carry = text
                 continue
-            cut = space.end() if space else len(text)  # ten million characters with no space: cut, to bound memory
+            cut = space.end() if space else len(text)
+            # A forced cut with word characters on either side may count one
+            # word as several. At the end of a document the same cut is exact.
+            if space is None:
+                possible_word_end = text[-1].isalnum() or text[-1] in "_'’"
             for part in _slices(text[:cut]):
                 self._words(part)
             carry = text[cut:]
         for part in _slices(carry):
             self._words(part)
-        if last and last != "\n":
-            self.lines += 1
+        self._finish_line(unfinished)
 
     def _words(self, piece: str) -> None:
         found = _WORD.findall(piece.casefold())
@@ -498,9 +530,30 @@ class TextStats:
             self.words = Counter(dict(self.words.most_common(MAX_DISTINCT_WORDS // 2)))
             self.words_approximate = True
 
+    def _line_histogram(self) -> dict | None:
+        if not self.line_lengths:
+            return None
+        low, high = min(self.line_lengths), max(self.line_lengths)
+        if low == high:
+            return {"min": low, "max": high, "counts": [self.lines]}
+        bins = min(16, high - low + 1)
+        counts = [0] * bins
+        for length, count in self.line_lengths.items():
+            index = min(bins - 1, (length - low) * bins // (high - low))
+            counts[index] += count
+        return {"min": low, "max": high, "counts": counts}
+
     def result(self) -> dict:
         """The counts, in the shape `DatasetInfo.stats` holds."""
+        counts = sorted(self.words.values(), reverse=True)
+        # Preserve the head and tail of the curve, with evenly spaced ranks on a
+        # log scale between them. A very large vocabulary still fits in the manifest.
+        ranks = set(range(1, min(TOP, len(counts)) + 1))
+        if counts:
+            ranks.update(round(len(counts) ** (i / 127)) for i in range(128))
         result = {
+            "word_ranks": [[rank, counts[rank - 1]] for rank in sorted(ranks)],
+            "line_lengths": self._line_histogram(),
             "chars": self.chars,
             "words": self.word_count,
             "lines": self.lines,
@@ -508,6 +561,7 @@ class TextStats:
             "top_words": [[word, count] for word, count in self.words.most_common(TOP)],
             "distinct_chars": len(self.characters),
         }
+        result["word_fragments"] = self.word_fragments
         if self.words_approximate:
             result["words_approximate"] = True  # the commonest words' counts are lower bounds
         return result

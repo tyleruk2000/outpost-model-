@@ -1,6 +1,7 @@
 """HTTP routes for datasets, uploads and the Hugging Face Hub."""
 
 from dataclasses import asdict
+from typing import Literal
 
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -8,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError
 
 from modellab.config import REPO_ROOT
-from modellab.datasets import hub, pipeline
+from modellab.datasets import hub, pipeline, search
 from modellab.datasets.builds import cancel_dataset, retry_dataset
 from modellab.datasets.cleaning import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
@@ -151,6 +152,23 @@ def retry(dataset_id: str, request: Request) -> dict:
     """Make a failed, cancelled or interrupted dataset again, from what it was asked for."""
     state = request.app.state
     return asdict(retry_dataset(state.data_dir, dataset_id, state.bus))
+
+
+class SearchPage(BaseModel):
+    file: int = Field(default=0, ge=0, le=99_999)
+    group: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+class TextSearch(BaseModel):
+    query: str = Field(min_length=1, max_length=200)
+    split: Literal["train", "val"] = "train"
+    cursor: SearchPage = Field(default_factory=SearchPage)
+
+
+@router.post("/api/datasets/{dataset_id}/search")
+def search_text(dataset_id: str, body: TextSearch, request: Request) -> dict:
+    """Read one part of the stored split, on request. Keep the phrase out of URLs."""
+    return search.search(request.app.state.data_dir, dataset_id, body.split, body.query, body.cursor.model_dump())
 
 
 @router.get("/api/datasets/{dataset_id}/pipeline")
