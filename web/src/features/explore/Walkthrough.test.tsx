@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { InspectRequest, InspectResult, TraceRequest } from "../../api/types";
 import { fakeFetch, type Routes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
@@ -73,6 +73,33 @@ describe("Walkthrough", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("There is no token 9.");
   });
 
+  it("says when the model sent no steps", async () => {
+    fakeFetch(routes([], {}, { "POST /api/inspect/trace": { body: { tokens, position: 3, steps: [], truncated: false } } }));
+    renderWalkthrough();
+    expect(await screen.findByText("The model sent no steps for this token.")).toBeInTheDocument();
+  });
+
+  it("keeps focus on Previous and Next at the ends, where they do nothing", async () => {
+    fakeFetch(routes([]));
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    const previous = screen.getByRole("button", { name: "Previous step" });
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(previous);
+    expect(previous).toHaveFocus();
+    expect(current()).toHaveAttribute("data-step", "tok_emb");
+    // The arrow keys still work from there.
+    await userEvent.keyboard("{ArrowRight}");
+    expect(current()).toHaveAttribute("data-step", "pos_emb");
+    expect(previous).toHaveAttribute("aria-disabled", "false");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Jump to" }), "Output");
+    const next = screen.getByRole("button", { name: "Next step" });
+    for (let i = 0; i < 3; i++) await userEvent.click(next);
+    expect(current()).toHaveAttribute("data-step", "softmax_out");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toHaveFocus();
+  });
+
   it("asks once for the prompt's ids, token and head", async () => {
     const traces: TraceRequest[] = [];
     fakeFetch(routes(traces));
@@ -89,7 +116,7 @@ describe("Walkthrough", () => {
     const ids = fakeTrace(tokens, 3, 0).steps.map((step) => step.id);
     const previous = screen.getByRole("button", { name: "Previous step" });
     const next = screen.getByRole("button", { name: "Next step" });
-    expect(previous).toBeDisabled();
+    expect(previous).toHaveAttribute("aria-disabled", "true");
     const seen: string[] = [];
     for (let index = 0; index < ids.length; index++) {
       seen.push(current().getAttribute("data-step") ?? "");
@@ -97,7 +124,7 @@ describe("Walkthrough", () => {
       if (index < ids.length - 1) await userEvent.click(next);
     }
     expect(seen).toEqual(ids);
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(previous);
     expect(current()).toHaveAttribute("data-step", ids[ids.length - 2]);
   });
@@ -189,7 +216,44 @@ describe("Walkthrough", () => {
     expect(screen.getByText("No MLP: each block is attention alone.")).toBeInTheDocument();
   });
 
+  it("names untied weights among the parts left out", async () => {
+    fakeFetch(routes([]));
+    renderWithApp(<Walkthrough inputs={inputs} position={3} result={result()} onSelectPosition={() => undefined} untied />);
+    expect(await screen.findByText(/^No weight tying:/)).toBeInTheDocument();
+  });
+
   describe("the flow view", () => {
+    const zoomOf = (container: HTMLElement) => container.querySelector(".flow__svg > g")?.getAttribute("transform");
+
+    it("keeps the person's zoom through Play again and a change of head", async () => {
+      fakeFetch(routes([]));
+      const { container } = renderWalkthrough();
+      await screen.findByTestId("walk-current");
+      await waitFor(() => expect(container.querySelectorAll('[data-flow-link="attention"]').length).toBeGreaterThan(0));
+      const fitted = zoomOf(container);
+      await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+      const zoomed = zoomOf(container);
+      expect(zoomed).not.toBe(fitted);
+      await userEvent.click(screen.getByRole("button", { name: "Play again" }));
+      expect(zoomOf(container)).toBe(zoomed);
+      await userEvent.click(screen.getByRole("button", { name: /^Block 2, head 2/ }));
+      await waitFor(() => expect(within(current()).getByText("Note for softmax in block 2, head 2.")).toBeInTheDocument());
+      expect(zoomOf(container)).toBe(zoomed);
+      await userEvent.click(screen.getByRole("button", { name: "Fit" }));
+      expect(zoomOf(container)).toBe(fitted);
+    });
+
+    it("does not move when reduced motion is asked for, and offers no replay", async () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+      fakeFetch(routes([]));
+      const { container } = renderWalkthrough();
+      await screen.findByTestId("walk-current");
+      expect(container.querySelector(".flow__svg")).not.toHaveClass("flow__svg--play");
+      expect(screen.queryByRole("button", { name: "Play again" })).not.toBeInTheDocument();
+      // Still the whole diagram.
+      expect(container.querySelectorAll('[data-flow-node="candidate"]')).toHaveLength(3);
+    });
+
     it("draws a node per token, block, head and candidate, and a link per attention weight above the threshold", async () => {
       fakeFetch(routes([]));
       const { container } = renderWalkthrough();

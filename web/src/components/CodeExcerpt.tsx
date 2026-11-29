@@ -61,7 +61,9 @@ export function CodeExcerpt({ name, highlightLine }: { name: ExcerptName; highli
   return (
     <section className="code-excerpt" aria-label={`${file}, from line ${start}`}>
       <header className="code-excerpt__header">
-        <span className="code-excerpt__file">{file}</span>
+        <span className="code-excerpt__file" title={file}>
+          {file}
+        </span>
         <span className="code-excerpt__line-ref">
           from line {start}
           {marked ? ` · line ${highlightLine} marked` : ""}

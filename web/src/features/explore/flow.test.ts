@@ -42,4 +42,13 @@ describe("flow", () => {
     expect(kinds.has("mlp")).toBe(false);
     expect(layout.stages[1]).toMatch(/no position embeddings/);
   });
+
+  it("draws a stream a block replaces with no weight, and says it is replaced", () => {
+    const trace = fakeTrace(tokens, 3, 0, { residual: false });
+    const layout = layoutFlow({ tokens, position: 3, steps: trace.steps, attention: null, nHead: 2 });
+    const into = layout.links.find((one) => one.kind === "stream" && one.target === "add-attn-0");
+    expect(into?.weight).toBeNull();
+    expect(layout.nodes.find((one) => one.id === "block-0")?.detail).toMatch(/puts in the stream's place/);
+    expect(layout.links.find((one) => one.kind === "add" && one.target === "add-attn-0")?.weight).not.toBeNull();
+  });
 });

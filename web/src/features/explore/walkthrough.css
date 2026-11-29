@@ -125,6 +125,7 @@
   stroke: var(--series-2);
 }
 
+/* Dash lengths are fractions of each line's own length (every path has pathLength 1), so short and long lines are dashed alike. */
 .flow__link--unweighted {
   stroke: var(--line-2);
   stroke-dasharray: 0.01 0.012;
@@ -138,6 +139,11 @@
 .flow__link--lit {
   opacity: 1;
   stroke-dasharray: none;
+}
+
+/* Lit, a line with no number stays dashed: hovering must not hide that cue. */
+.flow__link--lit.flow__link--unweighted {
+  stroke-dasharray: 0.01 0.012;
 }
 
 .flow__link--lit.flow__link--head_out,
@@ -293,7 +299,28 @@
 }
 
 .walk__field {
-  min-inline-size: 8rem;
+  min-inline-size: calc(2 * var(--space-8));
+}
+
+/* At either end, Previous or Next does nothing but keeps its focus (see Walkthrough.tsx). */
+.walk__controls .button[aria-disabled="true"],
+.walk__controls .button[aria-disabled="true"]:hover {
+  border-color: var(--line-control);
+  background: var(--surface-sunken);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+.walk__key {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  max-inline-size: var(--measure);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.walk__key strong {
+  color: var(--ink-2);
 }
 
 .walk__keys {
@@ -304,14 +331,16 @@
 
 .walk__body {
   display: grid;
-  grid-template-columns: minmax(11rem, 14rem) minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: var(--nav-width) minmax(0, 1.2fr) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
 
+/* Breakpoints cannot read custom properties: 80rem is --content-max (code moves under the
+   step below it) and 48rem the app's phone width (one column). */
 @media (max-width: 80rem) {
   .walk__body {
-    grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+    grid-template-columns: var(--nav-width) minmax(0, 1fr);
   }
 
   .walk__code {
@@ -333,6 +362,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  /* Layout constant: tall enough for about two blocks of steps before the list scrolls. */
   max-block-size: 32rem;
   margin: 0;
   padding: 0 var(--space-2) 0 0;
@@ -342,6 +372,7 @@
 
 @media (max-width: 48rem) {
   .walk__groups {
+    /* Layout constant: on a phone, one block's steps before the list scrolls. */
     max-block-size: 16rem;
   }
 }

@@ -19,7 +19,7 @@
 import { select } from "d3-selection";
 import { linkHorizontal } from "d3-shape";
 import { type ZoomBehavior, type ZoomTransform, zoom, zoomIdentity } from "d3-zoom";
-import { type CSSProperties, type KeyboardEvent, memo, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, memo, useCallback, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type FlowLayout, type FlowLink, type FlowNode } from "./flow";
 
 const curve = linkHorizontal<unknown, [number, number]>()
@@ -185,6 +185,11 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
   /** The whole diagram as wide as the frame (no smaller than `MIN_FIT`), in the middle of its height. */
   const fitted = () => zoomIdentity.translate(8, Math.max(8, (viewHeight - layout.height * fit) / 2)).scale(fit);
 
+  // The diagram's shape: the view is fitted again only when this or the frame's size
+  // changes, never when only the numbers do (another head or token, the attention
+  // arriving), so a person who has zoomed in stays where they are.
+  const shape = `${layout.width}x${layout.height}`;
+
   // Zoom and pan, set on the group itself so React does not redraw the diagram for it.
   useEffect(() => {
     const svg = svgRef.current;
@@ -195,10 +200,12 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
         [0, 0],
         [viewWidth, viewHeight],
       ])
-      // A plain scroll scrolls the page; Ctrl or ⌘ with it (or a pinch) zooms. An event
-      // with no window (a synthetic one) cannot start a drag, which needs the window.
+      // A plain scroll scrolls the page; Ctrl or ⌘ with it (or a pinch) zooms. On a touch
+      // screen one finger scrolls the page (with `touch-action: pan-y`) and two pan and
+      // pinch the diagram. An event with no window (a synthetic one) cannot start a drag.
       .filter((event: UIEvent) => {
         if (event.type === "wheel") return (event as WheelEvent).ctrlKey || (event as WheelEvent).metaKey;
+        if (event.type.startsWith("touch")) return (event as TouchEvent).touches.length >= 2;
         return event.type !== "dblclick" && !(event as MouseEvent).button && event.view !== null;
       })
       .on("zoom", (event: { transform: ZoomTransform }) => {
@@ -212,7 +219,8 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     return () => {
       selection.on(".zoom", null);
     };
-  }, [viewWidth, viewHeight, fit, layout]);
+    // `fitted` reads only the frame's size and the diagram's shape, which these name.
+  }, [viewWidth, viewHeight, shape]);
 
   const zoomBy = (factor: number) => {
     const svg = svgRef.current;
@@ -269,10 +277,10 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     return undefined;
   };
 
-  const onKeyDown = (event: KeyboardEvent<SVGGElement>, node: FlowNode) => {
+  const handleKey = (event: KeyboardEvent<SVGGElement>, node: FlowNode) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onChoose(node);
+      latest.current.onChoose(node);
       return;
     }
     if (event.key === "+" || event.key === "=") {
@@ -295,6 +303,12 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     reveal(next);
   };
 
+  // Handed to every part through stable functions, so a part redraws only when its own props change.
+  const latest = useRef({ handleKey, onChoose });
+  latest.current = { handleKey, onChoose };
+  const onKeyDown = useCallback((event: KeyboardEvent<SVGGElement>, node: FlowNode) => latest.current.handleKey(event, node), []);
+  const choose = useCallback((node: FlowNode) => latest.current.onChoose(node), []);
+
   const activeNode = active ? byId.get(active) : undefined;
   const animate = !still;
 
@@ -302,7 +316,7 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     <div className="flow">
       <div className="flow__toolbar">
         <span className="flow__keys" id={keysId}>
-          Drag to pan; Ctrl or ⌘ and scroll, or pinch, to zoom. With the keyboard: the arrow keys move between parts, Enter opens one, + and − zoom.
+          Drag to pan (two fingers on a touch screen); Ctrl or ⌘ and scroll, or pinch, to zoom. With the keyboard: the arrow keys move between parts, Enter opens one, + and − zoom.
         </span>
         <span className="flow__buttons">
           <button type="button" className="button button--small" onClick={() => zoomBy(1.25)}>
@@ -334,7 +348,10 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
           aria-label="Flow of the forward pass: every part of the model, from the tokens to the next-token probabilities"
           aria-describedby={`${keysId} ${readoutId}`}
         >
-          <g ref={groupRef} key={play}>
+          {/* The zoom's transform is on this group, which is never remounted; "Play again"
+              remounts only the drawing inside it. */}
+          <g ref={groupRef} transform={transformRef.current.toString()}>
+          <g key={play}>
             {nodes
               .filter((node) => node.kind === "block")
               .map((node) => (
@@ -346,7 +363,7 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
                   lit={lit?.has(node.id) ?? false}
                   onActivate={setActive}
                   onFocusPart={setFocusId}
-                  onChoose={onChoose}
+                  onChoose={choose}
                   onKeyDown={onKeyDown}
                 />
               ))}
@@ -355,7 +372,13 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
             {litLinks.length > 0 ? (
               <g className="flow__lit" aria-hidden="true">
                 {litLinks.map((link) => (
-                  <path key={link.id} className={`flow__link flow__link--lit flow__link--${link.kind}`} d={pathOf(link)} strokeWidth={Math.max(link.width, 1.5)} />
+                  <path
+                    key={link.id}
+                    className={`flow__link flow__link--lit flow__link--${link.kind}${link.weight === null ? " flow__link--unweighted" : ""}`}
+                    d={pathOf(link)}
+                    strokeWidth={Math.max(link.width, 1.5)}
+                    pathLength={1}
+                  />
                 ))}
               </g>
             ) : null}
@@ -370,10 +393,11 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
                   lit={lit?.has(node.id) ?? false}
                   onActivate={setActive}
                   onFocusPart={setFocusId}
-                  onChoose={onChoose}
+                  onChoose={choose}
                   onKeyDown={onKeyDown}
                 />
               ))}
+          </g>
           </g>
         </svg>
       </div>

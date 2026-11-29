@@ -119,20 +119,27 @@ export function blockCount(steps: TraceStep[]): number {
 }
 
 /**
- * The parts the model was built without ("break it" switches), each as a sentence,
- * read from which steps the trace holds: the trace leaves out a step for a part that
- * is not there, and replaces the adds when residual connections are off.
+ * The parts the model was built without ("break it" switches), each as a sentence.
+ * Read from which steps the trace holds (it leaves out a step for a part that is not
+ * there, and replaces the adds when residual connections are off), except weight
+ * tying, which changes no step: `untied` says it was off (from the run's settings).
  */
-export function removedParts(steps: TraceStep[]): string[] {
+export function removedParts(steps: TraceStep[], untied = false): string[] {
   if (steps.length === 0) return [];
   const has = (id: TraceStepId) => steps.some((step) => step.id === id);
   const blocks = blockCount(steps) > 0;
+  const mlp = has("mlp_up");
   const parts: string[] = [];
-  if (!has("pos_emb")) parts.push("No position embeddings: the stream starts as the token's own vector, with nothing to say where it stands.");
+  if (!has("pos_emb"))
+    parts.push(
+      "No position embeddings: the stream starts as the token's own vector, with no position vector added; the model is left only indirect hints of order (with the causal mask, what a token can see depends on where it is).",
+    );
   if (blocks && !has("ln1")) parts.push("No layer norm: each layer reads the stream as it is, and the final layer norm is left out too.");
   if (blocks && !has("mask")) parts.push("No causal mask: every token may look at the tokens after it as well, so no score is masked.");
-  if (blocks && !has("mlp_up")) parts.push("No MLP: each block is attention alone.");
-  if (has("replace_attn")) parts.push("No residual connections: each block's attention and MLP output replaces the stream instead of being added to it.");
+  if (blocks && !mlp) parts.push("No MLP: each block is attention alone.");
+  if (has("replace_attn"))
+    parts.push(`No residual connections: each block's ${mlp ? "attention output and MLP output each replace" : "attention output replaces"} the stream instead of being added to it.`);
+  if (untied) parts.push("No weight tying: the unembedding has its own weights instead of reusing the token table; no step changes, but its scores are no longer dot products with the tokens' own embeddings.");
   return parts;
 }
 

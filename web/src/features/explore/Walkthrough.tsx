@@ -53,7 +53,33 @@ function visibleCount(steps: TraceStep[], position: number, count: number): numb
   return steps.some((step) => step.id === "mask") ? position + 1 : count;
 }
 
-export function Walkthrough({ inputs, position, result, onSelectPosition }: StageProps) {
+/** What every line's thickness in the flow view shows, said exactly as `flow.ts` draws it. */
+function WidthKey({ replaced }: { replaced: boolean }) {
+  return (
+    <ul className="walk__key">
+      <li>
+        <strong>Lengths</strong>, on one scale for the whole diagram (a vector's length is the square root of the sum of its numbers squared): the chosen token's
+        stream along the lane after each stage; what attention and each MLP {replaced ? "put in its place" : "add to it"}; and at the start the token vector, into
+        the embedding and on into the sum, and the position vector into the sum. Thickness grows with the square root of the length, so a zero is still a hairline.
+      </li>
+      <li>
+        <strong>Shares</strong>: from a token to a head, that head's attention weight from the chosen token (links under {formatPercent(ATTENTION_THRESHOLD)} are left
+        out); to a candidate, its probability. Thickness grows in a straight line with the share, from a hairline at 0 to the thickest at 100%.
+      </li>
+      <li>
+        <strong>Dashed lines</strong> carry no number: the trace follows one token and one head, so it has none for the other tokens' streams, for each head's part of
+        the attention output, or for the stream read into the MLP{replaced ? ", nor for a stream a block replaces, which is not added to anything" : ""}.
+      </li>
+    </ul>
+  );
+}
+
+export interface WalkthroughProps extends StageProps {
+  /** The model was built with weight tying off (`tie_weights` false in its run's settings). */
+  untied?: boolean;
+}
+
+export function Walkthrough({ inputs, position, result, onSelectPosition, untied = false }: WalkthroughProps) {
   const { tokens, arch } = result;
   const ids = useMemo(() => tokens.map((token) => token.id), [tokens]);
   const [chosenHead, setHead] = useState(0);
@@ -70,7 +96,8 @@ export function Walkthrough({ inputs, position, result, onSelectPosition }: Stag
   const index = Math.min(chosenIndex, Math.max(steps.length - 1, 0));
   const step = steps[index];
   const groups = useMemo(() => groupSteps(steps), [steps]);
-  const removed = useMemo(() => removedParts(steps), [steps]);
+  const removed = useMemo(() => removedParts(steps, untied), [steps, untied]);
+  const replaced = steps.some((one) => one.id === "replace_attn");
   const blocks = blockCount(steps);
   const attention = rows.data?.attention_row && rows.data.position === trace.data?.position ? rows.data.attention_row : null;
   const layout = useMemo(
@@ -139,10 +166,8 @@ export function Walkthrough({ inputs, position, result, onSelectPosition }: Stag
           </h3>
           <p className="explore-panel__note">
             The prompt's tokens on the left; the chosen token's residual stream along the bottom lane, through every block; the likeliest next tokens on the right.
-            Line thickness is a real number from this prompt: from a token to a head, that head's attention weight from the chosen token (links under {formatPercent(ATTENTION_THRESHOLD)} are left out); along the lane, the stream's length (the square root of the sum of its numbers
-            squared) after each stage; into the lane, the length of what attention or the MLP adds; to a candidate, its probability. Dashed lines carry no number:
-            the trace follows one token and one head, so there is none for the other tokens' streams or for each head's share of the attention output.
           </p>
+          <WidthKey replaced={replaced} />
           {layout.thinned ? (
             <p className="explore-panel__note">
               There are {layout.thinned.total} attention links of {formatPercent(ATTENTION_THRESHOLD)} or more; to keep the diagram smooth only the{" "}
@@ -160,6 +185,7 @@ export function Walkthrough({ inputs, position, result, onSelectPosition }: Stag
           <FlowView layout={layout} currentStep={index} head={head} onChoose={choosePart} />
           <details className="walk__words">
             <summary>The diagram in words</summary>
+            <WidthKey replaced={replaced} />
             <ol aria-label="The forward pass, stage by stage">
               {layout.stages.map((words) => (
                 <li key={words}>{words}</li>
@@ -174,10 +200,12 @@ export function Walkthrough({ inputs, position, result, onSelectPosition }: Stag
         </section>
 
         <div className="walk__controls">
-          <button type="button" className="button button--small" onClick={() => setIndex(prevStep(index))} disabled={index === 0}>
+          {/* At either end the button says it does nothing (aria-disabled) but keeps its
+              focus, so the arrow keys and Tab carry on from where the person is. */}
+          <button type="button" className="button button--small" onClick={() => setIndex(prevStep(index))} aria-disabled={index === 0}>
             Previous step
           </button>
-          <button type="button" className="button button--small button--primary" onClick={() => setIndex(nextStep(index, steps.length))} disabled={index === steps.length - 1}>
+          <button type="button" className="button button--small button--primary" onClick={() => setIndex(nextStep(index, steps.length))} aria-disabled={index === steps.length - 1}>
             Next step
           </button>
           <label className="field walk__field" htmlFor={headId}>

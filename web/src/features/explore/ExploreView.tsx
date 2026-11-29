@@ -87,16 +87,19 @@ function useSectionInView(enabled: boolean, onChange: (section: Section) => void
   }, [enabled]);
 }
 
+/** Why a model has no walkthrough when it gives no reason of its own. */
+export const NO_WALKTHROUGH =
+  "the walkthrough follows the hand-written GPT's own code line by line, and this kind of model does not offer it.";
+
 /** The Walkthrough, for a model whose build offers it; for one that does not, the reason, in its place. */
-function WalkthroughSection(props: StageProps) {
+function WalkthroughSection({ untied, ...props }: StageProps & { untied: boolean }) {
   const { arch } = props.result;
-  if (arch.abilities?.includes("walkthrough")) return <Walkthrough {...props} />;
-  const reason = arch.unavailable?.walkthrough;
-  return reason ? (
+  if (arch.abilities?.includes("walkthrough")) return <Walkthrough {...props} untied={untied} />;
+  return (
     <p className="section__note" data-section="walkthrough" id={sectionId("walkthrough")}>
-      No walkthrough for this model: {reason}
+      No walkthrough for this model: {arch.unavailable?.walkthrough ?? NO_WALKTHROUGH}
     </p>
-  ) : null;
+  );
 }
 
 export function ExploreView({ run, runs, params }: ExploreViewProps) {
@@ -158,8 +161,9 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   }, [ready, params.panel]);
 
   const kind = kinds.data?.find((one) => one.id === run.kind);
-  // The Walkthrough is an ability a kind offers (the hand-written GPT's), not one of its panels.
-  const panels = SECTIONS.filter((section) => kind?.explore_panels.includes(section) || (section === "walkthrough" && kind?.abilities?.includes("walkthrough")));
+  // The Walkthrough is an ability (the hand-written GPT's), not one of a kind's panels:
+  // its place is always there, holding either the panel or the reason a model has none.
+  const panels = SECTIONS.filter((section) => section === "walkthrough" || kind?.explore_panels.includes(section));
   const pickers = (
     <div className="explore-pickers">
       <CheckpointPicker
@@ -234,13 +238,13 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
           <Loading label="Running the new prompt" />
         ) : (
           <>
-            {panels.length === 0 ? <p className="section__note">This kind of model has no panels to show here.</p> : null}
+            {panels.every((section) => section === "walkthrough") ? <p className="section__note">This kind of model has no panels to show here.</p> : null}
             {panels.includes("tokens") ? <TokensPanel {...shared} tokeniserId={typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null} /> : null}
             {panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null}
             {panels.includes("attention") ? <AttentionPanel {...shared} /> : null}
             {panels.includes("layers") ? <LayersPanel {...shared} /> : null}
             {panels.includes("odds") ? <OddsPanel {...shared} /> : null}
-            {panels.includes("walkthrough") ? <WalkthroughSection {...shared} /> : null}
+            {panels.includes("walkthrough") ? <WalkthroughSection {...shared} untied={run.config.tie_weights === false} /> : null}
           </>
         )}
       </>

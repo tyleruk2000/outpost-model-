@@ -6,6 +6,7 @@ import type { InspectRequest, KindInfo, RunInfo, TokeniserInfo, TraceRequest } f
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
+import { NO_WALKTHROUGH } from "./ExploreView";
 import { fakeTrace } from "./traceFixture";
 
 const NEW = "aaaaaaaaaaaa";
@@ -368,12 +369,12 @@ describe("Explore", () => {
       },
     };
 
-    it("is absent for a kind without it", async () => {
+    it("says why, in its place, for a kind without it", async () => {
       fakeFetch(routes([]));
       renderAt("/explore");
       expect(await screen.findByRole("heading", { name: "Attention" })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Walkthrough" })).not.toBeInTheDocument();
-      expect(screen.queryByText(/No walkthrough/)).not.toBeInTheDocument();
+      expect(screen.getByText(`No walkthrough for this model: ${NO_WALKTHROUGH}`)).toHaveAttribute("data-section", "walkthrough");
     });
 
     it("follows the chosen token when the model offers it, asking with the prompt's ids", async () => {

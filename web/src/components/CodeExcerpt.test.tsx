@@ -15,7 +15,7 @@ describe("CodeExcerpt", () => {
     expect(within(code).getByText("b = 2")).toBeInTheDocument();
   });
 
-  it("marks the highlighted line and scrolls it into view inside the code, not the page", async () => {
+  it("marks the highlighted line, and says so in the header", async () => {
     fakeFetch({ "/api/source/sample": { body: { name: "sample", file: "server/modellab/model/sampling.py", start_line: 40, code: "a = 1\nb = 2\nc = 3" } } });
     const { rerender, client } = renderWithApp(<CodeExcerpt name="sample" highlightLine={41} />);
     const code = await screen.findByRole("region", { name: /sampling\.py/ });

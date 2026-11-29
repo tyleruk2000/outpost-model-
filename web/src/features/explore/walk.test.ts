@@ -24,6 +24,11 @@ describe("walk", () => {
     expect(removedParts(fakeTrace(tokens, 3, 0).steps)).toEqual([]);
     const parts = removedParts(fakeTrace(tokens, 3, 0, { position: false, mask: false, layerNorm: false, residual: false }).steps);
     expect(parts.map((part) => part.split(":")[0])).toEqual(["No position embeddings", "No layer norm", "No causal mask", "No residual connections"]);
+    expect(parts[3]).toMatch(/attention output and MLP output each replace/);
+    // Untied weights change no step, so they come from the run's settings.
+    expect(removedParts(fakeTrace(tokens, 3, 0).steps, true)).toEqual([expect.stringMatching(/^No weight tying:/)]);
+    // Without MLPs, only attention replaces the stream.
+    expect(removedParts(fakeTrace(tokens, 3, 0, { mlp: false, residual: false }).steps)[1]).toMatch(/attention output replaces the stream/);
   });
 
   it("moves one step at a time and stops at both ends", () => {

@@ -24,10 +24,15 @@
  * - from the embeddings: the token vector's and the position vector's lengths;
  * - from a token to a head: that head's attention weight;
  * - to a candidate: its probability.
- * Lengths share one scale, so a thick add next to a thin stream means a big change.
+ * Lengths share one square-root scale (`lengthWidth`: 0 to the largest length, 1 to
+ * 12 pixels, so a zero is still a hairline), so a thick add next to a thin stream means
+ * a big change; shares (attention weights, probabilities) are on a straight one
+ * (`shareWidth`: 0 to 1, 0.75 to 8 pixels). The panel's key (`WidthKey` in
+ * `Walkthrough.tsx`) says the same; change both together.
  * The lines from the heads into the attention output, from the stream into the MLP,
- * and the other tokens' streams carry no weight: the trace follows only the chosen
- * token and one head, so it holds no number for them.
+ * the other tokens' streams, and a stream a block replaces (residual connections off)
+ * carry no weight: the trace follows only the chosen token and one head, so it holds
+ * no number for the first three, and nothing of the last goes on.
  */
 
 import { scaleLinear, scaleSqrt } from "d3-scale";
@@ -152,6 +157,8 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
   const has = (id: TraceStepId) => steps.some((step) => step.id === id);
   const layers = Math.max(0, ...steps.map((step) => (step.layer ?? -1) + 1));
   const causal = has("mask");
+  // Without residual connections each output replaces the stream: the old stream ends there.
+  const residual = !has("replace_attn");
   const visible = causal ? position + 1 : T;
   const find = (id: TraceStepId, layer: number | null = null) => steps.findIndex((step) => step.id === id && step.layer === layer);
   const stepAt = (index: number) => steps[index];
@@ -327,7 +334,7 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
       w: 284,
       h: frameBottom - (TOP - 30),
       label: `Block ${layer + 1}`,
-      detail: `Block ${layer + 1}: attention adds length ${two(numbers.attnAdded)}${hasMlp ? `, the MLP length ${two(numbers.mlpAdded ?? 0)}` : ", and it has no MLP"}`,
+      detail: `Block ${layer + 1}: attention ${residual ? "adds" : "puts in the stream's place"} a vector of length ${two(numbers.attnAdded)}${hasMlp ? `, the MLP one of length ${two(numbers.mlpAdded ?? 0)}` : ", and it has no MLP"}`,
       column: column++,
       order: base,
       layer,
@@ -386,7 +393,6 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
       step: find("proj", layer),
     });
     for (const head of heads) link("head_out", head.id, out.id, point(head, "right"), point(out, "top"), null, 1, base + 2);
-    const residual = steps[numbers.addAttn]?.id !== "replace_attn";
     const addAttn = node({
       id: `add-attn-${layer}`,
       kind: "add",
@@ -403,7 +409,8 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
       layer,
       step: numbers.addAttn,
     });
-    link("stream", `dot-${layer}-${position}`, addAttn.id, dot(position), point(addAttn, "left"), streamLength, lengthWidth(streamLength), base + 3);
+    // Replaced, the old stream is thrown away here: drawn with no weight, since nothing of it goes on.
+    link("stream", `dot-${layer}-${position}`, addAttn.id, dot(position), point(addAttn, "left"), residual ? streamLength : null, residual ? lengthWidth(streamLength) : 1, base + 3);
     link("add", out.id, addAttn.id, point(out, "right"), point(addAttn, "top"), numbers.attnAdded, lengthWidth(numbers.attnAdded), base + 3);
     streamLength = numbers.afterAttn;
     streamEnd = { id: addAttn.id, at: point(addAttn, "right") };
@@ -442,7 +449,7 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
         step: numbers.addMlp,
       });
       link("read", addAttn.id, mlp.id, point(addAttn, "bottom"), point(mlp, "left"), null, 1, base + 4);
-      link("stream", addAttn.id, addMlp.id, point(addAttn, "right"), point(addMlp, "left"), streamLength, lengthWidth(streamLength), base + 4);
+      link("stream", addAttn.id, addMlp.id, point(addAttn, "right"), point(addMlp, "left"), residual ? streamLength : null, residual ? lengthWidth(streamLength) : 1, base + 4);
       link("add", mlp.id, addMlp.id, point(mlp, "right"), point(addMlp, "bottom"), numbers.mlpAdded, lengthWidth(numbers.mlpAdded ?? 0), base + 4);
       streamLength = numbers.afterMlp ?? 0;
       streamEnd = { id: addMlp.id, at: point(addMlp, "right") };

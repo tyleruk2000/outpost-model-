@@ -15,10 +15,16 @@
   font-size: var(--text-sm);
 }
 
+/* The file name is never broken: the line note wraps under it first, and a name too
+   long for the whole row is cut with an ellipsis (its full text is in the title). */
 .code-excerpt__file {
+  flex: 0 0 auto;
+  max-inline-size: 100%;
+  overflow: hidden;
   font-family: var(--font-mono);
   color: var(--ink-1);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .code-excerpt__line-ref {
