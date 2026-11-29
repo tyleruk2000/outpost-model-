@@ -9,7 +9,7 @@ import torch
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
-from modellab import events
+from modellab import events, settings
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
 from modellab.datasets import encoded
@@ -22,6 +22,7 @@ from modellab.inspect import neurons
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
+from modellab.openai import routes as openai_routes
 from modellab.source import excerpts
 from modellab.source import routes as source_routes
 from modellab.tokenisers import routes as tokenisers_routes
@@ -187,6 +188,9 @@ def create_app(
     app.include_router(inspect_routes.router)
     app.include_router(chat_routes.router)
     app.include_router(source_routes.router)
+    app.include_router(settings.router)
+    # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
+    app.include_router(openai_routes.router)
     # Last, so every API route above is matched first.
     add_web_app(app, Path(web_dist))
 

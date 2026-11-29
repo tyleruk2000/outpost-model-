@@ -272,42 +272,89 @@ def chat_prompt_ids(tokeniser: Tokeniser, vocab_size: int, messages: list[Messag
     return text + "Model:", ids + tokeniser.encode("Model:")
 
 
-@router.post("/api/chat")
-def chat(body: ChatRequest, request: Request) -> StreamingResponse:
-    """The model's reply to the conversation: first the exact prompt it was given, then
-    one event per token until it starts a new line, then the reply on its own."""
-    if not body.messages:
+def check_conversation(messages: list[Message]) -> None:
+    """Raise unless `messages` end with the person's message, and it is not blank.
+
+    Raises `empty_prompt` for no messages or a blank last one, and `bad_messages` for a
+    conversation that ends with the model's line (there is nothing for it to answer).
+    """
+    if not messages:
         raise _empty_prompt()
-    if body.messages[-1].role != "you":
+    if messages[-1].role != "you":
         raise LabError(
             "bad_messages",
             "The conversation ends with the model's message, so there is nothing for it to answer.",
             "Write your message last.",
         )
-    if body.messages[-1].text.strip() == "":
+    if messages[-1].text.strip() == "":
         raise LabError("empty_prompt", "Your message is empty.", "Type a message for the model to answer.")
-    adapter, _ = _prepare(request, body, chat_prompt(body.messages))
-    prompt, ids = chat_prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], body.messages)
+
+
+def prepare_chat(
+    request: Request, options: GenerateOptions, messages: list[Message], system: list[str] | None = None
+) -> tuple[GeneratingAdapter, str, list[int]]:
+    """Check the conversation and the options, load the model and lay the script out,
+    all before anything is streamed: the adapter, the prompt as text and its token ids.
+
+    `system` holds text to put before the script, each on a plain line of its own with
+    no speaker (the chat API's system messages; blank ones are left out). Lines end at a
+    newline, which every lab tokeniser keeps as a token of its own, so those lines are
+    encoded on their own and the ids are the same as for the whole text at once. Raises
+    the errors of `check_conversation`, `_prepare` and `chat_prompt_ids`.
+    """
+    check_conversation(messages)
+    preamble = "".join(f"{_one_line(text)}\n" for text in system or [] if text.strip())
+    adapter, _ = _prepare(request, options, preamble + chat_prompt(messages))
+    prompt, ids = chat_prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], messages)
+    if preamble:
+        prompt, ids = preamble + prompt, adapter.tokeniser.encode(preamble) + ids
+    return adapter, prompt, ids
+
+
+def reply_steps(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions) -> Iterator[GenStep]:
+    """The steps of the model's reply to the script `ids`: up to `options.max_new_tokens`,
+    ending with the first step whose token holds a newline.
+
+    Lazy, like generation itself: a caller that stops asking stops the model.
+    """
+    for step in _steps(adapter, ids, options):
+        yield step
+        # The script's next line would be the person's, so the reply ends at the
+        # first newline. The step that wrote it is still given.
+        if "\n" in step["token"]["text"]:
+            return
+
+
+def reply_of(tokeniser: Tokeniser, new_ids: list[int]) -> tuple[str, list[int]]:
+    """The reply in the tokens `new_ids` the model has written so far: its text, up to
+    any newline, and its own ids, without the token that ends the line.
+
+    The ids are what to send back as this reply's `ids` next time, so the model reads
+    what it wrote.
+    """
+    written = tokeniser.decode(new_ids)
+    # "Model:" is followed by a space, as every line of the script is.
+    reply = written.split("\n", 1)[0].removeprefix(" ")
+    reply_ids = new_ids[:-1] if new_ids and "\n" in tokeniser.decode(new_ids[-1:]) else new_ids
+    return reply, reply_ids
+
+
+@router.post("/api/chat")
+def chat(body: ChatRequest, request: Request) -> StreamingResponse:
+    """The model's reply to the conversation: first the exact prompt it was given, then
+    one event per token until it starts a new line, then the reply on its own."""
+    adapter, prompt, ids = prepare_chat(request, body, body.messages)
 
     def events() -> Iterator[str]:
         yield _event({"prompt": prompt, "ids": ids})
         try:
             new_ids: list[int] = []
             total_ms = 0.0
-            for step in _steps(adapter, ids, body):
+            for step in reply_steps(adapter, ids, body):
                 new_ids.append(step["token"]["id"])
                 total_ms += step["ms"]
                 yield _event(_rounded(step))
-                # The script's next line would be the person's, so the reply ends at
-                # the first newline. The step that wrote it is still shown.
-                if "\n" in step["token"]["text"]:
-                    break
-            written = adapter.tokeniser.decode(new_ids)
-            # "Model:" is followed by a space, as every line of the script is.
-            reply = written.split("\n", 1)[0].removeprefix(" ")
-            # The reply's own tokens, without the one that ends the line: what to send
-            # back as this reply's `ids` next time, so the model reads what it wrote.
-            reply_ids = new_ids[:-1] if new_ids and "\n" in adapter.tokeniser.decode(new_ids[-1:]) else new_ids
+            reply, reply_ids = reply_of(adapter.tokeniser, new_ids)
             yield _event({"done": True, "text": reply, "ids": reply_ids, "total_ms": round(total_ms, 3)})
         except Exception as error:
             yield _error_event(error)
