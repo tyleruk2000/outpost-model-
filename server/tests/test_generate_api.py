@@ -2,10 +2,12 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 import torch
 
+from modellab.chat.routes import GenerateOptions, Message, context, prepare_chat
 from modellab.kinds import registry
 from modellab.kinds.gpt_kind import GPTAdapter
 from modellab.training.runs import RunStore
@@ -318,3 +320,61 @@ def test_reply_ids_are_checked(lab, run):
     ]:
         assert error_code(chat(lab, run, [base[0], reply, base[2]])) == code
     assert error_code(chat(lab, run, [{"role": "you", "text": "Hi", "ids": [1]}])) == "bad_messages"
+
+
+# What the model reads: the prompt event's segments, window and dropped count
+
+
+def _prompt_event(lab, run, messages) -> dict:
+    return events(chat(lab, run, messages, max_new_tokens=1))[0]
+
+
+def test_the_prompt_events_segments_tile_the_prompt_in_order(lab, run):
+    messages = [{"role": "you", "text": "Hello"}, {"role": "model", "text": "Hi"}, {"role": "you", "text": "How?"}]
+    prompt = _prompt_event(lab, run, messages)
+    segments = prompt["segments"]
+    assert [(s["kind"], s["turn"]) for s in segments] == [("you", 0), ("model", 1), ("you", 2), ("cue", 3)]
+    # Each starts where the last ended, and together they are every token of the prompt.
+    assert [s["start"] for s in segments] == [0, *[s["start"] + s["tokens"] for s in segments[:-1]]]
+    assert sum(s["tokens"] for s in segments) == prompt["total"] == len(prompt["ids"])
+    # Each segment is the tokens of its own line of the script.
+    lines = ["You: Hello\n", "Model: Hi\n", "You: How?\n", "Model:"]
+    for segment, line in zip(segments, lines, strict=True):
+        assert prompt["ids"][segment["start"] : segment["start"] + segment["tokens"]] == encode(lab, run, line)
+    assert prompt["window"] == run["config"]["block_size"] == 64
+    assert prompt["dropped"] == 0
+
+
+def test_a_reply_given_as_ids_is_one_segment_with_its_line(lab, bpe_run):
+    merge = next(m for m in bpe_run["merges"] if "\n" not in m["new"]["text"])
+    halves = [merge["left"]["id"], merge["right"]["id"]]
+    messages = [{"role": "you", "text": "Hi"}, {"role": "model", "text": merge["new"]["text"], "ids": halves}, {"role": "you", "text": "Go"}]
+    prompt = _prompt_event(lab, bpe_run, messages)
+    model = prompt["segments"][1]
+    expected = encode(lab, bpe_run, "Model:") + halves + encode(lab, bpe_run, "\n")
+    assert model["kind"] == "model" and prompt["ids"][model["start"] : model["start"] + model["tokens"]] == expected
+    assert sum(s["tokens"] for s in prompt["segments"]) == prompt["total"] == len(prompt["ids"])
+
+
+@pytest.mark.parametrize("extra, dropped", [(-1, 0), (0, 0), (1, 1), (30, 30)])
+def test_dropped_is_what_the_window_cannot_hold_at_the_front(lab, run, extra, dropped):
+    # "You: " + text + "\n" + "Model:" is 12 characters around the text; with the
+    # character tokeniser each character is one token.
+    text = "a" * (64 - 12 + extra)
+    prompt = _prompt_event(lab, run, [{"role": "you", "text": text}])
+    assert prompt["total"] == len(encode(lab, run, f"You: {text}\nModel:")) == 64 + extra
+    assert prompt["dropped"] == dropped == max(0, prompt["total"] - prompt["window"])
+
+
+def test_system_lines_come_first_as_segments_of_their_own(lab, run):
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(data_dir=lab.data_dir)))
+    options = GenerateOptions(run_id=run["id"])
+    adapter, prompt, ids, segments = prepare_chat(
+        request, options, [Message(role="you", text="Hi")], ["Be brief.", " ", "Be\nkind."]
+    )
+    assert prompt == "Be brief.\nBe kind.\nYou: Hi\nModel:"
+    # Blank system texts are left out; `turn` is each one's place among those given.
+    assert [(s["kind"], s["turn"]) for s in segments] == [("system", 0), ("system", 2), ("you", 0), ("cue", 1)]
+    assert [s["start"] for s in segments] == [0, 10, 19, 27]
+    found = context(segments, adapter.describe()["block_size"])
+    assert found == {"segments": segments, "window": 64, "total": len(ids), "dropped": 0}

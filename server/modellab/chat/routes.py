@@ -2,7 +2,8 @@
 
 `POST /api/generate` continues a text; the step-through and inference views use it.
 `POST /api/chat` lays a conversation out as a script ("You: ...", "Model: ...") and
-lets the model write its next line. Both run on the CPU, like inspection, and both
+lets the model write its next line; its first event says exactly what the model was
+given to read (see `chat`). Both run on the CPU, like inspection, and both
 answer with a `text/event-stream`: one JSON object per `data:` line, as
 `/api/events` frames them. Each step of generation is one event, then a final
 `{"done": true, "text", "total_ms"}`; generation's also says `"ablated"`, whether any
@@ -17,7 +18,7 @@ writing ends the stream with an `{"error": {...}}` event instead.
 import json
 import re
 from collections.abc import Iterator
-from typing import Literal
+from typing import Literal, TypedDict
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
@@ -216,6 +217,44 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
     return _stream(events())
 
 
+class Segment(TypedDict):
+    """One part of the script the model reads, in order: a run of its token ids.
+
+    `kind` is "system" for a plain line before the conversation (the chat API's system
+    messages), "you" and "model" for a line of the conversation, and "cue" for the
+    "Model:" the script ends with, where the reply begins. `turn` is the line's place
+    in what it came from: a system line's among the system texts given, a message's
+    among the messages, and the cue's the place the reply will take (one past the last
+    message). `start` is the segment's first token, as an offset into the prompt's ids,
+    and `tokens` how many it holds.
+    """
+
+    kind: Literal["system", "you", "model", "cue"]
+    turn: int
+    tokens: int
+    start: int
+
+
+def _segment(segments: list[Segment], kind: str, turn: int, tokens: int) -> None:
+    start = segments[-1]["start"] + segments[-1]["tokens"] if segments else 0
+    segments.append(Segment(kind=kind, turn=turn, tokens=tokens, start=start))
+
+
+def context(segments: list[Segment], window: int) -> dict:
+    """What the model will read of a script made of `segments`, for the prompt event:
+    the segments, the `window` (the model's context length, `block_size`), the `total`
+    tokens, and how many at the front it cannot see, `dropped`.
+
+    The model reads at most `window` tokens, the last ones (`model/sampling.py`
+    `_next_logits` cuts the sequence to `sequence[-block_size:]`), so a longer script
+    loses its start: `dropped` is `max(0, total - window)` for the first token of the
+    reply. Every token the model then writes is added to the end and, once the window
+    is full, pushes one more off the front.
+    """
+    total = sum(segment["tokens"] for segment in segments)
+    return {"segments": segments, "window": window, "total": total, "dropped": max(0, total - window)}
+
+
 def _one_line(text: str) -> str:
     # Each message must stay on its own line of the script: a newline inside one would
     # start what looks like another speaker's line, and the reply ends at a newline.
@@ -237,8 +276,12 @@ def chat_prompt(messages: list[Message]) -> str:
     return lines + "Model:"
 
 
-def chat_prompt_ids(tokeniser: Tokeniser, vocab_size: int, messages: list[Message]) -> tuple[str, list[int]]:
-    """The script `chat_prompt` lays out, as text and as the token ids the model reads.
+# [excerpt: chat_context]
+def chat_prompt_ids(
+    tokeniser: Tokeniser, vocab_size: int, messages: list[Message]
+) -> tuple[str, list[int], list[Segment]]:
+    """The script `chat_prompt` lays out, as text, as the token ids the model reads,
+    and as the segments those ids are made of (one per message, then the cue).
 
     Each line is encoded on its own: "You: …\n", and "Model: …\n" for a reply given as
     text. A reply given with its `ids` is "Model:", those ids exactly as the model wrote
@@ -246,12 +289,17 @@ def chat_prompt_ids(tokeniser: Tokeniser, vocab_size: int, messages: list[Messag
     a token of its own, so with replies as text this is the same as encoding the whole
     script at once. Raises `bad_token` for an id outside the vocabulary and
     `bad_messages` for ids on your own message or holding a line break.
+
+    Nothing is kept between requests: the whole conversation is laid out again for
+    every reply, and this script is all the model will know of it.
     """
-    text, ids = "", []
-    for message in messages:
+    text, ids, segments = "", [], []
+    for turn, message in enumerate(messages):
         if message.ids is None:
             line = f"{'You' if message.role == 'you' else 'Model'}: {_one_line(message.text)}\n"
-            text, ids = text + line, ids + tokeniser.encode(line)
+            line_ids = tokeniser.encode(line)
+            text, ids = text + line, ids + line_ids
+            _segment(segments, message.role, turn, len(line_ids))
             continue
         if message.role != "model":
             raise LabError(
@@ -268,8 +316,16 @@ def chat_prompt_ids(tokeniser: Tokeniser, vocab_size: int, messages: list[Messag
                 "Send the reply's ids up to the line break, as its done event gave them.",
             )
         text += f"Model:{written}\n"
-        ids += tokeniser.encode("Model:") + reply + tokeniser.encode("\n")
-    return text + "Model:", ids + tokeniser.encode("Model:")
+        line_ids = tokeniser.encode("Model:") + reply + tokeniser.encode("\n")
+        ids += line_ids
+        _segment(segments, "model", turn, len(line_ids))
+    # The cue: the script ends where the model's line begins, and the reply follows it.
+    cue = tokeniser.encode("Model:")
+    _segment(segments, "cue", len(messages), len(cue))
+    return text + "Model:", ids + cue, segments
+
+
+# [/excerpt]
 
 
 def check_conversation(messages: list[Message]) -> None:
@@ -292,9 +348,10 @@ def check_conversation(messages: list[Message]) -> None:
 
 def prepare_chat(
     request: Request, options: GenerateOptions, messages: list[Message], system: list[str] | None = None
-) -> tuple[GeneratingAdapter, str, list[int]]:
+) -> tuple[GeneratingAdapter, str, list[int], list[Segment]]:
     """Check the conversation and the options, load the model and lay the script out,
-    all before anything is streamed: the adapter, the prompt as text and its token ids.
+    all before anything is streamed: the adapter, the prompt as text, its token ids and
+    the segments they are made of (each system line, each message, then the cue).
 
     `system` holds text to put before the script, each on a plain line of its own with
     no speaker (the chat API's system messages; blank ones are left out). Lines end at a
@@ -305,10 +362,20 @@ def prepare_chat(
     check_conversation(messages)
     preamble = "".join(f"{_one_line(text)}\n" for text in system or [] if text.strip())
     adapter, _ = _prepare(request, options, preamble + chat_prompt(messages))
-    prompt, ids = chat_prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], messages)
+    prompt, ids, segments = chat_prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], messages)
     if preamble:
-        prompt, ids = preamble + prompt, adapter.tokeniser.encode(preamble) + ids
-    return adapter, prompt, ids
+        before: list[Segment] = []
+        before_ids: list[int] = []
+        for turn, text in enumerate(system or []):
+            if text.strip():
+                line_ids = adapter.tokeniser.encode(f"{_one_line(text)}\n")
+                before_ids += line_ids
+                _segment(before, "system", turn, len(line_ids))
+        # The conversation's segments now start after the system lines.
+        shift = len(before_ids)
+        segments = before + [{**segment, "start": segment["start"] + shift} for segment in segments]
+        prompt, ids = preamble + prompt, before_ids + ids
+    return adapter, prompt, ids, segments
 
 
 def reply_steps(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions) -> Iterator[GenStep]:
@@ -342,11 +409,19 @@ def reply_of(tokeniser: Tokeniser, new_ids: list[int]) -> tuple[str, list[int]]:
 @router.post("/api/chat")
 def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     """The model's reply to the conversation: first the exact prompt it was given, then
-    one event per token until it starts a new line, then the reply on its own."""
-    adapter, prompt, ids = prepare_chat(request, body, body.messages)
+    one event per token until it starts a new line, then the reply on its own.
+
+    The first event is everything the model reads: `prompt` (the script as text),
+    `ids` (its tokens), `segments` (which tokens are which line, `Segment`), `window`
+    (the model's context length), `total` (how many tokens the script is) and
+    `dropped` (how many at its front the model cannot see as it writes the first token
+    of the reply; see `context`).
+    """
+    adapter, prompt, ids, segments = prepare_chat(request, body, body.messages)
+    read = context(segments, adapter.describe()["block_size"])
 
     def events() -> Iterator[str]:
-        yield _event({"prompt": prompt, "ids": ids})
+        yield _event({"prompt": prompt, "ids": ids, **read})
         try:
             new_ids: list[int] = []
             total_ms = 0.0

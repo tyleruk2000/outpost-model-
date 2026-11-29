@@ -192,6 +192,15 @@ def test_a_conversation_longer_than_the_context_is_read_from_its_end(lab, run):
     assert result["choices"][0]["message"]["content"] == reply
 
 
+def test_prompt_tokens_are_what_lab_chats_prompt_event_says_the_model_reads(lab, run):
+    # Below, at and past the context: usage counts what the model reads, as the lab's
+    # own chat reports it (every token of the script, less those dropped at the front).
+    for text in ["Hi", "a" * 52, "abcdefghij" * 10]:
+        result = completion(lab, run, [{"role": "user", "content": text}], max_tokens=1)
+        prompt = events(chat(lab, run, [{"role": "you", "text": text}], max_new_tokens=1))[0]
+        assert result["usage"]["prompt_tokens"] == prompt["total"] - prompt["dropped"] == min(prompt["total"], 64)
+
+
 def test_max_tokens_is_honoured(lab, run):
     for field in ("max_tokens", "max_completion_tokens"):
         result = completion(lab, run, **{field: 2})

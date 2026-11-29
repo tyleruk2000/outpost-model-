@@ -76,6 +76,7 @@ from modellab.chat.routes import (
     MAX_SEED,
     GenerateOptions,
     Message,
+    context,
     prepare_chat,
     reply_of,
     reply_steps,
@@ -445,19 +446,27 @@ def _options(body: CompletionRequest, run_id: str) -> GenerateOptions:
 GONE = {"run_not_found", "checkpoint_not_found", "kind_not_found", "not_a_generator"}
 
 
-def _prepare_completion(request: Request, body: CompletionRequest) -> tuple[GeneratingAdapter, list[int], GenerateOptions]:
-    """Everything that can be wrong with the request, checked before anything is written."""
+def _prepare_completion(
+    request: Request, body: CompletionRequest
+) -> tuple[GeneratingAdapter, list[int], GenerateOptions, int]:
+    """Everything that can be wrong with the request, checked before anything is written.
+
+    Also how many of the script's tokens the model reads: as in the lab's own chat
+    (`context`), all of them up to its context length, and past it only the last
+    `block_size`, the start being dropped.
+    """
     _refuse_what_cannot_be_done(body)
     run = find_model(request.app.state.data_dir, body.model)
     options = _options(body, run.id)
     system, conversation = lab_conversation(body.messages)
     try:
-        adapter, _prompt, ids = prepare_chat(request, options, conversation, system)
+        adapter, _prompt, ids, segments = prepare_chat(request, options, conversation, system)
     except LabError as error:
         if error.code in GONE:
             raise _model_not_found(body.model, error.message) from error
         raise
-    return adapter, ids, options
+    read = context(segments, adapter.describe()["block_size"])
+    return adapter, ids, options, read["total"] - read["dropped"]
 
 
 def _stream_error(error: Exception) -> str:
@@ -482,13 +491,10 @@ def _sse(payload: dict) -> str:
 async def chat_completions(body: CompletionRequest, request: Request) -> Response:
     """The model's reply to `messages`, whole or (with `stream`) as it is written."""
     # Loading a model reads files and can take a moment: off the event loop.
-    adapter, ids, options = await asyncio.to_thread(_prepare_completion, request, body)
+    adapter, ids, options, prompt_tokens = await asyncio.to_thread(_prepare_completion, request, body)
     stops = _stops(body.stop)
     completion_id = f"chatcmpl-{secrets.token_hex(12)}"
     created = int(time.time())
-    # What the model actually reads: a script longer than its context is cut to the last
-    # `block_size` tokens (the start is forgotten), exactly as in the lab's own chat.
-    prompt_tokens = min(len(ids), adapter.describe()["block_size"])
     pieces = reply_pieces(adapter, ids, options, stops)
     if body.stream:
         include_usage = body.stream_options is not None and body.stream_options.include_usage

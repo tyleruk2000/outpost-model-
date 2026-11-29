@@ -47,6 +47,7 @@ TITLES: dict[str, str] = {
     "sample": "Picking a token at random",
     "kv_cache": "The key-value cache",
     "generate_loop": "The generation loop",
+    "chat_context": "What the model reads in a chat",
     "get_batch": "Drawing a training batch",
     "optimiser": "The optimiser, AdamW",
     "training_step": "One training step",
