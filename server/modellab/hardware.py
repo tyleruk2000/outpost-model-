@@ -59,8 +59,8 @@ MIN_CPU_SECONDS = 0.1
 MAX_ROWS = 2000
 
 MPS_NOTE = (
-    "Apple's GPU does not report how busy it is, or how hot, to programs like this one, "
-    "so the lab shows its memory only."
+    "PyTorch has no way to ask how busy Apple's GPU is, or how hot, so the lab shows its memory only. "
+    "macOS shows how busy it is in Activity Monitor: Window, then GPU History."
 )
 
 
@@ -79,13 +79,24 @@ def _probe[T](read: Callable[..., T], *args) -> T | None:
 
 def _cpu_percent(process: psutil.Process) -> float:
     """The lab's share of the whole machine's processor time since the last call on
-    `process`, from 0 to 100 (psutil counts 100 per core; divided by the cores here)."""
+    `process`, from 0 to 100, where 100 is every hardware thread (logical core) busy
+    all the time (psutil counts 100 per hardware thread; divided by them here)."""
     return float(process.cpu_percent(interval=None)) / (psutil.cpu_count() or 1)
 
 
 def _threads(process: psutil.Process) -> int:
-    """How many threads the lab's process has (PyTorch's workers among them)."""
+    """How many threads the lab's process has: PyTorch's compute threads, and also the
+    server's, the event stream's and this sampler's."""
     return int(process.num_threads())
+
+
+def _cores(logical: bool) -> int:
+    """How many hardware threads (`logical`) or physical cores the machine has; a
+    processor running two hardware threads on each core has twice as many of the first."""
+    count = psutil.cpu_count(logical=logical)
+    if count is None:
+        raise ValueError("not reported")
+    return int(count)
 
 
 def _rss(process: psutil.Process) -> int:
@@ -223,10 +234,14 @@ class Machine:
         self._cpu_since = now
         return {
             "t": time.time(),
-            # How busy the lab keeps the processor (0 to 100 for the whole machine),
-            # and how many threads it has to keep it busy with.
+            # How busy the lab keeps the processor (0 to 100: every hardware thread of
+            # the machine), the threads its process has, and how many of them PyTorch
+            # computes with.
             "cpu_percent": cpu,
             "threads": _probe(_threads, process) if process else None,
+            "torch_threads": _probe(torch.get_num_threads),
+            "logical_cores": _probe(_cores, True),
+            "physical_cores": _probe(_cores, False),
             # The RAM the lab holds: the model, its gradients, the optimiser's two
             # running averages and, while a step runs, the activations kept for
             # backpropagation, when they are on the CPU.
@@ -309,11 +324,11 @@ def folder_bytes(directory: Path) -> int:
 class HardwareSampler:
     """Takes a sample every `SAMPLE_SECONDS` on its own thread, from `start` until `stop`.
 
-    Each row is `{"type": "run.hardware", "run_id", "step", ...sample}`, with
+    Each row is `{"type": "run.hardware", "run_id", "step", "elapsed_s", ...sample}`, with
     `run_bytes` (what the run's folder holds) on the first and then every
     `SIZE_SECONDS`, and is handed to `record`. `current_step` is read for the step;
     nothing else of the run is touched. A `record` that raises is logged once and the
-    sampling carries on.
+    sampling carries on (each kind of failure is logged once).
     """
 
     def __init__(
@@ -337,7 +352,9 @@ class HardwareSampler:
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._next_size = 0.0
-        self._record_failed = False
+        self._started: float | None = None
+        # The kinds of failure to record a row already logged, each logged once.
+        self._failures_logged: set[str] = set()
         self.latest: dict | None = None
         # The sampler's own cost: how many samples, and the seconds they took together.
         self.samples = 0
@@ -368,10 +385,15 @@ class HardwareSampler:
     def take_sample(self) -> dict:
         """Take one sample now, hand it to `record`, and return it."""
         began = time.monotonic()
+        if self._started is None:
+            self._started = began
         row = {
             "type": "run.hardware",
             "run_id": self.run_id,
             "step": self._current_step(),
+            # Seconds since this sampler (this session of the run) started, on a clock
+            # that never steps back as the wall clock `t` can.
+            "elapsed_s": began - self._started,
             **self._machine.sample(self.device, self.run_dir),
         }
         if began >= self._next_size:
@@ -380,10 +402,11 @@ class HardwareSampler:
         self.latest = row
         try:
             self._record(row)
-        except Exception:
-            if not self._record_failed:
+        except Exception as error:
+            kind = type(error).__name__
+            if kind not in self._failures_logged:
+                self._failures_logged.add(kind)
                 logger.exception("Could not record a hardware sample for run %s", self.run_id)
-            self._record_failed = True
         self.samples += 1
         self.busy_seconds += time.monotonic() - began
         return row
@@ -398,11 +421,19 @@ class HardwareSampler:
             self._stopping.wait(max(0.0, self._interval - (time.monotonic() - began)))
 
 
+# How many checkpoints' worth of free disk the guard warns below, and stops the run
+# below. Stopping saves one more checkpoint, so the run stops while that one still
+# fits with one to spare.
+WARN_CHECKPOINTS = 3
+STOP_CHECKPOINTS = 2
+
+
 class LowDiskGuard:
     """Watches the free disk in each sample against the size of one checkpoint.
 
-    Below two checkpoints' worth, `warn(free, checkpoint)` is called once; below one,
-    `stop(free, checkpoint)` is called once (after the warning, if that had not come).
+    Below `WARN_CHECKPOINTS` checkpoints' worth, `warn(free, checkpoint)` is called
+    once; below `STOP_CHECKPOINTS`, `stop(free, checkpoint)` is called once (after the
+    warning, if that had not come).
     `checkpoint_bytes` gives the size, or None while it is not known (no estimate, no
     checkpoint yet), when nothing is checked.
     """
@@ -426,10 +457,10 @@ class LowDiskGuard:
         size = self._checkpoint_bytes()
         if not size:
             return
-        if free < 2 * size and not self.warned:
+        if free < WARN_CHECKPOINTS * size and not self.warned:
             self.warned = True
             self._warn(free, size)
-        if free < size:
+        if free < STOP_CHECKPOINTS * size:
             self.stopped = True
             self._stop(free, size)
 
@@ -443,19 +474,55 @@ def _evenly[T](items: list[T], limit: int) -> list[T]:
     return [items[round(index * (len(items) - 1) / (limit - 1))] for index in range(limit)]
 
 
+def _gpu_bytes(row: dict) -> int | None:
+    gpu = row.get("gpu")
+    return gpu.get("allocated_bytes") if isinstance(gpu, dict) else None
+
+
+# The figures whose highs and lows thinning keeps: the memory charts and peaks.
+_KEPT_EXTREMES: tuple[Callable[[dict], int | None], ...] = (lambda row: row.get("rss_bytes"), _gpu_bytes)
+
+
+def _extremes(pairs: list[tuple[int, dict]], limit: int) -> list[tuple[int, dict]]:
+    """At most `limit` of `pairs`, in order: the first and last, and in each of equal
+    runs of neighbours the rows with the lowest and highest memory figures, so no
+    peak (or dip) is ever thinned away."""
+    if len(pairs) <= limit:
+        return pairs
+    buckets = max(1, (limit - 2) // (2 * len(_KEPT_EXTREMES)))
+    size = math.ceil(len(pairs) / buckets)
+    kept = {0, len(pairs) - 1}
+    for start in range(0, len(pairs), size):
+        bucket = range(start, min(start + size, len(pairs)))
+        for read in _KEPT_EXTREMES:
+            known = [index for index in bucket if isinstance(read(pairs[index][1]), int)]
+            if known:
+                kept.add(min(known, key=lambda index: read(pairs[index][1])))
+                kept.add(max(known, key=lambda index: read(pairs[index][1])))
+    return [pairs[index] for index in sorted(kept)]
+
+
 def thin(rows: list[dict], limit: int = MAX_ROWS) -> list[dict]:
-    """At most `limit` of `rows`, evenly spaced and in order, for a chart.
+    """At most `limit` of `rows`, in order, for a chart.
 
     The rows that measured the run's folder (one in fifteen) are thinned on their own,
-    up to a quarter of the limit, so thinning the rest never leaves the folder's chart
-    empty by chance.
+    evenly, up to a quarter of the limit, so thinning the rest never leaves the
+    folder's chart empty by chance. The rest keep, run by run, their highest and
+    lowest process and GPU memory, so the charts' peaks match the run's summary.
     """
     if len(rows) <= limit:
         return rows
     indexed = list(enumerate(rows))
+    # The run's own peaks, wherever they fell (a folder-measuring row among them).
+    peaks = []
+    for read in _KEPT_EXTREMES:
+        known = [pair for pair in indexed if isinstance(read(pair[1]), int)]
+        if known:
+            peaks.append(max(known, key=lambda pair: read(pair[1])))
     sized = _evenly([pair for pair in indexed if "run_bytes" in pair[1]], limit // 4)
-    others = _evenly([pair for pair in indexed if "run_bytes" not in pair[1]], limit - len(sized))
-    return [row for _, row in sorted(sized + others, key=lambda pair: pair[0])]
+    others = _extremes([pair for pair in indexed if "run_bytes" not in pair[1]], limit - len(sized) - len(peaks))
+    chosen = {index: row for index, row in [*sized, *others, *peaks]}
+    return [chosen[index] for index in sorted(chosen)]
 
 
 def summarise(rows: list[dict], step_rows: list[dict], device: str, duration_s: float) -> dict:

@@ -12,9 +12,10 @@ Pause and stop are requests: the kind's loop honours them between steps, by call
 While a run trains, a `HardwareSampler` on a thread of its own records what the
 machine is doing (`modellab/hardware.py`) to the run's `hardware.jsonl` and publishes
 each row. It reads only the step the run has reported; the training loop knows
-nothing of it. It also guards the disk: below two checkpoints' worth of free space the
-run is warned about (`run.warning`, once), and below one it is stopped as a person's
-stop would, with a `disk_low` error. A run stopped that way does not hand over to the
+nothing of it. It also guards the disk: below three checkpoints' worth of free space the
+run is warned about (`run.warning`, once), and below two it is stopped as a person's
+stop would (its last save still fits, with one to spare), with a `disk_low` error. A
+run stopped that way does not hand over to the
 next queued run, which would only fill the same disk: the queue waits until a run is
 next started or carried on, or the lab next starts.
 
@@ -24,6 +25,7 @@ each joined (see `RunStore.queue`). Whenever the active run ends, however it end
 next queued run. Pausing does not: a paused run still holds its place.
 """
 
+import errno
 import logging
 import threading
 import time
@@ -149,6 +151,19 @@ def checkpoint_estimate(kind: ModelKind, config: dict, inputs: TrainInputs) -> i
     if not disk or not disk.get("checkpoints"):
         return None
     return disk["checkpoint_bytes"] // disk["checkpoints"]
+
+
+def is_disk_full(error: BaseException) -> bool:
+    """Whether `error`, or an error it was raised from, is the disk (or the person's
+    disk quota) running out of space."""
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, OSError) and current.errno in (errno.ENOSPC, errno.EDQUOT):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
 
 
 def error_info(error: BaseException) -> dict:
@@ -645,9 +660,10 @@ class TrainingWorker:
             )
 
             def record(row: dict) -> None:
+                # First, so a disk too full to write the row to still stops the run.
+                guard.check(row)
                 self.store.append_hardware(run_id, row)
                 self.bus.publish(row)
-                guard.check(row)
 
             sampler = hardware.HardwareSampler(run_id, device, self.store.root / run_id, lambda: self._step_now, record)
             sampler.start()
@@ -657,25 +673,26 @@ class TrainingWorker:
             return None
 
     def _warn_low_disk(self, run_id: str, free: int, size: int) -> None:
-        """Record and announce that `run_id`'s disk has under two checkpoints' worth free."""
+        """Record and announce that `run_id`'s disk has under three checkpoints' worth free."""
         warning = {
             "code": "disk_low",
             "message": (
                 f"Only {hardware.gigabytes(free)} is free on the disk that holds this run's folder: "
-                f"less than two more checkpoints ({hardware.gigabytes(2 * size)})."
+                f"less than three more checkpoints ({hardware.gigabytes(3 * size)})."
             ),
             "hint": (
-                "Free some space (delete snapshots or runs you no longer need). If less than one "
-                "checkpoint's worth is left, the run stops by itself and keeps its last checkpoint."
+                "Free some space (delete snapshots or runs you no longer need). If less than two "
+                "checkpoints' worth is left, the run saves one last checkpoint and stops by itself."
             ),
         }
         self.store.update_status(run_id, {"warning": warning})
         self.bus.publish({"type": "run.warning", "run_id": run_id, "step": self._step_now, **warning})
 
     def _stop_for_low_disk(self, run_id: str, free: int, size: int) -> None:
-        """Stop `run_id`, the active run, as Stop would, because less than one checkpoint
-        (`size` bytes) fits in the `free` bytes left; it ends "stopped" with a `disk_low`
-        error. A stop already asked for is left as it is."""
+        """Stop `run_id`, the active run, as Stop would, because less than two checkpoints
+        (`size` bytes each) fit in the `free` bytes left: the stop's own save still fits.
+        It ends "stopped" with a `disk_low` error (see `_low_disk_error`). A stop already
+        asked for is left as it is."""
         with self._changed:
             if self._run_id != run_id or self._stop_requested:
                 return
@@ -683,11 +700,7 @@ class TrainingWorker:
                 "code": "disk_low",
                 "message": (
                     f"Training stopped: only {hardware.gigabytes(free)} is free on the disk that holds this "
-                    f"run's folder, less than one checkpoint ({hardware.gigabytes(size)})."
-                ),
-                "hint": (
-                    "Free some space (delete snapshots or runs you no longer need), then carry the run on "
-                    "from its last checkpoint. Runs waiting in the queue stay queued until then."
+                    f"run's folder, less than two checkpoints ({hardware.gigabytes(2 * size)})."
                 ),
             }
             self._stop_requested = True
@@ -714,30 +727,34 @@ class TrainingWorker:
         """The background thread: train, then record how the run ended."""
         run_id = ctx.run.id
         error = None
+        disk_full = False
         began = time.monotonic()
         try:
             kind.train(ctx)
         except Exception as caught:  # any failure must end the run as failed, not kill the thread
             logger.exception("Run %s failed", run_id)
             error = error_info(caught)
+            disk_full = is_disk_full(caught)
         # Stopped first, with the lock released: the sampler's disk guard takes it.
         with self._changed:
             sampler, low_disk = self._sampler, self._low_disk
         if sampler is not None:
             sampler.stop()
-        if low_disk is not None and error is not None:
-            # Most likely a save did not fit in what was left: the run is stopped all
-            # the same, from its last checkpoint, and the file that save cut short goes.
-            logger.warning("Run %s was stopped for low disk; its last save failed: %s", run_id, error["message"])
+        # Stopped by the disk guard: told to stop and saved, or the disk filled after
+        # it was asked to. Any other failure is recorded as what it was, and a run that
+        # took its last step before hearing the stop has finished.
+        stopped_for_disk = low_disk is not None and ((error is None and self._stop_seen) or disk_full)
+        if stopped_for_disk and disk_full:
+            # The file the save cut short goes; the checkpoints before it are whole.
             self._quietly(self.store.remove_partial_saves, run_id)
         self._quietly(self._record_summary, run_id, ctx.device, time.monotonic() - began)
+        held = False
         with self._changed:
             try:
-                # Stopped by the disk guard: told to stop, or failed saving after it was
-                # asked. A run that took its last step before hearing it has finished.
-                if low_disk is not None and (self._stop_seen or error is not None):
+                if stopped_for_disk:
                     status: RunStatus = "stopped"
-                    error = low_disk
+                    error = self._low_disk_error(run_id, low_disk)
+                    held = True
                 elif error is not None:
                     status = "failed"
                 else:
@@ -759,7 +776,7 @@ class TrainingWorker:
                 self._stop_requested = False
                 self._sampler = None
                 self._changed.notify_all()
-        if low_disk is not None:
+        if held:
             # The next run would fill the same disk; the queue waits (see the module).
             logger.warning("Run %s was stopped for low disk; the queue waits", run_id)
             return
@@ -767,6 +784,23 @@ class TrainingWorker:
         # shutting down, when the queue is left for the next start). On this thread,
         # with the lock released: its inputs load while requests carry on.
         self._hand_over_safely()
+
+    def _low_disk_error(self, run_id: str, low_disk: dict) -> dict:
+        """The `disk_low` error a run stopped by the guard ends with: what was free, and
+        what to do, which depends on whether it has a checkpoint to carry on from."""
+        try:
+            checkpoints = self.store.get(run_id, measure=False).checkpoints
+        except Exception:
+            checkpoints = []
+        if checkpoints:
+            then = f"then carry the run on from its checkpoint at step {checkpoints[-1]}"
+        else:
+            then = "then start the run again (it has no checkpoint to carry on from)"
+        hint = (
+            f"Free some space (delete snapshots or runs you no longer need), {then}. "
+            "Runs waiting in the queue stay queued until a run is next started or carried on."
+        )
+        return {**low_disk, "hint": hint}
 
     def _record_summary(self, run_id: str, device: str, seconds: float) -> None:
         """Write the run's hardware summary, from all its hardware rows and steps; the

@@ -322,9 +322,15 @@ export interface GpuSample {
 export interface HardwareSample {
   /** Seconds since 1970 (Unix time). */
   t: number;
-  /** The lab's share of the whole machine's processor time, 0 to 100. */
+  /** The lab's share of the whole machine's processor time, 0 to 100: 100 is every hardware thread busy. */
   cpu_percent: number | null;
+  /** The process's threads: PyTorch's compute threads, the server's, the event stream's and the sampler's. */
   threads: number | null;
+  /** How many threads PyTorch computes with (`torch.get_num_threads()`). */
+  torch_threads?: number | null;
+  /** The machine's hardware threads (logical cores) and physical cores. */
+  logical_cores?: number | null;
+  physical_cores?: number | null;
   /** The RAM the lab's process holds. */
   rss_bytes: number | null;
   /** The machine's memory available to programs, and its total. */
@@ -342,6 +348,8 @@ export interface RunHardwareRow extends HardwareSample {
   run_id: string;
   /** The last step the run had reported when the reading was taken. */
   step: number;
+  /** Seconds since this session of the run started, on a clock that never steps back. */
+  elapsed_s?: number;
   /** What the run's folder holds: on the first row and then every 30 seconds. */
   run_bytes?: number | null;
 }

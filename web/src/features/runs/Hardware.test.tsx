@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { GpuSample, RunHardwareRow, RunInfo, RunStepRow } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
-import { mergeHardware, summariseSoFar } from "./hardware";
+import { mergeHardware, summariseSoFar, trainingSeconds } from "./hardware";
+import { processorNote } from "./Hardware";
 import { RunsScreen } from "./RunsScreen";
 
 const RUN_ID = "123456789abc";
@@ -37,6 +38,9 @@ function reading(step: number, t: number, overrides: Partial<RunHardwareRow> = {
     t,
     cpu_percent: 40 + step,
     threads: 9,
+    torch_threads: 4,
+    logical_cores: 8,
+    physical_cores: 4,
     rss_bytes: 0.5 * GB + step * 1e6,
     system_free_bytes: 10 * GB,
     system_total_bytes: 16 * GB,
@@ -57,7 +61,7 @@ const mps: GpuSample = {
   utilisation: null,
   temperature_c: null,
   total_bytes: 12 * GB,
-  note: "Apple's GPU does not report how busy it is, or how hot, to programs like this one, so the lab shows its memory only.",
+  note: "PyTorch has no way to ask how busy Apple's GPU is, or how hot, so the lab shows its memory only. macOS shows how busy it is in Activity Monitor: Window, then GPU History.",
 };
 
 function routes(rows: RunHardwareRow[] | FakeRoutes[string], info: RunInfo = run()): FakeRoutes {
@@ -97,9 +101,39 @@ describe("mergeHardware", () => {
     ]);
   });
 
+  it("keeps a reading whose wall-clock time stepped back, and knows a held one by its step and time", () => {
+    const rows = [reading(0, 100), reading(5, 102)];
+    // The clock was set back between two readings: still a new reading.
+    expect(mergeHardware(rows, [reading(6, 50)]).map((row) => row.step)).toEqual([0, 5, 6]);
+    expect(mergeHardware(rows, [reading(5, 102)])).toBe(rows);
+    expect(mergeHardware(rows, [reading(5, 104)]).map((row) => row.t)).toEqual([100, 102, 104]);
+  });
+
+  it("counts training time over sessions without the time a run sat stopped", () => {
+    const day = 86_400;
+    // Session one: 10 s, kept by the server as the earlier sessions' time when it ended.
+    const earlier = [reading(0, 1000, { elapsed_s: 0 }), reading(5, 1010, { elapsed_s: 10 })];
+    // Carried on a day later: 4 s so far.
+    const later = [reading(5, 1000 + day, { elapsed_s: 0 }), reading(8, 1004 + day, { elapsed_s: 4 })];
+    expect(trainingSeconds([...earlier, ...later], 10)).toBe(14);
+    // Readings without elapsed_s: gaps between readings, each at most a few intervals.
+    const old = [reading(0, 1000), reading(5, 1002), reading(5, 1002 + day), reading(8, 1004 + day)];
+    expect(trainingSeconds(old, 0)).toBe(10);
+  });
+
+  it("says what 100% of the processor is on this machine", () => {
+    expect(processorNote(16, 8, 8)).toBe(
+      "100% is all 16 of this machine's hardware threads busy all the time (8 cores, each running 2 threads). PyTorch computes with 8 threads, so a run that keeps them all busy shows about 50%.",
+    );
+    expect(processorNote(4, 4, null)).toBe("100% is all 4 of this machine's hardware threads busy all the time.");
+    expect(processorNote(null, null, 2)).toBe("100% is every one of the machine's hardware threads busy all the time.");
+  });
+
   it("works out the summary so far like the server does", () => {
     const summary = summariseSoFar([reading(0, 10), reading(4, 14, { gpu: mps })], [stepRow(1, 100), stepRow(2, 300)], "mps");
     expect(summary).toEqual({ peak_rss_bytes: 0.5 * GB + 4e6, peak_gpu_bytes: 0.3 * GB, mean_tokens_per_s: 150, duration_s: 4, device: "mps" });
+    const carriedOn = summariseSoFar([reading(4, 100, { elapsed_s: 0 }), reading(9, 103, { elapsed_s: 3 })], [], "cpu", 60);
+    expect(carriedOn.duration_s).toBe(63);
   });
 });
 
@@ -147,6 +181,9 @@ describe("Hardware section", () => {
     expect(section.getByText("Process memory, peak so far").nextSibling).toHaveTextContent("520 MB");
     expect(section.getByText("Mean speed").nextSibling).toHaveTextContent("20,000 tokens/s");
     expect(section.getByText(/trained on the CPU, so there is no GPU memory/)).toBeInTheDocument();
+    expect(section.getByText("PyTorch compute threads").nextSibling).toHaveTextContent("4");
+    expect(section.getByText("Process threads, all told").nextSibling).toHaveTextContent("9");
+    expect(section.getByText(/100% is all 8 of this machine's hardware threads/)).toHaveTextContent("shows about 50%");
 
     act(() => {
       eventSources[0]?.open();
@@ -166,7 +203,8 @@ describe("Hardware section", () => {
     const gpu = await section.findByRole("figure", { name: "GPU memory (GB) against step" });
     expect(gpu).toHaveTextContent("Metal's recommended most, 12.0 GB");
     expect(gpu).toHaveTextContent("Held by tensors 0.4 at step 10");
-    expect(section.getByRole("note")).toHaveTextContent("Apple's GPU does not report how busy it is");
+    expect(section.getByRole("note")).toHaveTextContent("no way to ask how busy Apple's GPU is");
+    expect(section.getByRole("note")).toHaveTextContent("Activity Monitor");
     expect(section.queryByRole("figure", { name: "GPU busy (%) against step" })).not.toBeInTheDocument();
     expect(section.getByText("GPU memory, peak so far").nextSibling).toHaveTextContent("400 MB");
   });

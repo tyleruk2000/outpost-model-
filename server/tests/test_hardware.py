@@ -4,6 +4,7 @@ Every probe is tested on the CPU with doubles standing in for Apple's GPU, NVIDI
 GPU and `nvidia-smi`: this machine has neither GPU.
 """
 
+import errno
 import json
 import os
 import stat
@@ -28,6 +29,9 @@ SAMPLE_KEYS = {
     "t",
     "cpu_percent",
     "threads",
+    "torch_threads",
+    "logical_cores",
+    "physical_cores",
     "rss_bytes",
     "system_free_bytes",
     "system_total_bytes",
@@ -71,6 +75,8 @@ def test_a_cpu_sample_has_every_key_with_sensible_values_and_no_gpu(tmp_path):
     assert abs(sample["t"] - time.time()) < 5
     assert isinstance(sample["cpu_percent"], float) and 0 <= sample["cpu_percent"] <= 100
     assert isinstance(sample["threads"], int) and sample["threads"] >= 1
+    assert sample["torch_threads"] == torch.get_num_threads()
+    assert 1 <= sample["physical_cores"] <= sample["logical_cores"]
     assert isinstance(sample["rss_bytes"], int) and sample["rss_bytes"] > 0
     assert 0 < sample["system_free_bytes"] <= sample["system_total_bytes"]
     assert isinstance(sample["disk_free_bytes"], int) and sample["disk_free_bytes"] > 0
@@ -83,6 +89,7 @@ def test_a_cpu_sample_has_every_key_with_sensible_values_and_no_gpu(tmp_path):
     [
         ("_cpu_percent", ["cpu_percent"]),
         ("_threads", ["threads"]),
+        ("_cores", ["logical_cores", "physical_cores"]),
         ("_rss", ["rss_bytes"]),
         ("_system_memory", ["system_free_bytes", "system_total_bytes"]),
         ("_disk_free", ["disk_free_bytes"]),
@@ -103,7 +110,7 @@ def test_a_probe_that_raises_gives_null_for_its_fields_only(tmp_path, monkeypatc
             assert sample[name] is not None
 
 
-def test_an_apple_gpu_reports_its_memory_and_says_it_does_not_report_how_busy_it_is(tmp_path, monkeypatch):
+def test_an_apple_gpu_reports_its_memory_and_says_where_to_see_how_busy_it_is(tmp_path, monkeypatch):
     monkeypatch.setattr(torch.mps, "current_allocated_memory", lambda: 300_000_000)
     monkeypatch.setattr(torch.mps, "driver_allocated_memory", lambda: 500_000_000)
     monkeypatch.setattr(torch.mps, "recommended_max_memory", lambda: 12_000_000_000)
@@ -112,7 +119,7 @@ def test_an_apple_gpu_reports_its_memory_and_says_it_does_not_report_how_busy_it
     assert gpu["kind"] == "mps"
     assert (gpu["allocated_bytes"], gpu["reserved_bytes"], gpu["total_bytes"]) == (300_000_000, 500_000_000, 12_000_000_000)
     assert gpu["utilisation"] is None and gpu["temperature_c"] is None
-    assert "does not report" in gpu["note"]
+    assert "no way to ask how busy" in gpu["note"] and "Activity Monitor" in gpu["note"]
 
 
 def test_an_apple_gpu_probe_that_raises_gives_null(tmp_path, monkeypatch):
@@ -256,6 +263,9 @@ def test_the_sampler_writes_rows_with_the_current_step_and_measures_the_folder_l
     assert not hardware_threads()
     assert len(rows) >= 5
     assert all(row["type"] == "run.hardware" and row["run_id"] == "abc" for row in rows)
+    # Seconds since the session started, on a clock that never steps back.
+    elapsed = [row["elapsed_s"] for row in rows]
+    assert elapsed[0] == 0 and elapsed == sorted(elapsed)
     assert SAMPLE_KEYS <= set(rows[0])
     steps = [row["step"] for row in rows]
     assert steps == sorted(steps) and steps[0] == 0 and steps[-1] == 5
@@ -285,18 +295,21 @@ def test_the_folder_walk_tolerates_files_appearing_and_vanishing(tmp_path, monke
     assert hardware.folder_bytes(tmp_path / "gone") == 0
 
 
-def test_a_sampler_whose_writes_fail_carries_on(tmp_path, quick):
+def test_a_sampler_whose_writes_fail_carries_on_and_logs_each_kind_of_failure_once(tmp_path, quick, caplog):
     calls = []
 
     def record(row: dict) -> None:
         calls.append(row)
-        raise OSError("disk full")
+        raise (OSError("disk full") if len(calls) % 2 else ValueError("not JSON"))
 
     sampler = hardware.HardwareSampler("abc", "cpu", tmp_path, lambda: 0, record)
-    sampler.start()
-    wait_for(lambda: len(calls) >= 3, timeout=5)
-    sampler.stop()
+    with caplog.at_level("ERROR", logger="modellab.hardware"):
+        sampler.start()
+        wait_for(lambda: len(calls) >= 6, timeout=5)
+        sampler.stop()
     assert not hardware_threads()
+    logged = [record.exc_info[0].__name__ for record in caplog.records if record.exc_info]
+    assert sorted(logged) == ["OSError", "ValueError"]
 
 
 def test_stopping_a_sampler_twice_or_before_it_starts_is_harmless(tmp_path):
@@ -323,15 +336,16 @@ def test_sampling_costs_under_one_percent_of_its_interval(tmp_path):
 # The low-disk guard
 
 
-def test_the_low_disk_guard_warns_once_below_two_checkpoints_and_stops_once_below_one():
+def test_the_low_disk_guard_warns_once_below_three_checkpoints_and_stops_once_below_two():
+    # The stop saves one more checkpoint, which must fit with one to spare.
     warned, stopped = [], []
     guard = hardware.LowDiskGuard(lambda: 100, lambda free, size: warned.append(free), lambda free, size: stopped.append(free))
-    for free in (1000, 250, 199, 150, 199, 120):
+    for free in (1000, 300, 299, 250, 299, 200):
         guard.check({"disk_free_bytes": free})
-    assert warned == [199] and stopped == []
-    for free in (99, 50, 10):
+    assert warned == [299] and stopped == []
+    for free in (199, 150, 10):
         guard.check({"disk_free_bytes": free})
-    assert stopped == [99]
+    assert stopped == [199]
 
 
 def test_the_low_disk_guard_does_nothing_without_a_size_or_a_reading():
@@ -343,7 +357,7 @@ def test_the_low_disk_guard_does_nothing_without_a_size_or_a_reading():
     assert calls == []
 
 
-def test_a_low_disk_guard_that_jumps_straight_below_one_checkpoint_warns_and_stops():
+def test_a_low_disk_guard_that_jumps_straight_below_two_checkpoints_warns_and_stops():
     warned, stopped = [], []
     guard = hardware.LowDiskGuard(lambda: 100, lambda *a: warned.append(a), lambda *a: stopped.append(a))
     guard.check({"disk_free_bytes": 5})
@@ -365,6 +379,21 @@ def test_thinning_keeps_at_most_the_limit_and_both_ends():
     assert sum("run_bytes" in row for row in thinned) >= 300
     short = rows[:10]
     assert hardware.thin(short, 2000) == short
+
+
+def test_thinning_keeps_every_memory_peak_and_dip():
+    rows = [{"step": index, "rss_bytes": 1000, "gpu": {"allocated_bytes": 50}} for index in range(9000)]
+    for row in rows[::15]:
+        row["run_bytes"] = 1
+    rows[4321]["rss_bytes"] = 99_999  # one spike, in the middle of a run of neighbours
+    rows[4322]["gpu"] = {"allocated_bytes": 7777}
+    rows[4500]["rss_bytes"] = 1  # one dip
+    rows[30]["rss_bytes"] = 123_456  # the peak in a row that measured the folder
+    thinned = hardware.thin(rows, 2000)
+    assert len(thinned) <= 2000
+    kept = {row["step"] for row in thinned}
+    assert {30, 4321, 4322, 4500} <= kept
+    assert max(row["rss_bytes"] for row in thinned) == 123_456
 
 
 def test_the_summary_takes_peaks_and_the_mean_speed():
@@ -557,7 +586,7 @@ def test_low_disk_warns_once_then_stops_the_run_keeping_its_checkpoints_and_hold
     wait_for(lambda: get_run(lab.client, run["id"])["checkpoints"], timeout=30)
     size = (lab.data_dir / "runs" / run["id"] / "checkpoints" / "step_5.pt").stat().st_size
 
-    disk.free = int(size * 1.5)  # under two checkpoints: a warning, once
+    disk.free = int(size * 2.5)  # under three checkpoints: a warning, once
     wait_for(lambda: get_run(lab.client, run["id"])["warning"], timeout=10)
     time.sleep(0.1)  # several samples more, still under two checkpoints
     warnings = [event for event in events if event["type"] == "run.warning"]
@@ -565,16 +594,16 @@ def test_low_disk_warns_once_then_stops_the_run_keeping_its_checkpoints_and_hold
     assert warnings[0]["run_id"] == run["id"] and warnings[0]["code"] == "disk_low"
     assert get_run(lab.client, run["id"])["status"] == "running"
 
-    # Under one checkpoint: the run is stopped. Its own stop still saves (the real disk
-    # has room); a stop whose save does not fit is the next test.
+    # Under two checkpoints: the run is stopped, and its stop saves one more, which fits.
     checkpoints_before = get_run(lab.client, run["id"])["checkpoints"]
-    disk.free = int(size * 0.5)
+    disk.free = int(size * 1.5)
     stopped = wait_for_status(lab.client, run["id"], "stopped", "failed", "finished")
     assert stopped["status"] == "stopped"
     assert stopped["error"]["code"] == "disk_low"
     assert "free" in stopped["error"]["message"] and stopped["error"]["hint"]
     assert set(checkpoints_before) <= set(stopped["checkpoints"])
     assert stopped["checkpoints"][-1] == stopped["step"]
+    assert f"from its checkpoint at step {stopped['step']}" in stopped["error"]["hint"]
     no_sampler_left()
 
     # The queue does not start the next run into the same full disk.
@@ -597,7 +626,9 @@ class FullDiskKind(GateKind):
             time.sleep(0.01)
         partial = ctx.store.checkpoint_path(ctx.run.id, 2)
         partial.with_name(f".{partial.name}.tmp").write_bytes(b"cut short")
-        raise RuntimeError("PytorchStreamWriter failed writing file data/0: file write failed")
+        if ctx.run.config.get("unrelated"):
+            raise RuntimeError("something else broke")
+        raise OSError(errno.ENOSPC, "No space left on device")
 
 
 def test_a_low_disk_stop_whose_last_save_does_not_fit_is_still_a_clean_stop(lab, monkeypatch, quick):
@@ -620,8 +651,78 @@ def test_a_low_disk_stop_whose_last_save_does_not_fit_is_still_a_clean_stop(lab,
         registry.unregister(kind.id)
 
 
-def post_gate_kind(lab, kind: str) -> dict:
-    response = lab.client.post("/api/runs", json={"kind": kind, "config": {"steps": 3}})
+def test_another_failure_after_the_guard_fired_is_recorded_as_what_it_was(lab, monkeypatch, quick):
+    kind = FullDiskKind()
+    registry.register(kind)
+    try:
+        disk = Disk(10**15)
+        monkeypatch.setattr(hardware, "_disk_free", disk)
+        run = post_gate_kind(lab, "full-disk", unrelated=True)
+        wait_for(lambda: get_run(lab.client, run["id"])["checkpoints"] == [1], timeout=10)
+        disk.free = 10
+        failed = wait_for_status(lab.client, run["id"], "stopped", "failed")
+        assert failed["status"] == "failed"
+        assert failed["error"]["code"] == "training_failed" and "something else broke" in failed["error"]["message"]
+        no_sampler_left()
+    finally:
+        registry.unregister(kind.id)
+
+
+def test_disk_full_errors_are_told_apart_from_others():
+    from modellab.training.worker import is_disk_full
+
+    assert is_disk_full(OSError(errno.ENOSPC, "No space left on device"))
+    assert is_disk_full(OSError(errno.EDQUOT, "Disk quota exceeded"))
+    try:
+        try:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        except OSError as inner:
+            raise RuntimeError("saving failed") from inner
+    except RuntimeError as outer:
+        assert is_disk_full(outer)
+    assert not is_disk_full(OSError(errno.EACCES, "Permission denied"))
+    assert not is_disk_full(RuntimeError("file write failed"))
+
+
+class DeafKind(GateKind):
+    """Saves a checkpoint at step 1 and finishes when its gate opens, never asking
+    whether to stop (as a run on its last step does)."""
+
+    id = "deaf"
+    name = "Never asks"
+
+    def train(self, ctx: TrainContext) -> None:
+        ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": 1, "loss": 1.0})
+        torch.save({"table": torch.zeros(26, 4)}, ctx.store.checkpoint_path(ctx.run.id, 1))
+        self.gate(ctx.run.id).wait(10)
+
+
+def test_a_run_that_finishes_before_hearing_the_guard_hands_over_as_usual(lab, gate, monkeypatch, quick):
+    deaf = DeafKind()
+    registry.register(deaf)
+    try:
+        disk = Disk(10**15)
+        monkeypatch.setattr(hardware, "_disk_free", disk)
+        first = post_gate_kind(lab, "deaf")
+        second = post_gate(lab, "second")
+        wait_for(lambda: get_run(lab.client, first["id"])["checkpoints"] == [1], timeout=10)
+        disk.free = 10  # the guard asks the run to stop; it never hears
+        wait_for(lambda: lab.app.state.worker._low_disk is not None, timeout=10)
+        disk.free = 10**15
+        deaf.open(first["id"])
+        finished = wait_for_status(lab.client, first["id"], "finished", "stopped", "failed")
+        assert finished["status"] == "finished" and finished["error"] is None
+        # It did not end stopped for the disk, so the queue moves on.
+        wait_for_status(lab.client, second["id"], "running")
+        gate.open(second["id"])
+        wait_for_status(lab.client, second["id"], "finished")
+    finally:
+        deaf.open_all()
+        registry.unregister(deaf.id)
+
+
+def post_gate_kind(lab, kind: str, **config) -> dict:
+    response = lab.client.post("/api/runs", json={"kind": kind, "config": {"steps": 3, **config}})
     assert response.status_code == 200, response.json()
     return response.json()
 
@@ -632,7 +733,7 @@ def test_a_run_started_again_clears_its_old_warning(lab, gate, monkeypatch, quic
     run = post_gate(lab)
     wait_for(lambda: get_run(lab.client, run["id"])["checkpoints"] == [1], timeout=10)
     size = (lab.data_dir / "runs" / run["id"] / "checkpoints" / "step_1.pt").stat().st_size
-    disk.free = int(size * 1.5)
+    disk.free = int(size * 2.5)
     wait_for(lambda: get_run(lab.client, run["id"])["warning"], timeout=10)
     lab.client.post(f"/api/runs/{run['id']}/stop")
     wait_for_status(lab.client, run["id"], "stopped")

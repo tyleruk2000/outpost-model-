@@ -225,6 +225,12 @@ squared. The run's chart shows it before clipping. See
 Always taking the single likeliest token: temperature 0, or top-k 1. See
 [sampling](concepts/sampling.md).
 
+### Hardware threads (logical cores)
+
+The threads a processor can run at once. Many processors run two on each physical
+core, so they have twice as many hardware threads as cores. The run page's processor
+use counts 100% as every hardware thread busy.
+
 ### Key
 
 The vector a token offers to be matched against queries in attention: "what do I

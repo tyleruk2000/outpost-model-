@@ -5,10 +5,11 @@
  * queries; a change of status (the run carried on, say) refetches the whole thing,
  * through the `["runs"]` prefix.
  *
- * Readings are merged by time: one already held (it came in the fetch and as an
- * event) is not added twice. A reading at a lower step than the last one held is a
- * run carried on from a checkpoint, and the readings after that step go, as the
- * server's own rewind drops them. Readings heard while a fetch is on its way are kept
+ * A reading already held (it came in the fetch and as an event) is known by its step
+ * and time together, and is not added twice; the wall-clock time alone is not
+ * trusted to rise (the clock can be set back). A reading at a lower step than the
+ * last one held is a run carried on from a checkpoint, and the readings after that
+ * step go, as the server's own rewind drops them. Readings heard while a fetch is on its way are kept
  * aside and merged into its answer, as the metrics do.
  */
 
@@ -32,8 +33,15 @@ export function mergeHardware(rows: RunHardwareRow[], incoming: RunHardwareRow[]
       merged = merged.filter((kept) => kept.step <= row.step);
       last = merged[merged.length - 1];
     }
-    if (last !== undefined && row.t <= last.t) continue; // held already
-    merged = [...merged, row];
+    let held = false;
+    for (let index = merged.length - 1; index >= 0 && (merged[index] as RunHardwareRow).step >= row.step; index--) {
+      const kept = merged[index] as RunHardwareRow;
+      if (kept.step === row.step && kept.t === row.t) {
+        held = true;
+        break;
+      }
+    }
+    if (!held) merged = [...merged, row];
   }
   return merged;
 }
@@ -76,12 +84,34 @@ export function useRunHardware(id: string) {
   return query;
 }
 
+/** The longest gap between two readings counted as training time: a few sample intervals. */
+const MAX_GAP_S = 6;
+
+/**
+ * Seconds spent training: the earlier sessions' time as the server kept it
+ * (`earlierSeconds`, from the summary it wrote when the run last ended), plus this
+ * session's, from the latest reading's `elapsed_s`. Readings from before `elapsed_s`
+ * was recorded fall back to adding the gaps between readings, each at most
+ * `MAX_GAP_S`, so time a run sat stopped is never counted.
+ */
+export function trainingSeconds(rows: RunHardwareRow[], earlierSeconds: number): number {
+  const last = rows[rows.length - 1];
+  if (last === undefined) return earlierSeconds;
+  if (last.elapsed_s !== undefined) return earlierSeconds + last.elapsed_s;
+  let total = 0;
+  for (let index = 1; index < rows.length; index++) {
+    const gap = (rows[index] as RunHardwareRow).t - (rows[index - 1] as RunHardwareRow).t;
+    if (gap > 0) total += Math.min(gap, MAX_GAP_S);
+  }
+  return total;
+}
+
 /**
  * The summary figures while a run trains, from the readings and steps so far, the
  * way the server works them out when the run ends (`hardware.summarise`). Null where
- * nothing was read.
+ * nothing was read. `earlierSeconds` is the time of the run's earlier sessions.
  */
-export function summariseSoFar(rows: RunHardwareRow[], steps: RunStepRow[], device: string): HardwareSummary {
+export function summariseSoFar(rows: RunHardwareRow[], steps: RunStepRow[], device: string, earlierSeconds = 0): HardwareSummary {
   let peakRss: number | null = null;
   let peakGpu: number | null = null;
   for (const row of rows) {
@@ -99,13 +129,11 @@ export function summariseSoFar(rows: RunHardwareRow[], steps: RunStepRow[], devi
       counted += 1;
     }
   }
-  const first = rows[0];
-  const last = rows[rows.length - 1];
   return {
     peak_rss_bytes: peakRss,
     peak_gpu_bytes: peakGpu,
     mean_tokens_per_s: counted > 0 ? counted / secondsPerToken : null,
-    duration_s: first && last ? last.t - first.t : 0,
+    duration_s: trainingSeconds(rows, earlierSeconds),
     device,
   };
 }

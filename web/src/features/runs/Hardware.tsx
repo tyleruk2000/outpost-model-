@@ -28,6 +28,23 @@ const percents = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const CUDA_NO_USE =
   "How busy the card is and its temperature come from NVIDIA's nvidia-smi program, which was not found or did not answer, so they are not shown.";
 
+/**
+ * What 100% means on this machine, and why a run that keeps PyTorch fully busy can
+ * sit well below it: PyTorch computes with as many threads as the lab gives it (half
+ * the hardware threads, unless `MODELLAB_THREADS` says otherwise).
+ */
+export function processorNote(logical: number | null, physical: number | null, torchThreads: number | null): string {
+  const machine =
+    logical !== null
+      ? `100% is all ${formatCount(logical)} of this machine's hardware threads busy all the time${
+          physical !== null && physical !== logical ? ` (${formatCount(physical)} cores, each running ${formatCount(Math.round(logical / physical))} threads)` : ""
+        }.`
+      : "100% is every one of the machine's hardware threads busy all the time.";
+  if (torchThreads === null || logical === null) return machine;
+  const ceiling = Math.min(100, (torchThreads / logical) * 100);
+  return `${machine} PyTorch computes with ${formatCount(torchThreads)} threads, so a run that keeps them all busy shows about ${formatCount(Math.round(ceiling))}%.`;
+}
+
 /** One point per reading that has the figure `read` picks, in `divisor`s of it. */
 function points(rows: RunHardwareRow[], read: (row: RunHardwareRow) => number | null | undefined, divisor = 1): Point[] {
   const found: Point[] = [];
@@ -58,6 +75,7 @@ const DEVICE_NAMES: Record<string, string> = { cpu: "the CPU", mps: "Apple's GPU
 function Figures({ summary, live, rows }: { summary: HardwareSummary; live: boolean; rows: RunHardwareRow[] }) {
   const peak = (what: string) => (live ? `${what[0]?.toUpperCase()}${what.slice(1)}, peak so far` : `Peak ${what}`);
   const threads = lastOf(rows, (row) => row.threads);
+  const torchThreads = lastOf(rows, (row) => row.torch_threads);
   const temperature = lastOf(rows, (row) => row.gpu?.temperature_c);
   return (
     <dl className="hardware-figures">
@@ -81,9 +99,15 @@ function Figures({ summary, live, rows }: { summary: HardwareSummary; live: bool
         <dt>{peak("GPU memory")}</dt>
         <dd className="num">{summary.peak_gpu_bytes !== null ? formatBytes(summary.peak_gpu_bytes) : summary.device === "cpu" ? "no GPU used" : "not read"}</dd>
       </div>
+      {torchThreads !== null ? (
+        <div>
+          <dt>PyTorch compute threads</dt>
+          <dd className="num">{formatCount(torchThreads)}</dd>
+        </div>
+      ) : null}
       {threads !== null ? (
         <div>
-          <dt>Threads</dt>
+          <dt>Process threads, all told</dt>
           <dd className="num">{formatCount(threads)}</dd>
         </div>
       ) : null}
@@ -153,7 +177,9 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps }: Hard
   const folder = useMemo(() => [{ name: "Run folder", points: points(rows, (row) => row.run_bytes, folderUnit.divisor), colour: 7, dots: true }], [rows, folderUnit.divisor]);
   const diskUnit = byteUnit(largest(rows, (row) => row.disk_free_bytes));
   const disk = useMemo(() => [{ name: "Free disk", points: points(rows, (row) => row.disk_free_bytes, diskUnit.divisor), colour: 8 }], [rows, diskUnit.divisor]);
-  const threads = lastOf(rows, (row) => row.threads);
+  const torchThreads = lastOf(rows, (row) => row.torch_threads);
+  const logical = lastOf(rows, (row) => row.logical_cores);
+  const physical = lastOf(rows, (row) => row.physical_cores);
 
   return (
     <>
@@ -166,8 +192,7 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps }: Hard
           <h3 className="hardware__title">Processor</h3>
           <LineChart series={processor} xLabel="Step" yLabel="Processor use (% of the whole machine)" height={170} />
           <p className="run-chart__note">
-            How much of all the processor's cores the lab kept busy
-            {threads !== null ? `, with ${formatCount(threads)} threads` : ""}. 100% would be every core, all the time.
+            {processorNote(logical, physical, torchThreads)}
           </p>
         </div>
       </div>
@@ -201,7 +226,7 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps }: Hard
             <LineChart series={gpuUse} xLabel="Step" yLabel="GPU busy (%)" height={150} />
           ) : (
             <p className="run-chart__note hardware__missing" role="note">
-              {gpuKind === "mps" ? (gpuNote ?? "Apple's GPU does not report how busy it is.") : CUDA_NO_USE}
+              {gpuKind === "mps" ? (gpuNote ?? "PyTorch has no way to ask how busy Apple's GPU is. macOS shows it in Activity Monitor: Window, then GPU History.") : CUDA_NO_USE}
             </p>
           )}
         </div>
@@ -215,7 +240,7 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps }: Hard
         <div className="run-chart">
           <h3 className="hardware__title">Free disk</h3>
           <LineChart series={disk} xLabel="Step" yLabel={`Free disk (${diskUnit.unit})`} formatY={formatFine} height={150} />
-          <p className="run-chart__note">On the disk holding the run folder. Below two checkpoints' worth the lab warns; below one it stops the run, keeping its last checkpoint.</p>
+          <p className="run-chart__note">On the disk holding the run folder. Below three checkpoints' worth the lab warns; below two it saves one last checkpoint and stops the run.</p>
         </div>
       </div>
     </>
@@ -234,7 +259,7 @@ export function Hardware({ run, steps }: HardwareProps) {
   const rows = hardware.data;
   const device = typeof run.config.device === "string" && run.config.device !== "auto" ? run.config.device : (lastOf(rows ?? [], (row) => row.gpu?.kind) ?? "cpu");
   const summary = useMemo(
-    () => (!live && run.hardware_summary ? run.hardware_summary : summariseSoFar(rows ?? [], steps, run.hardware_summary?.device ?? device)),
+    () => (!live && run.hardware_summary ? run.hardware_summary : summariseSoFar(rows ?? [], steps, run.hardware_summary?.device ?? device, run.hardware_summary?.duration_s ?? 0)),
     [live, run.hardware_summary, rows, steps, device],
   );
 
