@@ -477,6 +477,15 @@ personal notes. A dataset can be marked private: a model trained on private writ
 can repeat it word for word, the lab shows that happening, and export, the chat API
 and network mode warn before serving such a model.
 
+**The data pipeline as real training does it** (the owner's brief, 2026-11-29): there
+is no single standard format, but there is a common shape, and the lab takes it and
+shows it: raw sources, named cleaning steps with a funnel of what each removed,
+records in Parquet with fixed splits and a manifest of hashes (a dataset
+fingerprint), token ids in flat binary shards read through a memory map, and a
+loader that draws batches (random windows as now, or epochs). A run records the
+fingerprint of the data it was trained on. Each stage can be opened and inspected,
+with what companies use for it at scale.
+
 ### L. The stack, explained (a "Map" page and a guide)
 
 A page in the app and a matching guide, drawn afresh (not a copy of any published
