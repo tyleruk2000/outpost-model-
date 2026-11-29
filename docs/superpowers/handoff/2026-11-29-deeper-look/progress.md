@@ -211,3 +211,4 @@ Task 26: implemented, UNREVIEWED — 2c4670d (storage usage, archive and restore
 Server suite timing: f3da4c0, lab-hny.41 closed. Three quiet baselines of 255–263 seconds; 1,323 selected tests pass in 149.502 seconds wall after fixture reuse and two workers.
 Task 25: reviewed by Codex, second pass — 4f2b3aa, 767f117 (Map, Settings, stack guide and resource checks).
 Task 34: reviewed by Codex, second pass — 1979f2a, c03167e.
+Task 22: reviewed by Codex, second pass — 0147162, e92247d.

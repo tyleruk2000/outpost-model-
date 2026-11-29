@@ -18,7 +18,7 @@ import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { exactText, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { shortId } from "../runs/queries";
-import { HeadGrid, SHARE } from "./AttentionPanel";
+import { causalMaskOf, HeadGrid, SHARE } from "./AttentionPanel";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { AnswerSentence, LensTable } from "./LayersPanel";
@@ -64,6 +64,7 @@ function checkpointName(run: RunInfo, step: number): string {
 
 interface SideProps {
   name: string;
+  run: RunInfo;
   inputs: PromptInputs;
   result: InspectResult;
   position: number;
@@ -72,7 +73,7 @@ interface SideProps {
 }
 
 /** One checkpoint's views of the prompt at the chosen token. */
-function Side({ name, inputs, result, position, onSelectPosition, updating }: SideProps) {
+function Side({ name, run, inputs, result, position, onSelectPosition, updating }: SideProps) {
   const rows = useQuery(attentionRowQuery(inputs, position));
   const layers = useQuery(layersQuery(inputs, position));
   const odds = useQuery(oddsQuery(inputs, position, 1, null));
@@ -81,7 +82,7 @@ function Side({ name, inputs, result, position, onSelectPosition, updating }: Si
   let attention;
   if (rows.isPending) attention = <Loading label="Reading the attention" />;
   else if (rows.isError) attention = <ErrorState error={rows.error} retry={() => void rows.refetch()} />;
-  else if (rows.data.attention_row) attention = <HeadGrid pattern={rows.data.attention_row} tokens={result.tokens} position={position} opened={null} mode="fixed" />;
+  else if (rows.data.attention_row) attention = <HeadGrid pattern={rows.data.attention_row} tokens={result.tokens} position={position} causalMask={causalMaskOf(run)} opened={null} mode="fixed" />;
 
   let lens;
   if (layers.isPending) lens = <Loading label="Following the residual stream" />;
@@ -249,8 +250,8 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
         ) : null}
         <HeatLegend domain={SHARE} curve="sqrt" format={formatPercent} caption="of the token's attention" />
         <div className={prompt2.isPlaceholderData ? "compare compare--stale" : "compare"} aria-busy={prompt2.isPlaceholderData}>
-          <Side name={checkpointName(run, step)} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} />
-          <Side name={checkpointName(second, inputs2.step)} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
+          <Side name={checkpointName(run, step)} run={run} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} />
+          <Side name={checkpointName(second, inputs2.step)} run={second} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
         </div>
       </>
     );

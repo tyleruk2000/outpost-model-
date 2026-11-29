@@ -2,7 +2,7 @@
  * Attention: for the chosen token, what every head in every layer looked at.
  *
  * - The grid has a cell per head (layers down, heads across), each a strip over the
- *   tokens up to the chosen one, in a stronger colour where the head puts more of its
+ *   tokens it can attend to, in a stronger colour where the head puts more of its
  *   weight (the legend beside it gives the values).
  * - Hovering or focusing a head lays its pattern over the prompt's own tokens, so the
  *   words it looks at stand out.
@@ -17,7 +17,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
-import type { Token } from "../../api/types";
+import type { RunInfo, Token } from "../../api/types";
 import { HeatLegend, Heatmap, stepOf } from "../../components/Heatmap";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
@@ -37,6 +37,11 @@ type ScaleMode = "fixed" | "own";
 
 /** Weights are shares of 1: the fixed scale's domain. A constant, so the map is not repainted on every render. */
 export const SHARE: [number, number] = [0, 1];
+
+/** The built-in GPT's mask setting. GPT checkpoints written before the switch kept the mask. */
+export function causalMaskOf(run: RunInfo): boolean | undefined {
+  return run.kind === "gpt" ? run.config.use_causal_mask !== false : undefined;
+}
 
 function headName({ layer, head }: Head): string {
   return `Layer ${layer + 1}, head ${head + 1}`;
@@ -73,7 +78,7 @@ function describeLooks(weights: number[], tokens: Token[], from: number): string
     .join(", ");
 }
 
-/** One head's attention from the chosen token, as a strip of cells over the tokens up to it. */
+/** One head's attention from the chosen token, as a strip of cells over its available tokens. */
 function HeadStrip({ weights, upTo, domain }: { weights: number[]; upTo: number; domain: [number, number] }) {
   const count = upTo + 1;
   return (
@@ -90,6 +95,7 @@ interface HeadGridProps {
   pattern: number[][][];
   tokens: Token[];
   position: number;
+  causalMask?: boolean;
   opened: Head | null;
   mode: ScaleMode;
   onActivate?: (head: Head | null) => void;
@@ -98,8 +104,9 @@ interface HeadGridProps {
 }
 
 /** Every head's strip. Memoised: only a new pattern, token, open head or scale redraws it. */
-export const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, opened, mode, onActivate, onOpen }: HeadGridProps) {
+export const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, causalMask, opened, mode, onActivate, onOpen }: HeadGridProps) {
   const heads = pattern[0]?.length ?? 0;
+  const upTo = causalMask ? position : tokens.length - 1;
   return (
     <div className="attn-grid" style={{ gridTemplateColumns: `max-content repeat(${heads}, minmax(0, 1fr))` }}>
       <span />
@@ -115,11 +122,11 @@ export const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, open
         ...row.map((weights, head) => {
           const which = { layer, head };
           const isOpen = opened?.layer === layer && opened.head === head;
-          const most = largest(weights, position);
+          const most = largest(weights, upTo);
           const label = `${headName(which)}: looks most at ${describeLooks(weights, tokens, position)}`;
           const strip = (
             <>
-              <HeadStrip weights={weights} upTo={position} domain={domainFor(mode, weights, position)} />
+              <HeadStrip weights={weights} upTo={upTo} domain={domainFor(mode, weights, upTo)} />
               {mode === "own" ? <span className="attn-grid__max">largest {formatPercent(most)}</span> : null}
             </>
           );
@@ -157,12 +164,14 @@ const PatternOverTokens = memo(function PatternOverTokens({
   tokens,
   weights,
   from,
+  causalMask,
   domain,
   onHoverToken,
 }: {
   tokens: Token[];
   weights: number[];
   from: number;
+  causalMask?: boolean;
   domain: [number, number];
   onHoverToken: (index: number | null) => void;
 }) {
@@ -170,18 +179,18 @@ const PatternOverTokens = memo(function PatternOverTokens({
     <ol className="attn-tokens" aria-hidden="true" onPointerLeave={() => onHoverToken(null)}>
       {tokens.map((token, index) => {
         const weight = weights[index] ?? 0;
-        const after = index > from;
+        const masked = causalMask && isLater(from, index);
         const className = [
           "attn-tokens__token",
-          after ? "attn-tokens__token--after" : `attn-tokens__token--${stepOf(weight, domain, "sqrt")}`,
+          masked ? "attn-tokens__token--after" : `attn-tokens__token--${stepOf(weight, domain, "sqrt")}`,
           index === from ? "attn-tokens__token--from" : "",
         ]
           .filter(Boolean)
           .join(" ");
         return (
-          <li key={index} className={className} onPointerEnter={() => onHoverToken(index)} title={after ? "after this token: it cannot look here" : formatPercent(weight)}>
+          <li key={index} className={className} onPointerEnter={() => onHoverToken(index)} title={masked ? "The causal mask blocks attention to this later token." : formatPercent(weight)}>
             <span className="attn-tokens__text">{visibleText(token.text) || "∅"}</span>
-            <span className="attn-tokens__weight">{after ? "none" : formatPercent(weight)}</span>
+            <span className="attn-tokens__weight">{masked ? "masked" : formatPercent(weight)}</span>
           </li>
         );
       })}
@@ -192,7 +201,7 @@ const PatternOverTokens = memo(function PatternOverTokens({
 /** In a causal pattern, row i cannot look at a column after it. */
 const isLater = (row: number, col: number) => col > row;
 
-export function AttentionPanel({ inputs, position, result, onSelectPosition }: StageProps) {
+export function AttentionPanel({ inputs, position, result, onSelectPosition, run }: StageProps & { run: RunInfo }) {
   const rows = useQuery(attentionRowQuery(inputs, position));
   const [active, setActive] = useState<Head | null>(null);
   const [opened, setOpened] = useState<Head | null>(null);
@@ -200,6 +209,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
   const [mode, setMode] = useState<ScaleMode>("fixed");
   const full = useQuery({ ...attentionLayerQuery(inputs, opened?.layer ?? 0, opened?.head ?? 0), enabled: opened !== null });
   const { tokens, arch } = result;
+  const causalMask = causalMaskOf(run);
   const chosen = tokens[position];
   const toggleId = useId();
   const labels = useMemo(() => tokens.map((token) => visibleText(token.text) || "∅"), [tokens]);
@@ -226,7 +236,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
     // Another token's attention is known only from the head's whole pattern.
     const from = hoverToken !== null && fullMap ? hoverToken : position;
     const weights = from === position ? (pattern[shown.layer]?.[shown.head] ?? []) : (fullMap?.[from] ?? []);
-    const overlayDomain = domainFor(mode, weights, from);
+    const overlayDomain = domainFor(mode, weights, causalMask ? from : tokens.length - 1);
     const looker = `${from === position ? "the chosen token" : `token ${from + 1}`} ${exactText(tokens[from]?.text ?? "")}`;
     const looks = `looks most at ${describeLooks(weights, tokens, from)}`;
 
@@ -242,7 +252,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
             <strong>{headName(shown)}</strong>: {from === position ? "the chosen token" : `token ${from + 1}`} <code>{exactText(tokens[from]?.text ?? "")}</code> looks most at{" "}
             {describeLooks(weights, tokens, from)}.
           </p>
-          <PatternOverTokens tokens={tokens} weights={weights} from={from} domain={overlayDomain} onHoverToken={setHoverToken} />
+          <PatternOverTokens tokens={tokens} weights={weights} from={from} causalMask={causalMask} domain={overlayDomain} onHoverToken={setHoverToken} />
           <p className="explore-panel__note">
             {/* Keyed on the open head, which hovering does not change. */}
             {opened
@@ -262,9 +272,10 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
             Scale each strip and row to its own largest
           </label>
         </div>
-        <HeadGrid pattern={pattern} tokens={tokens} position={position} opened={opened} mode={mode} onActivate={setActive} onOpen={onOpen} />
+        <HeadGrid pattern={pattern} tokens={tokens} position={position} causalMask={causalMask} opened={opened} mode={mode} onActivate={setActive} onOpen={onOpen} />
         <p className="explore-panel__note">
-          Each strip runs from the first token to the chosen one; a stronger colour is more of its attention (see the scale). Every strip adds up to 100%.
+          {causalMask ? "Each strip runs from the first token to the chosen one." : "Each strip shows the weights across the prompt."}{" "}
+          A stronger colour means a larger weight (see the scale). Every strip adds up to 100%.
           {mode === "own"
             ? " Each head's strip is scaled to its own largest weight, given under it, and in an opened head's whole pattern each row is scaled to that row's own largest: compare shapes, not colours."
             : ""}{" "}
@@ -285,8 +296,10 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
             ) : full.data.attention_layer ? (
               <>
                 <p className="explore-panel__note">
-                  Row: the token looking. Column: the token it looks at. Above the diagonal is none, since no token can look ahead. The chosen token's row is outlined;
-                  click a row to choose that token.
+                  Each row shows one token looking, with the tokens it looks at along the columns.
+                  {causalMask === true ? " The causal mask blocks attention above the diagonal." : null}
+                  {causalMask === false ? " This GPT was built without the causal mask, so a token can look ahead." : null}{" "}
+                  The chosen token's row is outlined. Click a row to choose that token.
                 </p>
                 <Heatmap
                   values={full.data.attention_layer}
@@ -295,8 +308,8 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
                   domain={SHARE}
                   curve="sqrt"
                   rowScale={mode === "own"}
-                  isNone={isLater}
-                  noneLabel="none"
+                  isNone={causalMask ? isLater : undefined}
+                  noneLabel="masked"
                   legendCaption={mode === "fixed" ? "of each token's attention" : "of each row's own largest weight"}
                   selected={selectedRow}
                   strongestRow={position}
@@ -320,8 +333,8 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
       title="Attention"
       lede={
         <>
-          Inside each of the {arch.n_layer} blocks, {arch.n_head} heads each decide how much the chosen token{chosen ? <> <code>{exactText(chosen.text)}</code></> : null} gathers from
-          every token up to it.
+          Inside each of the {arch.n_layer} blocks, {arch.n_head} heads each decide how much the chosen token{chosen ? <> <code>{exactText(chosen.text)}</code></> : null} gathers from{" "}
+          {causalMask ? "every token up to it" : "the tokens in the prompt"}.
         </>
       }
       topics={["attention"]}

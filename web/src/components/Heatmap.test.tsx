@@ -114,6 +114,28 @@ describe("Heatmap", () => {
     expect(screen.getByRole("img", { name: /Colour scale, stretched to show small values: later token; up to/ })).toBeInTheDocument();
   });
 
+  it("reads masked cells separately from numeric zeroes with the keyboard and pointer", async () => {
+    fakeCanvas();
+    render(
+      <Heatmap values={[[1, 0], [0, 1]]} label="Attention" isNone={(row, col) => col > row} noneLabel="masked" />,
+    );
+    const plot = screen.getByRole("group", { name: /Attention/ });
+    const readout = screen.getByTestId("heatmap-readout");
+    act(() => plot.focus());
+    await userEvent.keyboard("{ArrowRight}");
+    expect(readout).toHaveTextContent("row 1 → column 2: masked");
+    await userEvent.keyboard("{ArrowDown}{ArrowLeft}");
+    expect(readout).toHaveTextContent("row 2 → column 1: 0");
+    fireEvent.pointerMove(canvasAt(200, 200), { clientX: 150, clientY: 50 });
+    expect(readout).toHaveTextContent("row 1 → column 2: masked");
+  });
+
+  it("leaves masked cells out of the chosen row's strongest-cell summary", () => {
+    fakeCanvas();
+    render(<Heatmap values={[[1, 0], [0.5, 0.5]]} label="Attention" isNone={(row, col) => col > row} strongestRow={0} />);
+    expect(screen.getByText(/Strongest/)).toHaveTextContent(/^Strongest in row 1's row: row 1 → column 1 1\.$/);
+  });
+
   it("names the strongest cells of one row when asked", () => {
     fakeCanvas();
     render(<Heatmap values={values} rowLabels={["a", "b", "c"]} colLabels={["w", "x", "y", "z"]} label="Attention" strongestRow={1} strongest={2} />);

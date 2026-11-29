@@ -13,8 +13,11 @@ def export_weights(checkpoint):
     saved = read_checkpoint(checkpoint)
     config = saved["config"]
     parts = ("use_position", "use_layer_norm", "use_causal_mask", "use_residual", "use_mlp")
-    if config["n_layer"] != 1 or not all(config.get(part, True) for part in parts):
-        raise ValueError("This example needs one block with positions, norms, mask, residuals and MLP.")
+    if config["n_layer"] != 1:
+        raise ValueError("This example computes one block. Choose a checkpoint with n_layer=1.")
+    for part in parts:
+        if not config.get(part, True):  # Older checkpoints have the complete block.
+            raise ValueError(f"This example needs {part}=True to compute the complete block.")
     return {name: tensor.numpy() for name, tensor in saved["model"].items()}, config["n_head"]
 
 

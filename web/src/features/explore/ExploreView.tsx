@@ -276,7 +276,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
             {panels.every((section) => section === "walkthrough") ? <p className="section__note">This kind of model has no panels to show here.</p> : null}
             {panels.includes("tokens") ? <TokensPanel {...shared} tokeniserId={typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null} /> : null}
             {panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null}
-            {panels.includes("attention") ? <AttentionPanel {...shared} /> : null}
+            {panels.includes("attention") ? <AttentionPanel {...shared} run={run} /> : null}
             {panels.includes("layers") ? <LayersPanel {...shared} /> : null}
             {result.arch.abilities?.includes("neurons") ? (
               <Neurons

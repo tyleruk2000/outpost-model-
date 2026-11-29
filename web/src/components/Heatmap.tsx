@@ -55,7 +55,7 @@ export interface HeatmapProps {
   compact?: boolean;
   /** How values map onto the colours (see `HeatCurve`). */
   curve?: HeatCurve;
-  /** Cells that cannot have a value (a token after the one looking), drawn as none; `noneLabel` names them in the legend. */
+  /** Cells that cannot have a value, drawn as none. `noneLabel` names them in the readout and legend. */
   isNone?: (row: number, col: number) => boolean;
   noneLabel?: string;
   /** Scale each row to its own largest value instead of the domain. */
@@ -322,17 +322,21 @@ export const Heatmap = memo(function Heatmap({
     if (strongest <= 0) return [];
     const cells: HeatCell[] = [];
     values.forEach((row, r) => {
-      if (strongestRow === undefined || r === strongestRow) row.forEach((value, c) => cells.push({ row: r, col: c, value }));
+      if (strongestRow !== undefined && r !== strongestRow) return;
+      row.forEach((value, c) => {
+        if (!isNone?.(r, c)) cells.push({ row: r, col: c, value });
+      });
     });
     const size = (cell: HeatCell) => (scale === "diverging" ? Math.abs(cell.value) : cell.value);
     // Stable: equal values keep reading order.
     return cells.sort((a, b) => size(b) - size(a)).slice(0, strongest);
-  }, [values, scale, strongest, strongestRow]);
+  }, [values, scale, strongest, strongestRow, isNone]);
 
   if (rows === 0 || cols === 0) return <p className="heatmap__empty">Nothing to show.</p>;
 
   const shown = hover ?? (cursor ? { ...cursor, value: values[cursor.row]?.[cursor.col] ?? 0 } : null);
-  const readout = shown ? `${cellName(shown.row, shown.col, rowLabels, colLabels)}: ${format(shown.value)}` : "";
+  const shownValue = shown && (isNone?.(shown.row, shown.col) ? noneLabel : format(shown.value));
+  const readout = shown ? `${cellName(shown.row, shown.col, rowLabels, colLabels)}: ${shownValue}` : "";
   const showRowLabels = drawLabels && rowLabels !== undefined && rows <= MAX_LABELS;
   const showColLabels = drawLabels && colLabels !== undefined && cols <= MAX_LABELS;
   // Square cells, no larger than `maxCell`, and the whole map no taller than `MAX_SIDE`.

@@ -263,6 +263,77 @@ describe("Explore", () => {
     expect(await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ })).toBeInTheDocument();
   });
 
+  it.each([
+    { name: "legacy GPT", modelKind: "gpt", config: {}, weights: [1, 0, 0], later: "masked", last: "masked" },
+    { name: "GPT with the mask on", modelKind: "gpt", config: { use_causal_mask: true }, weights: [1, 0, 0], later: "masked", last: "masked" },
+    { name: "GPT with the mask off", modelKind: "gpt", config: { use_causal_mask: false }, weights: [0.25, 0.75, 0], later: "75%", last: "0%" },
+    { name: "another model kind", modelKind: "other", config: { use_causal_mask: true }, weights: [1, 0, 0], later: "0%", last: "0%" },
+  ])("shows the later tokens' attention for $name", async ({ modelKind, config, weights, later, last }) => {
+    const selectedRun = run(NEW);
+    const inspect = inspectRoute([], { arch: { ...ARCH, kind: modelKind } });
+    fakeFetch(routes([], {
+      "/api/runs": { body: [{ ...selectedRun, kind: modelKind, config: { ...selectedRun.config, ...config } }] },
+      "/api/kinds": { body: [{ ...kind(["tokens", "attention"]), id: modelKind }] },
+      "POST /api/inspect": (init) => {
+        const response = inspect(init);
+        if (response.body.attention_row) response.body.attention_row = [[weights, weights], [weights, weights]];
+        if (response.body.attention_layer) response.body.attention_layer = [weights, [0.5, 0.5, 0], [0.25, 0.25, 0.5]];
+        return response;
+      },
+    }));
+    renderAt("/explore?text=Hi!&pos=0");
+    const attention = await screen.findByRole("region", { name: "Attention" });
+    const head = await within(attention).findByRole("button", { name: /Layer 1, head 1/ });
+    const overlay = attention.querySelector(".attn-tokens");
+    expect(overlay?.children[1]).toHaveTextContent(`i${later}`);
+    expect(overlay?.children[1]).toHaveAttribute("title", later === "masked" ? expect.stringMatching(/causal mask/) : later);
+    expect(head.querySelectorAll("rect")).toHaveLength(later === "masked" ? 1 : 3);
+    if (later === "75%") {
+      await userEvent.click(within(attention).getByRole("checkbox", { name: /Scale each strip/ }));
+      expect(head).toHaveTextContent("largest 75%");
+    }
+
+    await userEvent.click(head);
+    const map = await within(attention).findByRole("group", { name: /Layer 1, head 1: every token's attention/ });
+    const figure = within(map.closest("figure")!);
+    const legend = figure.getByRole("img", { name: /Colour scale/ });
+    if (later === "masked") expect(legend).toHaveAccessibleName(/masked/);
+    else expect(legend).not.toHaveAccessibleName(/masked/);
+    act(() => map.focus());
+    await userEvent.keyboard("{ArrowRight}");
+    expect(figure.getByTestId("heatmap-readout")).toHaveTextContent(`H → i: ${later}`);
+    await userEvent.keyboard("{End}");
+    expect(figure.getByTestId("heatmap-readout")).toHaveTextContent(`H → !: ${last}`);
+  });
+
+  it("keeps later tokens in the unmasked side's attention strips when comparing runs", async () => {
+    const unmasked = run(OLD, { checkpoints: [50] });
+    unmasked.config.use_causal_mask = false;
+    const inspect = inspectRoute([]);
+    fakeFetch(routes([], {
+      "/api/runs": { body: [run(NEW), unmasked] },
+      "POST /api/inspect": (init) => {
+        const response = inspect(init);
+        const { run_id } = JSON.parse(String(init?.body)) as InspectRequest;
+        if (run_id === OLD && response.body.attention_row) {
+          const row = [0.25, 0.75, 0];
+          response.body.attention_row = [[row, row], [row, row]];
+        }
+        return response;
+      },
+    }));
+    renderAt(`/explore?run=${NEW}&run2=${OLD}&step2=50&text=Hi!&pos=0`);
+    const compare = await screen.findByRole("region", { name: "Compare" });
+    const strips = await waitFor(() => {
+      const found = within(compare).getAllByRole("img", { name: /Layer 1, head 1/ });
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    expect(strips[0]?.querySelectorAll("rect")).toHaveLength(1);
+    expect(strips[1]?.querySelectorAll("rect")).toHaveLength(3);
+    expect(strips[1]).toHaveAccessibleName(/token 2\) 75%/);
+  });
+
   it("keeps everything above the heads the same when another head is hovered while one is open", async () => {
     // Were the text above the grid to change, the grid would move under the pointer,
     // the pointer would leave the head, and the page would flicker without end.

@@ -22,7 +22,7 @@ if __name__ == "__main__":
                 # Apply the same final layer norm and output weights each time.
                 logits = model.unembed(residual)[0, -1]  # (V,) at the last position
                 chances, token_ids = logits.softmax(dim=-1).topk(3)
-                label = "Embeddings" if stage == 0 else f"After block {stage - 1}"
+                label = "Embeddings" if stage == 0 else f"After block {stage}"
                 guesses = [f"{tokeniser.decode([i])!r} {p:.1%}"
                            for i, p in zip(token_ids.tolist(), chances.tolist())]
                 print(f"{label:15} {'   '.join(guesses)}")
