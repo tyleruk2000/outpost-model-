@@ -140,4 +140,37 @@ describe("Downloads and tasks", () => {
     await user.click(screen.getByRole("button", { name: "Pause all" }));
     expect(requests.mock.calls.some(([url, init]) => url === "/api/downloads/pause-all" && init?.method === "POST")).toBe(true);
   });
+  it("explains exactly why the known queue would leave one byte too little", async () => {
+    open({ "/api/downloads/plan": { body: { ...plan, disk: {
+      free_bytes: 1_000_000_009, pending_bytes: 10, free_after_bytes: 999_999_999,
+      reserve_bytes: 1_000_000_000, enough: false,
+    } } } });
+    const warning = await screen.findByText(/1 byte short/);
+    for (const quantity of ["1,000,000,009", "10", "999,999,999", "1,000,000,000"]) {
+      expect(warning).toHaveTextContent(quantity);
+    }
+  });
+
+  it("returns focus to a remaining section when a keyboard action moves or removes its row", async () => {
+    const user = userEvent.setup();
+    let phase: "running" | "cancelled" | "removed" = "running";
+    open({
+      "/api/downloads": () => ({ body: { ...lists, in_progress: phase === "running" ? [measured] : [],
+        history: phase === "cancelled" ? [{ ...measured, state: phase }] : [], history_total: phase === "cancelled" ? 1 : 0 } }),
+      "POST /api/downloads/one/cancel": () => { phase = "cancelled"; return { body: {} }; },
+      "DELETE /api/downloads/one": () => { phase = "removed"; return { body: {} }; },
+    });
+    const progress = await screen.findByRole("region", { name: "In progress" });
+    const history = screen.getByRole("region", { name: "History" });
+    for (const [group, label] of [[progress, "Cancel download"], [history, "Remove from history"]] as const) {
+      const button = await within(group).findByRole("button", { name: label });
+      button.focus();
+      await user.keyboard("{Enter}");
+      await user.tab();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(within(group).getByRole("heading", { level: 2 })).toHaveFocus());
+      await waitFor(() => expect(within(group).queryByRole("link", { name: measured.title })).toBeNull());
+    }
+  });
+
 });

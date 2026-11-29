@@ -42,6 +42,23 @@ function QueueTimeline({ queue }: { queue: QueueItem[] }) {
   </>;
 }
 
+function DiskSpace({ disk }: { disk: DownloadPlan["disk"] }) {
+  if (disk.free_bytes === null || disk.free_after_bytes === null) {
+    return <p className="dl-meta">Free disk space is unknown. The minimum reserve is {formatBytes(disk.reserve_bytes)}.</p>;
+  }
+  if (!disk.enough) {
+    const shortfall = disk.reserve_bytes - disk.free_after_bytes;
+    return <p className="dl-problem num">
+      {formatCount(disk.free_bytes)} bytes free minus {formatCount(disk.pending_bytes)} bytes of known writes leaves {formatCount(disk.free_after_bytes)} bytes.
+      The minimum reserve is {formatCount(disk.reserve_bytes)} bytes. The queue is {formatCount(shortfall)} {shortfall === 1 ? "byte" : "bytes"} short.
+    </p>;
+  }
+  return <p className="dl-meta">
+    {formatBytes(disk.free_bytes)} free on disk now. About {formatBytes(disk.free_after_bytes)} left after planned writes of known size.
+    The minimum disk reserve is <span className="num">{formatBytes(disk.reserve_bytes)}</span>. A training run can require more.
+  </p>;
+}
+
 export function DownloadPlanPanel() {
   const query = usePlan();
   const plan = query.data;
@@ -68,12 +85,7 @@ export function DownloadPlanPanel() {
           </dl>
           <QueueTimeline queue={plan.queue} />
         </>}
-        <p className="dl-meta">
-          {plan.disk.free_bytes === null || plan.disk.free_after_bytes === null ? "Free disk space is unknown." :
-            `${formatBytes(plan.disk.free_bytes)} free on disk now. About ${formatBytes(plan.disk.free_after_bytes)} left after planned writes of known size.`}
-          {" "}The minimum disk reserve is <span className="num">{formatBytes(plan.disk.reserve_bytes)}</span>. A training run can require more.
-          {plan.disk.free_bytes !== null && !plan.disk.enough && <strong> The queue would leave less than this minimum.</strong>}
-        </p>
+        <DiskSpace disk={plan.disk} />
       </>}
     </section>
   );

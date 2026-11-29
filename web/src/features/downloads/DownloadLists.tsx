@@ -8,14 +8,14 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { DownloadControls } from "./DownloadControls";
 import { speedLabel, stateLabel, timeLeft } from "./format";
 
-function DownloadRow({ download: d }: { download: Download }) {
+function DownloadRow({ download: d, onLeaveGroup }: { download: Download; onLeaveGroup: () => void }) {
   const finished = d.state === "completed" || d.state === "cancelled";
   const count = formatBytes(d.received_bytes);
   return <li>
     <div className="dl-row-top">
       <div><h3><Link to={`/downloads/${encodeURIComponent(d.id)}`}>{d.title || d.id}</Link></h3>
         <p className="dl-meta">{stateLabel(d.state)}{d.host && ` · ${d.host}`}{d.finished_at && ` · ${formatDate(d.finished_at)}`}</p></div>
-      <DownloadControls download={d} />
+      <DownloadControls download={d} onLeaveGroup={onLeaveGroup} />
     </div>
     {!finished && !d.damaged && <p className="dl-values">
       {d.total_bytes !== null && d.total_bytes > 0 && <progress aria-label={`Bytes received for ${d.title}`} value={d.received_bytes} max={d.total_bytes} />}
@@ -28,8 +28,8 @@ function DownloadRow({ download: d }: { download: Download }) {
   </li>;
 }
 
-function Rows({ downloads, empty }: { downloads: Download[]; empty: string }) {
-  return downloads.length ? <ul className="dl-rows">{downloads.map((d) => <DownloadRow key={d.id} download={d} />)}</ul> : <p className="dl-meta">{empty}</p>;
+function Rows({ downloads, empty, onLeaveGroup }: { downloads: Download[]; empty: string; onLeaveGroup: () => void }) {
+  return downloads.length ? <ul className="dl-rows">{downloads.map((d) => <DownloadRow key={d.id} download={d} onLeaveGroup={onLeaveGroup} />)}</ul> : <p className="dl-meta">{empty}</p>;
 }
 
 function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][number]; onRemoved: () => void }) {
@@ -60,6 +60,7 @@ function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][num
 }
 
 function History({ lists }: { lists: DownloadLists }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [askedOffset, setOffset] = useState(0);
   const size = 20;
   const lastOffset = Math.max(0, Math.floor((lists.history_total - 1) / size) * size);
@@ -71,10 +72,10 @@ function History({ lists }: { lists: DownloadLists }) {
   });
   const downloads = offset === 0 ? lists.history : query.data?.downloads;
   const total = offset === 0 ? lists.history_total : query.data?.total ?? lists.history_total;
-  return <section className="dl-section" aria-labelledby="download-history"><h2 id="download-history">History</h2>
+  return <section className="dl-section" aria-labelledby="download-history"><h2 id="download-history" tabIndex={-1} ref={heading}>History</h2>
     {offset > 0 && query.isPending && <Loading label="Loading older downloads" />}
     {offset > 0 && query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
-    {downloads && <Rows downloads={downloads} empty="No completed or cancelled downloads." />}
+    {downloads && <Rows downloads={downloads} empty="No completed or cancelled downloads." onLeaveGroup={() => heading.current?.focus()} />}
     {(offset > 0 || total > size) && <div className="dl-actions">
       <button type="button" className="button" disabled={offset === 0} onClick={() => setOffset(offset - size)}>Newer downloads</button>
       {downloads && downloads.length > 0 && <span className="num">{offset + 1}–{offset + downloads.length} of {total}</span>}
@@ -84,15 +85,16 @@ function History({ lists }: { lists: DownloadLists }) {
 }
 
 export function DownloadGroups({ lists }: { lists: DownloadLists }) {
+  const progressHeading = useRef<HTMLHeadingElement>(null);
   const attentionHeading = useRef<HTMLHeadingElement>(null);
   return <>
     <section className="dl-section" aria-labelledby="downloads-in-progress">
-      <h2 id="downloads-in-progress">In progress</h2>
-      <Rows downloads={lists.in_progress} empty="Nothing is downloading or waiting to download." />
+      <h2 id="downloads-in-progress" tabIndex={-1} ref={progressHeading}>In progress</h2>
+      <Rows downloads={lists.in_progress} empty="Nothing is downloading or waiting to download." onLeaveGroup={() => progressHeading.current?.focus()} />
     </section>
     <section className="dl-section" aria-labelledby="download-attention">
       <h2 id="download-attention" tabIndex={-1} ref={attentionHeading}>Needs attention</h2>
-      <Rows downloads={lists.needs_attention} empty={lists.set_aside.length ? "The lab set these records aside when it read the downloads folder." : "No downloads need attention."} />
+      <Rows downloads={lists.needs_attention} empty={lists.set_aside.length ? "The lab set these records aside when it read the downloads folder." : "No downloads need attention."} onLeaveGroup={() => attentionHeading.current?.focus()} />
       {lists.set_aside.length > 0 && <>
         <h3>Set-aside records</h3>
         <ul className="dl-rows">{lists.set_aside.map((item) => <SetAsideRow key={item.id} item={item} onRemoved={() => attentionHeading.current?.focus()} />)}</ul>

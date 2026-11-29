@@ -29,7 +29,13 @@ const questions: Record<Confirmation, string> = {
   remove: "Remove this download from history?",
 };
 
-export function DownloadControls({ download, onRemoved }: { download: Download; onRemoved?: () => void }) {
+interface ControlProps {
+  download: Download;
+  onRemoved?: () => void;
+  onLeaveGroup?: () => void;
+}
+
+export function DownloadControls({ download, onRemoved, onLeaveGroup }: ControlProps) {
   const client = useQueryClient();
   const [confirming, setConfirming] = useState<Confirmation | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -41,6 +47,7 @@ export function DownloadControls({ download, onRemoved }: { download: Download; 
     onSuccess: async (_answer, action) => {
       setConfirming(null);
       if (action === "remove") onRemoved?.();
+      if (action === "remove" || action === "cancel" || action === "retry") onLeaveGroup?.();
       await client.invalidateQueries({ queryKey: ["downloads"] });
     },
   });
@@ -50,8 +57,8 @@ export function DownloadControls({ download, onRemoved }: { download: Download; 
   }, [confirming]);
 
   useEffect(() => {
-    if (mutation.isSuccess && mutation.variables === "cancel") opener.current?.focus();
-  }, [mutation.isSuccess, mutation.variables]);
+    if (!onLeaveGroup && mutation.isSuccess && mutation.variables === "cancel") opener.current?.focus();
+  }, [onLeaveGroup, mutation.isSuccess, mutation.variables]);
 
   const dismiss = () => {
     setConfirming(null);
