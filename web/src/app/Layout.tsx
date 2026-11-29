@@ -177,9 +177,7 @@ export function Layout() {
           {navItems.map((item, index) => (
             <li key={item.path}>
               <NavLink className="nav-link" to={item.path}>
-                <span className="nav-link__number" aria-hidden="true">
-                  {index + 1}
-                </span>
+                {!item.utility && <span className="nav-link__number" aria-hidden="true">{index + 1}</span>}
                 {item.label}
               </NavLink>
             </li>

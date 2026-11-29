@@ -24,7 +24,7 @@ export interface ExplainEntry {
 }
 
 // Each group's topics, in the order its file lists them.
-const START = ["lab_overview", "the_model", "datasets", "hub_datasets", "tokens_char", "tokens_bpe", "tokens_bpe_encode"] as const;
+const START = ["lab_overview", "the_model", "datasets", "downloads", "hub_datasets", "tokens_char", "tokens_bpe", "tokens_bpe_encode"] as const;
 const TRAINING = [
   "training_loop",
   "loss",

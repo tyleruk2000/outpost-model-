@@ -1,0 +1,76 @@
+.download-detail {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+.download-detail__section {
+  min-inline-size: 0;
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+}
+
+.download-detail__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--measure) / 2)), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.download-detail__facts .facts {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.download-detail__figures .num,
+.download-detail__facts .num,
+.download-detail__history time {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.download-detail__progress {
+  inline-size: min(100%, var(--measure));
+  block-size: var(--space-3);
+  accent-color: var(--status-info);
+}
+
+.download-detail__status:is([data-state="running"], [data-state="verifying"])::before {
+  background: var(--status-info);
+}
+
+.download-detail__status[data-state="completed"]::before {
+  background: var(--status-ok);
+}
+
+.download-detail__status[data-state="needs_attention"]::before {
+  background: var(--status-warn);
+}
+
+.download-detail__history {
+  display: grid;
+  list-style: none;
+  padding: 0;
+}
+
+.download-detail__history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-5);
+  padding-block: var(--space-2);
+  border-block-end: var(--line-width) solid var(--line-1);
+}
+
+.download-detail__history li:last-child {
+  border-block-end: 0;
+}
+
+.download-detail__history time,
+.download-detail__history p {
+  color: var(--ink-2);
+}

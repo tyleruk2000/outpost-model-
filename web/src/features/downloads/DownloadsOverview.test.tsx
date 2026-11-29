@@ -1,0 +1,143 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { eventSources, fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { DownloadsOverview } from "./DownloadsOverview";
+
+const measured = { id: "one", title: "A public text", state: "running", received_bytes: 1_000_000, total_bytes: 2_000_000,
+  bytes_per_second: 20_000, eta_seconds: 50, host: "example.org", damaged: false, message: null, error: null };
+const lists = { in_progress: [measured], history: [], history_total: 0, needs_attention: [], set_aside: [] };
+const settings = { concurrency: 2, rate_limit_bytes_per_second: null };
+const plan = { ...settings, counts: { active: 1, waiting: 0, paused: 0, attention: 0 }, basis: "measured",
+  bytes_per_second: 20_000, assumed_bytes_per_second: 20_000, remaining_bytes: 1_000_000, unknown_sizes: 0, finishes_in_seconds: 50,
+  queue: [{ ...measured, phase: "active", remaining_bytes: 1_000_000, starts_in_seconds: 0, finishes_in_seconds: 50 }],
+  disk: { free_bytes: 3e9, reserve_bytes: 1e9, pending_bytes: 1e6, free_after_bytes: 3e9 - 1e6, enough: true } };
+const task = { id: "training:x", kind: "training", title: "Training run x", state: "running", subject: { run_id: "x" },
+  stage: "train", label: null, done: 50, total: 100, unit: "steps", rate_per_second: 2, eta_seconds: 25 };
+
+function open(routes: Routes = {}) {
+  const requests = fakeFetch({ "/api/downloads": { body: lists }, "/api/downloads/plan": { body: plan },
+    "/api/downloads/settings": { body: settings }, "/api/tasks": { body: { tasks: [task] } },
+    "/api/source/download_plan": { body: { file: "downloads/plan.py", start_line: 25, code: "clock += soonest / each" } }, ...routes });
+  renderWithApp(<DownloadsOverview />);
+  return requests;
+}
+
+describe("Downloads and tasks", () => {
+  beforeEach(fakeEventSource);
+  it("shows the measured plan and separate running task, and applies progress events without a list request", async () => {
+    const requests = open();
+    const queue = await screen.findByRole("region", { name: "In progress" });
+    expect(within(queue).getByRole("link", { name: "A public text" })).toHaveAttribute("href", "/downloads/one");
+    expect(within(queue).getByText(/1.0 MB of 2.0 MB/)).toBeVisible();
+    const forecast = screen.getByRole("region", { name: "Download plan" });
+    expect(await within(forecast).findByText(/20 kB\/s/)).toBeVisible();
+    expect(within(forecast).getByText(/50 s/, { selector: "span" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Training run x" })).toHaveAttribute("href", "/runs/x");
+    expect(screen.getByText(/50 of 100 steps/)).toBeVisible();
+    act(() => eventSources[0]?.emit({ type: "download.updated", download_id: "one", download: { ...measured, received_bytes: 1.5e6 } }));
+    expect(await within(queue).findByText(/1.5 MB of 2.0 MB/)).toBeVisible();
+    expect(requests.mock.calls.filter(([url]) => url === "/api/downloads")).toHaveLength(1);
+  });
+  it("shows pending, error and empty states independently when downloads are unavailable", async () => {
+    open({ "/api/downloads": { status: 503, body: { error: { code: "downloads_unavailable", message: "Cannot read the downloads folder", hint: "Check its permissions." } } },
+      "/api/tasks": { body: { tasks: [] } } });
+    expect(screen.getByText(/Loading downloads/)).toBeVisible();
+    expect(await screen.findByText("Check its permissions.")).toBeVisible();
+    expect(await screen.findByText("No tasks under way")).toBeVisible();
+  });
+  it("loads older history only when asked and confirms before removing a set-aside record", async () => {
+    const history = Array.from({ length: 20 }, (_, i) => ({ ...measured, state: "completed", id: String(i), title: "History " + i }));
+    const older = { ...history[0], id: "older", title: "An older text" };
+    const requests = open({ "/api/downloads": { body: { ...lists, in_progress: [], history, history_total: 21, set_aside: [{ id: "broken", reason: "Unrecognised record" }] } },
+      "/api/downloads/history?offset=20&limit=20": { body: { downloads: [older], offset: 20, total: 21 } },
+      "DELETE /api/downloads/set-aside/broken": { body: { ok: true } } });
+    await screen.findByText("Unrecognised record");
+    expect(requests.mock.calls.some(([url]) => String(url).includes("history?"))).toBe(false);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Older downloads" }));
+    expect(await screen.findByRole("link", { name: "An older text" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Remove set-aside record" }));
+    expect(requests.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Confirm removal" }));
+    await waitFor(() => expect(requests.mock.calls.some(([url, init]) => url === "/api/downloads/set-aside/broken" && init?.method === "DELETE")).toBe(true));
+  });
+  it("refreshes the groups on a change of state and reads the board again after a lost connection", async () => {
+    let active = true;
+    const failed = { ...measured, state: "needs_attention", error: { message: "The source changed.", hint: "Check the file again." } };
+    const requests = open({ "/api/downloads": () => ({ body: active ? lists : { ...lists, in_progress: [], needs_attention: [failed] } }) });
+    const inProgress = await screen.findByRole("region", { name: "In progress" });
+    await within(inProgress).findByText("A public text");
+    active = false;
+    act(() => eventSources[0]?.emit({ type: "download.updated", download_id: "one", download: failed }));
+    const attention = screen.getByRole("region", { name: "Needs attention" });
+    expect(await within(attention).findByText("The source changed. Check the file again.")).toBeVisible();
+    expect(within(attention).getByRole("button", { name: "Retry" })).toBeVisible();
+    expect(within(inProgress).queryByText("A public text")).toBeNull();
+    const boardReads = () => requests.mock.calls.filter(([url]) => url === "/api/tasks").length;
+    const before = boardReads();
+    act(() => { eventSources[0]?.fail({ retrying: true }); eventSources[0]?.open(); });
+    await waitFor(() => expect(boardReads()).toBeGreaterThan(before));
+  });
+
+  it("shows an unknown total without a finish time and distinguishes the configured limit from measured speed", async () => {
+    open({
+      "/api/downloads": { body: { ...lists, in_progress: [{ ...measured, total_bytes: null, bytes_per_second: null, eta_seconds: null }] } },
+      "/api/downloads/plan": { body: { ...plan, basis: "limit", bytes_per_second: null, assumed_bytes_per_second: 16000,
+        unknown_sizes: 1, remaining_bytes: 0, finishes_in_seconds: null,
+        queue: [{ ...plan.queue[0], starts_in_seconds: null, finishes_in_seconds: null }], disk: { ...plan.disk, free_bytes: null, free_after_bytes: null } } },
+    });
+    expect(await screen.findByText("Speed limit used for estimate")).toBeVisible();
+    expect(screen.getByText("0 bytes + 1 of unknown size")).toBeVisible();
+    expect(screen.getByText("Finish time unknown")).toBeVisible();
+    expect(screen.getByText(/Free disk space is unknown/)).toBeVisible();
+    expect(screen.getByText(/1.0 MB received · total unknown/)).toBeVisible();
+  });
+
+  it("shows the work holding up a dataset, all task kinds and queue positions, and patches live task counts", async () => {
+    const tasks = [
+      { ...task, id: "dataset_build:d", subject: { dataset_id: "d" }, title: "Making the dataset prose", kind: "dataset_build", state: "waiting", stage: "download",
+        done: 120, total: null, unit: "bytes", rate_per_second: null, eta_seconds: null, waiting_for: { kind: "download", download_id: "one", state: "paused" } },
+      { ...task, id: "dataset_conversion:d", title: "Converting prose to records", subject: { dataset_id: "d" }, kind: "dataset_conversion", stage: "convert", unit: "documents" },
+      { ...task, id: "tokeniser_training:t", title: "Training a byte-pair tokeniser", subject: { tokeniser_id: "t" }, kind: "tokeniser_training", stage: "merges", unit: "merges" },
+      { ...task, id: "encoding:d/t/train", title: "Encoding the training split", subject: { dataset_id: "d", tokeniser_id: "t", split: "train" }, kind: "encoding", stage: "encode", unit: "characters" },
+      { ...task, id: "neuron_index:x/7", title: "Building the neuron index", subject: { run_id: "x", step: 7 }, kind: "neuron_index", stage: "scanning", unit: "windows" },
+      { ...task, state: "queued", queue_position: 2, done: null, total: null, rate_per_second: null, eta_seconds: null, stage: null },
+    ];
+    const requests = open({ "/api/tasks": { body: { tasks } } });
+    const board = await screen.findByRole("region", { name: "Tasks" });
+    expect(await within(board).findByRole("link", { name: "the download" })).toHaveAttribute("href", "/downloads/one");
+    expect(within(board).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(board).getByText("Queued · position 2")).toBeVisible();
+    act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: "d", stage: "rows", done: 9, total: 72, label: "prose" }));
+    expect(await within(board).findByText(/9 of 72 rows/)).toBeVisible();
+    act(() => eventSources[0]?.emit({ type: "encoding.progress", dataset_id: "d", tokeniser_id: "t", split: "train", done: 71, total: 100 }));
+    expect(await within(board).findByText(/71 of 100 characters/)).toBeVisible();
+    expect(requests.mock.calls.filter(([url]) => url === "/api/tasks")).toHaveLength(1);
+  });
+
+  it("saves the shared speed limit in bytes per second, clears the limit, and sends bulk controls", async () => {
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    const requests = open({ "PUT /api/downloads/settings": (init) => {
+      const change = JSON.parse(String(init?.body));
+      bodies.push(change);
+      return { body: { ...settings, ...change } };
+    }, "POST /api/downloads/pause-all": { body: { paused: 1 } } });
+    const rate = await screen.findByLabelText("Shared speed limit (kB/s)");
+    await user.type(rate, "15");
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(bodies).toHaveLength(0);
+    await user.clear(rate);
+    await user.type(rate, "16.5");
+    await user.selectOptions(screen.getByLabelText("Downloads at once"), "8");
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(bodies[0]).toEqual({ concurrency: 8, rate_limit_bytes_per_second: 16500 }));
+    await user.clear(rate);
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(bodies[1]).toMatchObject({ rate_limit_bytes_per_second: null }));
+    await user.click(screen.getByRole("button", { name: "Pause all" }));
+    expect(requests.mock.calls.some(([url, init]) => url === "/api/downloads/pause-all" && init?.method === "POST")).toBe(true);
+  });
+});

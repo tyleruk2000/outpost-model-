@@ -27,6 +27,7 @@ class Forecast:
     finishes_in_seconds: int | None
 
 
+# [excerpt: download_plan]
 def forecast_queue(items: list[QueueItem], concurrency: int, bytes_per_second: float | None) -> list[Forecast]:
     """When each of `items` (in queue order) should start and finish, with `concurrency`
     transfers at once sharing `bytes_per_second` equally."""
@@ -70,3 +71,4 @@ def forecast_queue(items: list[QueueItem], concurrency: int, bytes_per_second: f
                 running.remove(entry)
         admit()
     return [result[item.id] for item in items]
+# [/excerpt]

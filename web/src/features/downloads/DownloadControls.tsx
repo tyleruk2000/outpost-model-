@@ -1,0 +1,114 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { api } from "../../api/client";
+import type { Download, DownloadState } from "../../api/types";
+import { ErrorState } from "../../components/StateViews";
+import "./download-controls.css";
+
+type Action = "pause" | "resume" | "retry" | "cancel" | "remove";
+type Confirmation = "cancel" | "remove";
+
+const mainAction: Partial<Record<DownloadState, Action>> = {
+  queued: "pause",
+  running: "pause",
+  verifying: "pause",
+  paused: "resume",
+  needs_attention: "retry",
+};
+
+const labels: Record<Action, string> = {
+  pause: "Pause",
+  resume: "Resume",
+  retry: "Retry",
+  cancel: "Cancel download",
+  remove: "Remove from history",
+};
+
+const questions: Record<Confirmation, string> = {
+  cancel: "Cancel this download?",
+  remove: "Remove this download from history?",
+};
+
+export function DownloadControls({ download, onRemoved }: { download: Download; onRemoved?: () => void }) {
+  const client = useQueryClient();
+  const [confirming, setConfirming] = useState<Confirmation | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const question = useRef<HTMLHeadingElement>(null);
+  const questionId = useId();
+  const path = `/api/downloads/${encodeURIComponent(download.id)}`;
+  const mutation = useMutation({
+    mutationFn: (action: Action) => action === "remove" ? api.delete(path) : api.post(`${path}/${action}`),
+    onSuccess: async (_answer, action) => {
+      setConfirming(null);
+      if (action === "remove") onRemoved?.();
+      await client.invalidateQueries({ queryKey: ["downloads"] });
+    },
+  });
+
+  useEffect(() => {
+    if (confirming) question.current?.focus();
+  }, [confirming]);
+
+  useEffect(() => {
+    if (mutation.isSuccess && mutation.variables === "cancel") opener.current?.focus();
+  }, [mutation.isSuccess, mutation.variables]);
+
+  const dismiss = () => {
+    setConfirming(null);
+    mutation.reset();
+    opener.current?.focus();
+  };
+
+  const primary = download.damaged ? undefined : mainAction[download.state];
+  const finished = download.state === "completed" || download.state === "cancelled";
+  const destructive = finished ? "remove" : "cancel";
+  const busy = mutation.isPending;
+
+  return (
+    <div className="download-controls">
+      <div className="download-controls__buttons">
+        {primary ? (
+          <button type="button" className="button button--small" disabled={busy || confirming !== null} onClick={() => mutation.mutate(primary)}>
+            {labels[primary]}
+          </button>
+        ) : null}
+        <button
+          ref={opener}
+          type="button"
+          className="button button--small"
+          disabled={busy}
+          aria-expanded={confirming !== null}
+          onClick={() => {
+            mutation.reset();
+            setConfirming(destructive);
+            question.current?.focus();
+          }}
+        >
+          {labels[destructive]}
+        </button>
+      </div>
+      {confirming ? (
+        <div className="download-controls__confirm" role="group" aria-labelledby={questionId} onKeyDown={(event) => {
+          if (event.key === "Escape" && !busy) {
+            event.preventDefault();
+            dismiss();
+          }
+        }}>
+          <h3 id={questionId} ref={question} tabIndex={-1}>{questions[confirming]}</h3>
+          <p>
+            {confirming === "cancel" ? "Cancelling removes the part already downloaded, if there is one."
+              : "Removing this entry deletes the file if it is still in the downloads folder."}
+          </p>
+          <div className="download-controls__buttons">
+            <button type="button" className="button button--small download-controls__destructive" disabled={busy} onClick={() => mutation.mutate(confirming)}>
+              {labels[confirming]}
+            </button>
+            <button type="button" className="button button--small" disabled={busy} onClick={dismiss}>Keep this download</button>
+          </div>
+          {busy ? <p role="status">{confirming === "cancel" ? "Cancelling…" : "Removing…"}</p> : null}
+        </div>
+      ) : null}
+      {mutation.isError ? <ErrorState error={mutation.error} /> : null}
+    </div>
+  );
+}

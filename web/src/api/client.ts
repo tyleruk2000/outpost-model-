@@ -90,9 +90,9 @@ function unreachable(message: string): ApiError {
   });
 }
 
-async function request<T>(method: "GET" | "POST" | "DELETE", path: string, body: unknown, options: RequestOptions): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body: unknown, options: RequestOptions): Promise<T> {
   const init: RequestInit = { method, headers: { Accept: "application/json" }, signal: options.signal ?? null };
-  if (method === "POST") {
+  if (method === "POST" || method === "PUT") {
     init.headers = { Accept: "application/json", "Content-Type": "application/json" };
     init.body = JSON.stringify(body ?? {});
   }
@@ -109,6 +109,10 @@ export const api = {
   /** POST `body` as JSON to `path` and return the JSON answer; throws `ApiError` if refused. */
   post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("POST", path, body, options);
+  },
+  /** PUT a JSON settings change and return the saved values. */
+  put<T>(path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
+    return request<T>("PUT", path, body, options);
   },
   /** DELETE `path` and return the JSON answer; throws `ApiError` if refused. */
   delete<T>(path: string, options: RequestOptions = {}): Promise<T> {

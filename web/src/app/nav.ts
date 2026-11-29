@@ -1,7 +1,8 @@
-/** The six places in the lab, in the order a first model is made. */
+/** The six steps in making a model, followed by the background work shared by them. */
 export interface NavItem {
   path: string;
   label: string;
+  utility?: boolean;
 }
 
 export const navItems: NavItem[] = [
@@ -11,4 +12,5 @@ export const navItems: NavItem[] = [
   { path: "/runs", label: "Runs" },
   { path: "/explore", label: "Explore" },
   { path: "/chat", label: "Chat" },
+  { path: "/downloads", label: "Downloads and tasks", utility: true },
 ];

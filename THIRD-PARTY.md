@@ -19,7 +19,8 @@ at once, history, speed samples and the queue's plan) and the tasks list
 (`server/modellab/tasks.py`) follow Outpost's Downloads and tasks
 (`apps/server/src/modules/downloads/` and `docs/downloads-and-tasks.md` in Outpost), the
 same owner's project, also under the MIT licence. The design was ported to Python and
-to the lab's files on disk; no code was copied as it is.
+to the lab's files on disk. The lab's Downloads and tasks screens also adapt the plan,
+controls, progress, history and detail views from Outpost's `apps/web/src/features/downloads/`.
 
 ## Server (`server/pyproject.toml`)
 

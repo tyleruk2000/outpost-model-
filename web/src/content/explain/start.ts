@@ -40,6 +40,16 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     ].join("\n\n"),
     excerpt: "dataset_split",
   },
+  downloads: {
+    title: "How the download plan estimates time",
+    body: [
+      "When you choose a large source for a dataset, the lab writes it to a partial file. If the connection drops, the lab asks for the remaining bytes. A source that cannot resume may send the whole file again. Pausing keeps the partial file. Cancelling removes it.",
+      "For a file of known size, the bytes left are its total size minus the bytes received. The plan estimates a finish time by dividing the bytes left by the speed available to each transfer. It assumes the total speed holds and is shared equally between the downloads running at once. When one finishes, another can start. An unknown file size can leave a finish time open.",
+      "The plan uses the measured speed when available. Otherwise it can estimate from the shared speed limit you set. The forecast covers transfers. Checking a file and reading it into a dataset take more time.",
+      "Try pausing a download and comparing the new forecast. Resume it to put it back in the queue. The tasks list shows other work the lab is doing, with time estimates when it has enough progress readings.",
+    ].join("\n\n"),
+    excerpt: "download_plan",
+  },
   hub_datasets: {
     title: "Datasets from the Hugging Face Hub",
     body: [

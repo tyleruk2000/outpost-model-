@@ -109,14 +109,14 @@ describe("Layout", () => {
     localStorage.clear();
   });
 
-  it("shows the device and all six navigation links", async () => {
+  it("shows the device and the six steps and the downloads link", async () => {
     fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
     renderLayout();
     expect(await screen.findByText("mps")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent?.replace(/^\d/, ""))).toEqual(["Datasets", "Tokenisers", "Train", "Runs", "Explore", "Chat"]);
-    for (const [name, path] of [["Datasets", "/datasets"], ["Tokenisers", "/tokenisers"], ["Train", "/train"], ["Runs", "/runs"], ["Explore", "/explore"], ["Chat", "/chat"]] as const) {
+    expect(links.map((link) => link.textContent?.replace(/^\d/, ""))).toEqual(["Datasets", "Tokenisers", "Train", "Runs", "Explore", "Chat", "Downloads and tasks"]);
+    for (const [name, path] of [["Datasets", "/datasets"], ["Tokenisers", "/tokenisers"], ["Train", "/train"], ["Runs", "/runs"], ["Explore", "/explore"], ["Chat", "/chat"], ["Downloads and tasks", "/downloads"]] as const) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", path);
     }
     expect(within(nav).getByRole("link", { name: "Datasets" })).toHaveAttribute("aria-current", "page");

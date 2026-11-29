@@ -56,6 +56,15 @@ describe("LineChart", () => {
     expect(screen.getByTestId("chart-readout")).toHaveTextContent("");
   });
 
+  it("keeps the reading after a touch tap ends", () => {
+    const { container } = render(<LineChart series={[training]} xLabel="Step" yLabel="Loss" />);
+    const overlay = container.querySelector(".chart__overlay") as SVGRectElement;
+    fireEvent.pointerDown(overlay, { clientX: 0, clientY: 10, pointerType: "touch" });
+    fireEvent.pointerUp(overlay, { clientX: 0, clientY: 10, pointerType: "touch" });
+    fireEvent.pointerLeave(overlay, { pointerType: "touch" });
+    expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 1: Training loss 4.3");
+  });
+
   it("draws markers and reference lines with their labels", () => {
     const { container } = render(
       <LineChart

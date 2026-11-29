@@ -3,7 +3,7 @@
  *
  * - Its width follows its container; long series are thinned for drawing only, so
  *   thousands of steps stay quick to draw, while the readout uses every point.
- * - Hovering, or focusing it and using the arrow keys (Home and End for the ends,
+ * - Pointing, tapping, or focusing it and using the arrow keys (Home and End for the ends,
  *   Page Up and Page Down for big jumps), reads out the exact values at one x.
  * - Under it, each series' latest value in words: the chart's text alternative.
  * - Series take the categorical colours in order (`--series-1`, `--series-2` …);
@@ -391,7 +391,11 @@ export function LineChart({
               width={plotWidth}
               height={plotHeight}
               onPointerMove={onPointerMove}
-              onPointerLeave={() => setCursor(null)}
+              onPointerDown={onPointerMove}
+              onPointerLeave={(event) => {
+                if (event.pointerType !== "touch") setCursor(null);
+              }}
+              onPointerCancel={() => setCursor(null)}
             />
           </g>
         </svg>

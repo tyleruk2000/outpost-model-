@@ -1,0 +1,51 @@
+.dl-section {
+  min-inline-size: 0;
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dl-section h2 { font-size: var(--text-lg); }
+.dl-section h3 { font-size: var(--text-md); }
+.dl-meta { color: var(--ink-2); }
+.dl-problem { color: var(--status-warn-ink); }
+.dl-actions, .dl-settings, .dl-row-top, .dl-values, .dl-facts, .dl-forecast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+.dl-settings { align-items: end; }
+.dl-settings > p { flex-basis: 100%; }
+.dl-facts { margin: 0; align-items: start; gap: var(--space-4) var(--space-7); }
+.dl-facts dt { color: var(--ink-2); font-size: var(--text-sm); }
+.dl-facts dd { font-family: var(--font-mono); font-size: var(--text-lg); margin: 0; }
+.dl-rows { list-style: none; padding: 0; margin: 0; min-inline-size: 0; }
+.dl-rows > li { padding-block: var(--space-3); border-top: var(--line-width) solid var(--line-1); }
+.dl-rows p, .dl-confirm { margin-block-start: var(--space-2); }
+.dl-confirm .dl-actions { margin-block-start: var(--space-3); }
+.dl-row-top { justify-content: space-between; }
+.dl-row-top > * { min-inline-size: 0; }
+.dl-forecast > a { flex: 1 1 var(--nav-width); }
+.dl-values { font-family: var(--font-mono); }
+.dl-values progress { inline-size: min(100%, var(--nav-width)); height: var(--space-3); accent-color: var(--status-info); }
+
+/* The left edge is now; the right edge is the last estimated transfer end. The
+   text beside each bar gives the same start and finish without relying on colour. */
+.dl-timeline {
+  flex: 1 0 100%;
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+.dl-timeline > span {
+  display: block;
+  block-size: 100%;
+  min-inline-size: var(--line-width);
+  background: var(--status-info);
+}

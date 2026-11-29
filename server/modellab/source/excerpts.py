@@ -32,6 +32,7 @@ REPO_ROOT = PACKAGE_DIR.parent.parent
 # A short title for each excerpt, as a screen heads it. Every name here is one the web
 # app or the docs may ask for, so each must have a region (a test checks it).
 TITLES: dict[str, str] = {
+    "download_plan": "Estimating when downloads will finish",
     "dataset_split": "Splitting a dataset for training and validation",
     "char_tokeniser": "The character tokeniser",
     "bpe_train": "Learning byte-pair merges",

@@ -90,6 +90,10 @@ embeddings, the causal mask, residual connections, layer norm, the MLP, weight t
 to see what that part is for. Each says what to look for and why. Every part is there
 unless its switch is on.
 
+### Byte
+
+Eight bits. The Downloads page counts how many bytes of a file have arrived and measures transfer speed in bytes per second.
+
 ### Byte-pair encoding (BPE)
 
 A tokeniser that starts from the 256 bytes and learns merges of frequent neighbouring
@@ -118,6 +122,10 @@ unknown token at id 0. See [tokens](concepts/tokens.md).
 A saved copy of a run at one step: the weights, the optimiser's running averages and
 where the random batches had got to. Explore and Chat open checkpoints. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### Checksum (SHA-256)
+
+A value calculated from the bytes of a file. When the publisher supplies a SHA-256 checksum, the lab checks that the value calculated from the downloaded file matches it. See [Downloads and tasks](downloads-and-tasks.md).
 
 ### Chunk
 
@@ -194,6 +202,10 @@ What one part of the model (a head, an MLP, the embeddings) adds to a score stra
 through the final norm and the unembedding, leaving out what later layers do with what
 it wrote. Explore's attribution bars and a neuron's raises and lowers are direct effects.
 Compare [total effect](#total-effect). See [the residual stream](concepts/residual-stream.md).
+
+### Disk reserve
+
+Space the lab keeps free when deciding whether a download fits. The download plan also accounts for bytes that other downloads still have to write. See [Downloads and tasks](downloads-and-tasks.md).
 
 ### Dropout (`dropout`)
 
@@ -405,6 +417,10 @@ stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md)
 One of the numbers the model learns; the lab counts them for each model. "Weight" is
 used loosely for any of them. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Partial file
+
+The bytes already saved from a download that has yet to finish. Pausing keeps this file so the lab can request the remaining bytes if the source supports resuming.
+
 ### Pause and resume
 
 **Pause** holds the run that is training after the step it is on; **Resume** lets a
@@ -497,6 +513,10 @@ on from it. A step that saves a checkpoint saves no snapshot. See
 
 Turning scores into probabilities: `exp(zᵢ) / Σ exp(zⱼ)`, each between 0 and 1, all
 summing to 1. See [sampling](concepts/sampling.md).
+
+### Speed limit
+
+The maximum total transfer rate you set for downloads. Downloads running at the same time share this limit.
 
 ### Split (splits, dataset split)
 
@@ -599,6 +619,10 @@ the model learned carries over. See [loss and gradients](concepts/loss-and-gradi
 
 The vector a token passes on when another token attends to it: "what do I pass on?".
 See [attention](concepts/attention.md).
+
+### Version tag (ETag)
+
+A label the source server gives to a version of a file. When resuming a download, the lab can send a strong version tag with its request for the remaining bytes so the server can check whether the file has changed.
 
 ### Vocabulary (`vocab_size`, `V`)
 
