@@ -202,3 +202,4 @@ Task 34 (server): COMPLETE (127920a..2accb9e; server 1172 in 182 s). Last follow
 PAUSED 2026-11-29: weekly usage limit reached (resets 5 Dec 04:00 UTC). Task 22 server committed 9a61da3 (unreviewed); Task 22 web half-written → WIP commit; Task 34 web and Task 36 server just started, nothing committed. Notes copied to docs/superpowers/handoff/2026-11-29-deeper-look/ with HANDOFF.md.
 
 Task 22: implemented, UNREVIEWED — server 9a61da3, initial web 14eb0b2, completed web and report 0147162.
+Task 34, web half: implemented, UNREVIEWED — 1979f2a (Downloads and tasks page and web report).
