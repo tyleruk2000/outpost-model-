@@ -150,24 +150,44 @@ def training_step(
 ) -> tuple[float, float]:
     """One optimiser update on one batch: inputs (B, T), targets (B, T).
 
-    Returns the loss and the combined size of the gradients before clipping.
+    Returns the loss and the combined size of the gradients before clipping. The step
+    has two halves, below: work out every weight's gradient, then move the weights.
+    (The lab's "One step" view stops between the two to look at the gradients.)
+    """
+    _, loss = compute_gradients(model, optimiser, inputs, targets)  # loss: a single number
+    grad_norm = update_weights(model, optimiser, lr, grad_clip)
+    return loss.item(), grad_norm
+
+
+def compute_gradients(
+    model: GPT, optimiser: torch.optim.Optimizer, inputs: Tensor, targets: Tensor
+) -> tuple[Tensor, Tensor]:
+    """The first half of a training step: the forward pass, then backpropagation.
+
+    Returns the logits (B, T, V) and the loss; afterwards every weight's `.grad`
+    holds its gradient for this batch.
     """
     # Forget the previous step's gradients: `backward` adds to whatever is there.
     optimiser.zero_grad(set_to_none=True)
 
     # Forward: the model's guesses and how wrong they were.
-    _, loss = model(inputs, targets)  # a single number
+    logits, loss = model(inputs, targets)  # (B, T, V) and a single number
 
     # Backward: the gradient of the loss with respect to every weight.
     loss.backward()
+    return logits, loss
 
-    # Cap the size of the gradients, then step at this step's learning rate.
+
+def update_weights(model: GPT, optimiser: torch.optim.Optimizer, lr: float, grad_clip: float) -> float:
+    """The second half: cap the size of the gradients, then let the optimiser move
+    every weight at this step's learning rate `lr`. Returns the combined size of the
+    gradients before clipping."""
     # `clip_gradients` scales every `.grad` in place, so the optimiser sees the capped ones.
     grad_norm = clip_gradients(model, grad_clip)
     for group in optimiser.param_groups:
         group["lr"] = lr
     optimiser.step()
-    return loss.item(), grad_norm
+    return grad_norm
 
 
 # [/excerpt]

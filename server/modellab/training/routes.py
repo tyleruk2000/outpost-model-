@@ -1,13 +1,14 @@
 """HTTP routes for training runs (list, start or queue, watch, pause, resume, stop,
-continue and delete) and for guided experiments."""
+continue and delete), one training step taken apart, and guided experiments."""
 
 from dataclasses import asdict
+from typing import Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from modellab.errors import LabError
-from modellab.training import experiments
+from modellab.training import experiments, one_step
 from modellab.training.experiments import ExperimentStore
 from modellab.training.runs import RunStore
 from modellab.training.worker import NewRun as WorkerRun
@@ -27,6 +28,24 @@ class CarryOn(BaseModel):
     """Where to carry a run on from: its latest full checkpoint, the only step allowed."""
 
     step: int | None = None  # None: the latest full checkpoint
+
+
+class Weight(BaseModel):
+    """One weight of the model: a parameter's name and the weight's index in it."""
+
+    parameter: str
+    index: list[int]
+
+
+class OneStep(BaseModel):
+    """Which step to take apart: from which full checkpoint (None: fresh weights), on
+    which batches (`seed` None: the ones the run itself would draw next), how many
+    steps, and which weight's update to write out."""
+
+    step: int | None = None
+    seed: int | None = Field(default=None, ge=0, le=2**62)
+    steps: int = Field(default=1, ge=1, le=one_step.MAX_STEPS)
+    weight: Literal["largest"] | Weight = "largest"
 
 
 class NewExperiment(BaseModel):
@@ -149,6 +168,16 @@ def carry_on(run_id: str, request: Request, body: CarryOn | None = None) -> dict
     _store(request).get(run_id)  # raises run_not_found
     _worker(request).start(run_id, resume=True, step=body.step if body else None)
     return _run(request, run_id)
+
+
+@router.post("/api/runs/{run_id}/one-step")
+def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
+    """Take `steps` training steps in memory from a full checkpoint (or fresh weights)
+    and report the last one stage by stage: the batch, the forward pass, the gradients,
+    one weight's AdamW update written out, and the loss after. Nothing is written to
+    the run. A snapshot step is refused with `needs_full_checkpoint`."""
+    weight = body.weight if isinstance(body.weight, str) else body.weight.model_dump()
+    return one_step.one_step(request.app.state.data_dir, run_id, body.step, body.seed, body.steps, weight)
 
 
 @router.delete("/api/runs/{run_id}")

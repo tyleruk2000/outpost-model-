@@ -66,12 +66,14 @@ loss = cross_entropy(flat_logits, flat_targets)     one number
 
 `F.cross_entropy` applies the softmax itself, so it is given the raw scores.
 
-One training step, `training_step`:
+One training step, `training_step`, in its two halves, `compute_gradients` and
+`update_weights`:
 
 ```
 optimiser.zero_grad(set_to_none=True)   forget last step's gradients (backward adds to them)
-_, loss = model(inputs, targets)        forward
+logits, loss = model(inputs, targets)   forward
 loss.backward()                         every parameter's .grad now holds its gradient
+---
 grad_norm = clip_gradients(model, grad_clip)
 optimiser.step()                        AdamW moves every weight, at this step's learning rate
 ```
