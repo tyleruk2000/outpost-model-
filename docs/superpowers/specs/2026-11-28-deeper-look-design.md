@@ -103,6 +103,28 @@ job, and says so.
 5. **Tuning lab**: fine-tuning small open models (full and low-rank); export for Ollama.
    Includes how a model is taught to think: fine-tuning on examples that carry the
    reasoning before the answer, and comparing the tuned model with and without it.
+   **The model tree, made by hand** (the owner's brief, 2026-11-29, on the "Model
+   tree" box of a Hub model page: "I don't understand these either so make sure
+   making whatever they are is added"). The four kinds of model derived from a base
+   model, each made in the lab from the same base, measured, and compared:
+   - a **fine-tune**: every weight trained further on new data; the result is a whole
+     new copy of the model. Shown: which weights moved and by how much, what was
+     gained on the new data and what was lost on the old.
+   - an **adapter** (LoRA first): the base is frozen and a small pair of matrices is
+     trained beside chosen layers; the result is a file a hundredth of the size that
+     only works with its base. Shown: the arithmetic of the low-rank update, the
+     trainable share of the weights, rank against quality, and merging the adapter
+     back into the base.
+   - a **merge**: two fine-tunes of the same base combined without training
+     (averaging first, then one named method), with what the merged model keeps
+     from each.
+   - a **quantisation**: the same weights stored in fewer bits (16, 8, 4): size on
+     disk, memory, speed, and the loss in quality measured, with the histogram of a
+     layer's weights before and after and the rounding error. This is what GGUF
+     files for Ollama and the 8-bit ONNX file Outpost loads are.
+   The lab's own small transformer is the first base, so every step is visible, then
+   one small open model. The model-card reader in "Using a model from the Hub"
+   explains the tree on any model's page with links to these.
 6. **Knowledge-base lab**: how a company puts a model to work on its own documents,
    with Outpost's guides as the knowledge base: chunking, embeddings, search, answers
    with citations, evaluation against a question set, a strong model generating
