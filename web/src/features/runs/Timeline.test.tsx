@@ -59,11 +59,13 @@ interface Options {
   covered?: () => number[];
   /** Holds every timeline answer until the promise resolves. */
   hold?: Promise<void>;
+  /** Holds the answers to requests for particular steps (all but each view's first). */
+  holdLater?: Promise<void>;
   /** Answer the first attention request with this error. */
   attentionError?: { status: number; code: string; message: string };
 }
 
-function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = () => STEPS, hold, attentionError }: Options = {}): Server {
+function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = () => STEPS, hold, holdLater, attentionError }: Options = {}): Server {
   const seen: Server = { attention: [], map: [], surprise: [] };
   const answer = (steps: number[] | null) => {
     const all = covered();
@@ -87,6 +89,7 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
       if (path === `/api/runs/${RUN}/timeline/attention` && method === "POST") {
         seen.attention.push({ body });
         await hold;
+        if (body.steps) await holdLater;
         if (attentionError && seen.attention.length === 1) return jsonResponse(attentionError.status, { error: { ...attentionError, hint: "Choose another." } });
         const steps = answer((body.steps as number[] | null) ?? null);
         const position = typeof body.position === "number" ? body.position : TOKENS.length - 1;
@@ -107,6 +110,7 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
       if (path === `/api/runs/${RUN}/timeline/vocab-map`) {
         seen.map.push(url.searchParams);
         await hold;
+        if (url.searchParams.has("steps")) await holdLater;
         const asked = url.searchParams.getAll("steps").map(Number);
         const steps = answer(asked.length > 0 ? asked : null);
         const reply: TimelineVocabMap = {
@@ -125,6 +129,7 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
       if (path === `/api/runs/${RUN}/timeline/surprise` && method === "POST") {
         seen.surprise.push({ body });
         await hold;
+        if (body.steps) await holdLater;
         const steps = answer((body.steps as number[] | null) ?? null);
         const reply: TimelineSurprise = {
           ...steps,
@@ -193,6 +198,20 @@ describe("Timeline", () => {
     await waitFor(() => expect(shownStep()).toMatch(/of (12|15)/));
     await userEvent.click(screen.getByRole("button", { name: "Next step" }));
     expect(shownStep()).toBe("Step 20, 2 of 15");
+  });
+
+  it("counts the steps read while the rest are on their way", async () => {
+    let release = () => undefined as void;
+    const holdLater = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fakeServer({ holdLater });
+    renderAt();
+    expect(await screen.findByText("Read 12 of 15 steps; move through those here while the rest arrive.")).toBeInTheDocument();
+    expect(shownStep()).toBe("Step 10, 1 of 12");
+    act(() => release());
+    await waitFor(() => expect(screen.queryByText(/Read \d+ of 15 steps/)).not.toBeInTheDocument());
+    expect(shownStep()).toBe("Step 10, 1 of 15");
   });
 
   it("shows each view's frame for the step on the scrubber", async () => {

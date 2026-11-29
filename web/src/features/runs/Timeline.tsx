@@ -260,11 +260,11 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
     setChosen(to);
   }, []);
 
-  // A step is done once every view still working has read it or found it missing.
+  // The views read the same steps side by side: a step counts as read once any view has it.
   const working = views.filter((query) => !(query.isError && query.data === undefined));
   const covered = sortedUnion(working.map((query) => query.data?.covered ?? []));
   const doneIn = (query: (typeof views)[number], at: number) => query.data !== undefined && (at in query.data.frames || query.data.missing.includes(at));
-  const read = covered.filter((at) => working.every((query) => doneIn(query, at))).length;
+  const read = covered.filter((at) => working.some((query) => doneIn(query, at))).length;
   const loading = working.some((query) => !query.isError && (query.data === undefined || !query.data.complete)) ? { read, of: covered.length } : null;
 
   const missing = sortedUnion(views.map((query) => query.data?.missing ?? []));
@@ -302,7 +302,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
           <p>
             {gone.length > 0 ? `${listSteps(gone, formatCount)} could not be opened: ${gone.length === 1 ? "its file was" : "their files were"} removed after the timeline listed ${gone.length === 1 ? "it" : "them"}. ` : ""}
             {unreadable.length > 0 ? `${listSteps(unreadable, formatCount)} could not be read: the file is there but damaged, or from a version of the lab that cannot rebuild it. ` : ""}
-            The scrubber passes over them.
+            The scrubber passes over {missing.length === 1 ? "it" : "them"}.
           </p>
           <button type="button" className="button button--small" onClick={() => readAgain(true)}>
             Read the timeline again
