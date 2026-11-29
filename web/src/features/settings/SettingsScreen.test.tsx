@@ -64,7 +64,8 @@ it("posts exactly one chosen model and message on Try it and shows its reply", a
   const request = completion.mock.calls[0]?.[0];
   expect(JSON.parse(String(request?.body))).toMatchObject({ model: secondModel, stream: false, messages: [{ role: "user", content: "Rain on" }] });
   await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), model);
-  expect(screen.queryByText("the wet leaves")).toBeNull();
+  expect(screen.getByRole("heading", { name: `Reply from ${secondModel}` })).toBeVisible();
+  expect(screen.getByText("the wet leaves")).toBeVisible();
 });
 
 it("shows settings loading and read failures, and the empty model list after a retry", async () => {
@@ -96,7 +97,7 @@ it("shows the model list error and retries it on request", async () => {
     ? { status: 503, body: { error: { type: "server_error", code: "unavailable", message: "Model list unavailable." } } }
     : { body: { object: "list", data: [{ id: model }] } } });
   expect(await screen.findByText("Model list unavailable.")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await userEvent.click(screen.getByRole("button", { name: "Refresh model names" }));
   expect(await screen.findByRole("option", { name: model })).toBeInTheDocument();
 });
 
@@ -151,4 +152,49 @@ it("keeps the saving switch keyboard-focusable and ignores repeat activation", a
   save({ body: { openai_api: true } });
   await waitFor(() => expect(toggle).toBeChecked());
   expect(toggle).toHaveFocus();
+});
+
+it("keeps a draft, one pending request and the producing model when the selection changes", async () => {
+  const user = userEvent.setup();
+  let finish!: (response: { body: unknown }) => void;
+  const post = vi.fn(() => new Promise<{ body: unknown }>((resolve) => { finish = resolve; }));
+  openSettings({ "POST /v1/chat/completions": post });
+  const models = await screen.findByRole("combobox", { name: "Model" });
+  const message = screen.getByRole("textbox", { name: "Message" });
+  await user.clear(message);
+  await user.type(message, "A different beginning");
+  await user.selectOptions(models, secondModel);
+  expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("A different beginning");
+  await user.click(screen.getByRole("button", { name: "Try it" }));
+  await user.selectOptions(models, model);
+  expect(screen.getByRole("status")).toHaveTextContent(secondModel);
+  await user.type(screen.getByRole("textbox", { name: "Message" }), " again");
+  await user.click(screen.getByRole("button", { name: "Try it" }));
+  expect(post).toHaveBeenCalledTimes(1);
+  finish({ body: { model: secondModel, choices: [{ message: { content: "a familiar end" } }] } });
+  expect(await screen.findByRole("heading", { name: `Reply from ${secondModel}` })).toBeVisible();
+  expect(screen.getByText("a familiar end")).toBeVisible();
+  expect(screen.getByText("In reply to “A different beginning”")).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("A different beginning again");
+});
+
+it("keeps focus on refresh through a slow request and a failure without hiding the draft", async () => {
+  const user = userEvent.setup();
+  let finish!: (response: { status: number; body: unknown }) => void;
+  let attempts = 0;
+  openSettings({ "/v1/models": () => ++attempts === 1
+    ? { body: { data: [{ id: model }] } }
+    : new Promise((resolve) => { finish = resolve; }) });
+  const refresh = await screen.findByRole("button", { name: "Refresh model names" });
+  await screen.findByRole("textbox", { name: "Message" });
+  refresh.focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(refresh).toHaveAttribute("aria-disabled", "true"));
+  expect(refresh).toBeEnabled();
+  await user.keyboard("{Enter}");
+  expect(attempts).toBe(2);
+  finish({ status: 503, body: { error: { message: "List unavailable.", code: "unavailable" } } });
+  expect(await screen.findByText("List unavailable.")).toBeVisible();
+  expect(refresh).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("The rain fell on");
 });

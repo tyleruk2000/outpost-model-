@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { ChatApiCompletion, ChatApiModels, LabSettings } from "../../api/types";
@@ -10,40 +10,47 @@ import "./settings.css";
 
 const settingsKey = ["settings"] as const;
 
-function TryMessage({ model }: { model: string }) {
+function TryMessage({ model }: { model?: string }) {
   const [message, setMessage] = useState("The rain fell on");
+  const sending = useRef(false);
   const reply = useMutation({
     retry: false,
-    mutationFn: () => api.post<ChatApiCompletion>("/v1/chat/completions", {
-      model,
-      messages: [{ role: "user", content: message }],
+    mutationFn: (sent: { model: string; message: string }) => api.post<ChatApiCompletion>("/v1/chat/completions", {
+      model: sent.model,
+      messages: [{ role: "user", content: sent.message }],
       stream: false,
       max_tokens: 32,
     }),
+    onSettled: () => { sending.current = false; },
   });
   return (
-    <form className="section" onSubmit={(event) => {
-      event.preventDefault();
-      if (message.trim() && !reply.isPending) reply.mutate();
-    }}>
-      <label className="field">
-        <span className="field__label">Message</span>
-        <textarea className="field__input" rows={2} value={message} disabled={reply.isPending} onChange={(event) => {
-          setMessage(event.target.value);
-          reply.reset();
-        }} />
-      </label>
-      <p className="section__note">Try it sends this message once to the selected model on this computer.</p>
-      <div><button type="submit" className="button button--primary" disabled={!message.trim()} aria-disabled={reply.isPending || undefined}>Try it</button></div>
-      {reply.isPending && <Loading label="Waiting for the reply" />}
-      {reply.isError && <ErrorState error={reply.error} />}
+    <>
+      {model && <form className="section" onSubmit={(event) => {
+        event.preventDefault();
+        if (!message.trim() || reply.isPending || sending.current) return;
+        sending.current = true;
+        reply.mutate({ model, message });
+      }}>
+        <label className="field">
+          <span className="field__label">Message</span>
+          <textarea className="field__input" rows={2} value={message} onChange={(event) => setMessage(event.target.value)} />
+        </label>
+        <p className="section__note">Try it sends this message once to the selected model on this computer.</p>
+        <div><button type="submit" className="button button--primary" disabled={!message.trim()} aria-disabled={reply.isPending || undefined}>Try it</button></div>
+      </form>}
+      {reply.isPending && <Loading label={`Waiting for the reply from ${reply.variables.model}`} />}
+      {reply.isError && <>
+        <p>Request to {reply.variables.model} failed.</p>
+        <ErrorState error={reply.error} />
+      </>}
       <div aria-live="polite">
-        {reply.data && <>
-          <h3 className="section__title">Reply</h3>
+        {reply.isSuccess && <>
+          <h3 className="section__title">Reply from {reply.data.model}</h3>
+          {message !== reply.variables.message && <p>In reply to “{reply.variables.message}”</p>}
           <p className="settings-reply">{reply.data.choices[0].message.content || "The model returned an empty line."}</p>
         </>}
       </div>
-    </form>
+    </>
   );
 }
 
@@ -53,31 +60,31 @@ function AvailableModels() {
     queryKey: [...settingsKey, "models"],
     queryFn: ({ signal }) => api.get<ChatApiModels>("/v1/models", { signal }),
   });
-  if (models.isPending) return <Loading label="Loading model names" />;
-  if (models.isError) return <ErrorState error={models.error} retry={() => void models.refetch()} />;
-  const names = models.data.data.map((model) => model.id);
+  const names = models.data?.data.map((model) => model.id) ?? [];
   const current = names.includes(selected) ? selected : names[0];
   return (
     <section className="section settings-card" aria-labelledby="settings-models">
       <div className="section__header">
         <h2 className="section__title" id="settings-models">Available models</h2>
-        <button className="button button--small" type="button" disabled={models.isFetching}
-          onClick={() => void models.refetch()}>Refresh model names</button>
+        <button className="button button--small" type="button" aria-disabled={models.isFetching || undefined} onClick={() => {
+          if (!models.isFetching) void models.refetch({ cancelRefetch: false });
+        }}>Refresh model names</button>
       </div>
-      {current === undefined ? (
+      {models.isFetching && <Loading label="Loading model names" />}
+      {models.isError && <ErrorState error={models.error} />}
+      {models.data && !current && (
         <Empty title="No models yet" hint="A run appears here once a model that can write text has saved a checkpoint or snapshot."
           action={<Link to="/train">Train a model</Link>} />
-      ) : (
-        <>
-          <label className="field">
-            <span className="field__label">Model</span>
-            <select className="field__input field__input--mono" value={current} onChange={(event) => setSelected(event.target.value)}>
-              {names.map((name) => <option value={name} key={name}>{name}</option>)}
-            </select>
-          </label>
-          <TryMessage key={current} model={current} />
-        </>
       )}
+      {current && (
+        <label className="field">
+          <span className="field__label">Model</span>
+          <select className="field__input field__input--mono" value={current} onChange={(event) => setSelected(event.target.value)}>
+            {names.map((name) => <option value={name} key={name}>{name}</option>)}
+          </select>
+        </label>
+      )}
+      <TryMessage model={current} />
     </section>
   );
 }
@@ -119,10 +126,10 @@ export function SettingsScreen() {
         <h2 className="section__title" id="settings-outpost">Connect Outpost’s Chat</h2>
         {settings.data?.openai_api === false && <p className="note">Turn on the chat API here first to see the model names and use one in Outpost.</p>}
         <ol className="settings-steps">
-          <li>Run Outpost’s server and the lab directly on the same computer. Inside a container, the loopback address points back into that container.</li>
+          <li>Run Outpost’s server and the lab directly on the same computer. Outpost’s server sends the request to the saved address. Inside a container, its loopback address points back into that container.</li>
           <li>In Outpost, open <strong>Settings</strong>, then <strong>Answers from your library</strong>. Expand <strong>More options</strong>.</li>
           <li>Paste the lab address above into <strong>Server address</strong> and press Enter. Under <strong>Model</strong>, choose or type the exact name from the lab. Press Enter if you typed it.</li>
-          <li>Turn on <strong>Write answers</strong> if it is off. Open <strong>Chat</strong> in Outpost and send a message.</li>
+          <li>Turn on <strong>Write answers</strong> if it is off. In <strong>Chat</strong>, send a message. The lab can continue text. Keep <strong>Looking things up in Outpost</strong> off for this model.</li>
         </ol>
         <p>The replies are continuations of a script. A model trained to predict the next token can produce text that sounds like an answer even when it has the facts wrong.</p>
       </section>

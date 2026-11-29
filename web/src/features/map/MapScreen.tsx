@@ -38,15 +38,21 @@ export function MapScreen() {
           <h3>In this lab</h3>
           <p>{selected.lab}</p>
           <h3>See it working</h3>
-          <p className="stack-map__availability">{selected.availability}</p>
-          <p>{selected.next}</p>
-          <ul className="stack-map__links">
-            {selected.links.map(({ href, label, document }) => (
-              <li key={href}>{document
-                ? <a href={href}>{label}</a>
-                : <Link to={href}>{label}</Link>}</li>
-            ))}
-          </ul>
+          <div role="group" aria-labelledby="stack-here">
+            <p id="stack-here" className="stack-map__availability">Here now</p>
+            <p>{selected.next}</p>
+            <ul className="stack-map__links">
+              {selected.links.map(({ href, label, document }) => (
+                <li key={href}>{document
+                  ? <a href={href}>{label}</a>
+                  : <Link to={href}>{label}</Link>}</li>
+              ))}
+            </ul>
+          </div>
+          {selected.planned && <>
+            <h3>{selected.planned.title}</h3>
+            <p>{selected.planned.description}</p>
+          </>}
         </section>
       </div>
       <ExplainPanel topic="application_stack" />

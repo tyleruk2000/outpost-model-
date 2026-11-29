@@ -66,7 +66,7 @@ export const resources: Resource[] = [
     topics: ["comparison"],
     checked: "2026-11-29",
     what: "A Python library for recording experiments.",
-    look: "The quickstart logs settings and metrics for three example runs and opens them in a dashboard.",
+    look: "The quickstart logs settings and simulated metrics for three runs, then shows how to open the dashboard.",
     when: "Use it when you want to track runs from your own training script and keep the records on your machine.",
   },
   {

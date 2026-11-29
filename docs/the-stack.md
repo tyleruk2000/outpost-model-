@@ -23,8 +23,7 @@ can inspect.
 written out so you can follow the numbers from a token to the scores for what
 comes next.
 
-**Here now.** Open a saved checkpoint in Explore, or go straight to its Walkthrough
-to follow a token. [Explore](http://127.0.0.1:8321/explore) ·
+**Here now.** Follow a token through a saved model in Explore or its Walkthrough. [Explore](http://127.0.0.1:8321/explore) ·
 [Walkthrough](http://127.0.0.1:8321/explore?panel=walkthrough)
 
 ## Model access and serving
@@ -34,9 +33,10 @@ request and receive a reply.
 
 **Open tools.** llama.cpp and vLLM can both serve language models through a chat API.
 
-**In this lab.** An optional local chat API lets another program use a checkpoint
-from one of your runs. It calls the lab’s own generation code so the model
-continues the conversation in the same way as in Chat.
+**In this lab.** The optional local chat API gives each run that can write text a
+model name once it has saved weights. Each request uses the latest checkpoint or
+snapshot. The API uses Chat’s script format and generation code so both continue
+the conversation in the same way.
 
 **Here now.** Settings shows the address, available model names and a way to send
 a request. [Chat API in Settings](http://127.0.0.1:8321/settings)
@@ -53,8 +53,9 @@ vectors in a collection.
 what the GPT reads. Searching passages by meaning needs vectors for whole passages
 and a way to compare them with a question.
 
-**Comes with the embedding lab.** With a checkpoint you can inspect individual
-token vectors today. [Token embeddings in Explore](http://127.0.0.1:8321/explore?panel=embeddings)
+**Here now.** Open saved weights to inspect individual token vectors. [Token embeddings in Explore](http://127.0.0.1:8321/explore?panel=embeddings)
+
+**Comes with the embedding lab.** Encode whole passages and compare them with a question.
 
 ## Data and vector stores
 
@@ -68,8 +69,10 @@ searches vectors alongside information about each item.
 local files so you can inspect and copy them. It has no store for searching
 passage vectors.
 
-**Comes with the retrieval lab.** You can inspect the text kept for training
+**Here now.** You can inspect the text kept for training
 today. [Training data in Datasets](http://127.0.0.1:8321/datasets)
+
+**Comes with the retrieval lab.** Store passage vectors and use them to look up the matching text.
 
 ## Backend and orchestration
 
@@ -96,5 +99,4 @@ interactive pages in the browser.
 **In this lab.** React draws the screens in this app. In Chat, each token appears
 as the server sends it, so you can watch the reply grow.
 
-**Here now.** Open the chat screen. To send a message, choose a run with a saved
-checkpoint. [Chat](http://127.0.0.1:8321/chat)
+**Here now.** Open Chat to send a message. Try a run that has saved a checkpoint. [Chat](http://127.0.0.1:8321/chat)

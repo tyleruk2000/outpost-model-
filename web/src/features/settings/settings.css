@@ -1,5 +1,6 @@
 .settings-card {
   min-inline-size: 0;
+  overflow-wrap: anywhere;
   max-inline-size: var(--measure);
   padding: var(--space-5);
   border: var(--line-width) solid var(--line-2);

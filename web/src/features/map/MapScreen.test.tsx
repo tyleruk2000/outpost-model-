@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
-import guide from "../../../../docs/the-stack.md?raw";
+import { readFileSync } from "node:fs";
 import { layers as diagramLayers } from "./layers";
 import { MapScreen } from "./MapScreen";
 
@@ -39,7 +39,9 @@ describe("Map", () => {
       }
       expect(detail.getByText(example, { exact: false })).toBeVisible();
       expect(detail.getByText(status)).toBeVisible();
-      const href = detail.getByRole("link", { name: label }).getAttribute("href");
+      const link = detail.getByRole("link", { name: label });
+      expect(within(detail.getByRole("group", { name: "Here now" })).getByRole("link", { name: label })).toBe(link);
+      const href = link.getAttribute("href");
       if (title === "Backend and orchestration") expect(href).toContain(destination);
       else expect(href).toBe(destination);
     }
@@ -47,9 +49,9 @@ describe("Map", () => {
   });
 
   it("keeps the local guide in step with each layer’s examples, lab choices and availability", () => {
-    const prose = guide.replace(/\s+/g, " ");
+    const prose = readFileSync("../docs/the-stack.md", "utf8").replace(/\s+/g, " ");
     for (const layer of diagramLayers) {
-      for (const part of [layer.name, layer.purpose, layer.tools, layer.lab, layer.availability, layer.next]) {
+      for (const part of [layer.name, layer.purpose, layer.tools, layer.lab, layer.next, ...(layer.planned ? [layer.planned.title, layer.planned.description] : [])]) {
         expect(prose).toContain(part);
       }
     }

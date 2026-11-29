@@ -18,7 +18,7 @@ An experiment tracker with a shared project dashboard. Follow the example that s
 
 A viewer for training logs. Look at the loss curves and the histograms that show how the distribution of weights changes over time. Use it when you want to inspect these changes in a model you train outside the lab. Checked 2026-11-29. [TensorBoard](https://www.tensorflow.org/tensorboard)
 
-A Python library for recording experiments. The quickstart logs settings and metrics for three example runs and opens them in a dashboard. Use it when you want to track runs from your own training script and keep the records on your machine. Checked 2026-11-29. [trackio](https://huggingface.co/docs/trackio/quickstart)
+A Python library for recording experiments. The quickstart logs settings and simulated metrics for three runs, then shows how to open the dashboard. Use it when you want to track runs from your own training script and keep the records on your machine. Checked 2026-11-29. [trackio](https://huggingface.co/docs/trackio/quickstart)
 
 ## Fine-tuning
 
