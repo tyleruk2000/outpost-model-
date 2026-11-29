@@ -1,0 +1,70 @@
+# Hand-over: Deeper look, paused 2026-11-29
+
+The build was paused because the account's weekly usage limit was reached (it resets
+on 5 December, 04:00 UTC). Everything is on branch `claude/friendly-edison-ja2seg`.
+No pull request is open; do not open one unless the owner asks.
+
+## Where things are
+
+- Design: `docs/superpowers/specs/2026-11-28-deeper-look-design.md`
+- Plan (37 tasks): `docs/superpowers/plans/2026-11-28-deeper-look.md`
+- Ledger, in order, with every ruling and every deferred minor: `progress.md` in this
+  folder. Read it first.
+- Per task: `task-N-brief.md` (what to build), `task-N-report.md` (what was built,
+  with each fix round appended). Rules given to builders and reviewers:
+  `implementer-rules.md`, `reviewer-rules.md`, `rereview-rules.md`,
+  `global-constraints.md`, `web-context.md`.
+- Tickets: `bd --sandbox list` (prefix `lab`; see the repository's notes on setting
+  beads up in a fresh clone).
+
+This folder is a copy of the git-ignored working folder
+`.superpowers/sdd/2026-11-28-deeper-look/`, which is lost when the container is
+reclaimed. A new session should copy these files back there (the briefs and rules are
+read from that path) or work from here.
+
+## Done and reviewed (24 of 37)
+
+Tasks 1–20, 29, 32, 33, 37, and the server half of 34. Each was built, reviewed,
+fixed and re-reviewed; its ticket is closed.
+
+## In progress when the build stopped
+
+1. **Task 22, "Reproduce this" snippets.** The server part is committed
+   (`9a61da3`: `server/modellab/snippets/`, tests). The web part was half-written and
+   is in the commit titled "WIP (unfinished, unreviewed)": `ReproduceThis.tsx`,
+   `ReproduceBody.tsx`, their CSS, one-line additions to the Explore and Runs panels,
+   and edits to `web/src/api/types.ts` and the explain text. It has NOT been
+   type-checked, tested or reviewed, and there are no tests for the component yet.
+   Nothing of Task 22 has been reviewed, including the server commit.
+2. **Task 34, web half (the Downloads and tasks page).** Just started; nothing
+   committed. Its API is in `task-34-report.md` (the API section, as amended at the
+   end of the file by each fix round).
+3. **Task 36, server half (books, site crawl, Outpost's library, private datasets,
+   Parquet export).** Just started; nothing committed.
+
+The last server follow-up of Task 34 (`2accb9e`) and a few other small follow-ups
+were not re-reviewed on their own; the ledger marks each "include in final review".
+
+## Still to do, in this order
+
+Finish 22 (web part, then review) · 34 web · 36 server · 21 (datasets screens,
+including the Hugging Face tab, the Pipeline tab and Task 36's sources) · 23 · 24 ·
+25 · 26 · 27 · 35 · 30 · 31 · 28 (documentation, the Guides section, the learning
+path page, end-to-end tests), then one whole-branch review, one fix wave working
+through the deferred minors in the ledger, and the owner's choice of how to merge.
+
+## How to check the branch
+
+    cd server && uv run pytest            # about 1,170 tests, about 180 s
+    cd web && pnpm test && pnpm typecheck && pnpm build
+    pnpm --dir e2e exec playwright test --trace off
+
+At the commit before the WIP commit, the server suite passed (1172) and the web
+suite passed (647). The WIP commit may break the web typecheck; either finish
+Task 22's web part or revert that one commit.
+
+## Not verified anywhere
+
+The start script on a Mac (stock bash), the Apple GPU (`mps`) and NVIDIA paths, GPU
+hardware metrics, touch gestures on a real phone, Ollama export, and the lab on
+Windows. Ticket `lab-xk9` lists the checks for a real Mac and NVIDIA card.

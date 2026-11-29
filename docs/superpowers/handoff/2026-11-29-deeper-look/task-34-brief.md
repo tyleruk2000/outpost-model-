@@ -1,0 +1,19 @@
+### Task 34: Downloads and tasks (done after Task 37)
+
+The owner's brief, 2026-11-29: "For bigger datasets yeah a download is fine. Make sure we use the download page features we have in outpost, feel free to copy that over".
+
+**Source to follow:** Outpost's downloads (`/home/user/outpost/apps/server/src/modules/downloads/{service,http-fetcher,plan,types}.ts`, `apps/web/src/features/downloads/`, `docs/downloads-and-tasks.md`). Both projects are MIT and the owner's; port the design to Python for the server and adapt the web screens (the lab's tokens and components, not Outpost's), noting in `THIRD-PARTY.md` and the module docstring that it follows Outpost's.
+
+**Files:** Create `server/modellab/downloads/{service,fetcher,plan,routes}.py`, `server/tests/test_downloads.py`; modify `datasets/{sources,hub}.py` (large `url`, `public` and `hub` sources go through a download), `app.py`; web `web/src/features/downloads/*`, navigation, `types.ts`; explain topic `downloads`.
+
+**Behaviour:**
+- A download: resumable (HTTP `Range` with `If-Range`; a server that will not resume restarts and says so), retried by itself with backoff when the connection drops, checked against a checksum when one is published (the Hub gives one per file) and always against the expected size, written to a `.part` file under the lab's data folder (or the chosen storage location, Task 35) and moved into place only when whole. States and their history are kept on disk (`downloads/<id>.json` plus a samples file), so a restart carries on.
+- Controls as in Outpost: a speed limit, how many run at once (1 to 8), pause and resume for one or all, cancel (asks first; removes the `.part` file), retry for those that need attention. The plan at the top: how much is left, the speed and when each should finish.
+- A download's page: where it comes from, its speed over time as a chart, every change of state, its checksum and where it was put. Lists: in progress, needs attention, history.
+- **Tasks** on the same page: the lab's other background work (building a dataset, training a byte-pair tokeniser, encoding a split, building a neuron index, queued and running training) with progress, rate and time left where known, read from the existing events and stores; this task adds no new kinds of work, only the place to see them.
+- Size: sources above 50 MB are allowed when the person confirms the size shown (free disk checked first, with the low-disk rules of Task 32), up to a stated cap of 20 GB per dataset by default (`MODELLAB_MAX_DATASET_BYTES`). Every fetch still obeys the defensive fetcher's rules (https, public addresses, redirects re-validated) and still happens only because the person asked.
+- **Large datasets train without being held in memory:** Task 37 already stores records as Parquet pieces and token ids as memory-mapped shards; this task makes every stage of a build stream (no step holds a whole large dataset in memory: reading, cleaning, splitting, statistics, writing), proves a dataset of several gigabytes builds and trains within a stated memory ceiling (tested at a smaller size with the ceiling scaled), and lifts the size caps as below.
+
+- [ ] **Step 1: Failing tests** against a local fixture server (never the internet): a download resumes after the connection is cut (the fixture drops it mid-body) and the file is whole; a server without `Range` restarts; a wrong checksum or size fails and keeps nothing in place; pause, resume, cancel, speed limit (measured loosely), the at-once limit; state survives an app restart; a large `url` dataset is built from a download and a memory-mapped split trains a few steps and gives the same batches as the in-memory path for the same seed; free-disk refusal; the tasks list shows a running run and a building dataset; web: lists, controls, the page's chart, states.
+- [ ] **Step 2:** Run, fail, implement, pass; web tests, typecheck, build; browser check with a real download of a public text. Commit.
+
