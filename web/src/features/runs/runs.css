@@ -41,6 +41,12 @@
   font-size: var(--text-sm);
 }
 
+/* A run built with break-it switches on, said in words. */
+.run-row__removed {
+  display: block;
+  color: var(--status-warn-ink);
+}
+
 .run-lede__id {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -86,6 +92,15 @@
 .run-header__note {
   flex-basis: 100%;
   color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-header__removed {
+  flex-basis: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: var(--focus-width) solid var(--status-warn);
+  background: var(--status-warn-wash);
+  border-radius: var(--radius-sm);
   font-size: var(--text-sm);
 }
 

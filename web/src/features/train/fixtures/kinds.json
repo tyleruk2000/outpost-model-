@@ -14,6 +14,14 @@
       "step",
       "compare"
     ],
+    "abilities": [
+      "surprise",
+      "components",
+      "neurons",
+      "timeline",
+      "walkthrough",
+      "one_step"
+    ],
     "settings": {
       "presets": {
         "tiny": {
@@ -102,7 +110,7 @@
           "min": 8,
           "max": 1024,
           "help": "The longest stretch of tokens the model can read at once. Training cuts the text into windows of this length, and generation forgets anything earlier.",
-          "too_low": "A short context means the model cannot see far back: samples lose track of a sentence half-way through it.",
+          "too_low": "A short context means the model cannot see far back. At Tiny size on the built-in sample a context of 8 cost nothing measurable (with the same tokens a step, 1.86 against 1.89 for 64); the usual expectation is that with more text, a bigger model or longer training, samples then lose track of a sentence half-way through it.",
           "too_high": "A long context makes each step slower (attention compares every pair of tokens) and needs a dataset longer than one window in both splits."
         },
         {
@@ -156,7 +164,7 @@
           "default": 50,
           "min": 0,
           "max": 10000,
-          "help": "For how many steps the learning rate climbs from zero to its full size, so the first big, untrained-model gradients do not throw the weights off.",
+          "help": "For how many steps the learning rate climbs from zero to its full size, so the first big, untrained-model gradients do not throw the weights off. 0 switches warm-up off.",
           "too_low": "With no warm-up the first few steps can be wild, and the loss may spike at the start.",
           "too_high": "A long warm-up spends much of the run taking tiny steps, and the loss falls late."
         },
@@ -176,11 +184,11 @@
           "label": "Gradient clipping",
           "type": "float",
           "default": 1.0,
-          "min": 0.01,
+          "min": 0.0,
           "max": 100.0,
-          "help": "The largest a step's combined gradient may be. A bigger one is scaled down to this size before the optimiser sees it, so one unusual batch cannot swamp AdamW's running averages and throw the weights off.",
-          "too_low": "Clipping almost every step does not make the steps smaller (AdamW scales its step to the learning rate's size either way), but it hides which batches were unusual, so a real spike is treated like any other step.",
-          "too_high": "Set high, clipping never happens: a rare huge gradient dominates AdamW's running averages for a while, and shows as a spike in the loss."
+          "help": "The largest a step's combined gradient may be. A bigger one is scaled down to this size before the optimiser sees it, so one unusual batch cannot swamp AdamW's running averages and throw the weights off. 0 switches clipping off.",
+          "too_low": "Set low, clipping acts on almost every step, so AdamW sees every batch's gradient at the same size and cannot tell a large one from a small one. The usual expectation is that this does little harm, because AdamW sizes its steps by the learning rate either way; lower values were not measured. At the default of 1.0 a Tiny model on the built-in sample is clipped on about three steps in four, and ended about the same as or lower than with clipping off.",
+          "too_high": "Set high, clipping seldom acts: an unusually large gradient reaches AdamW as it is and can dominate its running averages for a while, which may show as a jump in the loss. On the built-in sample, Tiny runs with clipping off ended about 0.2 higher in two seeds of three."
         },
         {
           "name": "seed",
@@ -216,6 +224,17 @@
           "too_high": "Saving rarely leaves few points in the run to explore or compare."
         },
         {
+          "name": "snapshot_interval",
+          "label": "Snapshot every",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 100000,
+          "help": "How many steps between snapshots, 0 for none. A snapshot is the model's weights alone, without the optimiser's running averages: about a third of the size of a checkpoint. Explore, Chat and the timeline open it like a checkpoint, but a run cannot carry on from it. A step that saves a checkpoint saves no snapshot.",
+          "too_low": "Snapshots very often fill the disk quickly and slow training down a little.",
+          "too_high": "Few snapshots leave few frames for watching the model change over the run."
+        },
+        {
           "name": "sample_prompt",
           "label": "Sample prompt",
           "type": "text",
@@ -242,6 +261,84 @@
             "mps",
             "cuda"
           ]
+        },
+        {
+          "name": "use_position",
+          "label": "No position embeddings",
+          "type": "switch",
+          "default": true,
+          "min": null,
+          "max": null,
+          "removes": true,
+          "group": "Break it",
+          "help": "Leaves out the table of position vectors, so each token enters the model as its embedding alone, with nothing to say where it is.",
+          "look_for": "The loss levels off well short of the full model's, and the samples are mostly not words (at Tiny size on the built-in sample, 2.26 against 1.89).",
+          "why": "Attention compares tokens with each other but ignores where they are, so without position vectors, from the letters alone, attention cannot tell \"spot\" from \"post\" when the model chooses what follows the t: the same letters come before it. The causal mask still gives it indirect hints of order (a token's place changes what it can see), which is the usual explanation of why it still learns a good deal."
+        },
+        {
+          "name": "use_causal_mask",
+          "label": "No causal mask",
+          "type": "switch",
+          "default": true,
+          "min": null,
+          "max": null,
+          "removes": true,
+          "group": "Break it",
+          "help": "Lets every token attend to the tokens after it as well as before it.",
+          "look_for": "Both the training and the validation loss fall to almost nothing, yet the samples are poor: at Tiny size on the built-in sample, a page of blank lines.",
+          "why": "Each target is the next token, so a model that can see the next token learns to copy it instead of predicting it. The validation loss is measured the same way, so it can copy there too. When it writes, there is no next token to copy."
+        },
+        {
+          "name": "use_residual",
+          "label": "No residual connections",
+          "type": "switch",
+          "default": true,
+          "min": null,
+          "max": null,
+          "removes": true,
+          "group": "Break it",
+          "help": "Each layer's output replaces the residual stream instead of being added to it.",
+          "look_for": "With several layers the loss may hardly fall: with six, at Tiny width on the built-in sample, it stayed near 3.0 against 1.92 with them, and the first layers' gradients shrank to almost nothing.",
+          "why": "With the connections, every layer only adds a correction, and the gradient has a direct path back to the first layers. Without them two things go wrong: going forwards, each attention layer averages positions together, and stacked without the connections they blur every position towards the same vector, so the output stops depending on the input (known as rank collapse; not measured here); going backwards, the gradient shrinks at each layer, so the first layers hardly learn (measured). The run cannot tell how much each matters."
+        },
+        {
+          "name": "use_layer_norm",
+          "label": "No layer norm",
+          "type": "switch",
+          "default": true,
+          "min": null,
+          "max": null,
+          "removes": true,
+          "group": "Break it",
+          "help": "Leaves out all the layer norms: the two in each block and the final one.",
+          "look_for": "Learning is slower and the loss ends higher (at Tiny size on the built-in sample, at twice Tiny's learning rate, 2.23 against 1.78). A model this small did not break down without it.",
+          "why": "Layer norm keeps each token's vector at a steady size, so every layer sees inputs it is used to. Without it the sizes drift as the weights change, and each layer must keep adjusting to them."
+        },
+        {
+          "name": "use_mlp",
+          "label": "No MLP",
+          "type": "switch",
+          "default": true,
+          "min": null,
+          "max": null,
+          "removes": true,
+          "group": "Break it",
+          "help": "Builds every block with attention alone, without its feed-forward layer.",
+          "look_for": "It still learns, but its loss ends higher, with far fewer parameters (at Tiny size on the built-in sample, 2.34 against 1.89, with 42,000 parameters against 108,000).",
+          "why": "Attention moves information between tokens; the feed-forward layer is where each token works on what it has gathered."
+        },
+        {
+          "name": "tie_weights",
+          "label": "No weight tying",
+          "type": "switch",
+          "default": true,
+          "min": null,
+          "max": null,
+          "removes": true,
+          "group": "Break it",
+          "help": "Gives the output projection its own weights instead of reusing the token embedding table.",
+          "look_for": "More parameters, and little change in the loss at this size (at Tiny size on the built-in sample, 1.90 against 1.89: no more than the seed changes it).",
+          "why": "Tying lets a token's embedding serve both to read it and to score it as the next token. It saves a vocabulary's worth of weights; at this scale that is a modest share of the model."
         }
       ]
     }

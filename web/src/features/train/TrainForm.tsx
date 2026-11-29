@@ -1,39 +1,47 @@
 /**
  * The settings of a new run, generated from the kind's own form (`settings.fields`):
  * a control per field with its help beside it, preset buttons that fill the model's
- * shape, an estimate of what the settings will train, and Start.
+ * shape, the "Break it" switches, an estimate of what the settings will train (asked of
+ * the server as the settings change), and Start, or Add to the queue while another run
+ * trains.
  *
  * Every value is checked against its field's limits as it is typed; the server checks
  * again when the run starts, and a refusal is shown beside the setting it is about,
  * or by the Start button when it is about the run as a whole.
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
-import { activeRun, runsQuery, systemQuery } from "../../api/queries";
+import { runsQuery, systemQuery } from "../../api/queries";
 import type { DatasetInfo, Device, KindInfo, RunInfo, SettingField, TokeniserInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
+import { useDebounced } from "../tokenisers/useDebounced";
+import { BreakIt } from "./BreakIt";
 import { Estimate } from "./Estimate";
-import { autoDevice, autoReason, parameterCount } from "./estimate";
-import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField } from "./form";
-import { startRun } from "./queries";
+import { autoReason, type TrainingShape } from "./estimate";
+import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, twentySnapshots } from "./form";
+import { estimateQuery, startRun } from "./queries";
+import { ordinal, queuePlace, shortId } from "./queue";
 import { SettingRow } from "./SettingRow";
 
-/** How the GPT's settings are grouped on the form. Fields a kind has that are not here go last. */
+/** How the GPT's settings are grouped on the form. Fields a kind has that are not here go last; switches go in their own group. */
 const GROUPS: { title: string; names: string[] }[] = [
   { title: "What to learn from", names: ["dataset_id", "tokeniser_id"] },
   { title: "The model", names: ["n_layer", "n_head", "n_embd", "block_size", "dropout"] },
   { title: "Training", names: ["batch_size", "steps", "learning_rate", "warmup_steps", "weight_decay", "grad_clip", "seed"] },
-  { title: "Evaluations and checkpoints", names: ["eval_interval", "checkpoint_interval", "sample_prompt"] },
+  { title: "Evaluations, checkpoints and snapshots", names: ["eval_interval", "checkpoint_interval", "snapshot_interval", "sample_prompt"] },
   { title: "Where it runs", names: ["device"] },
 ];
 
 /** The settings presets fill, so the preset buttons sit with them. */
 const PRESET_GROUP = "The model";
+
+/** How long the settings must stay unchanged before the server is asked for an estimate. */
+const ESTIMATE_DELAY_MS = 250;
 
 function presetLabel(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -51,11 +59,14 @@ function presetSummary(preset: Record<string, number | string>): string {
 
 export interface TrainFormProps {
   kind: KindInfo;
+  /** The datasets that are ready to train on. */
   datasets: DatasetInfo[];
+  /** How many more datasets there are that are not ready (still building, or failed). */
+  notReady: number;
   tokenisers: TokeniserInfo[];
 }
 
-export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
+export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormProps) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const system = useQuery(systemQuery);
@@ -80,8 +91,8 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
       document.documentElement.scrollTop = 0;
     },
     onError: (error) => {
-      // The run in the way may not be in the list yet.
-      if (error instanceof ApiError && error.code === "run_in_progress") void client.invalidateQueries({ queryKey: ["runs"] });
+      // A refusal about the queue means the list of runs is out of date.
+      if (error instanceof ApiError && error.status === 409) void client.invalidateQueries({ queryKey: ["runs"] });
     },
   });
 
@@ -92,8 +103,21 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
   const values: FormValues = { ...typed, dataset_id: dataset?.id ?? "", tokeniser_id: tokeniser?.id ?? "" };
 
   const problems = formProblems(fields, values);
+  const hasProblems = Object.keys(problems).length > 0;
   const refusedField = start.isError ? refusalField(start.error, fields) : null;
-  const running = activeRun(runs.data);
+  const queue = queuePlace(runs.data);
+
+  // The server estimates the settings as they are, once they have stopped changing for
+  // a moment, and only when every one of them is valid.
+  const configText = hasProblems ? null : JSON.stringify(buildConfig(fields, values));
+  const settledText = useDebounced(configText, ESTIMATE_DELAY_MS);
+  const settled = useMemo(() => (settledText === null ? null : JSON.parse(settledText)), [settledText]);
+  const estimate = useQuery({
+    ...estimateQuery(kind.id, settled ?? {}),
+    enabled: settled !== null,
+    // The last answer stays up while the next is fetched, so the panel does not flicker.
+    placeholderData: keepPreviousData,
+  });
 
   const change = (name: string, value: string) => {
     setTyped((current) => ({ ...current, [name]: value }));
@@ -108,7 +132,7 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (Object.keys(problems).length > 0 || start.isPending) return;
+    if (hasProblems || start.isPending) return;
     start.mutate({ kind: kind.id, config: buildConfig(fields, values) });
   };
 
@@ -126,13 +150,14 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
     steps: number("steps"),
     eval_interval: number("eval_interval"),
   };
-  const shape = Object.values(shapeValues).every((value) => value !== null) ? (shapeValues as Record<keyof typeof shapeValues, number>) : null;
+  const shape = !hasProblems && Object.values(shapeValues).every((value) => value !== null) ? (shapeValues as TrainingShape) : null;
   // "Auto" means the CPU for a small model and the machine's best device otherwise, as
-  // the server decides it (`training/worker.py` `resolve_device`).
+  // the server decides it (`training/worker.py` `resolve_device`) and the estimate says.
   const best: Device = system.data?.device ?? "cpu";
-  const parameters = shape && tokeniser ? parameterCount({ ...shape, vocab_size: tokeniser.vocab_size }) : null;
+  const estimated = estimate.isError ? undefined : estimate.data;
+  const parameters = estimated?.parameters ?? null;
   const auto = !values.device || values.device === "auto";
-  const device: Device = auto ? autoDevice(parameters, best) : (values.device as Device);
+  const device: Device | null = auto ? (estimated?.device ?? null) : (values.device as Device);
 
   const ids = (name: string) => ({
     inputId: `${formId}-${name}`,
@@ -150,13 +175,21 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
     };
     if (field.name === "dataset_id") {
       return (
-        <select className="field__input" {...common} value={values.dataset_id} onChange={(event) => change("dataset_id", event.target.value)}>
-          {datasets.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name} ({formatCount(item.train_chars)} training characters)
-            </option>
-          ))}
-        </select>
+        <>
+          <select className="field__input" {...common} value={values.dataset_id} onChange={(event) => change("dataset_id", event.target.value)}>
+            {datasets.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} ({formatCount(item.train_chars)} training characters)
+              </option>
+            ))}
+          </select>
+          {notReady > 0 ? (
+            <span className="field__help">
+              {notReady === 1 ? "1 more dataset is" : `${formatCount(notReady)} more datasets are`} not ready (still being built, or failed to build), so
+              not listed. <Link to="/datasets">See the datasets</Link>
+            </span>
+          ) : null}
+        </>
       );
     }
     if (field.name === "tokeniser_id") {
@@ -185,7 +218,7 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
           <select className="field__input field__input--mono" {...common} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
             {available.map((choice) => (
               <option key={choice} value={choice}>
-                {field.name === "device" && choice === "auto" ? `Auto (${system.data ? autoDevice(parameters, best) : "decided by size"})` : choice}
+                {field.name === "device" && choice === "auto" ? `Auto (${estimated?.device ?? "decided by size"})` : choice}
               </option>
             ))}
           </select>
@@ -217,7 +250,7 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
         </>
       );
     }
-    return (
+    const input = (
       <input
         className="field__input field__input--mono field__input--short"
         type="text"
@@ -229,20 +262,36 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
         onChange={(event) => change(field.name, event.target.value)}
       />
     );
+    if (field.name === "snapshot_interval") {
+      const steps = number("steps");
+      return (
+        <span className="setting__with-action">
+          {input}
+          <button
+            type="button"
+            className="button button--small"
+            disabled={steps === null}
+            title={steps === null ? "Correct the training steps first" : `Every ${formatCount(twentySnapshots(steps))} steps`}
+            onClick={() => steps !== null && change(field.name, String(twentySnapshots(steps)))}
+          >
+            About 20 across the run
+          </button>
+        </span>
+      );
+    }
+    return input;
   };
 
-  // A field of a type the form has no control for yet (the GPT's "switch" fields) is left
-  // out: a bare value beside its label would be misread. It is not sent either
-  // (`buildConfig`), so the server uses its default.
-  const shown = fields.filter(isEditable);
+  const shown = fields.filter((field) => isEditable(field) && field.type !== "switch");
+  const switches = fields.filter((field) => field.type === "switch");
   const grouped = new Set(GROUPS.flatMap((group) => group.names));
   const groups = [...GROUPS, { title: "Other settings", names: shown.map((field) => field.name).filter((name) => !grouped.has(name)) }]
     .map((group) => ({ title: group.title, fields: group.names.map((name) => shown.find((field) => field.name === name)).filter((field): field is SettingField => !!field) }))
     .filter((group) => group.fields.length > 0);
 
   const preset = matchingPreset(presets, fields, values);
-  const hasProblems = Object.keys(problems).length > 0;
   const generalRefusal = start.isError && refusedField === null ? start.error : null;
+  const { ahead, training, waiting } = queue;
 
   return (
     <form className="train" onSubmit={submit} noValidate>
@@ -269,17 +318,29 @@ export function TrainForm({ kind, datasets, tokenisers }: TrainFormProps) {
             ))}
           </fieldset>
         ))}
+        <BreakIt fields={switches} values={values} onChange={change} idPrefix={formId} />
       </div>
       <div className="train__aside">
-        <Estimate shape={shape} vocabSize={tokeniser?.vocab_size ?? null} device={device} autoNote={auto && system.data ? autoReason(parameters, best) : null} />
-        {running ? (
+        <Estimate
+          shape={shape}
+          vocabSize={tokeniser?.vocab_size ?? null}
+          estimate={estimated}
+          error={estimate.isError ? estimate.error : null}
+          device={device}
+          autoNote={auto && system.data && estimated ? autoReason(parameters, best) : null}
+        />
+        {ahead ? (
           <p className="note">
-            Run {running.id.slice(0, 6)} is training; only one run trains at a time. <Link to={`/runs/${running.id}`}>Watch run {running.id.slice(0, 6)}</Link>
+            {waiting.length > 0
+              ? `This will queue behind run ${shortId(ahead)}, ${ordinal(waiting.length + 1)} in line, and start when the runs ahead of it end${training ? `; run ${shortId(training)} is training now` : ""}.`
+              : `This will queue behind run ${shortId(ahead)}, which is training now, and start when it ends.`}{" "}
+            Only one run trains at a time.{" "}
+            <Link to={`/runs/${(training ?? ahead).id}`}>Watch run {shortId(training ?? ahead)}</Link>
           </p>
         ) : null}
         <div className="train__actions">
           <button type="submit" className="button button--primary" disabled={hasProblems || !tokeniser || start.isPending}>
-            {start.isPending ? "Starting…" : "Start training"}
+            {start.isPending ? "Starting…" : ahead ? "Add to the queue" : "Start training"}
           </button>
           {hasProblems ? <span className="train__blocked">Correct the settings marked first.</span> : null}
         </div>

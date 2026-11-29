@@ -12,6 +12,8 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { switchesOn } from "../train/form";
+import { kindsQuery } from "../train/queries";
 import { describeShape, formatLoss } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
 
@@ -31,6 +33,9 @@ function Progress({ run }: { run: RunInfo }) {
 
 export function RunList() {
   const runs = useQuery(runsQuery);
+  // The kinds' forms say which settings are break-it switches, to mark a run built with parts removed.
+  const kinds = useQuery(kindsQuery);
+  const removed = (run: RunInfo) => switchesOn(kinds.data?.find((kind) => kind.id === run.kind)?.settings.fields ?? [], run.config);
   const trainLink = (
     <Link className="button button--primary" to="/train">
       Train a model
@@ -76,7 +81,10 @@ export function RunList() {
               <td className="data-table__num">
                 {run.last_val_loss !== null ? formatLoss(run.last_val_loss) : <span className="data-table__meta">none yet</span>}
               </td>
-              <td className="data-table__meta">{describeShape(run.config)}</td>
+              <td className="data-table__meta">
+                {describeShape(run.config)}
+                {removed(run).length > 0 ? <span className="run-row__removed">Parts removed: {removed(run).join(", ")}</span> : null}
+              </td>
               <td className="data-table__meta">{formatDate(run.created_at)}</td>
             </tr>
           ))}

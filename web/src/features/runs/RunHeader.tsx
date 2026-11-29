@@ -13,6 +13,7 @@ import { Link } from "react-router";
 import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
+import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
 import { isActive, RESUMABLE, type RunAction, runAction } from "./queries";
@@ -34,7 +35,7 @@ export function retryRate(rate: number, minimum: number | null): { rate: number;
 export function retryAddress(run: RunInfo, minimum: number | null = null): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(run.config)) {
-    if (typeof value === "string" || typeof value === "number") params.set(name, String(value));
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") params.set(name, String(value));
   }
   const rate = run.config.learning_rate;
   if (typeof rate === "number") params.set("learning_rate", String(retryRate(rate, minimum).rate));
@@ -51,7 +52,9 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const client = useQueryClient();
   // The learning rate's lowest value on the Train form, so a suggested retry stays within it.
   const kinds = useQuery(kindsQuery);
-  const rateField = kinds.data?.find((kind) => kind.id === run.kind)?.settings.fields.find((field) => field.name === "learning_rate");
+  const fields = kinds.data?.find((kind) => kind.id === run.kind)?.settings.fields ?? [];
+  const rateField = fields.find((field) => field.name === "learning_rate");
+  const removed = switchesOn(fields, run.config);
   const rateMinimum = rateField?.min ?? null;
   const retry = typeof run.config.learning_rate === "number" ? retryRate(run.config.learning_rate, rateMinimum) : null;
   // Set when Stop is accepted: the run saves a checkpoint before it stops.
@@ -100,6 +103,11 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {latest && active ? <span className="run-header__speed num">{speeds.format(latest.tokens_per_s)} tokens/s</span> : null}
         {stopAsked && active ? <span className="run-header__note">Saving a checkpoint, then stopping…</span> : null}
       </div>
+      {removed.length > 0 ? (
+        <p className="run-header__removed">
+          Built with parts removed: {removed.join(", ")}. See Break it on the Train screen for what each leaves out.
+        </p>
+      ) : null}
       <div className="run-header__controls">
         {run.status === "running" && !stopAsked ? button("pause", "Pause") : null}
         {run.status === "paused" ? button("resume", "Resume", true) : null}

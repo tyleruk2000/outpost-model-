@@ -1,15 +1,32 @@
-/** The Train screen (`/train`): a new run's settings, and starting it. */
+/**
+ * The Train screen (`/train`): a new run's settings, and starting it; and, as a second
+ * tab (`/train/experiments`), the guided experiments, each a pair of runs to compare.
+ */
 
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, NavLink, Route, Routes } from "react-router";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetsQuery } from "../datasets/queries";
 import { tokenisersQuery } from "../tokenisers/queries";
+import { Experiments } from "./Experiments";
 import { kindsQuery } from "./queries";
 import { TrainForm } from "./TrainForm";
 import "./train.css";
+
+function Tabs() {
+  return (
+    <nav className="train-tabs" aria-label="Train">
+      <NavLink className="train-tabs__tab" to="/train" end>
+        A run of your own
+      </NavLink>
+      <NavLink className="train-tabs__tab" to="/train/experiments">
+        Guided experiments
+      </NavLink>
+    </nav>
+  );
+}
 
 export function TrainScreen() {
   const kinds = useQuery(kindsQuery);
@@ -21,40 +38,85 @@ export function TrainScreen() {
     for (const query of queries) if (query.isError) void query.refetch();
   };
 
-  let content;
-  if (kinds.isError) content = <ErrorState error={kinds.error} retry={retry} />;
-  else if (datasets.isError) content = <ErrorState error={datasets.error} retry={retry} />;
-  else if (tokenisers.isError) content = <ErrorState error={tokenisers.error} retry={retry} />;
-  else if (kinds.isPending || datasets.isPending || tokenisers.isPending) content = <Loading label="Loading the settings" />;
-  else if (datasets.data.length === 0) {
-    content = (
-      <Empty
-        title="Nothing to train on yet"
-        hint="A model learns from a dataset, cut into tokens by a tokeniser. Make a dataset from the built-in sample, then a character tokeniser for it."
-        action={
-          <Link className="button button--primary" to="/datasets">
-            Make a dataset
-          </Link>
-        }
-      />
-    );
-  } else {
+  const makeDataset = (
+    <Link className="button button--primary" to="/datasets">
+      Make a dataset
+    </Link>
+  );
+
+  let form;
+  let experiments;
+  if (kinds.isError) form = <ErrorState error={kinds.error} retry={retry} />;
+  else if (datasets.isError) form = <ErrorState error={datasets.error} retry={retry} />;
+  else if (tokenisers.isError) form = <ErrorState error={tokenisers.error} retry={retry} />;
+  else if (kinds.isPending || datasets.isPending || tokenisers.isPending) form = <Loading label="Loading the settings" />;
+  else {
+    // Only a ready dataset can be trained on; one still being built, or one that failed, is left out.
+    const ready = datasets.data.filter((item) => (item.status ?? "ready") === "ready");
+    const notReady = datasets.data.length - ready.length;
     // One kind today (the GPT); a picker arrives with the second.
     const kind = kinds.data[0];
-    content = kind ? (
-      <TrainForm key={kind.id} kind={kind} datasets={datasets.data} tokenisers={tokenisers.data} />
-    ) : (
-      <Empty title="No model kinds" hint="The server lists no kind of model to train; its log in the terminal says why." />
-    );
+    if (datasets.data.length === 0) {
+      form = (
+        <Empty
+          title="Nothing to train on yet"
+          hint="A model learns from a dataset, cut into tokens by a tokeniser. Make a dataset from the built-in sample, then a character tokeniser for it."
+          action={makeDataset}
+        />
+      );
+    } else if (ready.length === 0) {
+      form = (
+        <Empty
+          title="No dataset is ready yet"
+          hint={`${notReady === 1 ? "The dataset is" : `All ${notReady} datasets are`} still being built, or failed to build. A run can start once one is ready.`}
+          action={
+            <Link className="button button--primary" to="/datasets">
+              See the datasets
+            </Link>
+          }
+        />
+      );
+    } else if (!kind) {
+      form = <Empty title="No model kinds" hint="The server lists no kind of model to train; its log in the terminal says why." />;
+    } else {
+      form = <TrainForm key={kind.id} kind={kind} datasets={ready} notReady={notReady} tokenisers={tokenisers.data} />;
+      experiments = <Experiments kind={kind} datasets={ready} notReady={notReady} tokenisers={tokenisers.data} />;
+    }
   }
 
   return (
-    <Page title="Train" lede="A model's settings, and a training run started from them. The run opens as it starts, so you can watch it learn.">
-      {content}
-      <div className="explain-pair">
-        <ExplainPanel topic="training_loop" />
-        <ExplainPanel topic="learning_rate" />
-      </div>
-    </Page>
+    <Routes>
+      <Route
+        path="experiments"
+        element={
+          <Page
+            title="Train"
+            lede="Guided experiments: two runs that differ in one thing, trained one after the other, to compare what that one thing does."
+          >
+            <Tabs />
+            {experiments ?? form}
+            <div className="explain-pair">
+              <ExplainPanel topic="experiments" />
+              <ExplainPanel topic="break_it" />
+            </div>
+          </Page>
+        }
+      />
+      <Route
+        path="*"
+        element={
+          <Page title="Train" lede="A model's settings, and a training run started from them. The run opens as it starts, so you can watch it learn.">
+            <Tabs />
+            {form}
+            <div className="explain-pair">
+              <ExplainPanel topic="training_loop" />
+              <ExplainPanel topic="learning_rate" />
+              <ExplainPanel topic="break_it" />
+              <ExplainPanel topic="snapshots" />
+            </div>
+          </Page>
+        }
+      />
+    </Routes>
   );
 }

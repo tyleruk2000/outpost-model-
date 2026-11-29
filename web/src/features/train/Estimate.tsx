@@ -1,30 +1,62 @@
-/** What the settings will train: the model's size and a rough guess at how long it takes. */
+/**
+ * What the settings will train: the model's size and the device it will use, as the
+ * server works them out (`POST /api/kinds/{id}/estimate`), the disk its checkpoints and
+ * snapshots will take, and a rough guess at how long it takes.
+ */
 
-import type { Device } from "../../api/types";
-import { formatCount } from "../../components/format";
-import { estimateTrainingSeconds, formatDuration, parameterCount, type TrainingShape } from "./estimate";
+import { ApiError } from "../../api/client";
+import type { Device, DiskEstimate, KindEstimate } from "../../api/types";
+import { formatBytes, formatCount } from "../../components/format";
+import { estimateTrainingSeconds, formatDuration, type TrainingShape } from "./estimate";
 
 export interface EstimateProps {
-  /** The shape and run length, or null while a setting it needs is not a valid number. */
-  shape: Omit<TrainingShape, "vocab_size"> | null;
+  /** The shape and run length, or null while a setting is not valid. */
+  shape: TrainingShape | null;
   /** The chosen tokeniser's vocabulary size, if one is chosen. */
   vocabSize: number | null;
-  device: Device;
+  /** The server's answer for the settings, once it has come. */
+  estimate: KindEstimate | undefined;
+  /** The server's refusal of the settings, if it refused them. */
+  error: unknown;
+  /** The device the run will use: the one chosen, or the server's answer for Auto; null until it is known. */
+  device: Device | null;
   /** Why "auto" chose `device`, when the device is "auto". */
   autoNote?: string | null;
 }
 
-export function Estimate({ shape, vocabSize, device, autoNote = null }: EstimateProps) {
+function plural(count: number, one: string, many: string): string {
+  return `${formatCount(count)} ${count === 1 ? one : many}`;
+}
+
+function DiskLine({ disk }: { disk: DiskEstimate }) {
+  const checkpoints = `${plural(disk.checkpoints, "checkpoint", "checkpoints")}, ${formatBytes(disk.checkpoint_bytes)}`;
+  const snapshots = disk.snapshots > 0 ? `${plural(disk.snapshots, "snapshot", "snapshots")}, ${formatBytes(disk.snapshot_bytes)}` : "no snapshots";
+  return (
+    <p className="estimate__line" data-testid="estimate-disk">
+      On disk: {checkpoints}; {snapshots}. <strong>{formatBytes(disk.total_bytes)}</strong> in all, besides the metrics, which are small beside them.
+    </p>
+  );
+}
+
+export function Estimate({ shape, vocabSize, estimate, error, device, autoNote = null }: EstimateProps) {
   let body;
-  if (!shape) body = <p className="estimate__note">Correct the settings marked to see an estimate.</p>;
-  else if (vocabSize === null) body = <p className="estimate__note">Choose a tokeniser to see an estimate: its vocabulary sets the embedding's size.</p>;
+  if (vocabSize === null) body = <p className="estimate__note">Choose a tokeniser to see an estimate: its vocabulary sets the embedding's size.</p>;
+  else if (!shape) body = <p className="estimate__note">Correct the settings marked to see an estimate.</p>;
+  else if (error) {
+    body = (
+      <div className="estimate__refusal">
+        <p>{error instanceof Error ? error.message : "The server could not estimate these settings."}</p>
+        {error instanceof ApiError && error.hint ? <p className="estimate__note">{error.hint}</p> : null}
+      </div>
+    );
+  } else if (!estimate) body = <p className="estimate__note">Working it out…</p>;
+  else if (estimate.parameters === null) body = <p className="estimate__note">The server cannot yet say how big this model will be.</p>;
   else {
-    const full = { ...shape, vocab_size: vocabSize };
     const tokensPerStep = shape.batch_size * shape.block_size;
     body = (
       <>
         <p className="estimate__number">
-          <span className="num">{formatCount(parameterCount(full))}</span> parameters
+          <span className="num">{formatCount(estimate.parameters)}</span> parameters
         </p>
         <p className="estimate__line">
           {shape.n_layer} {shape.n_layer === 1 ? "layer" : "layers"} of width {shape.n_embd}, a vocabulary of {formatCount(vocabSize)} tokens,
@@ -34,11 +66,14 @@ export function Estimate({ shape, vocabSize, device, autoNote = null }: Estimate
           Each step learns from {formatCount(shape.batch_size)} × {formatCount(shape.block_size)} = {formatCount(tokensPerStep)} tokens;{" "}
           {formatCount(shape.steps)} steps see {formatCount(tokensPerStep * shape.steps)} in all.
         </p>
-        <p className="estimate__line">
-          Training takes <strong>{formatDuration(estimateTrainingSeconds(full, device))}</strong> on the {device}, as a rough guess from the
-          model's size. The run shows its real speed in tokens per second.
-        </p>
+        {device ? (
+          <p className="estimate__line">
+            Training takes <strong>{formatDuration(estimateTrainingSeconds(shape, estimate.parameters, device))}</strong> on the {device}, as a rough
+            guess from the model's size. The run shows its real speed in tokens per second.
+          </p>
+        ) : null}
         {autoNote ? <p className="estimate__line">{autoNote}</p> : null}
+        {estimate.disk ? <DiskLine disk={estimate.disk} /> : null}
       </>
     );
   }

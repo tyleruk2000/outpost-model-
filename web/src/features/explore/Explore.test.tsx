@@ -28,7 +28,7 @@ function run(id: string, overrides: Partial<RunInfo> = {}): RunInfo {
 }
 
 function kind(panels: string[]): KindInfo {
-  return { id: "gpt", name: "Text generator (GPT)", capabilities: ["generate"], explore_panels: panels, settings: { presets: {}, fields: [] } };
+  return { id: "gpt", name: "Text generator (GPT)", capabilities: ["generate"], explore_panels: panels, abilities: [], settings: { presets: {}, fields: [] } };
 }
 
 const ALL_PANELS = ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"];

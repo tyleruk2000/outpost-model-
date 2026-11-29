@@ -1,0 +1,351 @@
+/**
+ * The Train screen's guided experiments (`/train/experiments`): every entry of the
+ * server's catalogue (`training/experiments.py`), each with its question, what to look
+ * for, why, and, kept apart from those, what happened when it was run for real
+ * (`measured`: three seeds on the built-in sample); then "Run both", which creates the
+ * baseline and variant runs, queued in order, and opens the experiment's page.
+ */
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { runsQuery } from "../../api/queries";
+import type { CatalogueEntry, DatasetInfo, ExperimentRecord, KindInfo, Measured, MeasuredCheck, NewExperiment, RunConfig, SettingField, TokeniserInfo } from "../../api/types";
+import { formatCount } from "../../components/format";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { typeLabel } from "../tokenisers/queries";
+import { switchIsOn } from "./form";
+import { catalogueQuery, experimentPath, startExperiment } from "./queries";
+import { queuePlace, shortId } from "./queue";
+
+/** What each measured number is, as `scripts/calibrate_experiments.py` and `docs/experiments.md` define it. */
+const MEASURES: Record<string, string> = {
+  val_loss: "final validation loss",
+  train_loss: "final training loss",
+  first_val_loss: "validation loss at the first evaluation (step 50)",
+  best_val_loss: "lowest validation loss",
+  val_rise_from_best: "rise of the validation loss from its lowest",
+  val_loss_per_char: "final validation loss per character",
+  best_val_loss_per_char: "lowest validation loss per character",
+  val_loss_last_position: "validation loss at the last place of each window",
+  val_loss_other_positions: "validation loss at every other place",
+  word_share: "share of sample words that are real words",
+  largest_rise: "largest one-step jump in the loss",
+  early_rise: "largest one-step jump in the first 100 steps",
+  share_over_1: "share of steps whose gradient was over 1.0",
+  first_block_grad_first_eval: "first block's gradient at the first evaluation",
+  last_block_grad_first_eval: "last block's gradient at the first evaluation",
+  seconds: "seconds the run took",
+};
+
+/** Shares are measured as fractions and read as percentages. */
+const SHARES = new Set(["word_share", "share_over_1"]);
+
+const plain = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 5 });
+
+function measureName(metric: string): string {
+  return MEASURES[metric] ?? metric.replace(/_/g, " ");
+}
+
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function formatMeasure(metric: string, value: number): string {
+  return SHARES.has(metric) ? `${Math.round(value * 100)}%` : plain.format(value);
+}
+
+/** A difference in a measure: percentage points for a share. */
+function formatDifference(metric: string, value: number): string {
+  return SHARES.has(metric) ? `${Math.round(value * 100)} percentage points` : plain.format(value);
+}
+
+/** One measured check in words: what held between the two runs in every seed. */
+export function describeCheck({ metric, op, value }: MeasuredCheck): string {
+  const name = measureName(metric);
+  switch (op) {
+    case "ratio_above":
+      return `the variant's ${name} was more than ${plain.format(value)} times the baseline's`;
+    case "ratio_below":
+      return `the variant's ${name} was less than ${plain.format(value)} times the baseline's`;
+    case "diff_above":
+      return value >= 0
+        ? `the variant's ${name} was more than ${formatDifference(metric, value)} above the baseline's`
+        : `the variant's ${name} was no more than ${formatDifference(metric, -value)} below the baseline's`;
+    case "diff_below":
+      return value <= 0
+        ? `the variant's ${name} was more than ${formatDifference(metric, -value)} below the baseline's`
+        : `the variant's ${name} was less than ${formatDifference(metric, value)} above the baseline's`;
+    case "variant_above":
+      return `the variant's ${name} was above ${formatMeasure(metric, value)}`;
+    case "baseline_above":
+      return `the baseline's ${name} was above ${formatMeasure(metric, value)}`;
+    case "close":
+      return `the two runs' ${name} was within ${formatDifference(metric, value)} of each other`;
+    default:
+      return `${name}: ${op} ${value}`;
+  }
+}
+
+/** A run's changes to the Tiny preset in words, with the form's own labels: "No position embeddings", "Layers 6". */
+function describeChanges(changes: RunConfig, fields: SettingField[]): string {
+  const parts = Object.entries(changes).map(([name, value]) => {
+    const field = fields.find((item) => item.name === name);
+    if (!field) return `${name} ${String(value)}`;
+    if (field.type === "switch") return switchIsOn(field, String(value)) ? field.label : `${field.label} off`;
+    return `${field.label} ${String(value)}`;
+  });
+  return parts.length > 0 ? `${parts.join(", ")}.` : "the Tiny preset as it is.";
+}
+
+function spread(metric: string, [mean, lowest, highest]: [number, number, number]): string {
+  return `${formatMeasure(metric, mean)} (${formatMeasure(metric, lowest)} to ${formatMeasure(metric, highest)})`;
+}
+
+function MeasuredResult({ measured, titleId }: { measured: Measured; titleId: string }) {
+  const checks = measured.check === null ? [] : Array.isArray(measured.check) ? measured.check : [measured.check];
+  return (
+    <section className="experiment__measured" aria-labelledby={titleId}>
+      <h4 className="experiment__label" id={titleId}>
+        What happened when this was run
+      </h4>
+      <p>{measured.summary}</p>
+      <div className="table-scroll">
+        <table className="data-table experiment__numbers">
+          <caption className="experiment__caption">Mean over three seeds, with the lowest and highest in brackets.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Measure</th>
+              <th scope="col" className="data-table__num">
+                Baseline
+              </th>
+              <th scope="col" className="data-table__num">
+                Variant
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(measured.numbers).map(([metric, pair]) => (
+              <tr key={metric}>
+                <th scope="row">{capitalised(measureName(metric))}</th>
+                <td className="data-table__num">{spread(metric, pair.baseline)}</td>
+                <td className="data-table__num">{spread(metric, pair.variant)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {checks.length > 0 ? <p>Held in all three seeds: {checks.map(describeCheck).join("; and ")}.</p> : null}
+      <p className="experiment__meta">Measured on: {measured.settings}</p>
+    </section>
+  );
+}
+
+interface EntryProps {
+  entry: CatalogueEntry;
+  fields: SettingField[];
+  /** The dataset and tokeniser both runs train on; undefined while none is ready. */
+  datasetId: string | undefined;
+  tokeniserId: string | undefined;
+  /** The ready tokenisers of the dataset, for the variant of an experiment that compares two. */
+  tokenisers: TokeniserInfo[];
+  busy: boolean;
+  pending: boolean;
+  refusal: unknown;
+  onRun: (body: NewExperiment) => void;
+}
+
+function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, busy, pending, refusal, onRun }: EntryProps) {
+  const id = useId();
+  const needsVariant = entry.needs.includes("variant_tokeniser");
+  const others = tokenisers.filter((item) => item.id !== tokeniserId);
+  const [chosenVariant, setChosenVariant] = useState<string | undefined>(undefined);
+  // A byte-pair tokeniser is the one to compare with characters, so it comes first.
+  const variantChoices = [...others].sort((a, b) => Number(b.type === "bpe") - Number(a.type === "bpe"));
+  const variantId = variantChoices.find((item) => item.id === chosenVariant)?.id ?? variantChoices[0]?.id;
+  const ready = datasetId !== undefined && tokeniserId !== undefined && (!needsVariant || variantId !== undefined);
+
+  const run = () => {
+    if (!ready || datasetId === undefined || tokeniserId === undefined) return;
+    const body: NewExperiment = { catalogue_id: entry.id, dataset_id: datasetId, tokeniser_id: tokeniserId };
+    if (needsVariant) body.variant_tokeniser_id = variantId ?? null;
+    onRun(body);
+  };
+
+  return (
+    <li className="experiment" aria-labelledby={`${id}-title`}>
+      <div className="experiment__head">
+        <h3 className="experiment__title" id={`${id}-title`}>
+          {entry.title}
+        </h3>
+        <p className="experiment__question">{entry.question}</p>
+        <p className="experiment__meta">
+          Baseline: {describeChanges(entry.base, fields)} Variant: {describeChanges(entry.variant, fields)}
+        </p>
+      </div>
+      <div className="experiment__body">
+        <div className="experiment__look">
+          <h4 className="experiment__label">What to look for</h4>
+          <p>{entry.look_for}</p>
+          <details className="experiment__why">
+            <summary>Why it happens</summary>
+            <p>{entry.why}</p>
+          </details>
+          <p className="experiment__meta">Where to compare them: {entry.where}</p>
+        </div>
+        {entry.measured ? (
+          <MeasuredResult measured={entry.measured} titleId={`${id}-measured`} />
+        ) : (
+          <p className="experiment__meta">This experiment has not been measured yet.</p>
+        )}
+      </div>
+      <div className="experiment__actions">
+        {needsVariant ? (
+          variantChoices.length > 0 ? (
+            <label className="experiment__variant">
+              <span className="field__label">The variant's tokeniser</span>
+              <select className="field__input" value={variantId} onChange={(event) => setChosenVariant(event.target.value)}>
+                {variantChoices.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="experiment__meta">
+              This experiment trains its variant with a second tokeniser of the same dataset (a byte-pair one, to compare with characters).{" "}
+              {datasetId ? <Link to={`/tokenisers?dataset=${encodeURIComponent(datasetId)}`}>Make a second tokeniser</Link> : null}
+            </p>
+          )
+        ) : null}
+        <button type="button" className="button button--primary" disabled={!ready || busy} onClick={run}>
+          {pending ? "Starting…" : "Run both"}
+        </button>
+      </div>
+      {refusal ? <ErrorState error={refusal} /> : null}
+    </li>
+  );
+}
+
+export interface ExperimentsProps {
+  kind: KindInfo;
+  /** The datasets that are ready to train on. */
+  datasets: DatasetInfo[];
+  /** How many more datasets there are that are not ready. */
+  notReady: number;
+  tokenisers: TokeniserInfo[];
+}
+
+export function Experiments({ kind, datasets, notReady, tokenisers }: ExperimentsProps) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const catalogue = useQuery(catalogueQuery);
+  const runs = useQuery(runsQuery);
+  const pickerId = useId();
+  const [chosenDataset, setChosenDataset] = useState<string | undefined>(undefined);
+  const [chosenTokeniser, setChosenTokeniser] = useState<string | undefined>(undefined);
+
+  const start = useMutation({
+    mutationFn: startExperiment,
+    onSuccess: (record: ExperimentRecord) => {
+      for (const run of record.runs ?? []) client.setQueryData(["runs", run.id], run);
+      void client.invalidateQueries({ queryKey: ["runs"] });
+      navigate(experimentPath(record.id));
+      document.documentElement.scrollTop = 0;
+    },
+  });
+
+  const dataset = datasets.find((item) => item.id === chosenDataset) ?? datasets[0];
+  const ready = tokenisers.filter((item) => item.dataset_id === dataset?.id && item.status === "ready");
+  const tokeniser = ready.find((item) => item.id === chosenTokeniser) ?? ready[0];
+  const { ahead } = queuePlace(runs.data);
+
+  let list;
+  if (catalogue.isPending) list = <Loading label="Loading the experiments" />;
+  else if (catalogue.isError) list = <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />;
+  else if (catalogue.data.length === 0) list = <Empty title="No guided experiments" hint="The server lists none; its log in the terminal says why." />;
+  else {
+    list = (
+      <ol className="experiments__list" aria-label="Guided experiments">
+        {catalogue.data.map((entry) => (
+          <ExperimentEntry
+            key={entry.id}
+            entry={entry}
+            fields={kind.settings.fields}
+            datasetId={dataset?.id}
+            tokeniserId={tokeniser?.id}
+            tokenisers={ready}
+            busy={start.isPending}
+            pending={start.isPending && start.variables?.catalogue_id === entry.id}
+            refusal={start.isError && start.variables?.catalogue_id === entry.id ? start.error : null}
+            onRun={(body) => start.mutate(body)}
+          />
+        ))}
+      </ol>
+    );
+  }
+
+  return (
+    <div className="experiments">
+      <div className="experiments__pickers">
+        <p className="experiments__intro">
+          Each experiment trains two runs from the Tiny preset that differ in one thing: a baseline and a variant. Both train on the dataset and
+          tokeniser chosen here, the baseline first.
+        </p>
+        <div className="experiments__fields">
+          <label className="experiments__field" htmlFor={`${pickerId}-dataset`}>
+            <span className="field__label">Dataset</span>
+            <select
+              id={`${pickerId}-dataset`}
+              className="field__input"
+              value={dataset?.id}
+              onChange={(event) => {
+                setChosenDataset(event.target.value);
+                setChosenTokeniser(undefined);
+              }}
+            >
+              {datasets.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({formatCount(item.train_chars)} training characters)
+                </option>
+              ))}
+            </select>
+          </label>
+          {ready.length > 0 ? (
+            <label className="experiments__field" htmlFor={`${pickerId}-tokeniser`}>
+              <span className="field__label">Tokeniser</span>
+              <select id={`${pickerId}-tokeniser`} className="field__input" value={tokeniser?.id} onChange={(event) => setChosenTokeniser(event.target.value)}>
+                {ready.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="note">
+              This dataset has no ready tokeniser. <Link to={`/tokenisers?dataset=${encodeURIComponent(dataset?.id ?? "")}`}>Make a tokeniser for it</Link>.
+            </p>
+          )}
+        </div>
+        {notReady > 0 ? (
+          <p className="field__help">
+            {notReady === 1 ? "1 more dataset is" : `${formatCount(notReady)} more datasets are`} not ready (still being built, or failed to build), so not
+            listed.
+          </p>
+        ) : null}
+        <p className={ahead ? "note" : "field__help"}>
+          {ahead ? (
+            <>
+              Both runs will queue behind run {shortId(ahead)}, the baseline first. <Link to={`/runs/${ahead.id}`}>Watch run {shortId(ahead)}</Link>
+            </>
+          ) : (
+            "Nothing is training, so the baseline starts at once and the variant waits behind it."
+          )}
+        </p>
+      </div>
+      {list}
+    </div>
+  );
+}

@@ -58,6 +58,7 @@ const kind: KindInfo = {
   name: "Text generator (GPT)",
   capabilities: ["generate"],
   explore_panels: ["tokens", "step", "compare"],
+  abilities: [],
   settings: { presets: {}, fields: [] },
 };
 

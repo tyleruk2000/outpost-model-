@@ -45,7 +45,10 @@ export type ExplainTopic =
   | "kv_cache"
   | "compare"
   | "chat_is_continuation"
-  | "hardware";
+  | "hardware"
+  | "break_it"
+  | "snapshots"
+  | "experiments";
 
 export const explain: Record<ExplainTopic, ExplainEntry> = {
   lab_overview: {
@@ -343,5 +346,41 @@ export const explain: Record<ExplainTopic, ExplainEntry> = {
       "The peaks are the highest of the readings, every two seconds, so a briefer peak between two of them is missed. Teams training large models watch the same kinds of numbers beside their loss curves, in tools such as TensorBoard and Weights & Biases.",
     ].join("\n\n"),
     excerpt: "hardware_sample",
+  },
+  break_it: {
+    title: "Break it: a model with one part left out",
+    body: [
+      "Every part of the model is there for a reason, and the quickest way to see the reason is to train without it. Each switch under **Break it** builds the model without one part; every other setting stays as the form has it. Compare the run with one that has every part (a guided experiment trains both for you) and the difference is that part's work, give or take chance: at Tiny size on the built-in sample, the seed alone moves the final validation loss by a few hundredths.",
+      "Each switch is one plain `if` in the model's code (`model/gpt.py`), where it builds the part:",
+      "- **No position embeddings:** there is no position table, so a token enters the first block as its embedding alone, `(T, C)`, with nothing added to say where it is.",
+      "- **No causal mask:** attention's scores `(T, T)` are not masked above the diagonal, so each token can attend to the tokens after it, the very token it is asked to predict among them.",
+      "- **No residual connections:** each layer's output replaces the stream (`x = attn_out`) instead of being added to it (`x = x + attn_out`).",
+      "- **No layer norm:** the two layer norms in each block and the final one pass their input on unchanged.",
+      "- **No MLP:** each block is attention alone; it has no feed-forward layer, which in a full block has `8C² + 5C` of the block's `12C² + 13C` parameters.",
+      "- **No weight tying:** the output projection gets its own `V × C` weights instead of reusing the token embedding table.",
+      "What each switch says to look for is what happened when it was measured: Tiny size, the built-in sample with the character tokeniser, three seeds. Some of the textbook effects did not show at this size, and the text says so: without layer norm the model learned more slowly but did not break down, and untying the weights changed the loss no more than the seed does. On your own dataset and settings the numbers will differ.",
+      "A run with any part left out is marked as built with parts removed, on its page and in the list of runs. Some views need the part: a model without MLPs has no neurons to show, one without residual connections has no running sum to split into its parts, and one without the causal mask has no meaningful surprise. Those views say so in their place.",
+    ].join("\n\n"),
+    excerpt: "block",
+  },
+  snapshots: {
+    title: "Snapshots, checkpoints and the disk",
+    body: [
+      "A **checkpoint** holds everything training needs to carry on: the weights, AdamW's two running averages of every weight, the step, and where the random batches had got to. A **snapshot** holds the weights alone, so it is about a third of the size.",
+      "Explore, Chat and the timeline open a snapshot just as they open a checkpoint. A run cannot carry on from a snapshot, and One step cannot start from one: both need the optimiser's averages, which a snapshot leaves out.",
+      "**Snapshot every** `N` saves a snapshot at every multiple of `N`, except where a checkpoint is saved anyway (every multiple of **Save every**, and the last step): that checkpoint holds the same weights. 0 saves none. **About 20 across the run** sets `N` to the training steps divided by 20, rounded down, and at least 1: 500 steps gives 25. That is about 20 frames for watching the model change, a few fewer where checkpoints fall on the same steps.",
+      "**The disk.** The weights are 32-bit floats, 4 bytes each, so a snapshot is about `4 × parameters` bytes and a checkpoint about `12 × parameters` (the weights and their two averages), each with a little more for the names of the tensors. A tied output projection shares the embedding's numbers, which are saved once. The estimate builds the model as the run will, counts the checkpoints and snapshots the run will save, and adds them up; checked against real files, it came within 0.2%. The metrics are left out: they are small beside these.",
+      "Try a run with about 20 snapshots, then open the earliest and the latest in Explore with the same prompt.",
+    ].join("\n\n"),
+  },
+  experiments: {
+    title: "Guided experiments: change one thing, train both",
+    body: [
+      "An experiment is two runs that differ in one thing: a **baseline** and a **variant**. Both start from the Tiny preset and the form's defaults (500 steps, seed 0), with the experiment's change on top, and train on the dataset and tokeniser you choose. Both use the same seed, so the difference between them is the change's, give or take what chance alone can do: at this size, a few hundredths on the final validation loss.",
+      "**Run both** creates the two runs and queues them, the baseline first: with nothing else training, the baseline starts at once and the variant follows it. Both carry the experiment's name, and the experiment's page compares their losses and samples.",
+      "Each entry keeps two things apart. **What to look for** is the difference to compare. **What happened when this was run** is the record: both runs as set here, on the built-in sample with the character tokeniser (57 characters), for seeds 0, 1 and 2. The numbers are the mean over the three seeds, with the lowest and highest in brackets; the line under them is the difference that held in all three. On another dataset or tokeniser the numbers will differ.",
+      "Where the textbook effect did not appear at this size, the entry says what did instead: without layer norm the model learned more slowly but did not break down; a context of 8 tokens, with as many tokens a step, lost very little; untying the weights made no more difference than the seed. An explanation the runs did not test is marked as such.",
+      "The full story of each experiment, and how to run the measurements again, is in `docs/experiments.md`.",
+    ].join("\n\n"),
   },
 };

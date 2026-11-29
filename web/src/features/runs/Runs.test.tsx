@@ -146,12 +146,30 @@ describe("Runs list", () => {
     const paths = fetch.mock.calls.map(([input]) => String(input));
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
+
+  it("marks a run built with parts removed", async () => {
+    const kinds = (await import("../train/fixtures/kinds.json")).default;
+    const broken = run({ id: "fedcba987654", config: { ...run().config, use_mlp: false, use_position: true } });
+    fakeFetch(routes({ "/api/runs": { body: [run(), broken] }, "/api/kinds": { body: kinds } }));
+    renderAt("/runs");
+    const row = (await screen.findByRole("link", { name: "fedcba987654" })).closest("tr") as HTMLElement;
+    await waitFor(() => expect(row).toHaveTextContent("Parts removed: No MLP"));
+    expect(screen.getByRole("link", { name: RUN_ID }).closest("tr")).not.toHaveTextContent("Parts removed");
+  });
 });
 
 describe("Run view", () => {
   beforeEach(() => {
     fakeEventSource();
   });
+
+  it("says when the run was built with parts removed", async () => {
+    const kinds = (await import("../train/fixtures/kinds.json")).default;
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ config: { ...run().config, use_causal_mask: false, use_layer_norm: false } }) }, "/api/kinds": { body: kinds } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText(/Built with parts removed: No causal mask, No layer norm/)).toBeInTheDocument();
+  });
+
 
   it("says it is loading", () => {
     fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: never }));

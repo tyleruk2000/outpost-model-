@@ -1,0 +1,969 @@
+[
+  {
+    "id": "no_position",
+    "title": "No position embeddings",
+    "question": "How much does the model rely on knowing where each token is?",
+    "look_for": "The variant's validation loss levels off early while the baseline's is still falling, and its samples are mostly not words. On the built-in sample: 2.26 against 1.89 after 500 steps, still well below the 3.0 that knowing only how common each letter is would score.",
+    "why": "Attention weighs earlier tokens by what they are, not where they are, so without position vectors, from the letters alone, attention cannot tell \"spot\" from \"post\" when the model chooses what follows the t: the same letters come before it in both. It still has some indirect hints of order, because the causal mask lets each token see only the tokens before it, so a token's place changes what it can see. That is the usual explanation of why it gets as far as it does; this run does not measure the hints themselves.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {},
+    "variant": {
+      "use_position": false
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 2.26 against 1.89 in every seed; 9% of the variant's sample words were real words, against 46% for the baseline.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            2.26,
+            2.254,
+            2.268
+          ]
+        },
+        "word_share": {
+          "baseline": [
+            0.46,
+            0.37,
+            0.54
+          ],
+          "variant": [
+            0.09,
+            0.03,
+            0.14
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "ratio_above",
+        "value": 1.1
+      }
+    }
+  },
+  {
+    "id": "no_causal_mask",
+    "title": "No causal mask",
+    "question": "What happens if every token can see the tokens after it while training?",
+    "look_for": "Both of the variant's losses, training and validation, fall to almost nothing, most of the way between steps 200 and 300, yet its sample is almost all blank lines. On the built-in sample: a validation loss of 0.06 against 1.89. About two-thirds of what is left comes from the last place in each window: 2.64 there, against 0.02 everywhere else.",
+    "why": "Each target is the next token, so a model that can see the next token learns to copy it instead of predicting it. The validation loss is measured the same way, so it can copy there too, except at the last place of each window, where the next token is not in the window. When it writes, the last token it reads never has a next one beside it; in training that happened only at the last place of each window, where it predicted poorly.",
+    "where": "Runs \u2192 Compare: the samples side by side",
+    "base": {},
+    "variant": {
+      "use_causal_mask": false
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Training loss 0.06 and validation loss 0.06, against 1.79 and 1.89, in every seed. At the last place of each window the variant's validation loss was 2.64, worse than the baseline's 1.94 there; at every other place, 0.02. Every sample was 199 new lines and one other character.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "train_loss": {
+          "baseline": [
+            1.793,
+            1.785,
+            1.799
+          ],
+          "variant": [
+            0.059,
+            0.056,
+            0.061
+          ]
+        },
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            0.061,
+            0.06,
+            0.063
+          ]
+        },
+        "val_loss_last_position": {
+          "baseline": [
+            1.937,
+            1.9,
+            1.994
+          ],
+          "variant": [
+            2.636,
+            2.571,
+            2.712
+          ]
+        },
+        "val_loss_other_positions": {
+          "baseline": [
+            1.893,
+            1.884,
+            1.902
+          ],
+          "variant": [
+            0.02,
+            0.019,
+            0.022
+          ]
+        },
+        "word_share": {
+          "baseline": [
+            0.46,
+            0.37,
+            0.54
+          ],
+          "variant": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "check": [
+        {
+          "metric": "val_loss",
+          "op": "ratio_below",
+          "value": 0.2
+        },
+        {
+          "metric": "word_share",
+          "op": "diff_below",
+          "value": -0.2
+        },
+        {
+          "metric": "val_loss_last_position",
+          "op": "diff_above",
+          "value": 0.3
+        }
+      ]
+    }
+  },
+  {
+    "id": "no_residual",
+    "title": "No residual connections",
+    "question": "What do the residual connections do for a deeper model?",
+    "look_for": "The variant's loss falls to about 3.0 in its first 50 steps and stays there: what guessing each letter from how common it is would score, as if it could not see the text at all. The baseline's goes on to 1.92. In the variant's \"Weights and gradients\" view, the first blocks' gradients are almost zero. Both runs use six layers, because with Tiny's two there is little depth for the connections to help with.",
+    "why": "Two things go wrong, and this experiment cannot tell how much each matters. Going forwards, each layer replaces the stream instead of adding to it. Each attention layer averages positions together; stacked without the connections, they blur every position towards the same vector, so the output stops depending on the input (this is known as rank collapse; it was not measured here, but a loss of exactly 3.0 is what it would give). Going backwards, the gradient has no direct path to the first layers and shrinks at each layer it passes, so the early layers hardly learn (this was measured).",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {
+      "n_layer": 6
+    },
+    "variant": {
+      "n_layer": 6,
+      "use_residual": false
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 3.00 against 1.92 in every seed. At step 50 the first block's gradient was below 0.00001 without the connections, against 0.29 to 0.61 with them, while the last block's was 0.045 to 0.056 (0.070 to 0.083 with them).",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.92,
+            1.908,
+            1.931
+          ],
+          "variant": [
+            3.001,
+            2.999,
+            3.004
+          ]
+        },
+        "first_block_grad_first_eval": {
+          "baseline": [
+            0.47465,
+            0.28876,
+            0.61393
+          ],
+          "variant": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "last_block_grad_first_eval": {
+          "baseline": [
+            0.07606,
+            0.06962,
+            0.08279
+          ],
+          "variant": [
+            0.04911,
+            0.0451,
+            0.05571
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "diff_above",
+        "value": 0.5
+      }
+    }
+  },
+  {
+    "id": "no_layer_norm",
+    "title": "No layer norm",
+    "question": "Does the model still train steadily without layer norm?",
+    "look_for": "At this size the variant does not break down, but it learns more slowly: it is still near 3.0 at step 50, when the baseline is at 2.5, and it ends higher. On the built-in sample: 2.23 against 1.78. Both runs use twice Tiny's learning rate, a harder test; neither broke down in three tries.",
+    "why": "Layer norm keeps each token's vector at a steady size, so every layer sees inputs of the size it is used to. Without it the sizes drift as the weights change, and each layer must keep adjusting to them; that is the usual explanation of why learning is slower. Why it did not break down was not tested: the warm-up and the gradient clipping, both on in these runs, may be what keeps it in hand.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {
+      "learning_rate": 0.006
+    },
+    "variant": {
+      "learning_rate": 0.006,
+      "use_layer_norm": false
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 2.23 against 1.78 in every seed, and 3.00 against 2.53 at step 50. Both runs had sudden one-step jumps near step 20 (0.52 to 1.28 in the variant; 0.81 and 0.86 in two of the baseline's seeds), so steadiness did not reliably differ.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.781,
+            1.769,
+            1.789
+          ],
+          "variant": [
+            2.233,
+            2.222,
+            2.241
+          ]
+        },
+        "first_val_loss": {
+          "baseline": [
+            2.526,
+            2.517,
+            2.532
+          ],
+          "variant": [
+            3.004,
+            2.999,
+            3.011
+          ]
+        },
+        "largest_rise": {
+          "baseline": [
+            0.607,
+            0.15,
+            0.861
+          ],
+          "variant": [
+            0.809,
+            0.516,
+            1.284
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "diff_above",
+        "value": 0.2
+      }
+    }
+  },
+  {
+    "id": "no_mlp",
+    "title": "Attention only (no MLP)",
+    "question": "What does the feed-forward layer in each block add?",
+    "look_for": "The variant still learns, with a higher final loss and far fewer parameters, and each step takes about half as long. On the built-in sample: 2.34 against 1.89, with about 42,000 parameters against 108,000.",
+    "why": "Attention moves information between tokens; the feed-forward layer is where each token works on what it has gathered.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {},
+    "variant": {
+      "use_mlp": false
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 2.34 (2.27 to 2.40) against 1.89 in every seed; 41,664 parameters against 107,840.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            2.338,
+            2.265,
+            2.395
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "diff_above",
+        "value": 0.2
+      }
+    }
+  },
+  {
+    "id": "no_weight_tying",
+    "title": "No weight tying",
+    "question": "Does sharing the embedding table with the output layer matter at this size?",
+    "look_for": "The variant has more parameters, and its loss differs little from the baseline's: no more than the runs differ from seed to seed. On the built-in sample: 1.90 against 1.89.",
+    "why": "Tying lets one table both read a token and score it as the next token. It saves a vocabulary's worth of weights, a modest share of a small model: here 3,648 (57 characters times a width of 64) of about 108,000.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {},
+    "variant": {
+      "tie_weights": false
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 1.90 (1.88 to 1.92) against 1.89 (1.89 to 1.90); the difference was 0.03 at most, and in one seed the variant was lower.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            1.903,
+            1.882,
+            1.918
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "close",
+        "value": 0.1
+      }
+    }
+  },
+  {
+    "id": "no_warmup",
+    "title": "No learning-rate warm-up",
+    "question": "Why does the learning rate start small?",
+    "look_for": "Either run may have a sudden one-step jump in its first 20 steps, so a jump alone is no sign. The difference is what follows: the variant soon stalls near 3.0 for much of its first 100 steps, and ends well above the baseline. On the built-in sample: 2.38 against 1.78. Both runs use twice Tiny's learning rate, where the start matters more.",
+    "why": "AdamW moves every weight by about the learning rate at each step, whatever the size of its gradient, and at the start its running averages rest on only a batch or two. At the full rate from step 1, every weight jumps at once, on very little evidence. Here that left the model where it only knows how common each letter is, with its gradients almost gone by step 50 (the first block's 0.009 to 0.046, against 0.33 to 0.38 with warm-up), and it took many steps to get going again. Warming up keeps those first steps small.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {
+      "learning_rate": 0.006
+    },
+    "variant": {
+      "learning_rate": 0.006,
+      "warmup_steps": 0
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 2.38 against 1.78, and 2.97 against 2.53 at step 50, in every seed. The largest one-step jump in the first 100 steps was 0.29 to 0.87 without warm-up and 0.11 to 0.86 with it: no reliable difference. At step 50 the first block's gradient was 0.009 to 0.046 without warm-up, against 0.33 to 0.38 with it.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.781,
+            1.769,
+            1.789
+          ],
+          "variant": [
+            2.378,
+            2.341,
+            2.415
+          ]
+        },
+        "first_val_loss": {
+          "baseline": [
+            2.526,
+            2.517,
+            2.532
+          ],
+          "variant": [
+            2.97,
+            2.896,
+            3.011
+          ]
+        },
+        "early_rise": {
+          "baseline": [
+            0.593,
+            0.108,
+            0.861
+          ],
+          "variant": [
+            0.623,
+            0.287,
+            0.873
+          ]
+        },
+        "first_block_grad_first_eval": {
+          "baseline": [
+            0.34735,
+            0.33041,
+            0.38091
+          ],
+          "variant": [
+            0.02169,
+            0.00896,
+            0.04631
+          ]
+        }
+      },
+      "check": [
+        {
+          "metric": "val_loss",
+          "op": "diff_above",
+          "value": 0.3
+        },
+        {
+          "metric": "first_val_loss",
+          "op": "diff_above",
+          "value": 0.2
+        }
+      ]
+    }
+  },
+  {
+    "id": "no_grad_clip",
+    "title": "No gradient clipping",
+    "question": "What does clipping the gradient protect against?",
+    "look_for": "At this size clipping is not rare: the baseline's gradient is over the limit on about three steps in four (see each run's \"Speed and gradient norm\" chart). Without it, expect the variant to end a little higher, but not every time. On the built-in sample two seeds of three ended about 0.2 higher, and one matched the baseline.",
+    "why": "Clipping scales a large gradient down before the optimiser sees it, so one unusual batch cannot swamp the optimiser's running averages. Why only some seeds ended higher without it was not tested.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {},
+    "variant": {
+      "grad_clip": 0.0
+    },
+    "needs": [],
+    "measured": {
+      "summary": "The baseline's gradient was over 1.0 on 73% to 74% of its steps. Validation loss without clipping: 2.09, 1.89 and 2.12, against 1.89, 1.90 and 1.89.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            2.034,
+            1.888,
+            2.12
+          ]
+        },
+        "share_over_1": {
+          "baseline": [
+            0.74,
+            0.73,
+            0.74
+          ],
+          "variant": [
+            0.59,
+            0.45,
+            0.69
+          ]
+        },
+        "largest_rise": {
+          "baseline": [
+            0.218,
+            0.136,
+            0.366
+          ],
+          "variant": [
+            0.378,
+            0.141,
+            0.718
+          ]
+        }
+      },
+      "check": {
+        "metric": "share_over_1",
+        "op": "baseline_above",
+        "value": 0.5
+      }
+    }
+  },
+  {
+    "id": "learning_rate_too_high",
+    "title": "Learning rate too high",
+    "question": "What happens when each step is far too big?",
+    "look_for": "The variant's loss falls fast at first, then stalls near 3.0 for a while, then creeps down, ending well above the baseline's; a step's loss may jump up on the way. On the built-in sample: 2.44 (2.10 to 2.61) against 1.89, and in one seed of three a single step jumped to 6.1. None broke down.",
+    "why": "Too big a step overshoots the low ground the gradient points to, so each step can undo the last. The model gets as far as what is easy, how common each letter is, and makes slow progress beyond it.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {},
+    "variant": {
+      "learning_rate": 0.05
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 2.61, 2.10 and 2.60 against 1.89, 1.90 and 1.89. The largest one-step jump was 0.12 to 2.98 (the baseline's 0.14 to 0.37).",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            2.436,
+            2.098,
+            2.606
+          ]
+        },
+        "first_val_loss": {
+          "baseline": [
+            2.587,
+            2.564,
+            2.605
+          ],
+          "variant": [
+            2.843,
+            2.688,
+            2.983
+          ]
+        },
+        "largest_rise": {
+          "baseline": [
+            0.218,
+            0.136,
+            0.366
+          ],
+          "variant": [
+            1.143,
+            0.121,
+            2.976
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "diff_above",
+        "value": 0.1
+      }
+    }
+  },
+  {
+    "id": "learning_rate_too_low",
+    "title": "Learning rate too low",
+    "question": "What happens when each step is far too small?",
+    "look_for": "The variant's loss falls smoothly but slowly, ending well above the baseline's. On the built-in sample: 2.75 against 1.89.",
+    "why": "Each step moves the weights only a little, so the run ends before they have got far.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {},
+    "variant": {
+      "learning_rate": 0.0001
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 2.75 against 1.89 in every seed, with no step's loss more than 0.09 above the lowest before it.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            2.752,
+            2.744,
+            2.761
+          ]
+        },
+        "largest_rise": {
+          "baseline": [
+            0.218,
+            0.136,
+            0.366
+          ],
+          "variant": [
+            0.086,
+            0.081,
+            0.092
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "diff_above",
+        "value": 0.5
+      }
+    }
+  },
+  {
+    "id": "one_head_or_four",
+    "title": "One head against four",
+    "question": "Do several narrow attention heads beat one wide one?",
+    "look_for": "The two losses are close; the four-head baseline ends a little lower. On the built-in sample: 1.90 with four heads against 1.92 with one.",
+    "why": "Every head shares out the same width. Several heads can each follow a different pattern at once, but each is narrower.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {
+      "n_head": 4
+    },
+    "variant": {
+      "n_head": 1
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 1.90 with four heads against 1.92 with one; four heads were lower in every seed, by 0.02 to 0.04.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "train_loss": {
+          "baseline": [
+            1.771,
+            1.763,
+            1.781
+          ],
+          "variant": [
+            1.851,
+            1.843,
+            1.866
+          ]
+        },
+        "val_loss": {
+          "baseline": [
+            1.896,
+            1.888,
+            1.91
+          ],
+          "variant": [
+            1.924,
+            1.913,
+            1.931
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "close",
+        "value": 0.1
+      }
+    }
+  },
+  {
+    "id": "wide_or_deep",
+    "title": "Wide and shallow against narrow and deep",
+    "question": "With about the same number of parameters, is it better to be wide or deep?",
+    "look_for": "The baseline (one layer, width 128) and the variant (eight layers, width 48) have similar sizes. Here the wide one's loss falls further: on the built-in sample, 1.79 against 2.03 after 500 steps. On the machine these were measured on, the wide run also took a little under half as long. Whether the deep one catches up with more steps was not tested.",
+    "why": "Width gives each token more room to carry information; depth gives more rounds of gathering and working on it. A deep narrow model also takes more, smaller sums per step, which a computer does less efficiently than fewer, bigger ones.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {
+      "n_layer": 1,
+      "n_embd": 128,
+      "n_head": 4
+    },
+    "variant": {
+      "n_layer": 8,
+      "n_embd": 48,
+      "n_head": 4
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 1.79 against 2.03 in every seed (training loss 1.28 against 1.94); 214,016 parameters against 232,080; the deep run took about 2.4 times as long on the machine these were measured on.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "train_loss": {
+          "baseline": [
+            1.285,
+            1.273,
+            1.293
+          ],
+          "variant": [
+            1.936,
+            1.9,
+            1.976
+          ]
+        },
+        "val_loss": {
+          "baseline": [
+            1.792,
+            1.79,
+            1.797
+          ],
+          "variant": [
+            2.031,
+            2.009,
+            2.071
+          ]
+        },
+        "seconds": {
+          "baseline": [
+            17.7,
+            17.0,
+            18.3
+          ],
+          "variant": [
+            42.2,
+            38.8,
+            44.4
+          ]
+        }
+      },
+      "check": {
+        "metric": "val_loss",
+        "op": "diff_above",
+        "value": 0.1
+      }
+    }
+  },
+  {
+    "id": "tiny_context",
+    "title": "A tiny context",
+    "question": "What does a model lose when it can only see eight tokens back?",
+    "look_for": "At this size, very little. Both runs learn from the same number of tokens a step (the variant reads 256 windows of 8 characters, the baseline 32 of 64), and the variant's loss ends about the same or slightly lower. On the built-in sample: 1.86 against 1.89. In these runs 64% of the variant's sample words were real words, against 46%; a single 200-character sample per run is a rough measure.",
+    "why": "A model can only use what is in its window. With eight characters it sees part of a word or two, which is enough for spelling. The usual reading is that a model this small, trained for 500 steps, learns mostly spelling, so the longer window goes largely unused; that was not measured. The textbook benefit of a longer context, keeping track of a sentence, is expected with more text, a bigger model or longer training; that was not tested here. Why the variant is a little better was not tested; one possibility is that 256 short windows come from more places in the text than 32 long ones, so each step's batch is more varied.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {},
+    "variant": {
+      "block_size": 8,
+      "batch_size": 256
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Validation loss 1.86 (1.85 to 1.88) against 1.89 (1.89 to 1.90), lower in every seed by 0.01 to 0.05; 64% of the variant's sample words were real words, against 46%. With Tiny's batch of 32 windows, so an eighth as much text, the variant ended higher instead: 2.10 (2.06 to 2.13).",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            1.862,
+            1.85,
+            1.876
+          ]
+        },
+        "train_loss": {
+          "baseline": [
+            1.793,
+            1.785,
+            1.799
+          ],
+          "variant": [
+            1.738,
+            1.73,
+            1.753
+          ]
+        },
+        "word_share": {
+          "baseline": [
+            0.46,
+            0.37,
+            0.54
+          ],
+          "variant": [
+            0.64,
+            0.58,
+            0.69
+          ]
+        }
+      },
+      "check": [
+        {
+          "metric": "val_loss",
+          "op": "close",
+          "value": 0.1
+        },
+        {
+          "metric": "word_share",
+          "op": "diff_above",
+          "value": -0.1
+        }
+      ]
+    }
+  },
+  {
+    "id": "characters_or_byte_pairs",
+    "title": "Characters against byte-pair tokens",
+    "question": "How does the way the text is cut into tokens change what the model learns?",
+    "look_for": "A loss per byte-pair token and a loss per character are not on the same scale; to compare them, multiply the byte-pair loss by the tokens per character (about a third on the built-in sample). At its best, near step 100, the byte-pair run does better per character than the character run ever does: 1.68 against 1.89. Then it learns its training text by heart: its training loss falls to 0.38 while its validation loss rises, ending at 2.45 per character. Its samples are mostly real words, with short phrases from the text.",
+    "why": "A byte-pair token is often a whole word or part of one, so each prediction covers more text. But the training part of the built-in sample is only about 5,600 byte-pair tokens long, so in 500 steps the byte-pair run goes through its training text about 180 times (the character run about 57 times), and its 1,024-token vocabulary adds about 62,000 parameters of embeddings. Both give it the means to learn the sample by heart. With a dataset many times larger the comparison would be fairer.",
+    "where": "Runs \u2192 Compare: the samples side by side",
+    "base": {},
+    "variant": {},
+    "needs": [
+      "variant_tokeniser"
+    ],
+    "measured": {
+      "summary": "Byte-pair run, per character: lowest validation loss 1.68 (1.67 to 1.70, at step 100 in every seed), against the character run's 1.89 at the end; 2.45 at its own end. Per token: training loss 0.38, validation loss 7.33. 76% of its sample words were real words, against 46%.",
+      "settings": "The built-in sample; the baseline with the character tokeniser, the variant with a 1,024-token byte-pair tokeniser trained on the training split; seeds 0, 1 and 2.",
+      "numbers": {
+        "train_loss": {
+          "baseline": [
+            1.793,
+            1.785,
+            1.799
+          ],
+          "variant": [
+            0.379,
+            0.369,
+            0.39
+          ]
+        },
+        "val_loss": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            7.332,
+            7.27,
+            7.452
+          ]
+        },
+        "val_loss_per_char": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            2.451,
+            2.431,
+            2.492
+          ]
+        },
+        "best_val_loss_per_char": {
+          "baseline": [
+            1.893,
+            1.885,
+            1.902
+          ],
+          "variant": [
+            1.682,
+            1.671,
+            1.697
+          ]
+        },
+        "val_rise_from_best": {
+          "baseline": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "variant": [
+            2.302,
+            2.194,
+            2.435
+          ]
+        },
+        "word_share": {
+          "baseline": [
+            0.46,
+            0.37,
+            0.54
+          ],
+          "variant": [
+            0.76,
+            0.69,
+            0.83
+          ]
+        }
+      },
+      "check": [
+        {
+          "metric": "best_val_loss_per_char",
+          "op": "diff_below",
+          "value": -0.1
+        },
+        {
+          "metric": "val_loss_per_char",
+          "op": "diff_above",
+          "value": 0.25
+        },
+        {
+          "metric": "val_rise_from_best",
+          "op": "variant_above",
+          "value": 1.0
+        }
+      ]
+    }
+  },
+  {
+    "id": "overfitting",
+    "title": "Overfitting a tiny dataset",
+    "question": "What happens when a model trains too long on too little text, and does dropout help?",
+    "look_for": "Choose a small dataset: the built-in sample is small enough. The baseline's training loss keeps falling while its validation loss turns and rises; with dropout the validation loss is at or near its lowest when the run ends. On the built-in sample the baseline's validation loss is lowest, about 1.80, near step 700, and rises to 2.23 by step 1,500; with dropout it ends at 1.80.",
+    "why": "A model with more room than the text needs can learn the training text by heart, which does not help with text it has not seen. Dropout makes learning it by heart harder, so the model learns more slowly but keeps improving on unseen text for longer.",
+    "where": "Runs \u2192 Compare: the loss chart (training and validation)",
+    "base": {
+      "steps": 1500,
+      "dropout": 0.0
+    },
+    "variant": {
+      "steps": 1500,
+      "dropout": 0.2
+    },
+    "needs": [],
+    "measured": {
+      "summary": "Baseline: training loss 0.71, validation loss lowest at 1.80 (steps 700 to 750), then 2.23 at the end, in every seed. With dropout: 1.69 and 1.80, still at or near its lowest at the end. Dropout reached about the same lowest point, later, without the turn.",
+      "settings": "The built-in sample with the character tokeniser (57 characters), each run as the experiment sets it, seeds 0, 1 and 2.",
+      "numbers": {
+        "train_loss": {
+          "baseline": [
+            0.714,
+            0.679,
+            0.744
+          ],
+          "variant": [
+            1.694,
+            1.665,
+            1.724
+          ]
+        },
+        "val_loss": {
+          "baseline": [
+            2.233,
+            2.2,
+            2.262
+          ],
+          "variant": [
+            1.799,
+            1.774,
+            1.824
+          ]
+        },
+        "best_val_loss": {
+          "baseline": [
+            1.801,
+            1.792,
+            1.812
+          ],
+          "variant": [
+            1.798,
+            1.774,
+            1.824
+          ]
+        },
+        "val_rise_from_best": {
+          "baseline": [
+            0.432,
+            0.402,
+            0.47
+          ],
+          "variant": [
+            0.001,
+            0.0,
+            0.003
+          ]
+        }
+      },
+      "check": [
+        {
+          "metric": "val_rise_from_best",
+          "op": "baseline_above",
+          "value": 0.2
+        },
+        {
+          "metric": "val_loss",
+          "op": "diff_below",
+          "value": -0.2
+        }
+      ]
+    }
+  }
+]

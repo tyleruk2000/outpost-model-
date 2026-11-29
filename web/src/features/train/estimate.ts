@@ -1,32 +1,11 @@
 /**
- * What a GPT with these settings will be: how many parameters it has, and roughly how
- * long it will take to train.
+ * How long a run with these settings will roughly take, and which device "auto" stands
+ * for. The parameter count and the disk come from the server
+ * (`POST /api/kinds/{id}/estimate`), which builds the model as the run would, switches
+ * included.
  */
 
 import type { Device } from "../../api/types";
-
-export interface ModelShape {
-  n_layer: number;
-  n_embd: number;
-  block_size: number;
-  vocab_size: number;
-}
-
-/**
- * How many numbers the model learns, as `GPT.parameter_count()` counts them
- * (`model/gpt.py`). C is the width, V the vocabulary, T the context length, L the layers:
- *
- * - token embedding V×C, which the output projection shares, so it is counted once;
- * - position embedding T×C;
- * - each block: two layer norms (2C each: scale and shift), the attention's query,
- *   key and value projection (C×3C plus 3C biases) and output projection (C×C + C),
- *   and the feed-forward layer (C×4C + 4C, then 4C×C + C): 12C² + 13C in all;
- * - the final layer norm, 2C.
- */
-export function parameterCount({ n_layer: L, n_embd: C, block_size: T, vocab_size: V }: ModelShape): number {
-  const block = 12 * C * C + 13 * C;
-  return V * C + T * C + L * block + 2 * C;
-}
 
 /**
  * Under this many parameters, a run whose device is "auto" trains on the CPU
@@ -34,11 +13,6 @@ export function parameterCount({ n_layer: L, n_embd: C, block_size: T, vocab_siz
  * and a graphics processor usually spends about as long launching and copying as summing.
  */
 export const AUTO_CPU_BELOW = 1_000_000;
-
-/** The device "auto" stands for: the CPU for a small model, else `best` (the machine's best). */
-export function autoDevice(parameters: number | null, best: Device): Device {
-  return parameters !== null && parameters < AUTO_CPU_BELOW ? "cpu" : best;
-}
 
 /** Which device "auto" will use for a model of `parameters` (null: not known yet), and why. */
 export function autoReason(parameters: number | null, best: Device): string {
@@ -51,7 +25,11 @@ export function autoReason(parameters: number | null, best: Device): string {
   return `Auto uses the ${best} for these settings: ${size} parameters is 1,000,000 or more, where a graphics processor usually pays off. Choose cpu to use the CPU instead.`;
 }
 
-export interface TrainingShape extends ModelShape {
+/** The settings the time a run takes depends on, besides its parameter count. */
+export interface TrainingShape {
+  n_layer: number;
+  n_embd: number;
+  block_size: number;
   batch_size: number;
   steps: number;
   eval_interval: number;
@@ -78,10 +56,9 @@ const SAMPLE_TOKENS = 200;
  * comparisons of every pair of positions (12·L·T²·C per window); a forward pass
  * alone costs a third of that. The real speed shows on the run as tokens per second.
  */
-export function estimateTrainingSeconds(shape: TrainingShape, device: Device): number {
+export function estimateTrainingSeconds(shape: TrainingShape, parameters: number, device: Device): number {
   const speed = SPEEDS[device];
   const { n_layer: L, n_embd: C, block_size: T, batch_size: B, steps, eval_interval } = shape;
-  const parameters = parameterCount(shape);
   const stepFlops = 6 * parameters * B * T + 12 * L * B * T * T * C;
   const overhead = (speed.stepMs + speed.layerMs * L) / 1000;
   const stepSeconds = stepFlops / speed.flops + overhead;

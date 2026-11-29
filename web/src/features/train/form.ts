@@ -11,16 +11,16 @@ import type { Preset, RunConfig, SettingField } from "../../api/types";
 /** What is typed in each field, by field name: always text, so a half-typed number stays as typed. */
 export type FormValues = Record<string, string>;
 
-export type Parsed = { ok: true; value: number | string } | { ok: false; problem: string };
+export type Parsed = { ok: true; value: number | string | boolean } | { ok: false; problem: string };
 
 const WHOLE = /^[+-]?\d+$/;
 
 /**
  * The field types the form has a control for. A field of any other type (a kind can
- * add one before the form learns it, as the GPT's "switch" fields are) is not shown
- * and is left out of the settings sent, so the server uses its default.
+ * add one before the form learns it) is not shown and is left out of the settings
+ * sent, so the server uses its default.
  */
-const EDITABLE_TYPES: ReadonlySet<string> = new Set(["int", "float", "text", "choice"]);
+const EDITABLE_TYPES: ReadonlySet<string> = new Set(["int", "float", "text", "choice", "switch"]);
 
 export function isEditable(field: SettingField): boolean {
   return EDITABLE_TYPES.has(field.type);
@@ -34,6 +34,11 @@ export function initialValue(field: SettingField): string {
 
 /** Read one field's text as the value the server wants, or say what is wrong with it. */
 export function parseField(field: SettingField, raw: string): Parsed {
+  // A switch's value is held as "true" or "false", as the address carries it too.
+  if (field.type === "switch") {
+    if (raw === "true" || raw === "false") return { ok: true, value: raw === "true" };
+    return { ok: false, problem: "On or off, please." };
+  }
   if (field.type === "text" || field.type === "choice") {
     if (raw === "") return { ok: false, problem: "This cannot be empty." };
     if (field.type === "choice" && field.choices && !field.choices.includes(raw)) {
@@ -56,7 +61,7 @@ export function parseField(field: SettingField, raw: string): Parsed {
  */
 export function formProblems(fields: SettingField[], values: FormValues): Record<string, string> {
   const problems: Record<string, string> = {};
-  const parsed: Record<string, number | string> = {};
+  const parsed: Record<string, number | string | boolean> = {};
   for (const field of fields) {
     if (!isEditable(field)) continue;
     const result = parseField(field, values[field.name] ?? "");
@@ -80,6 +85,39 @@ export function buildConfig(fields: SettingField[], values: FormValues): RunConf
     if (result.ok) config[field.name] = result.value;
   }
   return config;
+}
+
+/**
+ * Whether a switch is on as the form shows it: on means "remove the part" for a
+ * switch that `removes` one (the value sent is then false), and "true" otherwise.
+ */
+export function switchIsOn(field: SettingField, raw: string): boolean {
+  return field.removes ? raw === "false" : raw === "true";
+}
+
+/** The text a switch's value is held as when it is turned `on` (see `switchIsOn`). */
+export function switchValue(field: SettingField, on: boolean): string {
+  return String(field.removes ? !on : on);
+}
+
+/**
+ * The labels of the switches a run's settings have turned on ("No MLP"), in the
+ * form's order. A switch the settings leave out keeps its part, as a run made before
+ * switches existed does.
+ */
+export function switchesOn(fields: SettingField[], config: Record<string, unknown>): string[] {
+  return fields
+    .filter((field) => field.type === "switch")
+    .filter((field) => {
+      const value = config[field.name];
+      return typeof value === "boolean" && switchIsOn(field, String(value));
+    })
+    .map((field) => field.label);
+}
+
+/** "About 20 across the run": a snapshot interval of a twentieth of the steps, rounded down, and at least 1. */
+export function twentySnapshots(steps: number): number {
+  return Math.max(1, Math.floor(steps / 20));
 }
 
 /** The preset whose every value the form holds now, if any. */

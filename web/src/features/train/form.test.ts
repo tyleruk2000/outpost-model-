@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/client";
 import type { KindInfo } from "../../api/types";
 import kindsFixture from "./fixtures/kinds.json";
-import { buildConfig, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField } from "./form";
+import { buildConfig, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, switchesOn, switchIsOn, switchValue, twentySnapshots } from "./form";
 
 const kind = (kindsFixture as KindInfo[])[0] as KindInfo;
 const fields = kind.settings.fields;
@@ -46,16 +46,49 @@ describe("formProblems and buildConfig", () => {
   });
 });
 
+describe("switches", () => {
+  const useMlp = field("use_mlp");
+
+  it("reads a switch as true or false, and sends it", () => {
+    expect(useMlp.type).toBe("switch");
+    expect(parseField(useMlp, "false")).toEqual({ ok: true, value: false });
+    expect(parseField(useMlp, "yes")).toEqual({ ok: false, problem: "On or off, please." });
+    const config = buildConfig(fields, { ...defaults(), use_mlp: "false" });
+    expect(config).toMatchObject({ use_mlp: false, use_position: true, tie_weights: true });
+  });
+
+  it("is on when it removes its part, so the value sent is false", () => {
+    expect(useMlp.removes).toBe(true);
+    expect(switchIsOn(useMlp, "true")).toBe(false);
+    expect(switchIsOn(useMlp, switchValue(useMlp, true))).toBe(true);
+    expect(switchValue(useMlp, true)).toBe("false");
+  });
+
+  it("names the switches a run turned on, and none for a run made before switches", () => {
+    expect(switchesOn(fields, { use_mlp: false, use_position: true, use_layer_norm: false })).toEqual(["No layer norm", "No MLP"]);
+    expect(switchesOn(fields, { n_layer: 2 })).toEqual([]);
+  });
+});
+
 describe("a field of a type the form has no control for", () => {
-  const switchField = { ...field("dropout"), name: "use_mlp", label: "No MLP", type: "switch", default: true, min: null, max: null } as unknown as typeof fields[number];
+  const odd = { ...field("dropout"), name: "colour", label: "Colour", type: "colour" } as unknown as (typeof fields)[number];
 
   it("is never a problem and is left out of the settings sent, so the server uses its default", () => {
-    const withSwitch = [...fields, switchField];
-    const values = { ...defaults(), use_mlp: initialValue(switchField) };
-    expect(isEditable(switchField)).toBe(false);
+    const withOdd = [...fields, odd];
+    const values = { ...defaults(), colour: "red" };
+    expect(isEditable(odd)).toBe(false);
     expect(isEditable(field("n_layer"))).toBe(true);
-    expect(formProblems(withSwitch, values)).toEqual({});
-    expect(buildConfig(withSwitch, values)).not.toHaveProperty("use_mlp");
+    expect(formProblems(withOdd, values)).toEqual({});
+    expect(buildConfig(withOdd, values)).not.toHaveProperty("colour");
+  });
+});
+
+describe("twentySnapshots", () => {
+  it("is a twentieth of the steps, rounded down, and at least 1", () => {
+    expect(twentySnapshots(500)).toBe(25);
+    expect(twentySnapshots(1999)).toBe(99);
+    expect(twentySnapshots(19)).toBe(1);
+    expect(twentySnapshots(1)).toBe(1);
   });
 });
 

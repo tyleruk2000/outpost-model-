@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { DatasetInfo, KindInfo, RunInfo, SettingField, SystemInfo, TokeniserInfo } from "../../api/types";
+import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import kindsFixture from "./fixtures/kinds.json";
@@ -42,7 +42,46 @@ const system: SystemInfo = { device: "cpu", devices: ["cpu", "mps"], torch_versi
 const excerpts: FakeRoutes = {
   "/api/source/training_step": { body: { name: "training_step", file: "server/modellab/training/loop.py", start_line: 1, code: "def training_step():" } },
   "/api/source/lr_schedule": { body: { name: "lr_schedule", file: "server/modellab/training/schedule.py", start_line: 1, code: "def lr_at():" } },
+  "/api/source/block": { body: { name: "block", file: "server/modellab/model/gpt.py", start_line: 1, code: "class Block:" } },
 };
+
+const VOCAB: Record<string, number> = { cccccccccccc: 96, aaaaaaaaaaaa: 70 };
+
+/**
+ * A stand-in for `POST /api/kinds/gpt/estimate`: the full GPT's parameter count (the
+ * server's `GPT.parameter_count()` for these shapes), the device Auto picks for it on
+ * `best`, and disk for a checkpoint of 12 bytes and a snapshot of 4 per parameter.
+ */
+function fakeEstimate(config: RunConfig, best: SystemInfo["device"] = "cpu"): KindEstimate {
+  const { n_layer: L, n_embd: C, block_size: T, steps, checkpoint_interval, snapshot_interval } = config as { [name in "n_layer" | "n_embd" | "block_size" | "steps" | "checkpoint_interval" | "snapshot_interval"]: number };
+  const V = VOCAB[String(config.tokeniser_id)] ?? 0;
+  const parameters = V * C + T * C + L * (12 * C * C + 13 * C) + 2 * C;
+  const checkpoints = Math.ceil(steps / checkpoint_interval);
+  // As `gpt_kind.snapshot_count`: none where a checkpoint is saved (both multiples, and the last step).
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const lcm = (a: number, b: number) => (a * b) / gcd(a, b);
+  const last = steps % snapshot_interval === 0 && steps % checkpoint_interval !== 0 ? 1 : 0;
+  const snapshots = snapshot_interval > 0 ? Math.floor(steps / snapshot_interval) - Math.floor(steps / lcm(snapshot_interval, checkpoint_interval)) - last : 0;
+  return {
+    parameters,
+    device: config.device !== "auto" ? (config.device as SystemInfo["device"]) : parameters < 1_000_000 ? "cpu" : best,
+    disk: {
+      checkpoints,
+      snapshots,
+      checkpoint_bytes: checkpoints * parameters * 12,
+      snapshot_bytes: snapshots * parameters * 4,
+      total_bytes: (checkpoints * 12 + snapshots * 4) * parameters,
+    },
+  };
+}
+
+function estimateRoute(best: SystemInfo["device"] = "cpu", seen: RunConfig[] = []) {
+  return (init: RequestInit | undefined) => {
+    const { config } = JSON.parse(String(init?.body)) as { config: RunConfig };
+    seen.push(config);
+    return { body: fakeEstimate(config, best) };
+  };
+}
 
 function routes(overrides: FakeRoutes = {}): FakeRoutes {
   return {
@@ -58,6 +97,7 @@ function routes(overrides: FakeRoutes = {}): FakeRoutes {
     },
     "/api/system": { body: system },
     "/api/runs": { body: [] },
+    "POST /api/kinds/gpt/estimate": estimateRoute(),
     ...overrides,
   };
 }
@@ -149,7 +189,7 @@ describe("Train", () => {
     expect(screen.getByLabelText("Context length")).toHaveValue("128");
     expect(screen.getByLabelText("Learning rate")).toHaveValue("0.001");
     expect(screen.getByRole("button", { name: "Small" })).toHaveAttribute("aria-pressed", "true");
-    expect(estimate).toHaveTextContent("822,016 parameters");
+    await waitFor(() => expect(estimate).toHaveTextContent("822,016 parameters"));
     expect(estimate).toHaveTextContent(/minute|second/);
   });
 
@@ -190,7 +230,7 @@ describe("Train", () => {
 
   it("says which device Auto will use for the settings, and why", async () => {
     const user = userEvent.setup();
-    fakeFetch(routes({ "/api/system": { body: { ...system, device: "mps" } } }));
+    fakeFetch(routes({ "/api/system": { body: { ...system, device: "mps" } }, "POST /api/kinds/gpt/estimate": estimateRoute("mps") }));
     renderTrain();
     const picker = await screen.findByRole("combobox", { name: "Device" });
     // Tiny, the default: well under a million parameters, so the CPU.
@@ -198,7 +238,7 @@ describe("Train", () => {
     expect(screen.getByTestId("auto-device")).toHaveTextContent(/Auto uses the cpu for these settings: .* is under 1,000,000/);
     expect(screen.getByTestId("estimate")).toHaveTextContent("on the cpu");
     await user.click(screen.getByRole("button", { name: "Medium" }));
-    expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (mps)");
+    await waitFor(() => expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (mps)"));
     expect(screen.getByTestId("auto-device")).toHaveTextContent(/Auto uses the mps for these settings/);
     expect(screen.getByTestId("estimate")).toHaveTextContent("on the mps");
     // Chosen by hand, the device is used whatever the size, and Auto's reason goes.
@@ -236,25 +276,24 @@ describe("Train", () => {
     expect(within(heads.closest(".setting") as HTMLElement).getByText("The width, 64, does not divide evenly between 3 heads.")).toBeInTheDocument();
   });
 
-  it("does not show a setting of a type it has no control for, and leaves it out of the run", async () => {
+  it("shows the break-it switches in their own group, each with what to look for and why", async () => {
+    fakeFetch(routes());
+    renderTrain();
+    const group = await screen.findByRole("group", { name: "Break it" });
+    for (const field of fields.filter((item) => item.type === "switch")) {
+      const toggle = within(group).getByRole("checkbox", { name: field.label });
+      expect(toggle).not.toBeChecked();
+      expect(within(group).getByText(field.help)).toBeInTheDocument();
+      expect(within(group).getByText(field.look_for ?? "")).toBeInTheDocument();
+      expect(within(group).getByText(field.why ?? "")).toBeInTheDocument();
+    }
+  });
+
+  it("sends a switch that removes a part as false, and says the run will be marked", async () => {
     const user = userEvent.setup();
-    const kind = kinds[0] as KindInfo;
-    const switchField = {
-      name: "use_position",
-      label: "No position embeddings",
-      type: "switch",
-      default: true,
-      min: null,
-      max: null,
-      help: "Leaves out the table of position vectors.",
-      removes: true,
-      group: "Break it",
-    } as unknown as SettingField;
-    const withSwitch: KindInfo[] = [{ ...kind, settings: { ...kind.settings, fields: [...kind.settings.fields, switchField] } }];
     let posted: { config: Record<string, unknown> } | undefined;
     fakeFetch(
       routes({
-        "/api/kinds": { body: withSwitch },
         "POST /api/runs": (init) => {
           posted = JSON.parse(String(init?.body));
           return { body: run() };
@@ -262,13 +301,72 @@ describe("Train", () => {
       }),
     );
     renderTrain();
-    await screen.findByRole("combobox", { name: "Tokeniser" });
-    expect(screen.queryByLabelText("No position embeddings")).not.toBeInTheDocument();
-    expect(screen.queryByText("Leaves out the table of position vectors.")).not.toBeInTheDocument();
+    const group = await screen.findByRole("group", { name: "Break it" });
+    await user.click(within(group).getByRole("checkbox", { name: "No MLP" }));
+    expect(within(group).getByRole("checkbox", { name: "No MLP" })).toBeChecked();
+    expect(within(group).getByText(/Removed: No MLP/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start training" }));
     expect(await screen.findByText("Run page 123456789abc")).toBeInTheDocument();
-    expect(posted?.config).not.toHaveProperty("use_position");
-    expect(posted?.config).toHaveProperty("n_layer", 2);
+    expect(posted?.config).toMatchObject({ use_mlp: false, use_position: true, use_causal_mask: true, tie_weights: true, n_layer: 2 });
+  });
+
+  it("asks the server for the estimate with the current settings, switches included, and shows the disk it needs", async () => {
+    const user = userEvent.setup();
+    const seen: RunConfig[] = [];
+    fakeFetch(routes({ "POST /api/kinds/gpt/estimate": estimateRoute("cpu", seen) }));
+    renderTrain();
+    const estimate = await screen.findByTestId("estimate");
+    // Tiny: 2 checkpoints of 110,336 × 12 bytes and no snapshots.
+    await waitFor(() => expect(estimate).toHaveTextContent("110,336 parameters"));
+    expect(estimate).toHaveTextContent(/2 checkpoints, 3 MB/);
+    expect(estimate).toHaveTextContent(/no snapshots/);
+    await user.click(screen.getByRole("checkbox", { name: "No causal mask" }));
+    const snapshots = screen.getByLabelText("Snapshot every");
+    await user.clear(snapshots);
+    await user.type(snapshots, "50");
+    await waitFor(() => expect(estimate).toHaveTextContent(/8 snapshots, 4 MB/));
+    const last = seen[seen.length - 1];
+    expect(last).toMatchObject({ dataset_id: dataset.id, tokeniser_id: "cccccccccccc", n_layer: 2, steps: 500, snapshot_interval: 50, use_causal_mask: false });
+  });
+
+  it("shows the server's refusal of the settings in place of the estimate", async () => {
+    fakeFetch(
+      routes({
+        "POST /api/kinds/gpt/estimate": { status: 400, body: { error: { code: "bad_config", message: "n_layer must be at most 12, not 13.", hint: "Change the setting named." } } },
+      }),
+    );
+    renderTrain();
+    const estimate = await screen.findByTestId("estimate");
+    await waitFor(() => expect(estimate).toHaveTextContent("n_layer must be at most 12, not 13."));
+  });
+
+  it("sets about 20 snapshots across the run", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes());
+    renderTrain();
+    const snapshots = await screen.findByLabelText("Snapshot every");
+    expect(snapshots).toHaveValue("0");
+    await user.click(screen.getByRole("button", { name: "About 20 across the run" }));
+    expect(snapshots).toHaveValue("25");
+    await user.clear(screen.getByLabelText("Training steps"));
+    await user.type(screen.getByLabelText("Training steps"), "19");
+    await user.click(screen.getByRole("button", { name: "About 20 across the run" }));
+    expect(snapshots).toHaveValue("1");
+  });
+
+  it("offers only ready datasets, and says when others are not ready", async () => {
+    const building: DatasetInfo = { ...dataset, id: "ffffffffffff", name: "Books", status: "building" };
+    fakeFetch(routes({ "/api/datasets": { body: [building, { ...dataset, status: "ready" }, otherDataset] } }));
+    renderTrain();
+    const picker = await screen.findByRole("combobox", { name: "Dataset" });
+    expect(within(picker).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual([dataset.id, otherDataset.id]);
+    expect(screen.getByText(/1 more dataset is not ready/)).toBeInTheDocument();
+  });
+
+  it("says when no dataset is ready yet", async () => {
+    fakeFetch(routes({ "/api/datasets": { body: [{ ...dataset, status: "building" }] } }));
+    renderTrain();
+    expect(await screen.findByRole("heading", { name: "No dataset is ready yet" })).toBeInTheDocument();
   });
 
   it("shows what goes wrong too low and too high while a field has focus", async () => {
@@ -316,7 +414,39 @@ describe("Train", () => {
     });
   });
 
-  it("shows a refusal because a run is training, with a link to it", async () => {
+  it("says the run will queue behind the run training, and queues it", async () => {
+    const user = userEvent.setup();
+    let posted = false;
+    fakeFetch(
+      routes({
+        "/api/runs": { body: [run({ id: "fedcba987654" })] },
+        "POST /api/runs": () => {
+          posted = true;
+          return { body: run({ status: "queued", queue_position: 1 }) };
+        },
+      }),
+    );
+    renderTrain();
+    expect(await screen.findByText(/This will queue behind run fedcba/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Watch run fedcba" })).toHaveAttribute("href", "/runs/fedcba987654");
+    await user.click(screen.getByRole("button", { name: "Add to the queue" }));
+    expect(await screen.findByText("Run page 123456789abc")).toBeInTheDocument();
+    expect(posted).toBe(true);
+  });
+
+  it("queues behind the last run waiting, not the one training", async () => {
+    fakeFetch(
+      routes({
+        "/api/runs": {
+          body: [run({ id: "aaaa00000002", status: "queued", queue_position: 2 }), run({ id: "aaaa00000001", status: "queued", queue_position: 1 }), run({ id: "fedcba987654" })],
+        },
+      }),
+    );
+    renderTrain();
+    expect(await screen.findByText(/This will queue behind run aaaa00, third in line/)).toBeInTheDocument();
+  });
+
+  it("shows plainly that the queue is full", async () => {
     const user = userEvent.setup();
     fakeFetch(
       routes({
@@ -325,21 +455,19 @@ describe("Train", () => {
           status: 409,
           body: {
             error: {
-              code: "run_in_progress",
-              message: "The run fedcba987654 is still training; only one run trains at a time.",
-              hint: "Wait for it to finish, or stop it, then try again.",
+              code: "queue_full",
+              message: "10 runs are already waiting, and the queue holds at most 10.",
+              hint: "Wait for a run to finish, or stop a queued one to take it out of the queue.",
             },
           },
         },
       }),
     );
     renderTrain();
-    await screen.findByRole("combobox", { name: "Tokeniser" });
-    await user.click(screen.getByRole("button", { name: "Start training" }));
+    await user.click(await screen.findByRole("button", { name: "Add to the queue" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("The run fedcba987654 is still training; only one run trains at a time.");
-    expect(alert).toHaveTextContent("Wait for it to finish, or stop it, then try again.");
-    expect(screen.getByRole("link", { name: "Watch run fedcba" })).toHaveAttribute("href", "/runs/fedcba987654");
+    expect(alert).toHaveTextContent("10 runs are already waiting, and the queue holds at most 10.");
+    expect(alert).toHaveTextContent("Wait for a run to finish, or stop a queued one");
   });
 
   it("shows a refusal of one setting beside that setting", async () => {

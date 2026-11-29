@@ -66,7 +66,15 @@ export type ErrorCode =
   | "metrics_unreadable"
   | "run_unreadable"
   | "tokeniser_unreadable"
-  | "dataset_unreadable";
+  | "dataset_unreadable"
+  | "dataset_not_ready"
+  | "queue_full"
+  | "run_queued"
+  | "needs_full_checkpoint"
+  | "ability_unavailable"
+  | "variant_tokeniser_needed"
+  | "experiment_not_found"
+  | "experiment_unreadable";
 
 // ---------------------------------------------------------------- shared
 
@@ -95,7 +103,16 @@ export interface ArchInfo {
   block_size: number;
   vocab_size: number;
   parameters: number;
+  /** The optional views this model offers: its kind's, less any its build rules out. */
+  abilities: Ability[];
+  /** Each of the kind's abilities this model does not offer, with why, as a sentence to show in its place. */
+  unavailable: Partial<Record<Ability, string>>;
+  /** Whether each block has an MLP (a GPT can be built without). */
+  has_mlp: boolean;
 }
+
+/** The optional views a kind may offer: `kinds/base.py` `ABILITIES`. */
+export type Ability = "surprise" | "components" | "neurons" | "timeline" | "walkthrough" | "one_step" | (string & {});
 
 /** One turn of the generation loop: `model/sampling.py` `GenStep`. */
 export interface GenStep {
@@ -136,6 +153,9 @@ export interface SkippedFile {
   reason: string;
 }
 
+/** Whether a dataset can be trained on yet: `datasets/store.py` `Status`. */
+export type DatasetStatus = "ready" | "building" | "failed";
+
 /** `datasets/store.py` `DatasetInfo`: `GET /api/datasets`, `GET /api/datasets/{id}`. */
 export interface DatasetInfo {
   id: string;
@@ -148,6 +168,10 @@ export interface DatasetInfo {
   val_chars: number;
   created_at: string;
   preview: string;
+  /** Only a ready dataset can be tokenised or trained on. Left out by fixtures written before datasets had states. */
+  status?: DatasetStatus;
+  /** Why building failed, when the status is "failed". */
+  error?: ErrorInfo | null;
 }
 
 /** `POST /api/datasets`. Leave `source_dir` out (or null) for the built-in sample. */
@@ -211,8 +235,8 @@ export interface EncodeResult {
 
 /**
  * "switch" is true or false, with `removes`, `group`, `look_for` and `why` (the GPT's
- * break-it switches). A type the form has no control for yet, "switch" included, is
- * not shown: `features/train/form.ts`.
+ * break-it switches). A type the form has no control for yet is not shown:
+ * `features/train/form.ts`.
  */
 export type FieldType = "int" | "float" | "text" | "choice" | "switch" | (string & {});
 
@@ -225,10 +249,18 @@ export interface SettingField {
   min: number | null;
   max: number | null;
   help: string;
-  too_low: string;
-  too_high: string;
+  /** What goes wrong set too low and too high; a "switch" has `look_for` and `why` instead. */
+  too_low?: string;
+  too_high?: string;
   /** For a "choice" field. */
   choices?: string[];
+  /** For a "switch": true when switching it on removes a part, so the value sent is false. */
+  removes?: boolean;
+  /** The heading the form shows the field under ("Break it"). */
+  group?: string;
+  /** For a "switch": what happened when it was measured on real runs, and why. */
+  look_for?: string;
+  why?: string;
 }
 
 /** A preset: values for some of the fields (for the GPT, the shape and learning rate). */
@@ -248,7 +280,31 @@ export interface KindInfo {
   name: string;
   capabilities: Capability[];
   explore_panels: (ExplorePanel | (string & {}))[];
+  /** The optional views the kind can offer at best; a loaded model lists the ones its build allows. */
+  abilities: Ability[];
   settings: KindSettings;
+}
+
+/** What a kind's run will write: `kinds/gpt_kind.py` `GPTKind.disk_estimate`. Metrics are left out. */
+export interface DiskEstimate {
+  checkpoint_bytes: number;
+  snapshot_bytes: number;
+  total_bytes: number;
+  checkpoints: number;
+  snapshots: number;
+}
+
+/** `POST /api/kinds/{id}/estimate` body: the settings of a run not started yet. */
+export interface EstimateRequest {
+  config: RunConfig;
+}
+
+/** `POST /api/kinds/{id}/estimate`: `kinds/routes.py` `estimate`. Null where the kind cannot say, or no tokeniser is known yet. */
+export interface KindEstimate {
+  parameters: number | null;
+  /** The device the run will compute on: "auto" worked out for this size. */
+  device: Device;
+  disk: DiskEstimate | null;
 }
 
 // ---------------------------------------------------------------- runs
@@ -273,8 +329,17 @@ export interface GPTConfig {
   seed: number;
   eval_interval: number;
   checkpoint_interval: number;
+  /** 0 for none; left out by runs made before snapshots. */
+  snapshot_interval?: number;
   sample_prompt: string;
   device: "auto" | Device;
+  /** The break-it switches: true keeps the part. Left out by runs made before switches, which keep every part. */
+  use_position?: boolean;
+  use_causal_mask?: boolean;
+  use_residual?: boolean;
+  use_layer_norm?: boolean;
+  use_mlp?: boolean;
+  tie_weights?: boolean;
 }
 
 /** A run's settings: any kind's, so a plain record; a GPT run's is a `GPTConfig`. */
@@ -296,10 +361,92 @@ export interface RunInfo {
   /** The latest evaluation's losses; null before the first evaluation. */
   last_train_loss: number | null;
   last_val_loss: number | null;
+  /** Steps with a snapshot (the weights alone), in order. */
+  snapshots?: number[];
+  /** Every step that can be explored: checkpoints and snapshots together, in order. */
+  steps_available?: number[];
+  /** What the run's folder holds; null when it was read without measuring. */
+  disk_bytes?: number | null;
+  /** For a run started from a guided experiment; null otherwise. */
+  experiment?: RunExperimentTag | null;
+  /** 1 for the next run to train; null unless queued. */
+  queue_position?: number | null;
   /** Written when the run ends; null before, and for runs trained before the lab recorded hardware. */
   hardware_summary?: HardwareSummary | null;
   /** Something to know while the run trains (the disk running low); cleared when it next starts. */
   warning?: ErrorInfo | null;
+}
+
+/** Which guided experiment a run belongs to, and its part in it: `training/runs.py` `RunInfo.experiment`. */
+export interface RunExperimentTag {
+  id: string;
+  name: string;
+  role: "baseline" | "variant";
+}
+
+// ---------------------------------------------------------------- guided experiments (training/experiments.py)
+
+/** `[mean, lowest, highest]` over the three seeds measured. */
+export type MeasuredSpread = [number, number, number];
+
+/** How the variant was found to differ from the baseline: `scripts/calibrate_experiments.py` `check_holds`. */
+export interface MeasuredCheck {
+  metric: string;
+  op: "ratio_above" | "ratio_below" | "diff_above" | "diff_below" | "variant_above" | "baseline_above" | "close" | (string & {});
+  value: number;
+}
+
+/** What real runs of an experiment showed: `experiments._measured`. */
+export interface Measured {
+  summary: string;
+  /** What was run: dataset, tokeniser and seeds. */
+  settings: string;
+  numbers: Record<string, { baseline: MeasuredSpread; variant: MeasuredSpread }>;
+  /** The difference that held in every seed (all of a list), or null for none. */
+  check: MeasuredCheck | MeasuredCheck[] | null;
+}
+
+/** One entry of `GET /api/experiments/catalogue`: `experiments.Experiment`. */
+export interface CatalogueEntry {
+  id: string;
+  title: string;
+  question: string;
+  look_for: string;
+  why: string;
+  /** The screen and panel to compare the runs in. */
+  where: string;
+  /** Changes to the Tiny preset for each run. */
+  base: RunConfig;
+  variant: RunConfig;
+  /** What the request must bring besides a dataset and tokeniser. */
+  needs: ("variant_tokeniser" | (string & {}))[];
+  measured: Measured | null;
+}
+
+/** `POST /api/experiments` body: `training/routes.py` `NewExperiment`. */
+export interface NewExperiment {
+  catalogue_id: string;
+  dataset_id: string;
+  tokeniser_id: string;
+  /** The variant's tokeniser, for an experiment whose `needs` names one. */
+  variant_tokeniser_id?: string | null;
+  /** Changes applied to both runs (a number of steps, say). */
+  overrides?: RunConfig;
+}
+
+/** An experiment started: `experiments.ExperimentStore.record`, with `runs` from `POST` and `GET /api/experiments/{id}`. */
+export interface ExperimentRecord {
+  id: string;
+  catalogue_id: string;
+  title: string;
+  created_at: string;
+  run_ids: string[];
+  question: string;
+  look_for: string;
+  why: string;
+  where: string;
+  /** Those of its runs that still exist, baseline first. Left out by `GET /api/experiments`. */
+  runs?: RunInfo[];
 }
 
 // ---------------------------------------------------------------- hardware (modellab/hardware.py)
@@ -439,6 +586,13 @@ export interface RunCheckpointEvent {
   step: number;
 }
 
+/** Published by `training/loop.py` `save_snapshot` whenever it saves a snapshot. */
+export interface RunSnapshotEvent {
+  type: "run.snapshot";
+  run_id: string;
+  step: number;
+}
+
 /** Published by `training/worker.py` at every change of status. */
 export interface RunStatusEvent {
   type: "run.status";
@@ -475,7 +629,7 @@ export interface RunWarningEvent extends ErrorInfo {
   step: number;
 }
 
-export type RunEvent = RunStepRow | RunEvalRow | RunCheckpointEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
+export type RunEvent = RunStepRow | RunEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
 export type TokeniserEvent = TokeniserProgressEvent | TokeniserReadyEvent | TokeniserFailedEvent;
 export type LabEvent = RunEvent | TokeniserEvent;
 
