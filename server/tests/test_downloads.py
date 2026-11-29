@@ -37,6 +37,7 @@ class Served:
     no_length: bool = False  # say no length: the end is when the connection closes
     stall_after: int | None = None  # stop sending after this many body bytes, and hold the connection
     status: int | None = None  # answer with this status instead
+    then: "Served | None" = None  # what the file becomes once a connection has been cut (changed at its source)
 
 
 @dataclass
@@ -82,7 +83,7 @@ def _handler(files: dict[str, Served], requests: list[dict]):
                 self.end_headers()
                 return
             data, start = served.data, 0
-            wanted = re.fullmatch(r"bytes=(\d+)-", self.headers.get("Range") or "")
+            wanted = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or "")
             validator = self.headers.get("If-Range")
             fresh = validator is not None and served.if_range and validator != served.etag
             if wanted and served.ranges and not fresh:
@@ -93,8 +94,10 @@ def _handler(files: dict[str, Served], requests: list[dict]):
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
+                end = min(int(wanted.group(2)), len(data) - 1) if wanted.group(2) else len(data) - 1
                 self.send_response(206)
-                self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+                data = data[: end + 1]
             else:
                 self.send_response(200)
             body = data[start:]
@@ -112,6 +115,8 @@ def _handler(files: dict[str, Served], requests: list[dict]):
                     if drop is not None and sent + len(piece) >= drop:
                         self.wfile.write(piece[: max(0, drop - sent)])
                         self.wfile.flush()
+                        if served.then is not None:
+                            files[name] = served.then
                         self.connection.shutdown(socket.SHUT_RDWR)
                         return
                     if served.stall_after is not None and sent >= served.stall_after:
@@ -228,3 +233,494 @@ def test_a_fetch_still_refuses_what_it_cannot_hold_and_says_how_large(site, monk
     with pytest.raises(fe.TooLarge) as caught:
         fe.fetch(site.url("f.bin"))
     assert caught.value.size == 5000 and "larger than the limit" in caught.value.message
+
+
+# ---------------------------------------------------------------- the download manager
+
+from modellab.downloads import service as dl  # noqa: E402
+from modellab.downloads.plan import QueueItem, forecast_queue  # noqa: E402
+
+FAST_OPTIONS = {"rules": FAST, "backoff_first": 0.05, "backoff_longest": 0.2, "reserve_bytes": 0, "free_bytes": lambda path: 10**12}
+
+
+@pytest.fixture
+def manager(tmp_path):
+    """A download manager on a temporary data folder, with short waits; closed after."""
+    made = []
+
+    def make(**options):
+        service = dl.open_service(tmp_path / "data", None, **{**FAST_OPTIONS, **options})
+        service.start_scheduler()
+        made.append(service)
+        return service
+
+    yield make
+    for service in made:
+        service.close()
+    dl.close_service(tmp_path / "data")
+
+
+def settle(service, download_id: str, states=("completed", "needs_attention", "cancelled"), timeout: float = 10.0) -> dict:
+    """Wait for the download to reach one of `states`; returns it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        found = service.get(download_id)
+        if found["state"] in states:
+            return found
+        time.sleep(0.02)
+    raise AssertionError(f"still {service.get(download_id)['state']} after {timeout} s")
+
+
+def until(condition, timeout: float = 10.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError("timed out")
+        time.sleep(0.02)
+
+
+def stopped(service, download_id: str) -> bool:
+    """True once the download's transfer has wound down (read under the manager's lock,
+    which the transfer holds while it says how it ended)."""
+    with service._lock:
+        return download_id not in service._workers
+
+
+def on_disk(service, dto: dict) -> bytes:
+    return (service.data_dir / dto["file_path"]).read_bytes()
+
+
+def test_a_download_resumes_after_the_connection_is_cut_and_the_file_is_whole(site, manager):
+    data = payload(300_000)
+    site.files["f.bin"] = Served(data, drops=[100_000, 50_000])  # body bytes of each request
+    service = manager()
+    started = service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    done = settle(service, started["id"])
+    assert done["state"] == "completed" and on_disk(service, done) == data
+    assert not (service.data_dir / (done["file_path"] + ".part")).exists()
+    ranges = [request["range"] for request in site.requests]
+    assert ranges[0] is None and ranges[1] == "bytes=100000-" and ranges[2] == "bytes=150000-"
+    assert all(request["if_range"] == '"v1"' for request in site.requests[1:])
+    detail = service.detail(started["id"])
+    assert detail["integrity"]["verified"] is True and detail["integrity"]["size_ok"] is True
+    states = [event["state"] for event in detail["events"]]
+    assert states[:2] == ["queued", "running"] and states[-2:] == ["verifying", "completed"]
+    assert any("connection closed before the file was complete" in event.get("detail", "") for event in detail["events"])
+
+
+def test_a_server_that_will_not_resume_starts_again_and_says_so(site, manager):
+    data = payload(200_000)
+    site.files["f.bin"] = Served(data, ranges=False, drops=[80_000])
+    service = manager()
+    done = settle(service, service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data))["id"])
+    assert done["state"] == "completed" and on_disk(service, done) == data
+    notes = [event.get("detail", "") for event in service.detail(done["id"])["events"]]
+    assert any("would not continue from where the download stopped" in note for note in notes)
+
+
+def test_a_file_whose_validator_changed_is_started_again_not_resumed(site, manager):
+    old, new = payload(200_000, 1), payload(200_000, 2)
+    # Changed at its source between the first attempt and the second.
+    site.files["f.bin"] = Served(old, drops=[60_000], then=Served(new, etag='"v2"'))
+    service = manager()
+    done = settle(service, service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=200_000)["id"])
+    assert on_disk(service, done) == new  # none of the old file's first part is kept
+    notes = [event.get("detail", "") for event in service.detail(done["id"])["events"]]
+    assert any("changed at its source" in note and "ETag" in note for note in notes)
+
+
+def test_a_tail_of_a_changed_file_is_refused_even_when_the_server_ignores_if_range(site, manager):
+    old, new = payload(200_000, 3), payload(200_000, 4)
+    site.files["f.bin"] = Served(old, drops=[60_000], then=Served(new, etag='"v2"', if_range=False))
+    service = manager()
+    done = settle(service, service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=200_000)["id"])
+    assert on_disk(service, done) == new
+    assert any(request["range"] is None for request in site.requests[1:])  # asked again from the start
+
+
+def test_a_wrong_checksum_is_fetched_once_more_then_fails_keeping_nothing(site, manager):
+    data = payload(50_000)
+    site.files["f.bin"] = Served(data)
+    service = manager()
+    done = settle(service, service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data), sha256="0" * 64)["id"])
+    assert done["state"] == "needs_attention" and done["error"]["code"] == "checksum_mismatch"
+    assert "twice" in done["error"]["message"]
+    assert len(site.requests) == 2
+    assert not list((service.data_dir / done["file_path"]).parent.iterdir())  # no .part, no file
+
+
+def test_a_server_stating_another_size_is_refused_and_nothing_kept(site, manager):
+    site.files["f.bin"] = Served(payload(50_000))
+    service = manager()
+    done = settle(service, service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=60_000)["id"])
+    assert done["state"] == "needs_attention" and done["error"]["code"] == "size_changed"
+    assert "50,000 bytes, not the 60,000" in done["error"]["message"]
+    assert not list((service.data_dir / done["file_path"]).parent.iterdir())
+
+
+def test_a_file_with_no_stated_length_is_held_to_the_size_expected(site, manager):
+    site.files["big.bin"] = Served(payload(50_000), no_length=True)
+    site.files["small.bin"] = Served(payload(30_000), no_length=True)
+    service = manager()
+    larger = settle(service, service.start(site.url("big.bin"), "A file", "big.bin", expected_bytes=40_000)["id"])
+    assert larger["error"]["code"] == "size_changed" and "More than the 40,000 bytes" in larger["error"]["message"]
+    smaller = settle(service, service.start(site.url("small.bin"), "A file", "small.bin", expected_bytes=40_000)["id"])
+    assert smaller["error"]["code"] == "size_mismatch" and "30,000 bytes, not the 40,000 expected, twice" in smaller["error"]["message"]
+    for done in (larger, smaller):
+        assert not list((service.data_dir / done["file_path"]).parent.iterdir())
+
+
+def test_a_server_claiming_a_length_and_sending_less_is_continued(site, manager):
+    data = payload(120_000)
+    site.files["f.bin"] = Served(data, drops=[30_000])
+    service = manager()
+    done = settle(service, service.start(site.url("f.bin"), "A file", "f.bin")["id"])  # no size known beforehand
+    assert done["state"] == "completed" and on_disk(service, done) == data and done["total_bytes"] == len(data)
+
+
+def test_pause_keeps_the_part_and_resume_carries_on(site, manager):
+    data = payload(400_000)
+    site.files["f.bin"] = Served(data, rate=400_000)
+    service = manager()
+    started = service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data))
+    until(lambda: service.get(started["id"])["received_bytes"] > 50_000)
+    assert service.pause(started["id"])["state"] == "paused"
+    until(lambda: stopped(service, started["id"]))
+    held = (service.data_dir / (started["file_path"] + ".part")).stat().st_size
+    assert 0 < held < len(data)
+    time.sleep(0.2)
+    assert service.get(started["id"])["state"] == "paused"  # stays paused
+    site.files["f.bin"].rate = None
+    service.resume(started["id"])
+    done = settle(service, started["id"])
+    assert on_disk(service, done) == data and site.requests[-1]["range"] == f"bytes={held}-"
+
+
+def test_cancel_removes_the_part_file(site, manager):
+    site.files["f.bin"] = Served(payload(400_000), rate=300_000)
+    service = manager()
+    started = service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=400_000)
+    until(lambda: service.get(started["id"])["received_bytes"] > 30_000)
+    assert service.cancel(started["id"])["state"] == "cancelled"
+    until(lambda: stopped(service, started["id"]))
+    assert not (service.data_dir / (started["file_path"] + ".part")).exists()
+    with pytest.raises(LabError) as caught:
+        service.pause(started["id"])
+    assert caught.value.status == 409
+    service.remove(started["id"])
+    assert service.lists()["history_total"] == 0
+
+
+def test_the_speed_limit_holds_loosely(site, manager):
+    data = payload(300_000)
+    site.files["f.bin"] = Served(data)
+    service = manager()
+    service.update_settings({"rate_limit_bytes_per_second": 400_000})
+    began = time.monotonic()
+    done = settle(service, service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data))["id"])
+    took = time.monotonic() - began
+    # 300 kB at 400 kB/s is 0.75 s, less the quarter second's burst allowed.
+    assert done["state"] == "completed" and took >= 0.4
+    assert service.plan()["rate_limit_bytes_per_second"] == 400_000
+
+
+def test_no_more_run_at_once_than_allowed(site, manager):
+    for name in ("a", "b", "c"):
+        site.files[name] = Served(payload(60_000), rate=200_000)
+    service = manager()
+    service.update_settings({"concurrency": 1})
+    ids = [service.start(site.url(name), name, name, expected_bytes=60_000)["id"] for name in ("a", "b", "c")]
+    most = 0
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        states = [service.get(download_id)["state"] for download_id in ids]
+        most = max(most, sum(state in ("running", "verifying") for state in states))
+        if all(state == "completed" for state in states):
+            break
+        time.sleep(0.01)
+    assert most == 1 and all(service.get(download_id)["state"] == "completed" for download_id in ids)
+    # In the order they were started.
+    assert [request["path"] for request in site.requests] == ["/a", "/b", "/c"]
+
+
+def test_pause_all_and_resume_all(site, manager):
+    for name in ("a", "b"):
+        site.files[name] = Served(payload(200_000), rate=200_000)
+    service = manager()
+    ids = [service.start(site.url(name), name, name, expected_bytes=200_000)["id"] for name in ("a", "b")]
+    until(lambda: any(service.get(i)["state"] == "running" for i in ids))
+    assert service.pause_all() == 2
+    assert {service.get(i)["state"] for i in ids} == {"paused"}
+    for name in ("a", "b"):
+        site.files[name].rate = None
+    assert service.resume_all() == 2
+    assert all(settle(service, i)["state"] == "completed" for i in ids)
+
+
+def test_a_download_survives_a_restart_of_the_lab(site, manager):
+    data = payload(400_000)
+    site.files["f.bin"] = Served(data, rate=500_000)
+    first = manager()
+    started = first.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data))
+    until(lambda: first.get(started["id"])["received_bytes"] > 60_000)
+    first.close()  # the lab stops mid-transfer
+    assert first.get(started["id"])["state"] == "running"  # as left on disk
+    site.files["f.bin"].rate = None
+    second = manager()  # the lab starts again: it reads the record and carries on
+    done = settle(second, started["id"])
+    assert done["state"] == "completed" and on_disk(second, done) == data
+    assert site.requests[-1]["range"] is not None
+    assert any(event.get("detail") == "Resuming after the lab restarted." for event in second.detail(started["id"])["events"])
+
+
+def test_a_paused_download_stays_paused_across_a_restart(site, manager):
+    site.files["f.bin"] = Served(payload(400_000), rate=300_000)
+    first = manager()
+    started = first.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=400_000)
+    until(lambda: first.get(started["id"])["received_bytes"] > 30_000)
+    first.pause(started["id"])
+    first.close()
+    count = len(site.requests)
+    second = manager()
+    time.sleep(0.3)
+    assert second.get(started["id"])["state"] == "paused" and len(site.requests) == count
+
+
+def test_a_part_file_that_disagrees_with_the_record_is_trusted_by_its_size(site, manager, tmp_path):
+    data = payload(300_000)
+    site.files["f.bin"] = Served(data, rate=300_000)
+    first = manager()
+    started = first.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data))
+    until(lambda: first.get(started["id"])["received_bytes"] > 50_000)
+    first.pause(started["id"])
+    first.close()
+    part = first.data_dir / (started["file_path"] + ".part")
+    with open(part, "r+b") as file:
+        file.truncate(20_000)  # less than recorded: a crash before the last write reached the disk
+    site.files["f.bin"].rate = None
+    second = manager()
+    second.resume(started["id"])
+    done = settle(second, started["id"])
+    assert on_disk(second, done) == data and site.requests[-1]["range"] == "bytes=20000-"
+    assert any("trusted" in event.get("detail", "") or "carries on from what it holds" in event.get("detail", "")
+               for event in second.detail(started["id"])["events"])  # fmt: skip
+
+
+def test_too_little_free_disk_is_refused_with_the_numbers(site, manager):
+    service = manager(reserve_bytes=1_000_000_000, free_bytes=lambda path: 1_500_000_000)
+    with pytest.raises(LabError) as caught:
+        service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=800_000_000)
+    assert caught.value.code == "disk_low" and caught.value.status == 507
+    assert "800 MB more" in caught.value.message and "1.5 GB free" in caught.value.message and "1.0 GB" in caught.value.message
+
+
+def test_running_low_on_disk_mid_transfer_stops_it_needing_attention(site, manager, monkeypatch):
+    from modellab.downloads import fetcher
+
+    monkeypatch.setattr(fetcher, "DISK_CHECK_BYTES", 50_000)
+    free = {"bytes": 10**12}
+    site.files["f.bin"] = Served(payload(400_000), rate=400_000)
+    service = manager(reserve_bytes=1000, free_bytes=lambda path: free["bytes"])
+    started = service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=400_000)
+    until(lambda: service.get(started["id"])["received_bytes"] > 20_000)
+    free["bytes"] = 500  # something else filled the disk
+    done = settle(service, started["id"])
+    assert done["state"] == "needs_attention" and done["error"]["code"] == "disk_low"
+    assert "nearly full" in done["error"]["message"]
+    assert (service.data_dir / (started["file_path"] + ".part")).stat().st_size > 0  # kept
+    free["bytes"] = 10**12
+    site.files["f.bin"].rate = None
+    service.retry(started["id"])
+    assert settle(service, started["id"])["state"] == "completed"
+
+
+def test_failures_are_retried_with_backoff_then_need_attention_until_retried(site, manager):
+    site.files["f.bin"] = Served(payload(10_000), status=503)
+    service = manager(attempts=3)
+    started = service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=10_000)
+    done = settle(service, started["id"])
+    assert done["state"] == "needs_attention" and done["error"]["code"] == "gave_up"
+    assert len(site.requests) == 3 and "HTTP 503" in done["error"]["message"]
+    site.files["f.bin"].status = None
+    service.retry(started["id"])
+    assert settle(service, started["id"])["state"] == "completed"
+
+
+def test_a_file_that_has_gone_needs_attention_at_once(site, manager):
+    service = manager()
+    done = settle(service, service.start(site.url("gone.bin"), "A file", "gone.bin")["id"])
+    assert done["error"]["code"] == "not_found" and len(site.requests) == 1
+
+
+def test_the_speed_history_and_plan(site, manager):
+    data = payload(300_000)
+    site.files["f.bin"] = Served(data, rate=150_000)
+    site.files["g.bin"] = Served(data)
+    service = manager()
+    service.update_settings({"concurrency": 1})
+    first = service.start(site.url("f.bin"), "First", "f.bin", expected_bytes=len(data))
+    second = service.start(site.url("g.bin"), "Second", "g.bin", expected_bytes=len(data))
+    until(lambda: service.get(first["id"])["bytes_per_second"])
+    plan = service.plan()
+    assert [item["id"] for item in plan["queue"]] == [first["id"], second["id"]]
+    assert plan["counts"]["active"] == 1 and plan["counts"]["waiting"] == 1 and plan["basis"] == "measured"
+    ahead, behind = plan["queue"]
+    assert ahead["starts_in_seconds"] == 0 and behind["starts_in_seconds"] == ahead["finishes_in_seconds"] > 0
+    assert plan["finishes_in_seconds"] == behind["finishes_in_seconds"]
+    settle(service, first["id"])
+    detail = service.detail(first["id"])
+    assert detail["speed_history"] and all(point["bytes_per_second"] >= 0 for point in detail["speed_history"])
+    assert detail["timing"]["peak_bytes_per_second"] > 0
+
+
+def test_the_forecast_shares_the_speed_and_cannot_time_what_follows_an_unknown_size():
+    items = [QueueItem("a", "active", 100), QueueItem("b", "active", 300), QueueItem("c", "waiting", 100)]
+    a, b, c = forecast_queue(items, concurrency=2, bytes_per_second=100)
+    # a and b share 100 B/s: a ends at 2 s; then b and c share it: c ends at 4 s, b at 5 s.
+    assert (a.finishes_in_seconds, c.starts_in_seconds, c.finishes_in_seconds, b.finishes_in_seconds) == (2, 2, 4, 5)
+    blind = forecast_queue([QueueItem("a", "active", None), QueueItem("b", "waiting", 10)], 1, 100)
+    assert blind[0].starts_in_seconds == 0 and blind[1].starts_in_seconds is None
+
+
+def test_a_rate_limiter_spaces_out_what_passes():
+    limiter = dl.RateLimiter(100_000)
+    waits = [limiter.reserve(25_000) for _ in range(8)]
+    assert waits[0] == 0 and waits[-1] == pytest.approx(1.75, abs=0.05)
+    limiter.set_limit(None)
+    assert limiter.reserve(10**9) == 0
+
+
+# ---------------------------------------------------------------- the routes
+
+
+class Recorder:
+    """A bus that keeps what is published."""
+
+    def __init__(self) -> None:
+        self.events: list[dict] = []
+
+    def publish(self, event: dict) -> None:
+        self.events.append(event)
+
+
+@pytest.fixture
+def api(lab, monkeypatch):
+    """The lab's app with a download manager of short waits, and what it publishes."""
+    recorder = Recorder()
+    service = dl.open_service(lab.data_dir, recorder, **FAST_OPTIONS)
+    service.start_scheduler()
+    lab.app.state.downloads = service
+    yield lab, service, recorder
+    dl.close_service(lab.data_dir)
+
+
+def test_the_lists_and_the_controls_over_http(site, api):
+    lab, service, recorder = api
+    assert lab.client.get("/api/downloads").json() == {"in_progress": [], "needs_attention": [], "history": [], "history_total": 0}
+    site.files["f.bin"] = Served(payload(300_000), rate=300_000)
+    started = service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=300_000)
+    until(lambda: service.get(started["id"])["state"] == "running")
+    listed = lab.client.get("/api/downloads").json()
+    assert [item["id"] for item in listed["in_progress"]] == [started["id"]]
+    paused = lab.client.post(f"/api/downloads/{started['id']}/pause").json()["download"]
+    assert paused["state"] == "paused"
+    again = lab.client.post(f"/api/downloads/{started['id']}/retry")
+    assert again.status_code == 409 and again.json()["error"]["code"] == "download_conflict"
+    site.files["f.bin"].rate = None
+    assert lab.client.post(f"/api/downloads/{started['id']}/resume").json()["download"]["state"] == "queued"
+    settle(service, started["id"])
+    listed = lab.client.get("/api/downloads").json()
+    assert listed["in_progress"] == [] and [item["id"] for item in listed["history"]] == [started["id"]]
+    detail = lab.client.get(f"/api/downloads/{started['id']}").json()
+    assert set(detail) >= {"download", "source", "integrity", "destination", "timing", "speed_history", "events", "attempts"}
+    assert detail["destination"]["file_path"].startswith("downloads/files/")
+    assert lab.client.get("/api/downloads/history?offset=0&limit=5").json()["total"] == 1
+    assert lab.client.delete(f"/api/downloads/{started['id']}").json() == {"ok": True}
+    assert lab.client.get(f"/api/downloads/{started['id']}").status_code == 404
+    kinds = {event["type"] for event in recorder.events}
+    assert {"download.updated", "download.removed"} <= kinds
+    states = [event["download"]["state"] for event in recorder.events if event["type"] == "download.updated"]
+    assert "paused" in states and states[-1] == "completed"
+
+
+def test_the_settings_over_http(api):
+    lab, service, recorder = api
+    assert lab.client.get("/api/downloads/settings").json() == {"concurrency": 2, "rate_limit_bytes_per_second": None}
+    changed = lab.client.put("/api/downloads/settings", json={"concurrency": 4, "rate_limit_bytes_per_second": 500_000}).json()
+    assert changed == {"concurrency": 4, "rate_limit_bytes_per_second": 500_000}
+    assert lab.client.put("/api/downloads/settings", json={"rate_limit_bytes_per_second": None}).json()["rate_limit_bytes_per_second"] is None
+    assert lab.client.put("/api/downloads/settings", json={"concurrency": 9}).status_code == 422
+    assert lab.client.put("/api/downloads/settings", json={"speed": 1}).status_code == 422
+    assert lab.client.get("/api/downloads/plan").json()["concurrency"] == 4
+    assert recorder.events[-1]["type"] == "downloads.settings"
+    # Kept for the next start.
+    assert dl.DownloadService(lab.data_dir, **FAST_OPTIONS).settings["concurrency"] == 4
+
+
+def test_checking_a_size_before_confirming_it(site, api, monkeypatch):
+    lab, service, _ = api
+    from modellab.downloads import routes
+
+    monkeypatch.setattr(routes, "MAX_BYTES", 100_000)
+    site.files["f.bin"] = Served(payload(250_000))
+    found = lab.client.post("/api/downloads/check", json={"url": site.url("to/f.bin")}).json()
+    assert found["bytes"] == 250_000 and found["resumable"] is True and found["final_url"] == site.url("f.bin")
+    assert found["needs_download"] is True and found["fits"] is True and found["over_cap"] is False
+    assert site.requests[-1]["range"] == "bytes=0-0"  # the file itself was not downloaded
+    site.files["g.bin"] = Served(payload(1000), ranges=False)
+    small = lab.client.post("/api/downloads/check", json={"url": site.url("g.bin")}).json()
+    assert small["bytes"] == 1000 and small["resumable"] is False and small["needs_download"] is False
+    missing = lab.client.post("/api/downloads/check", json={"url": site.url("nothing")})
+    assert missing.status_code == 400 and "404" in missing.json()["error"]["message"]
+    refused = lab.client.post("/api/downloads/check", json={"url": "http://127.0.0.1:1/x"})
+    assert refused.json()["error"]["code"] == "fetch_failed" and "not a public internet address" in refused.json()["error"]["message"]
+
+
+def test_the_app_has_a_download_manager_that_stops_with_it(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from modellab.app import create_app
+    from tests.conftest import TEST_HOSTS
+
+    app = create_app(tmp_path / "data", allowed_hosts=TEST_HOSTS)
+    with TestClient(app) as client:
+        assert client.get("/api/downloads/plan").json()["counts"] == {"active": 0, "waiting": 0, "paused": 0, "attention": 0}
+        assert app.state.downloads._thread.is_alive()
+    assert app.state.downloads._closed
+
+
+def test_checking_a_large_file_leaves_a_training_thread_its_speed(tmp_path):
+    """The checksum is worked out a large block at a time, during which `hashlib` lets go
+    of Python's lock: a torch loop on another thread keeps most of its speed."""
+    import torch
+
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)  # its queue is never started: nothing is fetched
+    record = service._records[service.start("https://example.org/big.bin", "Big", "big.bin")["id"]]
+    part = service.part_path(record)
+    with open(part, "wb") as file:
+        file.truncate(256 * 1024**2)  # sparse: read back as zeros, hashed like any other bytes
+    matrix = torch.randn(128, 128)
+
+    def loop(seconds: float) -> float:
+        count, end = 0, time.monotonic() + seconds
+        while time.monotonic() < end:
+            (matrix @ matrix).sum().item()
+            count += 1
+        return count / seconds
+
+    loop(0.1)
+    alone = loop(0.5)
+    hashing = threading.Event()
+
+    def keep_hashing() -> None:
+        while not hashing.is_set():
+            service._hash(record, dl._Worker())
+
+    thread = threading.Thread(target=keep_hashing)
+    thread.start()
+    try:
+        together = loop(0.5)
+    finally:
+        hashing.set()
+        thread.join()
+    assert together > 0.6 * alone, f"{together:.0f} steps a second while hashing, {alone:.0f} alone"
