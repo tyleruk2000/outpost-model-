@@ -26,42 +26,44 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
   const evalAt = new Map(evals.map((row) => [row.step, row]));
   const query = (step: number) => `run=${encodeURIComponent(runId)}&step=${step}`;
   return (
-    <table className="data-table">
-      <caption className="visually-hidden">Checkpoints</caption>
-      <thead>
-        <tr>
-          <th scope="col" className="data-table__num">
-            Step
-          </th>
-          <th scope="col" className="data-table__num">
-            Training loss
-          </th>
-          <th scope="col" className="data-table__num">
-            Validation loss
-          </th>
-          <th scope="col">Open</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[...checkpoints].reverse().map((step) => {
-          const row = evalAt.get(step);
-          return (
-            <tr key={step}>
-              <th scope="row" className="data-table__num">
-                {formatCount(step)}
-              </th>
-              <td className="data-table__num">{row ? formatLoss(row.train_loss) : "–"}</td>
-              <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>
-              <td>
-                <span className="checkpoints__links">
-                  <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
-                  <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
-                </span>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="table-scroll">
+      <table className="data-table">
+        <caption className="visually-hidden">Checkpoints</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="data-table__num">
+              Step
+            </th>
+            <th scope="col" className="data-table__num">
+              Training loss
+            </th>
+            <th scope="col" className="data-table__num">
+              Validation loss
+            </th>
+            <th scope="col">Open</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...checkpoints].reverse().map((step) => {
+            const row = evalAt.get(step);
+            return (
+              <tr key={step}>
+                <th scope="row" className="data-table__num">
+                  {formatCount(step)}
+                </th>
+                <td className="data-table__num">{row ? formatLoss(row.train_loss) : "–"}</td>
+                <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>
+                <td>
+                  <span className="checkpoints__links">
+                    <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
+                    <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 });

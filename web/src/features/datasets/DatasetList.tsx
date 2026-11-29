@@ -34,39 +34,41 @@ export function DatasetList() {
     );
   else
     content = (
-      <table className="data-table">
-        <caption className="visually-hidden">Datasets</caption>
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col" className="data-table__num">
-              Files
-            </th>
-            <th scope="col" className="data-table__num">
-              Training characters
-            </th>
-            <th scope="col" className="data-table__num">
-              Validation characters
-            </th>
-            <th scope="col">Text from</th>
-            <th scope="col">Made</th>
-          </tr>
-        </thead>
-        <tbody>
-          {datasets.data.map((dataset) => (
-            <tr key={dataset.id} className={dataset.id === madeId ? "data-table__row--new" : undefined}>
-              <th scope="row">
-                <Link to={dataset.id}>{dataset.name}</Link>
+      <div className="table-scroll">
+        <table className="data-table">
+          <caption className="visually-hidden">Datasets</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col" className="data-table__num">
+                Files
               </th>
-              <td className="data-table__num">{formatCount(dataset.files.length)}</td>
-              <td className="data-table__num">{formatCount(dataset.train_chars)}</td>
-              <td className="data-table__num">{formatCount(dataset.val_chars)}</td>
-              <td className="data-table__path">{dataset.source_dir ?? <span className="data-table__meta">The built-in sample</span>}</td>
-              <td className="data-table__meta">{formatDate(dataset.created_at)}</td>
+              <th scope="col" className="data-table__num">
+                Training characters
+              </th>
+              <th scope="col" className="data-table__num">
+                Validation characters
+              </th>
+              <th scope="col">Text from</th>
+              <th scope="col">Made</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {datasets.data.map((dataset) => (
+              <tr key={dataset.id} className={dataset.id === madeId ? "data-table__row--new" : undefined}>
+                <th scope="row">
+                  <Link to={dataset.id}>{dataset.name}</Link>
+                </th>
+                <td className="data-table__num">{formatCount(dataset.files.length)}</td>
+                <td className="data-table__num">{formatCount(dataset.train_chars)}</td>
+                <td className="data-table__num">{formatCount(dataset.val_chars)}</td>
+                <td className="data-table__path">{dataset.source_dir ?? <span className="data-table__meta">The built-in sample</span>}</td>
+                <td className="data-table__meta">{formatDate(dataset.created_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
 
   return (

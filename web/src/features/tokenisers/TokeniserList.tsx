@@ -47,37 +47,39 @@ export function TokeniserList() {
     );
   else
     content = (
-      <table className="data-table">
-        <caption className="visually-hidden">Tokenisers</caption>
-        <thead>
-          <tr>
-            <th scope="col">Tokeniser</th>
-            <th scope="col">Type</th>
-            <th scope="col">Trained on</th>
-            <th scope="col" className="data-table__num">
-              Vocabulary
-            </th>
-            <th scope="col">Status</th>
-            <th scope="col">Made</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tokenisers.data.map((tokeniser) => (
-            <tr key={tokeniser.id} className={tokeniser.id === madeId ? "data-table__row--new" : undefined}>
-              <th scope="row" className="data-table__mono">
-                <Link to={tokeniser.id}>{tokeniser.id}</Link>
+      <div className="table-scroll">
+        <table className="data-table">
+          <caption className="visually-hidden">Tokenisers</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tokeniser</th>
+              <th scope="col">Type</th>
+              <th scope="col">Trained on</th>
+              <th scope="col" className="data-table__num">
+                Vocabulary
               </th>
-              <td>{typeLabel(tokeniser.type)}</td>
-              <td>{datasetName(tokeniser.dataset_id) ?? <span className="data-table__mono">{tokeniser.dataset_id}</span>}</td>
-              <td className="data-table__num">{formatCount(tokeniser.vocab_size)}</td>
-              <td>
-                <TokeniserStatus tokeniser={tokeniser} />
-              </td>
-              <td className="data-table__meta">{formatDate(tokeniser.created_at)}</td>
+              <th scope="col">Status</th>
+              <th scope="col">Made</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {tokenisers.data.map((tokeniser) => (
+              <tr key={tokeniser.id} className={tokeniser.id === madeId ? "data-table__row--new" : undefined}>
+                <th scope="row" className="data-table__mono">
+                  <Link to={tokeniser.id}>{tokeniser.id}</Link>
+                </th>
+                <td>{typeLabel(tokeniser.type)}</td>
+                <td>{datasetName(tokeniser.dataset_id) ?? <span className="data-table__mono">{tokeniser.dataset_id}</span>}</td>
+                <td className="data-table__num">{formatCount(tokeniser.vocab_size)}</td>
+                <td>
+                  <TokeniserStatus tokeniser={tokeniser} />
+                </td>
+                <td className="data-table__meta">{formatDate(tokeniser.created_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
 
   return (
