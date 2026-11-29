@@ -249,17 +249,9 @@ def evaluate(ctx: TrainContext, model: GPT, step: int) -> dict:
     val_loss = estimate_loss(model, ctx.val_ids, batch_size, block_size, eval_seed, ctx.device)
 
     prompt = ctx.tokeniser.encode(config["sample_prompt"])
-    picked = [
-        gen_step["token"]["id"]
-        for gen_step in generate(
-            model,
-            ctx.tokeniser,
-            prompt,
-            max_new_tokens=SAMPLE_TOKENS,
-            temperature=SAMPLE_TEMPERATURE,
-            seed=SAMPLE_SEED,
-        )
-    ]
+    sample_options = {"max_new_tokens": SAMPLE_TOKENS, "temperature": SAMPLE_TEMPERATURE,
+                      "seed": SAMPLE_SEED, "top_k": None, "use_cache": True}
+    picked = [draw["token"]["id"] for draw in generate(model, ctx.tokeniser, prompt, **sample_options)]
     # `generate` leaves the model in evaluation mode; put dropout back on for training.
     model.train()
 
@@ -270,6 +262,7 @@ def evaluate(ctx: TrainContext, model: GPT, step: int) -> dict:
         "train_loss": train_loss,
         "val_loss": val_loss,
         "sample": ctx.tokeniser.decode(picked),
+        "sample_settings": {"prompt": config["sample_prompt"], "device": str(ctx.device), **sample_options},
         "layers": layer_stats(model),
     }
 

@@ -280,7 +280,7 @@ describe("Step through", () => {
     await userEvent.type(seed, "7");
     await userEvent.click(options(region)[3] as HTMLElement);
     await userEvent.click(within(region).getByRole("button", { name: "Reproduce this in Python" }));
-    const original = { run_id: NEW, step: 200, ids: [11, 12], temperature: 1, top_k: null, seed: 0 };
+    const original = { run_id: NEW, step: 200, ids: [11, 12], temperature: 1, top_k: null, seed: 0, use_cache: true };
     await waitFor(() => expect(snippets.at(-1)).toEqual({ ...original, new_tokens: 2 }));
     const candidates = within(region).getByRole("list", { name: "Candidates at step 2" });
     await userEvent.click(within(candidates).getByRole("button", { name: /z/ }));

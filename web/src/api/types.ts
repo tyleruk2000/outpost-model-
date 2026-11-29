@@ -160,6 +160,8 @@ export interface GenStep {
   candidates: Candidate[];
   ms: number;
   cache_used: boolean;
+  /** Present when generation was asked to switch off parts, including a stopped stream. */
+  ablated?: boolean;
   computed_positions: number;
   reused_positions: number;
 }
@@ -611,6 +613,8 @@ export interface RunEvalRow {
   train_loss: number;
   val_loss: number;
   sample: string;
+  /** Stored with new evaluations so the example can be generated again. */
+  sample_settings?: { prompt: string; max_new_tokens: number; temperature: number; top_k: number | null; seed: number; use_cache: boolean; device: string };
   layers: LayerStat[];
 }
 
@@ -1548,7 +1552,9 @@ export type SnippetName =
   | "generate"
   | "one_step"
   | "loss_curve"
-  | "timeline";
+  | "timeline"
+  | "timeline_map"
+  | "saved_sample";
 
 /**
  * `POST /api/snippets/{name}` body: `snippets/routes.py` `SnippetRequest`, a panel's
@@ -1576,6 +1582,10 @@ export interface SnippetRequest {
   neuron?: number | null;
   /** How many tokens Step through wrote. */
   new_tokens?: number;
+  /** Whether the first draw actually used the cache. A sliding context drops it thereafter. */
+  use_cache?: boolean;
+  /** The fixed reference returned for this timeline map. */
+  reference_step?: number;
   /** Step through's forced tokens: step index -> token id. */
   forced?: Record<number, number>;
   /** How many steps One step took. */

@@ -283,13 +283,23 @@ describe("Run view", () => {
   });
 
   it("shows each evaluation's sample, moved through with the slider, and a new one live", async () => {
-    fakeFetch(routes({ [`/api/runs/${RUN_ID}/metrics`]: { body: { ...metrics, evals: [evalRow(2, "xq#z!w"), evalRow(4, "the ho")] } } }));
+    const snippets: unknown[] = [];
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}/metrics`]: { body: { ...metrics, evals: [evalRow(2, "xq#z!w"), evalRow(4, "the ho")] } },
+      "POST /api/snippets/saved_sample": (init) => {
+        snippets.push(JSON.parse(String(init?.body)));
+        return { body: { name: "saved_sample", code: "print(1)", expects: "Prints the saved sample." } };
+      },
+    }));
     renderAt(`/runs/${RUN_ID}`);
     const sample = await screen.findByTestId("sample-text");
     expect(sample).toHaveTextContent("the ho");
     const slider = screen.getByRole("slider", { name: "Sample at evaluation" });
     fireEvent.change(slider, { target: { value: "0" } });
     expect(sample).toHaveTextContent("xq#z!w");
+    const section = within(screen.getByRole("region", { name: "Samples" }));
+    await userEvent.click(section.getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(snippets.at(-1)).toEqual({ run_id: RUN_ID, step: 2 }));
     expect(screen.getByTestId("sample-step")).toHaveTextContent("Step 2");
     // Back at the latest, the view follows new evaluations as they arrive.
     fireEvent.change(slider, { target: { value: "1" } });

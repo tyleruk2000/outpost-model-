@@ -3,10 +3,7 @@
  * probabilities beside those after temperature and top-k, with controls that ask
  * for the odds again (and only the odds) and a sentence saying what changed.
  *
- * With parts of the model switched off (`ablation`), the panel instead sets the
- * damaged model's own probabilities beside the whole model's, both from one request,
- * and says what happened to the whole model's top token. Temperature and top-k are
- * set aside meanwhile, so the comparison is of the two models' own odds.
+ * With parts switched off, the panel also compares the edited model's raw odds with the whole model's.
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -40,9 +37,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
   const [topK, setTopK] = useState(0);
   // Each on its own: a value made afresh on every render would never settle.
   const settled = { temperature: useDebounced(temperature, SETTLE_MS), topK: useDebounced(topK, SETTLE_MS) };
-  // A damaged model's odds are compared at the model's own settings, the same request the banner makes.
   const query = useQuery({
-    ...(ablation ? oddsQuery(inputs, position, 1, null, ablation) : oddsQuery(inputs, position, settled.temperature, settled.topK === 0 ? null : settled.topK)),
+    ...oddsQuery(inputs, position, settled.temperature, settled.topK || null, ablation),
     placeholderData: keepPreviousData,
   });
   const controlsId = useId();
@@ -56,47 +52,49 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
   };
 
   let content;
+  let damage;
   if (query.isPending) content = <Loading label="Working out the odds" />;
   else if (query.isError) content = <ErrorState error={query.error} retry={() => void query.refetch()} />;
   else if (!query.data.result.odds) content = <ErrorState error={new Error("The server did not send the odds.")} />;
-  else if (ablation && query.data.result.odds.baseline) {
-    const { raw, baseline } = query.data.result.odds;
-    const rows = compareOdds(baseline, raw);
-    // A token outside a list has at most the probability of the list's last token.
-    // Rounded up, so it never understates; "≤", never "<", so it is not taken for a measured value.
-    const below = (list: typeof raw) => (
-      <>
-        {formatBound(list[list.length - 1]?.prob ?? 0)}
-        <span className="visually-hidden"> (not listed)</span>
-      </>
-    );
-    content = (
-      <div className={query.isPlaceholderData ? "odds odds--stale" : "odds"} aria-busy={query.isPlaceholderData}>
-        <p className="odds__said" aria-live="polite">
-          {describeDamage(baseline, raw)}
-        </p>
-        <p className="explore-panel__note">
-          Both are the models' own probabilities: temperature and top-k are set aside while parts are switched off. A token missing from one of the two lists of the{" "}
-          <span className="num">{raw.length}</span> likeliest has at most the probability of that list's last token: it is not listed, and the bound is written with ≤, rounded up.
-        </p>
-        <BarList
-          items={rows.map((row) => ({
-            key: row.id,
-            label: visibleText(row.text) || "∅",
-            value: row.after,
-            missing: below(raw),
-            compare: row.before,
-            compareMissing: below(baseline),
-          }))}
-          label={`Switched off against the whole model, after ${chosen ? exactText(chosen.text) : "the chosen token"}`}
-          max={Math.max(raw[0]?.prob ?? 0, baseline[0]?.prob ?? 0)}
-          format={formatProbability}
-          valueName="Switched off"
-          compareName="Whole model"
-        />
-      </div>
-    );
-  } else {
+  else {
+    if (ablation && query.data.result.odds.baseline) {
+      const { raw, baseline } = query.data.result.odds;
+      const rows = compareOdds(baseline, raw);
+      // A token outside a list has at most the probability of the list's last token.
+      // Rounded up, so it never understates; "≤", never "<", so it is not taken for a measured value.
+      const below = (list: typeof raw) => (
+        <>
+          {formatBound(list[list.length - 1]?.prob ?? 0)}
+          <span className="visually-hidden"> (not listed)</span>
+        </>
+      );
+      damage = (
+        <div className={query.isPlaceholderData ? "odds odds--stale" : "odds"} aria-busy={query.isPlaceholderData}>
+          <p className="odds__said" aria-live="polite">
+            {describeDamage(baseline, raw)}
+          </p>
+          <p className="explore-panel__note">
+            This comparison uses each model's raw probabilities. A token missing from one of the two lists of the{" "}
+            <span className="num">{raw.length}</span> likeliest has at most the probability of that list's last token: it is not listed, and the bound is written with ≤, rounded up.
+          </p>
+          <BarList
+            items={rows.map((row) => ({
+              key: row.id,
+              label: visibleText(row.text) || "∅",
+              value: row.after,
+              missing: below(raw),
+              compare: row.before,
+              compareMissing: below(baseline),
+            }))}
+            label={`Switched off against the whole model, after ${chosen ? exactText(chosen.text) : "the chosen token"}`}
+            max={Math.max(raw[0]?.prob ?? 0, baseline[0]?.prob ?? 0)}
+            format={formatProbability}
+            valueName="Switched off"
+            compareName="Whole model"
+          />
+        </div>
+      );
+    }
     const { raw, adjusted } = query.data.result.odds;
     const rows = mergeOdds(raw, adjusted);
     const stale = query.isPlaceholderData || settled.temperature !== temperature || settled.topK !== topK;
@@ -129,7 +127,7 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
       }
       topics={["next_token_odds", "temperature", "top_k"]}
     >
-      <div className="odds-controls" id={controlsId} hidden={ablation !== null}>
+      <div className="odds-controls" id={controlsId}>
         <div className="field">
           <span className="field__label" aria-hidden="true">
             Temperature
@@ -163,6 +161,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
             type="number"
             className="field__input field__input--mono field__input--short"
             min={0}
+            aria-label="Top-k"
+            aria-describedby={`${controlsId}-top-k-help`}
             max={V}
             step={1}
             value={topK}
@@ -171,7 +171,7 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
               setTopK(Number.isFinite(value) && value > 0 ? Math.min(value, V) : 0);
             }}
           />
-          <span className="field__help">0 keeps every token.</span>
+          <span className="field__help" id={`${controlsId}-top-k-help`}>0 keeps every token.</span>
         </label>
         <button
           type="button"
@@ -186,8 +186,15 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
           Back to the model's own
         </button>
       </div>
+      {damage}
       {content}
-      <ReproduceThis name={ablation ? "ablation" : "odds"} request={snippetPrompt(inputs, result.tokens, ablation ? { position, ablation } : { position, temperature: settled.temperature, top_k: settled.topK || null })} />
+      <ReproduceThis
+        name={ablation ? "ablation" : "odds"}
+        request={query.data?.result.odds && !query.isPlaceholderData && !query.isError ? snippetPrompt(inputs, query.data.result.tokens, {
+          position: query.data.result.position, temperature: query.data.temperature, top_k: query.data.topK, ...(ablation ? { ablation } : {}),
+        }) : null}
+        emptyReason="The selected odds need to finish loading first."
+      />
     </Panel>
   );
 }

@@ -247,6 +247,7 @@ describe("Explore", () => {
     const panel = await screen.findByRole("region", { name: "Embeddings" });
     expect(await within(panel).findByText(/This model has no learned position table/)).toBeInTheDocument();
     expect(within(panel).queryByRole("alert")).toBeNull();
+    expect(panel).not.toHaveTextContent("plus a row for where it stands");
     expect(within(panel).queryByText(/Position \d+ embedding/)).toBeNull();
   });
 

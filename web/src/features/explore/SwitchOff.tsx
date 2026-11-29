@@ -151,7 +151,7 @@ export interface DamagedBannerProps {
 
 export function DamagedBanner({ inputs, position, ablation, notes, onPutBack }: DamagedBannerProps) {
   const heading = useId();
-  // The same request as the odds panel's, so the echo costs nothing more.
+  // The odds panel shares this request while its sampling controls are at their defaults.
   const query = useQuery({ ...oddsQuery(inputs, position, 1, null, ablation), placeholderData: keepPreviousData });
   const asked = ablation.components.length;
   const echo = query.data?.result.ablation;

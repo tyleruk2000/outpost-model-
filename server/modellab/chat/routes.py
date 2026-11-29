@@ -201,7 +201,10 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
             for step in _steps(adapter, ids, body, ablation):
                 new_ids.append(step["token"]["id"])
                 total_ms += step["ms"]
-                yield _event(_rounded(step))
+                event = _rounded(step)
+                if body.ablation is not None:
+                    event["ablated"] = ablation is not None  # even Stop can keep a reproducible partial draw
+                yield _event(event)
             # The prompt as it was typed, then what was written. The new tokens are
             # decoded together, since one character can be split across two of them.
             # A prompt given as ids is decoded with them, for the same reason.

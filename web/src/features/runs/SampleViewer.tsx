@@ -6,6 +6,7 @@
 
 import { memo, useEffect, useId, useState } from "react";
 import type { RunEvalRow } from "../../api/types";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { formatCount } from "../../components/format";
 import { formatLoss } from "./queries";
 
@@ -92,9 +93,10 @@ export const SampleViewer = memo(function SampleViewer({ evals, prompt }: Sample
         {row.sample}
       </pre>
       <p className="run-chart__note">
-        Each sample is 200 tokens continuing the prompt <code>{visiblePrompt(prompt)}</code>, at temperature 0.8 with the same seed every time, so
-        samples differ only because the model has changed.
+        The sample continues <code>{visiblePrompt(row.sample_settings?.prompt ?? prompt)}</code>.
+        {row.sample_settings && ` The evaluation drew ${formatCount(row.sample_settings.max_new_tokens)} tokens at temperature ${row.sample_settings.temperature} with seed ${row.sample_settings.seed}.`}
       </p>
+      <ReproduceThis name="saved_sample" request={{ run_id: row.run_id, step: row.step }} />
     </div>
   );
 });

@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Token, VocabPoint } from "../../api/types";
 import { formatProbability, formatCount } from "../../components/format";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { LineChart } from "../../components/LineChart";
 import { boundsOf, VocabScatter } from "../explore/VocabMap";
 import type { MapFrame, MapMeta } from "./timeline";
@@ -89,6 +90,7 @@ function useGlide(target: Points | null, glide: boolean, duration: number): { po
 }
 
 export interface TimelineMapProps {
+  snippetRunId?: string | null;
   meta: MapMeta;
   frames: { step: number; frame: MapFrame }[];
   /** The step on the scrubber. */
@@ -105,7 +107,7 @@ export interface TimelineMapProps {
   loading?: boolean;
 }
 
-export function TimelineMap({ meta, frames, step, missing, labels, position, playing, frameMs, loading = false }: TimelineMapProps) {
+export function TimelineMap({ snippetRunId, meta, frames, step, missing, labels, position, playing, frameMs, loading = false }: TimelineMapProps) {
   const reduced = useReducedMotion();
   const at = frames.find((one) => one.step === step);
   const target = at ? at.frame.points : null;
@@ -184,6 +186,7 @@ export function TimelineMap({ meta, frames, step, missing, labels, position, pla
           {missing ? `Step ${formatCount(step)}'s file could not be opened, so it has no map.` : `The map of step ${formatCount(step)} has not been read yet.`}
         </p>
       )}
+      {snippetRunId && at ? <ReproduceThis name="timeline_map" request={{ run_id: snippetRunId, step, reference_step: reference }} /> : null}
       <LineChart series={series} xLabel="Step" yLabel="Fit and spread" markers={markers} height={160} formatY={(value) => fits.format(value)} />
     </div>
   );

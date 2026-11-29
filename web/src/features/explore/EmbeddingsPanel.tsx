@@ -137,7 +137,7 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
     <Panel
       section="embeddings"
       title="Embeddings"
-      lede={`Each token id becomes a vector of ${formatCount(C)} numbers: its row of the token table, plus a row for where it stands. The vectors are only numbers; what they mean is whatever training made useful.`}
+      lede={`Each token id becomes a vector of ${formatCount(C)} numbers: its row of the token table. The vectors are only numbers; what they mean is whatever training made useful.`}
       topics={["embeddings", "position"]}
     >
       {vectors}

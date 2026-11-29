@@ -227,7 +227,7 @@ export const entries: Record<ExploreTopic, ExplainEntry> = {
     title: "Reproducing a number in Python",
     body: [
       "The program opens the lab’s data folder with `modellab.lab`. The path and run id are filled in. The line headed **What it prints** names the figures you can check against the panel.",
-      "The calculation runs on the CPU. You may see small differences from a training evaluation that ran on a GPU. Step through repeats the draw without the key-value cache, so tiny differences in the scores can occasionally change the token drawn.",
+      "The calculation runs on the CPU. You may see small differences from a training evaluation that ran on a GPU. Step through uses the original draw’s seed, sampling settings and cache behaviour. A saved sample can also be read directly from the evaluation that recorded it.",
       "**What to try.** In a program with a chosen position `p`, change it to the index of another token in the prompt. Run the calculation again and compare it with the same token in the panel.",
     ].join("\n\n"),
   },

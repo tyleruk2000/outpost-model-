@@ -26,6 +26,7 @@ Importing this module starts no server, no thread and no process, and reads noth
 the data directory is read only when runs are listed or loaded.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,6 +39,7 @@ from modellab.kinds import registry
 from modellab.kinds.gpt_kind import GPTAdapter
 from modellab.model.edits import Edits
 from modellab.model.gpt import GPT, Capture, GPTConfig
+from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
@@ -93,6 +95,23 @@ class Loaded:
             logits, _ = self.model(idx, capture=recorded, edits=edits)  # (B, T, V)
         return logits, recorded
 
+    def generate(self, ids: list[int], *, ablation: dict | None = None, **settings) -> Iterator[GenStep]:
+        """Generate one step at a time with the same sampler, cache and switches as Explore."""
+        from modellab.inspect.service import switch_off
+
+        applied = None
+        if ablation is not None:
+            expanded, echo = switch_off(self.adapter, ablation)
+            if echo["count"]:
+                applied = expanded
+        return self.adapter.generate(ids, ablation=applied, **settings)
+
+    def embedding_map(self) -> tuple[Tensor, float]:
+        """The vocabulary's 2-D points and fraction of spread shown, before timeline alignment."""
+        from modellab.inspect.service import pca_points
+
+        return pca_points(self.adapter.embedding_table())
+
     def switch_off(self, parts: list[dict], mode: str = "zero") -> Edits:
         """The `Edits` that switch `parts` off, as Explore's "switch off" does, for `forward`.
 
@@ -140,6 +159,16 @@ class Lab:
                 "Load a run of the GPT kind.",
             )
         return Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)
+
+    def evaluation(self, run_id: str, step: int | None = None) -> dict:
+        """Read a saved evaluation row. Without a step, read the latest evaluation."""
+        store = RunStore(self.data_dir)
+        store.get(run_id, measure=False)
+        for row in reversed(store.read_metrics(run_id)):
+            if row.get("type") == "run.eval" and (step is None or row["step"] == step):
+                return row
+        raise LabError("evaluation_not_found", "The run has no saved evaluation at the requested step.",
+                       "Choose a step at which the run recorded a sample.", status=404)
 
     def text(self, run_id: str, split: str = "train") -> Tensor:
         """The text `run_id` trained on (`split` "train") or was measured on ("val"), as

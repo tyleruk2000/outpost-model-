@@ -21,6 +21,7 @@ from modellab.inspect.service import resolve_prompt, switch_off
 from modellab.kinds import registry
 from modellab.kinds.base import require_ability
 from modellab.kinds.gpt_kind import GPTAdapter
+from modellab.lab import Lab
 from modellab.model.gpt import GPT
 from modellab.model.sampling import MAX_TEMPERATURE
 from modellab.snippets.templates import (
@@ -30,6 +31,7 @@ from modellab.snippets.templates import (
     OPERATIONS,
     TEMPLATES,
     Filled,
+    saved_sample,
 )
 from modellab.tokenisers.prompt import prompt_ids
 from modellab.tokenisers.store import load_tokeniser
@@ -97,6 +99,8 @@ class SnippetRequest(BaseModel):
     forced: dict[int, Whole] = Field(default_factory=dict, max_length=MAX_NEW_TOKENS)
     train_steps: Whole = Field(default=1, ge=1, le=stepping.MAX_STEPS)
     weight: Weight | None = None
+    reference_step: Whole | None = Field(default=None, ge=0)
+    use_cache: Annotated[bool, Strict()] = True
     steps: list[Whole] | None = Field(default=None, max_length=timeline.STEPS_PER_REQUEST)
 
 
@@ -107,23 +111,36 @@ def _refuse(code: str, message: str, hint: str, status: int = 400) -> LabError:
 @router.get("/api/snippets")
 def names() -> list[str]:
     """The snippets there are, one per kind of panel."""
-    return list(TEMPLATES)
+    return [*TEMPLATES, "saved_sample"]
 
 
 @router.post("/api/snippets/{name}")
 def snippet(name: str, body: SnippetRequest, request: Request) -> dict:
     """`{"name", "code", "expects"}`: a program that prints what the panel `name` shows
     for the state in `body`, and what it prints."""
-    if name not in TEMPLATES:
+    if name not in names():
         raise _refuse(
             "snippet_not_found",
             f"There is no snippet called {name!r}.",
-            f"Ask for one of: {', '.join(TEMPLATES)}.",
+            f"Ask for one of: {', '.join(names())}.",
             status=404,
         )
     data_dir = Path(request.app.state.data_dir)
-    filled = fill(data_dir, name, body)
-    code, expects = TEMPLATES[name](filled)
+    if name == "saved_sample":
+        run = RunStore(data_dir).get(body.run_id, measure=False)
+        row = Lab(data_dir).evaluation(run.id, body.step)
+        can_generate = (run.kind == "gpt" and row["step"] in run.steps_available
+                        and run.archive_connected is not False and row.get("sample_settings") is not None)
+        if can_generate:
+            try:
+                _gpt(data_dir, run, row["step"])
+            except LabError:
+                # The saved evaluation remains readable if its weights or tokeniser cannot be opened.
+                can_generate = False
+        code, expects = saved_sample(str(data_dir.resolve()), run.id, row["step"], can_generate)
+    else:
+        filled = fill(data_dir, name, body)
+        code, expects = TEMPLATES[name](filled)
     return {"name": name, "code": code, "expects": expects}
 
 
@@ -185,7 +202,14 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
     }
     values: dict = {**common, **shape, "step": step, "saved": saved}
 
-    if name == "loss_curve":
+    if name == "timeline_map":
+        require_ability(adapter, "timeline")
+        if body.reference_step not in run.steps_available:
+            raise _refuse("bad_reference_step", "The timeline map needs its saved reference step.",
+                          "Ask for the reference step shown with the map.")
+        values["reference_step"] = body.reference_step
+        values["map_tokens"] = len(timeline.shown_ids(vocab)[0])
+    if name in ("loss_curve", "timeline_map"):
         return Filled(**values, text=None, ids=[], whole_ids=[], position=0)
 
     # The prompt: written out as text when it is short, else as its ids.
@@ -227,7 +251,7 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
         if body.neuron is not None:
             _check_range("neuron", body.neuron, 4 * gpt_config.n_embd, "Choose one of the layer's neurons.", "bad_neuron")
         values["neuron"] = body.neuron
-    if name in ("odds", "generate"):
+    if name in ("odds", "ablation", "generate"):
         values.update(temperature=body.temperature, top_k=body.top_k)
     if name == "ablation" and body.ablation is None:
         raise _refuse("bad_ablation", "Say which parts are switched off.", "Switch at least one part off.")
@@ -242,7 +266,7 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
         for index, token in body.forced.items():
             _check_range("step", index, body.new_tokens, "Force a token at one of the steps written.", "bad_position")
             _check_range("token", token, vocab, "Choose a token from the vocabulary.", "bad_token")
-        values.update(seed=body.seed or 0, new_tokens=body.new_tokens, forced=dict(body.forced))
+        values.update(use_cache=body.use_cache, seed=body.seed or 0, new_tokens=body.new_tokens, forced=dict(body.forced))
     if name == "trace_step":
         values["operation"] = _check_operation(body.operation, gpt_config)
     if name == "timeline":

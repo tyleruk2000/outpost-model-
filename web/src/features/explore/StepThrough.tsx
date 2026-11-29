@@ -80,8 +80,6 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
   const [undo, setUndo] = useState<BranchState | null>(null);
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
   const [error, setError] = useState<unknown>(null);
-  // The server says whether it switched anything off; a damaged request it wrote with the whole model is said.
-  const [wroteWhole, setWroteWhole] = useState(false);
   const [{ temperature, topK, seed }, setValues] = useState({ temperature: 1, topK: 0, seed: 0 });
   const [useCache, setUseCache] = useState(true);
   const controller = useRef<AbortController | null>(null);
@@ -95,7 +93,9 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
 
   const draw = shown?.draw;
   const forcedAtStart = draw && state.forced[draw.from];
-  const snippet = shown && draw ? {
+  const wroteWhole = Boolean(ablation && shown?.ablated === false);
+  const confirmed = !ablation || shown?.ablated !== undefined;
+  const snippet = shown && draw && confirmed ? {
     run_id: runId,
     step: checkpoint,
     ids: idsOf(state, draw.from - 1),
@@ -103,8 +103,10 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
     temperature: draw.temperature,
     top_k: draw.top_k,
     seed: draw.seed,
+    // The first step says how this request began. Once the context slides, the sampler recomputes it.
+    use_cache: state.steps[draw.from]?.cache_used,
     ...(forcedAtStart !== undefined ? { forced: { 0: forcedAtStart } } : {}),
-    ...(ablation ? { ablation } : {}),
+    ...(ablation && shown.ablated ? { ablation } : {}),
   } : null;
 
   /** Ask for `count` steps from step `from` of `base`, with a token forced at the first if given. */
@@ -134,7 +136,14 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
         },
         control.signal,
       );
-      if (ablation && done && done.ablated === false) setWroteWhole(true);
+      // Older streams confirm only at the end. Keep that answer with this draw across selection and undo.
+      if (ablation && done?.ablated !== undefined && controller.current === control) {
+        const applied = done.ablated;
+        setState((current) => ({
+          ...current,
+          steps: current.steps.map((step) => step.draw === draw && step.ablated === undefined ? { ...step, ablated: applied } : step),
+        }));
+      }
     } catch (caught) {
       if (!control.signal.aborted) setError(caught);
     } finally {
@@ -223,7 +232,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
         </span>
       </div>
 
-      {ablation ? (
+      {ablation && !wroteWhole ? (
         <p className="explore-panel__note step-damaged">
           Written by the model with <span className="num">{formatCount(ablation.components.length)}</span> {ablation.components.length === 1 ? "part" : "parts"} switched off (see
           the banner above), so the server writes it without the key-value cache. The race below uses the whole model. Changing what is switched off starts the text again.
@@ -272,7 +281,11 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
           />
         </div>
       ) : null}
-      <ReproduceThis name="generate" request={snippet} emptyReason="Choose Next token or Run 20 to generate some text first." />
+      <ReproduceThis
+        name="generate"
+        request={snippet}
+        emptyReason={shown && !confirmed ? "The server has not confirmed whether it switched off the requested parts for this draw." : "Choose Next token or Run 20 to generate some text first."}
+      />
 
       <InferenceView
         step={shown}

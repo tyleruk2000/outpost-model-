@@ -377,6 +377,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
           {(data) =>
             step === undefined ? null : (
               <TimelineMap
+                snippetRunId={snippetRunId}
                 meta={data.meta}
                 frames={mapFrames}
                 step={step}
@@ -434,13 +435,13 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
         </ViewStates>
       </Section>
 
-      <Section title="The sample" lede="What the model wrote at the evaluation nearest the step: 200 tokens, the same seed every time.">
+      <Section title="The sample" lede="What the model wrote at the evaluation nearest the step.">
         {losses.isPending ? (
           <Loading label="Loading the samples" />
         ) : losses.isError ? (
           <ErrorState error={losses.error} retry={() => void losses.refetch()} />
         ) : step === undefined ? null : (
-          <SampleAtStep evals={losses.data.evals} step={step} prompt={typeof run.config.sample_prompt === "string" ? run.config.sample_prompt : ""} />
+          <SampleAtStep runId={run.id} evals={losses.data.evals} step={step} prompt={typeof run.config.sample_prompt === "string" ? run.config.sample_prompt : ""} />
         )}
       </Section>
 

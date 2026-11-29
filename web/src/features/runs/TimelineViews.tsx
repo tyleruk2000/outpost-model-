@@ -243,13 +243,14 @@ export function PassageForm({ passage, preview, onPassage }: PassageFormProps) {
 // ---------------------------------------------------------------- the sample
 
 export interface SampleAtStepProps {
+  runId: string;
   evals: RunLossEval[];
   step: number;
   prompt: string;
 }
 
 /** The sample written at the evaluation nearest `step`. */
-export function SampleAtStep({ evals, step, prompt }: SampleAtStepProps) {
+export function SampleAtStep({ runId, evals, step, prompt }: SampleAtStepProps) {
   const index = nearestStep(
     evals.map((row) => row.step),
     step,
@@ -263,6 +264,7 @@ export function SampleAtStep({ evals, step, prompt }: SampleAtStepProps) {
         {row.step === step ? "" : <>, the nearest to step {formatCount(step)}</>}, continuing <code>{exactText(prompt)}</code>.
       </p>
       <pre className="sample__text">{row.sample}</pre>
+      <ReproduceThis name="saved_sample" request={{ run_id: runId, step: row.step }} />
     </div>
   );
 }

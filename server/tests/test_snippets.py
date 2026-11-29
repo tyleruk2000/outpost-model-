@@ -10,6 +10,7 @@ as ids, switched-off parts, and every step of the walkthrough.
 """
 
 import ast
+import os
 import json
 import math
 import subprocess
@@ -18,9 +19,13 @@ import time
 from pathlib import Path
 
 import pytest
+from conftest import TINY_RUN_CONFIG
 from test_runs_api import sample_config, start, wait_for_status
 
 from modellab.inspect import neurons
+from modellab.tokenisers.store import load_tokeniser
+from modellab.training import loop
+from modellab.training.runs import RunStore
 from modellab.snippets.templates import MAX_TEXT_CHARS, OPERATIONS
 
 SERVER = Path(__file__).resolve().parents[1]
@@ -30,6 +35,7 @@ LONG_TEXT = (
     "First Citizen:\nBefore we proceed any further, hear me speak.\n\nAll:\nSpeak, speak.\n\n"
     "First Citizen:\nYou are all resolved rather to die than to famish?\n\nAll:\nResolved. resolved.\n"
 )
+QUOTED_PROMPT = 'Single and double quotes, \'\'\' and """, a backslash \\ and {braces}.\nSecond line.'
 ALLOWED_IMPORTS = {"modellab.lab", "torch", "math", "json"}
 
 
@@ -37,7 +43,7 @@ ALLOWED_IMPORTS = {"modellab.lab", "torch", "math", "json"}
 
 
 @pytest.fixture(scope="module")
-def runs(trained_lab, trained_run) -> dict:
+def runs(trained_lab, trained_run, bpe_run) -> dict:
     """`full`: every part, a checkpoint at 30; `bare`: no MLP, no position table and no
     layer norm, checkpoints at 10 and 20 and snapshots at 5 and 15. The full run's
     neuron index is built (from a few windows), for the neuron's raises and lowers."""
@@ -48,15 +54,36 @@ def runs(trained_lab, trained_run) -> dict:
     bare = wait_for_status(trained_lab.client, start(trained_lab, config)["id"], "finished", "failed")
     assert bare["status"] == "finished", bare["error"]
     assert bare["snapshots"] == [5, 15] and bare["checkpoints"] == [10, 20]
+    # A valid small vocabulary, with look-ahead and replacement instead of residual addition.
+    dataset = post(trained_lab, "/api/datasets", {"name": "Two characters", "sources": [
+        {"type": "text", "title": "Letters", "text": "ab" * 2048},
+    ]})
+    tokeniser = post(trained_lab, "/api/tokenisers", {"type": "char", "dataset_id": dataset["id"]})
+    config = {**TINY_RUN_CONFIG, "dataset_id": dataset["id"], "tokeniser_id": tokeniser["id"],
+              "steps": 2, "eval_interval": 1, "warmup_steps": 1, "n_embd": 8,
+              "use_residual": False, "use_causal_mask": False}
+    with pytest.MonkeyPatch.context() as patch:
+        # Record non-default settings, then run the copied programs after the defaults return.
+        patch.setattr(loop, "SAMPLE_TOKENS", 7)
+        patch.setattr(loop, "SAMPLE_TEMPERATURE", 0.55)
+        small = wait_for_status(trained_lab.client, start(trained_lab, config)["id"], "finished", "failed")
+    assert small["status"] == "finished", small["error"]
+    # An old evaluation with a retained sample but no generation settings or weights.
+    store = RunStore(trained_lab.data_dir)
+    legacy = store.create("gpt", config)
+    store.append_metric(legacy.id, {
+        "type": "run.eval", "step": 1, "sample": "saved before settings were recorded", "train_loss": 2, "val_loss": 2,
+    })
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(neurons, "MAX_WINDOWS", 20)
-        response = trained_lab.client.post(f"/api/runs/{trained_run['id']}/neurons/build", json={})
-        assert response.status_code == 200, response.json()
-        deadline = time.monotonic() + 60
-        while trained_lab.client.get(f"/api/runs/{trained_run['id']}/neurons/status").json()["state"] == "building":
-            assert time.monotonic() < deadline, "the neuron index did not build"
-            time.sleep(0.05)
-    return {"full": trained_run, "bare": bare}
+        for run in (trained_run, small):
+            response = trained_lab.client.post(f"/api/runs/{run['id']}/neurons/build", json={})
+            assert response.status_code == 200, response.json()
+            deadline = time.monotonic() + 60
+            while trained_lab.client.get(f"/api/runs/{run['id']}/neurons/status").json()["state"] == "building":
+                assert time.monotonic() < deadline, "the neuron index did not build"
+                time.sleep(0.05)
+    return {"full": trained_run, "bare": bare, "bpe": bpe_run, "small": small, "legacy": {"id": legacy.id, "steps_available": []}}
 
 
 def post(lab, path: str, body: dict) -> dict:
@@ -166,7 +193,9 @@ def check_odds(printed, lab, run, body):
 
 
 def check_ablation(printed, lab, run, body):
-    shown = post(lab, "/api/inspect", {**prompt_of(body), "parts": ["odds"], "ablation": body["ablation"]})
+    settings = {key: body[key] for key in ("ablation", "temperature", "top_k") if key in body}
+    shown = post(lab, "/api/inspect", {**prompt_of(body), "parts": ["odds"], **settings})
+    close(printed["adjusted"], pairs(shown["odds"]["adjusted"]))
     close(printed["switched off"], pairs(shown["odds"]["raw"]))
     close(printed["whole model"], pairs(shown["odds"]["baseline"]))
 
@@ -224,9 +253,15 @@ def check_trace_step(printed, lab, run, body):
 
 
 def check_generate(printed, lab, run, body):
-    settings = {key: body[key] for key in ("temperature", "top_k", "seed", "forced", "ablation") if key in body}
-    steps = stream(lab, {**prompt_of(body), "max_new_tokens": body["new_tokens"], "use_cache": False, **settings})
-    close(printed["new tokens"], [step["token"]["id"] for step in steps])
+    settings = {key: body[key] for key in ("temperature", "top_k", "seed", "forced", "ablation", "use_cache") if key in body}
+    steps = stream(lab, {**prompt_of(body), "max_new_tokens": body["new_tokens"], **settings})
+    generated_ids = [step["token"]["id"] for step in steps]
+    close(printed["new tokens"], generated_ids)
+    close(printed["cache used"], [step["cache_used"] for step in steps])
+    if body.get("ablation"):
+        assert all(step["ablated"] for step in steps)
+    tokeniser = load_tokeniser(lab.data_dir, run["config"]["tokeniser_id"])
+    close(printed["text"], tokeniser.decode(generated_ids))
 
 
 def check_one_step(printed, lab, run, body):
@@ -254,6 +289,27 @@ def check_timeline(printed, lab, run, body):
         close(printed[f"step {step}"], (row, entropy), f"step {step}")
 
 
+def check_timeline_map(printed, lab, run, body):
+    shown = lab.client.get(f"/api/runs/{run['id']}/timeline/vocab-map",
+                           params={"steps": body["step"], "reference_step": body["reference_step"]}).json()
+    close(printed["points"], [(p["id"], p["x"], p["y"]) for p in shown["frames"][0]])
+    close(printed["spread"], shown["explained"][0])
+    close(printed["fit"], shown["fit"][0])
+
+
+def check_saved_sample(printed, lab, run, body):
+    rows = lab.client.get(f"/api/runs/{run['id']}/metrics").json()["evals"]
+    row = next(row for row in rows if row["step"] == body["step"])
+    assert printed["saved sample"] == row["sample"]
+    if row["step"] in run["steps_available"]:
+        settings = row["sample_settings"]
+        if run["config"]["steps"] == 2:
+            assert (settings["max_new_tokens"], settings["temperature"]) == (7, 0.55)
+        assert printed["regenerated sample"] == row["sample"]
+    else:
+        assert "regenerated sample" not in printed
+
+
 def prompt_of(body: dict, run_id: bool = True) -> dict:
     """The fields of `body` the panels' routes take for the prompt."""
     keys = ("run_id", "step", "text", "ids", "position") if run_id else ("step", "text", "ids", "position")
@@ -268,6 +324,7 @@ BARE_OPERATIONS = ["tok_emb", "qkv", "scores", "mask", "softmax", "mix", "proj",
 CASES = [
     ("tokens", "full", {"text": PROMPT}, check_tokens),
     ("tokens", "bare", {"ids": IDS, "position": 2, "step": 5}, check_tokens),
+    ("tokens", "full", {"text": QUOTED_PROMPT, "position": 4}, check_tokens),
     ("embeddings", "full", {"text": PROMPT, "position": 3}, check_embeddings),
     ("embeddings", "bare", {"text": PROMPT, "step": 5}, check_embeddings),
     ("neighbours", "full", {"text": PROMPT}, check_neighbours),
@@ -281,7 +338,7 @@ CASES = [
     ("odds", "full", {"text": PROMPT, "temperature": 0}, check_odds),
     ("odds", "full", {"text": PROMPT, "position": 5, "ablation": MEAN_BLOCK}, check_odds),
     ("odds", "bare", {"ids": IDS, "temperature": 1.5}, check_odds),
-    ("ablation", "full", {"text": PROMPT, "ablation": ZERO_PARTS}, check_ablation),
+    ("ablation", "full", {"text": PROMPT, "ablation": ZERO_PARTS, "temperature": 0.4, "top_k": 2}, check_ablation),
     ("ablation", "bare", {"ids": IDS, "ablation": {"components": [{"kind": "block", "layer": 1}], "mode": "zero"}}, check_ablation),
     ("attribution", "full", {"text": PROMPT}, check_attribution),
     ("attribution", "full", {"text": PROMPT, "position": 4, "candidate": 2}, check_attribution),
@@ -296,7 +353,20 @@ CASES = [
       for op in BARE_OPERATIONS],
     ("generate", "full", {"text": PROMPT, "new_tokens": 15, "temperature": 0.8, "top_k": 10, "seed": 3}, check_generate),
     ("generate", "full", {"text": PROMPT, "new_tokens": 6, "seed": 1, "forced": {"2": 5}, "ablation": ZERO_PARTS}, check_generate),
-    ("generate", "bare", {"ids": IDS * 10, "new_tokens": 8, "temperature": 0}, check_generate),
+    # Force the two separate UTF-8 byte tokens for é. Each alone displays as a replacement character.
+    ("generate", "bpe", {"ids": [65], "new_tokens": 2, "forced": {"0": 195, "1": 169}}, check_generate),
+    ("generate", "bare", {"ids": IDS * 10, "new_tokens": 8, "temperature": 0, "step": 5, "use_cache": False}, check_generate),
+    ("generate", "full", {"ids": IDS * 9, "new_tokens": 5, "seed": 1, "use_cache": True}, check_generate),
+    ("generate", "small", {"text": "abba", "new_tokens": 5, "seed": 1, "use_cache": True}, check_generate),
+    ("neuron", "small", {"text": "abba", "layer": 0, "neuron": 1}, check_neuron),
+    *[("trace_step", "small", {"ids": [1, 2, 1], "position": 0, "operation": op}, check_trace_step)
+      for op in ("replace_attn", "replace_mlp", "softmax", "mix")],
+    ("timeline_map", "bare", {"step": 5, "reference_step": 15}, check_timeline_map),
+    ("timeline_map", "full", {"step": 30, "reference_step": 30}, check_timeline_map),
+    ("saved_sample", "full", {"step": 30}, check_saved_sample),
+    ("saved_sample", "small", {"step": 1}, check_saved_sample),
+    ("saved_sample", "small", {"step": 2}, check_saved_sample),
+    ("saved_sample", "legacy", {"step": 1}, check_saved_sample),
     ("one_step", "full", {"step": 30, "train_steps": 2, "weight": {"parameter": "blocks.0.attn.qkv.weight", "index": [3, 5]}},
      check_one_step),
     ("one_step", "full", {"step": 0, "seed": 5}, check_one_step),
@@ -312,6 +382,8 @@ def case_id(case) -> str:
     detail = body.get("operation") or ",".join(sorted(key for key in body if key not in ("text", "ids")))
     if len(body.get("text", "")) > len(PROMPT):
         detail += "long"
+    if name == "saved_sample":
+        detail += str(body["step"])
     return f"{name}-{run}-{detail}" if detail else f"{name}-{run}"
 
 
@@ -324,11 +396,13 @@ import torch
 programs = json.load(open(sys.argv[1]))
 results = {}
 for case, code in programs.items():
-    torch.set_grad_enabled(True)  # as a fresh Python would start
+    previous_grad = not case.startswith("one_step")
+    torch.set_grad_enabled(previous_grad)  # training snippets may follow an inspection or a user's no_grad
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
             exec(compile(code, case, "exec"), {"__name__": "__main__"})
+        assert torch.is_grad_enabled() == previous_grad, "the snippet changed the caller's gradient mode"
         results[case] = {"out": out.getvalue(), "error": None}
     except Exception:
         results[case] = {"out": out.getvalue(), "error": traceback.format_exc()}
@@ -350,7 +424,7 @@ def executed(trained_lab, runs, tmp_path_factory) -> dict:
     (folder / "runner.py").write_text(RUNNER)
     started = time.monotonic()
     # Without MODELLAB_DATA: each program names the data folder itself.
-    env = {key: value for key, value in __import__("os").environ.items() if key != "MODELLAB_DATA"}
+    env = {key: value for key, value in os.environ.items() if key != "MODELLAB_DATA"}
     done = subprocess.run(
         [sys.executable, str(folder / "runner.py"), str(folder / "programs.json"), str(folder / "results.json")],
         cwd=SERVER, env=env, capture_output=True, text=True, timeout=300, check=False,
@@ -382,7 +456,7 @@ def test_snippets_are_short_and_import_only_the_lab_torch_and_math(executed):
         imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         imported |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
         assert imported <= ALLOWED_IMPORTS, (case, imported)
-        lines = [line for line in code.splitlines() if not line.startswith("    ") or not line.strip()[:1].isdigit()]
+        lines = code.splitlines()
         assert len(lines) <= 30, (case, len(lines), code)
         assert code.startswith("# Run in the repository's server folder: `cd server && uv run python`"), case
         assert "MODELLAB_DATA" in code.splitlines()[0]
@@ -415,20 +489,19 @@ def test_text_is_written_as_one_string_literal(trained_lab, runs, text):
     assert "exec" not in calls and "eval" not in calls
 
 
-def test_a_hostile_text_runs_and_reproduces_the_tokens(trained_lab, runs, tmp_path):
-    text = HOSTILE[3] + HOSTILE[1] + HOSTILE[4]
-    body = {"run_id": runs["full"]["id"], "text": text}
-    code = post(trained_lab, "/api/snippets/tokens", body)["code"]
-    done = subprocess.run([sys.executable, "-c", code], cwd=SERVER, capture_output=True, text=True, timeout=120, check=False)
-    assert done.returncode == 0, done.stderr
-    assert "owned" not in done.stdout
-    check_tokens(parse(done.stdout), trained_lab, runs["full"], body)
+def test_a_hostile_text_runs_and_reproduces_the_tokens(trained_lab, runs, executed):
+    """Quotes, backslashes, braces and a line break remain ordinary text in the copied program."""
+    case = next(case for case in CASES if case[2].get("text") == QUOTED_PROMPT)
+    key = case_id(case)
+    result = executed["results"][key]
+    assert result["error"] is None
+    check_tokens(parse(result["out"]), trained_lab, runs["full"], executed["bodies"][key])
 
 
 def test_a_long_text_is_written_as_ids_and_a_very_long_one_refused(trained_lab, runs):
     long = LONG_TEXT * (MAX_TEXT_CHARS // len(LONG_TEXT) + 1)
     code = post(trained_lab, "/api/snippets/surprise", {"run_id": runs["full"]["id"], "text": long})["code"]
-    assert repr(long) not in code and "ids = [" in code
+    assert repr(long) not in code and len(code.splitlines()) <= 30
     ast.parse(code)
     response = trained_lab.client.post("/api/snippets/surprise", json={"run_id": runs["full"]["id"], "text": long * 30})
     assert response.status_code == 400 and response.json()["error"]["code"] == "snippet_too_long"
@@ -458,6 +531,8 @@ def test_a_long_text_is_written_as_ids_and_a_very_long_one_refused(trained_lab, 
         ("one_step", {"weight": {"parameter": "x'); import os; ('", "index": [0]}}, 422, "invalid_request"),
         ("one_step", {"weight": {"parameter": "no.such.weight", "index": [0]}}, 400, "bad_weight"),
         ("timeline", {"text": "a", "steps": [3]}, 400, "bad_steps"),
+        ("saved_sample", {"step": 3}, 404, "evaluation_not_found"),
+        ("timeline_map", {"step": 30, "reference_step": 3}, 400, "bad_reference_step"),
         ("surprise", {"ids": [3]}, 400, "bad_prompt"),
     ],
 )

@@ -136,6 +136,7 @@ interface Recorded {
   inspects: InspectRequest[];
   attributions: AttributionRequest[];
   generates: GenerateRequest[];
+  snippets: Record<string, unknown>[];
 }
 
 function routes(recorded: Recorded, overrides: FakeRoutes = {}): FakeRoutes {
@@ -146,6 +147,10 @@ function routes(recorded: Recorded, overrides: FakeRoutes = {}): FakeRoutes {
     "POST /api/inspect": inspectRoute(recorded.inspects),
     "POST /api/inspect/attribution": attributionRoute(recorded.attributions),
     "POST /api/generate": generateRoute(recorded.generates),
+    ...Object.fromEntries(["generate", "ablation"].map((name) => [`POST /api/snippets/${name}`, (init?: RequestInit) => {
+      recorded.snippets.push(JSON.parse(String(init?.body)));
+      return { body: { name, code: "print(1)", expects: "Prints the selection." } };
+    }])),
     ...overrides,
   };
 }
@@ -172,7 +177,7 @@ function renderAt(path: string) {
   );
 }
 
-const recorder = (): Recorded => ({ inspects: [], attributions: [], generates: [] });
+const recorder = (): Recorded => ({ inspects: [], attributions: [], generates: [], snippets: [] });
 const address = () => new URLSearchParams(screen.getByTestId("address").textContent ?? "");
 const never = () => new Promise<Response>(() => undefined);
 
@@ -251,6 +256,13 @@ describe("Attribution and switching off", () => {
     expect(rows[0]).toHaveTextContent("Switched off ≤ 15.0%");
     expect(rows[0]).toHaveTextContent("Whole model 50.0%");
     expect(rows[3]).toHaveTextContent("Switched off 25.0%");
+    fireEvent.change(within(odds).getByRole("spinbutton", { name: "Temperature value" }), { target: { value: "0.6" } });
+    fireEvent.change(within(odds).getByRole("spinbutton", { name: "Top-k" }), { target: { value: "2" } });
+    await waitFor(() => expect(damagedOdds(recorded).at(-1)).toMatchObject({ temperature: 0.6, top_k: 2 }));
+    await userEvent.click(within(odds).getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(recorded.snippets.at(-1)).toMatchObject({
+      temperature: 0.6, top_k: 2, ablation: { mode: "zero", components: [{ kind: "head", layer: 0, head: 1 }] },
+    }));
   });
 
   it("says the model is damaged, lists what is off and what the server applied, with its note, and puts everything back", async () => {
@@ -362,6 +374,10 @@ describe("Attribution and switching off", () => {
     await waitFor(() => expect(recorded.generates).toHaveLength(1));
     expect(recorded.generates[0]?.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 0 }], mode: "mean" });
     expect(step).not.toHaveTextContent("the server says it wrote this text with the whole model");
+    await userEvent.click(within(step).getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(recorded.snippets.at(-1)).toMatchObject({
+      use_cache: false, ablation: { components: [{ kind: "head", layer: 0, head: 0 }], mode: "mean" },
+    }));
 
     // The cache race is the whole model's, as the note says.
     expect(step).toHaveTextContent("The race below uses the whole model.");
@@ -377,6 +393,9 @@ describe("Attribution and switching off", () => {
     const step = await screen.findByRole("region", { name: "Step through" });
     await userEvent.click(within(step).getByRole("button", { name: "Next token" }));
     expect(await within(step).findByText(/the server says it wrote this text with the whole model/)).toBeInTheDocument();
+    await userEvent.click(within(step).getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(recorded.snippets.at(-1)).toMatchObject({ use_cache: false }));
+    expect(recorded.snippets.at(-1)).not.toHaveProperty("ablation");
   });
 
   it("leaves out parts the model does not have, and says so", async () => {

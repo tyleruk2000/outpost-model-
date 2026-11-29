@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 # How the panels' prompts reach a program: as the text itself when it is this short,
 # else as its token ids (a long text would bury the code).
 MAX_TEXT_CHARS = 2_000
-WRAP = 88  # the width a long list of ids is wrapped to
+SHORT_LIST = 88  # keep long input data on a single, horizontally scrollable line
 
 
 # The literal helpers: the only way a value reaches a program.
@@ -48,20 +48,13 @@ def _float(value: float) -> str:
     return repr(float(value))
 
 
-def _ints(values: list[int], indent: str = "") -> str:
-    """A list of whole numbers as Python source, wrapped over lines when it is long."""
+def _ints(values: list[int]) -> str:
+    """Whole numbers as a list; keep a long prompt together on one source line."""
     items = [_int(value) for value in values]
     flat = "[" + ", ".join(items) + "]"
-    if len(flat) <= WRAP:
+    if len(flat) <= SHORT_LIST:
         return flat
-    lines, line = [], ""
-    for item in items:
-        if line and len(line) + len(item) + 2 > WRAP - 4:
-            lines.append(line.rstrip())
-            line = ""
-        line += item + ", "
-    lines.append(line.rstrip())
-    return "[\n" + "\n".join(f"{indent}    {line}" for line in lines) + f"\n{indent}]"
+    return f"list(map(int, {_str(' '.join(items))}.split()))"
 
 
 def _str(value: str) -> str:
@@ -111,6 +104,9 @@ class Filled:
     seed: int | None = None
     operation: str | None = None
     neuron: int | None = None
+    reference_step: int | None = None
+    map_tokens: int = 0
+    use_cache: bool = False
     new_tokens: int = 20
     forced: dict[int, int] = field(default_factory=dict)
     train_steps: int = 1
@@ -132,18 +128,16 @@ RUN_THIS = (
 )
 
 
-def _head(f: Filled, *, no_grad: bool = True, maths: bool = False) -> list[str]:
+def _head(f: Filled, *, maths: bool = False) -> list[str]:
     """The first lines of every program: how to run it, and the step loaded."""
     lines = [
         RUN_THIS,
         "import math" if maths else None,
         "import torch",
         "from modellab.lab import open_lab",
-        "",
         f"lab = open_lab({_str(f.data_dir)})",
         f"loaded = lab.load({_str(f.run_id)}, step={_int(f.step)})  # {_what(f)}",
         "gpt = loaded.model  # the hand-written GPT of modellab/model/gpt.py",
-        "torch.set_grad_enabled(False)  # only looking: no gradients" if no_grad else None,
     ]
     return [line for line in lines if line is not None]
 
@@ -176,16 +170,20 @@ def _code(lines: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _inspection(f: Filled, lines: list[str], *, maths: bool = False) -> str:
+    """Inspect without leaving the learner's Python session in a different gradient mode."""
+    return _code([*_head(f, maths=maths), "with torch.no_grad():", *["    " + line for line in lines]])
+
+
 def tokens(f: Filled) -> tuple[str, str]:
     """The Tokens panel: the prompt as ids, how many, and the chosen one."""
     lines = [
-        *_head(f, no_grad=False),
         *_prompt(f),
         'print("ids:", ids)  # what the model is given: one id per token',
         'print("tokens:", (len(ids), gpt.config.block_size))  # how many, of the context it can read',
         'print("chosen:", (p, ids[p], loaded.tokeniser.token_text(ids[p])))  # its index, id and text',
     ]
-    return _code(lines), (
+    return _inspection(f, lines), (
         "Prints the prompt's token ids, how many there are beside the model's context, and the chosen token's "
         "index, id and text: the Tokens panel's list and facts."
     )
@@ -193,7 +191,7 @@ def tokens(f: Filled) -> tuple[str, str]:
 
 def embeddings(f: Filled) -> tuple[str, str]:
     """The Embeddings panel: the chosen token's row, its position's row, and their sum."""
-    lines = [*_head(f), *_prompt(f), 'r4 = lambda vector: [round(x, 4) for x in vector.tolist()]  # 4 places, as the panel']
+    lines = [*_prompt(f), 'r4 = lambda vector: [round(x, 4) for x in vector.tolist()]  # 4 places, as the panel']
     lines.append("token = gpt.tok_emb.weight[ids[p]]  # (C,): row ids[p] of the token table")
     lines.append('print("token:", r4(token))')
     if f.use_position:
@@ -206,13 +204,12 @@ def embeddings(f: Filled) -> tuple[str, str]:
     else:
         lines.append("# This model was built without a position table: the token's row is what enters the first block.")
         said = "the token's row of the token table (this model has no position table)"
-    return _code(lines), f"Prints {said}, {f.n_embd} numbers each, as the Embeddings panel's strips show them."
+    return _inspection(f, lines), f"Prints {said}, {f.n_embd} numbers each, as the Embeddings panel's strips show them."
 
 
 def neighbours(f: Filled) -> tuple[str, str]:
     """The Embeddings panel's nearest neighbours of the chosen token."""
     lines = [
-        *_head(f),
         *_prompt(f),
         "table = gpt.tok_emb.weight  # (V, C): one row per token",
         "unit = torch.nn.functional.normalize(table, dim=-1)  # each row scaled to length 1",
@@ -221,13 +218,12 @@ def neighbours(f: Filled) -> tuple[str, str]:
         "nearest = [int(i) for i in order if i != ids[p]][:10]  # the token itself left out",
         'print("nearest:", [(loaded.tokeniser.token_text(i), round(float(similarity[i]), 4)) for i in nearest])',
     ]
-    return _code(lines), "Prints the 10 tokens whose embeddings point most nearly the same way as the chosen token's, with their cosine similarity."
+    return _inspection(f, lines), "Prints the 10 tokens whose embeddings point most nearly the same way as the chosen token's, with their cosine similarity."
 
 
 def vocab_map(f: Filled) -> tuple[str, str]:
     """The vocabulary map: every token's row of the table as a point in 2-D (PCA)."""
     lines = [
-        *_head(f),
         *_prompt(f),
         "table = gpt.tok_emb.weight  # (V, C)",
         "centred = table - table.mean(dim=0, keepdim=True)  # each row less the average row",
@@ -240,13 +236,12 @@ def vocab_map(f: Filled) -> tuple[str, str]:
         'print("point:", [round(v, 4) for v in points[ids[p]].tolist()])  # the chosen token on the map',
         'print("first points:", [[round(v, 4) for v in point] for point in points[:3].tolist()])  # tokens 0, 1 and 2',
     ]
-    return _code(lines), "Prints where the chosen token lies on the vocabulary map (x, y), and where tokens 0, 1 and 2 lie."
+    return _inspection(f, lines), "Prints where the chosen token lies on the vocabulary map (x, y), and where tokens 0, 1 and 2 lie."
 
 
 def attention_row(f: Filled) -> tuple[str, str]:
     """The Attention panel: how much the chosen token looks at each token, in one head."""
     lines = [
-        *_head(f),
         *_prompt(f),
         f"layer, head = {_int(f.layer)}, {_int(f.head)}  # counted from 0",
         "logits, capture = loaded.forward(ids)  # capture.attn: one (1, H, T, T) pattern per layer",
@@ -255,7 +250,7 @@ def attention_row(f: Filled) -> tuple[str, str]:
         'print("strongest:", (int(row.argmax()), loaded.tokeniser.token_text(ids[int(row.argmax())])))',
         "# capture.attn[layer][0, head] is the head's whole (T, T) pattern, every token's row.",
     ]
-    return _code(lines), (
+    return _inspection(f, lines), (
         f"Prints how much the chosen token looks at each of the prompt's tokens in layer {f.layer + 1}, head "
         f"{f.head + 1} (layer {f.layer}, head {f.head} counted from 0), and the token it looks at most."
     )
@@ -264,7 +259,6 @@ def attention_row(f: Filled) -> tuple[str, str]:
 def logit_lens(f: Filled) -> tuple[str, str]:
     """The Layers panel: the logit lens, the model's guess if it stopped after each block."""
     lines = [
-        *_head(f),
         *_prompt(f),
         _LIKELIEST[0],
         "logits, capture = loaded.forward(ids)  # capture.resid: the stream after the embeddings, then each block",
@@ -277,7 +271,7 @@ def logit_lens(f: Filled) -> tuple[str, str]:
         "    shown = (name(guess), round(probs[guess].item(), 4), rank, round(probs[answer].item(), 4))",
         '    print(f"stage {stage}:", shown)  # top guess, its probability; the answer\'s rank and probability',
     ]
-    return _code(lines), (
+    return _inspection(f, lines), (
         f"Prints, for each of the {f.n_layer + 1} stages (after the embeddings, then after each block), the "
         "top guess and its probability, then the final answer's rank and probability there."
     )
@@ -309,8 +303,9 @@ def _adjust_lines(f: Filled, scores: str, out: str) -> list[str]:
     if f.top_k and f.top_k < f.vocab_size:
         lines += [
             f"kept = torch.topk({scores}, {_int(f.top_k)}).indices  # top-k: only the {f.top_k} highest scores",
-            f"{scores} = {scores} + torch.full_like({scores}, float(\"-inf\")).index_fill(0, kept, 0.0)",
+            f"filtered = {scores} + torch.full_like({scores}, float(\"-inf\")).index_fill(0, kept, 0.0)",
         ]
+        scores = "filtered"  # retain the original scores to break ties in the probability table
     if f.temperature < 1e-4:
         lines.append(f"{out} = torch.zeros_like({scores}).index_fill(0, {scores}.argmax().view(1), 1.0)"
                      "  # temperature 0: greedy, all on the top score")
@@ -321,7 +316,7 @@ def _adjust_lines(f: Filled, scores: str, out: str) -> list[str]:
 
 def odds(f: Filled) -> tuple[str, str]:
     """The Odds panel: the likeliest next tokens, raw and as temperature and top-k reshape them."""
-    lines = [*_head(f), *_prompt(f), *_LIKELIEST]
+    lines = [*_prompt(f), *_LIKELIEST]
     if f.ablation:
         lines += _switch_off_lines(f)
         lines.append("logits, _ = loaded.forward(ids, capture=False, edits=edits)  # (1, T, V), parts switched off")
@@ -336,7 +331,7 @@ def odds(f: Filled) -> tuple[str, str]:
     ]
     said = " with the parts switched off" if f.ablation else ""
     settings = f"temperature {f.temperature:g}" + (f" and top-k {f.top_k}" if f.top_k else "")
-    return _code(lines), (
+    return _inspection(f, lines), (
         f"Prints the 5 likeliest next tokens{said} with their probabilities: raw, then at {settings}, "
         "as the Odds panel lists them."
     )
@@ -345,24 +340,27 @@ def odds(f: Filled) -> tuple[str, str]:
 def ablation(f: Filled) -> tuple[str, str]:
     """Switching off: the odds with the parts switched off, beside the whole model's."""
     lines = [
-        *_head(f),
         *_prompt(f),
         *_LIKELIEST,
         *_switch_off_lines(f),
-        "for label, edited in [(\"switched off\", edits), (\"whole model\", None)]:",
-        "    logits, _ = loaded.forward(ids, capture=False, edits=edited)  # (1, T, V)",
-        "    probs = torch.softmax(logits[0, p], dim=-1)",
-        '    print(f"{label}:", [(name(i), round(probs[i].item(), 4)) for i in likeliest(probs.tolist(), logits[0, p].tolist())])',
+        "def top(probs, scores):",
+        "    return [(name(i), round(probs[i].item(), 4)) for i in likeliest(probs.tolist(), scores.tolist())]",
+        "whole = loaded.forward(ids, capture=False)[0][0, p]",
+        'print("whole model:", top(torch.softmax(whole, dim=-1), whole))',
+        "scores = loaded.forward(ids, capture=False, edits=edits)[0][0, p]",
+        'print("switched off:", top(torch.softmax(scores, dim=-1), scores))',
+        *_adjust_lines(f, "scores", "adjusted"),
+        'print("adjusted:", top(adjusted, scores))',
     ]
-    return _code(lines), (
-        "Prints the 5 likeliest next tokens with the parts switched off, then the whole model's, "
-        "with their probabilities."
+    return _inspection(f, lines), (
+        "Prints the whole model's raw odds, then the raw and temperature-adjusted odds with parts switched off, "
+        "including the five likeliest tokens under each setting."
     )
 
 
 def attribution(f: Filled) -> tuple[str, str]:
     """Attribution: how much each part of the model pushed one candidate's score."""
-    lines = [*_head(f), *_prompt(f)]
+    lines = [*_prompt(f)]
     if f.candidate is None:
         lines.append("candidate = int(loaded.forward(ids, capture=False)[0][0, p].argmax())  # the likeliest next token")
     else:
@@ -388,7 +386,7 @@ def attribution(f: Filled) -> tuple[str, str]:
         'print("logit:", round(float(loaded.forward(ids, capture=False)[0][0, p, candidate]), 4))  # the sum of all the above',
     ]
     parts = "every head and attention bias" + (" and every MLP" if f.use_mlp else "")
-    return _code(lines), (
+    return _inspection(f, lines), (
         f"Prints each part's direct push on the candidate's score (the embeddings, {parts}), the final norm's "
         "bias, and the real score they add up to: the Attribution panel's bars."
     )
@@ -397,7 +395,6 @@ def attribution(f: Filled) -> tuple[str, str]:
 def surprise(f: Filled) -> tuple[str, str]:
     """Surprise: how unexpected the model finds each token of a text, read in windows."""
     lines = [
-        *_head(f, maths=True),
         *_prompt(f, cut=False, position=False),
         "B = gpt.config.block_size  # the context: a longer text is read in windows that overlap by half",
         "starts = [*range(0, len(ids) - B, max(1, B // 2)), len(ids) - B] if len(ids) > B else [0]",
@@ -415,7 +412,7 @@ def surprise(f: Filled) -> tuple[str, str]:
         "worst = sorted(losses, key=lambda i: -losses[i])[:5]",
         'print("most surprising:", [(i, loaded.tokeniser.token_text(ids[i]), round(losses[i], 4)) for i in worst])',
     ]
-    return _code(lines), (
+    return _inspection(f, lines, maths=True), (
         "Prints the mean loss over the text, its perplexity, the loss of guessing at random, and the 5 most "
         "surprising tokens (index, text, loss): the Surprise panel's figures."
     )
@@ -425,7 +422,6 @@ def neuron(f: Filled) -> tuple[str, str]:
     """Neurons: the MLP neurons most active at the chosen token, and what one of them writes."""
     add = "x + " if f.use_residual else ""
     lines = [
-        *_head(f),
         *_prompt(f),
         f"layer = {_int(f.layer)}  # counted from 0",
         "logits, capture = loaded.forward(ids)",
@@ -433,7 +429,7 @@ def neuron(f: Filled) -> tuple[str, str]:
         "x = capture.resid[layer]  # (1, T, C): the stream entering the block",
         f"x = {add}block.attn(block.ln_1(x))[0]  # after its attention",
         "acts = torch.nn.functional.gelu(block.mlp.fc(block.ln_2(x)))[0, p]  # (4C,): every neuron, after GELU",
-        "top = torch.topk(acts, 20)",
+        "top = acts.topk(min(20, len(acts)))",
         'print("most active:", [(int(n), round(float(a), 4)) for a, n in zip(top.values, top.indices)])',
     ]
     if f.neuron is not None:
@@ -448,12 +444,12 @@ def neuron(f: Filled) -> tuple[str, str]:
         else:
             lines.append("effect = gpt.head.weight @ column  # (V,): its direct push on every token's score")
         lines += [
-            'print("raises:", [(loaded.tokeniser.token_text(int(i)), round(float(v), 4)) for v, i in zip(*torch.topk(effect, 10))])',
-            'print("lowers:", [(loaded.tokeniser.token_text(int(i)), round(float(v), 4)) for v, i in zip(*torch.topk(effect, 10, largest=False))])',
+            'print("raises:", [(loaded.tokeniser.token_text(int(i)), round(float(v), 4)) for v, i in zip(*torch.topk(effect, min(10, len(effect))))])',
+            'print("lowers:", [(loaded.tokeniser.token_text(int(i)), round(float(v), 4)) for v, i in zip(*torch.topk(effect, min(10, len(effect)), largest=False))])',
         ]
-    said = f", then the 10 tokens neuron {f.neuron} raises and lowers most" if f.neuron is not None else ""
-    return _code(lines), (
-        f"Prints the 20 neurons of layer {f.layer + 1} (layer {f.layer} counted from 0) most active at the chosen "
+    said = f", then the {min(10, f.vocab_size)} tokens neuron {f.neuron} raises and lowers most" if f.neuron is not None else ""
+    return _inspection(f, lines), (
+        f"Prints the {min(20, 4 * f.n_embd)} neurons of layer {f.layer + 1} (layer {f.layer} counted from 0) most active at the chosen "
         f"token, with their activations{said}."
     )
 
@@ -539,7 +535,7 @@ def trace_step(f: Filled) -> tuple[str, str]:
     """The Walkthrough: one step of the forward pass, for the chosen token."""
     op = f.operation
     maths = op in HEAD_OPERATIONS and op != "qkv"
-    lines = [*_head(f, maths=maths), *_prompt(f), "logits, capture = loaded.forward(ids)  # capture.resid: the stream before each block",
+    lines = [*_prompt(f), "logits, capture = loaded.forward(ids)  # capture.resid: the stream before each block",
              *_trace_body(f)]
     if op == "qkv":
         lines += [f'print("{name}:", [round(v, 4) for v in {name[0]}[p].tolist()])' for name in ("query", "key", "value")]
@@ -555,42 +551,30 @@ def trace_step(f: Filled) -> tuple[str, str]:
     else:
         lines.append('print("out:", [round(v, 4) for v in out.tolist()])')
         said = "the step's output for the chosen token (minus infinity where the mask hides a score)"
-    return _code(lines), f"Prints {said}, as the Walkthrough shows it."
+    return _inspection(f, lines, maths=maths), f"Prints {said}, as the Walkthrough shows it."
 
 
 def generate(f: Filled) -> tuple[str, str]:
     """Step through: generation, one token at a time, with the panel's seed."""
-    lines = [*_head(f), *_prompt(f, cut=False, position=False)]
+    lines = [
+        *_prompt(f, cut=False, position=False),
+        f"options = dict(max_new_tokens={_int(f.new_tokens)}, seed={_int(f.seed or 0)},",
+        f"               temperature={_float(f.temperature)}, top_k={_int(f.top_k) if f.top_k else 'None'}, use_cache={f.use_cache!r})",
+    ]
     if f.ablation:
-        lines += _switch_off_lines(f)
-    lines += [
-        f"generator = torch.Generator().manual_seed({_int(f.seed or 0)})  # the same seed, the same text",
-        "sequence = list(ids)",
-    ]
+        mode = _word(f.ablation["mode"], ("zero", "mean"))
+        lines.append(f"options['ablation'] = dict(components={_off(f.ablation)}, mode={mode})")
     if f.forced:
-        forced = "{" + ", ".join(f"{_int(k)}: {_int(v)}" for k, v in sorted(f.forced.items())) + "}"
-        lines.append(f"forced = {forced}  # step -> the token chosen there instead")
-    edits = ", edits=edits" if f.ablation else ""
+        forced = ", ".join(f"{_int(k)}: {_int(v)}" for k, v in sorted(f.forced.items()))
+        lines.append(f"options['forced'] = {{{forced}}}  # step to the token chosen there")
     lines += [
-        f"for step in range({_int(f.new_tokens)}):",
-        f"    logits, _ = loaded.forward(sequence[-gpt.config.block_size:], capture=False{edits})  # the last context's worth",
-        "    scores = logits[0, -1]  # (V,): for the token after the last",
-        *[f"    {line}" for line in _adjust_lines(f, "scores", "probs")],
-        "    ends = probs.cumsum(dim=-1)  # the tokens laid end to end along a line",
-        "    point = torch.rand((), generator=generator) * ends[-1]  # a random point on it",
-        "    picked = int(torch.searchsorted(ends, point, right=True))  # the token it lands on",
+        "steps = list(loaded.generate(ids, **options))  # the same sampler Step through uses",
+        'written = [step["token"]["id"] for step in steps]',
+        'print("new tokens:", written)',
+        'print("text:", repr(loaded.decode(written)))',
+        'print("cache used:", [step["cache_used"] for step in steps])',
     ]
-    if f.forced:
-        lines.append("    picked = forced.get(step, picked)  # drawn anyway, so later steps draw the same")
-    lines += [
-        "    sequence.append(picked)",
-        'print("new tokens:", sequence[len(ids):])',
-        'print("text:", repr(loaded.decode(sequence[len(ids):])))',
-    ]
-    return _code(lines), (
-        f"Prints the ids of the {f.new_tokens} tokens written, then their text, as Step through writes them "
-        "with the same seed and settings."
-    )
+    return _inspection(f, lines), "Prints the generated token ids, their decoded text and whether each step used the cache."
 
 
 def one_step(f: Filled) -> tuple[str, str]:
@@ -608,8 +592,9 @@ def one_step(f: Filled) -> tuple[str, str]:
         f"for k in range({_int(f.train_steps)}):",
         f"    inputs, targets = trainer.next_batch({seed})  # (B, T) each: targets are the inputs shifted by one",
         "    optimiser.zero_grad(set_to_none=True)",
-        "    logits, loss = model(inputs, targets)  # forward: the guesses and the loss",
-        "    loss.backward()  # backward: every weight's gradient",
+        "    with torch.enable_grad():  # training needs gradients, whatever ran before this",
+        "        logits, loss = model(inputs, targets)  # forward: the guesses and the loss",
+        "        loss.backward()  # backward: every weight's gradient",
         "    grads = [w.grad for w in model.parameters() if w.grad is not None]",
         "    norm = sum(g.pow(2).sum() for g in grads).sqrt().item()  # their combined size",
         "    if 0 < trainer.grad_clip < norm:  # clipping: scale them all down together",
@@ -642,7 +627,6 @@ def one_step(f: Filled) -> tuple[str, str]:
 def loss_curve(f: Filled) -> tuple[str, str]:
     """The run's loss chart: an evaluation's training and validation losses, measured again."""
     lines = [
-        *_head(f),
         "config = loaded.run.config",
         'B, T = config["batch_size"], config["block_size"]',
         'for split in ["train", "val"]:',
@@ -656,7 +640,7 @@ def loss_curve(f: Filled) -> tuple[str, str]:
         "        losses.append(gpt(inputs, targets)[1].item())",
         '    print(f"{split} loss:", round(sum(losses) / len(losses), 4))',
     ]
-    return _code(lines), (
+    return _inspection(f, lines), (
         f"Prints the training and validation losses an evaluation measures at step {f.step}: the points of "
         "the loss chart at that step."
     )
@@ -665,7 +649,6 @@ def loss_curve(f: Filled) -> tuple[str, str]:
 def timeline(f: Filled) -> tuple[str, str]:
     """The timeline's attention view: one head's row for the chosen token at each saved step."""
     lines = [
-        *_head(f, maths=True),
         *_prompt(f),
         f"layer, head = {_int(f.layer)}, {_int(f.head)}  # counted from 0",
         f"for step in {_ints(f.steps)}:",
@@ -674,10 +657,54 @@ def timeline(f: Filled) -> tuple[str, str]:
         "    entropy = -sum(w * math.log(w) for w in row.tolist() if w > 0)  # 0: one token; higher: spread out",
         '    print(f"step {step}:", ([round(w, 4) for w in row.tolist()], round(entropy, 4)))',
     ]
-    return _code(lines), (
+    return _inspection(f, lines, maths=True), (
         "Prints, for each step, the head's attention row for the chosen token and its entropy: the timeline's "
         "frames."
     )
+
+
+def timeline_map(f: Filled) -> tuple[str, str]:
+    """Turn this frame to the very reference the timeline selected, as one whole map."""
+    lines = [
+        "points, spread = loaded.embedding_map()  # the two principal axes of the embedding table",
+        f"reference = lab.load(loaded.run.id, step={_int(f.reference_step)}).embedding_map()[0]",
+        "points, reference = points.double(), reference.double()",
+    ]
+    if f.reference_step != f.step:
+        lines += [
+            "u, _, vt = torch.linalg.svd(points.T @ reference)  # the best rotation or reflection",
+            "points = points @ (u @ vt)  # align every token before choosing the ones to show",
+        ]
+    lines += [
+        "size = reference.square().sum().item()",
+        "fit = (points - reference).square().sum().item() / size if size else None",
+        'print("fit:", round(fit, 4) if fit is not None else None)',
+        'print("spread:", round(spread, 4))',
+        f'print("points:", [(i, round(x, 4), round(y, 4)) for i, (x, y) in enumerate(points[:{_int(f.map_tokens)}].tolist())])',
+    ]
+    return _inspection(f, lines), f"Prints the fit to step {f.reference_step}, the fraction of spread shown and each displayed token's id and coordinates."
+
+
+def saved_sample(data_dir: str, run_id: str, step: int, regenerate: bool) -> tuple[str, str]:
+    """Read the recorded evaluation even when its weights or original sampling settings are unavailable."""
+    lines = [
+        RUN_THIS,
+        "from modellab.lab import open_lab",
+        f"lab = open_lab({_str(data_dir)})",
+        f"row = lab.evaluation({_str(run_id)}, step={_int(step)})",
+        'print("saved sample:", repr(row["sample"]))',
+    ]
+    if regenerate:
+        lines += [
+            'settings = row["sample_settings"]  # the settings saved when this evaluation ran',
+            f"loaded = lab.load({_str(run_id)}, step={_int(step)})",
+            'prompt = loaded.encode(settings["prompt"])',
+            'options = {k: settings[k] for k in ("max_new_tokens", "temperature", "top_k", "seed", "use_cache")}',
+            'written = [draw["token"]["id"] for draw in loaded.generate(prompt, **options)]',
+            'print("regenerated sample:", repr(loaded.decode(written)))',
+        ]
+        return _code(lines), "Prints the saved text and a fresh continuation using the recorded settings on CPU. Device rounding can change a draw."
+    return _code(lines), "Prints the text saved at this evaluation. Generating it again needs recorded settings and accessible GPT weights at that step."
 
 
 TEMPLATES: dict[str, Callable[[Filled], tuple[str, str]]] = {
@@ -697,4 +724,5 @@ TEMPLATES: dict[str, Callable[[Filled], tuple[str, str]]] = {
     "one_step": one_step,
     "loss_curve": loss_curve,
     "timeline": timeline,
+    "timeline_map": timeline_map,
 }

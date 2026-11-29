@@ -196,6 +196,14 @@ describe("Timeline", () => {
     await userEvent.click(within(await attention.findByRole("listbox")).getAllByRole("option")[1] as HTMLElement);
     fireEvent.change(screen.getByRole("slider", { name: "Step" }), { target: { value: "14" } });
     expect(seen.snippets).toEqual([]);
+    const map = within(screen.getByRole("region", { name: "The vocabulary map" }));
+    await userEvent.click(await map.findByRole("button", { name: "Reproduce this in Python" }));
+    const sample = within(screen.getByRole("region", { name: "The sample" }));
+    const sampleToggle = sample.getByRole("button", { name: "Reproduce this in Python" });
+    sampleToggle.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(sampleToggle).toHaveFocus();
+    await waitFor(() => expect(seen.snippets).toContainEqual({ name: "saved_sample", body: { run_id: RUN, step: 100 } }));
     await userEvent.click(await attention.findByRole("button", { name: "Reproduce this in Python" }));
     const ids = TOKENS.map((token) => token.id);
     await waitFor(() => expect(seen.snippets).toContainEqual({
@@ -206,6 +214,9 @@ describe("Timeline", () => {
     await waitFor(() => expect(seen.snippets).toContainEqual({ name: "surprise", body: { run_id: RUN, step: 150, ids } }));
     fireEvent.change(screen.getByRole("slider", { name: "Step" }), { target: { value: "12" } });
     await waitFor(() => expect(seen.snippets).toContainEqual({ name: "surprise", body: { run_id: RUN, step: 130, ids } }));
+    await waitFor(() => expect(seen.snippets).toContainEqual({
+      name: "timeline_map", body: { run_id: RUN, step: 130, reference_step: 150 },
+    }));
   });
 
   it("reads each view a dozen steps at a time, then the rest with the first answer's tokens and reference", async () => {
