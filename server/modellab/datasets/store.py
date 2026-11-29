@@ -48,7 +48,9 @@ class DatasetInfo:
     created_at: str
     preview: str
     # {"type", "label", "files", "chars"}; a download adds "url", "final_url", "fetched_at",
-    # "content_type" and "bytes", and a public text its "public_id", "licence" and "origin"
+    # "content_type" and "bytes", and a public text its "public_id", "licence" and "origin";
+    # a Hub source has its provenance from `hub.gather` ("hub_id", "revision", "config",
+    # "split", "columns", "rows", "rows_total", "taken", "licence", "fetched_at", ...)
     sources: list[dict] = field(default_factory=list)
     stats: dict | None = None  # `sources.TextStats` of the text read
     status: Status = "ready"

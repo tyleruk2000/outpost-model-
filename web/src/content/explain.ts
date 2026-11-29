@@ -23,6 +23,7 @@ export type ExplainTopic =
   | "lab_overview"
   | "the_model"
   | "datasets"
+  | "hub_datasets"
   | "tokens_char"
   | "tokens_bpe"
   | "tokens_bpe_encode"
@@ -79,6 +80,16 @@ export const explain: Record<ExplainTopic, ExplainEntry> = {
       "Try making one dataset from the built-in sample and one from a whole folder, and compare their sizes; then, on Runs, watch how the gap between the two losses differs.",
     ].join("\n\n"),
     excerpt: "dataset_split",
+  },
+  hub_datasets: {
+    title: "Datasets from the Hugging Face Hub",
+    body: [
+      "The Hugging Face Hub is a public library of datasets (and models) that people and companies share. Each dataset has a *dataset card*: a page saying what the data is, where it came from, how it was gathered and under what licence it may be used. The lab shows the start of the card and its licence before anything is fetched.",
+      "A dataset can come in several *configurations*: versions of it, such as one language of a multilingual corpus. Each configuration has *splits*, usually `train` and `validation` (sometimes `test`): parts its authors set aside for training and for checking. The lab takes the rows of one split, in order, and reads the column, or columns, you choose: plain text; a list of texts, one per line; or a conversation, each turn on its own line as `role: content`. Numbers, labels, images and audio are not text, so they cannot be chosen. It stops at the size you set, with whole rows only, and records how many rows it took of how many.",
+      "The rows come from the Parquet files the Hub's dataset viewer has already converted every public dataset into. Some datasets are made by a *loading script*, a program that has to run to produce the data; the lab never runs a dataset's code, so one the Hub has not converted cannot be used. A *gated* dataset asks each person to accept its terms and sign in, which needs your own access token; the lab does not use tokens yet, so it only links to such a dataset's page.",
+      "Why the licence matters: training text is copied into the model's weights in a blurred way, and a model can repeat passages it saw often. Some licences allow any use, some only research or non-commercial use, some ask that what you make from the data is shared under the same terms, and some datasets state no licence at all, which does not mean anything is allowed. The lab stores the licence, the dataset's id and the revision (the exact version) with every dataset it makes, so you can always say where the text came from.",
+      "Companies care about this for the same reasons, at scale: what a model was trained on decides what it can do, what it may get wrong, and whether it can be used and sold at all. Knowing exactly which text went in (its source, version and licence) is how they answer questions about copyright, private data and bias, and how they make a model again from the same text.",
+    ].join("\n\n"),
   },
   tokens_char: {
     title: "One token per character",

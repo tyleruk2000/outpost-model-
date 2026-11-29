@@ -1,13 +1,14 @@
-"""HTTP routes for datasets and uploads."""
+"""HTTP routes for datasets, uploads and the Hugging Face Hub."""
 
 from dataclasses import asdict
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError
 
 from modellab.config import REPO_ROOT
+from modellab.datasets import hub
 from modellab.datasets.builds import cancel_dataset, retry_dataset
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
 from modellab.datasets.store import create_dataset, delete_dataset, list_datasets, read_dataset
@@ -129,3 +130,25 @@ def retry(dataset_id: str, request: Request) -> dict:
     """Make a failed, cancelled or interrupted dataset again, from what it was asked for."""
     state = request.app.state
     return asdict(retry_dataset(state.data_dir, dataset_id, state.bus))
+
+
+# ---------------------------------------------------------------- the Hugging Face Hub
+# Each of these fetches from the Hub, and only because the person searched or opened a
+# dataset; plain functions, so FastAPI runs them off the event loop.
+
+
+@router.get("/api/hub/datasets")
+def hub_search(search: str = Query("", max_length=200), limit: int = Query(20, ge=1, le=hub.SEARCH_LIMIT)) -> list[dict]:
+    """Public text datasets on the Hugging Face Hub matching `search`."""
+    return hub.search(search, limit)
+
+
+# The id holds a slash ("owner/name"), so the rest of the path is the id; it is checked
+# against the Hub's id form before any request is made.
+@router.get("/api/hub/datasets/{dataset_id:path}")
+def hub_dataset(
+    dataset_id: str, config: str | None = Query(None, max_length=200), split: str | None = Query(None, max_length=200)
+) -> dict:
+    """One dataset on the Hub: its licence, card, configurations, splits and columns, and
+    a preview of the first rows of `config`/`split`."""
+    return hub.dataset_detail(dataset_id, config, split)

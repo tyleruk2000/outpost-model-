@@ -21,6 +21,7 @@ Nothing from these packages is copied into this repository; they are installed b
 | [NumPy](https://numpy.org/) | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Used by PyTorch for tensor conversion |
 | [pypdf](https://github.com/py-pdf/pypdf) | 7.2.0 | BSD-3-Clause | Reading the text layer of PDF dataset sources |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.34 | Apache-2.0 | Reading uploads as they arrive |
+| [PyArrow](https://arrow.apache.org/docs/python/) (`pyarrow`) | 26.0.1 | Apache-2.0 | Reading the Parquet files of Hugging Face Hub datasets (only in the child process that reads a dataset) |
 | [pytest](https://pytest.org/) (development) | 9.2.0 | MIT | The server's tests |
 | [HTTPX](https://www.python-httpx.org/) (development) | 0.29.0 | BSD-3-Clause | The test client |
 | [Hatchling](https://hatch.pypa.io/) (build) | 1.33.0 | MIT | Building the `modellab` package |
@@ -66,3 +67,9 @@ beside it. Each address and licence was checked when the list was written
 | Pride and Prejudice, Frankenstein | Standard Ebooks | Public domain in the USA; the editions are dedicated to the public domain (CC0 1.0) |
 | TinyStories (validation part) | roneneldan/TinyStories on Hugging Face | CDLA-Sharing-1.0 |
 | Names | Andrej Karpathy's makemore repository | MIT licence; the names are from the US Social Security Administration |
+
+Datasets taken from the Hugging Face Hub (`server/modellab/datasets/hub.py`) are not part
+of this repository either. The lab fetches one only when a person asks for it, shows the
+licence its card states (or says that it states none) before fetching, and stores that
+licence, the Hub id and the revision with the dataset it makes. Each dataset stays under
+its own licence; the person choosing it is the one who decides whether it fits their use.

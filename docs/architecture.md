@@ -39,7 +39,10 @@ A typical journey through the code:
 1. **Datasets.** `POST /api/datasets` reads its sources (`datasets/sources.py`): folders
    (`.md`, `.txt`, `.html`, `.htm` and `.pdf`, and any other extension named, as plain
    text), files sent to `POST /api/uploads`, pasted text, the built-in
-   `datasets/sample.txt`, a web address (`fetch.py`) or one of a few public texts. HTML
+   `datasets/sample.txt`, a web address (`fetch.py`), one of a few public texts, or one
+   split of a dataset on the Hugging Face Hub (`hub.py`: the text columns of its rows,
+   from the Hub's own Parquet conversion, a file at a time, decoded with `pyarrow` in
+   the child process, stopping at `max_bytes` and recording "first N rows of M"). HTML
    keeps its text; a PDF's text layer is read (a scan is skipped with that reason);
    anything that is not text is skipped with a reason (`extract.py`). Each file is split
    90/10, and characters, words and lines are counted. Source folders are only ever
@@ -88,6 +91,7 @@ data/
 │   ├── train.txt          the first 90% of every file, joined with blank lines
 │   ├── val.txt            the last 10% of every file, joined the same way
 │   ├── sources/           a copy of each uploaded, pasted or downloaded file, as it came
+│   │                      (for a Hub source, the text taken from its rows, not the Parquet files)
 │   ├── request.json       what was asked for, kept until the dataset is ready (to retry it)
 │   └── encoded/
 │       └── <tokeniser>.<split>.pt  that split as token ids, made once (a byte-pair encode in a child process)
@@ -128,7 +132,8 @@ happened, the hint what to do.
 | --- | --- |
 | System | `GET /api/system` (`device`, `devices`, `torch_version`, `data_dir`, `threads`) |
 | Live events | `GET /api/events` (SSE) |
-| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}`, `DELETE /api/datasets/{id}` (not while building or in use by a tokeniser or run), `POST /api/datasets/{id}/cancel`, `POST /api/datasets/{id}/retry` |
+| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id} \| {type: "hub", id, config, split, column \| columns, max_bytes?, join?}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}`, `DELETE /api/datasets/{id}` (not while building or in use by a tokeniser or run), `POST /api/datasets/{id}/cancel`, `POST /api/datasets/{id}/retry` |
+| Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (public text datasets: id, description, downloads, likes, licence, size category, gated), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, configurations with splits, row counts, Parquet sizes and columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
 | Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `GET /api/runs/{id}/losses` (losses and samples only, with `tokens_per_step`, for comparing runs), `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
@@ -178,7 +183,7 @@ every 15 seconds when nothing happens:
 | `tokeniser.progress` | `tokeniser_id`, `done`, `total` | every 16 merges of a byte-pair tokeniser |
 | `tokeniser.ready` | `tokeniser_id` | a tokeniser has been stored |
 | `tokeniser.failed` | `tokeniser_id` | a byte-pair tokeniser's training failed |
-| `dataset.progress` | `dataset_id`, `stage`, `label`, `done`, `total` (and `source` while downloading) | `stage` "download": at most ten times a second while a source downloads (bytes; `total` null when the server does not say); `stage` "read": after each file is read (files) |
+| `dataset.progress` | `dataset_id`, `stage`, `label`, `done`, `total` (and `source` while downloading) | `stage` "download": at most ten times a second while a source downloads (bytes; `total` null when the server does not say); `stage` "read": after each file is read (files); for a Hub source also "decode" (rows of one Parquet file) and "rows" (rows taken so far of the split's) |
 | `dataset.ready` | `dataset_id` | a dataset that downloaded something is complete |
 | `dataset.failed` | `dataset_id` | it could not be made, or was cancelled; the dataset's `error` says why |
 
@@ -268,7 +273,10 @@ it starts nothing and does not import the app.
   out; the name check keeps out web pages that rebind their own name to 127.0.0.1. The
   Vite dev server's page (`http://127.0.0.1:5173`) passes, as it is on a loopback name.
   The app reaches the internet only when the person asks it to fetch a web address or a
-  public text for a dataset, and only that address: no fonts, scripts or analytics from a
+  public text for a dataset, or searches, opens or takes a dataset from the Hugging Face
+  Hub (huggingface.co and its dataset viewer, datasets-server.huggingface.co, and the
+  storage hosts their downloads redirect to, each checked like any other address), and
+  only then: no fonts, scripts or analytics from a
   CDN, nothing at start-up or in the background, and FastAPI's own documentation pages
   (which load from a CDN) are switched off. A fetch is http or https only; every address
   the name resolves to, and every redirect (at most 5), must be on the public internet

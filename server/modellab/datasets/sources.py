@@ -2,7 +2,8 @@
 
 A dataset is made from any mixture of sources (`Source`): a folder on this machine, a
 file the person uploaded (`uploads.py`), text they pasted, the built-in sample, a web
-address (`fetch.py`), or one of a few well-known public texts (`PUBLIC_TEXTS`). Each is
+address (`fetch.py`), one of a few well-known public texts (`PUBLIC_TEXTS`), or a
+dataset on the Hugging Face Hub (`hub.py`). Each is
 read into text by `extract.py`; `store.py` splits and stores it, with `text_stats`.
 """
 
@@ -11,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from modellab.errors import LabError
 
@@ -92,8 +93,86 @@ class PublicSource(_Source):
     id: str
 
 
+# A dataset id on the Hugging Face Hub ("name" or "owner/name"), and a configuration or
+# split name: checked before any request is made, and encoded wherever they are used.
+HUB_ID_PATTERN = re.compile(r"[\w.-]{1,96}(/[\w.-]{1,96})?", re.ASCII)
+HUB_NAME_PATTERN = re.compile(r"[\w.-]{1,200}", re.ASCII)
+
+
+def check_hub_id(dataset_id: str) -> str:
+    """`dataset_id` if it has the form of a Hub dataset id, else ValueError (no part may
+    be only dots, so an id cannot climb out of the address it is put in)."""
+    if not HUB_ID_PATTERN.fullmatch(dataset_id) or any(set(part) == {"."} for part in dataset_id.split("/")):
+        raise ValueError(f"{dataset_id!r} is not a Hugging Face dataset id such as roneneldan/TinyStories")
+    return dataset_id
+
+
+def check_hub_name(name: str, what: str = "name") -> str:
+    """`name` if it has the form of a configuration or split name, else ValueError."""
+    if not HUB_NAME_PATTERN.fullmatch(name) or set(name) == {"."}:
+        raise ValueError(f"{name!r} is not a {what} name of letters, digits, '_', '-' and '.'")
+    return name
+
+
+class HubSource(_Source):
+    """Rows of one split of a dataset on the Hugging Face Hub (`hub.py`): the chosen text
+    column, or columns, of each row, one passage a row, joined by `join`, up to
+    `max_bytes` of text (whole rows only)."""
+
+    type: Literal["hub"]
+    id: str
+    config: str
+    split: str
+    column: str | None = None
+    columns: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    max_bytes: int = Field(default=MAX_BYTES, ge=1, le=MAX_BYTES)
+    join: str = Field(default="\n\n", max_length=100)
+
+    @field_validator("id")
+    @classmethod
+    def _an_id(cls, value: str) -> str:
+        return check_hub_id(value)
+
+    @field_validator("config", "split")
+    @classmethod
+    def _a_name(cls, value: str, info) -> str:
+        return check_hub_name(value, "configuration" if info.field_name == "config" else "split")
+
+    @field_validator("column")
+    @classmethod
+    def _a_column(cls, value: str | None) -> str | None:
+        return None if value is None else _column_name(value)
+
+    @field_validator("columns")
+    @classmethod
+    def _some_columns(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if len(set(value)) != len(value):
+            raise ValueError("a column is named twice")
+        return [_column_name(name) for name in value]
+
+    @model_validator(mode="after")
+    def _one_way_of_naming_columns(self) -> "HubSource":
+        if (self.column is None) == (self.columns is None):
+            raise ValueError("give either column or columns, not both or neither")
+        return self
+
+    @property
+    def chosen(self) -> list[str]:
+        """The columns to read, in order."""
+        return [self.column] if self.column is not None else list(self.columns or [])
+
+
+def _column_name(name: str) -> str:
+    # Column names are only compared with the dataset's own, never put in an address.
+    if not 1 <= len(name) <= 200 or any(ord(char) < 32 for char in name):
+        raise ValueError(f"{name!r} is not a column name")
+    return name
+
+
 Source = Annotated[
-    FolderSource | UploadSource | TextSource | SampleSource | UrlSource | PublicSource,
+    FolderSource | UploadSource | TextSource | SampleSource | UrlSource | PublicSource | HubSource,
     Field(discriminator="type"),
 ]
 

@@ -81,6 +81,15 @@ class FetchStopped(Exception):
     """A fetch given up because the lab is stopping."""
 
 
+class ServerAnswered(LabError):
+    """`fetch_failed` for a server that answered, but not with the file: `answered` is
+    its status (404, say), for callers that treat some answers as news, not failure."""
+
+    def __init__(self, answered: int, error: LabError) -> None:
+        super().__init__(error.code, error.message, error.hint, error.status)
+        self.answered = answered
+
+
 _REDIRECTS = {301, 302, 303, 307, 308}
 
 
@@ -431,7 +440,9 @@ def _fetch(url: str, watchdog: _Watchdog, on_progress) -> Fetched:
                 current = following
                 continue
             if response.status != 200:
-                raise _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip())
+                raise ServerAnswered(
+                    response.status, _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip())
+                )
             encoding = (response.getheader("Content-Encoding") or "identity").strip().lower()
             if encoding != "identity":
                 raise _fetch_failed(url, f"the server sent it compressed ({encoding}), which the lab does not unpack")

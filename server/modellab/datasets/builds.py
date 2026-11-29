@@ -6,6 +6,9 @@ A build has two halves:
    folder's files are read where they are; an upload is copied, pasted text written, and
    a web address or public text downloaded, into the build's `sources/` folder (kept with
    the dataset). Downloads report `dataset.progress` (`stage: "download"`, in bytes).
+   A Hugging Face Hub source (`hub.py`) fetches its split's Parquet files one at a
+   time, each decoded in a child process of its own (`stage: "decode"`) into one text
+   file kept in `sources/`, until its `max_bytes` is reached (`stage: "rows"`).
 2. **Reading** (`build_process.read_files`): extracting the text of each file, splitting
    it and counting it. This is the CPU-heavy half.
 
@@ -39,6 +42,7 @@ from pydantic import TypeAdapter
 from modellab.datasets import build_process
 from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
+from modellab.datasets import hub
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
 from modellab.datasets.store import (
@@ -148,6 +152,8 @@ def _label(data_dir: Path, source) -> str:
         return src.public_text(source.id)["title"]
     if isinstance(source, src.UrlSource):
         return source.url
+    if isinstance(source, src.HubSource):
+        return f"{source.id} ({source.config}, {source.split})"
     return "The built-in sample"
 
 
@@ -156,7 +162,7 @@ def needs_background(data_dir: Path, sources: list) -> bool:
     to at most `IN_REQUEST_BYTES`: only such a build is quick enough for the request."""
     total = 0
     for source in sources:
-        if isinstance(source, src.UrlSource | src.PublicSource):
+        if isinstance(source, src.UrlSource | src.PublicSource | src.HubSource):
             return True
         if isinstance(source, src.FolderSource):
             for _, path, kind in ex.find_files(Path(source.path), source.extensions):
@@ -183,21 +189,49 @@ def needs_background(data_dir: Path, sources: list) -> bool:
 # ---------------------------------------------------------------- gathering
 
 
+def _progress_for(dataset_id: str, index: int, bus):
+    """`(stage, label) -> on_progress(done, total)`: each callback publishes
+    `dataset.progress` events at most every `_PROGRESS_SECONDS` (and the last one)."""
+
+    def progress_for(stage: str, label: str):
+        last = 0.0
+
+        def progress(done: int, total: int | None) -> None:
+            nonlocal last
+            now = time.monotonic()
+            if now - last >= _PROGRESS_SECONDS or done == total:
+                last = now
+                bus.publish({
+                    "type": "dataset.progress", "dataset_id": dataset_id, "stage": stage,
+                    "source": index, "label": label, "done": done, "total": total,
+                })  # fmt: skip
+
+        return progress
+
+    return progress_for
+
+
 def _download(dataset_id: str, index: int, label: str, url: str, bus, should_stop) -> fe.Fetched:
-    """Fetch `url`, publishing `dataset.progress` events at most every `_PROGRESS_SECONDS`."""
-    last = 0.0
+    """Fetch `url`, publishing `dataset.progress` events (`stage: "download"`)."""
+    return fe.fetch(url, on_progress=_progress_for(dataset_id, index, bus)("download", label), should_stop=should_stop)
 
-    def progress(done: int, total: int | None) -> None:
-        nonlocal last
-        now = time.monotonic()
-        if now - last >= _PROGRESS_SECONDS or done == total:
-            last = now
-            bus.publish({
-                "type": "dataset.progress", "dataset_id": dataset_id, "stage": "download",
-                "source": index, "label": label, "done": done, "total": total,
-            })  # fmt: skip
 
-    return fe.fetch(url, on_progress=progress, should_stop=should_stop)
+def _decoder(staging: Path, should_stop, progress_for):
+    """`decode(entry)` for a Hub source: `hub.read_parquet` on one Parquet file, in a
+    child process (as reading is), each in a folder of its own under `staging`."""
+
+    def decode(entry: dict) -> dict:
+        out = staging / f".decode-{uuid.uuid4().hex[:8]}"
+        out.mkdir()
+        progress = progress_for("decode", entry["label"])
+        try:
+            if READ_IN_CHILD:
+                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), hub.read_parquet)
+            return hub.read_parquet([entry], out, lambda done, total, _: progress(done, total))
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+
+    return decode
 
 
 def _gather(data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, should_stop) -> tuple[list, list]:
@@ -236,6 +270,12 @@ def _gather(data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, 
             add(source.title, copy, "text")
         elif isinstance(source, src.SampleSource):
             add("sample.txt", SAMPLE_PATH, "text")
+        elif isinstance(source, src.HubSource):
+            progress_for = _progress_for(dataset_id, index, bus)
+            decode = _decoder(staging, should_stop, progress_for)
+            text, provenance = hub.gather(source, kept, number, should_stop, progress_for, decode)
+            summary.update(provenance)
+            add(summary["label"], text, "text")
         else:  # a download: an address the person gave, or a public text
             if isinstance(source, src.PublicSource):
                 entry = src.public_text(source.id)
@@ -269,13 +309,14 @@ def _gather(data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, 
 # ---------------------------------------------------------------- reading, and the result
 
 
-def _read_in_child(manifest: list, staging: Path, build: "_Build", progress) -> dict:
-    """`read_files` in a child process, ended if the build stops or takes too long."""
-    process, queue = build_process.start(manifest, staging, READ)
+def _read_in_child(manifest: list, out: Path, should_stop, progress, read=None) -> dict:
+    """`read` (`READ`, unless given) in a child process writing into `out`, ended if the
+    build stops or takes too long; returns the `result.json` it writes."""
+    process, queue = build_process.start(manifest, out, read or READ)
     deadline = time.monotonic() + BUILD_SECONDS
     try:
         while True:
-            if build.stop.is_set():
+            if should_stop():
                 raise _Stopped
             if time.monotonic() > deadline:
                 raise LabError(
@@ -297,7 +338,7 @@ def _read_in_child(manifest: list, staging: Path, build: "_Build", progress) -> 
             if message[0] == "progress":
                 progress(*message[1:])
             elif message[0] == "ready":
-                return json.loads((staging / "result.json").read_text(encoding="utf-8"))
+                return json.loads((out / "result.json").read_text(encoding="utf-8"))
             elif message[0] == "lab_error":
                 raise LabError(message[1], message[2], message[3])
             else:
@@ -396,7 +437,7 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build) -
         staging.mkdir(parents=True)
         manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set)
         if READ_IN_CHILD:
-            result = _read_in_child(manifest, staging, build, progress)
+            result = _read_in_child(manifest, staging, build.stop.is_set, progress)
         else:
             result = READ(manifest, staging, progress)
         finished = _finished(info, sources, summaries, result)

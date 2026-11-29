@@ -1,0 +1,490 @@
+"""Datasets from the Hugging Face Hub: search, a dataset's detail and preview, and
+building a dataset from a split's Parquet files.
+
+No test reaches the internet. A small HTTP server on this machine (`hub_site`) stands in
+for both of the Hub's hosts (its API and its dataset viewer) and for the storage host it
+sends file downloads on to; `hub.HUB_URL` and `hub.VIEWER_URL` are pointed at it, and its
+address is added to the fetcher's test-only `ALLOWED_PRIVATE_ENDPOINTS`.
+"""
+
+import http.server
+import io
+import json
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import pyarrow
+import pyarrow.parquet
+import pytest
+
+from modellab.app import create_app
+from modellab.datasets import builds, hub
+from modellab.datasets import fetch as fetching
+from modellab.datasets.store import create_dataset, read_dataset
+from test_dataset_builds import Recorder, leftovers
+from test_datasets import wait_built
+
+STRING = {"dtype": "string", "_type": "Value"}
+
+
+def parquet(table: dict) -> bytes:
+    """A Parquet file holding `table` (column name -> values), as the viewer converts to."""
+    buffer = io.BytesIO()
+    pyarrow.parquet.write_table(pyarrow.table(table), buffer, row_group_size=40)
+    return buffer.getvalue()
+
+
+def story(i: int) -> str:
+    return f"Story {i}: once upon a time there was a fox."
+
+
+# What the fixture Hub holds. Each dataset: what the Hub's API says about it, what the
+# viewer says (features and splits per configuration), and its Parquet files.
+STORIES = {
+    "train": [{"text": [story(i) for i in range(start, start + 100)], "title": [f"Title {i}" for i in range(start, start + 100)],
+               "score": list(range(start, start + 100))} for start in (0, 100, 200)],
+    "validation": [{"text": [f"Valid {i}." for i in range(20)], "title": [f"V{i}" for i in range(20)], "score": list(range(20))}],
+}  # fmt: skip
+CHAT = {
+    "train": [{
+        "messages": [[{"role": "user", "content": f"Hi {i}"}, {"role": "assistant", "content": f"Hello {i}"}] for i in range(10)],
+        "tags": [["a", "b"] for _ in range(10)],
+        "picture": [b"\x89PNG" for _ in range(10)],
+    }],
+}  # fmt: skip
+
+
+def _info(dataset_id: str, **more) -> dict:
+    return {"id": dataset_id, "sha": "0123abcd" * 5, "private": False, "gated": False, "disabled": False, "downloads": 7,
+            "likes": 3, "tags": ["modality:text", "size_categories:n<1K"], "siblings": [{"rfilename": "README.md"}],
+            "description": "\n\t\n\tA fixture dataset.\n\nSecond paragraph.\n\nThird.\n\nFourth.… See the full description on the dataset page: x",
+            **more}  # fmt: skip
+
+
+DATASETS: dict[str, dict] = {
+    "lab/stories": {
+        "info": _info("lab/stories", cardData={"license": "mit"}),
+        "features": {"text": STRING, "title": STRING, "score": {"dtype": "int64", "_type": "Value"}},
+        "files": STORIES,
+    },
+    "lab/chat": {
+        "info": _info("lab/chat"),
+        "features": {"messages": [{"content": STRING, "role": STRING}], "tags": {"_type": "Sequence", "feature": STRING},
+                     "picture": {"_type": "Image"}},
+        "files": CHAT,
+    },  # fmt: skip
+    "lab/script": {"info": _info("lab/script", siblings=[{"rfilename": "script.py"}])},  # the viewer has nothing
+    "lab/gated": {"info": _info("lab/gated", gated="manual"), "features": {"text": STRING}, "files": STORIES},
+    "lab/elsewhere": {"info": _info("lab/elsewhere"), "features": {"text": STRING}, "files": STORIES, "redirect": "elsewhere"},
+    "lab/huge": {"info": _info("lab/huge"), "features": {"text": STRING}, "files": STORIES, "claimed_size": 60_000_000},
+    "lab/slow": {"info": _info("lab/slow"), "features": {"text": STRING}, "files": STORIES, "slow": True},
+    "lab/pictures": {"info": _info("lab/pictures", tags=["modality:image"])},
+}
+_BYTES = {
+    (dataset_id, split, index): parquet(table)
+    for dataset_id, entry in DATASETS.items()
+    for split, tables in entry.get("files", {}).items()
+    for index, table in enumerate(tables)
+}
+
+
+@dataclass
+class HubSite:
+    base: str
+    port: int
+    requests: list[str]  # every path asked for, with its query
+    release: threading.Event  # lets a slow download finish
+
+
+def _handler(requests: list[str], release: threading.Event, other_port: int):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args) -> None:
+            pass
+
+        def send(self, status: int, body: bytes, kind: str = "application/json", **headers: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def json(self, value: object, status: int = 200) -> None:
+            self.send(status, json.dumps(value).encode())
+
+        def do_GET(self) -> None:  # noqa: N802 - the name http.server calls
+            requests.append(self.path)
+            parts = urlsplit(self.path)
+            query = {name: values[0] for name, values in parse_qs(parts.query).items()}
+            path = parts.path
+            base = f"http://127.0.0.1:{self.server.server_address[1]}"
+            if path == "/api/datasets":
+                found = [entry["info"] for name, entry in DATASETS.items() if query.get("search", "") in name]
+                return self.json(found[: int(query.get("limit", "20"))])
+            if path.startswith("/api/datasets/"):
+                entry = DATASETS.get(unquote(path.removeprefix("/api/datasets/")))
+                return self.json(entry["info"]) if entry else self.json({"error": "Invalid username or password."}, 401)
+            entry = DATASETS.get(query.get("dataset", ""))
+            if path in ("/info", "/parquet", "/first-rows"):
+                if entry is None or "features" not in entry:
+                    return self.json({"error": "The dataset viewer doesn't support this dataset."}, 501)
+                splits = {split: {"name": split, "num_examples": sum(len(t["text" if "text" in t else "messages"]) for t in tables),
+                                  "num_bytes": 1000} for split, tables in entry["files"].items()}  # fmt: skip
+                config = {"features": entry["features"], "splits": splits}
+                if path == "/info":
+                    return self.json({"dataset_info": config if "config" in query else {"default": config}, "partial": False})
+                if path == "/parquet":
+                    files = [{"dataset": query["dataset"], "config": "default", "split": split, "filename": f"{index:04d}.parquet",
+                              "url": f"{base}/datasets/{query['dataset']}/resolve/refs%2Fconvert%2Fparquet/default/{split}/{index:04d}.parquet",
+                              "size": entry.get("claimed_size", len(_BYTES[(query["dataset"], split, index)]))}
+                             for split, tables in entry["files"].items() for index in range(len(tables))]  # fmt: skip
+                    files.append({"config": "default", "split": "train", "filename": "9999.parquet",
+                                  "url": "https://elsewhere.example/evil.parquet", "size": 10})  # not this dataset's: ignored
+                    return self.json({"parquet_files": files, "partial": False})
+                table = pyarrow.parquet.read_table(io.BytesIO(_BYTES[(query["dataset"], query["split"], 0)]))
+                rows = [{"row_idx": i, "row": row, "truncated_cells": []} for i, row in enumerate(table.to_pylist()) if i < 100]
+                return self.json({"rows": [{**r, "row": {k: v for k, v in r["row"].items() if k != "picture"}} for r in rows]})
+            if path.startswith("/datasets/") and "/resolve/" in path:
+                dataset_id, _, rest = path.removeprefix("/datasets/").partition("/resolve/")
+                entry = DATASETS[dataset_id]
+                split, name = unquote(rest).split("/")[-2:]
+                if entry.get("redirect") == "elsewhere":  # to another server on this machine: never allowed
+                    return self.send(302, b"", "text/plain", Location=f"http://127.0.0.1:{other_port}/stolen")
+                # As the Hub does: on to where the file is stored.
+                return self.send(307, b"", "text/plain", Location=f"/storage/{dataset_id}/{split}/{name}")
+            if path.startswith("/storage/"):
+                owner, name, split, file = path.removeprefix("/storage/").split("/")
+                data = _BYTES[(f"{owner}/{name}", split, int(file.split(".")[0]))]
+                if DATASETS[f"{owner}/{name}"].get("slow"):
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data[:1])
+                    self.wfile.flush()
+                    release.wait(10)
+                    try:
+                        self.wfile.write(data[1:])
+                    except OSError:
+                        pass
+                    return None
+                return self.send(200, data, "application/octet-stream")
+            return self.send(404, b"not here", "text/plain")
+
+    return Handler
+
+
+@pytest.fixture(scope="module")
+def hub_site():
+    requests: list[str] = []
+    release = threading.Event()
+    other = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _handler([], release, 0))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _handler(requests, release, other.server_address[1]))
+    for s in (server, other):
+        s.daemon_threads = True
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    yield HubSite(base=f"http://127.0.0.1:{port}", port=port, requests=requests, release=release)
+    release.set()
+    for s in (server, other):
+        s.shutdown()
+        s.server_close()
+
+
+@pytest.fixture
+def site(hub_site, monkeypatch):
+    """The fixture Hub, standing in for the real one, with its request log cleared."""
+    monkeypatch.setattr(hub, "HUB_URL", hub_site.base)
+    monkeypatch.setattr(hub, "VIEWER_URL", hub_site.base)
+    monkeypatch.setattr(fetching, "ALLOWED_PRIVATE_ENDPOINTS", {("127.0.0.1", hub_site.port)})
+    hub_site.requests.clear()
+    hub_site.release.clear()
+    return hub_site
+
+
+def fetched_files(site: HubSite) -> list[str]:
+    return [path for path in site.requests if path.startswith("/storage/")]
+
+
+def make(lab, **source) -> dict:
+    r = lab.client.post("/api/datasets", json={"name": "hub", "sources": [{"type": "hub", "config": "default", **source}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "building"
+    return r.json()
+
+
+def text_of(lab, dataset_id: str) -> str:
+    folder = lab.data_dir / "datasets" / dataset_id
+    return (folder / "train.txt").read_text(encoding="utf-8") + "|" + (folder / "val.txt").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- search and detail
+
+
+def test_search_lists_public_text_datasets_with_what_the_hub_reports(lab, site):
+    r = lab.client.get("/api/hub/datasets", params={"search": "lab/", "limit": 20})
+    assert r.status_code == 200
+    found = {entry["id"]: entry for entry in r.json()}
+    assert "lab/pictures" not in found  # images only
+    stories = found["lab/stories"]
+    assert stories == {
+        "id": "lab/stories", "description": "A fixture dataset.", "downloads": 7, "likes": 3, "licence": "mit",
+        "rows": "n<1K", "modalities": ["text"], "gated": False, "gated_reason": None, "url": f"{site.base}/datasets/lab/stories",
+    }  # fmt: skip
+    assert found["lab/chat"]["licence"] is None
+    assert found["lab/gated"]["gated"] is True and "access token" in found["lab/gated"]["gated_reason"]
+    assert site.requests == ["/api/datasets?search=lab%2F&limit=20"]
+
+
+def test_a_search_is_encoded_and_its_limit_bounded(lab, site):
+    lab.client.get("/api/hub/datasets", params={"search": "a&limit=1 b"})
+    assert parse_qs(urlsplit(site.requests[0]).query) == {"search": ["a&limit=1 b"], "limit": ["20"]}
+    assert lab.client.get("/api/hub/datasets", params={"limit": 101}).status_code == 422
+    assert lab.client.get("/api/hub/datasets", params={"search": "x" * 201}).status_code == 422
+    assert len(site.requests) == 1
+
+
+def test_a_dataset_shows_its_configurations_columns_licence_and_card(lab, site):
+    r = lab.client.get("/api/hub/datasets/lab/stories")
+    assert r.status_code == 200
+    detail = r.json()
+    assert (detail["id"], detail["licence"], detail["licence_note"], detail["revision"]) == ("lab/stories", "mit", None, "0123abcd" * 5)
+    assert detail["card"] == ["A fixture dataset.", "Second paragraph.", "Third."]
+    assert (detail["usable"], detail["gated"], detail["loading_script"], detail["url"]) == (True, False, False, f"{site.base}/datasets/lab/stories")
+    (config,) = detail["configs"]
+    assert config["name"] == "default"
+    train = config["splits"][0]
+    assert (train["name"], train["rows"], train["parquet_files"], train["fetchable"]) == ("train", 300, 3, True)
+    assert train["parquet_bytes"] == sum(len(_BYTES[("lab/stories", "train", i)]) for i in range(3))
+    assert config["columns"] == [
+        {"name": "text", "type": "text", "text": True, "rule": "string"},
+        {"name": "title", "type": "text", "text": True, "rule": "string"},
+        {"name": "score", "type": "not text (int64)", "text": False, "rule": None},
+    ]
+    preview = detail["preview"]
+    assert (preview["config"], preview["split"], preview["columns"], preview["reason"]) == ("default", "train", ["text", "title"], None)
+    assert len(preview["rows"]) == 20 and preview["rows"][0] == {"text": story(0), "title": "Title 0"}
+    assert not fetched_files(site)  # looking is not fetching
+
+
+def test_a_preview_of_a_chosen_split_and_of_a_conversation(lab, site):
+    preview = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "default", "split": "validation"}).json()["preview"]
+    assert preview["split"] == "validation" and preview["rows"][0] == {"text": "Valid 0.", "title": "V0"}
+    detail = lab.client.get("/api/hub/datasets/lab/chat").json()
+    assert detail["licence"] is None and detail["licence_note"] == "The dataset's card states no licence."
+    kinds = {column["name"]: (column["rule"], column["type"]) for column in detail["configs"][0]["columns"]}
+    assert kinds["messages"][0] == "chat" and kinds["tags"][0] == "strings"
+    assert kinds["picture"] == (None, "not text (an image)")
+    assert detail["preview"]["rows"][0] == {"messages": "user: Hi 0\nassistant: Hello 0", "tags": "a\nb"}
+    r = lab.client.get("/api/hub/datasets/lab/stories", params={"split": "nope"})
+    assert r.status_code == 404 and r.json()["error"]["code"] == "hub_split_not_found"
+
+
+@pytest.mark.parametrize("path", ["../etc/passwd", "lab/stories/extra", "a%20b/c", "lab/%2E%2E", "x" * 97])
+def test_a_name_that_is_not_a_hub_id_is_refused_before_any_request(lab, site, path):
+    r = lab.client.get(f"/api/hub/datasets/{path}")
+    assert r.status_code in (404, 422), r.text
+    if r.status_code == 422:
+        assert r.json()["error"]["code"] == "hub_bad_name"
+    assert site.requests == []
+
+
+def test_a_bad_configuration_name_is_refused_before_any_request(lab, site):
+    r = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "a/b"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "hub_bad_name" and site.requests == []
+
+
+def test_an_unknown_dataset_is_not_found(lab, site):
+    r = lab.client.get("/api/hub/datasets/lab/nothing")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "hub_not_found"
+
+
+def test_a_gated_dataset_is_reported_with_a_link_and_not_looked_into(lab, site):
+    detail = lab.client.get("/api/hub/datasets/lab/gated").json()
+    assert detail["gated"] is True and detail["usable"] is False and "gated" in detail["reason"]
+    assert detail["url"] == f"{site.base}/datasets/lab/gated" and detail["configs"] == [] and detail["preview"] is None
+    assert site.requests == ["/api/datasets/lab/gated"]
+
+
+def test_a_dataset_with_only_a_loading_script_is_refused_with_the_reason(lab, site):
+    detail = lab.client.get("/api/hub/datasets/lab/script").json()
+    assert detail["usable"] is False and detail["loading_script"] is True
+    assert "loading script" in detail["reason"] and "never runs a dataset's code" in detail["reason"]
+
+
+def test_a_split_whose_first_file_is_too_large_says_so(lab, site):
+    train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
+    assert train["fetchable"] is False and "60 MB" in train["reason"] and "50 MB" in train["reason"]
+
+
+# ---------------------------------------------------------------- building a dataset
+
+
+def test_a_build_takes_whole_rows_up_to_max_bytes_and_fetches_no_more_files(lab, site):
+    made = make(lab, id="lab/stories", split="train", column="text", max_bytes=1000)
+    info = wait_built(lab, made["id"])
+    assert info.status == "ready", info.error
+    (summary,) = info.sources
+    passages = [story(i) for i in range(summary["rows"])]
+    assert len("\n\n".join(passages).encode()) <= 1000 < len("\n\n".join([*passages, story(len(passages))]).encode())
+    assert summary["taken"] == f"first {summary['rows']} rows of 300" and summary["complete"] is False
+    assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]  # the rest were not needed
+    # Every passage is in the dataset, split as any text is: the last tenth to validation.
+    assert text_of(lab, made["id"]).replace("|", "") == "\n\n".join(passages)
+
+
+def test_a_build_records_provenance_and_licence(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    (summary,) = info.sources
+    assert {key: summary[key] for key in ("type", "hub_id", "revision", "config", "split", "columns", "rows", "rows_total", "licence")} == {
+        "type": "hub", "hub_id": "lab/stories", "revision": "0123abcd" * 5, "config": "default", "split": "validation",
+        "columns": ["text"], "rows": 20, "rows_total": 20, "licence": "mit",
+    }  # fmt: skip
+    assert summary["taken"] == "all 20 rows" and summary["complete"] is True and summary["fetched_at"]
+    assert summary["parquet_files"] == [{"url": f"{site.base}/datasets/lab/stories/resolve/refs%2Fconvert%2Fparquet/default/validation/0000.parquet",
+                                         "bytes": len(_BYTES[("lab/stories", "validation", 0)])}]  # fmt: skip
+    kept = sorted(path.name for path in (lab.data_dir / "datasets" / info.id / "sources").iterdir())
+    assert kept == ["1-lab-stories-default-validation.txt"]  # the text taken, not the Parquet file
+
+
+def test_a_build_takes_files_in_order_until_the_split_ends(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    assert info.sources[0]["taken"] == "all 300 rows"
+    assert fetched_files(site) == [f"/storage/lab/stories/train/000{i}.parquet" for i in range(3)]
+    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(300))
+
+
+def test_two_columns_make_one_passage_a_row_joined_as_asked(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"], join="\n---\n")["id"])
+    assert text_of(lab, info.id).replace("|", "") == "\n---\n".join(f"V{i}\nValid {i}." for i in range(20))
+
+
+def test_conversations_and_lists_of_texts_are_flattened(lab, site):
+    info = wait_built(lab, make(lab, id="lab/chat", split="train", columns=["messages", "tags"])["id"])
+    assert info.status == "ready", info.error
+    assert text_of(lab, info.id).replace("|", "").startswith("user: Hi 0\nassistant: Hello 0\na\nb\n\nuser: Hi 1")
+
+
+@pytest.mark.parametrize(
+    ("source", "code", "words"),
+    [
+        ({"id": "lab/chat", "split": "train", "column": "picture"}, "hub_column_not_text", "an image"),
+        ({"id": "lab/stories", "split": "train", "column": "score"}, "hub_column_not_text", "int64"),
+        ({"id": "lab/stories", "split": "train", "column": "missing"}, "hub_column_not_found", "missing"),
+        ({"id": "lab/script", "split": "train", "column": "text"}, "hub_no_parquet", "loading script"),
+        ({"id": "lab/gated", "split": "train", "column": "text"}, "hub_gated", "gated"),
+        ({"id": "lab/huge", "split": "train", "column": "text"}, "hub_file_too_large", "60 MB"),
+        ({"id": "lab/elsewhere", "split": "train", "column": "text"}, "fetch_failed", "not a public internet address"),
+        ({"id": "lab/stories", "split": "test", "column": "text"}, "hub_split_not_found", "test"),
+    ],
+)
+def test_a_source_that_cannot_be_taken_fails_the_build_with_the_reason(lab, site, source, code, words):
+    info = wait_built(lab, make(lab, **source)["id"])
+    assert info.status == "failed" and info.error["code"] == code and words in info.error["message"], info.error
+    if code != "fetch_failed":
+        assert fetched_files(site) == []  # refused before any file was fetched
+    if code == "hub_gated":
+        assert site.requests == ["/api/datasets/lab/gated"]
+    assert leftovers(lab) == []
+
+
+def test_cancelling_a_build_mid_download_leaves_nothing_building(lab, site):
+    bus = Recorder()
+    made = create_dataset(lab.data_dir, "slow", sources=[_source(id="lab/slow", split="train", column="text")], bus=bus)
+    deadline = time.monotonic() + 10
+    while not any(event.get("stage") == "download" for event in bus.events):
+        assert time.monotonic() < deadline, "the download did not start"
+        time.sleep(0.02)
+    r = lab.client.post(f"/api/datasets/{made.id}/cancel")
+    assert r.status_code == 200 and r.json()["error"]["code"] == "dataset_cancelled"
+    thread = builds._builds.get(made.id)
+    assert thread is None  # no longer registered as building
+    deadline = time.monotonic() + 5
+    while leftovers(lab):  # the build's thread sees the stop and clears its staging folder
+        assert time.monotonic() < deadline, leftovers(lab)
+        time.sleep(0.02)
+    site.release.set()
+    assert read_dataset(lab.data_dir, made.id).status == "failed"
+    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+
+
+def _source(**fields):
+    from modellab.datasets.sources import HubSource
+
+    return HubSource(type="hub", config="default", **fields)
+
+
+def test_progress_is_published_while_downloading_and_decoding(lab, site):
+    bus = Recorder()
+    made = create_dataset(lab.data_dir, "d", sources=[_source(id="lab/stories", split="validation", column="text")], bus=bus)
+    wait_built(lab, made.id)
+    stages = {event["stage"] for event in bus.events if event["type"] == "dataset.progress"}
+    assert {"download", "decode", "rows", "read"} <= stages
+    rows = [event for event in bus.events if event.get("stage") == "rows"]
+    assert (rows[-1]["done"], rows[-1]["total"]) == (20, 20)
+
+
+def test_parquet_is_decoded_in_the_child_process(lab, site, child_reads):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"], timeout=60)
+    assert info.status == "ready", info.error
+    assert info.sources[0]["rows"] == 20
+
+
+def test_a_hub_source_takes_no_options_it_does_not_know(lab, site):
+    def post(**source):
+        body = {"name": "x", "sources": [{"type": "hub", "id": "lab/stories", "config": "default", "split": "train", **source}]}
+        return lab.client.post("/api/datasets", json=body)
+
+    assert post(column="text", allow_private=True).status_code == 422
+    assert post(column="text", columns=["text"]).status_code == 422
+    assert post().status_code == 422
+    assert post(column="text", max_bytes=50_000_001).status_code == 422
+    assert post(column="text", id="../x").status_code == 422
+    assert site.requests == []
+
+
+# ---------------------------------------------------------------- nothing on its own
+
+
+def test_nothing_is_requested_when_the_lab_starts_or_lists_datasets(site, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from conftest import TEST_HOSTS
+
+    with TestClient(create_app(tmp_path / "data", allowed_hosts=TEST_HOSTS)) as client:
+        assert client.get("/api/datasets").status_code == 200
+        assert client.get("/api/system").status_code == 200
+    assert site.requests == []
+
+
+def test_the_server_does_not_import_pyarrow_until_a_hub_dataset_is_read():
+    code = "import sys, modellab.datasets.routes, modellab.datasets.builds; assert 'pyarrow' not in sys.modules"
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=60)
+
+
+# ---------------------------------------------------------------- the rules for text
+
+
+def test_what_counts_as_text():
+    assert hub.describe_column(STRING) == ("string", "text")
+    assert hub.describe_column({"dtype": "large_string", "_type": "Value"})[0] == "string"
+    assert hub.describe_column({"_type": "List", "feature": STRING})[0] == "strings"
+    assert hub.describe_column([STRING])[0] == "strings"
+    assert hub.describe_column({"_type": "Sequence", "feature": {"role": STRING, "content": STRING}})[0] == "chat"
+    assert hub.describe_column({"_type": "ClassLabel", "names": ["a"]}) == (None, "not text (a class label)")
+    assert hub.describe_column({"_type": "Audio"}) == (None, "not text (audio)")
+    assert hub.describe_column({"a": STRING}) == (None, "not text (a record of several fields)")
+    assert hub.describe_column([{"dtype": "float32", "_type": "Value"}])[0] is None
+
+
+def test_how_cells_are_flattened():
+    assert hub.flatten(None, "string") == "" and hub.flatten("a\x00b", "string") == "ab"
+    assert hub.flatten(["a", None, "", "b"], "strings") == "a\nb"
+    turns = {"role": ["user", "assistant"], "content": ["Hi", "Hello"]}  # stored as a record of lists
+    assert hub.flatten(turns, "chat") == "user: Hi\nassistant: Hello"
+    assert hub.flatten([{"role": "user", "content": None}, {"role": "system", "content": "Be kind"}], "chat") == "system: Be kind"
+    assert hub.passage({"a": "x", "b": "", "c": "z"}, [("a", "string"), ("b", "string"), ("c", "string")]) == "x\nz"

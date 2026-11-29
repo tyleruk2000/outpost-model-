@@ -101,6 +101,11 @@ A piece of text BPE works within: a run of non-space characters with at most one
 in front, or a single whitespace character. Merges never cross a chunk's edge. See
 [tokens](concepts/tokens.md).
 
+### Configuration (configurations)
+
+One version of a dataset on the Hugging Face Hub, such as one language of a
+multilingual corpus; each has its own columns and splits. A Hub source names one.
+
 ### Context length (`block_size`, context)
 
 *(setting)* The most tokens the model can read at once: there is one position embedding
@@ -125,6 +130,12 @@ token, averaged over every position. See
 HTML and PDF, and any other extension named), uploads, pasted text, a web address or a
 public text, read as written, with the last tenth of each file held back for validation. See
 [tokens](concepts/tokens.md).
+
+### Dataset card
+
+The page that describes a dataset on the Hugging Face Hub: what the data is, where it
+came from and its licence. The lab shows its first paragraphs and its licence before
+fetching anything.
 
 ### Device (`device`)
 
@@ -166,6 +177,12 @@ only. See
 
 A token chosen by you for a step instead of the one drawn. The random draw is still
 made, so later steps draw as they would have. See [sampling](concepts/sampling.md).
+
+### Gated dataset (gated)
+
+A dataset on the Hugging Face Hub whose owners ask each person to accept their terms
+and sign in before reading it. Fetching one needs the person's own access token, which
+the lab does not use yet, so it only links to the dataset's page.
 
 ### GELU
 
@@ -228,6 +245,12 @@ shift, before each part of a block and at the end (`ln_1`, `ln_2`, `ln_f`). The
 *(setting)* How big a step the optimiser takes; under AdamW, roughly how far each weight
 moves per step. It warms up, then decays to a tenth. See
 [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Loading script
+
+A program some Hugging Face datasets need to run to produce their data. The lab never
+runs a dataset's code: it reads only the Parquet files the Hub has converted the data
+into, so a dataset with a script and no conversion cannot be used.
 
 ### Logit
 
@@ -342,6 +365,12 @@ on from it. A step that saves a checkpoint saves no snapshot. See
 
 Turning scores into probabilities: `exp(zᵢ) / Σ exp(zⱼ)`, each between 0 and 1, all
 summing to 1. See [sampling](concepts/sampling.md).
+
+### Split (splits, dataset split)
+
+A part of a dataset its authors set aside, usually `train` and `validation`; a Hub
+source takes the rows of one. Not the same as the lab's own training and validation
+splits, which it cuts from every dataset's text.
 
 ### Step
 
