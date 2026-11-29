@@ -1,0 +1,60 @@
+# For coding agents
+
+This repository is Model lab, a local teaching app for learning how language models
+are trained. Read `README.md`, `CONTRIBUTING.md` and `docs/architecture.md` first.
+
+A large piece of work, "Deeper look", is part-way through on branch
+`claude/friendly-edison-ja2seg`. Before doing anything, read
+`docs/superpowers/handoff/2026-11-29-deeper-look/HANDOFF.md`. That folder holds:
+
+- `progress.md`: the ledger, in order, with every ruling and every deferred point.
+- `task-N-brief.md`: what each task must build. `task-N-report.md`: what was built.
+- `global-constraints.md`, `implementer-rules.md`, `web-context.md`: rules every task
+  follows. Where they name the folder `.superpowers/sdd/2026-11-28-deeper-look/`,
+  use this hand-over folder instead.
+- The plan: `docs/superpowers/plans/2026-11-28-deeper-look.md`. The design:
+  `docs/superpowers/specs/2026-11-28-deeper-look-design.md`.
+
+Tickets are in beads (`bd`, prefix `lab`). A ticket is only a pointer; the detail is
+in the task's brief and the plan.
+
+## Rules that are easy to miss
+
+- Work on the branch above. Do not open a pull request unless the owner asks.
+- Commit with explicit paths, in small steps, with tests green.
+- Gates: `cd server && uv run pytest` (about 1,170 tests, about 180 s);
+  `cd web && pnpm test && pnpm typecheck && pnpm build`.
+- Teaching text must be correct and say only what was measured or what the code does.
+  British spelling, sentence case, plain words.
+- The lab connects out only as the direct result of something the person does.
+- Every screen has loading, empty and error states, works by keyboard, has no page
+  scroll at 390 px, and uses colour and type tokens only.
+- New terms in teaching text need an entry in `docs/glossary.md` (a test enforces it).
+- Each finished task so far was reviewed by a second agent and fixed before the next
+  built on it. Work done without that review should be listed in the ledger as
+  unreviewed so it can be reviewed later.
+
+## Tasks that can be picked up as they are
+
+These have a full brief and do not depend on unfinished work:
+
+- Task 22, web half: finish `web/src/components/ReproduceThis.tsx` (half-written, in
+  the commit titled "WIP"), with tests. The server half is in
+  `server/modellab/snippets/`. Neither half has been reviewed.
+- Task 23: examples and attention in plain NumPy.
+- Task 24: build-it-yourself exercises.
+- Task 25: the Map page, Settings and the stack guide.
+- Task 26: storage and an archive location.
+- Task 34, web half: the Downloads and tasks page. The server API is described in
+  `task-34-report.md` (the API section, as amended at the end of the file).
+
+## Tasks that need more care or a decision first
+
+- Task 36 (more data sources: file readers for untrusted files, a site crawl, reading
+  Outpost's library): security-sensitive; follow its brief closely.
+- Task 21 (datasets screens): depends on Task 36's server work and the Downloads page.
+- Task 30 (network mode) and Task 31 (Docker): security-sensitive.
+- Task 35 (storage locations and where the time goes): depends on Task 26.
+- Task 28 (documentation, Guides, learning path, end-to-end tests): last.
+- Ticket `lab-5rj.5` (Outpost's chat through the lab) and the other later projects:
+  each needs a short design agreed with the owner before any building.
