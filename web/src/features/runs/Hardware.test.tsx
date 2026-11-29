@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { GpuSample, RunHardwareRow, RunInfo, RunStepRow } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
-import { mergeHardware, summariseSoFar, trainingSeconds } from "./hardware";
+import { mergeHardware, summariseSoFar, trainingSeconds } from "./hardwareHelpers";
 import { processorNote } from "./Hardware";
 import { RunsScreen } from "./RunsScreen";
 

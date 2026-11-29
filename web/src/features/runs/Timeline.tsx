@@ -50,7 +50,7 @@ import {
   adoptLatest,
   newSteps,
   useTimeline,
-} from "./timeline";
+} from "./timelineHelpers";
 import { TimelineMap } from "./TimelineMap";
 import { AttentionView, Figures, PassageForm, SampleAtStep, SurpriseView } from "./TimelineViews";
 import "./timeline.css";

@@ -17,7 +17,7 @@ import { formatProbability, formatCount } from "../../components/format";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { LineChart } from "../../components/LineChart";
 import { boundsOf, VocabScatter } from "../explore/VocabMap";
-import type { MapFrame, MapMeta } from "./timeline";
+import type { MapFrame, MapMeta } from "./timelineHelpers";
 
 /** A fit above this means the frame shares little with the reference: its placement is a best guess. */
 export const POOR_FIT = 0.5;

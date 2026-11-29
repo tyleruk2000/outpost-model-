@@ -17,7 +17,7 @@ import { LineChart } from "../../components/LineChart";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { formatDuration } from "../train/estimate";
-import { summariseSoFar, useRunHardware } from "./hardware";
+import { summariseSoFar, useRunHardware } from "./hardwareHelpers";
 import { isActive } from "./queries";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });

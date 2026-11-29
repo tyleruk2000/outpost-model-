@@ -17,7 +17,7 @@ import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
 import { exactText, type TokenShade, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { formatFit } from "./TimelineMap";
-import { type AttentionFrame, type AttentionMeta, type MapFrame, nearestStep, type SurpriseFrame, type SurpriseMeta } from "./timeline";
+import { type AttentionFrame, type AttentionMeta, type MapFrame, nearestStep, type SurpriseFrame, type SurpriseMeta } from "./timelineHelpers";
 
 const nats = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 

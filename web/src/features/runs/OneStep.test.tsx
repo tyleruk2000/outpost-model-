@@ -7,7 +7,7 @@ import { eventSources, fakeEventSource, fakeFetch, type Route as FakeRoute, type
 import { renderWithApp } from "../../test/render";
 import { CheckpointList } from "./CheckpointList";
 import { seedProblemOf, sameAsTheRun } from "./OneStep";
-import { rounded, written } from "./oneStep";
+import { rounded, written } from "./oneStepHelpers";
 import { dropoutRun, fromCheckpoint, run, threeSteps, withDropout } from "./oneStepFixtures";
 import { RunsScreen } from "./RunsScreen";
 

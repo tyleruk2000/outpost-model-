@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { TimelineSteps } from "../../api/types";
-import { type Assembled, assemble, CHUNK, framesInOrder, listSteps, merge, nearestStep, newSteps, remaining, thin, type TimelineSource } from "./timeline";
+import { type Assembled, assemble, CHUNK, framesInOrder, listSteps, merge, nearestStep, newSteps, remaining, thin, type TimelineSource } from "./timelineHelpers";
 
 interface Answer extends TimelineSteps {
   values: number[];

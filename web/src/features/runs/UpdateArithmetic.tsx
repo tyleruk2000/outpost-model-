@@ -7,7 +7,7 @@
 
 import { Fragment, useId } from "react";
 import type { OneStepResult } from "../../api/types";
-import { agreement, FIGURES, type SumLine, updateLines, written } from "./oneStep";
+import { agreement, FIGURES, type SumLine, updateLines, written } from "./oneStepHelpers";
 
 /** `text` with a line-break opportunity after each ".", so `blocks.1.ln_2.bias` wraps between its parts, not inside a word. */
 function BreakAtDots({ text }: { text: string }) {

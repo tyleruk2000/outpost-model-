@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OneStepResult } from "../../api/types";
-import { agreement, clipFactorLine, historyPoints, learningRateLine, readRequest, rounded, scheduleOf, shownAverage, totalFromLayers, totalNormLine, updateLines, writeRequest, written } from "./oneStep";
+import { agreement, clipFactorLine, historyPoints, learningRateLine, readRequest, rounded, scheduleOf, shownAverage, totalFromLayers, totalNormLine, updateLines, writeRequest, written } from "./oneStepHelpers";
 import { dropoutRun, fromCheckpoint, fromFresh, run, threeSteps, withDropout } from "./oneStepFixtures";
 
 const answers: [string, OneStepResult][] = [

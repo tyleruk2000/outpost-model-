@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateTrainingSeconds, formatDuration } from "./estimate";
+import { estimateTrainingSeconds, formatDuration } from "./estimateHelpers";
 
 const tiny = { n_layer: 2, n_head: 2, n_embd: 64, block_size: 64 };
 const medium = { n_layer: 6, n_head: 6, n_embd: 288, block_size: 256 };

@@ -30,7 +30,7 @@ import { Page } from "../../components/Page";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { kindsQuery } from "../train/queries";
-import { MAX_STEPS, oneStepQuery, readRequest, sameWeight, writeRequest } from "./oneStep";
+import { MAX_STEPS, oneStepQuery, readRequest, sameWeight, writeRequest } from "./oneStepHelpers";
 import { isActive, runQuery, shortId } from "./queries";
 import { AfterStage, BackwardStage, BatchStage, ForwardStage, STAGES, stageAnchor, UpdateStage } from "./OneStepStages";
 

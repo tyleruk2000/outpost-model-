@@ -8,7 +8,7 @@
 import { ApiError } from "../../api/client";
 import type { Device, DiskEstimate, KindEstimate } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
-import { estimateTrainingSeconds, formatDuration, type TrainingShape } from "./estimate";
+import { estimateTrainingSeconds, formatDuration, type TrainingShape } from "./estimateHelpers";
 
 export interface EstimateProps {
   /** The shape and run length, or null while a setting is not valid. */

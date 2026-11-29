@@ -23,7 +23,7 @@ import { typeLabel } from "../tokenisers/queries";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { BreakIt } from "./BreakIt";
 import { Estimate } from "./Estimate";
-import { autoReason, type TrainingShape } from "./estimate";
+import { autoReason, type TrainingShape } from "./estimateHelpers";
 import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, twentySnapshots } from "./form";
 import { estimateQuery, startRun } from "./queries";
 import { ordinal, queuePlace, shortId } from "./queue";

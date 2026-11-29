@@ -7,7 +7,7 @@ import { memo } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { oneStepPath } from "./oneStep";
+import { oneStepPath } from "./oneStepHelpers";
 import { formatLoss } from "./queries";
 import { TableScroll } from "../../components/TableScroll";
 
