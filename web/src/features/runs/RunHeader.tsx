@@ -122,6 +122,23 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           </p>
         </div>
       ) : null}
+      {run.status === "stopped" && run.error ? (
+        <div className="run-failure" role="alert">
+          <p className="run-failure__title">The lab stopped the run after step {formatCount(run.step)}</p>
+          <p>{run.error.message}</p>
+          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
+          <p className="run-failure__footer">
+            <code>{run.error.code}</code>
+          </p>
+        </div>
+      ) : null}
+      {active && run.warning ? (
+        <div className="run-warning" role="status">
+          <p className="run-warning__title">{run.warning.code === "disk_low" ? "The disk is running low" : "Something to know"}</p>
+          <p>{run.warning.message}</p>
+          {run.warning.hint ? <p className="run-failure__hint">{run.warning.hint}</p> : null}
+        </div>
+      ) : null}
       {run.status === "failed" && run.error?.code === "loss_not_finite" ? (
         <p className="run-header__note">
           Carrying on takes the same batches again with the same settings, so it would most likely break down at the same step.{" "}

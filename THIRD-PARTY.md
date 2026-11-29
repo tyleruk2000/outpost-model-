@@ -22,6 +22,7 @@ Nothing from these packages is copied into this repository; they are installed b
 | [pypdf](https://github.com/py-pdf/pypdf) | 7.2.0 | BSD-3-Clause | Reading the text layer of PDF dataset sources |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.34 | Apache-2.0 | Reading uploads as they arrive |
 | [PyArrow](https://arrow.apache.org/docs/python/) (`pyarrow`) | 26.0.1 | Apache-2.0 | Reading the Parquet files of Hugging Face Hub datasets (only in the child process that reads a dataset) |
+| [psutil](https://github.com/giampaolo/psutil) | 7.2.2 | BSD-3-Clause (its `License` field; it declares no `License-Expression`) | What the machine is doing while a run trains: processor, memory and threads |
 | [pytest](https://pytest.org/) (development) | 9.2.0 | MIT | The server's tests |
 | [HTTPX](https://www.python-httpx.org/) (development) | 0.29.0 | BSD-3-Clause | The test client |
 | [Hatchling](https://hatch.pypa.io/) (build) | 1.33.0 | MIT | Building the `modellab` package |

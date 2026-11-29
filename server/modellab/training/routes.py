@@ -7,6 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from modellab import hardware
 from modellab.errors import LabError
 from modellab.training import experiments, one_step
 from modellab.training.experiments import ExperimentStore
@@ -134,6 +135,21 @@ def losses(run_id: str, request: Request) -> dict:
         ],
         "tokens_per_step": batch_size * block_size if batch_size and block_size else None,
     }
+
+
+@router.get("/api/runs/{run_id}/hardware")
+def run_hardware(run_id: str, request: Request) -> list[dict]:
+    """The run's `run.hardware` rows, in order, thinned evenly to at most
+    `hardware.MAX_ROWS`; none for a run trained before they were recorded."""
+    return hardware.thin(_store(request).read_hardware(run_id))
+
+
+@router.get("/api/hardware")
+def live_hardware(request: Request) -> dict:
+    """One reading of the machine now, for the header's meter: the active run's latest
+    sample, with its `run_id`, `device` and `step`, while one trains; otherwise a fresh
+    reading with those None (see `TrainingWorker.live_hardware`)."""
+    return _worker(request).live_hardware()
 
 
 @router.post("/api/runs/{run_id}/pause")

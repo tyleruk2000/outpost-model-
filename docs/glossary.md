@@ -5,6 +5,13 @@ that explains it properly. A name in brackets after a heading is another name th
 thing goes by, or the setting's name in a run's config. Settings on the Train screen are
 marked *(setting)*.
 
+### Activations
+
+What each layer computes on the way forward. Training keeps them until backpropagation
+has used them, so they take memory that grows with the batch size and the context
+length; for a small model they can take more than its weights. The run page's Hardware
+section shows the memory a run uses.
+
 ### AdamW
 
 The optimiser the lab trains with (PyTorch's `torch.optim.AdamW`). It keeps a running

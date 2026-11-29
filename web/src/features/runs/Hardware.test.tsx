@@ -1,0 +1,236 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { GpuSample, RunHardwareRow, RunInfo, RunStepRow } from "../../api/types";
+import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { mergeHardware, summariseSoFar } from "./hardware";
+import { RunsScreen } from "./RunsScreen";
+
+const RUN_ID = "123456789abc";
+const GB = 1e9;
+
+function run(overrides: Partial<RunInfo> = {}): RunInfo {
+  return {
+    id: RUN_ID,
+    kind: "gpt",
+    config: { steps: 500, eval_interval: 100, checkpoint_interval: 250, device: "auto" },
+    status: "running",
+    step: 20,
+    total_steps: 500,
+    error: null,
+    created_at: "2026-11-28T12:00:00+00:00",
+    checkpoints: [],
+    last_train_loss: null,
+    last_val_loss: null,
+    hardware_summary: null,
+    warning: null,
+    ...overrides,
+  };
+}
+
+function reading(step: number, t: number, overrides: Partial<RunHardwareRow> = {}): RunHardwareRow {
+  return {
+    type: "run.hardware",
+    run_id: RUN_ID,
+    step,
+    t,
+    cpu_percent: 40 + step,
+    threads: 9,
+    rss_bytes: 0.5 * GB + step * 1e6,
+    system_free_bytes: 10 * GB,
+    system_total_bytes: 16 * GB,
+    gpu: null,
+    disk_free_bytes: 200 * GB,
+    ...overrides,
+  };
+}
+
+function stepRow(n: number, tokensPerS = 20_000): RunStepRow {
+  return { type: "run.step", run_id: RUN_ID, step: n, loss: 3, lr: 0.001, grad_norm: 1, tokens_per_s: tokensPerS };
+}
+
+const mps: GpuSample = {
+  kind: "mps",
+  allocated_bytes: 0.3 * GB,
+  reserved_bytes: 0.6 * GB,
+  utilisation: null,
+  temperature_c: null,
+  total_bytes: 12 * GB,
+  note: "Apple's GPU does not report how busy it is, or how hot, to programs like this one, so the lab shows its memory only.",
+};
+
+function routes(rows: RunHardwareRow[] | FakeRoutes[string], info: RunInfo = run()): FakeRoutes {
+  return {
+    "/api/runs": { body: [info] },
+    [`/api/runs/${RUN_ID}`]: { body: info },
+    [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [stepRow(1), stepRow(10), stepRow(20)], evals: [] } },
+    [`/api/runs/${RUN_ID}/hardware`]: Array.isArray(rows) ? { body: rows } : rows,
+    "/api/source/hardware_sample": { body: { name: "hardware_sample", file: "server/modellab/hardware.py", start_line: 1, code: "# sample" } },
+  };
+}
+
+function renderRun() {
+  return renderWithApp(
+    <Routes>
+      <Route path="/runs/*" element={<RunsScreen />} />
+    </Routes>,
+    { path: `/runs/${RUN_ID}` },
+  );
+}
+
+async function hardwareSection() {
+  return within(await screen.findByRole("region", { name: "Hardware" }));
+}
+
+describe("mergeHardware", () => {
+  it("appends new readings, skips ones held already, and drops readings after a step carried on from", () => {
+    const rows = [reading(0, 1), reading(5, 3), reading(9, 5)];
+    expect(mergeHardware(rows, [])).toBe(rows);
+    expect(mergeHardware(rows, [reading(9, 5)])).toBe(rows);
+    expect(mergeHardware(rows, [reading(12, 7)]).map((row) => row.step)).toEqual([0, 5, 9, 12]);
+    // Carried on from step 5: the reading at step 9 goes.
+    expect(mergeHardware(rows, [reading(5, 20)]).map((row) => [row.step, row.t])).toEqual([
+      [0, 1],
+      [5, 3],
+      [5, 20],
+    ]);
+  });
+
+  it("works out the summary so far like the server does", () => {
+    const summary = summariseSoFar([reading(0, 10), reading(4, 14, { gpu: mps })], [stepRow(1, 100), stepRow(2, 300)], "mps");
+    expect(summary).toEqual({ peak_rss_bytes: 0.5 * GB + 4e6, peak_gpu_bytes: 0.3 * GB, mean_tokens_per_s: 150, duration_s: 4, device: "mps" });
+  });
+});
+
+describe("Hardware section", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("says it is loading", async () => {
+    fakeFetch(routes(() => new Promise<Response>(() => undefined)));
+    renderRun();
+    expect(await (await hardwareSection()).findByText("Loading the hardware readings…")).toBeInTheDocument();
+  });
+
+  it("says when a live run has no readings yet, and when an old run never had any", async () => {
+    fakeFetch(routes([]));
+    const { unmount } = renderRun();
+    expect(await (await hardwareSection()).findByRole("heading", { name: "No readings yet" })).toBeInTheDocument();
+    unmount();
+    fakeFetch(routes([], run({ status: "finished", step: 500 })));
+    renderRun();
+    const section = await hardwareSection();
+    expect(await section.findByRole("heading", { name: "No hardware readings" })).toBeInTheDocument();
+    expect(section.getByText(/trained before the lab recorded/)).toBeInTheDocument();
+  });
+
+  it("shows the server's error", async () => {
+    fakeFetch(routes({ status: 500, body: { error: { code: "metrics_unreadable", message: "Line 3 of run 123456789abc's hardware.jsonl is not a whole row.", hint: null } } }));
+    renderRun();
+    expect(await (await hardwareSection()).findByRole("alert")).toHaveTextContent("hardware.jsonl is not a whole row");
+  });
+
+  it("draws memory against the machine's total, processor use and the disk, with figures, and appends live readings", async () => {
+    fakeFetch(routes([reading(0, 100, { run_bytes: 2e6 }), reading(10, 102), reading(20, 104)]));
+    renderRun();
+    const section = await hardwareSection();
+    const memory = await section.findByRole("figure", { name: "Memory (GB) against step" });
+    // Against its total: the dashed line is the machine's memory.
+    expect(memory).toHaveTextContent("the machine's memory, 16.0 GB");
+    expect(within(memory).getByRole("list", { name: "Latest values" })).toHaveTextContent("This process 0.52 at step 20");
+    expect(section.getByRole("figure", { name: "Processor use (% of the whole machine) against step" })).toHaveTextContent("Processor use 60 at step 20");
+    expect(section.getByRole("figure", { name: "Run folder (MB) against step" })).toHaveTextContent("Run folder 2 at step 0");
+    expect(section.getByRole("figure", { name: "Free disk (GB) against step" })).toBeInTheDocument();
+    expect(section.getByRole("figure", { name: "Tokens per second against step" })).toHaveTextContent("Tokens per second 20,000 at step 20");
+    expect(section.getByText("Process memory, peak so far").nextSibling).toHaveTextContent("520 MB");
+    expect(section.getByText("Mean speed").nextSibling).toHaveTextContent("20,000 tokens/s");
+    expect(section.getByText(/trained on the CPU, so there is no GPU memory/)).toBeInTheDocument();
+
+    act(() => {
+      eventSources[0]?.open();
+      eventSources[0]?.emit(reading(30, 106));
+      eventSources[0]?.emit({ ...reading(31, 108), run_id: "someoneelse0" });
+    });
+    const latest = within(memory).getByRole("list", { name: "Latest values" });
+    await waitFor(() => expect(latest).toHaveTextContent("This process 0.53 at step 30"));
+    // Another run's reading is not this run's.
+    expect(latest).not.toHaveTextContent("step 31");
+  });
+
+  it("on Apple's GPU, draws its memory and says why how busy it was is not shown", async () => {
+    fakeFetch(routes([reading(0, 100, { gpu: mps }), reading(10, 102, { gpu: { ...mps, allocated_bytes: 0.4 * GB } })]));
+    renderRun();
+    const section = await hardwareSection();
+    const gpu = await section.findByRole("figure", { name: "GPU memory (GB) against step" });
+    expect(gpu).toHaveTextContent("Metal's recommended most, 12.0 GB");
+    expect(gpu).toHaveTextContent("Held by tensors 0.4 at step 10");
+    expect(section.getByRole("note")).toHaveTextContent("Apple's GPU does not report how busy it is");
+    expect(section.queryByRole("figure", { name: "GPU busy (%) against step" })).not.toBeInTheDocument();
+    expect(section.getByText("GPU memory, peak so far").nextSibling).toHaveTextContent("400 MB");
+  });
+
+  it("on an NVIDIA card, draws how busy it was, or says nvidia-smi did not answer", async () => {
+    const cuda: GpuSample = { kind: "cuda", allocated_bytes: GB, reserved_bytes: 2 * GB, utilisation: 37, temperature_c: 64, total_bytes: 24 * GB };
+    fakeFetch(routes([reading(0, 100, { gpu: cuda }), reading(10, 102, { gpu: cuda })]));
+    const { unmount } = renderRun();
+    let section = await hardwareSection();
+    expect(await section.findByRole("figure", { name: "GPU busy (%) against step" })).toHaveTextContent("GPU busy 37 at step 10");
+    expect(section.getByText("GPU temperature").nextSibling).toHaveTextContent("64 °C");
+    unmount();
+
+    fakeFetch(routes([reading(0, 100, { gpu: { ...cuda, utilisation: null, temperature_c: null } })]));
+    renderRun();
+    section = await hardwareSection();
+    expect(await section.findByRole("note")).toHaveTextContent("nvidia-smi program, which was not found or did not answer");
+  });
+
+  it("shows the summary kept with a finished run", async () => {
+    const finished = run({
+      status: "finished",
+      step: 500,
+      hardware_summary: { peak_rss_bytes: 1.5 * GB, peak_gpu_bytes: null, mean_tokens_per_s: 12_345, duration_s: 75, device: "cpu" },
+    });
+    fakeFetch(routes([reading(0, 100), reading(500, 175)], finished));
+    renderRun();
+    const section = await hardwareSection();
+    expect(await section.findByText("Peak process memory")).toBeInTheDocument();
+    expect(section.getByText("Peak process memory").nextSibling).toHaveTextContent("1.5 GB");
+    expect(section.getByText("Mean speed").nextSibling).toHaveTextContent("12,345 tokens/s");
+    expect(section.getByText("Device").nextSibling).toHaveTextContent("the CPU");
+    expect(section.getByText("Peak GPU memory").nextSibling).toHaveTextContent("no GPU used");
+  });
+});
+
+describe("Run header and the disk", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("shows the low-disk warning while the run trains", async () => {
+    const warned = run({
+      warning: { code: "disk_low", message: "Only 300 MB is free on the disk that holds this run's folder.", hint: "Free some space." },
+    });
+    fakeFetch(routes([], warned));
+    renderRun();
+    const warning = (await screen.findByText("The disk is running low")).closest("[role=status]");
+    expect(warning).not.toBeNull();
+    expect(warning).toHaveTextContent("Only 300 MB is free");
+  });
+
+  it("says why the lab stopped a run for low disk", async () => {
+    const stopped = run({
+      status: "stopped",
+      step: 40,
+      checkpoints: [40],
+      error: { code: "disk_low", message: "Training stopped: only 10 MB is free.", hint: "Free some space, then carry the run on." },
+    });
+    fakeFetch(routes([], stopped));
+    renderRun();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The lab stopped the run after step 40");
+    expect(alert).toHaveTextContent("only 10 MB is free");
+    expect(alert).toHaveTextContent("disk_low");
+  });
+});

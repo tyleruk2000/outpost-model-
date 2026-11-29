@@ -16,6 +16,9 @@ dependencies = [
     # Reading Hugging Face Hub datasets (their Parquet files); imported only in the
     # child process that reads a dataset, never at server start-up.
     "pyarrow>=18",
+    # What the machine is doing while a run trains: processor, memory and disk
+    # (`modellab/hardware.py`).
+    "psutil>=6",
 ]
 
 [dependency-groups]

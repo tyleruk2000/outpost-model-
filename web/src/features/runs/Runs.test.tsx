@@ -77,7 +77,7 @@ function evalRow(n: number, sample: string): RunEvalRow {
 const metrics: RunMetrics = { steps: [step(1), step(2)], evals: [evalRow(2, "xq#z!w")] };
 
 const excerpts: FakeRoutes = Object.fromEntries(
-  ["training_step", "loss", "lr_schedule", "evaluate"].map((name) => [
+  ["training_step", "loss", "lr_schedule", "evaluate", "hardware_sample"].map((name) => [
     `/api/source/${name}`,
     { body: { name, file: "server/modellab/training/loop.py", start_line: 1, code: `# ${name}` } },
   ]),
@@ -89,6 +89,7 @@ function routes(overrides: FakeRoutes = {}): FakeRoutes {
     "/api/runs": { body: [run()] },
     [`/api/runs/${RUN_ID}`]: { body: run() },
     [`/api/runs/${RUN_ID}/metrics`]: { body: metrics },
+    [`/api/runs/${RUN_ID}/hardware`]: { body: [] },
     "/api/tokenisers/cccccccccccc": { body: tokeniser },
     ...overrides,
   };

@@ -47,6 +47,7 @@ export type ErrorCode =
   | "bad_config"
   | "loss_not_finite"
   | "out_of_memory"
+  | "disk_low"
   | "empty_prompt"
   | "bad_prompt"
   | "bad_position"
@@ -293,6 +294,75 @@ export interface RunInfo {
   /** The latest evaluation's losses; null before the first evaluation. */
   last_train_loss: number | null;
   last_val_loss: number | null;
+  /** Written when the run ends; null before, and for runs trained before the lab recorded hardware. */
+  hardware_summary?: HardwareSummary | null;
+  /** Something to know while the run trains (the disk running low); cleared when it next starts. */
+  warning?: ErrorInfo | null;
+}
+
+// ---------------------------------------------------------------- hardware (modellab/hardware.py)
+
+/** The GPU part of a sample: `Machine._gpu`. Any figure that cannot be read is null. */
+export interface GpuSample {
+  kind: "mps" | "cuda";
+  /** What the lab's tensors hold on the device. */
+  allocated_bytes: number | null;
+  /** What PyTorch (or, on a Mac, Metal) has set aside for the lab, its cache included. */
+  reserved_bytes: number | null;
+  /** How busy the card was, 0 to 100; NVIDIA only, from nvidia-smi. */
+  utilisation: number | null;
+  temperature_c: number | null;
+  /** The card's memory; on a Mac, what Metal recommends one program use at most. */
+  total_bytes: number | null;
+  /** Why a figure is missing on this kind of GPU (Apple's does not report how busy it is). */
+  note?: string;
+}
+
+/** `hardware.sample`: one reading. */
+export interface HardwareSample {
+  /** Seconds since 1970 (Unix time). */
+  t: number;
+  /** The lab's share of the whole machine's processor time, 0 to 100. */
+  cpu_percent: number | null;
+  threads: number | null;
+  /** The RAM the lab's process holds. */
+  rss_bytes: number | null;
+  /** The machine's memory available to programs, and its total. */
+  system_free_bytes: number | null;
+  system_total_bytes: number | null;
+  /** Null on the CPU. */
+  gpu: GpuSample | null;
+  /** Free space on the disk holding the run's folder (the data folder, for a live reading with no run). */
+  disk_free_bytes: number | null;
+}
+
+/** A row of `hardware.jsonl`, also published live: `HardwareSampler.take_sample`. */
+export interface RunHardwareRow extends HardwareSample {
+  type: "run.hardware";
+  run_id: string;
+  /** The last step the run had reported when the reading was taken. */
+  step: number;
+  /** What the run's folder holds: on the first row and then every 30 seconds. */
+  run_bytes?: number | null;
+}
+
+/** `GET /api/hardware`: the active run's latest reading, or a fresh one with `run_id` and `device` null. */
+export interface LiveHardware extends HardwareSample {
+  run_id: string | null;
+  device: Device | null;
+  step: number | null;
+}
+
+/** `hardware.summarise`, kept with a run when it ends. */
+export interface HardwareSummary {
+  /** The highest of the two-second readings. */
+  peak_rss_bytes: number | null;
+  peak_gpu_bytes: number | null;
+  /** All the tokens trained on over all the time the steps took. */
+  mean_tokens_per_s: number | null;
+  /** Time spent training, over every session of the run. */
+  duration_s: number;
+  device: Device | (string & {});
 }
 
 /** `POST /api/runs`. */
@@ -384,7 +454,14 @@ export interface TokeniserFailedEvent {
   tokeniser_id: string;
 }
 
-export type RunEvent = RunStepRow | RunEvalRow | RunCheckpointEvent | RunStatusEvent;
+/** Published once by the worker when the disk holding a run's folder runs low (`code` "disk_low"). */
+export interface RunWarningEvent extends ErrorInfo {
+  type: "run.warning";
+  run_id: string;
+  step: number;
+}
+
+export type RunEvent = RunStepRow | RunEvalRow | RunCheckpointEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
 export type TokeniserEvent = TokeniserProgressEvent | TokeniserReadyEvent | TokeniserFailedEvent;
 export type LabEvent = RunEvent | TokeniserEvent;
 
@@ -585,4 +662,5 @@ export type ExcerptName =
   | "optimiser"
   | "training_step"
   | "lr_schedule"
-  | "evaluate";
+  | "evaluate"
+  | "hardware_sample";

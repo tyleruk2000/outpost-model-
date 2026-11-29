@@ -6,7 +6,6 @@
 
 import { Navigate, type RouteObject } from "react-router";
 import { DatasetsScreen } from "../features/datasets/DatasetsScreen";
-import { RunsScreen } from "../features/runs/RunsScreen";
 import { TokenisersScreen } from "../features/tokenisers/TokenisersScreen";
 import { TrainScreen } from "../features/train/TrainScreen";
 import { Loading } from "../components/StateViews";
@@ -27,8 +26,13 @@ export const appRoutes: RouteObject[] = [
           { path: "datasets/*", element: <DatasetsScreen /> },
           { path: "tokenisers/*", element: <TokenisersScreen /> },
           { path: "train/*", element: <TrainScreen /> },
-          { path: "runs/*", element: <RunsScreen /> },
-          // Explore is the largest screen; it loads when first opened, keeping the first load small.
+          // Runs, Explore and Chat load when first opened, keeping the first load small
+          // (Explore is the largest screen).
+          {
+            path: "runs/*",
+            lazy: async () => ({ Component: (await import("../features/runs/RunsScreen")).RunsScreen }),
+            HydrateFallback: () => <Loading label="Loading Runs" />,
+          },
           {
             path: "explore/*",
             lazy: async () => ({ Component: (await import("../features/explore/ExploreScreen")).ExploreScreen }),

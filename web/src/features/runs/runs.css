@@ -317,3 +317,61 @@
   display: flex;
   gap: var(--space-4);
 }
+
+/* A warning while the run trains (the disk running low) ------------------------------ */
+
+.run-warning {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--focus-width) solid var(--status-warn);
+  background: var(--status-warn-wash);
+  border-radius: var(--radius-sm);
+}
+
+.run-warning__title {
+  font-weight: var(--weight-bold);
+  color: var(--status-warn-ink);
+}
+
+/* Hardware ---------------------------------------------------------------------- */
+
+.hardware {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.hardware__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.hardware__missing {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) dashed var(--line-2);
+  border-radius: var(--radius-sm);
+}
+
+.hardware-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.hardware-figures dt {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.hardware-figures dd {
+  margin: 0;
+  color: var(--ink-1);
+}
+
+.hardware-figures .num {
+  font-family: var(--font-mono);
+}

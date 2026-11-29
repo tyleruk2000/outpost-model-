@@ -52,6 +52,7 @@ TITLES: dict[str, str] = {
     "training_step": "One training step",
     "lr_schedule": "The learning-rate schedule",
     "evaluate": "Measuring the validation loss",
+    "hardware_sample": "One reading of what the machine is doing",
 }
 
 REQUIRED: list[str] = list(TITLES)

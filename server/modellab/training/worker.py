@@ -9,6 +9,15 @@ kind reports is written to `metrics.jsonl` and published as it is.
 Pause and stop are requests: the kind's loop honours them between steps, by calling
 `wait_if_paused` and `should_stop`, so a step is never cut off half-way.
 
+While a run trains, a `HardwareSampler` on a thread of its own records what the
+machine is doing (`modellab/hardware.py`) to the run's `hardware.jsonl` and publishes
+each row. It reads only the step the run has reported; the training loop knows
+nothing of it. It also guards the disk: below two checkpoints' worth of free space the
+run is warned about (`run.warning`, once), and below one it is stopped as a person's
+stop would, with a `disk_low` error. A run stopped that way does not hand over to the
+next queued run, which would only fill the same disk: the queue waits until a run is
+next started or carried on, or the lab next starts.
+
 A run asked for while another is training waits in the queue: it is stored with the
 status "queued", and the queue is simply the queued runs, first in, first out by when
 each joined (see `RunStore.queue`). Whenever the active run ends, however it ends, the worker starts the
@@ -17,12 +26,14 @@ next queued run. Pausing does not: a paused run still holds its place.
 
 import logging
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import torch
 from torch import Tensor
 
+from modellab import hardware
 from modellab.config import pick_device
 from modellab.datasets.encoded import encoded_split
 from modellab.errors import LabError
@@ -127,6 +138,19 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInp
     return inputs
 
 
+def checkpoint_estimate(kind: ModelKind, config: dict, inputs: TrainInputs) -> int | None:
+    """The bytes one full checkpoint of a run of `kind` with `config` takes, from the
+    kind's `disk_estimate` if it has one; None otherwise."""
+    estimate = getattr(kind, "disk_estimate", None)
+    if estimate is None:
+        return None
+    vocab_size = inputs.tokeniser.vocab_size if inputs.tokeniser is not None else None
+    disk = estimate(config, vocab_size)
+    if not disk or not disk.get("checkpoints"):
+        return None
+    return disk["checkpoint_bytes"] // disk["checkpoints"]
+
+
 def error_info(error: BaseException) -> dict:
     """What to store and show for a run that failed with `error`: `{"code", "message", "hint"}`."""
     if isinstance(error, LabError):
@@ -213,6 +237,13 @@ class TrainingWorker:
         # Whether the active run draws dropout from PyTorch's shared CPU generator (see
         # `shares_cpu_generator`).
         self._run_uses_cpu_dropout = False
+        # The active run's hardware sampler, its device, the last step it reported (all
+        # the sampler reads of the run), and the error it is being stopped with if the
+        # disk ran low (see `_stop_for_low_disk`).
+        self._sampler: hardware.HardwareSampler | None = None
+        self._device: str | None = None
+        self._step_now = 0
+        self._low_disk: dict | None = None
 
     @property
     def active_run_id(self) -> str | None:
@@ -577,7 +608,12 @@ class TrainingWorker:
         self._paused = False
         self._stop_requested = False
         self._stop_seen = False
+        self._low_disk = None
+        self._device = device
+        self._step_now = resume_step or 0
         try:
+            # A warning from an earlier session (the disk was low) is for that session.
+            self.store.update_status(run_id, {"warning": None})
             self._set_status(run_id, "running")
             # A daemon thread does not keep the process alive if the app dies without
             # shutting down; the run is then marked interrupted when the lab next starts.
@@ -591,6 +627,71 @@ class TrainingWorker:
             logger.exception("Run %s could not start", run_id)
             self._record_failure_quietly(run_id, caught)
             raise
+        self._sampler = self._start_sampler(kind, run, device, inputs)
+
+    def _start_sampler(
+        self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs
+    ) -> hardware.HardwareSampler | None:
+        """Start recording what the machine does while `run` trains; None (and the run
+        trains unwatched) if that cannot start. Call with `_changed` held."""
+        run_id = run.id
+        try:
+            per_checkpoint = checkpoint_estimate(kind, run.config, inputs)
+            guard = hardware.LowDiskGuard(
+                # The kind's estimate if it has one, else the size of the run's latest checkpoint.
+                lambda: per_checkpoint or self.store.latest_checkpoint_bytes(run_id),
+                warn=lambda free, size: self._warn_low_disk(run_id, free, size),
+                stop=lambda free, size: self._stop_for_low_disk(run_id, free, size),
+            )
+
+            def record(row: dict) -> None:
+                self.store.append_hardware(run_id, row)
+                self.bus.publish(row)
+                guard.check(row)
+
+            sampler = hardware.HardwareSampler(run_id, device, self.store.root / run_id, lambda: self._step_now, record)
+            sampler.start()
+            return sampler
+        except Exception:
+            logger.exception("Run %s trains without its hardware recorded: the sampler could not start", run_id)
+            return None
+
+    def _warn_low_disk(self, run_id: str, free: int, size: int) -> None:
+        """Record and announce that `run_id`'s disk has under two checkpoints' worth free."""
+        warning = {
+            "code": "disk_low",
+            "message": (
+                f"Only {hardware.gigabytes(free)} is free on the disk that holds this run's folder: "
+                f"less than two more checkpoints ({hardware.gigabytes(2 * size)})."
+            ),
+            "hint": (
+                "Free some space (delete snapshots or runs you no longer need). If less than one "
+                "checkpoint's worth is left, the run stops by itself and keeps its last checkpoint."
+            ),
+        }
+        self.store.update_status(run_id, {"warning": warning})
+        self.bus.publish({"type": "run.warning", "run_id": run_id, "step": self._step_now, **warning})
+
+    def _stop_for_low_disk(self, run_id: str, free: int, size: int) -> None:
+        """Stop `run_id`, the active run, as Stop would, because less than one checkpoint
+        (`size` bytes) fits in the `free` bytes left; it ends "stopped" with a `disk_low`
+        error. A stop already asked for is left as it is."""
+        with self._changed:
+            if self._run_id != run_id or self._stop_requested:
+                return
+            self._low_disk = {
+                "code": "disk_low",
+                "message": (
+                    f"Training stopped: only {hardware.gigabytes(free)} is free on the disk that holds this "
+                    f"run's folder, less than one checkpoint ({hardware.gigabytes(size)})."
+                ),
+                "hint": (
+                    "Free some space (delete snapshots or runs you no longer need), then carry the run on "
+                    "from its last checkpoint. Runs waiting in the queue stay queued until then."
+                ),
+            }
+            self._stop_requested = True
+            self._changed.notify_all()
 
     def _record_failure_quietly(self, run_id: str, error: BaseException) -> None:
         """Mark the run failed with `error`, and announce it if the bus allows; never raises.
@@ -613,15 +714,32 @@ class TrainingWorker:
         """The background thread: train, then record how the run ended."""
         run_id = ctx.run.id
         error = None
+        began = time.monotonic()
         try:
             kind.train(ctx)
         except Exception as caught:  # any failure must end the run as failed, not kill the thread
             logger.exception("Run %s failed", run_id)
             error = error_info(caught)
+        # Stopped first, with the lock released: the sampler's disk guard takes it.
+        with self._changed:
+            sampler, low_disk = self._sampler, self._low_disk
+        if sampler is not None:
+            sampler.stop()
+        if low_disk is not None and error is not None:
+            # Most likely a save did not fit in what was left: the run is stopped all
+            # the same, from its last checkpoint, and the file that save cut short goes.
+            logger.warning("Run %s was stopped for low disk; its last save failed: %s", run_id, error["message"])
+            self._quietly(self.store.remove_partial_saves, run_id)
+        self._quietly(self._record_summary, run_id, ctx.device, time.monotonic() - began)
         with self._changed:
             try:
-                if error is not None:
-                    status: RunStatus = "failed"
+                # Stopped by the disk guard: told to stop, or failed saving after it was
+                # asked. A run that took its last step before hearing it has finished.
+                if low_disk is not None and (self._stop_seen or error is not None):
+                    status: RunStatus = "stopped"
+                    error = low_disk
+                elif error is not None:
+                    status = "failed"
                 else:
                     # Stopped if the loop was told to stop (it asked, and the answer was
                     # yes); a stop asked for after its last check, as the last step
@@ -639,16 +757,56 @@ class TrainingWorker:
                 self._run_id = None
                 self._paused = False
                 self._stop_requested = False
+                self._sampler = None
                 self._changed.notify_all()
+        if low_disk is not None:
+            # The next run would fill the same disk; the queue waits (see the module).
+            logger.warning("Run %s was stopped for low disk; the queue waits", run_id)
+            return
         # However this run ended, the next in the queue starts (unless the lab is
         # shutting down, when the queue is left for the next start). On this thread,
         # with the lock released: its inputs load while requests carry on.
         self._hand_over_safely()
 
+    def _record_summary(self, run_id: str, device: str, seconds: float) -> None:
+        """Write the run's hardware summary, from all its hardware rows and steps; the
+        time is added to that of its earlier sessions (it may have been carried on)."""
+        earlier = self.store.get(run_id, measure=False).hardware_summary or {}
+        duration = float(earlier.get("duration_s") or 0.0) + seconds
+        steps = [row for row in self.store.read_metrics(run_id) if row.get("type") == "run.step"]
+        summary = hardware.summarise(self.store.read_hardware(run_id), steps, device, duration)
+        self.store.update_status(run_id, {"hardware_summary": summary})
+
+    @staticmethod
+    def _quietly(call, *args) -> None:
+        """`call(*args)`, logging rather than raising: for bookkeeping that must not
+        change how a run ended."""
+        try:
+            call(*args)
+        except Exception:
+            logger.exception("Bookkeeping for a run's end failed (%s)", getattr(call, "__name__", call))
+
     def _report(self, run_id: str, row: dict) -> None:
         """Write a reported row to metrics.jsonl and publish it."""
         self.store.append_metric(run_id, row)
         self.bus.publish(row)
+        if row.get("type") == "run.step" and isinstance(row.get("step"), int):
+            # All the hardware sampler reads of the run: one number, set here.
+            self._step_now = row["step"]
+
+    def live_hardware(self) -> dict:
+        """One reading for the machine now, `{"run_id", "device", "step", ...sample}`:
+        the active run's latest sample while one trains (at most `SAMPLE_SECONDS` old),
+        otherwise a fresh reading with no GPU and `run_id` and `device` None."""
+        with self._changed:
+            sampler, run_id, device = self._sampler, self._run_id, self._device
+        latest = sampler.latest if sampler is not None else None
+        if latest is not None:
+            reading = {key: value for key, value in latest.items() if key not in ("type", "run_id")}
+            return {"run_id": run_id, "device": device, **reading}
+        # Measured on the CPU alone: asking a GPU from a request could start its driver.
+        reading = hardware.sample("cpu", self.store.root.parent)
+        return {"run_id": run_id, "device": device if run_id is not None else None, "step": None, **reading}
 
     def _wait_if_paused(self) -> None:
         """Block the training thread while the run is paused, until it is resumed or stopped."""
@@ -730,3 +888,9 @@ class TrainingWorker:
                 self._changed.notify_all()
         if thread is not None:
             thread.join(timeout)
+        # A run that did not stop in time is marked interrupted at the next start; its
+        # sampler must not outlive the app meanwhile.
+        with self._changed:
+            sampler = self._sampler
+        if sampler is not None:
+            sampler.stop()

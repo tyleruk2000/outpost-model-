@@ -312,3 +312,45 @@
   background: var(--status-warn);
   animation: active-run-pulse 1.6s ease-in-out infinite;
 }
+
+/* The hardware meter, while a run trains: each figure with a small bar of its share. */
+.meter {
+  gap: var(--space-4);
+}
+
+.meter__gauge {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  column-gap: var(--space-2);
+  align-items: baseline;
+}
+
+.meter__label {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.meter__value {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-1);
+  /* Wide enough for "100%" and "12.3 GB", so the header does not shift as figures change. */
+  min-inline-size: 7ch;
+}
+
+.meter__bar {
+  grid-column: 1 / -1;
+  block-size: var(--space-1);
+  margin-block-start: var(--space-1);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-round);
+  overflow: hidden;
+}
+
+.meter__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--series-1);
+  transition: inline-size var(--duration-fast) linear;
+}

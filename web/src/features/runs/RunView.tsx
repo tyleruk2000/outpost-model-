@@ -1,7 +1,7 @@
 /**
  * One run, live (`/runs/<id>`): its status and controls, then the loss, the learning
  * rate, the speed and gradient norm, the samples, the weights and gradients layer by
- * layer, and the checkpoints. A failed run shows what went wrong above the metrics it
+ * layer, what the hardware was doing, and the checkpoints. A failed run shows what went wrong above the metrics it
  * kept. Each part links down to the teaching text that explains it, gathered at the end
  * so the charts stay together while the run trains.
  */
@@ -9,6 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { memo, type ReactNode } from "react";
 import { useParams } from "react-router";
+import type { RunStepRow } from "../../api/types";
 import { type ExplainTopic, explain } from "../../content/explain";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatDate } from "../../components/format";
@@ -16,6 +17,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { CheckpointList } from "./CheckpointList";
+import { Hardware } from "./Hardware";
 import { LayerStats } from "./LayerStats";
 import { useRunMetrics } from "./metrics";
 import { describeShape, isActive, runQuery, shortId } from "./queries";
@@ -24,7 +26,7 @@ import { RunHeader } from "./RunHeader";
 import { SampleViewer } from "./SampleViewer";
 
 /** The teaching topics of the run view, in the order of the sections they explain. */
-const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints"];
+const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints", "hardware"];
 
 function explainId(topic: ExplainTopic): string {
   return `explain-${topic}`;
@@ -58,6 +60,8 @@ const RunExplanations = memo(function RunExplanations() {
     </section>
   );
 });
+
+const EMPTY_STEPS: RunStepRow[] = [];
 
 function numberSetting(config: Record<string, unknown>, name: string): number | null {
   const value = config[name];
@@ -143,6 +147,9 @@ export function RunView() {
       <RunHeader run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
       {refetchError}
       {body}
+      <RunSection title="Hardware" topic="hardware">
+        <Hardware run={info} steps={metrics.data?.steps ?? EMPTY_STEPS} />
+      </RunSection>
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
         <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} />

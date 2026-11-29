@@ -32,3 +32,21 @@ export function formatProbability(prob: number): string {
   if (prob > 0 && prob < 0.0005) return "<0.1%";
   return `${(prob * 100).toFixed(1)}%`;
 }
+
+const sizes = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const wholeSizes = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+
+/**
+ * Bytes as a person reads them, in decimal units (a gigabyte is a thousand million
+ * bytes, as disks and macOS count): "512 MB", "1.2 GB". Under a megabyte, "0.4 MB".
+ */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1e9) return `${sizes.format(bytes / 1e9)} GB`;
+  if (bytes >= 1e6) return `${wholeSizes.format(bytes / 1e6)} MB`;
+  return `${sizes.format(bytes / 1e6)} MB`;
+}
+
+/** The unit to draw a chart of byte counts up to `largest` in: GB from a gigabyte, MB below. */
+export function byteUnit(largest: number): { unit: "GB" | "MB"; divisor: number } {
+  return largest >= 1e9 ? { unit: "GB", divisor: 1e9 } : { unit: "MB", divisor: 1e6 };
+}

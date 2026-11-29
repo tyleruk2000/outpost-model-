@@ -44,7 +44,8 @@ export type ExplainTopic =
   | "sampling"
   | "kv_cache"
   | "compare"
-  | "chat_is_continuation";
+  | "chat_is_continuation"
+  | "hardware";
 
 export const explain: Record<ExplainTopic, ExplainEntry> = {
   lab_overview: {
@@ -326,5 +327,21 @@ export const explain: Record<ExplainTopic, ExplainEntry> = {
       "Each reply is drawn with seed + the number of replies before it, so the same conversation with the same settings gives the same replies, but each reply gets its own random draws. Try asking the same thing at temperature 0 (always the likeliest token) and at 1.5, and look at the candidates of the first token in each.",
     ].join("\n\n"),
     excerpt: "generate_loop",
+  },
+  hardware: {
+    title: "What the hardware is doing",
+    body: [
+      "While a run trains, the lab takes a reading of the machine every two seconds and keeps it with the run, in `hardware.jsonl` in the run's folder. The readings are taken on a thread of their own, which reads only the step the run has got to; the training loop does not know they are taken. Each reading costs the lab a few thousandths of a second, well under 1% of the two seconds between them.",
+      "**Speed** is tokens learnt from per second: batch size × context length, divided by the time the step took. Evaluations and saving checkpoints are not counted in it. The mean speed in the figures is all the tokens over all the step time.",
+      "**Processor** is the share of all the processor's cores the lab's process kept busy since the reading before, from 0 to 100% of the whole machine, and how many threads it has. PyTorch splits big sums across threads; a small model's sums are too small to split well, so it may leave most cores idle.",
+      "**Memory** is what the lab's process holds in RAM, beside how much of the machine's memory is in use and its total. A large part of the process is PyTorch and the lab's server themselves, there before any model is built. A model being trained needs, for every parameter, 4 bytes for the weight (a 32-bit float), 4 for its gradient and 8 for AdamW's two running averages: 16 bytes a parameter. On top of that come the *activations*: the forward pass keeps what every layer computed, for backpropagation to use, several `(B, T, C)` tensors a layer and the attention weights, `(B, H, T, T)`. They grow with the batch size and the context length (the attention ones with the context length squared), not with the parameter count, so for the small models here they can outweigh the weights and optimiser together. A smaller batch or a shorter context is the quickest way to need less.",
+      "**GPU memory**, where the run uses a GPU, is what the model's tensors hold on the device and what is set aside for the lab: PyTorch keeps memory it has freed, to use again without asking the driver, so what is set aside is above what is held. On a Mac (`mps`) the GPU has no memory of its own: it shares the machine's, so its use shows in the machine's memory too, and the total drawn is what Apple's Metal recommends one program use at most.",
+      "**How busy the GPU was** comes from NVIDIA's `nvidia-smi` program, with the card's temperature: the share of the time in which the card was running any work. Apple's GPU does not report how busy it is to programs like this one, so on a Mac the lab shows its memory only and says so, rather than guess.",
+      "**Why a small model is not faster on a GPU.** Every step is a long series of separate sums: a matrix product, an addition, a softmax, each launched on its own. On a GPU each one has to be sent to the card, and the card waits for the next; for a small model, each sum is over in less time than sending it takes, so the time goes in the sending and in copying the batch across, not in the arithmetic. A GPU pays off when each sum is big enough to keep its many cores busy. That is why \"auto\" picks the CPU for a model of under a million parameters. Try one run on each device with the same settings, and compare their speed.",
+      "**Why the GPU can be little used while training is slow.** The card waits whenever the work it needs is somewhere else: the processor deciding what to launch next, the batch being cut from the text on the CPU and copied across, an evaluation writing its sample one token at a time, a checkpoint being written to disk. Busy is also not full: the figure counts time in which any work at all was running, so one small sum keeps it high while most of the card's cores do nothing.",
+      "**Disk** is what the run's folder holds, measured every 30 seconds (a checkpoint is about three times the weights, a snapshot about the weights once), and the free space on the disk that holds it. When less than two checkpoints' worth is free, the run page warns you, once; when less than one is, the lab stops the run as Stop would, keeping its last checkpoint, and the runs waiting in the queue stay queued until you start or carry on a run again.",
+      "The peaks are the highest of the readings, every two seconds, so a briefer peak between two of them is missed. Teams training large models watch the same kinds of numbers beside their loss curves, in tools such as TensorBoard and Weights & Biases.",
+    ].join("\n\n"),
+    excerpt: "hardware_sample",
   },
 };

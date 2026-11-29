@@ -1,6 +1,7 @@
 /**
  * The frame around every screen: the header (the device the lab computes on, the
- * run training now, the theme), the navigation, and the screen itself.
+ * run training now and, while it trains, what the hardware is doing; the theme), the
+ * navigation, and the screen itself.
  *
  * The layout also keeps queries fresh from the live event stream, so every screen
  * sees runs and tokenisers change without asking.
@@ -12,6 +13,7 @@ import { Link, NavLink, Outlet } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
+import { HardwareMeter } from "./HardwareMeter";
 import { navItems } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
 import "./Layout.css";
@@ -165,6 +167,7 @@ export function Layout() {
         <div className="shell__status">
           <LiveConnectionNotice />
           <ActiveRun />
+          <HardwareMeter />
           <DeviceBadge />
         </div>
         <ThemeSwitch />

@@ -6,6 +6,9 @@ Each run directory holds:
 - `status.json`: its status, the last step reported, the latest evaluation's losses and
   any error, rewritten as it changes;
 - `metrics.jsonl`: every row the training loop reported, one JSON object per line;
+- `hardware.jsonl`: what the machine was doing while it trained, a `run.hardware` row
+  every two seconds (see `modellab/hardware.py`), kept apart from the metrics so the
+  charts and losses never read through them;
 - `checkpoints/step_<N>.pt`: the saved model and optimiser after step N (a full
   checkpoint: enough to explore the model or carry training on);
 - `snapshots/step_<N>.pt`: the model's weights alone after step N (about a third of
@@ -73,6 +76,13 @@ class RunInfo:
     # experiment; None otherwise.
     experiment: dict | None = None
     queue_position: int | None = None  # 1 for the next run to train, None unless queued
+    # {"peak_rss_bytes", "peak_gpu_bytes", "mean_tokens_per_s", "duration_s", "device"},
+    # written when the run ends (see `hardware.summarise`); None before, and for runs
+    # trained before the lab recorded hardware.
+    hardware_summary: dict | None = None
+    # {"code", "message", "hint"} while something needs the person's attention without
+    # stopping the run (the disk running low); cleared when the run next starts.
+    warning: dict | None = None
 
 
 def require_full_checkpoint(run: RunInfo, step: int) -> None:
@@ -112,8 +122,9 @@ def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _parse_metrics(run_id: str, text: str) -> list[tuple[str, dict]]:
-    """Each line of a metrics.jsonl with the row it holds, in order.
+def _parse_metrics(run_id: str, text: str, name: str = "metrics.jsonl") -> list[tuple[str, dict]]:
+    """Each line of a metrics.jsonl (or another file of rows, `name`) with the row it
+    holds, in order.
 
     A final line that does not parse is left out: it is a row cut short when the server
     stopped mid-write (a kill, the machine sleeping, the shutdown time limit), and every
@@ -130,7 +141,7 @@ def _parse_metrics(run_id: str, text: str) -> list[tuple[str, dict]]:
                 break
             raise LabError(
                 "metrics_unreadable",
-                f"Line {number} of run {run_id}'s metrics.jsonl is not a whole row, so its charts cannot be read.",
+                f"Line {number} of run {run_id}'s {name} is not a whole row, so its charts cannot be read.",
                 f"Delete the folder runs/{run_id} from the data folder, or remove that line by hand.",
                 status=500,
             ) from None
@@ -381,6 +392,8 @@ class RunStore:
             disk_bytes=disk_bytes,
             # Runs stored before experiments existed have none.
             experiment=stored.get("experiment"),
+            hardware_summary=status.get("hardware_summary"),
+            warning=status.get("warning"),
         )
 
     def set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
@@ -406,6 +419,47 @@ class RunStore:
                 current = _read_json(directory / "status.json")
                 _write_json(directory / "status.json", {**current, "step": row["step"], **_losses_of(row)})
 
+    def update_status(self, run_id: str, fields: dict) -> None:
+        """Set `fields` in the run's status.json (its hardware summary or warning),
+        leaving the rest as it is."""
+        path = self._run_dir(run_id) / "status.json"
+        with _status_lock:
+            _write_json(path, {**_read_json(path), **fields})
+
+    def append_hardware(self, run_id: str, row: dict) -> None:
+        """Add one `run.hardware` row to hardware.jsonl."""
+        with open(self._run_dir(run_id) / "hardware.jsonl", "a", encoding="utf-8") as file:
+            file.write(json.dumps(row, allow_nan=False) + "\n")
+
+    def read_hardware(self, run_id: str) -> list[dict]:
+        """Every hardware row recorded so far, in order; none for a run from before they were."""
+        path = self._run_dir(run_id) / "hardware.jsonl"
+        if not path.is_file():
+            return []
+        return [row for _, row in _parse_metrics(run_id, path.read_text(encoding="utf-8"), "hardware.jsonl")]
+
+    def folder_bytes(self, run_id: str) -> int:
+        """What the run's folder holds now, from one walk of it."""
+        return _scan(self._run_dir(run_id))[2]
+
+    def latest_checkpoint_bytes(self, run_id: str) -> int | None:
+        """The size of the run's latest full checkpoint, or None if it has none."""
+        checkpoints, _ = _list_steps(self._run_dir(run_id))
+        if not checkpoints:
+            return None
+        try:
+            return self.checkpoint_path(run_id, checkpoints[-1]).stat().st_size
+        except FileNotFoundError:
+            return None
+
+    def remove_partial_saves(self, run_id: str) -> None:
+        """Delete the temporary files of checkpoints and snapshots this run's save cut
+        short (the disk filled, say); what they were saving was never in place."""
+        directory = self._run_dir(run_id)
+        for path in [*directory.glob("checkpoints/*.tmp"), *directory.glob("snapshots/*.tmp")]:
+            if path.is_file() and not path.is_symlink():
+                path.unlink(missing_ok=True)
+
     def read_metrics(self, run_id: str) -> list[dict]:
         """Every row reported so far, in the order it was reported."""
         path = self._run_dir(run_id) / "metrics.jsonl"
@@ -420,11 +474,12 @@ class RunStore:
         A run carried on from its checkpoint at `step` reports the steps after it
         again; rows from before the interruption would otherwise appear twice.
         Rows without a step are kept, and a final row cut short when the server stopped
-        is dropped from the file. Snapshots after `step` belong to the future being
+        is dropped from the file. The hardware rows after `step` go the same way. Snapshots after `step` belong to the future being
         redone, and the run saves them again as it gets there.
         """
         directory = self._run_dir(run_id)
         path = directory / "metrics.jsonl"
+        hardware = directory / "hardware.jsonl"
         with _status_lock:
             # The losses go back to those of the last evaluation kept, or none.
             losses = {"last_train_loss": None, "last_val_loss": None}
@@ -436,6 +491,12 @@ class RunStore:
                 os.replace(temporary, path)
                 for _, row in kept:
                     losses.update(_losses_of(row))
+            if hardware.is_file():
+                # The machine's readings for the steps being redone go with them.
+                rows = _parse_metrics(run_id, hardware.read_text(encoding="utf-8"), "hardware.jsonl")
+                temporary = hardware.with_name(f".{hardware.name}.tmp")
+                temporary.write_text("".join(f"{line}\n" for line, row in rows if row.get("step", 0) <= step), encoding="utf-8")
+                os.replace(temporary, hardware)
             current = _read_json(directory / "status.json")
             _write_json(directory / "status.json", {**current, "step": step, **losses})
         for later in self.get(run_id, measure=False).snapshots:
