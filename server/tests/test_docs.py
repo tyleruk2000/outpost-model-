@@ -20,6 +20,12 @@ PACKAGE = REPO_ROOT / "server" / "modellab"
 DOCS = REPO_ROOT / "docs"
 EXPLAIN = REPO_ROOT / "web" / "src" / "content" / "explain.ts"
 
+
+def _explain_text() -> str:
+    """The teaching text: `explain.ts` and the parts it loads, `content/explain/*.ts`."""
+    parts = [EXPLAIN, *sorted((EXPLAIN.parent / "explain").glob("*.ts"))]
+    return "\n".join(path.read_text(encoding="utf-8") for path in parts)
+
 # The code a learner reads; every public function and class in it has a docstring.
 TEACHING_PACKAGES = ["model", "tokenisers", "training"]
 
@@ -95,7 +101,7 @@ def test_the_docstring_check_finds_a_gap(tmp_path):
 
 
 def test_every_excerpt_the_teaching_text_names_is_required():
-    named = re.findall(r'excerpt: "(\w+)"', EXPLAIN.read_text(encoding="utf-8"))
+    named = re.findall(r'excerpt: "(\w+)"', _explain_text())
     assert named, "explain.ts names no excerpts; has its format changed?"
     assert sorted(set(named) - set(excerpts.REQUIRED)) == []
 
@@ -228,7 +234,7 @@ _TERM_ENTRY = {"tokens": "token", "blocks": "block", "evaluates": "evaluation", 
 
 
 def test_the_glossary_has_every_term_the_teaching_text_uses():
-    body = EXPLAIN.read_text(encoding="utf-8")
+    body = _explain_text()
     emphasised = {term.lower() for term in re.findall(r"(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])", body)}
     terms = {_TERM_ENTRY.get(term, term) for term in emphasised - _NOT_TERMS}
     assert len(terms) > 20, "too few terms found; has explain.ts's format changed?"
