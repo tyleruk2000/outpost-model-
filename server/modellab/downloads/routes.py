@@ -16,7 +16,12 @@ from modellab import hardware
 from modellab.datasets import fetch as fe
 from modellab.datasets.sources import MAX_BYTES, max_dataset_bytes
 from modellab.downloads import fetcher
-from modellab.downloads.service import MAX_CONCURRENCY, MIN_RATE_LIMIT, DownloadService
+from modellab.downloads.service import (
+    MAX_CONCURRENCY,
+    MIN_RATE_LIMIT,
+    DownloadService,
+    unavailable,
+)
 
 router = APIRouter()
 
@@ -24,7 +29,12 @@ CHECK_SECONDS = 10.0  # the most `POST /api/downloads/check` waits for a server 
 
 
 def _service(request: Request) -> DownloadService:
-    return request.app.state.downloads
+    """The app's download manager; `downloads_unavailable` (503) if it could not start,
+    in which case every other part of the lab still works."""
+    service = request.app.state.downloads
+    if service is None:
+        raise request.app.state.downloads_failure or unavailable("it was not started")
+    return service
 
 
 @router.get("/api/downloads")

@@ -755,49 +755,64 @@ def test_a_downloaded_file_is_moved_into_its_dataset_not_copied(site, api, small
     assert inodes["placed"] == inodes["downloaded"]
 
 
-def test_checking_a_large_file_leaves_a_training_thread_its_speed(tmp_path):
+def test_checking_a_large_file_lets_go_of_pythons_lock_as_it_goes(tmp_path):
     """The checksum is worked out a large block at a time, during which `hashlib` lets go
-    of Python's lock: a torch loop on another thread keeps most of its speed."""
+    of Python's lock, so a training thread is never held up by it.
+
+    Measured so that a busy machine cannot fail it: Python's switch interval is made long
+    (0.2 s), so a thread that keeps the lock holds another up for at least that long, and
+    one that lets go of it hardly at all. The longest gap between a torch loop's steps is taken
+    beside the checksum, and beside a control thread that keeps the lock (plain Python), on
+    the same machine at the same moment; the checksum's gap must be far the shorter.
+    """
+    import sys
+
     import torch
 
-    from modellab.config import apply_torch_threads, torch_threads
+    from modellab.datasets import fetch as fe_module
 
-    apply_torch_threads(torch_threads())  # as the lab runs: half the processors for PyTorch
     service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)  # its queue is never started: nothing is fetched
     record = service._records[service.start("https://example.org/big.bin", "Big", "big.bin")["id"]]
-    part = service.part_path(record)
-    with open(part, "wb") as file:
+    with service.open_own(record, service.part_path(record), "wb") as file:
         file.truncate(256 * 1024**2)  # sparse: read back as zeros, hashed like any other bytes
-    matrix = torch.randn(128, 128)
+    matrix = torch.randn(64, 64)
 
-    def loop(seconds: float) -> float:
-        count, end = 0, time.monotonic() + seconds
-        while time.monotonic() < end:
-            (matrix @ matrix).sum().item()
+    def longest_gap(work, seconds: float = 0.6) -> float:
+        stop = threading.Event()
+        thread = threading.Thread(target=work, args=(stop,))
+        previous = sys.getswitchinterval()
+        sys.setswitchinterval(0.2)
+        worst = 0.0
+        try:
+            thread.start()
+            last = began = time.monotonic()
+            while last - began < seconds:
+                (matrix @ matrix).sum().item()
+                now = time.monotonic()
+                worst, last = max(worst, now - last), now
+        finally:
+            stop.set()
+            thread.join()
+            sys.setswitchinterval(previous)
+        return worst
+
+    def keeps_the_lock(stop: threading.Event) -> None:
+        count, deadline = 0, time.monotonic() + 1.0  # ends by itself, however long it held the lock
+        while not stop.is_set() and time.monotonic() < deadline:
             count += 1
-        return count / seconds
 
-    loop(0.1)
-    alone = loop(0.5)
-    hashing = threading.Event()
+    def checksums(stop: threading.Event) -> None:
+        worker = dl._Worker(stop=stop)
+        while not stop.is_set():
+            try:
+                service._hash(record, worker)
+            except fe_module.FetchStopped:
+                return
 
-    def keep_hashing() -> None:
-        while not hashing.is_set():
-            service._hash(record, dl._Worker())
-
-    thread = threading.Thread(target=keep_hashing)
-    thread.start()
-    try:
-        together = loop(0.5)
-    finally:
-        hashing.set()
-        thread.join()
-    # Loose, for small or busy machines: holding the lock throughout would leave it near nothing.
-    assert together > 0.3 * alone, f"{together:.0f} steps a second while hashing, {alone:.0f} alone"
-
-
-# ---------------------------------------------------------------- datasets made through downloads
-
+    held = longest_gap(keeps_the_lock)
+    hashing = longest_gap(checksums)
+    assert held > 0.15, f"the control held the loop up only {held:.3f} s: the measurement cannot tell"
+    assert hashing < held / 2, f"the checksum held the loop up {hashing:.3f} s, the control {held:.3f} s"
 
 def story_text(size: int, seed: int = 0) -> bytes:
     """About `size` bytes of plain text in paragraphs, the same for the same seed."""
@@ -1435,31 +1450,68 @@ def test_a_set_aside_record_is_listed_and_removed_over_http(api):
 
 def test_nothing_in_the_download_manager_touches_its_folder_but_through_safefs():
     """Every read, write, rename and deletion under the downloads folder goes through
-    `downloads/safefs.py`; this holds the rest of the package to that (an allow-list of none)."""
+    `downloads/safefs.py`, which never follows a link. This holds the rest of the package
+    to that, so a later change cannot quietly go round it:
+
+    - modules that reach files (`os`, `shutil`, `pathlib`, `tempfile`, `io`, `builtins`,
+      `glob`, `fcntl`, `importlib`) may be imported only for the names allowed below, which
+      cannot open, follow or remove anything by a path: `os.fsync` (on a descriptor the
+      module already holds) and `pathlib.Path` (a type, for joining names; its file
+      methods are caught by the next rule);
+    - no file method (`open`, `unlink`, `rename`, `read_text`, ...) is called on anything
+      but a `safefs.Folder`, bound in a `with` from one of the manager's folder helpers;
+    - no `open()`, `__import__()`, `eval()`, `exec()`, nor `getattr` on one of those
+      modules, which would reach the same functions by another name.
+    """
     import ast
     from pathlib import Path as P
 
+    reaching = {"os", "shutil", "pathlib", "tempfile", "io", "builtins", "glob", "fcntl", "importlib"}
+    allowed = {("os", "fsync"), ("pathlib", "Path")}
+    file_methods = {"open", "write_text", "read_text", "read_bytes", "write_bytes", "unlink", "rmtree", "rmdir", "mkdir", "glob",
+                    "iterdir", "lstat", "stat", "symlink_to", "hardlink_to", "fdopen", "truncate", "rename", "replace_file",
+                    "exists", "is_file", "is_dir", "touch", "chmod", "resolve_file"}  # fmt: skip
+    folder_helpers = {"_root", "_own", "at", "folder"}  # what binds a `safefs.Folder`
     package = P(dl.__file__).parent
-    forbidden_methods = {"open", "write_text", "read_text", "read_bytes", "write_bytes", "unlink", "rmtree", "rmdir", "mkdir",
-                         "glob", "iterdir", "lstat", "symlink_to", "fdopen", "truncate", "rename", "exists", "is_file", "is_dir"}  # fmt: skip
     found = []
     for path in sorted(package.glob("*.py")):
         if path.name == "safefs.py":
             continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.Call):
-                continue
-            function = node.func
-            if isinstance(function, ast.Name) and function.id == "open":
-                found.append(f"{path.name}:{node.lineno} open()")
-            elif isinstance(function, ast.Attribute):
-                owner = function.value.id if isinstance(function.value, ast.Name) else None
-                if owner in ("os", "shutil") and function.attr not in ("fsync", "fstat", "close", "getenv"):
-                    found.append(f"{path.name}:{node.lineno} {owner}.{function.attr}()")
-                elif function.attr in forbidden_methods and owner not in ("own", "root", "files", "folder", "Folder", "self"):
-                    found.append(f"{path.name}:{node.lineno} .{function.attr}()")
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        folders = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.With):
+                for item in node.items:
+                    call = item.context_expr
+                    if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr in folder_helpers
+                            and isinstance(item.optional_vars, ast.Name)):  # fmt: skip
+                        folders.add(item.optional_vars.id)
+        for node in ast.walk(tree):
+            where = f"{path.name}:{getattr(node, 'lineno', '?')}"
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    root = alias.name.split(".")[0]
+                    if root in reaching and (root, "*") not in allowed and alias.name != "os":
+                        found.append(f"{where} import {alias.name}")
+            elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in reaching:
+                for alias in node.names:
+                    if (node.module, alias.name) not in allowed:
+                        found.append(f"{where} from {node.module} import {alias.name}")
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in reaching:
+                if (node.value.id, node.attr) not in allowed:
+                    found.append(f"{where} {node.value.id}.{node.attr}")
+            elif isinstance(node, ast.Call):
+                function = node.func
+                if isinstance(function, ast.Name) and function.id in ("open", "__import__", "eval", "exec"):
+                    found.append(f"{where} {function.id}()")
+                elif isinstance(function, ast.Name) and function.id == "getattr" and node.args and isinstance(node.args[0], ast.Name) \
+                        and node.args[0].id in reaching:  # fmt: skip
+                    found.append(f"{where} getattr({node.args[0].id}, ...)")
+                elif isinstance(function, ast.Attribute) and function.attr in file_methods:
+                    receiver = function.value
+                    if not (isinstance(receiver, ast.Name) and receiver.id in folders):
+                        found.append(f"{where} .{function.attr}()")
     assert found == []
-
 
 def test_a_reason_file_that_is_a_link_is_replaced_not_written_through_nor_read(tmp_path):
     victim = victim_file(tmp_path, b"secret contents")
@@ -1565,3 +1617,120 @@ def test_a_rename_refuses_a_link_and_leaves_no_link_in_place(tmp_path):
         with pytest.raises(UnsafeFile):
             folder.open("f.bin.part", "ab")
     assert victim.read_bytes() == b"theirs!!"
+
+
+# ---------------------------------------------------------------- the lab still starts and lists downloads
+
+
+def within(seconds: float, work):
+    """`work()`'s result, failing (not hanging) if it takes longer than `seconds`."""
+    result, thread = [], threading.Thread(target=lambda: result.append(work()), daemon=True)
+    thread.start()
+    thread.join(seconds)
+    assert not thread.is_alive(), f"still waiting after {seconds} s"
+    return result[0] if result else None
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "mkfifo"), reason="no FIFOs here")
+def test_a_fifo_where_a_record_settings_or_reason_should_be_never_hangs_the_lab(tmp_path):
+    import os
+
+    data = tmp_path / "data"
+    folder = data / "downloads"
+    (folder / "files").mkdir(parents=True)
+    for name in ("aaaaaaaaaaa8.json", "settings.json", "aaaaaaaaaaa9.quarantined.reason"):
+        os.mkfifo(folder / name)
+    service = within(5, lambda: dl.DownloadService(data, **FAST_OPTIONS))
+    listed = within(5, service.lists)
+    assert {entry["id"] for entry in listed["set_aside"]} == {"aaaaaaaaaaa8", "aaaaaaaaaaa9"}
+    assert service.settings == {"concurrency": 2, "rate_limit_bytes_per_second": None}  # a FIFO is no settings file
+    within(5, lambda: service.remove_set_aside("aaaaaaaaaaa9"))
+
+
+def test_a_downloads_folder_moved_elsewhere_with_a_link_is_used_there(site, tmp_path):
+    data = payload(20_000)
+    site.files["f.bin"] = Served(data)
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "downloads" / "files").mkdir(parents=True)
+    (elsewhere / "kept-files").mkdir()
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "downloads").symlink_to(elsewhere / "downloads", target_is_directory=True)
+    (elsewhere / "downloads" / "files").rmdir()
+    (elsewhere / "downloads" / "files").symlink_to(elsewhere / "kept-files", target_is_directory=True)
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    service.start_scheduler()
+    try:
+        done = settle(service, service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=len(data))["id"])
+        assert done["state"] == "completed" and (elsewhere / "kept-files" / done["id"] / "f.bin").read_bytes() == data
+    finally:
+        service.close()
+
+
+def test_a_folder_named_like_a_temporary_file_is_left_and_start_up_goes_on(tmp_path):
+    data = tmp_path / "data"
+    (data / "downloads" / ".x.json.tmp").mkdir(parents=True)
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    assert service.lists()["in_progress"] == [] and (data / "downloads" / ".x.json.tmp").is_dir()
+
+
+def test_when_downloads_cannot_start_the_lab_still_does_and_says_why(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from modellab.app import create_app
+    from modellab.downloads import records
+    from tests.conftest import TEST_HOSTS
+
+    def broken(self):
+        raise PermissionError("the downloads folder cannot be read")
+
+    monkeypatch.setattr(records.DownloadRecords, "_load", broken)
+    app = create_app(tmp_path / "data", allowed_hosts=TEST_HOSTS)
+    with TestClient(app) as client:
+        r = client.get("/api/downloads")
+        assert r.status_code == 503 and r.json()["error"]["code"] == "downloads_unavailable"
+        assert "cannot be read" in r.json()["error"]["message"] and "Everything else works" in r.json()["error"]["hint"]
+        assert client.get("/api/system").status_code == 200 and client.get("/api/tasks").status_code == 200
+        made = client.post("/api/datasets", json={"name": "Sample"}).json()
+        assert made["status"] == "ready"
+        assert client.delete(f"/api/datasets/{made['id']}").status_code == 200
+    dl.close_service(tmp_path / "data")
+
+
+def test_a_record_with_an_address_or_time_of_the_wrong_form_is_set_aside(tmp_path):
+    data = tmp_path / "data"
+    crafted(data, "aaaaaaaaaab1", state="queued", file_path="downloads/files/aaaaaaaaaab1/f.bin", file_name="f.bin", url="http://[x")
+    crafted(data, "aaaaaaaaaab2", state="queued", file_path="downloads/files/aaaaaaaaaab2/f.bin", file_name="f.bin",
+            next_attempt_at="garbage")  # fmt: skip
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    reasons = {entry["id"]: entry["reason"] for entry in service.set_aside()}
+    assert "address" in reasons["aaaaaaaaaab1"] and "next_attempt_at" in reasons["aaaaaaaaaab2"]
+    assert service.lists()["in_progress"] == []
+
+
+def test_one_record_that_cannot_be_shown_is_shown_as_damaged_not_an_error_for_all(api):
+    lab, service, _ = api
+    good = service.start("https://example.org/good.bin", "Good", "good.bin")
+    bad = service.start("https://example.org/bad.bin", "Bad", "bad.bin")
+    service.pause(good["id"]), service.pause(bad["id"])
+    real = service._dto
+    service._dto = lambda record: (_ for _ in ()).throw(ValueError("odd")) if record["id"] == bad["id"] else real(record)
+    listed = lab.client.get("/api/downloads")
+    assert listed.status_code == 200
+    shown = {item["id"]: item for item in listed.json()["in_progress"]}
+    assert shown[good["id"]]["damaged"] is False and shown[bad["id"]]["damaged"] is True
+    assert shown[bad["id"]]["error"]["code"] == "record_damaged"
+    assert lab.client.get(f"/api/downloads/{bad['id']}").json()["download"]["damaged"] is True
+    assert lab.client.get("/api/downloads/plan").status_code == 200
+
+
+def test_waiting_for_a_download_whose_file_became_a_link_fails_with_the_reason(site, manager, tmp_path):
+    data = payload(20_000)
+    site.files["f.bin"] = Served(data)
+    service = manager()
+    done = settle(service, service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=len(data))["id"])
+    final = service.data_dir / done["file_path"]
+    final.unlink()
+    final.symlink_to(victim_file(tmp_path))
+    with pytest.raises(LabError) as caught:
+        service.wait(done["id"], lambda: False)
+    assert caught.value.code == "unsafe_file" and "link" in caught.value.message

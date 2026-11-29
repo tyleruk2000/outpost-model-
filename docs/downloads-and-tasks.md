@@ -131,9 +131,10 @@ a file, starting again after a failed check) stops there, makes no further reque
 leaves the state you chose.
 
 **Why the downloads folder is handled so carefully.** The downloads folder is the
-person's own, in their own data folder, and these checks are not against them. They stop
-a damaged, hand-edited or deliberately prepared data folder (one copied from elsewhere,
-say) from making the lab read, write or delete anything outside it: a record, a partial
+person's own, in their own data folder, and these checks are not against them. They have
+two goals for a damaged, hand-edited or deliberately prepared data folder (one copied
+from elsewhere, say): it must never make the lab read, write or delete anything outside
+it, and it must never stop the lab starting or listing its downloads. On the first: a record, a partial
 file or a reason file could be a link to a file the person cares about, or a hard link
 to one, and following it would let the folder have the lab overwrite, truncate, append
 to, hash and report, or delete that file. So every read, write, rename and deletion under
@@ -147,6 +148,18 @@ have all of this. On Windows, which has neither `O_NOFOLLOW` nor folder descript
 entry is looked at first (a link or a hard-linked file refused), then opened, then checked
 again on the open file: a link swapped in between those two steps, or a junction put in
 place of a download's folder, would be followed there.
+
+On the second: files are opened without waiting (`O_NONBLOCK`), so a FIFO named like a
+record, the settings or a reason is refused at once rather than holding start-up or a
+request; a record that cannot be read, or holds a value of the wrong kind or form (an
+address that is not an http or https address with a host, a time that does not read
+back), is set aside, and one that still cannot be shown is listed as damaged
+(`damaged: true`) while the others are listed as usual; a folder left under a temporary
+name is left alone; and if the downloads folder cannot be read at all, the lab starts
+anyway, every downloads route answers `downloads_unavailable` (503) with the reason, and
+everything else works. The downloads folder itself, and `files` in it, may be links (to
+keep downloads on another disk, say): they are resolved once, when the lab starts, and
+the checks apply to everything inside them.
 
 A download's record is a file, and the lab never takes a path from it: every file of a
 download is in `downloads/files/<id>/`, named from its id. A record edited by hand whose

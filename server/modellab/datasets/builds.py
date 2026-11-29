@@ -335,11 +335,14 @@ def _check_room(
     and three checkpoints of the run training now: `DownloadService.reserve`), counting
     what the other downloads under way still have to write (those of `except_dataset`,
     the dataset itself, are in `downloaded` already)."""
-    service = downloads.service_for(data_dir)
-    free = hardware._probe(service.free_bytes, service.root)
+    service = downloads.available(data_dir)
+    if service is None:  # downloads unavailable: the disk is still checked, with the 1 GB floor and nothing pending
+        free, reserve, pending = hardware._probe(hardware._disk_free, Path(data_dir)), downloads.DISK_RESERVE_BYTES, 0
+    else:
+        free = hardware._probe(service.free_bytes, service.root)
+        reserve, pending = service.reserve(), service.pending_bytes(except_id=except_id, except_dataset=except_dataset)
     if free is None:
         return
-    reserve, pending = service.reserve(), service.pending_bytes(except_id=except_id, except_dataset=except_dataset)
     needed = downloaded + written + cleaned
     if free - pending - needed >= reserve:
         return
@@ -368,7 +371,7 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: st
     nothing here, nor does a Hub split's Parquet files: they are held to the cap and the
     disk as each arrives or is about to start. A download the dataset already has (made
     again after a failure) counts only what it still has to write."""
-    service = downloads.service_for(data_dir)
+    service = downloads.available(data_dir)
     downloaded = copied = text = largest = 0
     for index, source in enumerate(sources):
         size = 0
@@ -399,7 +402,7 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: st
             if isinstance(confirmed, int) and confirmed > src.MAX_BYTES:
                 size = confirmed  # downloaded, then moved into the dataset: on the disk once
                 url = src.public_text(source.id)["url"] if isinstance(source, src.PublicSource) else source.url
-                begun = service.find(dataset_id, f"source {index}", url, size) if dataset_id else None
+                begun = service.find(dataset_id, f"source {index}", url, size) if dataset_id and service else None
                 if begun is None:
                     downloaded += size
                 elif begun["state"] != "completed":
@@ -610,7 +613,7 @@ def _read_in_child(
     cpu_seconds = build_process.CPU_LIMIT_SECONDS + extra
     process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
     deadline = time.monotonic() + seconds
-    service = downloads.service_for(data_dir) if data_dir is not None else None
+    service = downloads.available(data_dir) if data_dir is not None else None
     reserve = service.reserve() if service is not None else 0
     looked = time.monotonic()
     try:
@@ -832,7 +835,9 @@ def _place_downloads(data_dir: Path, directory: Path, used: list[_Used]) -> None
 
 def pause_downloads(data_dir: Path, dataset_id: str) -> None:
     """A build of `dataset_id` was cancelled: its downloads under way are paused, kept for a retry."""
-    service = downloads.service_for(data_dir)
+    service = downloads.available(data_dir)
+    if service is None:
+        return
     for dto in service.for_dataset(dataset_id):
         if dto["state"] in ("queued", "running", "verifying"):
             service.pause(dto["id"])

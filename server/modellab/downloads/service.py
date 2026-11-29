@@ -93,6 +93,7 @@ from modellab.downloads.records import (  # noqa: F401 - FOLDER and the states a
     speed_history,
     thin,
 )
+from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -410,7 +411,7 @@ class DownloadService(DownloadRecords):
             with self._root() as root:
                 if _ID_FORM.fullmatch(record_id):
                     # Its folder first: if that fails, the record stays listed, to be tried again.
-                    with root.folder(FILES, create=True) as files:
+                    with Folder.at(self.files_root) as files:
                         files.remove_folder(record_id)
                 for name in (record_id + QUARANTINED, record_id + ".json" + QUARANTINED, record_id + QUARANTINED + ".reason"):
                     root.unlink(name)
@@ -467,7 +468,11 @@ class DownloadService(DownloadRecords):
                 dto = self.to_dto(record)
                 if record["state"] == "completed":
                     # Handed to the reader by its path: looked at once more (a plain single-link file).
-                    if self.own_size(record, self.file_path(record)) is None:
+                    try:
+                        present = self.own_size(record, self.file_path(record))
+                    except UnsafeFile as error:
+                        raise LabError("unsafe_file", _unsafe_error(error)["message"], _unsafe_error(error)["hint"], status=409) from None
+                    if present is None:
                         raise LabError("download_missing", f"The downloaded file of {record['title']} is no longer there.",
                                        "Retry the dataset to download it again.")  # fmt: skip
                     return self.file_path(record)
@@ -859,15 +864,39 @@ _services: dict[Path, DownloadService] = {}
 _services_lock = threading.Lock()
 
 
+# Why the download manager of a data folder could not be made, by folder: kept so that
+# every later use says so at once (`downloads_unavailable`) rather than trying again.
+_failures: dict[Path, str] = {}
+
+
+def unavailable(reason: str) -> LabError:
+    return LabError(
+        "downloads_unavailable",
+        f"Downloads are not available: the lab could not read its downloads folder ({reason}).",
+        "Everything else works. Check the folder `downloads` in the lab's data folder (the lab's log has the details), "
+        "then start the lab again.",
+        status=503,
+    )
+
+
 def open_service(data_dir: Path, bus=None, **options) -> DownloadService:
     """The download manager for `data_dir`, made afresh (an earlier one is closed): the
-    lab's start-up calls this, then `start_scheduler` once it is serving."""
+    lab's start-up calls this, then `start_scheduler` once it is serving. Whatever stops
+    it being made is raised as `downloads_unavailable`, and remembered."""
     key = Path(data_dir).resolve()
     with _services_lock:
         old = _services.pop(key, None)
+        _failures.pop(key, None)
     if old is not None:
         old.close()
-    service = DownloadService(data_dir, bus, **options)
+    try:
+        service = DownloadService(data_dir, bus, **options)
+    except Exception as error:
+        logger.exception("The download manager for %s could not start", data_dir)
+        reason = f"{type(error).__name__}: {error}"[:300]
+        with _services_lock:
+            _failures[key] = reason
+        raise unavailable(reason) from error
     with _services_lock:
         _services[key] = service
     return service
@@ -875,14 +904,29 @@ def open_service(data_dir: Path, bus=None, **options) -> DownloadService:
 
 def service_for(data_dir: Path) -> DownloadService:
     """The download manager for `data_dir`, running; made (and started) if there is none
-    yet, as for a dataset built without the web app (a test, say)."""
+    yet, as for a dataset built without the web app (a test, say). `downloads_unavailable`
+    if it could not be made."""
     key = Path(data_dir).resolve()
     with _services_lock:
         service = _services.get(key)
+        failure = _failures.get(key)
     if service is None:
+        if failure is not None:
+            raise unavailable(failure)
         service = open_service(data_dir)
     service.start_scheduler()
     return service
+
+
+def available(data_dir: Path) -> DownloadService | None:
+    """The download manager for `data_dir`, or None if it could not be made: for the work
+    that only consults it (a disk check), which goes on without it."""
+    try:
+        return service_for(data_dir)
+    except LabError as error:
+        if error.code != "downloads_unavailable":
+            raise
+        return None
 
 
 def close_service(data_dir: Path, timeout: float = 2.0) -> None:

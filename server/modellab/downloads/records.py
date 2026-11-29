@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import re
+import stat
 import threading
 import time
 from collections import deque
@@ -139,7 +140,12 @@ class DownloadRecords:
 
     def __init__(self, data_dir: Path, bus, attempts: int, reserve_bytes: int, free_bytes) -> None:
         self.data_dir = Path(data_dir)
-        self.root = self.data_dir / FOLDER
+        # Resolved once, here: a downloads folder (or its `files`) moved elsewhere with a link
+        # is the person's own choice; every check after this is of the entries inside them.
+        with Folder.at(self.data_dir / FOLDER, create=True) as root:
+            self.root = root.path
+        with Folder.at(self.root / FILES, create=True) as files:
+            self.files_root = files.path
         self.bus = bus or _Quiet()
         self.attempts = attempts
         self.reserve_bytes = reserve_bytes
@@ -179,13 +185,13 @@ class DownloadRecords:
     def _own(self, record: dict, create: bool = False):
         """The download's own folder, `downloads/files/<id>/`, each step opened without
         following a link; made if `create`."""
-        with self._root() as root, root.folder(FILES, create=True) as files, files.folder(record["id"], create=create) as own:
+        with Folder.at(self.files_root) as files, files.folder(record["id"], create=create) as own:
             yield own
 
     def folder_of(self, record: dict) -> Path:
         """The download's own folder, `downloads/files/<id>/` (for messages and for the
         reader of a finished file; every operation on it goes through `_own`)."""
-        return self.root / FILES / record["id"]
+        return self.files_root / record["id"]
 
     def file_path(self, record: dict) -> Path:
         return self.folder_of(record) / record["file_name"]
@@ -240,7 +246,7 @@ class DownloadRecords:
 
     def _remove_folder_if_empty(self, record: dict) -> None:
         try:
-            with self._root() as root, root.folder(FILES) as files:
+            with Folder.at(self.files_root) as files:
                 files.remove_folder_if_empty(record["id"])
         except (FileNotFoundError, UnsafeFile):
             pass
@@ -291,6 +297,20 @@ class DownloadRecords:
         error = record["error"]
         if error is not None and not (isinstance(error.get("code"), str) and isinstance(error.get("message"), str)):
             return "its error is not of the kind the lab writes"
+        # Of the right kind, but also of the form the lab writes: an address it could fetch, times that read back.
+        try:
+            address = urlsplit(record["url"])
+            usable = address.scheme in ("http", "https") and bool(address.hostname)
+        except ValueError:
+            usable = False
+        if not usable:
+            return "its address is not an http or https address with a host"
+        for field in ("created_at", "updated_at", "started_at", "finished_at", "next_attempt_at"):
+            if record[field] is not None:
+                try:
+                    datetime.fromisoformat(record[field])
+                except ValueError:
+                    return f"its {field} is not a time"
         return None
 
     def _quarantine(self, root: Folder, name: str, reason: str) -> None:
@@ -353,10 +373,13 @@ class DownloadRecords:
         """Read every record once (the only walk of the folder), lining up the ones the
         last session left mid-transfer with what happens now."""
         with self._root() as root:
-            root.folder(FILES, create=True).close()
             for name in root.names():
                 if name.startswith(".") and name.endswith(".tmp"):
-                    root.unlink(name)  # left by a write cut short
+                    found = root.lstat(name)
+                    if found is not None and not stat.S_ISDIR(found.st_mode):
+                        root.unlink(name)  # left by a write cut short (a link is removed as a link)
+                    else:
+                        logger.warning("Leaving %s, a folder named like a temporary file", root.path / name)
                     continue
                 if not name.endswith(".json") or name == SETTINGS_FILE:
                     continue
@@ -502,6 +525,36 @@ class DownloadRecords:
         return None
 
     def to_dto(self, record: dict) -> dict:
+        """A download as the API gives it (`_dto`). One whose record cannot be shown (a value
+        of the right kind but a form the lab did not write, missed at load) is shown as
+        damaged, `damaged: true`, with what can be read of it: never an error for the
+        whole list."""
+        try:
+            return self._dto(record)
+        except Exception:
+            logger.exception("Download %s cannot be shown as it is", record.get("id"))
+            return self._damaged(record)
+
+    def _damaged(self, record: dict) -> dict:
+        def text(field: str) -> str | None:
+            return record.get(field) if isinstance(record.get(field), str) else None
+
+        def number(field: str) -> int | None:
+            value = record.get(field)
+            return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+        state = record.get("state") if record.get("state") in STATES else "needs_attention"
+        return {
+            "id": text("id"), "title": text("title") or "", "url": text("url") or "", "host": None, "state": state,
+            "received_bytes": number("received_bytes") or 0, "total_bytes": number("total_bytes"), "bytes_per_second": None,
+            "eta_seconds": None, "message": None, "attempts": 0, "attempts_allowed": self.attempts, "next_attempt_at": None,
+            "error": {"code": "record_damaged", "message": "This download's record cannot be shown as it is.",
+                      "hint": "Cancel it, or remove it from the history."},
+            "purpose": None, "content_type": None, "file_path": text("file_path") or "", "placed_at": None, "placed": None,
+            "created_at": text("created_at") or "", "started_at": None, "finished_at": None, "updated_at": None, "damaged": True,
+        }  # fmt: skip
+
+    def _dto(self, record: dict) -> dict:
         """A download as the API gives it: its record's fields, with live speed, time left and a message."""
         speed = self._bytes_per_second(record["id"]) if record["state"] == "running" else None
         total, received = record.get("total_bytes"), record["received_bytes"]
@@ -529,6 +582,7 @@ class DownloadRecords:
             "started_at": record.get("started_at"),
             "finished_at": record.get("finished_at"),
             "updated_at": record.get("updated_at"),
+            "damaged": False,
         }
 
     def _get(self, download_id: str) -> dict:
@@ -565,6 +619,9 @@ class DownloadRecords:
             record = self._get(download_id)
             dto = self.to_dto(record)
             record = json.loads(json.dumps(record))
+        if dto["damaged"]:
+            return {"download": dto, "source": None, "integrity": None, "destination": None, "timing": None, "speed_history": [],
+                    "events": [], "attempts": None, "rate_limit_bytes_per_second": self.settings["rate_limit_bytes_per_second"]}  # fmt: skip
         speeds = speed_history(self._samples(download_id))
         moving = [point["bytes_per_second"] for point in speeds if point["bytes_per_second"] > 0]
         expected, actual = record.get("sha256_expected"), record.get("sha256_actual")

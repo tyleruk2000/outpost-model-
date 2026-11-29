@@ -377,8 +377,8 @@ def _forget_downloads(data_dir: Path, dataset_id: str) -> None:
     # Here: the download manager imports this package.
     from modellab.downloads import service as downloads
 
-    if (Path(data_dir) / downloads.FOLDER).is_dir():
-        downloads.service_for(data_dir).forget_dataset(dataset_id)
+    if (Path(data_dir) / downloads.FOLDER).is_dir() and (service := downloads.available(data_dir)) is not None:
+        service.forget_dataset(dataset_id)
 
 
 CONVERT_IN_REQUEST_BYTES = 5_000_000  # an older dataset larger than this converts in the background

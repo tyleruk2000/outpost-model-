@@ -9,9 +9,13 @@ file there could be a link to `~/.ssh/authorized_keys` or a hard link to a file 
 person cares about: following either would let a crafted folder have the lab overwrite,
 append to, truncate, hash and report, or delete it.
 
+**And never stop the lab.** Files are opened with `O_NONBLOCK` (cleared once the file is
+known to be plain), so a FIFO named like a record cannot hold start-up or a request.
+
 **How.** A `Folder` is a directory opened with `O_DIRECTORY | O_NOFOLLOW`, relative to
-the descriptor of the folder it is in (the downloads folder itself is opened by its path,
-without following a link at its last part). Every operation names one entry of it, by a
+the descriptor of the folder it is in. The two folders the lab chooses, the downloads
+folder and `files` in it, are opened by their paths resolved first (`Folder.at`): the
+person may keep them elsewhere with a link; everything inside them is checked. Every operation names one entry of it, by a
 plain name with no separator, through that descriptor (`dir_fd`), never by a path:
 
 - a file is opened with `O_NOFOLLOW`, and the open file is checked (`fstat`) to be a plain
@@ -46,6 +50,9 @@ _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _DIRECTORY = getattr(os, "O_DIRECTORY", 0)
 _CLOEXEC = getattr(os, "O_CLOEXEC", 0)
 _BINARY = getattr(os, "O_BINARY", 0)
+# Opened without waiting: a FIFO (or a device) named like a record would otherwise hold the
+# open, and the lab's start-up with it. Cleared again once the file is known to be plain.
+_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 # The descriptor functions every operation needs; without them (Windows) paths are used.
 BY_DESCRIPTOR = bool(_NOFOLLOW) and all(
     call in os.supports_dir_fd for call in (os.open, os.stat, os.unlink, os.rename, os.mkdir, os.rmdir)
@@ -91,10 +98,14 @@ class Folder:
 
     @classmethod
     def at(cls, path: Path, create: bool = False) -> "Folder":
-        """The downloads folder itself, by its path, refusing a link at its last part."""
+        """A folder the lab chose (the downloads folder, or `files` in it), by its path,
+        made if `create`. The path is resolved first: the person may have put their
+        downloads folder elsewhere with a link, which is theirs to do; the checks are for
+        the entries inside it."""
         path = Path(path)
         if create:
             path.mkdir(parents=True, exist_ok=True)
+        path = path.resolve()
         if not BY_DESCRIPTOR:
             if path.is_symlink() or not path.is_dir():
                 raise UnsafeFile(f"{path.name} is not a folder")
@@ -207,14 +218,20 @@ class Folder:
             if found is not None:
                 _check_file(found, name)
         try:
-            handle = os.open(target, flags | _NOFOLLOW | _CLOEXEC | _BINARY, 0o644, **self._at(name))
+            handle = os.open(target, flags | _NOFOLLOW | _NONBLOCK | _CLOEXEC | _BINARY, 0o644, **self._at(name))
         except OSError as error:
             if _refused_link(error):
                 raise UnsafeFile(f"{name} is a link") from None
+            if error.errno in (errno.ENXIO, errno.EISDIR):  # a FIFO with no writer, or a folder
+                raise UnsafeFile(f"{name} is not a plain file") from None
             raise
         try:
             _check_file(os.fstat(handle), name)
-        except UnsafeFile:
+            if _NONBLOCK:
+                import fcntl  # POSIX only, as `_NONBLOCK` is
+
+                fcntl.fcntl(handle, fcntl.F_SETFL, fcntl.fcntl(handle, fcntl.F_GETFL) & ~_NONBLOCK)
+        except BaseException:
             os.close(handle)
             raise
         return os.fdopen(handle, mode)
