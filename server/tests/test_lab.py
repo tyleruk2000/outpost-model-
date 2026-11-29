@@ -118,3 +118,41 @@ def test_load_refuses_a_run_of_another_kind(lab, ctx_factory, dummy):
         open_lab(lab.data_dir).load(run.id)
     assert caught.value.code == "not_a_gpt"
     assert "Counting dummy" in caught.value.message
+
+
+def test_switch_off_matches_explores_switched_off_odds(shared, trained_run):
+    ablation = {"components": [{"kind": "block", "layer": 0}, {"kind": "head", "layer": 1, "head": 1}], "mode": "mean"}
+    body = {"run_id": trained_run["id"], "text": PROMPT, "parts": ["odds"], "ablation": ablation}
+    shown = shared.client.post("/api/inspect", json=body).json()["odds"]["raw"][0]
+
+    loaded = open_lab(shared.data_dir).load(trained_run["id"])
+    edits = loaded.switch_off(ablation["components"], mode="mean")
+    logits, _ = loaded.forward(loaded.encode(PROMPT), capture=False, edits=edits)
+    probs = torch.softmax(logits[0, -1], dim=-1)
+    assert int(probs.argmax()) == shown["id"]
+    assert float(probs.max()) == pytest.approx(shown["prob"], abs=1e-3)
+    with pytest.raises(LabError) as caught:
+        loaded.switch_off([{"kind": "head", "layer": 9, "head": 0}])
+    assert caught.value.code == "bad_ablation"
+
+
+def test_text_is_the_split_training_read(shared, trained_run):
+    lab = open_lab(shared.data_dir)
+    train, val = lab.text(trained_run["id"], "train"), lab.text(trained_run["id"], "val")
+    assert len(train) > len(val) > 0
+    assert lab.load(trained_run["id"]).decode(train[:20].tolist()) != ""
+
+
+def test_trainer_takes_the_step_one_step_takes(shared, trained_run):
+    step = trained_run["checkpoints"][-1]
+    shown = shared.client.post(f"/api/runs/{trained_run['id']}/one-step", json={"step": step}).json()
+    trainer = open_lab(shared.data_dir).trainer(trained_run["id"], step=step)
+    assert trainer.model.training and trainer.step == step
+    assert trainer.model is not open_lab(shared.data_dir).load(trained_run["id"], step).model
+    inputs, targets = trainer.next_batch()
+    assert [[token["id"] for token in window["inputs"]] for window in shown["batch"]] == inputs[:4].tolist()
+    _, loss = trainer.model(inputs, targets)
+    assert loss.item() == pytest.approx(shown["forward"]["loss"], abs=1e-4)
+    assert trainer.learning_rate(step + 1) == pytest.approx(shown["update"]["lr"])
+    # A seed draws another batch, from a generator of its own.
+    assert not torch.equal(trainer.next_batch(seed=5)[0], inputs)

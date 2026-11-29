@@ -1,0 +1,310 @@
+"""HTTP routes for the snippets: `GET /api/snippets` lists them, `POST /api/snippets/{name}`
+writes one with a panel's own values filled in.
+
+Every value is checked here before a template sees it, as the panel's own route would
+check it (a layer the model has, a token in its vocabulary, a part it can switch off),
+so a program is never written for a question the panel would refuse. The request's
+fields are strict: whole numbers must be whole numbers (not `true`, not `"3"`), a run
+id is twelve hex digits, a parameter name is letters, digits, dots and underscores.
+"""
+
+from pathlib import Path
+from typing import Annotated, Literal
+
+import torch
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, ConfigDict, Field, Strict
+
+from modellab.errors import LabError
+from modellab.inspect import timeline
+from modellab.inspect.service import resolve_prompt, switch_off
+from modellab.kinds import registry
+from modellab.kinds.base import require_ability
+from modellab.kinds.gpt_kind import GPTAdapter
+from modellab.model.gpt import GPT
+from modellab.model.sampling import MAX_TEMPERATURE
+from modellab.snippets.templates import (
+    BLOCK_OPERATIONS,
+    EMBEDDING_OPERATIONS,
+    MAX_TEXT_CHARS,
+    OPERATIONS,
+    TEMPLATES,
+    Filled,
+)
+from modellab.tokenisers.prompt import prompt_ids
+from modellab.tokenisers.store import load_tokeniser
+from modellab.training import loop
+from modellab.training import one_step as stepping
+from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
+
+router = APIRouter()
+
+Whole = Annotated[int, Strict()]
+MAX_IDS = 4_096  # the most token ids a program writes out
+MAX_TEXT = 100_000  # the longest text a request may send (a longer one would be refused anyway)
+MAX_NEW_TOKENS = 200
+MAX_SEED = 2**63 - 1  # as generation takes them
+
+
+class Part(BaseModel):
+    """One part to switch off, as Explore names it."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["head", "mlp", "block"]
+    layer: Whole = Field(ge=0)
+    head: Whole | None = Field(default=None, ge=0)
+
+
+class SwitchedOff(BaseModel):
+    """The parts switched off, and what replaces them."""
+
+    model_config = ConfigDict(extra="forbid")
+    components: list[Part] = Field(max_length=200)
+    mode: Literal["zero", "mean"]
+
+
+class Weight(BaseModel):
+    """One weight of the model: a parameter's name and its index in it."""
+
+    model_config = ConfigDict(extra="forbid")
+    parameter: str = Field(pattern=r"^[A-Za-z0-9_.]{1,100}$")
+    index: list[Whole] = Field(min_length=1, max_length=4)
+
+
+class SnippetRequest(BaseModel):
+    """A panel's current state: which checkpoint, which prompt, and its own settings.
+
+    Only the fields a snippet uses matter to it; the rest are checked and left alone.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    run_id: str = Field(pattern=r"^[0-9a-f]{12}$")
+    step: Whole | None = Field(default=None, ge=0)  # None: the latest (for one_step: fresh weights)
+    text: str | None = Field(default=None, max_length=MAX_TEXT)
+    ids: list[Whole] | None = Field(default=None, max_length=MAX_TEXT)
+    position: Whole | None = Field(default=None, ge=0)  # None: the last token
+    layer: Whole = Field(default=0, ge=0)
+    head: Whole = Field(default=0, ge=0)
+    temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
+    top_k: Whole | None = Field(default=None, ge=0)
+    candidate: Whole | None = Field(default=None, ge=0)  # None: the likeliest next token
+    ablation: SwitchedOff | None = None
+    seed: Whole | None = Field(default=None, ge=0, le=MAX_SEED)
+    operation: Literal[OPERATIONS] | None = None  # the Walkthrough's step
+    neuron: Whole | None = Field(default=None, ge=0)
+    new_tokens: Whole = Field(default=20, ge=1, le=MAX_NEW_TOKENS)
+    # JSON keys are strings: a step's number arrives as one, and is read as a whole number.
+    forced: dict[int, Whole] = Field(default_factory=dict, max_length=MAX_NEW_TOKENS)
+    train_steps: Whole = Field(default=1, ge=1, le=stepping.MAX_STEPS)
+    weight: Weight | None = None
+    steps: list[Whole] | None = Field(default=None, max_length=timeline.STEPS_PER_REQUEST)
+
+
+def _refuse(code: str, message: str, hint: str, status: int = 400) -> LabError:
+    return LabError(code, message, hint, status=status)
+
+
+@router.get("/api/snippets")
+def names() -> list[str]:
+    """The snippets there are, one per kind of panel."""
+    return list(TEMPLATES)
+
+
+@router.post("/api/snippets/{name}")
+def snippet(name: str, body: SnippetRequest, request: Request) -> dict:
+    """`{"name", "code", "expects"}`: a program that prints what the panel `name` shows
+    for the state in `body`, and what it prints."""
+    if name not in TEMPLATES:
+        raise _refuse(
+            "snippet_not_found",
+            f"There is no snippet called {name!r}.",
+            f"Ask for one of: {', '.join(TEMPLATES)}.",
+            status=404,
+        )
+    data_dir = Path(request.app.state.data_dir)
+    filled = fill(data_dir, name, body)
+    code, expects = TEMPLATES[name](filled)
+    return {"name": name, "code": code, "expects": expects}
+
+
+def _gpt(data_dir: Path, run: RunInfo, step: int) -> GPTAdapter:
+    adapter = registry.load_adapter(data_dir, run.id, step, device="cpu")
+    if not isinstance(adapter, GPTAdapter):
+        raise _refuse(
+            "not_a_gpt",
+            f"The run {run.id} is a {registry.get(run.kind).name} model; snippets are written for the lab's own GPT.",
+            "Open a run of the hand-written GPT.",
+        )
+    return adapter
+
+
+def _check_range(what: str, value: int, count: int, hint: str, code: str = "bad_layer") -> None:
+    if not 0 <= value < count:
+        raise _refuse(code, f"There is no {what} {value}; they are numbered 0 to {count - 1}.", hint)
+
+
+def _saved_step(run: RunInfo, step: int | None) -> tuple[int, str]:
+    """The step meant (the latest for None) and whether it is a checkpoint or a snapshot."""
+    if step is None:
+        if not run.steps_available:
+            raise _refuse("checkpoint_not_found", f"The run {run.id} has saved nothing yet.", "Wait for its first checkpoint.", 404)
+        step = run.steps_available[-1]
+    if step in run.checkpoints:
+        return step, "checkpoint"
+    if step in run.snapshots:
+        return step, "snapshot"
+    raise _refuse(
+        "checkpoint_not_found",
+        f"The run {run.id} has no checkpoint or snapshot at step {step}.",
+        "Choose one of the run's saved steps.",
+        404,
+    )
+
+
+def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
+    """Everything the template `name` writes into its program, each value checked."""
+    run = RunStore(data_dir).get(body.run_id, measure=False)
+    config = run.config
+    common = {"data_dir": str(data_dir.resolve()), "run_id": run.id, "batch_size": config.get("batch_size", 0),
+              "run_seed": config.get("seed", 0), "eval_batches": loop.EVAL_BATCHES}
+
+    if name == "one_step":
+        return _fill_one_step(data_dir, run, body, common)
+
+    step, saved = _saved_step(run, body.step)
+    adapter = _gpt(data_dir, run, step)
+    gpt_config = adapter.model.config
+    arch = adapter.describe()
+    vocab = arch["vocab_size"]
+    shape = {
+        "n_layer": gpt_config.n_layer, "n_head": gpt_config.n_head, "n_embd": gpt_config.n_embd,
+        "block_size": gpt_config.block_size, "vocab_size": vocab,
+        "use_position": gpt_config.use_position, "use_causal_mask": gpt_config.use_causal_mask,
+        "use_residual": gpt_config.use_residual, "use_layer_norm": gpt_config.use_layer_norm,
+        "use_mlp": gpt_config.use_mlp,
+    }
+    values: dict = {**common, **shape, "step": step, "saved": saved}
+
+    if name == "loss_curve":
+        return Filled(**values, text=None, ids=[], whole_ids=[], position=0)
+
+    # The prompt: written out as text when it is short, else as its ids.
+    if (body.text is None) == (body.ids is None):
+        raise _refuse("bad_prompt", "Give the prompt either as text or as token ids, not both or neither.",
+                      "Send `text` with the words, or `ids` with the tokens.")
+    if body.text == "" and body.ids is None:
+        raise _refuse("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
+    whole = prompt_ids(adapter.tokeniser, vocab, body.text, body.ids)
+    if name in ("surprise", "generate"):
+        ids, position = whole, len(whole) - 1  # read whole: in windows, or as generation reads it
+    else:
+        ids, _, position = resolve_prompt(adapter, body.text, body.ids, body.position)
+    written_as_text = body.text is not None and len(body.text) <= MAX_TEXT_CHARS
+    if not written_as_text and len(whole if name in ("surprise", "generate") else ids) > MAX_IDS:
+        raise _refuse(
+            "snippet_too_long",
+            f"The text is {len(whole):,} tokens, too long to write out in a snippet (at most {MAX_IDS:,}).",
+            "Use a shorter text to get its snippet.",
+        )
+    values.update(text=body.text if written_as_text else None, ids=ids, whole_ids=whole, position=position,
+                  layer=body.layer, head=body.head)
+
+    if name in ("attention_row", "timeline") or (name == "trace_step" and body.operation in BLOCK_OPERATIONS):
+        _check_range("layer", body.layer, gpt_config.n_layer, "Choose one of the model's layers.")
+        _check_range("head", body.head, gpt_config.n_head, "Choose one of the layer's heads.")
+    if name == "surprise":
+        require_ability(adapter, "surprise")
+        if len(ids) < 2:
+            raise _refuse("bad_prompt", "A text of one token has nothing to score.", "Use a text of two tokens or more.")
+    if name == "attribution":
+        require_ability(adapter, "components")
+        if body.candidate is not None:
+            _check_range("token", body.candidate, vocab, "Choose a candidate from the vocabulary.", "bad_token")
+        values["candidate"] = body.candidate
+    if name == "neuron":
+        require_ability(adapter, "neurons")
+        _check_range("layer", body.layer, gpt_config.n_layer, "Choose one of the model's layers.", "bad_neuron")
+        if body.neuron is not None:
+            _check_range("neuron", body.neuron, 4 * gpt_config.n_embd, "Choose one of the layer's neurons.", "bad_neuron")
+        values["neuron"] = body.neuron
+    if name in ("odds", "generate"):
+        values.update(temperature=body.temperature, top_k=body.top_k)
+    if name == "ablation" and body.ablation is None:
+        raise _refuse("bad_ablation", "Say which parts are switched off.", "Switch at least one part off.")
+    if name in ("odds", "ablation", "generate") and body.ablation is not None:
+        requested = body.ablation.model_dump()
+        _, understood = switch_off(require_ability(adapter, "components"), requested)  # raises bad_ablation
+        if understood["count"] > 0:
+            values["ablation"] = requested
+        elif name == "ablation":
+            raise _refuse("bad_ablation", "Nothing is switched off.", "Switch at least one part off.")
+    if name == "generate":
+        for index, token in body.forced.items():
+            _check_range("step", index, body.new_tokens, "Force a token at one of the steps written.", "bad_position")
+            _check_range("token", token, vocab, "Choose a token from the vocabulary.", "bad_token")
+        values.update(seed=body.seed or 0, new_tokens=body.new_tokens, forced=dict(body.forced))
+    if name == "trace_step":
+        values["operation"] = _check_operation(body.operation, gpt_config)
+    if name == "timeline":
+        values["steps"] = _timeline_steps(run, body.steps)
+    return Filled(**values)
+
+
+def _check_operation(operation: str | None, config) -> str:
+    """The Walkthrough step asked for, if this model takes it."""
+    if operation is None:
+        raise _refuse("bad_operation", "Say which step of the walkthrough to reproduce.", "Choose a step of the walkthrough.")
+    missing = (
+        (operation in ("pos_emb", "add_emb") and not config.use_position)
+        or (operation == "mask" and not config.use_causal_mask)
+        or (operation in ("ln1", "ln2", "ln_f") and not config.use_layer_norm)
+        or (operation in ("ln2", "mlp_up", "gelu", "mlp_down", "add_mlp", "replace_mlp") and not config.use_mlp)
+        or (operation in ("add_attn", "add_mlp") and not config.use_residual)
+        or (operation in ("replace_attn", "replace_mlp") and config.use_residual)
+    )
+    if missing:
+        raise _refuse("bad_operation", f"This model's forward pass has no step {operation!r}.",
+                      "Choose a step the walkthrough shows for this model.")
+    assert operation in EMBEDDING_OPERATIONS or operation in BLOCK_OPERATIONS or operation in ("ln_f", "unembed", "softmax_out")
+    return operation
+
+
+def _timeline_steps(run: RunInfo, steps: list[int] | None) -> list[int]:
+    """The saved steps asked for (by default the timeline's first ones), each checked."""
+    if steps is None:
+        steps = timeline.thin(run.steps_available)[: timeline.STEPS_PER_REQUEST]
+    for step in steps:
+        if step not in run.steps_available:
+            raise _refuse("bad_steps", f"The run {run.id} has nothing saved at step {step}.", "Choose the run's saved steps.")
+    if not steps:
+        raise _refuse("bad_steps", "Say which steps to follow.", "Choose one or more of the run's saved steps.")
+    return steps
+
+
+def _fill_one_step(data_dir: Path, run: RunInfo, body: SnippetRequest, common: dict) -> Filled:
+    """One step: from a full checkpoint (step 0 or None: fresh weights), on the run's batches or a seed's."""
+    stepping._ability(run)
+    step = body.step or 0
+    if step:
+        require_full_checkpoint(run, step)
+    config = run.config
+    tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
+    gpt_config = loop.model_config(config, tokeniser.vocab_size)
+    weight = None
+    if body.weight is not None:
+        weight = body.weight.model_dump()
+        # The model's shapes alone, to check the weight is one of its own.
+        with torch.device("meta"):
+            stepping._check_weight(GPT(gpt_config), weight)
+    return Filled(
+        **common,
+        step=step,
+        saved="checkpoint" if step else "fresh",
+        n_layer=gpt_config.n_layer, n_head=gpt_config.n_head, n_embd=gpt_config.n_embd,
+        block_size=gpt_config.block_size, vocab_size=gpt_config.vocab_size,
+        use_position=gpt_config.use_position, use_causal_mask=gpt_config.use_causal_mask,
+        use_residual=gpt_config.use_residual, use_layer_norm=gpt_config.use_layer_norm, use_mlp=gpt_config.use_mlp,
+        text=None, ids=[], whole_ids=[], position=0,
+        seed=body.seed, train_steps=body.train_steps, weight=weight,
+    )
+

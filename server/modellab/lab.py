@@ -16,11 +16,17 @@ inside: embeddings, every attention pattern and the residual stream after each b
     print(model.decode([next_id]))        # the model's best guess at the next token
     print(capture.attn[0][0, 0])          # layer 0, head 0: (T, T)
 
+`Loaded.switch_off` switches parts of the model off as Explore does, for `forward`;
+`Lab.text` gives a run's training or validation text as token ids, and `Lab.trainer`
+a run's model and optimiser as a full checkpoint left them, to take training steps by
+hand as One step does. Each panel's "Reproduce this in Python" snippet is built on
+these alone (`modellab/snippets`).
+
 Importing this module starts no server, no thread and no process, and reads nothing:
 the data directory is read only when runs are listed or loaded.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import torch
@@ -30,9 +36,10 @@ from modellab.config import default_data_dir
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.kinds.gpt_kind import GPTAdapter
+from modellab.model.edits import Edits
 from modellab.model.gpt import GPT, Capture, GPTConfig
 from modellab.tokenisers.base import Tokeniser
-from modellab.training.runs import RunInfo, RunStore
+from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
 # Everything here runs on the CPU, as Explore does, so it gives the numbers Explore shows.
 DEVICE = "cpu"
@@ -68,20 +75,38 @@ class Loaded:
         """Token `ids` back to text."""
         return self.tokeniser.decode(ids)
 
-    def forward(self, ids: list[int] | Tensor, capture: bool = True) -> tuple[Tensor, Capture | None]:
+    def forward(
+        self, ids: list[int] | Tensor, capture: bool = True, edits: Edits | None = None
+    ) -> tuple[Tensor, Capture | None]:
         """Run `ids` through the model, with no gradients.
 
         `ids` is a list of T token ids, or a (B, T) tensor of them. Returns the logits
         (B, T, V) and, with `capture`, the filled `Capture` (else None), with every
-        tensor as the model gives it, batch dimension included.
+        tensor as the model gives it, batch dimension included. `edits`, from
+        `switch_off`, runs the model with those parts switched off.
         """
         idx = torch.as_tensor(ids, dtype=torch.long)
         if idx.dim() == 1:
             idx = idx.unsqueeze(0)  # (1, T): a batch of one
         recorded = Capture() if capture else None
         with torch.no_grad():
-            logits, _ = self.model(idx, capture=recorded)  # (B, T, V)
+            logits, _ = self.model(idx, capture=recorded, edits=edits)  # (B, T, V)
         return logits, recorded
+
+    def switch_off(self, parts: list[dict], mode: str = "zero") -> Edits:
+        """The `Edits` that switch `parts` off, as Explore's "switch off" does, for `forward`.
+
+        Each part is `{"kind": "head", "layer", "head"}`, `{"kind": "mlp", "layer"}` or
+        `{"kind": "block", "layer"}` (layers and heads counted from 0); `mode` "zero"
+        puts zeros in their place, "mean" their average over the prompt. A block is all
+        its heads, its attention bias and its MLP. Raises `bad_ablation` for a part the
+        model does not have.
+        """
+        # Imported here: the inspection code is needed only by those who switch parts off.
+        from modellab.inspect.service import switch_off
+
+        ablation, _ = switch_off(self.adapter, {"components": parts, "mode": mode})
+        return Edits(ablation, self.config)
 
 
 class Lab:
@@ -115,6 +140,98 @@ class Lab:
                 "Load a run of the GPT kind.",
             )
         return Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)
+
+    def text(self, run_id: str, split: str = "train") -> Tensor:
+        """The text `run_id` trained on (`split` "train") or was measured on ("val"), as
+        the token ids (N,) training read: index or slice it like a tensor.
+
+        Raises `run_not_found`, and `dataset_not_found` or `tokeniser_not_found` if what
+        the run trained on is no longer in the lab.
+        """
+        from modellab.datasets.encoded import token_source
+
+        config = RunStore(self.data_dir).get(run_id, measure=False).config
+        return token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split)
+
+    def trainer(self, run_id: str, step: int = 0) -> "Trainer":
+        """`run_id`'s model and optimiser as its full checkpoint at `step` left them, or,
+        for `step` 0, as the run started, with the batches the run would draw next: what
+        One step starts from. The model is a copy of its own, in training mode.
+
+        Raises `run_not_found`, `needs_full_checkpoint` for a step with only a snapshot
+        (it holds no optimiser), and the errors of `text`.
+        """
+        from modellab.datasets.shards import EpochOrder
+        from modellab.tokenisers.store import load_tokeniser
+        from modellab.training.loop import (
+            make_optimiser,
+            model_config,
+            restore_checkpoint,
+        )
+
+        store = RunStore(self.data_dir)
+        run = store.get(run_id, measure=False)
+        config = run.config
+        if step:
+            require_full_checkpoint(run, step)
+        tokeniser = load_tokeniser(self.data_dir, config["tokeniser_id"])
+        train_ids = self.text(run_id, "train")
+        # Seeded as the training loop seeds a run, so the fresh weights are the run's own
+        # first weights, and dropout (if any) draws the numbers One step's draws.
+        torch.manual_seed(config["seed"])
+        model = GPT(model_config(config, tokeniser.vocab_size))
+        optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
+        batches = torch.Generator().manual_seed(config["seed"])
+        if step:
+            restore_checkpoint(store.checkpoint_path(run_id, step), model, optimiser, batches)
+        model.train()  # dropout on, as in the loop
+        epochs = None
+        if config.get("sampling") == "epochs":
+            epochs = EpochOrder(len(train_ids), config["block_size"], config["batch_size"], config["seed"])
+        return Trainer(run=run, step=step, model=model, optimiser=optimiser, tokeniser=tokeniser,
+                       train_ids=train_ids, _batches=batches, _epochs=epochs)
+
+
+@dataclass
+class Trainer:
+    """A run's model and optimiser at one step, with the batches it would draw next
+    (see `Lab.trainer`): take a training step by hand, as `training/loop.py` does."""
+
+    run: RunInfo
+    step: int  # the step the weights are at: 0 for the weights a new run starts from
+    model: GPT  # a copy of its own, in training mode
+    optimiser: torch.optim.AdamW  # as the checkpoint left it
+    tokeniser: Tokeniser
+    train_ids: Tensor  # (N,): the training text as token ids
+    _batches: torch.Generator
+    _epochs: object | None
+    _drawn: int = field(default=0)
+
+    @property
+    def grad_clip(self) -> float:
+        """The run's limit on the gradients' combined size (0: no clipping)."""
+        return self.run.config["grad_clip"]
+
+    def learning_rate(self, step: int) -> float:
+        """The learning rate of training step `step` (from 1): warm-up, then decay."""
+        from modellab.training.schedule import lr_at
+
+        config = self.run.config
+        return lr_at(step, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"],
+                     total_steps=config["steps"])
+
+    def next_batch(self, seed: int | None = None) -> tuple[Tensor, Tensor]:
+        """The inputs (B, T) and targets (B, T) of the next step: the windows the run
+        itself would draw, or, with `seed`, the k-th batch drawn (k from 0) from a
+        generator seeded `seed + k`, as One step's "another batch" draws it."""
+        from modellab.training.loop import get_batch
+
+        k, self._drawn = self._drawn, self._drawn + 1
+        config = self.run.config
+        generator = self._batches if seed is None else torch.Generator().manual_seed(seed + k)
+        # A run sampling in epochs reads its windows in its own order, by step number.
+        starts = self._epochs.starts(self.step + k + 1) if seed is None and self._epochs else None
+        return get_batch(self.train_ids, config["batch_size"], config["block_size"], generator, starts)
 
 
 def open_lab(data_dir: Path | str | None = None) -> Lab:
