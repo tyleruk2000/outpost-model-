@@ -16,9 +16,11 @@ until they remove them (`remove_old_files`).
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
+import threading
 import uuid
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
@@ -27,6 +29,8 @@ from typing import Literal
 
 from modellab.datasets import records
 from modellab.errors import LabError
+
+logger = logging.getLogger(__name__)
 
 SAMPLE_PATH = Path(__file__).with_name("sample.txt")
 SEPARATOR = "\n\n"
@@ -254,6 +258,26 @@ def read_source(source: dict) -> str:
     return Path(source["path"]).read_bytes().decode("utf-8")
 
 
+_text_hashes: dict[tuple[str, int, int], str] = {}  # (path, size, mtime) -> SHA-256
+
+
+def text_file_sha256(path: Path) -> str:
+    """The SHA-256 of an older dataset's `train.txt` or `val.txt`, worked out once while
+    its size and modification time stay the same (hashing 50 MB takes about 0.1 s)."""
+    stat = Path(path).stat()
+    key = (str(path), stat.st_size, stat.st_mtime_ns)
+    if key not in _text_hashes:
+        _text_hashes[key] = records.file_sha256(Path(path))
+    return _text_hashes[key]
+
+
+def split_text_sha256(data_dir: Path, info: DatasetInfo, split: Literal["train", "val"]) -> str:
+    """The SHA-256 of a ready dataset's split text, from its manifest (records) or its text file."""
+    if info.format_version >= 2:
+        return info.splits[records.FILE_SPLITS[split]]["text_sha256"]
+    return text_file_sha256(dataset_dir(data_dir, info.id) / f"{split}.txt")
+
+
 def load_split(data_dir: Path, dataset_id: str, split: Literal["train", "val"]) -> str:
     """The training or validation text of a ready dataset, exactly as it was made."""
     info = get_dataset(data_dir, dataset_id)  # raises dataset_not_ready
@@ -285,6 +309,13 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
     with builds._builds_lock:  # so a build cannot finish into a folder being deleted
         info = read_dataset(data_dir, dataset_id)
         directory = dataset_dir(data_dir, dataset_id)
+        if conversion_state(data_dir, dataset_id) == {"state": "converting"}:
+            raise LabError(
+                "dataset_converting",
+                f"The dataset {info.name!r} is being converted to records, so it cannot be deleted yet.",
+                "Wait for the conversion to finish, then delete it.",
+                status=409,
+            )
         if info.status == "building":
             raise LabError(
                 "dataset_building",
@@ -317,20 +348,50 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
     _remove_folder(staged, f"the dataset {dataset_id}")
 
 
-def convert_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
+CONVERT_IN_REQUEST_BYTES = 5_000_000  # an older dataset larger than this converts in the background
+_converting: set[tuple[str, str]] = set()  # (data folder, dataset id) of conversions under way
+_conversion_failures: dict[tuple[str, str], dict] = {}  # why the latest background conversion failed
+_converting_lock = threading.Lock()
+
+
+def conversion_state(data_dir: Path, dataset_id: str) -> dict | None:
+    """`{"state": "converting"}` while a dataset converts in the background, `{"state":
+    "failed", "error"}` if its latest conversion failed (it is still usable as it was), else None."""
+    key = (str(Path(data_dir)), dataset_id)
+    with _converting_lock:
+        if key in _converting:
+            return {"state": "converting"}
+        if key in _conversion_failures:
+            return {"state": "failed", "error": _conversion_failures[key]}
+    return None
+
+
+def clear_half_converted(directory: Path, info: DatasetInfo) -> None:
+    """Remove what a conversion cut short left in a dataset's folder: its staging folders,
+    and a `data/` folder in a dataset still kept as text files (format 1 never has one,
+    so it can only be the lab's own records, moved in before the manifest was written)."""
+    for staging in directory.glob(".data-converting-*"):
+        shutil.rmtree(staging, ignore_errors=True)
+    if info.format_version < 2 and (directory / records.DATA_FOLDER).is_dir():
+        shutil.rmtree(directory / records.DATA_FOLDER, ignore_errors=True)
+
+
+def convert_dataset(data_dir: Path, dataset_id: str, bus=None) -> tuple[DatasetInfo, bool]:
     """Convert a dataset kept as `train.txt` and `val.txt` (format 1) to records
     (`records.py`), only when the person asks. Its text files are kept, untouched,
     until they remove them (`remove_old_files`); its runs, tokenisers and everything
-    else stay as they are.
+    else stay as they are. Returns the dataset and whether the conversion goes on in the
+    background: one of more than `CONVERT_IN_REQUEST_BYTES` is converted on a thread of
+    its own, publishing `dataset.progress` (`stage: "convert"`, in documents) on `bus`
+    and then `dataset.converted` or `dataset.conversion_failed` (with its `error`).
 
     The documents are found again from the lengths in its `files` list (each split's
     part of a file is known from the file's length), so the records say which file each
     passage came from; if the lengths do not add up, each split is kept as one
     document. The records' text is checked against the text files before anything is
-    changed. Raises `dataset_already_records` (409) for a dataset that has them.
+    changed. Raises `dataset_already_records` (409) for a dataset that has them, and
+    `dataset_converting` (409) while it is being converted.
     """
-    from modellab.datasets import builds
-
     info = get_dataset(data_dir, dataset_id)
     if info.format_version >= 2:
         raise LabError(
@@ -339,15 +400,82 @@ def convert_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
             "Only a dataset made before records existed can be converted.",
             status=409,
         )
+    key = (str(Path(data_dir)), dataset_id)
+    with _converting_lock:
+        if key in _converting:
+            raise LabError("dataset_converting", f"The dataset {info.name!r} is being converted already.",
+                           "Wait for it to finish.", status=409)  # fmt: skip
+        _converting.add(key)
+        _conversion_failures.pop(key, None)
     directory = dataset_dir(data_dir, dataset_id)
+    try:
+        clear_half_converted(directory, info)
+        size = sum((directory / f"{split}.txt").stat().st_size for split in ("train", "val"))
+    except BaseException:
+        with _converting_lock:
+            _converting.discard(key)
+        raise
+    if size <= CONVERT_IN_REQUEST_BYTES:
+        try:
+            return _convert(data_dir, info, directory, None), False
+        finally:
+            with _converting_lock:
+                _converting.discard(key)
+    threading.Thread(target=_convert_in_background, args=(data_dir, info, directory, bus, key),
+                     name=f"convert-{dataset_id}", daemon=True).start()  # fmt: skip
+    return info, True
+
+
+def _convert_in_background(data_dir: Path, info: DatasetInfo, directory: Path, bus, key: tuple[str, str]) -> None:
+    """`_convert` on its own thread, saying how it ended on `bus`."""
+
+    def progress(done: int, total: int) -> None:
+        if bus is not None:
+            bus.publish({"type": "dataset.progress", "dataset_id": info.id, "stage": "convert", "label": info.name,
+                         "done": done, "total": total})  # fmt: skip
+
+    error = None
+    try:
+        _convert(data_dir, info, directory, progress)
+    except LabError as failure:
+        error = {"code": failure.code, "message": failure.message, "hint": failure.hint}
+    except Exception as unexpected:
+        logger.exception("Converting dataset %s failed", info.id)
+        error = {"code": "conversion_failed", "message": f"Converting the dataset failed ({type(unexpected).__name__}).",
+                 "hint": "Nothing was changed: it is still usable as it was. The lab's log has the details."}  # fmt: skip
+    with _converting_lock:
+        _converting.discard(key)
+        if error is not None:
+            _conversion_failures[key] = error
+    if bus is not None:
+        if error is None:
+            bus.publish({"type": "dataset.converted", "dataset_id": info.id})
+        else:
+            bus.publish({"type": "dataset.conversion_failed", "dataset_id": info.id, "error": error})
+
+
+def _convert(data_dir: Path, info: DatasetInfo, directory: Path, progress) -> DatasetInfo:
+    """Write the records of a format-1 dataset and switch its manifest to them.
+
+    The order cannot strand it: the records are written and checked in a staging folder;
+    then, under `builds._builds_lock`, the folder is renamed to `data/` and the manifest
+    rewritten. Stopped between the two, the dataset is still format 1 with a `data/`
+    folder, which `clear_half_converted` removes (at start-up, and before the next
+    conversion), so it can always be converted again.
+    """
+    from modellab.datasets import builds
+
     staging = directory / f".data-converting-{uuid.uuid4().hex[:8]}"
     staging.mkdir()
     try:
         results, old_hashes = {}, {}
+        total = 2 * max(1, len(info.files))
+        done = 0
         for split in ("train", "val"):
             data = (directory / f"{split}.txt").read_bytes()
             old_hashes[records.FILE_SPLITS[split]] = hashlib.sha256(data).hexdigest()
             text = data.decode("utf-8")
+            del data
             writer = records.SplitWriter(staging, split)
             parts = records.old_parts(info.files, text, VALIDATION_FRACTION, held_back=split == "val")
             if parts is None:
@@ -356,8 +484,11 @@ def convert_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
                 for doc_index, offset, part in parts:
                     entry = info.files[doc_index]
                     writer.add(doc_index, entry.get("source", 0), entry["path"], offset, part)
+                    done += 1
+                    if progress is not None:
+                        progress(done, total)
             results[split] = writer.close()
-        manifest = records.describe(results["train"], results["val"])
+        manifest = records.describe(results["train"], results["val"], [])
         if {name: split["text_sha256"] for name, split in manifest["splits"].items()} != old_hashes:
             raise LabError(
                 "conversion_failed",
@@ -366,11 +497,21 @@ def convert_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
                 status=500,
             )
         with builds._builds_lock:  # so it cannot be deleted half-way through
-            current = get_dataset(data_dir, dataset_id)
+            current = get_dataset(data_dir, info.id)
             if current.format_version >= 2:
                 raise LabError("dataset_already_records", f"The dataset {info.name!r} was converted meanwhile.",
                                "Nothing more to do.", status=409)  # fmt: skip
-            os.rename(staging, directory / records.DATA_FOLDER)
+            # A data/ folder left by an earlier conversion cut short (not this one's staging).
+            shutil.rmtree(directory / records.DATA_FOLDER, ignore_errors=True)
+            try:
+                os.rename(staging, directory / records.DATA_FOLDER)
+            except OSError as error:
+                raise LabError(
+                    "conversion_failed",
+                    f"The records of the dataset {info.name!r} could not be moved into place: {error.strerror or error}.",
+                    f"Nothing was changed. Check that the lab may change files in {directory}, then convert it again.",
+                    status=500,
+                ) from error
             converted = replace(
                 current,
                 **manifest,

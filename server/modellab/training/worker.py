@@ -74,8 +74,6 @@ class TrainInputs:
     tokeniser: Tokeniser | None
     train_ids: Tensor | TokenSource | None  # (N_train,): the training split, as token ids
     val_ids: Tensor | TokenSource | None  # (N_val,): the validation split, as token ids
-    # What the run trains on, exactly (`provenance.trained_on`): kept in its config.
-    trained_on: dict | None = None
 
     def sizes(self) -> tuple[int, int]:
         """How many tokens each split has, 0 when the kind brings its own data."""
@@ -102,17 +100,16 @@ def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
     def encode(split) -> TokenSource:
         return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split)  # (N,)
 
-    return TrainInputs(
-        tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"), trained_on=trained_on(data_dir, config)
-    )
+    return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
 
 
-def _recorded(new) -> dict:
+def _recorded(data_dir: Path, new) -> dict:
     """The config a new run is stored with: its settings, and what it trains on, so a
-    result can be traced to the exact data (`provenance.trained_on`)."""
-    if new.inputs is None or new.inputs.trained_on is None:
+    result can be traced to the exact data (`provenance.trained_on`). Worked out here,
+    when the run is made, and never again."""
+    if new.inputs is None or new.inputs.train_ids is None:
         return new.config
-    return {**new.config, "trained_on": new.inputs.trained_on}
+    return {**new.config, "trained_on": trained_on(data_dir, new.config, len(new.inputs.train_ids))}
 
 
 # Under this many parameters, "auto" means the CPU. A small model's steps are many small
@@ -478,10 +475,15 @@ class TrainingWorker:
             resolve_device(new.config, model_parameters(kind, new.config, new.inputs))
             for kind, new in zip(kinds, runs, strict=True)
         ]
+        # What each trains on, worked out before the lock: it may hash an older dataset's text.
+        configs = [_recorded(self.data_dir, new) for new in runs]
         with self._changed:
             self.check_queue_room(len(runs))
             start_first = not self._busy()
-            created = [self.store.create(new.kind, _recorded(new), new.experiment, new.run_id) for new in runs]
+            created = [
+                self.store.create(new.kind, config, new.experiment, new.run_id)
+                for new, config in zip(runs, configs, strict=True)
+            ]
             waiting = created[1:] if start_first else created
             for run in waiting:
                 # Stored as "queued" already; announced, so the lists show it waiting.
@@ -759,6 +761,11 @@ class TrainingWorker:
             error = error_info(caught)
             # Asked now, while the save that failed (if one did) still holds its space.
             disk_full = self._ran_out_of_disk(run_id, caught)
+        # The splits may be mapped from their shards: let go of the maps (and their file
+        # handles) now that nothing of this run reads them.
+        for ids in (ctx.train_ids, ctx.val_ids):
+            if isinstance(ids, TokenSource):
+                ids.close()
         # Stopped first, with the lock released: the sampler's disk guard takes it.
         with self._changed:
             sampler, low_disk = self._sampler, self._low_disk

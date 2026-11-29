@@ -78,8 +78,11 @@ class ShardWriter:
         self._end_char = self.resume_char
 
     def _intact(self, shard: dict) -> bool:
+        """Whether a shard recorded as finished is there, whole and unchanged (its size and SHA-256)."""
         path = self.folder / shard["file"]
-        return path.is_file() and path.stat().st_size == shard["tokens"] * ITEM_BYTES[self.dtype]
+        if not path.is_file() or path.stat().st_size != shard["tokens"] * ITEM_BYTES[self.dtype]:
+            return False
+        return hashlib.sha256(path.read_bytes()).hexdigest() == shard["sha256"]
 
     def add(self, end_char: int, ids: list[int]) -> None:
         """Add the ids of the text up to `end_char`; a full shard is written first."""

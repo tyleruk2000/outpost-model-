@@ -119,7 +119,7 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
         "preview": preview,
         "stats": stats.result(),
         "cleaning": cleaner.funnel(),
-        **records.describe(train_result, val_result),
+        **records.describe(train_result, val_result, cleaner.recorded()),
     }
     (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
     return result

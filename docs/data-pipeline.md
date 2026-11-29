@@ -20,6 +20,11 @@ your own dataset with its counts, sizes and an example of each file format.
 What a dataset is made from: folders, uploads, pasted text, the built-in sample, web
 pages, public texts and Hugging Face Hub datasets (`server/modellab/datasets/sources.py`).
 Each is read into text (`extract.py`: HTML without its markup, PDF from its text layer).
+A file, a page or a download is one *document*. A Hugging Face Hub split is kept as one
+document too: its rows are joined into one text, as the lab has always taken them, so
+its validation part is the last tenth of that text, and which row a passage came from is
+not kept. Splitting it row by row would change which text is held back for validation,
+and so every result already measured on such a dataset.
 Every source is recorded in the manifest with where it came from: the address and when it
 was fetched, the licence of a public text, the Hub dataset's commit and the rows taken.
 
@@ -35,16 +40,17 @@ Cleaning happens between reading text and storing it, as named steps
 | Step | What it does |
 | --- | --- |
 | `nfc` | Unicode normalisation (NFC): an accented letter is one code point however it was typed |
-| `control_characters` | removes control characters, keeping tabs and line breaks |
-| `whitespace` | collapses runs of spaces, trims line ends, makes Windows line ends plain, keeps at most one blank line |
-| `exact_duplicates` | drops a passage seen before, in any document |
+| `control_characters` | removes control characters (Unicode Cc, which includes "next line", U+0085), keeping tabs and line breaks; format characters such as the byte-order mark stay |
+| `invisible_characters` | removes byte-order marks (U+FEFF), zero-width spaces (U+200B) and word joiners (U+2060); the zero-width joiner and non-joiner stay, since emoji and some scripts need them |
+| `whitespace` | collapses runs of spaces and tabs, trims line ends, makes Windows line ends plain, keeps at most one blank line. It flattens indentation and tabs too: wrong for code, poetry and tables |
+| `exact_duplicates` | drops a passage seen before, in any document (white space alone is left to `min_length`) |
 | `min_length` | drops passages shorter than `min_chars` (default 20) |
 | `near_duplicates` | drops a passage most of whose five-word runs are shared with one already kept (MinHash, `threshold` 0.8) |
 | `language` | a crude filter: drops passages less than `min_share` of whose letters are in the chosen alphabet (`latin`, `cyrillic`, `greek`). It tests the writing system, not the language |
 
 **No step is on by default.** Every step can change text, so switching one on unasked
 would change what earlier datasets mean and what the calibrated experiments measured.
-A dataset asks for steps when it is made:
+A dataset asks for steps when it is made; an option a step does not use is refused:
 
 ```json
 {"name": "Guides, cleaned", "sources": [{"type": "folder", "path": "~/notes"}],
@@ -106,7 +112,7 @@ preview and statistics, it holds:
 | `splits` | for `train` and `validation`: `rows`, `chars` and `text_sha256`, the hash of the split's text |
 | `split_rule` | the rule in words, `validation_fraction`, `unit` ("document") and `seed` (none) |
 | `cleaning` | the funnel: `steps` (as above), `passages_in`, `passages_out` |
-| `fingerprint` | a SHA-256 over the files' names and hashes: it changes when any byte of the data does |
+| `fingerprint` | a SHA-256 over the dataset's content: each split's `text_sha256`, the cleaning steps and the split rule. It changes when one character of the text does, and not when the same text is written again (every Parquet file names the `pyarrow` version that wrote it) or kept as text files instead of records; the files' own hashes, in `data_files`, check the files |
 | `converted` | for a dataset converted from text files: when, and whether the old files are kept |
 
 **At scale:** the Hugging Face `datasets` library keeps data as
@@ -133,13 +139,15 @@ integers: 16 bits each when the vocabulary has at most 65,536 tokens (every toke
 lab trains by default), 32 bits otherwise. A shard holds about 64 MB; a split's shards
 follow on from each other as one long sequence. `manifest.json` records the dtype, the
 tokeniser (its id, vocabulary size and the SHA-256 of its `tokeniser.json`) and, for each
-split, its token count, its shards (with hashes) and what it was made from (the dataset's
-fingerprint, and each file's size and time), so shards made from other text or by
-another tokeniser are never used.
+split, its token count, its shards (with hashes) and what it was made from (the SHA-256 of
+the split's text, and each file's size and time), so shards made from other text or by
+another tokeniser are never used. Shards made from other files holding the same text (a
+dataset converted to records) are kept, once the text read now is checked against that
+hash; a split encoded again into fewer shards leaves no old ones behind.
 
 A byte-pair encode runs in a child process of its own, shard by shard; if it is stopped
 (you stopped waiting, or the lab closed) it carries on from its last finished shard the
-next time.
+next time, after checking each finished shard against its recorded SHA-256.
 
 **At scale:** [nanoGPT's OpenWebText preparation](https://github.com/karpathy/nanoGPT/blob/master/data/openwebtext/prepare.py)
 writes exactly this: the token ids of the whole corpus as one `uint16` file (about 17 GB),
@@ -157,31 +165,52 @@ tensor as slicing the ids in memory, so for the same seed a run draws exactly th
 batches it always did; a test compares the first 50 batches, and the losses of a
 20-step run, bit for bit, and the calibrated experiments train from mapped shards.
 
-Two ways of choosing windows:
+Two ways of choosing windows, the run setting **Sampling**:
 
-- **Random windows** (the lab's default): every window starts at an independent random
-  place. A window can come twice before another comes once; over many steps they come
-  about equally often. Simple, and what small teaching code (nanoGPT among it) does.
-- **Epochs** (`"sampling": "epochs"` in a run's settings): every window start once per
-  pass over the data, in an order shuffled afresh for each pass. Each step's row says
-  which pass it is in (`epoch`). This is how most real training reads its data:
-  without replacement, so nothing is seen twice before everything has been seen once.
-  Large language models are often trained for about one epoch over a very large corpus.
+- **Random windows** (`random`, the lab's default): every window starts at an
+  independent random place, and windows overlap freely. In any short run some of the
+  text is seen many times and some never; over a long run every part is seen about
+  equally often. Simple, and what small teaching code (nanoGPT among it) does. Every
+  result the lab has measured uses it.
+- **Epochs** (`epochs`): the text is cut into sequences that do not overlap, each
+  `block_size` tokens of input and one more for the last target, starting `block_size`
+  apart, and every sequence is used once per pass (an *epoch*), in an order shuffled
+  afresh for each pass. Each pass first moves the cut by a random offset under
+  `block_size` (from the run's seed), so the boundaries fall elsewhere each time. The
+  sequences left over after a pass's last whole batch are dropped from that pass (other
+  ones each pass, since the order is shuffled), so every step is a full batch. Each
+  step's row says which pass it is in (`epoch`) and how many passes it comes to
+  (`epochs_done`, 1.5 for one and a half). A run stopped and carried on continues the
+  same pass at the same place: the order follows from the seed, the pass and the step.
+
+This is how pretraining reads its data: each token is an input once per epoch, and
+nothing is seen twice before everything has been seen once. Large language models are
+pretrained for about one epoch over far more text than they could pass over many
+times, because new text teaches more than a repeat. Fine-tuning, on a small dataset,
+usually runs a few epochs. The estimate before a run (`/api/kinds/gpt/estimate`, its
+`data`) says what the chosen steps come to: in epochs, the tokens and steps of one pass
+and how many passes; for random windows, about how many times the training text, with
+repeats.
 
 A `TokenSource` never changes once made, so several threads can read it at once (a run,
-the neuron index and One step all do). Shards are never rewritten in place. If a dataset
+the neuron index and One step all do). A mapped split holds one file handle per shard:
+a 5 GB split in 64 MB shards is about 80, far under any system's limit, and a run's maps
+are let go as soon as it ends. Shards are never rewritten in place. If a dataset
 is deleted while something still reads its shards, the files leave the folder at once,
 but on Linux and macOS the reader keeps the data it mapped until it is done; on Windows a
 mapped file cannot be removed, and the delete fails and says so.
 
 ## 6. Data versioning: what a run trained on
 
-A run records in its config (`trained_on`) the dataset's fingerprint, the hash of each
-split's text, the cleaning steps, the tokeniser's hash and the sampling mode, so a result
-can be traced to the exact data. `GET /api/runs/<id>/trained-on` checks that record
-against the dataset and tokeniser as they are now: **same**; **same text** (the dataset
-is kept in another form, converted to records, but its text has not changed);
-**changed**; **gone**; or **not recorded**, for a run made before runs recorded it.
+A run records in its config (`trained_on`), when it is made, the dataset's fingerprint,
+the hash of each split's text, the cleaning steps, the tokeniser's hash and the sampling
+mode with what its steps come to (tokens and steps per epoch), so a result can be traced
+to the exact data. `GET /api/runs/<id>/trained-on` checks that record against the
+dataset and tokeniser as they are now: **same** (a dataset converted from text files to
+records is still the same: the fingerprint is of its content); **same text** (every
+split's text is the same but the record of how it was made differs); **changed**;
+**gone**; or **not recorded**, for a run made before runs recorded it. It also says how
+many epochs the run's steps so far come to.
 
 **At scale:** teams version data with tools such as [DVC](https://dvc.org/doc) or with
 dataset revisions on the Hugging Face Hub (the lab records a Hub dataset's commit), and
@@ -194,11 +223,17 @@ A dataset made before this pipeline existed keeps its splits as `train.txt` and
 files, tokenised and trained on, and nothing converts it silently. Converting it
 (`POST /api/datasets/<id>/convert`) writes its records beside the text files, finding
 each document again from the lengths in its `files` list, and checks that the records
-give back the same text before anything changes. The text files are kept until you
+give back the same text before anything changes. One of more than 5 MB converts in the
+background, with progress (`dataset.progress`, stage `convert`) and then
+`dataset.converted` or `dataset.conversion_failed`; the dataset stays usable as it was
+meanwhile, and cannot be deleted until it finishes. A conversion cut short (the lab
+stopped) leaves nothing that stops it being converted again: its half-moved records
+are cleared when the lab next starts, or by the next conversion. The text files are kept until you
 remove them (`DELETE /api/datasets/<id>/old-files`, which first checks the records against
 the manifest). Its token ids were kept before as one tensor per split
 (`encoded/<tokeniser>.<split>.pt`); that is a cache, so it is simply made again as shards
-the next time it is used, and the old file is then deleted. Runs, checkpoints and
+the next time it is used, and the old file is then deleted. Its shards are not made again
+by converting it: the text is the same. Runs, checkpoints and
 tokenisers are never touched.
 
 ## Chat-style data, for fine-tuning

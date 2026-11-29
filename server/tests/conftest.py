@@ -71,6 +71,7 @@ TINY_RUN_CONFIG = {
     "weight_decay": 0.1,
     "grad_clip": 1.0,
     "seed": 0,
+    "sampling": "random",
     "eval_interval": 50,
     "checkpoint_interval": 250,
     "snapshot_interval": 0,

@@ -5,6 +5,8 @@ import sys
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
+from modellab.datasets.encoded import known_tokens
+from modellab.datasets.shards import sampling_plan
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.tokenisers.store import load_tokeniser
@@ -51,9 +53,12 @@ def _vocab_size(request: Request, config: dict) -> int | None:
 
 @router.post("/api/kinds/{kind_id}/estimate")
 def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
-    """`{"parameters", "device", "disk"}` for a run of this kind with `config`: how many
-    parameters it will have, the device "auto" stands for at that size, and the disk
-    its checkpoints and snapshots will take (the kind's `disk_estimate`).
+    """`{"parameters", "device", "disk", "data"}` for a run of this kind with `config`:
+    how many parameters it will have, the device "auto" stands for at that size, the disk
+    its checkpoints and snapshots will take (the kind's `disk_estimate`), and what its
+    steps come to against the training text (`shards.sampling_plan`: tokens per epoch,
+    and how many epochs, or for random windows how many times the text; None without a
+    dataset and tokeniser).
 
     Settings the kind refuses are refused with its own error (`bad_config` for the
     GPT). The dataset is not read, so a dataset too small for the context length is
@@ -68,4 +73,9 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
     parameters = count(body.config, vocab_size) if count is not None else None
     disk_estimate = getattr(kind, "disk_estimate", None)
     disk = disk_estimate(body.config, vocab_size) if disk_estimate is not None else None
-    return {"parameters": parameters, "device": resolve_device(body.config, parameters), "disk": disk}
+    data = None
+    if isinstance(body.config.get("dataset_id"), str) and isinstance(body.config.get("tokeniser_id"), str):
+        tokens = known_tokens(request.app.state.data_dir, body.config["dataset_id"], body.config["tokeniser_id"])
+        if all(key in body.config for key in ("batch_size", "block_size", "steps")):
+            data = sampling_plan(body.config, tokens)
+    return {"parameters": parameters, "device": resolve_device(body.config, parameters), "disk": disk, "data": data}

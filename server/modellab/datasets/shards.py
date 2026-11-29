@@ -11,8 +11,8 @@ same. Under `datasets/<id>/encoded/<tokeniser_id>/`:
   each. A shard's ids follow on from the one before: the split is one long sequence.
 - `manifest.json`: the dtype, the tokeniser (id, vocabulary size and the SHA-256 of its
   `tokeniser.json`), and for each split its token count, its shards (file, tokens,
-  SHA-256, where in the text it ends) and what it was made from (the dataset's
-  fingerprint and the sizes and times of its files), so a stale encode is never used.
+  SHA-256, where in the text it ends) and what it was made from (the SHA-256 of the
+  split's text and the sizes and times of its files), so a stale encode is never used.
 
 `encoded.py` makes them (a byte-pair encode in a child process, shard by shard,
 resumable). This module reads them:
@@ -22,12 +22,14 @@ resumable). This module reads them:
   read from disk. Slicing it gives int64 tensors, as slicing a tensor of the ids does,
   so the training loop's `get_batch` draws exactly the same windows from it as from
   the ids in memory, for the same seed.
-- `EpochOrder` is the second way of choosing windows: every window start once per pass
-  over the data ("epoch"), in a shuffled order, instead of the lab's default of
-  independent random starts.
+- `EpochOrder` is the second way of choosing windows, as pretraining does: the text cut
+  into sequences that do not overlap, each used once per pass over the data ("epoch"),
+  in a shuffled order, instead of the lab's default of independent random starts.
 
-Sharing and deleting: a `TokenSource` never changes once made, so any number of threads
-may read it at once. Shards are never written in place: a new encode writes new files
+Sharing and deleting: a `TokenSource` never changes once made (until its owner closes
+it), so any number of threads may read it at once. A mapped split holds one file handle
+per shard while it is open: a 5 GB split in 64 MB shards is about 80, well under any
+system's limit; the worker closes a run's sources when the run ends. Shards are never written in place: a new encode writes new files
 and renames them over the old names, so a reader's map keeps the file it opened. When
 a dataset is deleted while a reader still holds a map, the files disappear from the
 folder but, on Linux and macOS, the mapped data stays readable until the reader lets it
@@ -113,6 +115,13 @@ class TokenSource:
     def __len__(self) -> int:
         return self._offsets[-1]
 
+    def close(self) -> None:
+        """Let go of the shards: their maps and file handles are released once nothing
+        else holds them, and the source is empty from then on. For the one that owns the
+        source, once nothing reads it (the worker, when a run ends): a reader still
+        reading would find nothing left to read."""
+        self._arrays, self._offsets = [], [0]
+
     @property
     def mapped(self) -> bool:
         """Whether any of the ids are read from a mapped file rather than held in memory."""
@@ -159,45 +168,95 @@ def check_sampling(config: dict) -> str:
 
 
 class EpochOrder:
-    """Window starts for sampling in epochs: every start in `range(starts)` once per
-    pass, in an order shuffled afresh for each pass, `batch_size` starts a step.
+    """Window starts for sampling in epochs, as pretraining reads its data: the split's
+    token stream cut into sequences that do not overlap, every one used once per pass
+    (an "epoch"), in an order shuffled afresh for each pass.
 
-    Real training mostly reads its data this way, without replacement: every example
-    is seen once per epoch (and large language models are often trained for about one
-    epoch over a huge dataset), so none is seen twice before all have been seen once.
-    The lab's default, independent random starts, may draw a window twice before
-    another once; over many steps the two see the text about equally often.
+    A sequence is `block_size` inputs and one more token for the last target; sequences
+    start `block_size` apart, so every token is an input exactly once per pass (the
+    extra target token is the next sequence's first input). Each pass first moves the
+    cut by an offset in [0, block_size), so the cuts fall in other places from pass to
+    pass and no boundary is always a boundary. A pass holds the same number of
+    sequences whatever its offset, `(tokens - block_size) // block_size`; the
+    `sequences % batch_size` left over after its last whole batch are dropped from that
+    pass (other ones each pass, since the order is shuffled), so every step is a full
+    batch.
 
-    The order of pass `e` comes from a generator seeded with the run's seed and `e`, so
-    the starts of any step can be worked out again from the step alone: a run carried on
-    from a checkpoint continues the same order. Each pass's order is one int32 per
-    start, made when the pass is first reached.
+    The lab's default, random windows, is different: every window starts at an
+    independent random place, so in any short run some text is seen many times and
+    some never, and windows overlap freely. Over a long run both see the text about
+    equally often.
+
+    The offset and order of pass `e` come from a generator seeded with the run's seed
+    and `e`, so the starts of any step follow from the step alone: a run stopped and
+    carried on continues the same pass at the same place. A pass's order is one int32
+    per sequence, made when the pass is first reached.
     """
 
-    def __init__(self, starts: int, batch_size: int, seed: int) -> None:
-        if starts <= 0:
-            raise ValueError("there must be at least one window start")
-        self.count, self.batch_size, self.seed = starts, batch_size, seed
-        self._orders: dict[int, Tensor] = {}
+    def __init__(self, tokens: int, block_size: int, batch_size: int, seed: int) -> None:
+        self.block_size, self.batch_size, self.seed = block_size, batch_size, seed
+        self.sequences = (tokens - block_size) // block_size  # sequences in every pass
+        if self.sequences < batch_size:
+            raise ValueError(f"a pass holds {self.sequences} sequences, fewer than one batch of {batch_size}")
+        self.steps_per_epoch = self.sequences // batch_size
+        self.tokens_per_epoch = self.steps_per_epoch * batch_size * block_size  # input tokens a pass uses
+        self._passes: dict[int, tuple[int, Tensor]] = {}
 
-    def _order(self, epoch: int) -> Tensor:
-        """The shuffled starts (count,) of pass `epoch` (from 0); the latest two are kept."""
-        if epoch not in self._orders:
+    def _pass(self, epoch: int) -> tuple[int, Tensor]:
+        """Pass `epoch`'s (from 0) offset and shuffled sequence order (sequences,); the latest two are kept."""
+        if epoch not in self._passes:
             generator = torch.Generator().manual_seed(self.seed * 1_000_003 + epoch)
-            self._orders[epoch] = torch.randperm(self.count, generator=generator, dtype=torch.int32)
-            for old in [key for key in self._orders if key < epoch - 1]:
-                del self._orders[old]
-        return self._orders[epoch]
+            offset = int(torch.randint(0, self.block_size, (1,), generator=generator))
+            order = torch.randperm(self.sequences, generator=generator, dtype=torch.int32)
+            self._passes[epoch] = (offset, order)
+            for old in [key for key in self._passes if key < epoch - 1]:
+                del self._passes[old]
+        return self._passes[epoch]
 
     def starts(self, step: int) -> Tensor:
         """The window starts (B,) of training step `step` (from 1), int64."""
-        first = (step - 1) * self.batch_size
-        picked = []
-        for position in range(first, first + self.batch_size):
-            epoch, index = divmod(position, self.count)
-            picked.append(int(self._order(epoch)[index]))
-        return torch.tensor(picked, dtype=torch.long)  # (B,)
+        epoch, index = divmod(step - 1, self.steps_per_epoch)
+        offset, order = self._pass(epoch)
+        picked = order[index * self.batch_size : (index + 1) * self.batch_size].long()  # (B,) sequence numbers
+        return offset + picked * self.block_size  # (B,)
 
     def epoch(self, step: int) -> int:
-        """Which pass (from 1) the last window of step `step` belongs to."""
-        return (step * self.batch_size - 1) // self.count + 1
+        """Which pass (from 1) step `step` is in."""
+        return (step - 1) // self.steps_per_epoch + 1
+
+    def epochs_done(self, step: int) -> float:
+        """How many passes the steps up to `step` come to (1.5: one and a half)."""
+        return step / self.steps_per_epoch
+
+
+def sampling_plan(config: dict, train_tokens: int | None) -> dict:
+    """What a run's steps come to against its training text: `{"mode", "train_tokens",
+    "tokens_per_step", "tokens_per_epoch", "steps_per_epoch", "epochs", "summary"}`.
+
+    For epochs, an epoch is one pass over the sequences (`EpochOrder`). For random
+    windows there are no passes; `epochs` is how many times the training text the run's
+    input tokens add up to, with repeats, and `steps_per_epoch` the steps one text's
+    worth takes. Everything but the mode and tokens per step is None when the number of
+    training tokens is not known (a byte-pair split not encoded yet).
+    """
+    mode = check_sampling(config)
+    batch_size, block_size, steps = config["batch_size"], config["block_size"], config["steps"]
+    plan = {"mode": mode, "train_tokens": train_tokens, "tokens_per_step": batch_size * block_size,
+            "tokens_per_epoch": None, "steps_per_epoch": None, "epochs": None, "summary": None}  # fmt: skip
+    if train_tokens is None:
+        plan["summary"] = "The number of training tokens is not known until the dataset is encoded for this tokeniser."
+        return plan
+    if mode == "epochs":
+        try:
+            order = EpochOrder(train_tokens, block_size, batch_size, 0)
+        except ValueError:
+            plan["summary"] = f"The training text is too short for one batch of {batch_size} sequences of {block_size} tokens."
+            return plan
+        epochs = steps / order.steps_per_epoch
+        plan.update(tokens_per_epoch=order.tokens_per_epoch, steps_per_epoch=order.steps_per_epoch, epochs=epochs,
+                    summary=f"{epochs:,.2f} epochs: {order.steps_per_epoch:,} steps make one pass over the text.")  # fmt: skip
+        return plan
+    epochs = steps * batch_size * block_size / train_tokens
+    plan.update(tokens_per_epoch=train_tokens, steps_per_epoch=max(1, round(train_tokens / (batch_size * block_size))),
+                epochs=epochs, summary=f"About {epochs:,.2f} times the training text, with repeats.")  # fmt: skip
+    return plan

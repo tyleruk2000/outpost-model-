@@ -54,6 +54,7 @@ from modellab.datasets.store import (
     _datasets_dir,
     _remove_folder,
     _write_json,
+    clear_half_converted,
     read_dataset,
 )
 from modellab.errors import LabError
@@ -566,8 +567,7 @@ def fail_interrupted_builds(data_dir: Path) -> None:
                 info = read_dataset(data_dir, path.name)
             except LabError:
                 continue
-            for half_converted in path.glob(".data-converting-*"):  # a conversion cut short
-                shutil.rmtree(half_converted, ignore_errors=True)
+            clear_half_converted(path, info)  # a conversion cut short
             if info.status == "building":
                 _write_json(path / "info.json", asdict(replace(info, status="failed", error=_interrupted())))
 
@@ -600,7 +600,7 @@ def check_cleaning(cleaning: list | None) -> list[dict]:
     for name in names:
         if names.count(name) > 1:
             raise LabError("cleaning_step_twice", f"The cleaning step {name!r} is asked for twice.", "Ask for each step once.")
-    return [step.model_dump() for step in steps]
+    return [{"name": step.name, **step.options()} for step in steps]
 
 
 def create(

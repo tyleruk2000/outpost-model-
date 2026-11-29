@@ -72,6 +72,7 @@ def snapshot_count(steps: int, checkpoint_interval: int, snapshot_interval: int)
 FORWARD_EXTRAS = {"tok_emb", "pos_emb", "attn", "resid"}
 
 DEVICES = ["auto", "cpu", "mps", "cuda"]
+SAMPLING_MODES = ["random", "epochs"]  # as `datasets/shards.SAMPLING_MODES`
 
 # The optional views (`ABILITIES` in `kinds/base.py`) the GPT offers when every part is built.
 GPT_ABILITIES = ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"]
@@ -248,6 +249,26 @@ FIELDS: list[dict] = [
         "always train the same model. Change it to see how much is luck.",
         "Any number is as good as any other; 0 is simply the default.",
         "Any number is as good as any other; very large numbers are refused.",
+    ),
+    _field(
+        "sampling", "Sampling", "choice", "random", None, None,
+        "How each step's windows are chosen from the training text. Random windows (the "
+        "lab's default) start anywhere, independently. Epochs cut the text into sequences "
+        "that do not overlap and use each once per pass, in a shuffled order, as "
+        "pretraining reads its data; each step then reports which pass it is in.",
+        "With random windows a short run sees some of the text many times and some not at "
+        "all, and windows overlap freely; over a long run every part is seen about "
+        "equally often.",
+        "With epochs every sequence is used once before any is used again, and the steps a "
+        "pass takes are known; the last part batch of each pass is left out. Over a long "
+        "run the losses come out much as with random windows.",
+        choices=SAMPLING_MODES,
+        look_for="The estimate says how many passes over the training text the steps come "
+        "to. In epochs, the step rows count the passes; watch whether the validation loss "
+        "turns up after the first few, the sign of a dataset learnt by heart.",
+        why="Large language models are pretrained on far more text than they could pass "
+        "over many times, so they see most of it about once: a repeat teaches less than "
+        "new text. Fine-tuning, on a small dataset, usually runs a few epochs.",
     ),
     _field(
         "eval_interval", "Evaluate every", "int", 50, 1, 100_000,
@@ -795,7 +816,9 @@ class GPTKind:
         for field in FIELDS:
             # A switch left out keeps its part, as in a run made before switches existed,
             # and a run without a snapshot interval saves no snapshots.
-            if field["name"] not in config and (field["type"] == "switch" or field["name"] == "snapshot_interval"):
+            if field["name"] not in config and (
+                field["type"] == "switch" or field["name"] in ("snapshot_interval", "sampling")
+            ):
                 continue
             if field["name"] not in config:
                 raise _refuse(f"The setting {field['name']} is missing.")
@@ -818,6 +841,15 @@ class GPTKind:
                     f"{config['block_size']} needs at least {needed}.",
                     "Use a shorter context length, or a dataset with more text.",
                 )
+        # In epochs a pass cuts the text into sequences of block_size, and must hold one batch.
+        sequences = (train_tokens - config["block_size"]) // config["block_size"]
+        if config.get("sampling") == "epochs" and sequences < config["batch_size"]:
+            raise LabError(
+                "dataset_too_small",
+                f"In epochs the training split holds {sequences} sequences of {config['block_size']} tokens, "
+                f"fewer than one batch of {config['batch_size']}.",
+                "Use a smaller batch or a shorter context length, random windows, or a dataset with more text.",
+            )
 
     def train(self, ctx: TrainContext) -> None:
         """Train with the GPT training loop."""

@@ -8,8 +8,10 @@ shards (`shards.py`), and made away from the server:
 
 - `token_source` opens `datasets/<id>/encoded/<tokeniser_id>/`'s shards of the split
   when they are there and still match (the manifest names the tokeniser and the hash of
-  its file, the dataset's fingerprint, and the size and modification time of each file
-  the text was read from); otherwise it makes them. `encoded_split` is the same ids as
+  its file, the hash of the split's text, and the size and modification time of each
+  file the text was read from; shards made from other files holding the same text, as
+  after a conversion to records, still match once the text is checked); otherwise it
+  makes them. `encoded_split` is the same ids as
   one tensor in memory, for callers that want that (a small split, or a test).
 - A byte-pair tokeniser encodes in a child process (`tokenisers/encode_process.py`),
   which has its own interpreter, so the server keeps its speed meanwhile. A character
@@ -49,7 +51,7 @@ from typing import Literal
 from torch import Tensor
 
 from modellab.datasets import shards as sh
-from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, read_source, split_source
+from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, read_source, split_source, split_text_sha256
 from modellab.errors import LabError
 from modellab.tokenisers import encode_process
 from modellab.tokenisers.store import Publisher, get_tokeniser, load_tokeniser
@@ -75,7 +77,8 @@ class _Job:
     key: tuple[Path, str, str, str]
     folder: Path  # where the shards go
     tokeniser: dict  # the manifest's description of the tokeniser (`_tokeniser_entry`)
-    made_from: dict  # what the split's text was read from (`_made_from`)
+    made_from: dict  # what the split's text is and was read from (`_made_from`)
+    source: dict | None = None  # where to read the text (`store.split_source`)
     waiters: int = 0
     done: int = 0  # characters encoded so far
     total: int = 0  # characters in the text
@@ -145,15 +148,35 @@ def _tokeniser_entry(data_dir: Path, tokeniser_id: str, vocab_size: int) -> dict
     return {"id": tokeniser_id, "vocab_size": vocab_size, "sha256": digest, "dtype": sh.dtype_for(vocab_size)}
 
 
-def _made_from(directory: Path, info: DatasetInfo, source: dict) -> dict:
-    """What a split's text was read from, as it is now: the dataset's fingerprint and
-    each file's name, size and modification time."""
+def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split) -> dict:
+    """What a split's text is, as it is now: the SHA-256 of its text (from the manifest,
+    or of the text file an older dataset keeps) and each file it is read from, with its
+    size and modification time."""
+    directory = dataset_dir(data_dir, info.id)
     paths = [Path(path) for path in source["files"]] if source["kind"] == "records" else [Path(source["path"])]
     files = []
     for path in paths:
         stat = path.stat()
         files.append([path.relative_to(directory).as_posix(), stat.st_size, stat.st_mtime_ns])
-    return {"dataset_fingerprint": info.fingerprint, "files": files}
+    return {"text_sha256": split_text_sha256(data_dir, info, split), "files": files}
+
+
+def _same_text(job: _Job, entry: dict) -> bool:
+    """Whether shards recorded as made from other files were made from this same text:
+    the files differ (a dataset converted to records, say) but the text's hash is the
+    one recorded, and the text read now really has that hash (so a file edited by hand
+    is not mistaken for the text it was). Then the record is brought up to date."""
+    recorded = entry.get("made_from")
+    if not isinstance(recorded, dict) or recorded.get("text_sha256") != job.made_from["text_sha256"]:
+        return False
+    if job.source is None or hashlib.sha256(read_source(job.source).encode("utf-8")).hexdigest() != job.made_from["text_sha256"]:
+        return False
+    with _manifest_lock:
+        manifest = sh.read_manifest(job.folder)
+        if manifest is not None and job.split_name in manifest.get("splits", {}):
+            manifest["splits"][job.split_name]["made_from"] = job.made_from
+            _write_manifest(job.folder, manifest)
+    return True
 
 
 def _kept(job: _Job) -> sh.TokenSource | None:
@@ -163,7 +186,9 @@ def _kept(job: _Job) -> sh.TokenSource | None:
     if manifest is None or manifest.get("version") != CACHE_VERSION or manifest.get("tokeniser") != job.tokeniser:
         return None
     entry = manifest.get("splits", {}).get(job.split_name)
-    if not isinstance(entry, dict) or entry.get("made_from") != job.made_from:
+    if not isinstance(entry, dict):
+        return None
+    if entry.get("made_from") != job.made_from and not _same_text(job, entry):
         return None
     try:
         size = encode_process.ITEM_BYTES[job.tokeniser["dtype"]]
@@ -203,7 +228,8 @@ def token_source(
             key,
             shard_folder(data_dir, dataset_id, tokeniser_id),
             _tokeniser_entry(data_dir, tokeniser_id, info.vocab_size),
-            _made_from(dataset_dir(data_dir, dataset_id), dataset, source),
+            _made_from(data_dir, dataset, source, split),
+            source=source,
         )
         found = _kept(probe)
         if found is not None:
@@ -234,6 +260,25 @@ def token_source(
         if job.error is not None:
             raise job.error
         return job.result
+
+
+def known_tokens(data_dir: Path, dataset_id: str, tokeniser_id: str, split: Split = "train") -> int | None:
+    """How many tokens a split has under a tokeniser, if that is known without encoding
+    it: from its shards' manifest, or, for a character tokeniser, its number of
+    characters (one token each). None otherwise, or if the dataset or tokeniser is not
+    usable. Nothing is encoded or read but the manifests."""
+    try:
+        dataset = get_dataset(data_dir, dataset_id)
+        info = get_tokeniser(data_dir, tokeniser_id)
+        manifest = sh.read_manifest(shard_folder(data_dir, dataset_id, tokeniser_id))
+        entry = (manifest or {}).get("splits", {}).get(SPLIT_NAMES[split])
+        if isinstance(entry, dict) and entry.get("made_from", {}).get("text_sha256") == split_text_sha256(data_dir, dataset, split):
+            return int(entry["tokens"])
+    except (LabError, OSError, KeyError, TypeError, ValueError):
+        return None
+    if info.type == "char":
+        return dataset.train_chars if split == "train" else dataset.val_chars
+    return None
 
 
 def encoded_split(
@@ -337,11 +382,20 @@ def _record(job: _Job, shards: list[dict]) -> None:
             "shards": shards,
             "made_from": job.made_from,
         }
-        temporary = job.folder / f".{sh.MANIFEST}.tmp"
-        temporary.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-        os.replace(temporary, job.folder / sh.MANIFEST)
+        _write_manifest(job.folder, manifest)
     encode_process.progress_path(job.folder, job.split_name).unlink(missing_ok=True)
+    # A split encoded again into fewer shards leaves no higher-numbered ones behind.
+    for path in job.folder.glob(f"{job.split_name}-*.bin"):
+        if path.name not in {shard["file"] for shard in shards}:
+            path.unlink(missing_ok=True)
     old_cache_path(*job.key).unlink(missing_ok=True)
+
+
+def _write_manifest(folder: Path, manifest: dict) -> None:
+    """Write the shards' manifest through a temporary file; call with `_manifest_lock` held."""
+    temporary = folder / f".{sh.MANIFEST}.tmp"
+    temporary.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    os.replace(temporary, folder / sh.MANIFEST)
 
 
 def _make(job: _Job, tokeniser, tokeniser_type: str, source: dict) -> None:

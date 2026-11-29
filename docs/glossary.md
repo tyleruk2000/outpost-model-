@@ -161,6 +161,12 @@ lean on any single one; it is off when evaluating and generating. See
 A vector of `C` numbers standing for a token or a position, looked up from a learned
 table. See [embeddings](concepts/embeddings.md).
 
+### Epoch
+
+One pass over the training text, every sequence used once. Large language models are
+pretrained for about one epoch over far more text than a small model sees; fine-tuning
+usually runs a few. See [sampling](#sampling-sampling-random-windows-epochs).
+
 ### Evaluate every (`eval_interval`)
 
 *(setting)* How many steps between evaluations. See
@@ -355,6 +361,15 @@ sample prompt at temperature 0.8 with a fixed seed. See [sampling](concepts/samp
 
 *(setting)* The text each evaluation's sample continues; a new line by default. See
 [sampling](concepts/sampling.md).
+
+### Sampling (`sampling`, random windows, epochs)
+
+*(setting)* How each step's windows are chosen from the training text. **Random
+windows**, the default, start anywhere, independently: in a short run some text is seen
+many times and some never. **Epochs** cut the text into sequences that do not overlap
+and use each once per pass (an *epoch*), in a shuffled order, as pretraining reads its
+data. Not to be confused with sampling a model's next token ([sampling](concepts/sampling.md)).
+See [the data pipeline](data-pipeline.md#5-the-loader).
 
 ### Save every (`checkpoint_interval`)
 

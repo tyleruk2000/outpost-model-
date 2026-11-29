@@ -20,6 +20,7 @@ from typing import Literal, Protocol, TypedDict, overload
 
 from torch import Tensor
 
+from modellab.datasets.shards import TokenSource
 from modellab.errors import LabError
 from modellab.model.edits import Ablation
 from modellab.model.sampling import GenStep
@@ -55,8 +56,8 @@ class TrainContext:
     store: RunStore
     data_dir: Path  # the lab's data directory, for a kind that loads its own inputs
     tokeniser: Tokeniser | None
-    train_ids: Tensor | None  # (N_train,): the training split, as token ids
-    val_ids: Tensor | None  # (N_val,): the validation split, as token ids
+    train_ids: Tensor | TokenSource | None  # (N_train,): the training split, as token ids
+    val_ids: Tensor | TokenSource | None  # (N_val,): the validation split, as token ids
     device: str  # where to compute: "cpu", "mps" or "cuda"
     report: Callable[[dict], None]  # writes the row to metrics.jsonl and publishes it on the bus
     wait_if_paused: Callable[[], None]  # returns at once, or when a paused run is resumed

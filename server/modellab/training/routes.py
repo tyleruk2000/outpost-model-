@@ -211,7 +211,7 @@ def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
 def run_trained_on(run_id: str, request: Request) -> dict:
     """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
     run = _store(request).get(run_id, measure=False)
-    return {"run_id": run.id, **provenance.check_trained_on(request.app.state.data_dir, run.config)}
+    return {"run_id": run.id, **provenance.check_trained_on(request.app.state.data_dir, run.config, run.step)}
 
 
 @router.delete("/api/runs/{run_id}")

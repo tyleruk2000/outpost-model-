@@ -153,8 +153,12 @@ def dataset_pipeline(dataset_id: str, request: Request) -> dict:
 
 @router.post("/api/datasets/{dataset_id}/convert")
 def convert(dataset_id: str, request: Request) -> dict:
-    """Convert a dataset kept as text files to records; its text files are kept."""
-    return asdict(convert_dataset(request.app.state.data_dir, dataset_id))
+    """Convert a dataset kept as text files to records; its text files are kept. A large
+    one converts in the background (`converting` true; `dataset.progress` with stage
+    "convert", then `dataset.converted` or `dataset.conversion_failed`)."""
+    state = request.app.state
+    info, in_background = convert_dataset(state.data_dir, dataset_id, state.bus)
+    return {**asdict(info), "converting": in_background}
 
 
 @router.delete("/api/datasets/{dataset_id}/old-files")

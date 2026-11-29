@@ -99,7 +99,8 @@ def test_a_build_writes_parquet_files_and_a_manifest_whose_counts_and_hashes_are
     assert made.splits["train"]["rows"] == table.num_rows
     assert made.splits["train"]["chars"] == made.train_chars and made.splits["validation"]["chars"] == made.val_chars
     assert made.format_version == 2 and made.split_rule["validation_fraction"] == 0.1 and made.split_rule["seed"] is None
-    assert made.fingerprint == records.fingerprint(made.data_files)
+    texts = {name: split["text_sha256"] for name, split in made.splits.items()}
+    assert made.fingerprint == records.fingerprint(texts, [], records.SPLIT_RULE)
     assert records.check_files(folder, made.data_files) == []
     assert get_dataset(lab.data_dir, made.id).fingerprint == made.fingerprint  # what info.json holds
 
@@ -235,3 +236,81 @@ def test_the_pipeline_shows_each_stage_with_a_parquet_row_and_the_bytes_of_a_sha
     make_old_form(lab, made.id)
     old = {stage["stage"]: stage for stage in lab.client.get(f"/api/datasets/{made.id}/pipeline").json()["stages"]}
     assert old["records"]["format"] == "text" and old["records"]["convertible"] is True
+
+
+def test_a_conversion_cut_short_after_its_records_moved_in_can_be_made_again(lab, monkeypatch):
+    from modellab.datasets import builds, store
+
+    made = create_dataset(lab.data_dir, "Sample", None)
+    make_old_form(lab, made.id)
+    folder = lab.data_dir / "datasets" / made.id
+    real = store._write_json
+
+    def lab_stops(path, value):
+        if path.name == "info.json":
+            raise OSError(5, "the lab stopped")  # between moving data/ in and writing the manifest
+        real(path, value)
+
+    monkeypatch.setattr(store, "_write_json", lab_stops)
+    with pytest.raises(OSError):
+        store.convert_dataset(lab.data_dir, made.id)
+    monkeypatch.setattr(store, "_write_json", real)
+    assert (folder / "data").is_dir() and get_dataset(lab.data_dir, made.id).format_version == 1
+    assert load_split(lab.data_dir, made.id, "train")  # still usable as it was
+
+    builds.fail_interrupted_builds(lab.data_dir)  # the lab starting again clears it
+    assert not (folder / "data").exists()
+    (folder / "data").mkdir()  # and so does the next conversion, if it is left again
+    (folder / "data" / "train-00000-of-00001.parquet").write_bytes(b"half")
+    r = lab.client.post(f"/api/datasets/{made.id}/convert")
+    assert r.status_code == 200 and r.json()["format_version"] == 2 and r.json()["converting"] is False
+
+
+def test_records_that_cannot_be_moved_into_place_are_a_lab_error_and_change_nothing(lab, monkeypatch):
+    from modellab.datasets import store
+
+    made = create_dataset(lab.data_dir, "Sample", None)
+    make_old_form(lab, made.id)
+
+    def refuse(source, target):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(store.os, "rename", refuse)
+    r = lab.client.post(f"/api/datasets/{made.id}/convert")
+    assert r.status_code == 500 and r.json()["error"]["code"] == "conversion_failed"
+    assert get_dataset(lab.data_dir, made.id).format_version == 1
+    assert not list((lab.data_dir / "datasets" / made.id).glob(".data-converting-*"))
+
+
+def test_a_large_old_dataset_converts_in_the_background_with_progress(lab, tmp_path, monkeypatch):
+    import threading
+
+    from test_runs_api import record_events, wait_for
+
+    from modellab.datasets import store
+
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"a.txt": "alpha\n\n" * 200, "b.txt": "beta\n\n" * 200})))
+    make_old_form(lab, made.id)
+    monkeypatch.setattr(store, "CONVERT_IN_REQUEST_BYTES", 100)
+    events = record_events(lab.app.state.bus)
+    held, release = threading.Event(), threading.Event()
+    real = records.SplitWriter.close
+
+    def slow_close(self):
+        held.set()
+        release.wait(5)
+        return real(self)
+
+    monkeypatch.setattr(records.SplitWriter, "close", slow_close)
+    r = lab.client.post(f"/api/datasets/{made.id}/convert")
+    assert r.status_code == 200 and r.json()["converting"] is True and r.json()["format_version"] == 1
+    assert held.wait(5)
+    assert lab.client.post(f"/api/datasets/{made.id}/convert").json()["error"]["code"] == "dataset_converting"
+    assert lab.client.delete(f"/api/datasets/{made.id}").json()["error"]["code"] == "dataset_converting"
+    stages = {stage["stage"]: stage for stage in lab.client.get(f"/api/datasets/{made.id}/pipeline").json()["stages"]}
+    assert stages["records"]["conversion"] == {"state": "converting"}
+    release.set()
+    assert wait_for(lambda: any(event["type"] == "dataset.converted" for event in events))
+    assert get_dataset(lab.data_dir, made.id).format_version == 2
+    progress = [event for event in events if event["type"] == "dataset.progress" and event["stage"] == "convert"]
+    assert progress and progress[-1]["done"] == progress[-1]["total"] == 4

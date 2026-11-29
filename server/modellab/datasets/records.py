@@ -9,7 +9,8 @@ in each file and how it was made. Under `datasets/<id>/`:
   each about `PIECE_BYTES` of text at most, the Hugging Face Hub's own naming;
 - `info.json`, the manifest (`store.DatasetInfo`): the files with their sizes, row
   counts and SHA-256 hashes, the sources and their provenance, the cleaning steps
-  applied (`cleaning.py`), the split rule, and the dataset's fingerprint.
+  applied (`cleaning.py`), the split rule, and the dataset's fingerprint (a hash of
+  its content: each split's text, the cleaning and the split rule).
 
 Each row holds `text` (the passage), `source` (the index of the source it came from),
 `doc` (the file, page or Hub split it came from, as listed in `files`), `doc_index`
@@ -30,6 +31,7 @@ the first time it is imported).
 """
 
 import hashlib
+import json
 import os
 import re
 from collections.abc import Iterator
@@ -83,11 +85,16 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def fingerprint(files: list[dict]) -> str:
-    """The dataset's fingerprint: a SHA-256 over its files' names and hashes, so it
-    changes when any byte of any file does, and only then."""
-    lines = sorted(f"{entry['path']} {entry['sha256']}" for entry in files)
-    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+def fingerprint(text_hashes: dict[str, str], cleaning: list[dict], split_rule: dict) -> str:
+    """The dataset's fingerprint: a SHA-256 over what it holds, not how it is stored:
+    the hash of each split's text (`text_hashes`, by split name), the cleaning steps
+    applied (`[{"name", "options"}]`) and the split rule. It changes when one character
+    of the text does, and not when the same text is written again by another version of
+    `pyarrow` (whose name is in every Parquet file) or kept as text files instead of
+    records. Each file's own SHA-256 is kept in the manifest beside it, for checking
+    the files themselves."""
+    content = {"splits": {name: text_hashes[name] for name in sorted(text_hashes)}, "cleaning": cleaning, "split_rule": split_rule}
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _schema():
@@ -182,10 +189,12 @@ class SplitWriter:
         return {"files": files, "rows": self.rows, "chars": self.chars, "text_sha256": self._text_hash.hexdigest()}
 
 
-def describe(train: dict, val: dict) -> dict:
-    """The manifest's part about the records, from the two `SplitWriter.close` results:
-    `format_version`, `data_files`, `splits`, `split_rule` and `fingerprint`."""
+def describe(train: dict, val: dict, cleaning: list[dict]) -> dict:
+    """The manifest's part about the records, from the two `SplitWriter.close` results
+    and the cleaning steps applied (`[{"name", "options"}]`): `format_version`,
+    `data_files`, `splits`, `split_rule` and `fingerprint`."""
     files = train["files"] + val["files"]
+    hashes = {FILE_SPLITS[split]: result["text_sha256"] for split, result in (("train", train), ("val", val))}
     return {
         "format_version": FORMAT_VERSION,
         "data_files": files,
@@ -194,7 +203,7 @@ def describe(train: dict, val: dict) -> dict:
             for split, result in (("train", train), ("val", val))
         },
         "split_rule": dict(SPLIT_RULE),
-        "fingerprint": fingerprint(files),
+        "fingerprint": fingerprint(hashes, cleaning, SPLIT_RULE),
     }
 
 

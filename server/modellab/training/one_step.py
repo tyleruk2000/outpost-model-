@@ -474,7 +474,7 @@ def _new_session(key: tuple, run: RunInfo, store: RunStore, inputs: TrainInputs,
         train_ids=inputs.train_ids,
         batches=batches,
         epochs=(
-            EpochOrder(len(inputs.train_ids) - config["block_size"], config["batch_size"], config["seed"])
+            EpochOrder(len(inputs.train_ids), config["block_size"], config["batch_size"], config["seed"])
             if config.get("sampling") == "epochs"
             else None
         ),

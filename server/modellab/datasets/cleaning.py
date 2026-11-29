@@ -16,10 +16,16 @@ line), in the order chosen, over every document in turn:
 
 - `nfc`: Unicode normalisation to NFC, so a letter with an accent is one code point
   whether it was typed as one or as a letter and a combining accent.
-- `control_characters`: control characters (Unicode category Cc) removed, except the
-  tab and the line breaks.
+- `control_characters`: control characters (Unicode category Cc, which includes the
+  "next line" character U+0085) removed, except the tab and the line breaks. Format
+  characters (category Cf: the byte-order mark, zero-width spaces and joiners) are not
+  control characters and are kept; `invisible_characters` removes the commonest.
+- `invisible_characters`: the byte-order mark (U+FEFF), the zero-width space (U+200B)
+  and the word joiner (U+2060) removed. The zero-width joiner and non-joiner are kept:
+  they change how emoji and some scripts (Persian, Hindi) are drawn.
 - `whitespace`: runs of spaces and tabs become one space, spaces at the end of a line
   go, Windows line ends become plain ones, and three or more line breaks become two.
+  It also flattens tabs and indentation, which is wrong for code, poetry and tables.
 - `exact_duplicates`: a passage whose text (ignoring the white space around it) has been
   seen already, in this document or an earlier one, is dropped.
 - `min_length`: a passage shorter than `min_chars` (ignoring the white space around it)
@@ -43,19 +49,23 @@ import zlib
 from collections.abc import Callable
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from modellab.datasets.records import passages
 
 EXAMPLES = 3  # examples kept of what each step changed or dropped
 EXAMPLE_CHARS = 200  # the most of one example kept
 
-StepName = Literal["nfc", "control_characters", "whitespace", "exact_duplicates", "min_length", "near_duplicates", "language"]
+StepName = Literal[
+    "nfc", "control_characters", "invisible_characters", "whitespace",
+    "exact_duplicates", "min_length", "near_duplicates", "language",
+]  # fmt: skip
 
 LABELS: dict[str, str] = {
     "nfc": "Unicode normalised (NFC)",
     "control_characters": "Control characters removed",
-    "whitespace": "White space collapsed",
+    "invisible_characters": "Byte-order marks and zero-width spaces removed",
+    "whitespace": "White space collapsed (indentation and tabs flattened too)",
     "exact_duplicates": "Exact duplicate passages dropped",
     "min_length": "Short passages dropped",
     "near_duplicates": "Near-duplicate passages dropped",
@@ -64,7 +74,9 @@ LABELS: dict[str, str] = {
 
 
 class CleaningStep(BaseModel):
-    """One cleaning step a request asks for, with its options (each has a default)."""
+    """One cleaning step a request asks for, with its options (each has a default). An
+    option the named step does not use is refused, so a request cannot look as if it
+    set something that has no effect."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -74,10 +86,22 @@ class CleaningStep(BaseModel):
     script: Literal["latin", "cyrillic", "greek"] = "latin"  # language
     min_share: float = Field(default=0.5, ge=0.0, le=1.0)  # language: the least share of letters in `script`
 
+    @model_validator(mode="before")
+    @classmethod
+    def _only_its_own_options(cls, value):
+        if isinstance(value, dict) and value.get("name") in LABELS:
+            unused = sorted(set(value) - {"name", *_OPTIONS.get(value["name"], [])})
+            if unused:
+                raise ValueError(f"the step {value['name']!r} takes no option {unused[0]!r}")
+        return value
+
     def options(self) -> dict:
         """Only the options this step uses, as recorded in the manifest."""
-        used = {"min_length": ["min_chars"], "near_duplicates": ["threshold"], "language": ["script", "min_share"]}
-        return {key: getattr(self, key) for key in used.get(self.name, [])}
+        return {key: getattr(self, key) for key in _OPTIONS.get(self.name, [])}
+
+
+# The options each step uses; a step not listed takes none.
+_OPTIONS = {"min_length": ["min_chars"], "near_duplicates": ["threshold"], "language": ["script", "min_share"]}
 
 
 # ---------------------------------------------------------------- the steps that change text
@@ -92,8 +116,19 @@ _KEPT_CONTROLS = {"\t", "\n", "\r"}
 
 
 def remove_control_characters(text: str) -> str:
-    """`text` without its control characters (category Cc), the tab and line breaks kept."""
+    """`text` without its control characters (category Cc, U+0085 among them), the tab
+    and line breaks kept. Format characters (Cf: byte-order marks, zero-width spaces and
+    joiners) are not control characters and stay: see `remove_invisible_characters`."""
     return "".join(char for char in text if char in _KEPT_CONTROLS or unicodedata.category(char) != "Cc")
+
+
+_INVISIBLE = re.compile("[\ufeff\u200b\u2060]")
+
+
+def remove_invisible_characters(text: str) -> str:
+    """`text` without byte-order marks (U+FEFF), zero-width spaces (U+200B) and word
+    joiners (U+2060). The zero-width joiner and non-joiner stay: emoji and some scripts need them."""
+    return _INVISIBLE.sub("", text)
 
 
 _SPACES = re.compile(r"[ \t]+")
@@ -226,10 +261,15 @@ class Cleaner:
         ]  # fmt: skip
 
     def _changer(self, step: CleaningStep) -> Callable[[str], str] | None:
-        return {"nfc": normalise_nfc, "control_characters": remove_control_characters, "whitespace": collapse_whitespace}.get(step.name)
+        return {
+            "nfc": normalise_nfc, "control_characters": remove_control_characters,
+            "invisible_characters": remove_invisible_characters, "whitespace": collapse_whitespace,
+        }.get(step.name)  # fmt: skip
 
     def _drops(self, index: int, step: CleaningStep, passage: str) -> bool:
         if step.name == "exact_duplicates":
+            if not passage.strip():
+                return False  # white space alone is not text repeated: `min_length` is for that
             key = hashlib.blake2b(passage.strip().encode("utf-8"), digest_size=16).digest()
             if key in self._seen:
                 return True
@@ -277,6 +317,10 @@ class Cleaner:
             counts["chars_out"] += sum(map(len, pieces))
         self.passages_out += len(pieces)
         return "".join(pieces)
+
+    def recorded(self) -> list[dict]:
+        """The steps as the fingerprint and a run's record name them: `[{"name", "options"}]`."""
+        return [{"name": step.name, "options": step.options()} for step in self.steps]
 
     def funnel(self) -> dict:
         """What cleaning did: `{"steps": [...], "passages_in", "passages_out"}`."""

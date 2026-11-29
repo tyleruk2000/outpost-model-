@@ -9,26 +9,28 @@ and how windows are sampled, so a result can be traced to the exact data.
 
 def _text_hashes(directory, info) -> tuple[str, dict]:
     """A dataset's fingerprint and the SHA-256 of each split's text. A dataset kept as
-    text files has no fingerprint in its manifest: its text files are hashed now, and its
-    fingerprint is the hash over theirs."""
+    text files has no fingerprint in its manifest: its text files are hashed now (kept
+    while their size and time stay the same), and its fingerprint made from those hashes
+    as a converted dataset's would be, with no cleaning."""
     from modellab.datasets import records
+    from modellab.datasets.store import text_file_sha256
 
     if info.format_version >= 2:
         return info.fingerprint, {name: split["text_sha256"] for name, split in info.splits.items()}
-    hashes = {name: records.file_sha256(directory / f"{split}.txt") for split, name in records.FILE_SPLITS.items()}
-    files = [{"path": f"{split}.txt", "sha256": hashes[name]} for split, name in records.FILE_SPLITS.items()]
-    return records.fingerprint(files), hashes
+    hashes = {name: text_file_sha256(directory / f"{split}.txt") for split, name in records.FILE_SPLITS.items()}
+    return records.fingerprint(hashes, [], records.SPLIT_RULE), hashes
 
 
-def trained_on(data_dir, config: dict) -> dict:
+def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
     """What a run with `config` trains on, exactly, for its config: the dataset (its
     fingerprint, the hash of each split's text, the cleaning steps it was made with),
-    the tokeniser (the hash of its `tokeniser.json`) and how windows are sampled."""
+    the tokeniser (the hash of its `tokeniser.json`) and how windows are sampled, with
+    what its steps come to against `train_tokens` (`shards.sampling_plan`)."""
     import hashlib
     from datetime import UTC, datetime
     from pathlib import Path
 
-    from modellab.datasets.shards import check_sampling
+    from modellab.datasets.shards import check_sampling, sampling_plan
     from modellab.datasets.store import dataset_dir, get_dataset
 
     info = get_dataset(data_dir, config["dataset_id"])
@@ -44,34 +46,42 @@ def trained_on(data_dir, config: dict) -> dict:
         "tokeniser_id": config["tokeniser_id"],
         "tokeniser_sha256": hashlib.sha256(tokeniser.read_bytes()).hexdigest(),
         "sampling": check_sampling(config),
+        "sampling_plan": (
+            sampling_plan(config, train_tokens) if all(key in config for key in ("batch_size", "block_size", "steps")) else None
+        ),
         "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
 
 
-def check_trained_on(data_dir, config: dict) -> dict:
+def check_trained_on(data_dir, config: dict, step: int = 0) -> dict:
     """Whether a run's data is still what it trained on: `{"state", "message",
-    "recorded", "now"}`, the state one of "same", "same_text" (the dataset is kept in
-    another form, converted to records, say, but its text is the same), "changed", "gone"
-    and "not_recorded" (a run made before runs recorded it)."""
+    "recorded", "now", "epochs_done"}`, the state one of "same", "same_text" (the text
+    of every split is the same but the record of how it was made differs), "changed",
+    "gone" and "not_recorded" (a run made before runs recorded it). `epochs_done` is
+    what the run's `step` steps come to in passes over the text (`shards.sampling_plan`),
+    None when that is not known."""
     from modellab.errors import LabError
 
     recorded = config.get("trained_on")
     if not isinstance(recorded, dict):
-        return {"state": "not_recorded", "recorded": None, "now": None,
+        return {"state": "not_recorded", "recorded": None, "now": None, "epochs_done": None,
                 "message": "This run was made before runs recorded exactly what they trained on."}  # fmt: skip
+    plan = recorded.get("sampling_plan") or {}
+    per_epoch = plan.get("steps_per_epoch")
+    epochs_done = step / per_epoch if per_epoch else None
     try:
         now = trained_on(data_dir, {**config, "sampling": recorded.get("sampling", "random")})
     except (LabError, OSError) as error:
         why = error.message if isinstance(error, LabError) else f"a file cannot be read ({error.strerror})"
-        return {"state": "gone", "recorded": recorded, "now": None,
+        return {"state": "gone", "recorded": recorded, "now": None, "epochs_done": epochs_done,
                 "message": f"The dataset or tokeniser this run trained on is no longer usable: {why.rstrip('.')}."}  # fmt: skip
     same_tokeniser = now["tokeniser_sha256"] == recorded.get("tokeniser_sha256")
     if same_tokeniser and now["dataset_fingerprint"] == recorded.get("dataset_fingerprint"):
         state, message = "same", "The dataset and tokeniser are exactly as they were when this run was made."
     elif same_tokeniser and now["text_sha256"] == recorded.get("text_sha256"):
-        state, message = "same_text", "The dataset is kept in another form now (as records, or as text files), but its text is the same."
+        state, message = "same_text", "The text of every split is the same, but the record of how the dataset was made has changed."
     else:
         state, message = "changed", "The dataset or tokeniser has changed since this run was made, so its results may not be reproduced from them."
-    return {"state": state, "message": message, "recorded": recorded, "now": now}
+    return {"state": state, "message": message, "recorded": recorded, "now": now, "epochs_done": epochs_done}
 
 

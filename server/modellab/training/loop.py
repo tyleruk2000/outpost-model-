@@ -444,13 +444,13 @@ def train_gpt(ctx: TrainContext) -> None:
     # The batches are drawn on the CPU whatever the device, so a seed means the same
     # batches everywhere.
     generator = torch.Generator().manual_seed(config["seed"])
-    # Random windows, the lab's default, unless the run samples in epochs: then every
-    # window start comes once per pass, in a shuffled order, as most real training
-    # reads its data (see `EpochOrder`). Left out, a window can come twice before
-    # another comes once; over many steps both see the text about equally often.
+    # Random windows, the lab's default: each starts anywhere, so in a short run some
+    # text is seen many times and some never. A run that samples in epochs reads the
+    # text as pretraining does instead: cut into sequences that do not overlap, each
+    # used once per pass, in a shuffled order (see `EpochOrder`).
     epochs = None
     if config.get("sampling") == "epochs":
-        epochs = EpochOrder(len(ctx.train_ids) - block_size, batch_size, config["seed"])
+        epochs = EpochOrder(len(ctx.train_ids), block_size, batch_size, config["seed"])
 
     completed = 0  # how many optimiser updates have been made
     if ctx.resume_step is not None:
@@ -494,7 +494,8 @@ def train_gpt(ctx: TrainContext) -> None:
             "tokens_per_s": batch_size * block_size / seconds,
         }
         if epochs is not None:
-            row["epoch"] = epochs.epoch(step)  # which pass over the windows, from 1
+            row["epoch"] = epochs.epoch(step)  # which pass over the text, from 1
+            row["epochs_done"] = epochs.epochs_done(step)  # passes so far, as a fraction
         ctx.report(row)
         is_last = step == steps
         if step % config["eval_interval"] == 0 or is_last:

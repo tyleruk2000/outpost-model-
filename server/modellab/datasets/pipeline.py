@@ -19,8 +19,7 @@ def describe(data_dir, dataset_id: str) -> dict:
 
     from modellab.datasets import records, shards
     from modellab.datasets.store import dataset_dir, get_dataset
-    from modellab.errors import LabError
-    from modellab.tokenisers.store import load_tokeniser
+    from modellab.datasets.store import conversion_state
 
     info = get_dataset(data_dir, dataset_id)
     directory = dataset_dir(data_dir, dataset_id)
@@ -46,32 +45,15 @@ def describe(data_dir, dataset_id: str) -> dict:
         files = [directory / f"{split}.txt" for split in records.FILE_SPLITS]
         stages.append({
             "stage": "records", "format": "text", "convertible": True,
+            "conversion": conversion_state(data_dir, dataset_id),
             "files": [{"path": path.name, "bytes": path.stat().st_size} for path in files if path.is_file()],
-            "example": _example_of(files[0].read_bytes()[: SHOWN_CHARS * 4].decode("utf-8", "ignore"), SHOWN_CHARS),
+            "example": _example_of(_start_of(files[0], SHOWN_CHARS * 4).decode("utf-8", "ignore"), SHOWN_CHARS),
         })  # fmt: skip
     encodings = []
     for folder in sorted(path for path in (directory / "encoded").glob("*") if path.is_dir()):
         manifest = shards.read_manifest(folder)
-        if manifest is None:
-            continue
-        entry = {"tokeniser_id": folder.name, "dtype": manifest["tokeniser"]["dtype"], "splits": {}}
-        for name, split in manifest.get("splits", {}).items():
-            entry["splits"][name] = {"tokens": split["tokens"], "shards": len(split["shards"]),
-                                     "bytes": sum((folder / shard["file"]).stat().st_size for shard in split["shards"]
-                                                  if (folder / shard["file"]).is_file())}  # fmt: skip
-        first = next((split["shards"][0] for split in manifest.get("splits", {}).values() if split["shards"]), None)
-        if first is not None:
-            item = {"uint16": 2, "uint32": 4}[entry["dtype"]]
-            raw = (folder / first["file"]).read_bytes()[: SHOWN_TOKENS * item]
-            ids = [int.from_bytes(raw[i : i + item], "little") for i in range(0, len(raw), item)]
-            try:
-                tokeniser = load_tokeniser(data_dir, folder.name)
-                texts = [tokeniser.token_text(token) for token in ids]
-            except LabError:
-                texts = None  # the tokeniser has gone; the ids are still shown
-            entry["example"] = {"file": first["file"], "bytes": [raw[i : i + item].hex(" ") for i in range(0, len(raw), item)],
-                                "ids": ids, "texts": texts}  # fmt: skip
-        encodings.append(entry)
+        if manifest is not None:
+            encodings.append(_encoding(data_dir, folder, manifest))
     stages.append({"stage": "shards", "encodings": encodings})
     stages.append({"stage": "loader", "modes": list(shards.SAMPLING_MODES), "map_above_bytes": shards.MAP_ABOVE_BYTES})
     return {"dataset_id": info.id, "format_version": info.format_version, "fingerprint": info.fingerprint,
@@ -80,3 +62,47 @@ def describe(data_dir, dataset_id: str) -> dict:
 
 def _example_of(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _start_of(path, count: int) -> bytes:
+    """The first `count` bytes of a file, without reading the rest."""
+    with open(path, "rb") as file:
+        return file.read(count)
+
+
+def _encoding(data_dir, folder, manifest: dict) -> dict:
+    """One tokeniser's shards of the dataset: dtype, each split's tokens, shards and
+    bytes, and the start of its first shard (its bytes beside the ids and their text).
+    `shards_unreadable` (500) if the manifest is not of the shape the lab writes."""
+    from modellab.errors import LabError
+    from modellab.tokenisers.store import load_tokeniser
+
+    try:
+        dtype = manifest["tokeniser"]["dtype"]
+        item = {"uint16": 2, "uint32": 4}[dtype]
+        entry = {"tokeniser_id": folder.name, "dtype": dtype, "splits": {}}
+        first = None
+        for name, split in manifest.get("splits", {}).items():
+            files = [folder / shard["file"] for shard in split["shards"]]
+            entry["splits"][name] = {"tokens": int(split["tokens"]), "shards": len(files),
+                                     "bytes": sum(path.stat().st_size for path in files if path.is_file())}  # fmt: skip
+            if first is None and files and files[0].is_file():
+                first = files[0]
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise LabError(
+            "shards_unreadable",
+            f"The manifest of the token shards in {folder} is not one the lab wrote ({type(error).__name__}).",
+            f"Delete the folder {folder}; the shards are made again when they are next needed.",
+            status=500,
+        ) from error
+    if first is not None:
+        raw = _start_of(first, SHOWN_TOKENS * item)
+        ids = [int.from_bytes(raw[i : i + item], "little") for i in range(0, len(raw) - item + 1, item)]
+        try:
+            tokeniser = load_tokeniser(data_dir, folder.name)
+            texts = [tokeniser.token_text(token) for token in ids]
+        except LabError:
+            texts = None  # the tokeniser has gone; the ids are still shown
+        entry["example"] = {"file": first.name, "bytes": [raw[i : i + item].hex(" ") for i in range(0, len(ids) * item, item)],
+                            "ids": ids, "texts": texts}  # fmt: skip
+    return entry

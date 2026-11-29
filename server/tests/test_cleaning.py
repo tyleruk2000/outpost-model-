@@ -177,3 +177,24 @@ def test_a_retried_build_keeps_its_cleaning_steps(lab, monkeypatch):
     info = wait_built(lab, made["id"])
     assert info.status == "ready" and calls[1]["cleaning"][0]["name"] == "exact_duplicates"
     assert read_dataset(lab.data_dir, made["id"]).cleaning["steps"][0]["dropped"] == 1
+
+
+def test_invisible_characters_are_removed_but_the_joiners_that_shape_text_kept():
+    assert cleaning.remove_invisible_characters("﻿a​b⁠c") == "abc"
+    assert cleaning.remove_invisible_characters("👩‍💻 می‌خواهم") == "👩‍💻 می‌خواهم"
+    # Control-character removal leaves format characters alone, and takes "next line" (U+0085).
+    assert cleaning.remove_control_characters("﻿a\u0085b") == "﻿ab"
+
+
+def test_an_option_the_step_does_not_use_is_refused(lab):
+    with pytest.raises(ValueError):
+        CleaningStep(name="nfc", min_chars=5)
+    assert CleaningStep(name="min_length", min_chars=5).options() == {"min_chars": 5}
+    assert post(lab, "text", [{"name": "whitespace", "threshold": 0.9}]).status_code == 422
+
+
+def test_a_passage_of_white_space_alone_is_left_to_the_minimum_length_rule():
+    cleaner = Cleaner([CleaningStep(name="exact_duplicates"), CleaningStep(name="min_length", min_chars=1)])
+    cleaner.clean("Words here.\n\n   \n\n   \n\nMore words.")
+    duplicates, short = cleaner.funnel()["steps"]
+    assert duplicates["dropped"] == 0 and short["dropped"] == 2  # both, though the same
