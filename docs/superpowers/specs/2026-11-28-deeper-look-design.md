@@ -398,6 +398,18 @@ its text column(s), up to the lab's size cap, with the Hub id, revision and lice
 recorded. Fetched only when the person asks; no code from a dataset is run; gated
 datasets are listed with the reason and wait for access tokens in the next project.
 
+**Bigger datasets, downloads and other storage** (the owner's brief, 2026-11-29):
+sources above 50 MB are fetched as downloads on a **Downloads and tasks** page that
+follows Outpost's (resumable, retried, checksummed, a speed limit, how many at once,
+pause and resume, a page per download with its speed over time, and the lab's other
+background work listed as tasks). Large datasets are encoded to a token file and read
+through a memory map, so training does not hold them in memory. Datasets, downloads,
+token files and a run's checkpoints can live on a named **storage location** such as a
+mounted NAS share; each location has a speed test. Training is timed by phase (waiting
+for data, moving to the device, forward, backward, optimiser, evaluation, writing
+checkpoints) and the run page shows **where the time goes**, names the bottleneck and
+compares the same run on local disk and on the NAS.
+
 ### L. The stack, explained (a "Map" page and a guide)
 
 A page in the app and a matching guide, drawn afresh (not a copy of any published
