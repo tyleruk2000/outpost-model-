@@ -19,6 +19,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { exactText, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { shortId } from "../runs/queries";
 import { HeadGrid, SHARE } from "./AttentionPanel";
+import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { AnswerSentence, LensTable } from "./LayersPanel";
 import { formatPercent } from "./odds";
@@ -153,7 +154,7 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
     second && step2 !== null ? { runId: second.id, step: step2, text: inputs.text, ...(shared && inputs.ids ? { ids: inputs.ids } : {}) } : null;
   const prompt2 = useQuery({
     ...promptQuery(inputs2 ?? { runId: "", step: 0, text: "" }),
-    enabled: inputs2 !== null,
+    enabled: inputs2 !== null && !archiveOffline(second),
     placeholderData: keepPreviousData,
   });
   // Not aligned: the second side's own chosen token (in the address), the last until one is chosen.
@@ -205,6 +206,8 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
     );
   } else if (!second) {
     body = <Empty title="No such run" hint={`There is no run ${params.run2}; it may have been deleted. Choose another.`} />;
+  } else if (archiveOffline(second)) {
+    body = <ArchiveNotice run={second} />;
   } else if (!inputs2) {
     body = (
       <Empty
@@ -261,6 +264,7 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
       topics={["compare"]}
     >
       {pickers}
+      {second?.archived && !archiveOffline(second) && <ArchiveNotice run={second} />}
       {body}
     </Panel>
   );

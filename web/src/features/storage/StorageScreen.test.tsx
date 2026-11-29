@@ -1,0 +1,175 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { eventSources, fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { ArchiveSetting } from "./ArchiveSetting";
+import { StorageScreen } from "./StorageScreen";
+
+const run = { type: "run", id: "r", name: "A run", bytes: 1_100_000, archived: false, archived_bytes: 0 };
+const storage = { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [run],
+  archive: { path: "/mounted/archive", connected: true, free_bytes: 3e9 }, transfers: [] };
+const moving = { type: "storage.progress", run_id: "r", action: "archive", status: "running", done: 0, total: 1e6, error: null };
+function open(routes: Routes = {}) {
+  const requests = fakeFetch({ "/api/storage": { body: storage }, "/api/runs": { body: [{ id: "r", status: "finished" }] }, ...routes });
+  renderWithApp(<StorageScreen />);
+  return requests;
+}
+describe("Storage", () => {
+  beforeEach(fakeEventSource);
+  it("reads item sizes, resumes progress on reload and refreshes placement only after verification", async () => {
+    let complete = false;
+    const requests = open({ "/api/storage": () => ({ body: { ...storage, transfers: complete ? [{ ...moving, status: "done" }] : [moving],
+      items: complete ? [{ ...run, archived: true, archived_bytes: 1e6 }] : [run] } }) });
+    const row = within(await screen.findByRole("group", { name: run.name }));
+    expect(row.getByText(/1.1 MB/)).toBeVisible();
+    expect(row.getByRole("button", { name: "Archive" })).toHaveAttribute("aria-disabled", "true");
+    act(() => eventSources[0]?.emit({ ...moving, done: 1e6 }));
+    expect(await row.findByText(/1.0 MB of 1.0 MB/)).toBeVisible();
+    expect(row.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(requests.mock.calls.filter(([url]) => url === "/api/storage")).toHaveLength(1);
+    complete = true;
+    act(() => eventSources[0]?.emit({ ...moving, done: 1e6, status: "done" }));
+    expect(await row.findByRole("button", { name: "Restore" })).toBeEnabled();
+    expect(row.getByText(/100 kB local/)).toBeVisible();
+  });
+  it("shows a disconnected archive and keeps archived sizes distinct from free space", async () => {
+    open({ "/api/storage": { body: { ...storage, archive: { ...storage.archive, connected: false, free_bytes: null },
+      items: [{ ...run, archived: true, archived_bytes: 1e6 }] } } });
+    expect(await screen.findByText("Archive not connected")).toBeVisible();
+    const row = within(screen.getByRole("group", { name: run.name }));
+    expect(row.getByRole("button", { name: "Restore" })).toBeDisabled();
+    expect(row.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(row.getByText(/1.0 MB.*archive/)).toBeVisible();
+  });
+  it("keeps the saved path and focus while React is still showing the previous storage inventory", async () => {
+    let finish!: (response: Response) => void;
+    fakeFetch({ "PUT /api/settings": () => new Promise<Response>((resolve) => { finish = resolve; }) });
+    // The parent has received no new inventory yet. PUT completion and the
+    // inventory render are independent even when invalidation has finished.
+    const { client } = renderWithApp(<ArchiveSetting archive={null} />);
+    const user = userEvent.setup();
+    const input = screen.getByLabelText("Archive folder");
+    await user.type(input, "/disk");
+    await user.tab();
+    const save = screen.getByRole("button", { name: "Save archive folder" });
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Saving archive folder…")).toBeVisible();
+    await act(async () => finish(Response.json({ openai_api: false, archive_dir: "/disk" })));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await waitFor(() => expect(save).not.toHaveAttribute("aria-disabled"));
+    expect(input).toHaveValue("/disk");
+    expect(save).toHaveFocus();
+  });
+  it("keeps keyboard focus on Save and returns it to the empty path after Clear", async () => {
+    const user = userEvent.setup();
+    let saved: string | null = null;
+    open({ "/api/storage": () => ({ body: { ...storage, archive: saved ? { ...storage.archive, path: saved } : null } }),
+      "PUT /api/settings": (init) => { saved = JSON.parse(String(init?.body)).archive_dir; return { body: { openai_api: false, archive_dir: saved } }; } });
+    const input = await screen.findByLabelText("Archive folder");
+    await user.type(input, "/disk");
+    await user.tab();
+    const save = screen.getByRole("button", { name: "Save archive folder" });
+    expect(save).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const clear = await screen.findByRole("button", { name: "Clear archive folder" });
+    await waitFor(() => expect(clear).not.toHaveAttribute("aria-disabled"));
+    expect(save).toHaveFocus();
+    await user.tab();
+    expect(clear).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toHaveValue("");
+  });
+  it("sends only the archive setting, and shows a refusal with its hint", async () => {
+    const user = userEvent.setup();
+    const requests = open({ "PUT /api/settings": { status: 400, body: { error: { code: "bad_archive", message: "Choose another folder.", hint: "Choose a writable folder." } } } });
+    const field = await screen.findByLabelText("Archive folder");
+    await user.clear(field);
+    await user.type(field, "/missing");
+    await user.click(screen.getByRole("button", { name: "Save archive folder" }));
+    expect(await screen.findByText("Choose a writable folder.")).toBeVisible();
+    expect(requests.mock.calls.find(([, init]) => init?.method === "PUT")?.[1]?.body).toBe(JSON.stringify({ archive_dir: "/missing" }));
+  });
+  it("keeps an archived run on a different drive unavailable even with the current archive connected", async () => {
+    open({ "/api/storage": { body: { ...storage, items: [{ ...run, archived: true, archived_bytes: 1e6 }] } },
+      "/api/runs": { body: [{ id: run.id, status: "finished", archived: true, archive_connected: false }] } });
+    const row = within(await screen.findByRole("group", { name: run.name }));
+    expect(await screen.findByText("Archive connected")).toBeVisible();
+    expect(row.getByRole("button", { name: "Restore" })).toBeDisabled();
+    expect(row.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(row.getByText(/last recorded/)).toBeVisible();
+  });
+  it.each(["paused", "queued", "running"])("protects files for a %s run", async (status) => {
+    open({ "/api/runs": { body: [{ id: run.id, status }] } });
+    const row = within(await screen.findByRole("group", { name: run.name }));
+    expect(await row.findByText(/Stop this run/)).toBeVisible();
+    expect(row.getByRole("button", { name: "Archive" })).toBeDisabled();
+    expect(row.getByRole("button", { name: "Delete" })).toBeDisabled();
+  });
+  it.each([false, true])("starts a transfer and reports a copy failure after a stream reconnection (archived %s)", async (archived) => {
+    const action = archived ? "restore" : "archive";
+    const user = userEvent.setup();
+    let transfers: unknown[] = [];
+    const requests = open({ "/api/storage": () => ({ body: { ...storage, items: [{ ...run, archived }], transfers } }),
+      ["POST /api/runs/r/" + action]: () => {
+        transfers = [{ ...moving, action }];
+        return { status: 202, body: transfers[0] };
+      } });
+    const row = within(await screen.findByRole("group", { name: run.name }));
+    const button = row.getByRole("button", { name: archived ? "Restore" : "Archive" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(await row.findByText(/0 bytes of 1.0 MB/)).toBeVisible();
+    expect(button).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(requests.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    transfers = [{ ...moving, action, status: "failed", error: { code: "copy_failed", message: "The copy stopped.", hint: "Reconnect the drive." } }];
+    act(() => { eventSources[0]?.fail({ retrying: true }); eventSources[0]?.open(); });
+    expect(await row.findByText("Reconnect the drive.")).toBeVisible();
+    expect(button).toBeEnabled();
+  });
+  it("reports loading and the server's error, then shows empty storage after retry", async () => {
+    let available = false;
+    open({ "/api/storage": () => available ? { body: { ...storage, archive: null, items: [] } }
+      : { status: 503, body: { error: { code: "unavailable", message: "Storage is offline.", hint: "Check the data folder." } } } });
+    expect(screen.getByText("Measuring storage…")).toBeVisible();
+    expect(await screen.findByText("Check the data folder.")).toBeVisible();
+    available = true;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No stored items")).toBeVisible();
+    expect(screen.getByText("No archive folder set.")).toBeVisible();
+  });
+  it("keeps the delete question and keyboard focus when an item is in use", async () => {
+    const user = userEvent.setup();
+    const dataset = { type: "dataset", id: "corpus", name: "My corpus", bytes: 200, archived: false };
+    open({ "/api/storage": { body: { ...storage, items: [dataset] } },
+      "DELETE /api/datasets/corpus": { status: 409, body: { error: { code: "dataset_in_use", message: "A run uses this dataset.", hint: "Keep its training text." } } } });
+    const row = within(await screen.findByRole("group", { name: dataset.name }));
+    await user.click(row.getByRole("button", { name: "Delete" }));
+    const confirm = row.getByRole("button", { name: "Confirm deletion" });
+    await user.tab();
+    expect(confirm).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await row.findByText("Keep its training text.")).toBeVisible();
+    expect(confirm).toHaveFocus();
+  });
+  it("confirms deletion, restores focus on Escape and removes the row after success", async () => {
+    const user = userEvent.setup();
+    let deleted = false;
+    const upload = { type: "upload", id: "a b", name: "A book", bytes: 24, archived: false };
+    const requests = open({ "/api/storage": () => ({ body: { ...storage, items: deleted ? [] : [upload] } }),
+      "DELETE /api/uploads/a%20b": () => { deleted = true; return { body: { ok: true } }; } });
+    const row = within(await screen.findByRole("group", { name: upload.name }));
+    const remove = row.getByRole("button", { name: "Delete" });
+    await user.click(remove);
+    expect(row.getByRole("heading", { name: "Delete A book?" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(remove).toHaveFocus();
+    expect(requests.mock.calls.every(([, init]) => init?.method !== "DELETE")).toBe(true);
+    await user.click(remove);
+    await user.click(row.getByRole("button", { name: "Confirm deletion" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: upload.name })).toBeNull());
+    expect(await screen.findByText("No stored items")).toBeVisible();
+  });
+});

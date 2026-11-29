@@ -23,6 +23,7 @@ import { useNavigate } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
+import { archiveOffline } from "../storage/ArchiveNotice";
 import { estimateQuery } from "../train/queries";
 import { deleteRun, deleteSnapshots, isActive, shortId } from "./queries";
 
@@ -112,7 +113,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
   return (
     <div className="delete-run">
       <div className="delete-run__buttons">
-        {snapshots.length > 0 ? (
+        {snapshots.length > 0 && !run.archived ? (
           <button
             ref={snapshotButton}
             type="button"
@@ -128,7 +129,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
           ref={runButton}
           type="button"
           className="button button--danger"
-          disabled={busy || active}
+          disabled={busy || active || archiveOffline(run)}
           aria-describedby={active ? `${run.id}-delete-why` : undefined}
           onClick={() => ask("run")}
         >
@@ -155,11 +156,11 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             Delete this run?
           </h3>
           <p>
-            This removes the run's folder, <code>runs/{run.id}/</code> in the data folder, and everything in it:{" "}
+            This removes the run's folder, <code>runs/{run.id}/</code> in the data folder{run.archived && " and its saved steps in the archive"}, including{" "}
             {plural(run.checkpoints.length, "checkpoint", "checkpoints")}, {plural(snapshots.length, "snapshot", "snapshots")}, its metrics and samples.{" "}
             {typeof run.disk_bytes === "number" ? (
               <>
-                That frees <strong>{formatBytes(run.disk_bytes)}</strong>.
+                That frees <strong>{formatBytes(run.disk_bytes)}</strong>{run.archived && " across the data folder and archive"}.
               </>
             ) : (
               "How much that frees was not measured."
@@ -172,7 +173,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             </p>
           ) : null}
           <div className="delete-run__buttons">
-            <button type="button" className="button button--danger" disabled={busy} onClick={() => removeRun.mutate()}>
+            <button type="button" className="button button--danger" disabled={busy || active || archiveOffline(run)} onClick={() => removeRun.mutate()}>
               {removeRun.isPending ? "Deleting…" : "Delete the run"}
             </button>
             <button type="button" className="button" disabled={busy} onClick={keep}>
@@ -208,7 +209,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             )}
           </p>
           <div className="delete-run__buttons">
-            <button type="button" className="button button--danger" disabled={busy} onClick={() => removeSnapshots.mutate({ count: snapshots.length, bytes: run.disk_bytes ?? null })}>
+            <button type="button" className="button button--danger" disabled={busy || active || run.archived} onClick={() => removeSnapshots.mutate({ count: snapshots.length, bytes: run.disk_bytes ?? null })}>
               {removeSnapshots.isPending ? "Deleting…" : `Delete ${plural(snapshots.length, "snapshot", "snapshots")}`}
             </button>
             <button type="button" className="button" disabled={busy} onClick={keep}>

@@ -532,6 +532,7 @@ def one_step(
     """
     global _session
     store = RunStore(data_dir)
+    store.require_local(run_id)
     run = store.get(run_id, measure=False)
     _ability(run)
     if step is not None:

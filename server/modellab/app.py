@@ -9,7 +9,7 @@ import torch
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
-from modellab import events, settings, tasks
+from modellab import events, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
 from modellab.datasets import encoded
@@ -28,6 +28,7 @@ from modellab.openai import routes as openai_routes
 from modellab.snippets import routes as snippets_routes
 from modellab.source import excerpts
 from modellab.source import routes as source_routes
+from modellab.storage import StorageService
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training, stop_training
 from modellab.training import one_step
@@ -145,6 +146,8 @@ def create_app(
         if app.state.downloads is not None:
             app.state.downloads.start_scheduler()
         yield
+        # Let a transfer finish or leave a recoverable copy before closing its event bus.
+        await asyncio.to_thread(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
         app.state.bus.close()
         # A neuron index being built stops at the end of its batch, unwritten; it can be
@@ -169,6 +172,9 @@ def create_app(
     app.state.data_dir = data_dir
     app.state.threads = threads
     app.state.bus = EventBus()
+    app.state.storage = StorageService(data_dir, app.state.bus)
+    app.state.storage.recover()
+    storage_routes.clear_interrupted_deletes(data_dir)
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
     install_error_handler(app)
@@ -210,6 +216,7 @@ def create_app(
     app.include_router(source_routes.router)
     app.include_router(snippets_routes.router)
     app.include_router(settings.router)
+    app.include_router(storage_routes.router)
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)
     # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.

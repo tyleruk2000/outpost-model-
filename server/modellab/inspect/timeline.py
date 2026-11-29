@@ -162,29 +162,17 @@ def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) ->
     next.
     """
     store = RunStore(data_dir)
-    kind = registry.get(run.kind)
     for step in steps:
-        # A full checkpoint where there is one, as `load_adapter` chooses.
-        if step in run.checkpoints:
-            path = store.checkpoint_path(run.id, step)
-        elif step in run.snapshots:
-            path = store.snapshot_path(run.id, step)
-        else:
+        if step not in run.steps_available:
             skipped.missing.append(step)
-            continue
-        if not path.is_file():
-            skipped.missing.append(step)  # listed when the request began, deleted since
             continue
         try:
-            adapter = kind.load(run, path, data_dir, DEVICE)
-        except FileNotFoundError:
-            # The load also reads files the whole run shares, such as its tokeniser: a
-            # missing file is this step's only if this step's file is the one now gone.
-            if path.exists():
-                raise
-            skipped.missing.append(step)
-            continue
+            path = store.saved_step_path(run, step)
+            adapter = registry.read_step(store, run, step, path, DEVICE)
         except LabError as error:
+            if error.code == "checkpoint_not_found":
+                skipped.missing.append(step)
+                continue
             if error.code not in STEP_FILE_ERRORS:
                 raise
             skipped.missing.append(step)

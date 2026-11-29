@@ -19,9 +19,10 @@ export interface CheckpointListProps {
   interval: number | null;
   /** Whether the run's kind offers one step in slow motion (`one_step`). */
   oneStep?: boolean;
+  offline?: boolean;
 }
 
-export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false }: CheckpointListProps) {
+export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false, offline = false }: CheckpointListProps) {
   const fresh = oneStep ? (
     <p className="run-chart__note">
       <Link to={oneStepPath(runId, null)}>Open one step from fresh weights</Link>: the run's first training step, taken apart.
@@ -71,11 +72,11 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
                 <td className="data-table__num">{row ? formatLoss(row.train_loss) : "–"}</td>
                 <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>
                 <td>
-                  <span className="checkpoints__links">
+                  {offline ? "Archive not connected" : <span className="checkpoints__links">
                     <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
                     <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
                     {oneStep ? <Link to={oneStepPath(runId, step)}>Open one step from step {step}</Link> : null}
-                  </span>
+                  </span>}
                 </td>
               </tr>
             );

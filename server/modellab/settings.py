@@ -1,7 +1,7 @@
 """The lab's own settings, kept in `<data>/settings.json`.
 
 Each setting has a default, used until the person changes it; the file holds only
-what they have changed. Today there is one:
+what they have changed:
 
 - `openai_api` (default off): whether the OpenAI-compatible chat API under `/v1`
   answers (see `modellab.openai.routes`). Off by default, since it lets any program on
@@ -9,6 +9,9 @@ what they have changed. Today there is one:
   what the person wants; it is not a security boundary. Any program on this machine
   could switch it on with the same request the Settings page sends; what keeps other
   machines and web pages out is the loopback Host and Origin check (`modellab.hosts`).
+
+- `archive_dir` names the optional archive folder. Its marker id is kept alongside
+  it so the lab can recognise the disk, even if it later mounts at another path.
 
 `GET /api/settings` gives every setting; `PUT /api/settings` changes the ones it names.
 """
@@ -44,10 +47,19 @@ def read_settings(data_dir: Path) -> dict:
         stored = {}
     if not isinstance(stored, dict):
         stored = {}
-    return {
+    settings = {
         name: stored[name] if type(stored.get(name)) is type(default) else default
         for name, default in DEFAULTS.items()
     }
+    if isinstance(stored.get("archive_dir"), str):
+        settings["archive_dir"] = stored["archive_dir"]
+        if isinstance(stored.get("archive_id"), str):
+            settings["archive_id"] = stored["archive_id"]
+    return settings
+
+
+def _public(settings: dict) -> dict:
+    return {name: value for name, value in settings.items() if name != "archive_id"}
 
 
 def update_settings(data_dir: Path, changes: dict) -> dict:
@@ -57,6 +69,9 @@ def update_settings(data_dir: Path, changes: dict) -> dict:
     """
     with _lock:
         settings = {**read_settings(data_dir), **changes}
+        if "archive_dir" in changes and changes["archive_dir"] is None:
+            settings.pop("archive_dir", None)
+            settings.pop("archive_id", None)
         path = Path(data_dir) / SETTINGS_FILE
         # In the same folder, so the rename cannot cross file systems.
         handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
@@ -78,15 +93,28 @@ class SettingsUpdate(BaseModel):
 
     # Strict: only true or false. Otherwise "yes", "off" or 1 would be read as a choice.
     openai_api: StrictBool | None = None
+    archive_dir: str | None = None
 
 
 @router.get("/api/settings")
 def get_settings(request: Request) -> dict:
     """Every setting, with its default where the person has not changed it."""
-    return read_settings(request.app.state.data_dir)
+    return _public(read_settings(request.app.state.data_dir))
 
 
 @router.put("/api/settings")
 def put_settings(body: SettingsUpdate, request: Request) -> dict:
     """Change the settings the body names; returns every setting."""
-    return update_settings(request.app.state.data_dir, body.model_dump(exclude_none=True))
+    from modellab.storage import archive_setting, transfer_lock
+
+    data_dir = request.app.state.data_dir
+    changes = body.model_dump(exclude_none=True)
+    if "archive_dir" in body.model_fields_set:
+        # Checking the disk and saving its identity must finish before a copy starts.
+        with transfer_lock:
+            changes.update(archive_setting(data_dir, body.archive_dir))
+            settings = update_settings(data_dir, changes)
+        # A disk that was absent at start-up may now hold an interrupted transfer.
+        request.app.state.storage.recover()
+        return _public(settings)
+    return _public(update_settings(data_dir, changes))

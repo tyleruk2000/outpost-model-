@@ -7,6 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { runsQuery } from "../../api/queries";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -59,6 +60,10 @@ export function ExploreScreen() {
       />,
     );
   }
+  if (archiveOffline(run)) return frame(<>
+    <ArchiveNotice run={run} />
+    <Link to="/runs">Choose another run</Link>
+  </>);
   if (run.checkpoints.length === 0) {
     return frame(
       <Empty
@@ -72,5 +77,5 @@ export function ExploreScreen() {
       />,
     );
   }
-  return frame(<ExploreView run={run} runs={runs.data} params={params} />);
+  return frame(<><ArchiveNotice run={run} /><ExploreView run={run} runs={runs.data} params={params} /></>);
 }

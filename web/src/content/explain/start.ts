@@ -19,6 +19,15 @@ export const entries: Record<StartTopic, ExplainEntry> = {
       "Every screen says what it shows and where in the code it happens.",
     ].join("\n\n"),
   },
+  storage: {
+    title: "Where a run keeps its saved steps",
+    body: [
+      "Training reads and writes files repeatedly. Keeping that work in the local data folder lets training carry on even when the archive drive disconnects.",
+      "Archiving copies a run’s checkpoints and snapshots into the chosen folder. The lab checks the copied file sizes before it removes the source files. The settings, metrics and samples stay local, so you can still read a run’s charts with the drive unplugged.",
+      "Explore and Chat can open the saved weights directly from a connected archive. Reading them can take longer on a shared drive. Restore the run to bring the files back before continuing training or opening One step.",
+    ].join("\n\n"),
+    excerpt: "archive_run",
+  },
   application_stack: {
     title: "From a chat message to next-token odds",
     body: [

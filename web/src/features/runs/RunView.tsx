@@ -15,6 +15,7 @@ import { ExplainPanel, useExplainTitle } from "../../components/ExplainPanel";
 import { formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { archiveOffline } from "../storage/ArchiveNotice";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { kindsQuery } from "../train/queries";
 import { CheckpointList } from "./CheckpointList";
@@ -137,7 +138,7 @@ export function RunView() {
             evals={evals}
             checkpoints={info.checkpoints}
             vocabSize={tokeniser.data?.vocab_size ?? null}
-            reproduceRunId={info.kind === "gpt" ? info.id : undefined}
+            reproduceRunId={info.kind === "gpt" && !archiveOffline(info) ? info.id : undefined}
             savedSteps={info.steps_available}
           />
         </RunSection>
@@ -169,13 +170,13 @@ export function RunView() {
       </RunSection>
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
-        {kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("timeline") ? (
+        {!archiveOffline(info) && kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("timeline") ? (
           <p className="run-chart__note">
             <Link to={timelinePath(info.id)}>Open the timeline</Link>: the run's saved steps played in order, to watch the model learn.
           </p>
         ) : null}
         <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")}
-          oneStep={kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false}
+          offline={archiveOffline(info)} oneStep={!info.archived && (kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false)}
         />
       </RunSection>
       <RunSection title="Delete">

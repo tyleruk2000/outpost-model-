@@ -32,6 +32,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, get_args
 
+from modellab import storage
 from modellab.errors import LabError
 
 RunStatus = Literal["queued", "running", "paused", "stopped", "finished", "failed", "interrupted"]
@@ -69,7 +70,7 @@ class RunInfo:
     snapshots: list[int] = field(default_factory=list)  # the steps with a snapshot, in order
     # Every step that can be explored: the checkpoints and snapshots together, in order.
     steps_available: list[int] = field(default_factory=list)
-    # What the run's folder holds, measured when the run is read; None when it was read
+    # Local bytes plus the recorded size of its archived files; None when it was read
     # without measuring (`RunStore.get(..., measure=False)`).
     disk_bytes: int | None = None
     # {"id", "name", "role": "baseline" | "variant"} for a run started from a guided
@@ -83,6 +84,9 @@ class RunInfo:
     # {"code", "message", "hint"} while something needs the person's attention without
     # stopping the run (the disk running low); cleared when the run next starts.
     warning: dict | None = None
+    archived: bool = False
+    archive_bytes: int = 0  # recorded at archive time, available even with the disk offline
+    archive_connected: bool | None = None  # None for a local run
 
 
 def require_full_checkpoint(run: RunInfo, step: int) -> None:
@@ -338,6 +342,18 @@ class RunStore:
         directory = self._run_dir(run_id)
         return _read_json(directory / "config.json"), _read_json(directory / "status.json")
 
+    def runs_using_tokeniser(self, tokeniser_id: str) -> list[str]:
+        """The stored run ids using this tokeniser, from their local settings alone."""
+        users = []
+        for run_id in self._ids():
+            try:
+                config = _read_json(self._run_dir(run_id) / "config.json")["config"]
+                if config.get("tokeniser_id") == tokeniser_id:
+                    users.append(run_id)
+            except (LabError, OSError, ValueError, KeyError, TypeError, AttributeError):
+                continue
+        return users
+
     def queue(self) -> list[str]:
         """The ids of the queued runs, in the order they will train: first in, first out,
         by when each joined the queue (`queued_at`; its creation for a run stored before
@@ -367,13 +383,23 @@ class RunStore:
             return []
         return [path.name for path in self.root.iterdir() if _ID_PATTERN.fullmatch(path.name)]
 
-    @staticmethod
-    def _info(directory: Path, stored: dict, status: dict, measure: bool) -> RunInfo:
+    def _info(self, directory: Path, stored: dict, status: dict, measure: bool) -> RunInfo:
         """A RunInfo from a run's two JSON files (without its queue position)."""
-        if measure:
-            checkpoints, snapshots, disk_bytes = _scan(directory)
-        else:
-            (checkpoints, snapshots), disk_bytes = _list_steps(directory), None
+        if stored["id"] != directory.name:
+            raise ValueError("The run id does not match its folder.")
+        # The local record names every saved step even while the archive is offline.
+        # Read it and the local folders on the same side of a transfer's final switch.
+        with storage.transfer_lock:
+            archive = storage.archive_record(directory)
+            disk_bytes = None
+            if measure:
+                checkpoints, snapshots, disk_bytes = _scan(directory)
+            elif archive is None:
+                checkpoints, snapshots = _list_steps(directory)
+            if archive is not None:
+                checkpoints, snapshots = archive.checkpoints, archive.snapshots
+                if measure:
+                    disk_bytes += archive.bytes
         return RunInfo(
             id=stored["id"],
             kind=stored["kind"],
@@ -394,6 +420,9 @@ class RunStore:
             experiment=stored.get("experiment"),
             hardware_summary=status.get("hardware_summary"),
             warning=status.get("warning"),
+            archived=archive is not None,
+            archive_bytes=archive.bytes if archive else 0,
+            archive_connected=storage.archive_connected(self.root.parent, archive.archive_id) if archive else None,
         )
 
     def set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
@@ -515,7 +544,7 @@ class RunStore:
         what was deleted.
         """
         removed: list[Path] = []
-        if not self.root.is_dir():
+        if self.root.is_symlink() or not self.root.is_dir():
             return removed
         for staged in self.root.glob(f"{_DELETING_PREFIX}*"):
             try:
@@ -524,19 +553,29 @@ class RunStore:
                 continue  # still not removable; it is not listed, and is tried again next start
             removed.append(staged)
         for directory in self.root.iterdir():
-            if not _ID_PATTERN.fullmatch(directory.name) or not directory.is_dir():
+            if not _ID_PATTERN.fullmatch(directory.name) or directory.is_symlink() or not directory.is_dir():
                 continue
-            temporary = [
-                *directory.glob("*.tmp"),
-                *directory.glob("checkpoints/*.tmp"),
-                *directory.glob("snapshots/*.tmp"),
-                *directory.glob("neurons/*.tmp"),  # a neuron index cut short
-            ]
+            temporary = list(directory.glob("*.tmp"))
+            for name in ("checkpoints", "snapshots", "neurons"):
+                folder = directory / name
+                if not folder.is_symlink():
+                    temporary.extend(folder.glob("*.tmp"))
             for path in temporary:
                 if path.is_file():
                     path.unlink(missing_ok=True)
                     removed.append(path)
         return removed
+
+    def require_local(self, run_id: str) -> None:
+        """Refuse work that needs the run here while it is archived or being transferred."""
+        with storage.transfer_lock:
+            storage.require_local(self._run_dir(run_id))
+
+    def saved_step_path(self, run: RunInfo, step: int) -> Path:
+        """Resolve a saved step for reading, checking the disk's identity on every use."""
+        folder = "checkpoints" if step in run.checkpoints else "snapshots"
+        with storage.transfer_lock:
+            return storage.step_path(self._run_dir(run.id), folder, step)
 
     def checkpoint_path(self, run_id: str, step: int) -> Path:
         """Where the checkpoint after `step` is (or would be) saved."""
@@ -565,39 +604,59 @@ class RunStore:
             if match and int(match.group(1)) not in kept and not path.is_dir():
                 path.unlink(missing_ok=True)
 
+    def _deletable_folder(self, run_id: str) -> Path:
+        """An existing run under this data folder. Never delete through a linked runs root."""
+        if self.root.is_symlink():
+            raise LabError(
+                "delete_failed", "The runs folder is a link to another folder.",
+                "Use a runs folder under the lab's data folder.", status=409,
+            )
+        return self._run_dir(run_id)
+
     def delete(self, run_id: str) -> None:
-        """Remove the run's folder, `runs/<run_id>/`, and nothing else; raises
+        """Remove the run's local folder and, if archived, its verified archive copy; raises
         `run_not_found`, or `delete_failed` saying what could not be removed.
 
         The folder is first renamed to a hidden name, so from then on the run is not
         listed; only then is it removed. A removal that fails part-way leaves files
         nobody sees as a run (they are cleared at the next start), never a run that is
         listed with half its files. If the folder is a link to somewhere else, the
-        link is removed and what it points to is left alone: deleting a run must never
-        reach outside the data folder.
+        link alone is removed. An archived run is deleted by the archive service so a
+        restart can finish deleting both copies.
         """
-        directory = self._run_dir(run_id)
-        if directory.is_symlink():
-            _remove(directory, f"the run {run_id}")
-            return
-        staged = self.root / f"{_DELETING_PREFIX}{run_id}-{uuid.uuid4().hex[:8]}"
-        try:
-            os.rename(directory, staged)
-        except OSError as error:
-            raise LabError(
-                "delete_failed",
-                f"Could not move the run {run_id}'s folder aside to delete it: {error.strerror or error}.",
-                f"Check that the lab may change files in {self.root}, then delete it again.",
-                status=500,
-            ) from error
+        with storage.transfer_lock:
+            directory = self._deletable_folder(run_id)
+            if directory.is_symlink():
+                _remove(directory, f"the run {run_id}")
+                return
+            if storage.delete_archive(directory):
+                return  # the archived delete took care of both folders
+            staged = self.root / f"{_DELETING_PREFIX}{run_id}-{uuid.uuid4().hex[:8]}"
+            try:
+                os.rename(directory, staged)
+            except OSError as error:
+                raise LabError(
+                    "delete_failed",
+                    f"Could not move the run {run_id}'s folder aside to delete it: {error.strerror or error}.",
+                    f"Check that the lab may change files in {self.root}, then delete it again.",
+                    status=500,
+                ) from error
         _remove(staged, f"the run {run_id}")
 
     def delete_snapshots(self, run_id: str) -> None:
         """Remove the run's `snapshots/` folder (its checkpoints stay) and the neuron
         indexes of the snapshots' steps; raises `run_not_found`, or `delete_failed`
         saying what could not be removed."""
-        _remove(self._run_dir(run_id) / "snapshots", f"the snapshots of run {run_id}")
-        self.drop_stale_neuron_indexes(run_id)
+        with storage.transfer_lock:
+            directory = self._deletable_folder(run_id)
+            if directory.is_symlink():
+                raise LabError(
+                    "delete_failed", "This run's folder is a link.",
+                    "Delete the link or use a local run.", status=409,
+                )
+            storage.require_local(directory)
+            _remove(directory / "snapshots", f"the snapshots of run {run_id}")
+            self.drop_stale_neuron_indexes(run_id)
 
     # Last, because inside the class body this name hides the built-in `list` from
     # the annotations of any method defined after it.

@@ -159,7 +159,8 @@ def create_dataset(
         preview="",
         format_version=records.FORMAT_VERSION,
     )
-    return builds.create(data_dir, info, source_dir, sources, bus, cleaning)
+    with builds.reserve_uploads(data_dir, info.id, sources):
+        return builds.create(data_dir, info, source_dir, sources, bus, cleaning)
 
 
 def stop_building(data_dir: Path, timeout: float = 2.0) -> None:

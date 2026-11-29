@@ -147,6 +147,13 @@ describe("Runs list", () => {
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
 
+  it("marks an archived run in the list even when its archive is disconnected", async () => {
+    fakeFetch(routes({ "/api/runs": { body: [run({ status: "finished", archived: true, archive_connected: false })] } }));
+    renderAt("/runs");
+    const row = (await screen.findByRole("link", { name: RUN_ID })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Archived · archive not connected");
+  });
+
   it("marks a run built with parts removed", async () => {
     const kinds = (await import("../train/fixtures/kinds.json")).default;
     const broken = run({ id: "fedcba987654", config: { ...run().config, use_mlp: false, use_position: true } });
@@ -161,6 +168,25 @@ describe("Runs list", () => {
 describe("Run view", () => {
   beforeEach(() => {
     fakeEventSource();
+  });
+
+  it.each([false, true])("keeps archived charts and requires restoration for training (connected %s)", async (connected) => {
+    const kinds = (await import("../train/fixtures/kinds.json")).default;
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "stopped", archived: true, archive_connected: connected, checkpoints: [2], snapshots: [1] }) },
+      "/api/kinds": { body: kinds } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText(/Restore the run before continuing training/)).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Loss" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Continue from/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open one step from/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete the snapshots" })).toBeNull();
+    if (connected) {
+      expect(screen.getByRole("link", { name: "Open step 2 in Explore" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Delete this run" })).toBeEnabled();
+    } else {
+      expect(screen.queryByRole("link", { name: "Open step 2 in Explore" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Delete this run" })).toBeDisabled();
+    }
   });
 
   it("says when the run was built with parts removed", async () => {

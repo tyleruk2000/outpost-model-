@@ -47,6 +47,7 @@ import shutil
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from queue import Empty
@@ -721,6 +722,7 @@ class _Build:
     """One build running in the background."""
 
     data_dir: Path
+    upload_ids: set[str]
     stop: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread | None = None
 
@@ -729,6 +731,38 @@ class _Build:
 # dataset's status, so a build and a cancel never both decide how it ended.
 _builds: dict[str, _Build] = {}
 _builds_lock = threading.RLock()  # re-entered by a retry, which starts a build
+# Small builds have no background job. Keep their sources reserved from the first
+# check until they have their own copies, or have handed the work to a background job.
+_request_uploads: dict[tuple[Path, str], set[str]] = {}
+
+
+def _upload_ids(sources: list | None) -> set[str]:
+    return {source.id for source in sources or () if isinstance(source, src.UploadSource)}
+
+
+@contextmanager
+def reserve_uploads(data_dir: Path, dataset_id: str, sources: list | None):
+    """Keep a dataset request's uploaded sources until the request has finished."""
+    key = (Path(data_dir), dataset_id)
+    with _builds_lock:
+        _request_uploads[key] = _upload_ids(sources)
+    try:
+        yield
+    finally:
+        with _builds_lock:
+            del _request_uploads[key]
+
+
+@contextmanager
+def unused_upload(data_dir: Path, upload_id: str):
+    """Hold off new builds while an upload no current dataset needs is set aside."""
+    with _builds_lock:
+        requests = (ids for (root, _), ids in _request_uploads.items() if root == data_dir)
+        active = (build.upload_ids for build in _builds.values() if build.data_dir == data_dir)
+        if any(upload_id in ids for ids in requests) or any(upload_id in ids for ids in active):
+            raise LabError("upload_in_use", "A dataset is being made from this upload.",
+                           "Wait for it to finish or cancel the dataset before deleting the upload.", status=409)
+        yield
 
 
 def _interrupted() -> dict:
@@ -844,7 +878,7 @@ def pause_downloads(data_dir: Path, dataset_id: str) -> None:
 
 
 def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict]) -> None:
-    build = _Build(Path(data_dir))
+    build = _Build(Path(data_dir), _upload_ids(sources))
     build.thread = threading.Thread(
         target=_run, args=(Path(data_dir), info, sources, bus, build, cleaning), name=f"dataset-{info.id}", daemon=True
     )

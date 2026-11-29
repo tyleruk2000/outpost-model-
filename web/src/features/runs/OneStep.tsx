@@ -18,6 +18,7 @@
  * (see `oneStep.ts`), so a reload or a shared link shows the same step.
  */
 
+import { ArchiveNotice } from "../storage/ArchiveNotice";
 import { type QueryKey, useQuery } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -101,7 +102,7 @@ export function OneStep() {
   const offered = kind?.abilities?.includes("one_step") ?? false;
   const snapshot = info !== undefined && request.step !== null && !info.checkpoints.includes(request.step) && (info.snapshots ?? []).includes(request.step);
   const missing = info !== undefined && request.step !== null && !info.checkpoints.includes(request.step) && !snapshot;
-  const ready = info !== undefined && kinds.isSuccess && offered && !snapshot && !missing;
+  const ready = info !== undefined && !info.archived && kinds.isSuccess && offered && !snapshot && !missing;
 
   const step = useQuery({
     ...oneStepQuery(id, request),
@@ -171,7 +172,8 @@ export function OneStep() {
   );
 
   let body: ReactNode;
-  if (kinds.isPending) body = <Loading label="Checking what this model can show" />;
+  if (runInfo.archived) body = <ArchiveNotice run={runInfo} restore />;
+  else if (kinds.isPending) body = <Loading label="Checking what this model can show" />;
   else if (kinds.isError) body = <ErrorState error={kinds.error} retry={() => void kinds.refetch()} />;
   else if (!offered) {
     body = (
@@ -202,7 +204,7 @@ export function OneStep() {
         ) : isActive(runInfo) ? (
           <p className="note">This run is training. One step reads the checkpoints it has saved so far into a copy in memory, and does not touch the run.</p>
         ) : null}
-        {offered ? <Controls run={runInfo} request={request} go={go} /> : null}
+        {offered && !runInfo.archived ? <Controls run={runInfo} request={request} go={go} /> : null}
         {body}
       </div>
     </Page>

@@ -184,7 +184,7 @@ export function Layout() {
           ))}
         </ol>
         {system.data ? (
-          <p className="shell__data-dir" title="Every dataset, tokeniser and run is kept here">
+          <p className="shell__data-dir" title="Where the lab keeps its local files">
             <span className="shell__data-label">Data folder</span>
             <span className="shell__data-path">{system.data.data_dir}</span>
           </p>

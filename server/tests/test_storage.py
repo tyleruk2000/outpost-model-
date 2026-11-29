@@ -1,0 +1,224 @@
+"""Storage through the HTTP API, with every file on the test's temporary disks."""
+
+import json
+import shutil
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import TEST_HOSTS
+from modellab.app import create_app
+from modellab.datasets import builds
+from modellab.training.runs import RunStore
+from test_datasets import wait_built
+
+
+def upload(lab):
+    response = lab.client.post("/api/uploads", files={"file": ("chapter.txt", b"A chapter of local text.")})
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_storage_lists_every_kind_and_counts_files_in_their_folders(lab):
+    client = lab.client
+    response = client.get("/api/storage")
+    assert response.status_code == 200
+    space = response.json()
+    disk = shutil.disk_usage(lab.data_dir)
+    assert space["data_dir"] == str(lab.data_dir)
+    assert space["total_bytes"] == disk.total and 0 < space["free_bytes"] <= disk.total
+    assert space["items"] == [] and space["archive"] is None and space["transfers"] == []
+
+    uploaded = upload(lab)
+    dataset = client.post("/api/datasets", json={"name": "Chapters"}).json()
+    tokeniser = client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    run = RunStore(lab.data_dir).create("gpt", {"tokeniser_id": tokeniser["id"]})
+    expected_ids = {"run": run.id, "dataset": dataset["id"], "upload": uploaded["id"], "tokeniser": tokeniser["id"]}
+
+    items = client.get("/api/storage").json()["items"]
+    assert {item["type"]: item["id"] for item in items} == expected_ids and len(items) == 4
+    for item in items:
+        directory = lab.data_dir / (item["type"] + "s") / item["id"]
+        expected = sum(path.stat().st_size for path in directory.rglob("*") if path.is_file())
+        assert item["bytes"] == expected
+        assert item["archived"] is False and item["name"]
+    names = {item["type"]: item["name"] for item in items}
+    assert names["dataset"] == "Chapters" and names["upload"] == "chapter.txt"
+
+
+def test_settings_keeps_internal_identity_and_recognises_a_disconnected_archive(lab, tmp_path):
+    client = lab.client
+    disk = tmp_path / "archive"
+    disk.mkdir()
+    response = client.put("/api/settings", json={"archive_dir": str(disk), "openai_api": True})
+    assert response.status_code == 200
+    assert response.json() == {"openai_api": True, "archive_dir": str(disk)}
+    marker = disk / ".modellab-archive.json"
+    marker_data = json.loads(marker.read_text())
+    saved = json.loads((lab.data_dir / "settings.json").read_text())
+    assert saved["archive_id"] == marker_data["id"]
+    assert client.get("/api/storage").json()["archive"]["connected"] is True
+    # Changing the API switch leaves both the path and the expected id in place.
+    assert client.put("/api/settings", json={"openai_api": False}).json()["archive_dir"] == str(disk)
+
+    disk.rename(tmp_path / "unmounted")
+    disk.mkdir()
+    for contents in (None, '{"id": "another-disk"}'):
+        if contents:
+            marker.write_text(contents)
+        with TestClient(create_app(lab.data_dir, allowed_hosts=TEST_HOSTS)) as restarted:
+            assert restarted.get("/api/storage").json()["archive"] == {
+                "path": str(disk), "connected": False, "free_bytes": None,
+            }
+        assert (marker.read_text() if marker.exists() else None) == contents
+    assert client.put("/api/settings", json={"archive_dir": None}).status_code == 200
+    assert client.get("/api/storage").json()["archive"] is None
+    assert client.get("/api/settings").json() == {"openai_api": False}
+
+
+def test_archive_folder_must_exist_and_be_separate_from_the_data_folder(lab, tmp_path):
+    inside = lab.data_dir / "inside"
+    inside.mkdir()
+    alias = tmp_path / "path-to-inside"
+    alias.symlink_to(inside, target_is_directory=True)
+    for path in (inside, tmp_path, lab.data_dir, alias, tmp_path / "missing"):
+        response = lab.client.put("/api/settings", json={"archive_dir": str(path), "openai_api": True})
+        assert response.status_code == 400, response.text
+        assert response.json()["error"]["code"] == "bad_archive_dir"
+        assert not (path / ".modellab-archive.json").exists()
+    assert lab.client.get("/api/settings").json() == {"openai_api": False}
+    assert not (tmp_path / "missing").exists()
+
+
+def test_deleting_a_tokeniser_checks_its_training_and_run_references(lab):
+    dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    url = f"/api/tokenisers/{tokeniser['id']}"
+    info_path = lab.data_dir / "tokenisers" / tokeniser["id"] / "info.json"
+    info_path.write_text(json.dumps({**tokeniser, "status": "training"}))
+    assert lab.client.delete(url).status_code == 409
+    info_path.write_text(json.dumps(tokeniser))
+    runs = RunStore(lab.data_dir)
+    run = runs.create("gpt", {"tokeniser_id": tokeniser["id"]})
+    runs.set_status(run.id, "finished")
+    response = lab.client.delete(url)
+    assert response.status_code == 409 and response.json()["error"]["code"] == "tokeniser_in_use"
+    assert lab.client.delete(f"/api/runs/{run.id}").status_code == 200
+    assert lab.client.delete(url).json() == {"id": tokeniser["id"], "deleted": True}
+    assert not info_path.parent.exists()
+    assert lab.client.delete(f"/api/datasets/{dataset['id']}").status_code == 200
+
+
+@pytest.mark.parametrize("background", [False, True])
+def test_upload_in_use_stays_until_the_dataset_has_its_own_copy(lab, monkeypatch, background):
+    uploaded = upload(lab)
+    paused, resume = threading.Event(), threading.Event()
+    gather = builds._gather
+
+    def hold_before_copy(*args, **kwargs):
+        paused.set()
+        assert resume.wait(10)
+        return gather(*args, **kwargs)
+
+    monkeypatch.setattr(builds, "_gather", hold_before_copy)
+    if background:
+        monkeypatch.setattr(builds, "IN_REQUEST_BYTES", 1)
+    url = f"/api/uploads/{uploaded['id']}"
+    with ThreadPoolExecutor() as pool:
+        pending = pool.submit(
+            lab.client.post, "/api/datasets",
+            json={"name": "From upload", "sources": [{"type": "upload", "id": uploaded["id"]}]},
+        )
+        try:
+            assert paused.wait(10)
+            response = lab.client.delete(url)
+            assert response.status_code == 409 and response.json()["error"]["code"] == "upload_in_use"
+        finally:
+            resume.set()
+        dataset = pending.result(timeout=10).json()
+    if background:
+        assert wait_built(lab, dataset["id"]).status == "ready"
+    else:
+        assert dataset["status"] == "ready"
+    assert lab.client.delete(url).json() == {"id": uploaded["id"], "deleted": True}
+    assert not (lab.data_dir / "uploads" / uploaded["id"]).exists()
+    assert (lab.data_dir / "datasets" / dataset["id"] / "sources" / "1-chapter.txt").read_bytes() == b"A chapter of local text."
+
+
+def test_folder_named_in_damaged_settings_without_a_known_id_is_disconnected(lab, tmp_path):
+    disk = tmp_path / "lost-identity"
+    disk.mkdir()
+    (lab.data_dir / "settings.json").write_text(json.dumps({"archive_dir": str(disk)}))
+    assert lab.client.get("/api/storage").json()["archive"] == {
+        "path": str(disk), "connected": False, "free_bytes": None,
+    }
+    assert not (disk / ".modellab-archive.json").exists()
+
+
+@pytest.mark.parametrize("kind", ["tokeniser", "upload"])
+@pytest.mark.parametrize("linked", ["root", "item"])
+def test_storage_never_lists_or_deletes_through_a_linked_item_folder(lab, tmp_path, kind, linked):
+    if kind == "upload":
+        item_id = upload(lab)["id"]
+    else:
+        dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
+        item_id = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()["id"]
+    root = lab.data_dir / (kind + "s")
+    path = root if linked == "root" else root / item_id
+    elsewhere = tmp_path / "elsewhere"
+    path.rename(elsewhere)
+    path.symlink_to(elsewhere, target_is_directory=True)
+    payload = {entry: entry.read_bytes() for entry in elsewhere.rglob("*") if entry.is_file()}
+    assert payload
+    assert all(item["id"] != item_id for item in lab.client.get("/api/storage").json()["items"])
+    assert lab.client.delete(f"/api/{kind}s/{item_id}").status_code == 404
+    assert {entry: entry.read_bytes() for entry in payload} == payload and path.is_symlink()
+
+
+def test_inventory_retains_last_transfer_and_identifies_bytes_on_a_disconnected_disk(lab, tmp_path):
+    archive = tmp_path / "disk"
+    archive.mkdir()
+    assert lab.client.put("/api/settings", json={"archive_dir": str(archive)}).status_code == 200
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {})
+    store.set_status(run.id, "finished")
+    directory = lab.data_dir / "runs" / run.id
+    content = b"saved weights"
+    (directory / "checkpoints" / "step_1.pt").write_bytes(content)
+    settled = threading.Event()
+    lab.app.state.bus.listen(lambda event: settled.set()
+                             if event["type"] == "storage.progress" and event["status"] == "done" else None)
+    response = lab.client.post(f"/api/runs/{run.id}/archive")
+    assert response.status_code == 202 and response.json()["action"] == "archive"
+    assert settled.wait(5)
+
+    archive.rename(tmp_path / "disconnected")
+    snapshot = lab.client.get("/api/storage").json()
+    assert snapshot["archive"]["connected"] is False
+    assert snapshot["transfers"] == [{
+        "type": "storage.progress", "run_id": run.id, "action": "archive", "status": "done",
+        "done": len(content), "total": len(content), "error": None,
+    }]
+    item, = snapshot["items"]
+    assert item["archived"] is True and item["archived_bytes"] == len(content)
+    local_bytes = sum(path.stat().st_size for path in directory.rglob("*") if path.is_file())
+    assert item["bytes"] == local_bytes + len(content)
+
+
+def test_restart_finishes_only_the_labs_interrupted_deletions(tmp_path):
+    data = tmp_path / "data"
+    outside = tmp_path / "keep.txt"
+    outside.write_text("still here")
+    for collection in ["uploads", "tokenisers"]:
+        root = data / collection
+        staged = root / ".deleting-0123456789ab"
+        staged.mkdir(parents=True)
+        (staged / "link").symlink_to(outside)
+        (root / ".deleting-user-files").mkdir()
+    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)) as client:
+        assert client.get("/api/storage").json()["items"] == []
+    for collection in ["uploads", "tokenisers"]:
+        assert sorted(path.name for path in (data / collection).iterdir()) == [".deleting-user-files"]
+    assert outside.read_text() == "still here"

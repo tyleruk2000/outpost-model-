@@ -48,7 +48,7 @@ from modellab.events import EventBus
 from modellab.kinds import registry
 from modellab.kinds.base import ModelKind, TrainContext
 from modellab.tokenisers.base import Tokeniser
-from modellab.tokenisers.store import load_tokeniser
+from modellab.tokenisers.store import get_tokeniser, load_tokeniser
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
 
 logger = logging.getLogger(__name__)
@@ -109,7 +109,14 @@ def _recorded(data_dir: Path, new) -> dict:
     when the run is made, and never again."""
     if new.inputs is None or new.inputs.train_ids is None:
         return new.config
-    return {**new.config, "trained_on": trained_on(data_dir, new.config, len(new.inputs.train_ids))}
+    try:
+        provenance = trained_on(data_dir, new.config, len(new.inputs.train_ids))
+    except FileNotFoundError:
+        # The tokeniser can be deleted until a run records its id. Report that
+        # through the same not-found error as the initial input check.
+        get_tokeniser(data_dir, new.config["tokeniser_id"])
+        raise
+    return {**new.config, "trained_on": provenance}
 
 
 # Under this many parameters, "auto" means the CPU. A small model's steps are many small
@@ -312,9 +319,6 @@ class TrainingWorker:
             latest = self.store.latest_checkpoint_bytes(run.id)
             if latest:
                 return latest
-            # Here: the worker needs it for nothing else.
-            from modellab.tokenisers.store import get_tokeniser
-
             tokeniser_id = run.config.get("tokeniser_id")
             vocab_size = get_tokeniser(self.data_dir, tokeniser_id).vocab_size if tokeniser_id else None
             estimate = getattr(registry.get(run.kind), "disk_estimate", None)
@@ -343,31 +347,50 @@ class TrainingWorker:
                 status=409,
             )
 
-    def check_can_delete(self, run_id: str) -> None:
+    def check_can_delete(self, run_id: str, action: str = "delete") -> None:
         """Raise `run_in_progress` if `run_id`'s files are in use by training, or
         `run_queued` if it is waiting to train, so it cannot be deleted now. Call with
         `_changed` held, so the run cannot start between this check and the deletion."""
-        if self._run_id == run_id:
+        try:
+            status = self.store.get(run_id, measure=False).status
+        except LabError as error:
+            # A damaged run can be deleted, as its error suggests. A transfer
+            # requires a readable run so we can establish where its weights belong.
+            if action != "delete" or error.code == "run_not_found":
+                raise
+            status = None
+        if self._run_id == run_id or status in ("running", "paused"):
             raise LabError(
                 "run_in_progress",
                 f"The run {run_id} is still training, so its files are in use.",
-                "Stop it first, then delete it.",
+                f"Stop it first, then {action} it.",
                 status=409,
             )
-        try:
-            queued = self.store.get(run_id, measure=False).status == "queued"
-        except LabError as error:
-            if error.code == "run_not_found":
-                raise
-            # A run whose files cannot be read is not waiting to train; it can be deleted.
-            queued = False
-        if queued:
+        if status == "queued":
             raise LabError(
                 "run_queued",
-                f"The run {run_id} is waiting in the queue to train; take it out of the queue before deleting it.",
-                "Stop it to take it out of the queue, then delete it.",
+                f"The run {run_id} is waiting in the queue to train.",
+                f"Stop it to take it out of the queue, then {action} it.",
                 status=409,
             )
+
+    def storage_operation[T](self, run_id: str, start: Callable[[], T]) -> T:
+        """Reserve a transfer while a competing Continue or queue start is excluded."""
+        with self._changed:
+            self.check_can_delete(run_id, action="move")
+            return start()
+
+    def delete_tokeniser[T](self, tokeniser_id: str, remove: Callable[[], T]) -> T:
+        """Move a tokeniser aside for deletion only while no stored run refers to it."""
+        with self._changed:
+            users = self.store.runs_using_tokeniser(tokeniser_id)
+            if users:
+                raise LabError(
+                    "tokeniser_in_use",
+                    f"Run {users[0]} uses this tokeniser.",
+                    "Delete the runs that use this tokeniser first.", status=409,
+                )
+            return remove()
 
     def delete(self, run_id: str) -> None:
         """Delete the run's folder and forget any model loaded from it; refused while it
@@ -390,6 +413,7 @@ class TrainingWorker:
         afresh); raises `run_not_found` or `run_not_resumable`, and for a `step` given
         that is not the latest full checkpoint, `needs_full_checkpoint`,
         `not_latest_checkpoint` or `checkpoint_not_found`."""
+        self.store.require_local(run_id)
         run = self.store.get(run_id, measure=False)
         if not resume:
             return run, None
@@ -507,6 +531,11 @@ class TrainingWorker:
         configs = [_recorded(self.data_dir, new) for new in runs]
         with self._changed:
             self.check_queue_room(len(runs))
+            # Inputs loaded outside this lock. Their tokeniser may have been deleted
+            # before we could record the run that now needs it.
+            for new in runs:
+                if new.inputs is not None and new.inputs.tokeniser is not None:
+                    get_tokeniser(self.data_dir, new.config["tokeniser_id"])
             start_first = not self._busy()
             created = [
                 self.store.create(new.kind, config, new.experiment, new.run_id)
@@ -571,6 +600,7 @@ class TrainingWorker:
         while (claim := self._claim_next()) is not None:
             run_id, queued_at = claim
             try:
+                self.store.require_local(run_id)
                 run = self.store.get(run_id, measure=False)
                 kind = registry.get(run.kind)
                 inputs = prepare_inputs(self.data_dir, run.config)

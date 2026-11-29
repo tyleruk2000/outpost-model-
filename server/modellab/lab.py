@@ -170,6 +170,7 @@ class Lab:
         )
 
         store = RunStore(self.data_dir)
+        store.require_local(run_id)
         run = store.get(run_id, measure=False)
         config = run.config
         if step:

@@ -182,7 +182,6 @@ def carry_on(run_id: str, request: Request, body: CarryOn | None = None) -> dict
 
     A snapshot step is refused with `needs_full_checkpoint`: it has no optimiser state.
     """
-    _store(request).get(run_id)  # raises run_not_found
     _worker(request).start(run_id, resume=True, step=body.step if body else None)
     return _run(request, run_id)
 
@@ -216,7 +215,7 @@ def run_trained_on(run_id: str, request: Request) -> dict:
 
 @router.delete("/api/runs/{run_id}")
 def delete_run(run_id: str, request: Request) -> dict:
-    """Delete the run's folder (`runs/<id>/` under the data folder, and nothing else).
+    """Delete the run's local folder and any files belonging to it on the connected archive.
 
     Refused with `run_in_progress` while the run trains, and `run_queued` while it
     waits in the queue.

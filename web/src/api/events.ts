@@ -174,6 +174,9 @@ export interface RefreshFilter {
 export function queriesToRefresh(event: LabEvent): RefreshFilter[] {
   const type: string = event.type;
   if (PROGRESS_EVENTS.has(type)) return [];
+  if (event.type === "storage.progress" && event.status !== "running") {
+    return [{ queryKey: ["runs"], exact: true }, { queryKey: ["runs", event.run_id], exact: true }];
+  }
   if (event.type === "run.checkpoint") {
     return [
       { queryKey: ["runs"], exact: true },

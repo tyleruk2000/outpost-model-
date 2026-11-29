@@ -283,6 +283,7 @@ def _timeline_steps(run: RunInfo, steps: list[int] | None) -> list[int]:
 
 def _fill_one_step(data_dir: Path, run: RunInfo, body: SnippetRequest, common: dict) -> Filled:
     """One step: from a full checkpoint (step 0 or None: fresh weights), on the run's batches or a seed's."""
+    RunStore(data_dir).require_local(run.id)
     stepping._ability(run)
     step = body.step or 0
     if step:

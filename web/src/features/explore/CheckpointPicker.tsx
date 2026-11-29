@@ -30,7 +30,7 @@ export function CheckpointPicker({ runs, run, step, runLabel, stepLabel, onChang
             return (
               <option key={one.id} value={one.id}>
                 {shortId(one.id)}
-                {shape ? ` · ${shape}` : ""} · {RUN_STATUS_LABELS[one.status] ?? one.status}
+                {shape ? ` · ${shape}` : ""} · {RUN_STATUS_LABELS[one.status] ?? one.status}{one.archived && (one.archive_connected === false ? " · archive not connected" : " · archived")}
               </option>
             );
           })}

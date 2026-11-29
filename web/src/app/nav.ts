@@ -13,6 +13,7 @@ export const navItems: NavItem[] = [
   { path: "/explore", label: "Explore" },
   { path: "/chat", label: "Chat" },
   { path: "/downloads", label: "Downloads and tasks", utility: true },
+  { path: "/storage", label: "Storage", utility: true },
   { path: "/map", label: "Map", utility: true },
   { path: "/resources", label: "Resources", utility: true },
   { path: "/settings", label: "Settings", utility: true },

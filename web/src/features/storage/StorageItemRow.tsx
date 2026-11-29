@@ -1,0 +1,108 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router";
+import { api, ApiError } from "../../api/client";
+import type { RunInfo, StorageItem, StorageProgress } from "../../api/types";
+import { formatBytes } from "../../components/format";
+import { ErrorState } from "../../components/StateViews";
+import { isActive } from "../runs/queries";
+import { storageKey } from "./queries";
+
+const folders = { run: "runs", tokeniser: "tokenisers", dataset: "datasets", upload: "uploads" };
+const names = { run: "Run", tokeniser: "Tokeniser", dataset: "Dataset", upload: "Upload" };
+
+function Transfer({ reading }: { reading: StorageProgress }) {
+  if (reading.status === "failed" && reading.error) {
+    return <ErrorState error={new ApiError({ status: 0, ...reading.error })} />;
+  }
+  if (reading.status === "done") return <p role="status">{reading.action === "archive" ? "Archive complete." : "Restore complete."}</p>;
+  const label = reading.action === "archive" ? "Archiving" : "Restoring";
+  // The server first reserves the run, before it has counted the files to copy.
+  if (reading.total === 0) return <div className="storage-progress">
+    <span>{label} · preparing the transfer</span>
+    <progress aria-label={label} />
+  </div>;
+  return <div className="storage-progress">
+    <span>{label} · <span className="num">{formatBytes(reading.done)} of {formatBytes(reading.total)}</span> copied</span>
+    <progress aria-label="Bytes copied" aria-valuetext={formatBytes(reading.done) + " of " + formatBytes(reading.total)}
+      value={reading.done} max={reading.total} />
+    {reading.done === reading.total && <span>Waiting for the transfer to finish.</span>}
+  </div>;
+}
+
+interface Props {
+  item: StorageItem;
+  run: RunInfo | undefined;
+  connected: boolean;
+  reading: StorageProgress | undefined;
+  onDeleted: (name: string) => void;
+}
+
+export function StorageItemRow({ item, run, connected, reading, onDeleted }: Props) {
+  const client = useQueryClient();
+  const titleId = useId();
+  const question = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const [asking, setAsking] = useState(false);
+  const path = "/api/" + folders[item.type] + "/" + encodeURIComponent(item.id);
+  const change = useMutation({
+    mutationFn: (action: "archive" | "restore" | "delete") =>
+      action === "delete" ? api.delete(path) : api.post<StorageProgress>(path + "/" + action),
+    onSuccess: async (_, action) => {
+      // Even a tiny copy can finish before its POST returns. Read the latest committed state.
+      if (action === "delete") {
+        onDeleted(item.name);
+        void client.invalidateQueries({ queryKey: [folders[item.type]] });
+      }
+      await client.invalidateQueries({ queryKey: storageKey });
+    },
+  });
+  useEffect(() => { if (asking) question.current?.focus(); }, [asking]);
+  const keep = () => {
+    setAsking(false);
+    change.reset();
+    opener.current?.focus();
+  };
+  const isRun = item.type === "run";
+  const active = run && isActive(run);
+  const busy = change.isPending || reading?.status === "running";
+  const missingArchive = item.archived && (!connected || run?.archive_connected === false);
+  const unavailable = isRun && (!run || active || missingArchive);
+  const blocked = busy || unavailable;
+  const archivedBytes = item.archived_bytes ?? 0;
+
+  return <li className="storage-item"><div role="group" aria-labelledby={titleId}>
+    <div className="storage-item__head">
+      <div>
+        <h3 id={titleId}>{isRun ? <Link to={"/runs/" + encodeURIComponent(item.id)}>{item.name}</Link> : item.name}</h3>
+        <p className="section__note">{names[item.type]}{item.name !== item.id && <> · <code>{item.id}</code></>}
+          {item.archived && " · Archived"}</p>
+      </div>
+      <div className="storage-item__size">
+        <span className="num">{formatBytes(item.bytes)}</span>
+        {item.archived && <p>{formatBytes(item.bytes - archivedBytes)} local · {formatBytes(archivedBytes)} in archive{missingArchive ? " (last recorded)" : ""}</p>}
+      </div>
+    </div>
+    <div className="storage-actions">
+      {isRun && <button className="button button--small" type="button" disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
+        onClick={() => { if (!busy) change.mutate(item.archived ? "restore" : "archive"); }}>{item.archived ? "Restore" : "Archive"}</button>}
+      <button ref={opener} className="button button--small" type="button" disabled={blocked} aria-expanded={asking}
+        onClick={() => { change.reset(); setAsking(true); }}>Delete</button>
+    </div>
+    {missingArchive && <p className="section__note">Connect the archive containing this run to restore or delete it.</p>}
+    {active && <p className="section__note">Stop this run before archiving or deleting it.</p>}
+    {reading && <Transfer reading={reading} />}
+    {asking && <div className="storage-confirm" role="group" aria-labelledby={titleId + "-question"} onKeyDown={(event) => {
+      if (event.key === "Escape" && !change.isPending) { event.preventDefault(); keep(); }
+    }}>
+      <h4 ref={question} id={titleId + "-question"} tabIndex={-1}>Delete {item.name}?</h4>
+      <p>This permanently removes {item.type} <code>{item.id}</code>{isRun ? ", including its metrics and saved steps" : " from the lab"}.
+        {item.archived && " Its files in the archive are removed too."}</p>
+      <div className="storage-actions">
+        <button className="button button--small" type="button" disabled={unavailable} aria-disabled={busy || undefined} onClick={() => { if (!busy) change.mutate("delete"); }}>Confirm deletion</button>
+        <button className="button button--small" type="button" disabled={change.isPending} onClick={keep}>Keep it</button>
+      </div>
+    </div>}
+    {change.isError && <ErrorState error={change.error} />}
+  </div></li>;
+}

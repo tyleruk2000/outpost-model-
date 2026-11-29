@@ -959,3 +959,12 @@
   cursor: pointer;
   max-inline-size: var(--measure);
 }
+
+.run-row__archive {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  inline-size: fit-content;
+}

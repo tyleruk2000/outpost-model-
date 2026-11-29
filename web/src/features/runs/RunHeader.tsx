@@ -13,6 +13,7 @@ import { Link } from "react-router";
 import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
+import { ArchiveNotice } from "../storage/ArchiveNotice";
 import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
@@ -90,6 +91,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
 
   return (
     <section className="run-header" aria-label="Run status">
+      <ArchiveNotice run={run} restore />
       <div className="run-header__status">
         <RunStatusWord status={run.status} />
         <span className="progress">
@@ -112,7 +114,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {run.status === "running" && !stopAsked ? button("pause", "Pause") : null}
         {run.status === "paused" ? button("resume", "Resume", true) : null}
         {run.status === "running" || run.status === "paused" ? button("stop", "Stop") : null}
-        {resumable ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
+        {resumable && !run.archived ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
       </div>
       {action.isError ? (
         <div className="run-header__refusal">
@@ -126,7 +128,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
           <p className="run-failure__footer">
             <code>{run.error.code}</code> Its metrics up to then are kept below
-            {lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
+            {!run.archived && lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
           </p>
         </div>
       ) : null}
@@ -157,7 +159,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           , or raise the warm-up steps.
         </p>
       ) : null}
-      {run.status === "stopped" || run.status === "interrupted" ? (
+      {!run.archived && (run.status === "stopped" || run.status === "interrupted") ? (
         <p className="run-header__note">
           {run.status === "stopped" ? "Stopped" : "Cut off when the lab stopped"} at step {formatCount(run.step)}.{" "}
           {lastCheckpoint !== undefined

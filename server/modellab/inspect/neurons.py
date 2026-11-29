@@ -474,7 +474,7 @@ def _file_identity(store: RunStore, run_id: str, step: int) -> tuple | None:
     or None if the run or the file is gone."""
     try:
         run = store.get(run_id, measure=False)
-        path = store.checkpoint_path(run_id, step) if step in run.checkpoints else store.snapshot_path(run_id, step)
+        path = store.saved_step_path(run, step)
         stat = path.stat()
     except (LabError, OSError):
         return None

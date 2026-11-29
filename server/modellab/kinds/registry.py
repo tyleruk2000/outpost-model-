@@ -12,15 +12,15 @@ from pathlib import Path
 from modellab.config import pick_device
 from modellab.errors import LabError
 from modellab.kinds.base import ModelAdapter, ModelKind
-from modellab.training.runs import RunStore
+from modellab.training.runs import RunInfo, RunStore
 
 _kinds: dict[str, ModelKind] = {}
 
-# The adapters loaded most recently, keyed by (run_id, step, device). Moving between
+# The adapters loaded most recently, keyed by (run_id, step file, device). Moving between
 # Explore panels reloads the same checkpoint again and again; keeping two means a
 # comparison of two checkpoints does not reload either.
 _ADAPTERS_KEPT = 2
-_adapters: OrderedDict[tuple[str, int, str], ModelAdapter] = OrderedDict()
+_adapters: OrderedDict[tuple[str, Path, str], ModelAdapter] = OrderedDict()
 _adapters_lock = threading.Lock()
 
 
@@ -82,6 +82,27 @@ def forget_adapters(run_id: str) -> None:
         hook(run_id)
 
 
+def read_step(store: RunStore, run: RunInfo, step: int, path: Path, device: str) -> ModelAdapter:
+    """Read a model without caching. Retry if an archive transfer moved the file as it was opened."""
+    kind = get(run.kind)
+    for attempt in (1, 2):
+        try:
+            return kind.load(run, path, store.root.parent, device)
+        except FileNotFoundError as error:
+            current = store.saved_step_path(run, step)
+            if attempt == 1 and current != path:
+                path = current
+                continue
+            if current.is_file():
+                raise  # a missing file shared by every step, such as the tokeniser
+            raise LabError(
+                "checkpoint_not_found",
+                f"The checkpoint of run {run.id} at step {step} was removed while it was being opened.",
+                "Choose one of the run's saved checkpoints.",
+                status=404,
+            ) from error
+
+
 def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu") -> ModelAdapter:
     """Load the checkpoint or snapshot of `run_id` at `step` (the latest of either if
     None) with its kind's loader.
@@ -113,30 +134,16 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
             "Choose one of the run's saved checkpoints.",
             status=404,
         )
-    # A full checkpoint where there is one; the loop never saves both at one step.
-    if step in run.checkpoints:
-        path = store.checkpoint_path(run_id, step)
-    else:
-        path = store.snapshot_path(run_id, step)
-
-    key = (run_id, step, device)
+    # Resolving the file before consulting the cache checks the archive identity even
+    # when the model is already in memory. A move to another disk gets its own entry.
+    path = store.saved_step_path(run, step)
+    key = (run_id, path, device)
     with _adapters_lock:
         if key in _adapters:
             _adapters.move_to_end(key)
             return _adapters[key]
 
-    kind = get(run.kind)
-    # The kind loads its own tokeniser: the lab's for the GPT, its own for an open model.
-    try:
-        adapter = kind.load(run, path, data_dir, device)
-    except FileNotFoundError as error:
-        # Listed a moment ago, gone now: deleted (with its run or its snapshots) meanwhile.
-        raise LabError(
-            "checkpoint_not_found",
-            f"The checkpoint of run {run_id} at step {step} was removed while it was being opened.",
-            "Choose one of the run's saved checkpoints.",
-            status=404,
-        ) from error
+    adapter = read_step(store, run, step, path, device)
 
     with _adapters_lock:
         _adapters[key] = adapter

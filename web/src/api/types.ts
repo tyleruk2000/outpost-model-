@@ -93,6 +93,7 @@ export type ErrorCode =
 
 /** The saved settings returned by GET and PUT /api/settings (settings.py). */
 export interface LabSettings {
+  archive_dir?: string | null;
   openai_api: boolean;
 }
 
@@ -385,6 +386,9 @@ export type RunConfig = Record<string, unknown>;
 
 /** `training/runs.py` `RunInfo`: `GET /api/runs`, `GET /api/runs/{id}`, and every run action. */
 export interface RunInfo {
+  archived?: boolean;
+  archive_bytes?: number;
+  archive_connected?: boolean | null;
   id: string;
   kind: string;
   config: RunConfig;
@@ -403,7 +407,7 @@ export interface RunInfo {
   snapshots?: number[];
   /** Every step that can be explored: checkpoints and snapshots together, in order. */
   steps_available?: number[];
-  /** What the run's folder holds; null when it was read without measuring. */
+  /** Local file sizes plus the recorded archive bytes; null when read without measuring. */
   disk_bytes?: number | null;
   /** For a run started from a guided experiment; null otherwise. */
   experiment?: RunExperimentTag | null;
@@ -781,7 +785,36 @@ export type DownloadEvent =
   | { type: "download.removed"; download_id: string }
   | { type: "downloads.settings"; settings: DownloadSettings };
 
-export type LabEvent = RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent;
+/** The last reading for a run's archive or restore. A full byte count still needs verification. */
+export interface StorageProgress {
+  type: "storage.progress";
+  run_id: string;
+  action: "archive" | "restore";
+  status: "running" | "done" | "failed";
+  done: number;
+  total: number;
+  error: ErrorInfo | null;
+}
+
+export interface StorageItem {
+  type: "run" | "dataset" | "tokeniser" | "upload";
+  id: string;
+  name: string;
+  bytes: number;
+  archived: boolean;
+  archived_bytes?: number;
+}
+
+export interface StorageInfo {
+  data_dir: string;
+  free_bytes: number;
+  total_bytes: number;
+  archive: { path: string; connected: boolean; free_bytes: number | null } | null;
+  items: StorageItem[];
+  transfers: StorageProgress[];
+}
+
+export type LabEvent = StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent;
 
 // ---------------------------------------------------------------- inspection
 
@@ -1179,6 +1212,7 @@ export interface Excerpt {
 
 /** Every excerpt name the server has (`source/excerpts.py` `TITLES`). */
 export type ExcerptName =
+  | "archive_run"
   | "download_plan"
   | "dataset_split"
   | "char_tokeniser"

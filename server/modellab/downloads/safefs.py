@@ -178,12 +178,16 @@ class Folder:
         with contextlib.suppress(OSError):
             os.rmdir(self._name(name), **self._at(name))
 
-    def fsync(self) -> None:
-        """Write this folder's entries through to the disk (after a rename), where possible."""
+    def fsync(self, strict: bool = False) -> None:
+        """Flush directory entries. With strict, report I/O failures before retiring a
+        source copy. Some file systems do not support directory fsync (EINVAL/ENOTSUP)."""
         if self._fd is None:
             return
-        with contextlib.suppress(OSError):
+        try:
             os.fsync(self._fd)
+        except OSError as error:
+            if strict and error.errno not in (errno.EINVAL, errno.ENOTSUP):
+                raise
 
     # ------------------------------------------------------------ files
 
@@ -244,7 +248,7 @@ class Folder:
         except FileNotFoundError:
             return None
 
-    def write(self, name: str, data: bytes, durable: bool = False) -> None:
+    def write(self, name: str, data: bytes, durable: bool = False, *, strict: bool = False) -> None:
         """Replace the file `name` with `data`, whole: written to a fresh temporary name
         and renamed into place, so a reader sees the old file or the new. `durable` also
         has the file and the rename reach the disk itself (fsync)."""
@@ -256,7 +260,7 @@ class Folder:
                 os.fsync(file.fileno())
         self.rename(temporary, name)
         if durable:
-            self.fsync()
+            self.fsync(strict=strict)
 
     def append(self, name: str, data: bytes) -> None:
         """Add `data` to the end of the plain file `name` (made if missing)."""

@@ -112,7 +112,8 @@ export function writeParams(current: URLSearchParams, changes: Partial<ExplorePa
 /** The run asked for, else the newest run (runs come newest first) that has a checkpoint to open. */
 export function chooseRun(runs: RunInfo[], id: string | null): RunInfo | undefined {
   if (id !== null) return runs.find((run) => run.id === id);
-  return runs.find((run) => run.checkpoints.length > 0);
+  return runs.find((run) => run.checkpoints.length > 0 && !(run.archived && run.archive_connected === false))
+    ?? runs.find((run) => run.checkpoints.length > 0);
 }
 
 /** The checkpoint asked for, else the run's latest; null if it has none. */

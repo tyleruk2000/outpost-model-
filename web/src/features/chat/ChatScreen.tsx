@@ -10,6 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { runsQuery } from "../../api/queries";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -62,6 +63,10 @@ export function ChatScreen() {
       />,
     );
   }
+  if (archiveOffline(run)) return frame(<>
+    <ArchiveNotice run={run} />
+    <Link to="/runs">Choose another run</Link>
+  </>);
   const step = chooseStep(run, params.step);
   if (step === null) {
     return frame(
@@ -81,5 +86,5 @@ export function ChatScreen() {
       />,
     );
   }
-  return frame(<ChatView run={run} runs={runs.data} step={step} />);
+  return frame(<><ArchiveNotice run={run} /><ChatView run={run} runs={runs.data} step={step} /></>);
 }

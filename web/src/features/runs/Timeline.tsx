@@ -16,6 +16,7 @@
  * arrive. A run with fewer than three saved steps says how to save more.
  */
 
+import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useCallback, useId, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -500,7 +501,8 @@ export function Timeline() {
   );
 
   let body: ReactNode;
-  if (kinds.isPending) body = <Loading label="Checking what this model can show" />;
+  if (archiveOffline(runInfo)) body = null;
+  else if (kinds.isPending) body = <Loading label="Checking what this model can show" />;
   else if (kinds.isError) body = <ErrorState error={kinds.error} retry={() => void kinds.refetch()} />;
   else if (!offered) {
     body = (
@@ -516,6 +518,7 @@ export function Timeline() {
   const topics: ExplainTopic[] = offered && few ? ["timeline", "snapshots"] : TOPICS;
   return (
     <Page title={title} lede={lede}>
+      <ArchiveNotice run={runInfo} />
       {body}
       <SeeElsewhere topic="timeline" />
       <section className="run-explain" aria-label="What you are looking at">

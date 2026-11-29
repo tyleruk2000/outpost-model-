@@ -33,6 +33,10 @@ An agreed way for one program to ask another to do something. The lab’s chat A
 
 The parts that work together to make an application, from the weights that score tokens to the interface where a person types. The Map groups them by the job each part does.
 
+### Archive location
+
+A folder for a run’s saved checkpoints and snapshots. The run’s charts and settings stay in the lab’s data folder. The lab records an identifier in a marker file so it can tell whether the configured folder is on the expected archive.
+
 ### Attention
 
 The step in each block where every token gathers information from itself and the tokens
