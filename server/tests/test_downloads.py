@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 import pytest
 
 from modellab.datasets import fetch as fe
+from modellab.downloads import service as dl
+from modellab.downloads.plan import QueueItem, forecast_queue
 from modellab.errors import LabError
 
 # ---------------------------------------------------------------- the fixture site
@@ -251,8 +253,6 @@ def test_a_fetch_still_refuses_what_it_cannot_hold_and_says_how_large(site, monk
 
 # ---------------------------------------------------------------- the download manager
 
-from modellab.downloads import service as dl  # noqa: E402
-from modellab.downloads.plan import QueueItem, forecast_queue  # noqa: E402
 
 FAST_OPTIONS = {"rules": FAST, "backoff_first": 0.05, "backoff_longest": 0.2, "reserve_bytes": 0, "free_bytes": lambda path: 10**12}
 
@@ -520,6 +520,18 @@ def test_a_part_file_that_disagrees_with_the_record_is_trusted_by_its_size(site,
                for event in second.detail(started["id"])["events"])  # fmt: skip
 
 
+def test_a_file_put_in_place_just_before_a_crash_is_checked_not_fetched_again(site, manager, tmp_path):
+    data = payload(50_000)
+    site.files["f.bin"] = Served(data)
+    first = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)  # its queue is never started
+    made = first.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    (first.data_dir / made["file_path"]).write_bytes(data)  # renamed into place; the record not yet saying so
+    second = manager()
+    done = settle(second, made["id"])
+    assert done["state"] == "completed" and site.requests == []
+    assert any("already in place" in event.get("detail", "") for event in second.detail(made["id"])["events"])
+
+
 def test_too_little_free_disk_is_refused_with_the_numbers(site, manager):
     service = manager(reserve_bytes=1_000_000_000, free_bytes=lambda path: 1_500_000_000)
     with pytest.raises(LabError) as caught:
@@ -658,7 +670,7 @@ def test_the_lists_and_the_controls_over_http(site, api):
 
 
 def test_the_settings_over_http(api):
-    lab, service, recorder = api
+    lab, _, recorder = api
     assert lab.client.get("/api/downloads/settings").json() == {"concurrency": 2, "rate_limit_bytes_per_second": None}
     changed = lab.client.put("/api/downloads/settings", json={"concurrency": 4, "rate_limit_bytes_per_second": 500_000}).json()
     assert changed == {"concurrency": 4, "rate_limit_bytes_per_second": 500_000}
@@ -672,7 +684,7 @@ def test_the_settings_over_http(api):
 
 
 def test_checking_a_size_before_confirming_it(site, api, monkeypatch):
-    lab, service, _ = api
+    lab, _, _ = api
     from modellab.downloads import routes
 
     monkeypatch.setattr(routes, "MAX_BYTES", 100_000)
@@ -813,7 +825,7 @@ def test_a_downloaded_dataset_read_in_pieces_is_the_one_read_whole(site, api, sm
     folder: the same records, statistics and fingerprint, with and without cleaning."""
     from modellab.datasets import build_process
 
-    lab, service, _ = api
+    lab, _, _ = api
     text = story_text(200_000, seed=3)
     text = text[:50_000] + b"\r\n\r\n\n" + text[50_000:90_000] + b"\n\n\n\n" + text[90_000:]  # line-break runs to cut across
     site.files["big.txt"] = Served(text)

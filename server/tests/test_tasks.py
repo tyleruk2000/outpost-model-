@@ -5,7 +5,6 @@ import threading
 import time
 
 import pytest
-
 from test_runs_api import sample_config, start, wait_for
 
 from modellab.datasets import builds

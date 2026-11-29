@@ -868,13 +868,13 @@ class DownloadService:
             rules=self.rules,
         )
 
-    def _hash(self, record: dict, worker: _Worker) -> str:
-        """The SHA-256 of the partial file, a block at a time. `hashlib` lets go of
-        Python's lock while it hashes a large block, so a training run on another thread
-        keeps its speed; the stop flag is looked at between blocks."""
+    def _hash(self, record: dict, worker: _Worker, path: Path | None = None) -> str:
+        """The SHA-256 of the partial file (or `path`), a block at a time. `hashlib` lets
+        go of Python's lock while it hashes a large block, so a training run on another
+        thread keeps its speed; the stop flag is looked at between blocks."""
         digest = hashlib.sha256()
         done = 0
-        with open(self.part_path(record), "rb") as file:
+        with open(path or self.part_path(record), "rb") as file:
             while block := file.read(HASH_BLOCK):
                 if worker.stop.is_set():
                     raise fe.FetchStopped
@@ -885,6 +885,20 @@ class DownloadService:
                     if time.monotonic() - self._last_publish.get(record["id"], 0.0) >= PUBLISH_SECONDS:
                         self._announce(record)
         return digest.hexdigest()
+
+    def _in_place_and_whole(self, record: dict, worker: _Worker, final: Path) -> bool:
+        """Whether the file already at its final name is this download, whole: its size
+        and checksum (where they are known) are the ones expected."""
+        expected = record.get("expected_bytes")
+        if expected is not None and final.stat().st_size != expected:
+            return False
+        with self._lock:
+            self._set_state(record, "verifying", "The file was already in place when the lab stopped; it is checked again.")
+        sha256 = self._hash(record, worker, final)
+        if record.get("sha256_expected") and sha256 != record["sha256_expected"]:
+            return False
+        record["sha256_actual"] = sha256
+        return True
 
     def _fetch_and_check(self, record: dict, worker: _Worker) -> None:
         """Fetch until whole, then check the size and checksum; a file that fails a check
@@ -942,6 +956,10 @@ class DownloadService:
             part, final = self.part_path(record), self.file_path(record)
             final.parent.mkdir(parents=True, exist_ok=True)
             if final.exists():
+                # Put in place, but the lab stopped before it said so: checked again where it is.
+                if not part.exists() and self._in_place_and_whole(record, worker, final):
+                    outcome = ("completed",)
+                    return
                 raise fetcher.Attention("file_exists", f"A file is already at {record['file_path']}; the lab will not overwrite it.")
             total = record.get("total_bytes")
             if total is not None:
