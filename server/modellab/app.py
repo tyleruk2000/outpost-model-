@@ -9,7 +9,7 @@ import torch
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
-from modellab import events, settings, storage_routes, tasks
+from modellab import events, reset_data, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
@@ -178,6 +178,8 @@ def create_app(
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
     install_error_handler(app)
+    app.state.reset_gate = reset_data.ResetGate()
+    app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
     # Outermost, so it covers every route: the API, the event stream and the web app's files.
     app.add_middleware(TrustedHostMiddleware, allowed=allowed_hosts)
     # Background work does not survive a restart; say so instead of showing it as running.
@@ -217,6 +219,7 @@ def create_app(
     app.include_router(source_routes.router)
     app.include_router(snippets_routes.router)
     app.include_router(settings.router)
+    app.include_router(reset_data.router)
     app.include_router(storage_routes.router)
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)

@@ -1,0 +1,224 @@
+"""Explicit, local-only reset, guarded against requests and background writers.
+
+The allowlist is deliberately not a recursive deletion of the configured data root.
+No recorded source, download destination or archive path is used as a delete target.
+Prepared symlinks are not followed; as with storage, a hostile local process racing
+filesystem changes is outside the lab's threat model.
+"""
+import hashlib
+import os
+import secrets
+import shutil
+import stat
+import threading
+import time
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, ConfigDict
+
+from modellab.errors import LabError
+from modellab.hosts import refuse
+from modellab.settings import read_settings
+
+router = APIRouter()
+PHRASE = "DELETE MODEL LAB DATA"
+COLLECTIONS = {
+    "datasets": "Datasets, copied source text and encoded text",
+    "tokenisers": "Tokenisers",
+    "runs": "Runs, local checkpoints, snapshots and neuron indexes",
+    "experiments": "Saved experiment records",
+    "uploads": "Uploaded copies",
+    "downloads": "Downloads, partial files, history and download settings",
+    "settings.json": "Lab settings, including the archive connection and chat API switch",
+}
+# Some workers remove their task-register entry before their last write. Keep this
+# list alongside the actual thread names whenever adding a new background writer.
+WRITER_PREFIXES = ("dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-")
+WRITER_NAMES = {"encode", "queue-hand-over"}
+
+
+def busy() -> LabError:
+    return LabError("reset_busy", "The lab is still doing work.",
+                    "Stop training and cancel dataset jobs and downloads, wait for other work to finish, then preview deletion again.", status=409)
+
+
+class ResetGate:
+    """Track whole API responses (including generation streams), excluding idle events."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.active = 0
+        self.resetting = False
+        self.failed = False
+        self.preview = None
+
+
+class ResetMiddleware:
+    """Give reset exclusive access without waiting on or cancelling other requests."""
+    def __init__(self, app, gate):
+        self.app, self.gate = app, gate
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or path == "/api/events" or not path.startswith(("/api/", "/v1/")):
+            await self.app(scope, receive, send)
+            return
+        deleting = path == "/api/settings/reset" and scope["method"] == "POST"
+        gate = self.gate
+        with gate.lock:
+            denied = gate.failed or gate.resetting or (deleting and gate.active > 0)
+            failed = gate.failed
+            if not denied:
+                if deleting:
+                    gate.resetting = True
+                else:
+                    gate.active += 1
+        if denied:
+            await refuse(scope, send, 503 if failed else 409, "reset_failed" if failed else "reset_busy",
+                         "The lab needs a restart after an incomplete reset." if failed else "The lab is still doing work.",
+                         "Restart the lab and inspect Settings before trying again." if failed else "Wait for other requests and tasks to finish, then try again.")
+            return
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            with gate.lock:
+                if deleting:
+                    gate.resetting = False
+                else:
+                    gate.active -= 1
+
+
+def _inventory(data_dir: Path):
+    root = data_dir.absolute()
+    # Allow the OS's /tmp and /var aliases, but never a linked data root itself.
+    if root.is_symlink() or not root.is_dir():
+        raise LabError("reset_unsafe_path", "The lab data folder is linked or unavailable.", "Use a plain local data folder before resetting.", status=409)
+    root = root.resolve()
+    settings_file = root / "settings.json"
+    if settings_file.is_symlink() or (settings_file.exists() and not stat.S_ISREG(settings_file.lstat().st_mode)):
+        raise LabError("reset_unsafe_path", "The settings file is linked or is not a plain file.", "Inspect the data folder before resetting; no files were deleted.", status=409)
+    archive = read_settings(root).get("archive_dir")
+    if archive:
+        archive_path = Path(archive).expanduser().resolve()
+        if archive_path == root or archive_path.is_relative_to(root) or root.is_relative_to(archive_path):
+            raise LabError("reset_unsafe_path", "The archive overlaps the local data folder.", "Choose a separate archive folder before resetting; no files were deleted.", status=409)
+    digest = hashlib.sha256()
+    digest.update(str(root).encode())
+    device = root.stat().st_dev
+    entries = []
+
+    def visit(path):
+        info = path.lstat()
+        if info.st_dev != device or (stat.S_ISDIR(info.st_mode) and os.path.ismount(path)):
+            raise LabError("reset_unsafe_path", "A data folder contains another mounted disk.", "Move that disk outside the lab data folder before resetting.", status=409)
+        digest.update(repr((str(path.relative_to(root)), info.st_mode, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)).encode())
+        if stat.S_ISDIR(info.st_mode):
+            for child in sorted(path.iterdir()):
+                visit(child)
+        elif not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+            raise LabError("reset_unsafe_path", "The data folder contains a special file.", "Inspect the data folder before resetting; no files were deleted.", status=409)
+
+    for name, label in COLLECTIONS.items():
+        path = root / name
+        if not path.exists() and not path.is_symlink():
+            continue
+        if name != "settings.json" and (path.is_symlink() or not path.is_dir()):
+            raise LabError("reset_unsafe_path", f"The {name} folder is linked or is not a folder.", "Inspect the data folder before resetting; no files were deleted.", status=409)
+        visit(path)
+        entries.append({"path": name, "label": label})
+    return root, entries, digest.hexdigest()
+
+
+def _assert_idle(state):
+    if state.tasks.tasks():
+        raise busy()
+    # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
+    if any(thread.name in WRITER_NAMES or thread.name.startswith(WRITER_PREFIXES) for thread in threading.enumerate()):
+        raise busy()
+    if state.storage._threads:
+        raise busy()
+    service = state.downloads
+    if service is not None:
+        with service._lock:
+            if service._workers or any(record.get("state") in {"queued", "running", "verifying"} for record in service._records.values()):
+                raise busy()
+
+
+@router.get("/api/settings/reset-preview")
+def preview(request: Request):
+    """Name only the allowlisted local entries, with an expiring confirmation token."""
+    state = request.app.state
+    root, entries, fingerprint = _inventory(state.data_dir)
+    token = secrets.token_urlsafe(32)
+    with state.reset_gate.lock:
+        state.reset_gate.preview = (token, fingerprint, time.monotonic() + 300)
+    return {"token": token, "data_dir": str(root), "entries": entries, "confirmation": PHRASE}
+
+
+class ResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmation: Literal["DELETE MODEL LAB DATA"]
+    token: str
+
+
+@router.post("/api/settings/reset")
+def reset(body: ResetRequest, request: Request):
+    """Delete a freshly previewed, idle lab's allowlisted state, never its sources."""
+    from modellab.downloads import service as downloads
+    from modellab.kinds import registry
+    from modellab.storage import StorageService, transfer_lock
+    from modellab.training import one_step
+
+    state = request.app.state
+    gate = state.reset_gate
+    with gate.lock:
+        plan, gate.preview = gate.preview, None  # an attempt reaching this handler consumes the preview
+    if plan is None or not secrets.compare_digest(plan[0], body.token) or time.monotonic() > plan[2]:
+        raise LabError("reset_preview_expired", "The deletion preview is no longer current.", "Preview deletion again and confirm the listed data.", status=409)
+    with transfer_lock:
+        _assert_idle(state)
+        root, entries, fingerprint = _inventory(state.data_dir)
+        if fingerprint != plan[1]:
+            raise LabError("reset_preview_changed", "The lab data changed after the preview.", "Preview deletion again before confirming.", status=409)
+        service = state.downloads
+        if service is not None:
+            # Check and close admission under the scheduler's own lock. No queued
+            # record can start between the idle check and stopping the scheduler.
+            with service._lock:
+                if service._workers or any(r.get("state") in {"queued", "running", "verifying"} for r in service._records.values()):
+                    raise busy()
+                service._closed = True
+                service._wake.notify_all()
+            service.close()
+            if service._thread is not None and service._thread.is_alive():
+                gate.failed = True
+                raise LabError("reset_failed", "The download scheduler did not stop; no data was deleted.", "Restart the lab before trying again.", status=503)
+        try:
+            # Nothing else can enter a route; no background writer remains.
+            _assert_idle(state)
+            run_root = root / "runs"
+            if run_root.is_dir():
+                for run in run_root.iterdir():
+                    registry.forget_adapters(run.name)
+            one_step.forget_session()
+            for entry in entries:
+                path = root / entry["path"]
+                if path.is_symlink() or not path.is_dir():
+                    path.unlink()
+                else:
+                    shutil.rmtree(path)  # never follows nested symbolic links
+            state.storage = StorageService(state.data_dir, state.bus)
+            with state.tasks._lock:
+                state.tasks._seen.clear()
+                state.tasks._queue = None
+            state.downloads = downloads.open_service(state.data_dir, state.bus, checkpoint_bytes=state.worker.checkpoint_bytes_ahead)
+            state.downloads_failure = None
+            state.downloads.start_scheduler()
+            state.bus.publish({"type": "lab.reset"})
+        except Exception as error:
+            # Once deletion begins, a disk failure may leave a partial reset. Never
+            # let stale services carry on writing or claim everything was removed.
+            gate.failed = True
+            raise LabError("reset_failed", "The reset could not finish; some local data may already be deleted.", "Restart the lab, inspect the remaining data and preview deletion again.", status=503) from error
+    return {"deleted": True}
