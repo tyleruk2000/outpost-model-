@@ -33,7 +33,12 @@ job, and says so.
    Compare-models view: what each writes for the same prompt, next-token odds where a
    provider exposes them, parameters, training-data scale, speed and cost. Local open
    models get every Explore view their adapter can support.
-3. **Embedding model lab** (the owner's brief, 2026-11-28): Outpost's search by meaning
+3. **Several machines, compared** (the owner's idea, 2026-11-29): one lab sending the
+   same training run to different machines (a Mac's GPU, a Linux machine with an
+   NVIDIA card, a Raspberry Pi) and comparing them: tokens per second, time to reach a
+   given loss, memory, where the bottleneck is. Builds on network mode (this design,
+   section Q). Teaches the hardware side: why accelerators matter and when they do not.
+4. **Embedding model lab** (the owner's brief, 2026-11-28): Outpost's search by meaning
    uses all-MiniLM-L6-v2, a small sentence-embedding model from the Sentence
    Transformers project (384 dimensions, 256 tokens, mean pooling), shipped as an ONNX
    file quantised to 8 bits (about 23 MB) and run with onnxruntime-web. The lab should
@@ -44,13 +49,13 @@ job, and says so.
    tokeniser files and pooling) and score it with Outpost's own search evaluation
    (`scripts/search-eval`, 95 graded questions, nDCG@5) against the built-in model, so
    that a tuned model replaces the built-in one only if it measurably wins.
-4. **Tuning lab**: fine-tuning small open models (full and low-rank); export for Ollama.
-5. **Knowledge-base lab**: how a company puts a model to work on its own documents,
+5. **Tuning lab**: fine-tuning small open models (full and low-rank); export for Ollama.
+6. **Knowledge-base lab**: how a company puts a model to work on its own documents,
    with Outpost's guides as the knowledge base: chunking, embeddings, search, answers
    with citations, evaluation against a question set, a strong model generating
    training data and judging answers, and the measured comparison of prompting,
    retrieval, fine-tuning and their combination, with cost and latency.
-6. **Agents lab** (the owner's brief, 2026-11-28: "what companies are doing with the
+7. **Agents lab** (the owner's brief, 2026-11-28: "what companies are doing with the
    agentic thing"): an agent is a model run in a loop that can call tools and act on
    the results. The lab shows that loop with nothing hidden: the tools described to the
    model, the model's decision to call one, the call, the result fed back, and the next
@@ -61,22 +66,22 @@ job, and says so.
    Outpost already offers read-only tools to a model and to other programs over MCP,
    so Outpost's own tools are the worked example. Needs a capable model through a
    connector (project 2).
-7. **Industry track**: a written curriculum tied to the labs: how training at scale
+8. **Industry track**: a written curriculum tied to the labs: how training at scale
    differs from this, serving and cost, evaluation and safety, the roles in an AI
    company, and interview-style exercises. Includes experiment tracking as teams do it:
    sending a run's metrics to TensorBoard, trackio or Weights & Biases and seeing what
    those tools add. Claims about industry practice are sourced and dated.
-8. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
+9. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
    search-box completion.
-9. **Audit, then refactoring**: a full audit of the codebase to the owner's written
+10. **Audit, then refactoring**: a full audit of the codebase to the owner's written
    brief (findings by severity with evidence, effort and regression risk; Beads tickets;
    an implementation plan; no code changed during the audit), then refactoring only
    when authorised.
 
-Projects 2 to 8 each get their own design. From project 2 the lab may connect outside
+Projects 2 to 9 each get their own design. From project 2 the lab may connect outside
 the machine, but only through a connector the person has switched on, each stating what
-is sent where; with none switched on the lab is as offline as it is today. Projects 3,
-4, 5 and 8 share a stated goal: **export what is trained in a form Outpost can load,
+is sent where; with none switched on the lab is as offline as it is today. Projects 4,
+5, 6 and 9 share a stated goal: **export what is trained in a form Outpost can load,
 and score it with Outpost's own tests**.
 
 ## Other tools: learn from them, link to them
@@ -448,9 +453,38 @@ else: it has no other memory. In this project that is taught with the lab's own 
 The full version belongs to the later projects, where there is something to put in a
 context besides a conversation: a **context inspector** for any request to any
 connected model (project 2), showing every segment by where it came from with token
-counts and cost; retrieved passages entering the context (project 5); tool
+counts and cost; retrieved passages entering the context (project 6); tool
 descriptions and tool results entering it, and the context filling as an agent works
-(project 6).
+(project 7).
+
+### Q. Server on one machine, browser on another
+
+The owner asked (2026-11-29) to run the lab's server on one machine and use it from
+another, and agreed the scope: a home network the person trusts, never the open
+internet; from outside the home, an SSH tunnel or a private network tool such as
+Tailscale. The SSH tunnel already works with no change and the docs say how.
+
+**Network mode**, off by default. When switched on (by a setting given at start-up, not
+from the browser), the lab listens on the machine's network address as well as
+loopback, and because it can read folders on the machine it runs on, two protections
+apply that loopback-only use does not need:
+
+- **An access token.** Generated at first start in network mode, shown in the server's
+  terminal and stored in the data folder; the browser asks for it once and keeps it.
+  Every API request, the event stream and the `/v1` chat API require it. Loopback
+  requests on the server machine itself do not.
+- **Allowed folders.** Dataset source folders and the archive location must be inside
+  folders listed at start-up; anything else is refused. The folder picker in the
+  browser shows only those.
+
+The Host and Origin checks stay, widened to the names and addresses the server was
+told it is reachable at. The connection is plain HTTP on the home network; the docs
+say what that means (anyone on that network could read the traffic, token included)
+and that a tunnel or a private network tool is the answer where that matters. The
+header shows which machine the lab is running on and that it is in network mode.
+
+Sending runs to several machines and comparing hardware is a later project (see the
+programme).
 
 ## Which views work for other model kinds
 
