@@ -204,3 +204,4 @@ PAUSED 2026-11-29: weekly usage limit reached (resets 5 Dec 04:00 UTC). Task 22 
 Task 22: implemented, UNREVIEWED — server 9a61da3, initial web 14eb0b2, completed web and report 0147162.
 Task 34, web half: implemented, UNREVIEWED — 1979f2a (Downloads and tasks page and web report).
 Task 23: implemented, UNREVIEWED — 6cf3c7e (eight runnable examples, NumPy guide, tests and report).
+Task 24: implemented, UNREVIEWED — 69a0982 (twelve exercises, reference adapters, assembled training script, guide and report).
