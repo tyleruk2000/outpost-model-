@@ -262,7 +262,7 @@ export function RunList() {
   }
 
   return (
-    <Page title="Runs" lede="Training runs, live as they train, and the checkpoints they save." actions={runs.data?.length ? trainLink : null}>
+    <Page title="Runs" guide="runs" lede="Watch experiments you have started and reopen their results. To start a new one, go to Train." actions={runs.data?.length ? trainLink : null}>
       {content}
       <ExplainPanel topic="training_loop" />
     </Page>

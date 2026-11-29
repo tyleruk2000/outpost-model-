@@ -9,6 +9,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { BuildProgress, DatasetActions } from "./DatasetBuild";
 import { DatasetExport } from "./DatasetExport";
 import { DatasetSplitNote } from "./DatasetSplitNote";
+import { DatasetStory } from "./DatasetStory";
 import { DatasetOrigins } from "./DatasetOrigins";
 import { Pipeline } from "./Pipeline";
 import { datasetIsReady, datasetQuery, datasetStateLabels } from "./queries";
@@ -35,10 +36,12 @@ function SplitBar({ train, val }: { train: number; val: number }) {
 
 function Overview({ dataset }: { dataset: DatasetInfo }) {
   return <>
+    <DatasetStory dataset={dataset} />
     <DatasetOrigins dataset={dataset} />
     <section className="section" aria-labelledby="split-title">
       <h2 className="section__title" id="split-title">Training and validation</h2>
       <SplitBar train={dataset.train_chars} val={dataset.val_chars} />
+      <p className="section__note"><strong>Training</strong> is the text used to adjust the model’s internal numbers as it practises predicting the next token. <strong>Validation</strong> is held-back text used to check its predictions without adjusting those numbers. Lower prediction error on validation can show patterns carrying over to held-back text; it does not establish factual understanding.</p>
       <DatasetSplitNote dataset={dataset} />
     </section>
     <section className="section" aria-labelledby="preview-title">

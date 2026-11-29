@@ -303,6 +303,16 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
 
   return (
     <form className="train" onSubmit={submit} noValidate>
+      <div className="train__orientation">
+        <p className="note">Train sets up a new model-learning attempt. Runs keeps each attempt’s progress, measurements and saved models. Start training creates a run and opens it there; changing these settings does not change an existing run.</p>
+        <ol className="train__process" aria-label="One training step">
+          <li>Read a batch of token sequences.</li>
+          <li>Predict the next token at each position.</li>
+          <li>Measure loss against the actual next tokens.</li>
+          <li>Adjust the weights, then repeat.</li>
+        </ol>
+        <p className="note">Weights (also called parameters) are the numbers training changes. For a first attempt, choose Tiny and keep the other defaults. Change one setting on your next run so you can compare its effect.</p>
+      </div>
       <div className="train__groups">
         {groups.map((group) => (
           <fieldset key={group.title} className="train__group">

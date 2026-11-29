@@ -5,12 +5,15 @@
  * the last can be asked for again.
  */
 
+import { Link } from "react-router";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
-import { howItEnded, inScript, isIncomplete, type Reply, replyText, type TokenRef, type Turn } from "./conversation";
+import { exploreLink, howItEnded, inScript, isIncomplete, type Reply, replyText, type TokenRef, type Turn } from "./conversation";
 
 export interface TranscriptProps {
+  runId?: string;
+  checkpoint?: number;
   turns: Turn[];
   plain: boolean;
   selection: TokenRef | null;
@@ -36,7 +39,7 @@ function summary(reply: Reply): string {
     case "done": {
       const ended = howItEnded(reply);
       if (ended === "newline") return `${tokens(count)}. Ended at the new line in the last token: the script's next line would be yours.`;
-      if (ended === "limit") return `${tokens(count)}. Stopped at the limit of ${tokens(reply.maxNewTokens)} before writing a new line.`;
+      if (ended === "limit") return `${tokens(count)}. Stopped at the limit of ${tokens(reply.maxNewTokens)} before writing a new line. This is a work limit, not evidence that the answer is complete.`;
       return `${tokens(count)}.`;
     }
   }
@@ -54,7 +57,7 @@ export function announcement(turns: Turn[]): string {
   return isIncomplete(last.reply) ? `Model (incomplete): ${said}` : `Model: ${said}`;
 }
 
-export function Transcript({ turns, plain, selection, onSelect, onRetry }: TranscriptProps) {
+export function Transcript({ runId, checkpoint, turns, plain, selection, onSelect, onRetry }: TranscriptProps) {
   const live = (
     <p className="visually-hidden" role="status" aria-live="polite">
       {announcement(turns)}
@@ -64,7 +67,7 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry }: Trans
     return (
       <>
         {live}
-        <p className="chat-transcript__empty">Write a message below. The model's reply appears token by token, and each token's candidates show beside it.</p>
+        <p className="chat-transcript__empty">Write a message below. The reply appears as it is generated. Turn on Inspect reply tokens to see the text pieces and their alternatives.</p>
       </>
     );
   }
@@ -87,6 +90,9 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry }: Trans
           const incomplete = isIncomplete(reply);
           const isLast = index === turns.length - 1;
           const text = replyText(reply);
+          const continuation = howItEnded(reply) === "limit" && runId && checkpoint !== undefined && reply.steps.length > 0
+            ? exploreLink(runId, checkpoint, reply, reply.steps.length - 1)
+            : null;
           return (
             <li
               key={index}
@@ -115,6 +121,12 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry }: Trans
                     {summary(reply)}
                     {incomplete ? (inScript(reply) ? " This partial reply stays in the script." : " It is left out of the script.") : null}
                   </span>
+                  {continuation ? (
+                    <span>
+                      <Link to={continuation.href}>Continue this text in Explore</Link>
+                      {!continuation.exact ? " Explore will cut this text into tokens again because the exact token IDs are unavailable or too long for a link. With byte-pair tokens this can change the input and its continuation." : null}
+                    </span>
+                  ) : null}
                   {incomplete && isLast && onRetry ? (
                     <button type="button" className="button button--small" onClick={onRetry}>
                       Retry

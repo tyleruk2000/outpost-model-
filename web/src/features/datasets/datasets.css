@@ -146,3 +146,21 @@
 .dataset-origins summary { cursor: pointer; }
 .dataset-confirm p, .dataset-controls .state { flex-basis: 100%; }
 .split__legend .split__key { flex-wrap: wrap; }
+
+.dataset-story__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+}
+.dataset-story__steps li {
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.dataset-story__steps h3 { font-size: var(--text-md); margin-block: 0 var(--space-2); }
+.dataset-story__steps p { margin-block: 0 var(--space-2); }
+.split__key { flex-wrap: wrap; }

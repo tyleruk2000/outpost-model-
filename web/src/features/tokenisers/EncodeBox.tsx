@@ -71,6 +71,7 @@ export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: Enco
             label="Tokens of the text"
           />
         </div>
+        <p className="section__note">Each coloured piece is one token. Spaces and line breaks have visible marks so you can find them. Characters per token describes this text’s packing into pieces; a larger value does not show that a model understands it better.</p>
         <p className="token-detail" aria-live="polite">
           {chosen ? (
             <>
@@ -90,6 +91,7 @@ export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: Enco
       <h2 className="section__title" id={`${boxId}-title`}>
         Try it
       </h2>
+      <p className="section__note">First experiment: type “hello hello”, then add a space or change one letter. Watch the pieces and their count change. Choose a piece to see its id; repeated identical pieces use the same id. This only cuts up your text; it does not ask a model to write anything.</p>
       <label className="field">
         <span className="field__label">Text to tokenise</span>
         <textarea

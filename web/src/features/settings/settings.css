@@ -22,3 +22,18 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.settings-reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.settings-reset-actions .button--danger {
+  border-color: var(--status-danger);
+  color: var(--status-danger-ink);
+}
+
+.settings-reset-actions .button--danger:hover {
+  background: var(--status-danger-wash);
+}

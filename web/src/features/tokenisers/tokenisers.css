@@ -117,3 +117,23 @@
   border-radius: var(--radius-sm);
   white-space: pre;
 }
+
+.tokeniser-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  list-style: none;
+  padding: 0;
+  gap: var(--space-3);
+}
+.tokeniser-flow li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.tokeniser-flow strong::after { content: " →"; }
+.tokeniser-flow li:last-child strong::after { content: ""; }

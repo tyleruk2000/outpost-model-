@@ -16,6 +16,7 @@
 import type { QueryKey } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { LabEvent } from "./types";
+import { reloadAfterReset } from "./resetNavigation";
 
 export type LiveEventHandler = (event: LabEvent) => void;
 
@@ -89,6 +90,10 @@ function open(): void {
       event = JSON.parse(message.data) as LabEvent;
     } catch {
       return; // not an event this app can read
+    }
+    if (event.type === "lab.reset") {
+      reloadAfterReset();
+      return;
     }
     each((listener) => listener.event(event));
   };

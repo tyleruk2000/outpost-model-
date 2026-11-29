@@ -24,7 +24,7 @@ import { type ChatSettings, useConversation } from "./useConversation";
 /** Room to count a million replies up from the seed exactly (the server takes up to 2^63 − 1). */
 const MAX_SEED = Number.MAX_SAFE_INTEGER - 1_000_000;
 
-const DEFAULTS: ChatSettings = { temperature: 1, topK: 0, seed: 0, maxNewTokens: 100 };
+const DEFAULTS: ChatSettings = { temperature: 1, topK: 0, seed: 0, maxNewTokens: 500 };
 
 /** `chosen` if it still names a token, else the latest token of the latest reply that has one. */
 function resolve(turns: Turn[], chosen: TokenRef | null): TokenRef | null {
@@ -49,7 +49,7 @@ export interface ChatViewProps {
 export function ChatView({ run, runs, step }: ChatViewProps) {
   const [search, setSearch] = useSearchParams();
   const [settings, setSettings] = useState<ChatSettings>(DEFAULTS);
-  const [plain, setPlain] = useState(false);
+  const [plain, setPlain] = useState(true);
   const consent = usePrivateModelConsent(run.id, runPrivacyWarning(run));
   const conversation = useConversation(run.id, step, consent);
   const { turns } = conversation;
@@ -95,34 +95,41 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         <div className="chat-controls__pickers">
           <CheckpointPicker runs={runs} run={run} step={step} runLabel="Run" stepLabel="Checkpoint" onChange={changeCheckpoint} />
         </div>
-        <div className="chat-controls__settings">
+        <details className="chat-notice__more">
+          <summary>Reply settings (optional)</summary>
+          <p className="field__help">Temperature changes how varied the choices are (0 picks the highest score). Top-k keeps only that many leading choices; 0 keeps all. Seed makes random choices repeatable. Maximum new tokens limits work per reply, not what the model can know.</p>
+          <div className="chat-controls__settings">
           <GenerationSettings
             values={settings}
             onChange={(changes) => setSettings((current) => ({ ...current, ...changes }))}
             maxSeed={MAX_SEED}
             seedHelp={seedHelp}
           />
-        </div>
+          </div>
+          <p className="field__help">Up to 500 tokens per reply keeps a model that never writes a new line from running endlessly. With a character tokeniser, 500 tokens are about 500 characters, not 500 words; byte-pair tokens can hold shorter or longer pieces. Stop ends a reply sooner.</p>
+        </details>
         <button type="button" className="button chat-controls__new" disabled={turns.length === 0} onClick={startAgain}>
           New conversation
         </button>
       </div>
 
-      <ContinuationNotice datasetName={dataset.data?.name ?? null} runId={run.id} checkpoint={step} turns={turns} shown={shown} />
+      <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after at most 500 tokens (text pieces, not words); you can stop sooner.</p>
 
       {consent.notice}
-      <div className="chat-main">
+      <div className={plain ? "chat-main chat-main--plain" : "chat-main"}>
         <section className="chat-conversation" aria-labelledby={titleId}>
           <div className="chat-conversation__header">
             <h2 className="chat-conversation__title" id={titleId}>
               Conversation
             </h2>
             <label className="chat-conversation__toggle">
-              <input type="checkbox" checked={plain} onChange={(event) => setPlain(event.target.checked)} />
-              Show replies as plain text
+              <input type="checkbox" checked={!plain} onChange={(event) => setPlain(!event.target.checked)} />
+              Inspect reply tokens
             </label>
           </div>
           <Transcript
+            runId={run.id}
+            checkpoint={step}
             turns={turns}
             plain={plain}
             selection={selection}
@@ -131,8 +138,12 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           />
           <Composer blocked={consent.blocked} streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
         </section>
-        <CandidatesPanel runId={run.id} checkpoint={step} turns={turns} selection={selection} />
+        {!plain ? <CandidatesPanel runId={run.id} checkpoint={step} turns={turns} selection={selection} /> : null}
       </div>
+      <details className="chat-notice__more">
+        <summary>How replies work and what the model reads</summary>
+        <ContinuationNotice datasetName={dataset.data?.name ?? null} runId={run.id} checkpoint={step} turns={turns} shown={shown} />
+      </details>
     </div>
   );
 }

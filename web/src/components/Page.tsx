@@ -2,6 +2,8 @@
 
 import { type ReactNode, useEffect } from "react";
 import "./Page.css";
+import { LearningGuide } from "./LearningGuide";
+import type { LearningTopic } from "../content/learning";
 
 export interface PageProps {
   title: string;
@@ -9,9 +11,10 @@ export interface PageProps {
   lede?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
+  guide?: LearningTopic;
 }
 
-export function Page({ title, lede, actions, children }: PageProps) {
+export function Page({ title, lede, actions, children, guide }: PageProps) {
   useEffect(() => {
     document.title = `${title} · Model lab`;
   }, [title]);
@@ -24,7 +27,7 @@ export function Page({ title, lede, actions, children }: PageProps) {
         </div>
         {actions ? <div className="page__actions">{actions}</div> : null}
       </header>
-      <div className="page__content">{children}</div>
+      <div className="page__content">{guide && <LearningGuide topic={guide} />}{children}</div>
     </div>
   );
 }

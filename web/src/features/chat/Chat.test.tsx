@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -124,6 +124,14 @@ async function say(text: string) {
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 
+/** Opt into the teaching views before exercising their existing interactions. */
+async function openTeachingTools() {
+  const inspect = await screen.findByRole("checkbox", { name: "Inspect reply tokens" });
+  if (!(inspect as HTMLInputElement).checked) await userEvent.click(inspect);
+  const disclosure = screen.getByText("How replies work and what the model reads");
+  if (!disclosure.closest("details")?.open) await userEvent.click(disclosure);
+}
+
 /** The polite live region that reads out each reply once it has ended. */
 function liveRegion(): HTMLElement {
   const found = screen.getAllByRole("status").find((element) => element.classList.contains("visually-hidden"));
@@ -146,17 +154,75 @@ describe("Chat", () => {
     vi.restoreAllMocks();
   });
 
+  it("starts with a simple conversation and offers teaching tools on request", async () => {
+    fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
+    renderAt(`/chat?run=${NEW}`);
+    const inspect = await screen.findByRole("checkbox", { name: "Inspect reply tokens" });
+    expect(inspect).not.toBeChecked();
+    expect(screen.getByRole("region", { name: "What you are talking to" })).not.toBeVisible();
+    await say("hi");
+    await waitFor(() => expect(liveRegion()).toHaveTextContent("Model: ok"));
+    expect(screen.queryByRole("listbox", { name: "Reply 1, token by token" })).not.toBeInTheDocument();
+    expect(document.querySelector(".chat-side")).not.toBeInTheDocument();
+    await userEvent.click(inspect);
+    expect(replyTokens(1)).toEqual(["␣ok", "↵"]);
+    await userEvent.click(screen.getByText("How replies work and what the model reads"));
+    expect(screen.getByRole("region", { name: "What you are talking to" })).toBeVisible();
+  });
+
+  it("offers an exact-token continuation when the work limit ends a reply", async () => {
+    fakeFetch(routes({ "POST /api/chat": () => streamResponse([
+      data({ prompt: "You: hi\nModel:", ids: [7, 8] }),
+      data(step(0, " unfinished", 9)),
+      data({ done: true, text: "unfinished", ids: [9], total_ms: 1 }),
+    ]) }));
+    renderAt(`/chat?run=${NEW}&step=100`);
+    await userEvent.click(await screen.findByText("Reply settings (optional)"));
+    const limit = screen.getByRole("spinbutton", { name: "Maximum new tokens" });
+    fireEvent.change(limit, { target: { value: "1" } });
+    expect(limit).toHaveValue(1);
+    await openTeachingTools();
+    await say("hi");
+    const link = await screen.findByRole("link", { name: "Continue this text in Explore" });
+    const params = new URL(link.getAttribute("href")!, "http://localhost").searchParams;
+    expect(params.get("ids")).toBe("7,8,9");
+    expect(params.get("step")).toBe("100");
+    expect(params.get("panel")).toBe("step");
+    expect(screen.getByText(/This is a work limit/)).toBeInTheDocument();
+  });
+
+  it("warns when a long continuation must be cut into tokens again", async () => {
+    fakeFetch(routes({ "POST /api/chat": () => streamResponse([
+      data({ prompt: "You: hi\nModel:", ids: Array(3001).fill(7) }),
+      data(step(0, " unfinished", 9)),
+      data({ done: true, text: "unfinished", ids: [9], total_ms: 1 }),
+    ]) }));
+    renderAt(`/chat?run=${NEW}&step=100`);
+    await userEvent.click(await screen.findByText("Reply settings (optional)"));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Maximum new tokens" }), { target: { value: "1" } });
+    await openTeachingTools();
+    await say("hi");
+    const link = await screen.findByRole("link", { name: "Continue this text in Explore" });
+    const params = new URL(link.getAttribute("href")!, "http://localhost").searchParams;
+    expect(params.has("ids")).toBe(false);
+    expect(params.get("text")).toBe("You: hi\nModel: unfinished");
+    expect(screen.getByText(/Explore will cut this text into tokens again/)).toBeInTheDocument();
+  });
+
   it("posts the whole conversation each time, with the settings and a seed per reply", async () => {
     const requests: ChatRequest[] = [];
     fakeFetch(routes({ "POST /api/chat": cannedChat(requests) }));
     renderAt(`/chat?run=${NEW}&step=100`);
-    await userEvent.clear(await screen.findByRole("spinbutton", { name: "Seed" }));
+    await userEvent.click(await screen.findByText("Reply settings (optional)"));
+    await userEvent.clear(screen.getByRole("spinbutton", { name: "Seed" }));
     await userEvent.type(screen.getByRole("spinbutton", { name: "Seed" }), "5");
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toEqual(["␣ok", "↵"]));
     expect(liveRegion()).toHaveTextContent("Model: ok");
-    expect(requests[0]).toMatchObject({ run_id: NEW, step: 100, messages: [{ role: "you", text: "hi" }], max_new_tokens: 100, temperature: 1, top_k: null, seed: 5 });
+    expect(requests[0]).toMatchObject({ run_id: NEW, step: 100, messages: [{ role: "you", text: "hi" }], max_new_tokens: 500, temperature: 1, top_k: null, seed: 5 });
 
+    await openTeachingTools();
     await say("and you?");
     await waitFor(() => expect(requests).toHaveLength(2));
     // The finished reply goes back with its own token ids, as the done event gave them.
@@ -174,6 +240,7 @@ describe("Chat", () => {
     const stream = liveStream();
     fakeFetch(routes({ "POST /api/chat": () => stream.response }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     stream.send({ prompt: "You: hi\nModel:" });
     stream.send(step(0, " He"));
@@ -216,6 +283,7 @@ describe("Chat", () => {
       }),
     );
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     first.send({ prompt: "You: hi\nModel:" });
     first.send(step(0, " He"));
@@ -223,9 +291,11 @@ describe("Chat", () => {
     await userEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument());
 
+    await openTeachingTools();
     await say("again");
     await screen.findByRole("alert");
     expect(screen.getByText(/It is left out of the script/)).toBeInTheDocument();
+    await openTeachingTools();
     await say("more");
     await waitFor(() => expect(requests).toHaveLength(3));
     expect(requests[1]?.messages).toEqual([
@@ -244,6 +314,7 @@ describe("Chat", () => {
   it("marks a reply whose stream ends without its last event as incomplete", async () => {
     fakeFetch(routes({ "POST /api/chat": () => streamResponse([data({ prompt: "You: hi\nModel:" }), data(step(0, " ok"))]) }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     expect(await screen.findByRole("alert")).toHaveTextContent("ended before the server finished it");
     expect(screen.getByText("Incomplete")).toBeInTheDocument();
@@ -258,6 +329,7 @@ describe("Chat", () => {
       }),
     );
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi  there");
     await waitFor(() => expect(replyTokens(1)).toEqual(["↵"]));
     await userEvent.click(screen.getByRole("button", { name: "Show the exact text sent to the model" }));
@@ -268,6 +340,7 @@ describe("Chat", () => {
   it("shows the candidates of the token chosen, with its rank, and links it to Explore", async () => {
     fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     const strip = screen.getByRole("listbox", { name: "Reply 1, token by token" });
@@ -310,8 +383,10 @@ describe("Chat", () => {
       }),
     );
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
+    await openTeachingTools();
     await say("again");
 
     const alert = await screen.findByRole("alert");
@@ -323,6 +398,7 @@ describe("Chat", () => {
     expect(screen.getByText("Incomplete")).toBeInTheDocument();
 
     // The seed control changes, but the reply is asked for again with its own seed.
+    await userEvent.click(screen.getByText("Reply settings (optional)"));
     await userEvent.clear(screen.getByRole("spinbutton", { name: "Seed" }));
     await userEvent.type(screen.getByRole("spinbutton", { name: "Seed" }), "9");
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -336,6 +412,7 @@ describe("Chat", () => {
     fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     const checkpoint = screen.getByRole("combobox", { name: "Checkpoint" });
@@ -353,13 +430,14 @@ describe("Chat", () => {
   it("says what the model is, and that it has only read its training text", async () => {
     fakeFetch(routes());
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     const notice = await screen.findByRole("region", { name: "What you are talking to" });
     await waitFor(() => expect(notice).toHaveTextContent("Outpost docs"));
     expect(notice).toHaveTextContent("does not understand questions");
     expect(notice).toHaveTextContent("maximum new tokens");
-    expect(notice).toHaveTextContent("cannot remember, look anything up or understand what you ask");
-    expect(notice).toHaveTextContent("machinery behind real assistants, at a scale you can inspect");
-    expect(notice).toHaveTextContent("fine-tuning an open model");
+    expect(notice).toHaveTextContent("does not look anything up or change its saved weights");
+    expect(notice).toHaveTextContent("Earlier messages can affect the reply only while they fit in the context");
+    expect(notice).toHaveTextContent("Training changes those weights; chatting here does not teach the model");
     expect(within(notice).getByRole("heading", { name: "A model continuing a script" })).toBeInTheDocument();
   });
 
@@ -425,6 +503,7 @@ describe("Chat's context", () => {
     fakeFetch(routes({ "POST /api/chat": () => stream.response }));
     renderAt(`/chat?run=${NEW}`);
     expect(await screen.findByText(/Nothing has been sent yet. Send a message, and this shows everything the model reads/)).toBeInTheDocument();
+    await openTeachingTools();
     await say("hi");
     expect(await screen.findByText("Waiting for the server to say what it sent the model…")).toBeInTheDocument();
     stream.send({ prompt: "You: hi\nModel:", ids: [1, 2], segments: [{ kind: "you", turn: 0, tokens: 8, start: 0 }, { kind: "cue", turn: 1, tokens: 6, start: 8 }], window: 64, total: 14, dropped: 0 });
@@ -435,6 +514,7 @@ describe("Chat's context", () => {
     const stream = liveStream();
     fakeFetch(routes({ "POST /api/chat": () => stream.response }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     stream.send({ prompt: "You: hi\nModel:", ids: [1, 2], segments: [{ kind: "you", turn: 0, tokens: 8, start: 0 }, { kind: "cue", turn: 1, tokens: 6, start: 8 }], window: 16, total: 14, dropped: 0 });
     await waitFor(() => expect(screen.getByText(/so all of it is visible to it, with room for 2 more/)).toBeInTheDocument());
@@ -463,8 +543,10 @@ describe("Chat's context", () => {
   it("marks what no longer fits, and names what was lost, part by part", async () => {
     fakeFetch(routes({ "POST /api/chat": chatWithContext(20) }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
+    await openTeachingTools();
     await say("more");
     await waitFor(() => expect(replyTokens(2)).toHaveLength(2));
     // You: hi↵ (8), Model: and the reply's ids and ↵ (6 + 1 + 1), You: more↵ (10), Model: (6): 32 tokens. The new reply's
@@ -486,6 +568,7 @@ describe("Chat's context", () => {
   it("reads each part on focus, and the arrow keys move between them", async () => {
     fakeFetch(routes({ "POST /api/chat": chatWithContext(20) }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     const bar = contextBar();
@@ -507,6 +590,7 @@ describe("Chat's context", () => {
     const vocab = Array.from({ length: 128 }, (_, id) => ({ id, text: String.fromCharCode(id) }));
     fakeFetch(routes({ "POST /api/chat": chatWithContext(10), [`/api/runs/${NEW}/vocab?step=200`]: { body: vocab } }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     await userEvent.click(screen.getByRole("button", { name: "Show the tokens the model read" }));
@@ -525,6 +609,7 @@ describe("Chat's context", () => {
   it("says so when the server does not send the parts", async () => {
     fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     expect(screen.getByText(/This server did not say how the script divides into parts/)).toBeInTheDocument();
@@ -533,6 +618,7 @@ describe("Chat's context", () => {
   it("says the request failed when it fails before the first event", async () => {
     fakeFetch(routes({ "POST /api/chat": { status: 404, body: { error: { code: "checkpoint_not_found", message: "No such checkpoint.", hint: null } } } }));
     renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
     await say("hi");
     expect(await screen.findByText(/The request failed before the server said what it sent the model/)).toBeInTheDocument();
   });
@@ -566,6 +652,7 @@ it("requires the chosen run's named private-writing acknowledgement for Send and
   vi.spyOn(window, "confirm").mockReturnValue(true);
   await user.selectOptions(screen.getByRole("combobox", { name: "Run" }), OLD);
   expect(screen.getByRole("checkbox", { name: /use this private model/i })).not.toBeChecked();
+  await openTeachingTools();
   await say("Next");
   expect(requests).toHaveLength(2);
 });

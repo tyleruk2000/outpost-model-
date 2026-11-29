@@ -90,6 +90,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
         <h2 className="form-panel__title" id={titleId}>
           New tokeniser
         </h2>
+        <p className="section__note">Use Character for your first experiment. It gives each character a number. Byte-pair can group common pieces together, so the same text may use fewer tokens. Both learn their vocabulary from the training part of the dataset, leaving validation out.</p>
         {datasetField}
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">

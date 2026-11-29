@@ -137,6 +137,7 @@ export function VocabTable({ tokeniserId, type, merges }: VocabTableProps) {
           />
         </label>
       </div>
+      <p className="section__note">This is the tokeniser’s lookup list, not a dictionary of meanings. Search for text or an id to match a piece from Try it to its row. The id belongs to this tokeniser; the same number may name a different piece in another tokeniser.</p>
       {body}
     </section>
   );

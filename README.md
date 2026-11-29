@@ -84,6 +84,8 @@ port) and, when the browser says which page sent a request, only pages on those 
 That stops a web page you visit from renaming itself to your machine ("DNS rebinding")
 and reading your files through the lab.
 
+New to models? Open **Learning path** in the app for a visual, step-by-step introduction, or read [the same guide](docs/learning-path.md). It starts with datasets and tokens, then covers training, inference and how a real document assistant fits together.
+
 ## A first model in five minutes
 
 The screens are numbered in the order a model is made. With the built-in sample text
@@ -187,6 +189,8 @@ storage, the training worker, inspection) is ordinary application code; the
 [architecture guide](docs/architecture.md) maps it.
 
 ## Documentation
+
+- [Clear the lab](docs/data-reset.md): preview and delete local learning data from Settings.
 
 - [Walkthrough](docs/walkthrough.md): from an empty app to chatting, screen by screen.
 - [Concept guides](docs/concepts/README.md): [tokens](docs/concepts/tokens.md),

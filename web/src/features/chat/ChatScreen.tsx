@@ -28,7 +28,7 @@ export function ChatScreen() {
   const runs = useQuery(runsQuery);
 
   const frame = (content: ReactNode) => (
-    <Page title={TITLE} lede={LEDE}>
+    <Page title={TITLE} guide="chat" lede={LEDE}>
       {content}
     </Page>
   );

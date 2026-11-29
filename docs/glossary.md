@@ -37,6 +37,10 @@ The parts that work together to make an application, from the weights that score
 
 A folder for a run’s saved checkpoints and snapshots. The run’s charts and settings stay in the lab’s data folder. The lab records an identifier in a marker file so it can tell whether the configured folder is on the expected archive.
 
+### Artificial intelligence (AI)
+
+A broad name for systems that perform tasks such as recognition, prediction or generation. Machine learning is one approach to building such systems. This lab focuses on a small text-generating model. See [the learning path](learning-path.md).
+
 ### Attention
 
 The step in each block where every token gathers information from itself and the tokens
@@ -64,6 +68,10 @@ each token (column); each row sums to 1 and everything above the diagonal is 0. 
 ### Backend
 
 The part of an application that handles requests, reads or writes data, and returns results. In this lab, FastAPI handles HTTP requests and calls the Python code that trains and runs models.
+
+### Baseline
+
+A reference result or simple system used to judge whether a change improves a task. Compare using the same evaluation. See [the learning path](learning-path.md).
 
 ### Batch
 
@@ -157,6 +165,10 @@ A piece of text BPE works within: a run of non-space characters with at most one
 in front, or a single whitespace character. Merges never cross a chunk's edge. See
 [tokens](concepts/tokens.md).
 
+### Classifier
+
+A model that predicts a category for an input, such as a topic label for a document. See [the learning path](learning-path.md).
+
 ### Configuration (configurations)
 
 One version of a dataset on the Hugging Face Hub, such as one language of a
@@ -183,6 +195,10 @@ How alike two vectors' directions are: 1 for the same, 0 for unrelated, -1 for o
 Explore's nearest neighbours use it on rows of the token embedding table. See
 [embeddings](concepts/embeddings.md).
 
+### CPU
+
+The computer’s general-purpose processor. Small models can be quicker on a CPU when the overhead of using a GPU outweighs its parallel computation. See [the learning path](learning-path.md).
+
 ### Cross-entropy
 
 The loss: minus the natural log of the probability the model gave to the right next
@@ -196,6 +212,10 @@ The passage counts before and after each selected cleaning step, in the order th
 ### CSV (comma-separated values)
 
 A text table with named columns and a row for each record. The dataset reader takes the values from the column you select.
+
+### CUDA
+
+A platform used by PyTorch to run supported operations on NVIDIA GPUs. Availability depends on the installed hardware and software. See [the learning path](learning-path.md).
 
 ### Dataset (`dataset_id`)
 
@@ -236,6 +256,10 @@ Detecting and removing repeated material. The lab can check for exact or near-du
 *(setting)* Where the arithmetic is done: `cpu`, `mps` (a Mac's graphics processor) or
 `cuda` (an NVIDIA card); `auto` picks the best available. Explore and Chat always run on
 the CPU. See [the architecture](architecture.md).
+
+### Diffusion model
+
+A generative model trained to reverse a noising process. Image and audio diffusion are not implemented by this text lab. See [the learning path](learning-path.md).
 
 ### Direct effect (direct, direct contribution)
 
@@ -345,6 +369,10 @@ negative ones"; without a bend, two linear layers would be no better than one. S
 Writing text: run the tokens so far through the model, reshape the last position's
 scores, pick one token, append it, repeat. See [sampling](concepts/sampling.md).
 
+### GPU
+
+A processor suited to many parallel numerical calculations. It can speed up suitable model workloads; it does not automatically improve prediction quality. See [the learning path](learning-path.md).
+
 ### Gradient
 
 For each weight, how much the loss would change if that weight changed a little: which
@@ -377,6 +405,10 @@ use counts 100% as every hardware thread busy.
 ### Histogram
 
 A chart that groups measurements into ranges and shows how many fall in each range. A line-length histogram counts lines by their length in characters.
+
+### Inference
+
+Using trained model weights to calculate a prediction. In this lab, inference does not update those weights. See [the learning path](learning-path.md).
 
 ### JSON lines (JSONL)
 
@@ -447,9 +479,17 @@ A network address that points back to the same machine. A program connecting to 
 One number for how wrong the model's guesses were on a batch; here, cross-entropy.
 Training pushes it down. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Machine learning
+
+Building a model whose adjustable behaviour is learned from examples using an objective, rather than specifying every rule by hand. See [the learning path](learning-path.md).
+
 ### Manifest
 
 A record describing a set of files. The dataset manifest lists the split, byte count, row count and checksum of each Parquet file written by the lab.
+
+### MCP (Model Context Protocol)
+
+A protocol through which applications can discover and call tools. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
 
 ### Memory mapping
 
@@ -468,6 +508,14 @@ the hand-written GPT is the first. See [adding a model kind](adding-a-model-kind
 ### Model serving
 
 Making a loaded model available to other programs. With the lab’s chat API enabled, another program can send a prompt to a saved model and receive the text it generates.
+
+### MPS
+
+The PyTorch backend for supported Apple GPUs. A device being detected does not establish that every operation or configuration works on it. See [the learning path](learning-path.md).
+
+### Multimodal model
+
+A model with more than one kind of input or output, such as text and images. The current scratch lab models text only. See [the learning path](learning-path.md).
 
 ### Nat (nats)
 
@@ -492,6 +540,10 @@ What Explore builds, on request, to show what each neuron responds to: a fixed s
 of the run's training text read through one checkpoint, keeping for every neuron the
 passages that made it fire most and its firing rate. Kept beside the checkpoint. See
 [the residual stream](concepts/residual-stream.md).
+
+### Nonlinearity
+
+A transformation that is not one straight-line relationship for all inputs. Neural networks use nonlinear functions between learned linear calculations. See [the learning path](learning-path.md).
 
 ### Norm
 
@@ -565,6 +617,14 @@ A dataset marked as containing private writing. The lab records the mark on runs
 The tokens whose scores a neuron pushes up most and down most when it fires, per unit
 of activation: its direct effect, read from its output weights through the final norm
 and the unembedding. See [the residual stream](concepts/residual-stream.md).
+
+### Regression model
+
+A model that predicts a numerical value rather than a category or a generated token sequence. See [the learning path](learning-path.md).
+
+### ReLU
+
+A nonlinear function that returns its input when positive and zero otherwise. The learning path uses it in a toy neuron; this lab’s GPT uses GELU. See [the learning path](learning-path.md).
 
 ### Residual stream (residual connections, No residual connections, `use_residual`)
 
@@ -658,6 +718,10 @@ OpenAI-compatible API puts any system messages first, as plain lines. See
 
 The number scores are divided by before softmax: below 1 sharpens the probabilities,
 above 1 flattens them, 0 is greedy. See [sampling](concepts/sampling.md).
+
+### Test set
+
+Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. This lab records training and validation splits; it does not automatically create a separate final test split. See [the learning path](learning-path.md).
 
 ### Timeline
 

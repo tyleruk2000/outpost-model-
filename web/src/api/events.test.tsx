@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eventSources, fakeEventSource } from "../test/fakes";
+import { reloadAfterReset } from "./resetNavigation";
+vi.mock("./resetNavigation", () => ({ reloadAfterReset: vi.fn() }));
 import { FIRST_RETRY_MS, MAX_RETRY_MS, queriesToRefresh, useLiveConnection, useLiveEvents } from "./events";
 
 describe("useLiveEvents", () => {
@@ -166,4 +168,15 @@ describe("useLiveEvents after the stream drops", () => {
     a.unmount();
     b.unmount();
   });
+});
+
+
+it("reloads a tab after a lab reset without dispatching stale-data events", () => {
+  fakeEventSource();
+  const handler = vi.fn();
+  const hook = renderHook(() => useLiveEvents(handler));
+  eventSources[0]?.emit({ type: "lab.reset" });
+  expect(reloadAfterReset).toHaveBeenCalledOnce();
+  expect(handler).not.toHaveBeenCalled();
+  hook.unmount();
 });

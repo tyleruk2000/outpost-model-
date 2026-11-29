@@ -18,7 +18,7 @@ export function StorageScreen() {
   const [deleted, setDeleted] = useState("");
   const notice = useRef<HTMLParagraphElement>(null);
 
-  return <Page title="Storage" lede="See where the lab keeps its files and move a run’s saved steps to an archive.">
+  return <Page guide="storage" title="Storage" lede="See where the lab keeps its files and move a run’s saved steps to an archive.">
     {storage.isPending && <Loading label="Measuring storage" />}
     {storage.isError && <ErrorState error={storage.error} retry={() => void storage.refetch()} />}
     {data && <>

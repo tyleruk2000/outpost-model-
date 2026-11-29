@@ -23,6 +23,11 @@ export const appRoutes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to="/datasets" replace /> },
           {
+            path: "learn",
+            lazy: async () => ({ Component: (await import("../features/learn/LearningPath")).LearningPath }),
+            HydrateFallback: () => <Loading label="Loading the learning path" />,
+          },
+          {
             path: "datasets/*",
             lazy: async () => ({ Component: (await import("../features/datasets/DatasetsScreen")).DatasetsScreen }),
             HydrateFallback: () => <Loading label="Loading datasets" />,

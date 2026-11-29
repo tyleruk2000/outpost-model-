@@ -36,7 +36,8 @@ describe("Resources", () => {
       const group = screen.getByRole("region", { name: resource.group });
       expect(within(group).getByRole("link", { name: resource.title })).toHaveAttribute("href", resource.href);
     }
-    expect(screen.getAllByRole("link")).toHaveLength(resources.length);
+    expect(screen.getAllByRole("link").filter(link => link.getAttribute("target") === "_blank")).toHaveLength(resources.length);
+    expect(screen.getByRole("link", { name: "Start from zero: the learning path" })).toHaveAttribute("href", "/learn");
     await screen.findByRole("complementary", { name: "Where to look next" });
     expect(fetch).not.toHaveBeenCalled();
   });

@@ -47,6 +47,25 @@ async function choose(select: Locator, start: string): Promise<void> {
   await select.selectOption(value ?? "");
 }
 
+for (const theme of ["light", "dark"] as const) {
+  test(`follows a beginner lesson and calculates a neuron at phone width in ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(theme => localStorage.setItem("modellab.theme", theme), theme);
+    await page.goto("/learn?lesson=neurons-and-neural-networks");
+    const main = page.getByRole("main");
+    await main.focus();
+    const weight = main.getByRole("spinbutton", { name: "Weight", exact: true });
+    await reachByTab(page, weight);
+    await weight.fill("-1");
+    await expect(main.getByRole("status", { name: "Toy neuron result" })).toContainText("Output: 0.00");
+    const next = main.getByRole("link", { name: /^Next lesson:/ });
+    await reachByTab(page, next);
+    await page.keyboard.press("Enter");
+    await expect(main.getByRole("heading", { name: "Attention and the transformer", level: 2 })).toBeFocused();
+    await checkPhoneWidth(page);
+  });
+}
+
 function nav(page: Page) {
   return page.getByRole("navigation", { name: "Main" });
 }
@@ -178,6 +197,8 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
     await page.getByRole("button", { name: "Send" }).click();
     const messages = page.getByRole("list", { name: "Messages" });
     await expect(messages.getByRole("listitem").filter({ hasText: "You" }).getByText("hello")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Inspect reply tokens" })).not.toBeChecked();
+    await page.getByRole("checkbox", { name: "Inspect reply tokens" }).check();
     const reply = messages.getByRole("listbox", { name: "Reply 1, token by token" });
     await expect(reply.getByRole("option").first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Conversation" }).getByRole("status")).toHaveText(/^Model: \S/);
@@ -238,6 +259,12 @@ test("hovering the heads never moves the attention grid (byte-pair tokens, a nar
   const head = (name: string) => attention.getByRole("button", { name: new RegExp(`^${name}:`) });
   // Where the grid starts on the page (not in the window, which scrolls to the head).
   const gridTop = () => head(names[0]).evaluate((cell) => Math.round(cell.getBoundingClientRect().top + window.scrollY));
+
+  // The embedding requests above this grid finish independently of prompt tokens.
+  // Wait for their real results before measuring hover-only layout changes.
+  await expect(head(names[0])).toBeVisible();
+  const embeddings = page.getByRole("region", { name: "Embeddings" });
+  await expect(embeddings.getByRole("status")).toHaveCount(0);
 
   for (const opened of [false, true]) {
     if (opened) {
@@ -336,3 +363,28 @@ for (const theme of ["light", "dark"] as const) {
     await checkPhoneWidth(page);
   });
 }
+
+// This test uses only the suite's disposable MODELLAB_DATA directory.
+test("previews and confirms a local data reset without accidental keyboard submission", async ({ page, request }) => {
+  const made = await request.post("/api/datasets", { data: { name: "Reset check", sources: [{ type: "sample" }] } });
+  expect(made.ok()).toBeTruthy();
+  const id = (await made.json()).id;
+  await expect.poll(async () => {
+    const runs = await (await request.get("/api/runs")).json();
+    return runs.some((run: { status: string }) => ["running", "queued", "paused"].includes(run.status));
+  }).toBe(false);
+  await page.goto("/settings");
+  const section = page.getByRole("region", { name: "Delete lab data" });
+  await section.getByRole("button", { name: "Preview deletion" }).click();
+  const confirmation = section.getByRole("textbox", { name: "Type DELETE MODEL LAB DATA to confirm" });
+  await expect(confirmation).toBeFocused();
+  const remove = section.getByRole("button", { name: "Permanently delete lab data" });
+  await expect(remove).toBeDisabled();
+  await confirmation.fill("DELETE MODEL LAB DATA");
+  await page.keyboard.press("Enter");
+  expect((await request.get(`/api/datasets/${id}`)).ok()).toBeTruthy();
+  await remove.click();
+  await expect.poll(async () => (await (await request.get("/api/datasets")).json()).length).toBe(0);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Preview deletion" })).toBeVisible();
+});

@@ -16,7 +16,7 @@ import { byteUnit, formatBytes, formatCount } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { formatDuration } from "../train/estimate";
+import { formatDuration } from "../train/estimateHelpers";
 import { summariseSoFar, useRunHardware } from "./hardwareHelpers";
 import { isActive } from "./queries";
 

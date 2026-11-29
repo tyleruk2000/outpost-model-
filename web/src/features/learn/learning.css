@@ -1,0 +1,15 @@
+.learning-path__lessons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); }
+.learning-path__lessons a { padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.learning-path__lessons a[aria-current] { background: var(--surface-panel); font-weight: var(--weight-bold); border-color: var(--ink-1); }
+.learning-lesson { display: grid; gap: var(--space-5); }
+.learning-lesson h2 { font-size: var(--text-xl); }
+.learning-lesson__position { color: var(--ink-3); }
+.learning-lesson__text { display: grid; gap: var(--space-4); max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.learning-lesson__text code { overflow-wrap: anywhere; }
+.learning-lesson > .button { justify-self: start; }
+.learning-lesson__next { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); }
+.toy-neuron { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--surface-panel); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); }
+.toy-neuron__inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.toy-neuron__inputs input { inline-size: 100%; min-inline-size: 0; }
+
+.learning-path__index summary { cursor: pointer; padding-block: var(--space-3); font-weight: var(--weight-medium); }

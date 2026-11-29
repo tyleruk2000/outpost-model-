@@ -26,7 +26,7 @@ describe("Map", () => {
     expect(within(diagram).getAllByRole("button")).toHaveLength(6);
     expect(within(diagram).getByRole("button", { pressed: true })).toHaveAccessibleName("Models");
     expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
-    expect(screen.getByText(/upper layers hardly at all/i)).toBeVisible();
+    expect(screen.getByText(/Some layers are planned rather than built/i)).toBeInTheDocument();
     expect(screen.getByText(/change quickly/i)).toBeVisible();
     for (const [title, example, status, label, destination] of layers) {
       const button = within(diagram).getByRole("button", { name: title });

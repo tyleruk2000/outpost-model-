@@ -58,11 +58,17 @@ export function ContinuationNotice({ datasetName, runId, checkpoint, turns, show
         ) : (
           "its training text"
         )}
-        , and never a conversation. The app writes this conversation out as a script, a line for you and a line for the model, and the model carries on from
-        "Model:" one token at a time, until it starts a new line or reaches the maximum new tokens. It cannot remember, look anything up or understand what you
-        ask; what it can show you is the machinery behind real assistants, at a scale you can inspect. Real question answering comes in a later part of this
-        project, fine-tuning an open model.
+        . The app writes this conversation out as a script, a line for you and a line for the model, and the model carries on from
+        "Model:" one token at a time, until it starts a new line or reaches the maximum new tokens. It does not look anything up or change its saved weights when you send a message. Earlier messages can affect the reply only while they fit in the context. Treat its output as a text experiment, not reliable advice.
       </p>
+      <ol className="chat-process" aria-label="How a reply is made">
+        <li>Your message becomes a script.</li>
+        <li>The tokeniser turns the script into numbered text pieces.</li>
+        <li>The saved model predicts and picks one next token, then repeats.</li>
+        <li>A new line, the reply limit or Stop ends the reply.</li>
+      </ol>
+      <p className="chat-notice__text">Using saved weights is called inference. Training changes those weights; chatting here does not teach the model. Select a reply token to inspect the alternatives it could have picked.</p>
+      <p className="chat-notice__text">Replies can write up to 500 tokens by default. This work limit prevents endless generation; it is separate from the context window (how much text the model can read at once). A character token is about one character, not one word. If the limit ends a reply, continue the text in Explore. The link carries the original tokens when they fit; otherwise it warns that the text will be cut into tokens again.</p>
       <div className="chat-context">
         <h3 className="chat-context__title">What the model reads: its context</h3>
         {reply && context && shown !== null ? (

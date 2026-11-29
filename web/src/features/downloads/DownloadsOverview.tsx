@@ -12,7 +12,7 @@ import "./downloads.css";
 
 export function DownloadsOverview() {
   const query = useDownloadsOverview();
-  return <Page title="Downloads and tasks" lede="Follow files being fetched for datasets and work running on this machine.">
+  return <Page guide="downloads" title="Downloads and tasks" lede="Follow files being fetched for datasets and work running on this machine.">
     {query.isPending && <Loading label="Loading downloads" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
     {query.data && <DownloadPlanPanel />}

@@ -25,7 +25,7 @@ export function ExploreScreen() {
   const runs = useQuery(runsQuery);
 
   const frame = (content: ReactNode) => (
-    <Page title={TITLE} lede={LEDE}>
+    <Page title={TITLE} guide="explore" lede={LEDE}>
       {content}
     </Page>
   );

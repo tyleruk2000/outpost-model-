@@ -26,6 +26,26 @@ function limit(value: number): string {
   return Number.isInteger(value) ? formatCount(value) : String(value);
 }
 
+const PLAIN_HELP: Record<string, string> = {
+  n_layer: "Layers are repeated processing stages. More stages add work and weights.",
+  n_head: "Heads are parallel ways of mixing information from earlier tokens within each layer.",
+  n_embd: "Width is how many numbers describe a token at each stage, not how many words it knows.",
+  block_size: "Context length is the most tokens the model can read together, not a reply-length limit.",
+  dropout: "A fraction of intermediate values is randomly left out during training; 0 disables this.",
+  batch_size: "A batch is the group of text sequences used for one weight update.",
+  steps: "A training step makes one weight update. This is not a count of sentences or complete reads of the dataset.",
+  learning_rate: "This scales each weight adjustment. A larger value does not necessarily learn faster.",
+  warmup_steps: "Warm-up increases the learning rate gradually over these initial updates.",
+  weight_decay: "This gently shrinks weights during updates; 0 disables the shrinkage.",
+  grad_clip: "Gradients describe how changing weights would change loss. This caps their combined size before the update.",
+  seed: "The starting number for repeatable random choices. Keep it the same when comparing one setting.",
+  eval_interval: "Every this many steps, measure training and held-back validation loss without updating weights.",
+  checkpoint_interval: "Every this many steps, save weights and the state needed to continue training.",
+  snapshot_interval: "Snapshots save weights for inspection and generation, without the full state for continuing training.",
+  sample_prompt: "The opening text used to generate example continuations during evaluations. It is not an instruction the model has been taught to obey.",
+  device: "Choose which processor does the training: CPU, or an available graphics processor. Auto chooses for you.",
+};
+
 export function SettingRow({ field, inputId, helpId, problemId, problem, refusal, children }: SettingRowProps) {
   const [focused, setFocused] = useState(false);
   const numeric = field.type === "int" || field.type === "float";
@@ -60,7 +80,7 @@ export function SettingRow({ field, inputId, helpId, problemId, problem, refusal
       </div>
       <div className="setting__about">
         <p className="field__help" id={helpId}>
-          {field.help}
+          {PLAIN_HELP[field.name] ? <>{PLAIN_HELP[field.name]} </> : null}<span>{field.help}</span>
         </p>
         {focused ? (
           numeric ? (

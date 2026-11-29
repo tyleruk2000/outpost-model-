@@ -7,6 +7,7 @@ import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { ResetData } from "./ResetData";
 import "./settings.css";
 
 const settingsKey = ["settings"] as const;
@@ -108,7 +109,7 @@ export function SettingsScreen() {
   const address = new URL("http://127.0.0.1/v1");
   address.port = window.location.port;
   return (
-    <Page title="Settings" lede="Let another program on this computer talk to a model you trained.">
+    <Page guide="settings" title="Settings" lede="Let another program on this computer talk to a model you trained.">
       <section className="section settings-card" aria-labelledby="settings-chat-api">
         <h2 id="settings-chat-api" className="section__title">Local chat API</h2>
         <p id="chat-api-risk">Switching this on lets any program on this computer list your models and use your processor to generate replies without a key.</p>
@@ -139,6 +140,7 @@ export function SettingsScreen() {
         </ol>
         <p>The replies are continuations of a script. A model trained to predict the next token can produce text that sounds like an answer even when it has the facts wrong.</p>
       </section>
+      <ResetData />
       <ExplainPanel topic="chat_api" />
     </Page>
   );

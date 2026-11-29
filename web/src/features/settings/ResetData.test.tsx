@@ -1,0 +1,88 @@
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { fakeFetch } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { ResetData } from "./ResetData";
+import { reloadAfterReset } from "../../api/resetNavigation";
+vi.mock("../../api/resetNavigation", () => ({ reloadAfterReset: vi.fn() }));
+
+const preview = { token: "preview-token", data_dir: "/lab/data", entries: [{ path: "datasets", label: "Datasets and copied text" }], confirmation: "DELETE MODEL LAB DATA" };
+
+it("requires preview and exact typing; Enter in the text box never deletes", async () => {
+  const user = userEvent.setup();
+  const remove = vi.fn((_init?: RequestInit) => ({ status: 409, body: { error: { code: "reset_busy", message: "A task is running.", hint: "Stop it first." } } }));
+  fakeFetch({ "/api/settings/reset-preview": { body: preview }, "POST /api/settings/reset": remove });
+  renderWithApp(<ResetData />);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  expect(await screen.findByText("/lab/data")).toBeVisible();
+  expect(screen.getByText(/original source files/i)).toBeVisible();
+  const input = screen.getByRole("textbox", { name: /type DELETE MODEL LAB DATA/i });
+  const button = screen.getByRole("button", { name: "Permanently delete lab data" });
+  expect(button).toBeDisabled();
+  await user.type(input, "DELETE MODEL LAB DATA{Enter}");
+  expect(remove).not.toHaveBeenCalled();
+  await user.click(button);
+  expect(await screen.findByText("A task is running.")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(JSON.parse(String(remove.mock.calls[0]?.[0]?.body))).toEqual({ token: "preview-token", confirmation: "DELETE MODEL LAB DATA" });
+});
+
+it("cancels a preview without submitting", async () => {
+  const user = userEvent.setup();
+  const network = fakeFetch({ "/api/settings/reset-preview": { body: preview } });
+  renderWithApp(<ResetData />);
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  await screen.findByRole("textbox");
+  await user.click(screen.getByRole("button", { name: "Keep my data" }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(network.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+});
+
+it("keeps deletion disabled while a request is pending and never retries automatically", async () => {
+  const user = userEvent.setup();
+  let finish!: (response: Response) => void;
+  const fetcher = vi.fn((path: string) => path.endsWith("reset-preview")
+    ? Promise.resolve(new Response(JSON.stringify(preview)))
+    : new Promise<Response>(resolve => { finish = resolve; }));
+  vi.stubGlobal("fetch", fetcher);
+  renderWithApp(<ResetData />);
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  await user.type(await screen.findByRole("textbox"), "DELETE MODEL LAB DATA");
+  await user.dblClick(screen.getByRole("button", { name: "Permanently delete lab data" }));
+  expect(screen.getByRole("button", { name: "Permanently delete lab data" })).toBeDisabled();
+  expect(fetcher.mock.calls.filter(([path]) => path.endsWith("/reset"))).toHaveLength(1);
+  await act(async () => finish(new Response(JSON.stringify({ error: { code: "reset_preview_changed", message: "Data changed.", hint: "Preview again." } }), { status: 409 })));
+  await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+  expect(screen.getByText("Data changed.")).toBeVisible();
+});
+
+it("shows preview errors and an empty preview without allowing deletion", async () => {
+  const user = userEvent.setup();
+  let failed = true;
+  fakeFetch({ "/api/settings/reset-preview": () => failed
+    ? { status: 409, body: { error: { code: "reset_unsafe_path", message: "A folder is linked.", hint: "Inspect it first." } } }
+    : { body: { ...preview, entries: [] } } });
+  renderWithApp(<ResetData />);
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  expect(await screen.findByText("A folder is linked.")).toBeVisible();
+  failed = false;
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  expect(await screen.findByText("There is no saved lab data to delete.")).toBeVisible();
+  await user.type(screen.getByRole("textbox"), "DELETE MODEL LAB DATA");
+  expect(screen.getByRole("button", { name: "Permanently delete lab data" })).toBeDisabled();
+});
+
+it("drops cached deleted data and navigates only after successful deletion", async () => {
+  const user = userEvent.setup();
+  fakeFetch({ "/api/settings/reset-preview": { body: preview }, "POST /api/settings/reset": { body: { deleted: true } } });
+  const { client } = renderWithApp(<ResetData />);
+  client.setQueryData(["runs"], [{ id: "old-run" }]);
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  await user.type(await screen.findByRole("textbox"), "DELETE MODEL LAB DATA");
+  expect(reloadAfterReset).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Permanently delete lab data" }));
+  await waitFor(() => expect(reloadAfterReset).toHaveBeenCalledOnce());
+  expect(client.getQueryData(["runs"])).toBeUndefined();
+});

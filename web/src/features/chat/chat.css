@@ -544,3 +544,8 @@
     visibility: hidden;
   }
 }
+
+.chat-process { display: flex; flex-wrap: wrap; gap: var(--space-4); padding-inline-start: var(--space-5); }
+.chat-process li { flex: 1 1 10rem; padding: var(--space-3); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); }
+
+.chat-main--plain { grid-template-columns: minmax(0, 1fr); }

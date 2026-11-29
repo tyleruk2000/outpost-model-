@@ -115,7 +115,7 @@ describe("Layout", () => {
     expect(await screen.findByText("mps")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["1Datasets", "2Tokenisers", "3Train", "4Runs", "5Explore", "6Chat", "Downloads and tasks", "Storage", "Map", "Resources", "Settings"]);
+    expect(links.map((link) => link.textContent)).toEqual(["1Datasets", "2Tokenisers", "3Train", "4Runs", "5Explore", "6Chat", "Learning path", "Downloads and tasks", "Storage", "Map", "Resources", "Settings"]);
     for (const [name, path] of [["Datasets", "/datasets"], ["Tokenisers", "/tokenisers"], ["Train", "/train"], ["Runs", "/runs"], ["Explore", "/explore"], ["Chat", "/chat"], ["Downloads and tasks", "/downloads"], ["Storage", "/storage"], ["Map", "/map"], ["Resources", "/resources"], ["Settings", "/settings"]] as const) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", path);
     }

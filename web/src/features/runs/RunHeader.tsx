@@ -92,6 +92,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   return (
     <section className="run-header" aria-label="Run status">
       <ArchiveNotice run={run} restore />
+      <p className="run-header__note">This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned. Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible.</p>
       <div className="run-header__status">
         <RunStatusWord status={run.status} />
         <span className="progress">

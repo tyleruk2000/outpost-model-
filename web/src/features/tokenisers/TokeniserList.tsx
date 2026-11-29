@@ -84,7 +84,7 @@ export function TokeniserList() {
     );
 
   return (
-    <Page title="Tokenisers" lede="How text is cut into the tokens a model reads." actions={creating ? null : newButton}>
+    <Page title="Tokenisers" guide="tokenisers" lede="Turn writing into numbered pieces for the model." actions={creating ? null : newButton}>
       {creating ? (
         <NewTokeniserForm
           datasetId={fromDataset}

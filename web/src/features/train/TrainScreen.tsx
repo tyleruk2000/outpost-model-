@@ -92,7 +92,7 @@ export function TrainScreen() {
         path="experiments"
         element={
           <Page
-            title="Train"
+            title="Train" guide="train"
             lede="Guided experiments: two runs that differ in one thing, trained one after the other, to compare what that one thing does."
           >
             <Tabs />
@@ -108,7 +108,7 @@ export function TrainScreen() {
       <Route
         path="*"
         element={
-          <Page title="Train" lede="A model's settings, and a training run started from them. The run opens as it starts, so you can watch it learn.">
+          <Page title="Train" guide="train" lede="Set up and start a new experiment. Follow its progress and saved results in Runs.">
             <Tabs />
             {form}
             <SeeElsewhere topic="training" />

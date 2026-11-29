@@ -1,0 +1,15 @@
+.learning-guide {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+}
+.learning-guide h2 { font-size: var(--text-lg); line-height: var(--leading-tight); }
+.learning-guide p { max-inline-size: var(--measure); }
+.learning-guide details p { margin-block-start: var(--space-3); }
+.learning-guide summary { cursor: pointer; font-weight: var(--weight-medium); }
+.learning-guide a { justify-self: start; }
+.learning-guide__detail { display: grid; gap: var(--space-3); margin-block-start: var(--space-3); }

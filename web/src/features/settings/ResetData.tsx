@@ -1,0 +1,74 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { api } from "../../api/client";
+import { reloadAfterReset } from "../../api/resetNavigation";
+import { ErrorState, Loading } from "../../components/StateViews";
+
+type Preview = { token: string; data_dir: string; entries: { path: string; label: string }[]; confirmation: string };
+
+/** Preview is fetched only on request, and a failed deletion always needs a new one. */
+export function ResetData() {
+  const client = useQueryClient();
+  const [plan, setPlan] = useState<Preview | null>(null);
+  const [confirmation, setConfirmation] = useState("");
+  const sending = useRef(false);
+  const confirmationInput = useRef<HTMLInputElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const preview = useMutation({
+    networkMode: "always", retry: false,
+    mutationFn: () => api.get<Preview>("/api/settings/reset-preview"),
+    onSuccess: saved => {
+      setConfirmation(""); setPlan(saved);
+      requestAnimationFrame(() => confirmationInput.current?.focus());
+    },
+  });
+  const remove = useMutation({
+    networkMode: "always", retry: false,
+    mutationFn: (body: { token: string; confirmation: string }) => api.post("/api/settings/reset", body),
+    onSuccess: async () => {
+      await client.cancelQueries();
+      client.clear();
+      // Drop selections, chat text and models kept in this page's memory as well.
+      reloadAfterReset();
+    },
+    onError: () => {
+      setPlan(null); setConfirmation("");
+      requestAnimationFrame(() => previewButton.current?.focus());
+    },
+    onSettled: () => { sending.current = false; },
+  });
+  return <section className="section settings-card" aria-labelledby="settings-reset">
+    <h2 className="section__title" id="settings-reset">Delete lab data</h2>
+    <p>Permanently delete the lab’s datasets, tokenisers, runs, uploaded copies, downloads and saved settings. This cannot be undone.</p>
+    <p>Original source files, Outpost, external archives, the app’s code and unrecognised files in the data folder are kept. Your browser’s colour theme is kept. Archived runs lose their local catalogue entries; keep a backup if you need to use them again.</p>
+    {!plan && <div><button ref={previewButton} type="button" className="button" disabled={preview.isPending || remove.isPending || remove.isSuccess}
+      onClick={() => { remove.reset(); preview.mutate(); }}>Preview deletion</button></div>}
+    {preview.isPending && <Loading label="Reading the deletion preview" />}
+    {preview.isError && <ErrorState error={preview.error} />}
+    {remove.isError && <ErrorState error={remove.error} />}
+    {plan && <>
+      <p>Only these entries inside <code>{plan.data_dir}</code> will be removed:</p>
+      {plan.entries.length ? <ul>{plan.entries.map(entry => <li key={entry.path}>{entry.label} (<code>{entry.path}</code>)</li>)}</ul>
+        : <p>There is no saved lab data to delete.</p>}
+      <p>Stop training and cancel dataset jobs and downloads first. The server refuses deletion while work is running. If data changes after this preview, you must preview it again.</p>
+      <label className="field">
+        <span className="field__label">Type {plan.confirmation} to confirm</span>
+        <input ref={confirmationInput} className="field__input" value={confirmation} autoComplete="off" spellCheck={false} disabled={remove.isPending}
+          onChange={event => setConfirmation(event.target.value)} />
+      </label>
+      <div className="settings-reset-actions">
+        <button type="button" className="button" disabled={remove.isPending} onClick={() => {
+          setPlan(null); setConfirmation(""); requestAnimationFrame(() => previewButton.current?.focus());
+        }}>Keep my data</button>
+        <button type="button" className="button button--danger" disabled={remove.isPending || remove.isSuccess || !plan.entries.length || confirmation !== plan.confirmation}
+          onClick={() => {
+            if (sending.current || confirmation !== plan.confirmation) return;
+            sending.current = true;
+            remove.mutate({ token: plan.token, confirmation });
+          }}>Permanently delete lab data</button>
+      </div>
+    </>}
+    {remove.isPending && <Loading label="Deleting local lab data" />}
+    {remove.isSuccess && <p role="status">Lab data deleted. Reloading Settings…</p>}
+  </section>;
+}

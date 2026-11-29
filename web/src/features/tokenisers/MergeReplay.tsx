@@ -40,6 +40,7 @@ export function MergeReplay({ merges, text }: MergeReplayProps) {
           {formatCount(total)} merges were learned, most frequent pair first. Move through them to watch the vocabulary being built.
         </p>
       </div>
+      <p className="section__note">A merge joins two neighbouring pieces into one. Start at zero, then press Next merge: the upper row shows the saved pair being joined and the lower row applies the rules used so far to your text. A rule may not change your text if that pair is absent. This replays rules already learned; it does not train again.</p>
       {total === 0 ? (
         <p className="section__note">This tokeniser learned no merges: no pair of bytes occurred twice in its training text.</p>
       ) : (

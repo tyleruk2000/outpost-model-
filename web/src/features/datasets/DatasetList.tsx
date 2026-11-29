@@ -75,7 +75,7 @@ export function DatasetList() {
     );
 
   return (
-    <Page title="Datasets" lede="Text collected from your sources and split for training and validation." actions={creating ? null : newButton}>
+    <Page title="Datasets" guide="datasets" lede="Collect examples before teaching a model to predict text." actions={creating ? null : newButton}>
       {creating ? (
         <NewDatasetForm
           onCreated={(dataset) => {

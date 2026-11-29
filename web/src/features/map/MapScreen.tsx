@@ -8,7 +8,7 @@ import "./map.css";
 export function MapScreen() {
   const [selected, select] = useState(modelsLayer);
   return (
-    <Page title="Map" lede="Today the lab shows the bottom of the application stack in depth and the upper layers hardly at all. Select a layer to see what it does.">
+    <Page title="Map" guide="map" lede="An AI application has several parts. Select one to see its job and what you can try here.">
       <div className="stack-map">
         <svg className="stack-map__diagram" viewBox="0 0 320 288" role="group" aria-label="Application layers">
           {layers.map((layer, index) => (
