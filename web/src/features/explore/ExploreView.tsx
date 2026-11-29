@@ -18,7 +18,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { datasetQuery } from "../datasets/queries";
 import { kindsQuery } from "../train/queries";
-import { fitOff, formatOff, parseMode, parseOff, toRequest } from "./ablation";
+import { formatOff, parseMode, resolveOff } from "./ablation";
 import { AttentionPanel } from "./AttentionPanel";
 import { Attribution } from "./Attribution";
 import { CheckpointPicker } from "./CheckpointPicker";
@@ -32,7 +32,7 @@ import { PromptForm } from "./PromptForm";
 import { encodeQuery, type PromptInputs, promptQuery, vocabQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
 import { type Moment, STEP_LEDE, STEP_TOPICS, StepThrough } from "./StepThrough";
-import { DamagedBanner, droppedNote } from "./SwitchOff";
+import { DamagedBanner } from "./SwitchOff";
 import { TokensPanel } from "./TokensPanel";
 import { Walkthrough } from "./Walkthrough";
 
@@ -152,11 +152,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   // for a model that cannot have parts switched off.
   const arch = prompt.data?.arch ?? basePrompt.data?.arch;
   const switching = canSwitchOff(arch);
-  const asked = parseOff(params.off);
   const mode = parseMode(params.mode);
-  const fitted = arch ? fitOff(asked, arch) : { kept: [], dropped: [] };
-  const off = switching ? fitted.kept : [];
-  const ablation = toRequest(off, mode);
+  const { off, ablation, notes: offNotes } = resolveOff(params.off, mode, arch, switching);
   const setOff = (next: SwitchedOff[]) => update({ off: formatOff(next) || null }, true);
   const setMode = (next: AblationMode) => update({ mode: next === "mean" ? "mean" : null }, true);
 
@@ -260,7 +257,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
         </div>
         <Pipeline arch={result.arch} panels={panels} current={current} onGo={go} tokens={result.tokens} position={position} onSelectPosition={choose} />
         {ablation && ready ? (
-          <DamagedBanner inputs={inputs} position={position} ablation={ablation} dropped={fitted.dropped} onPutBack={() => setOff([])} />
+          <DamagedBanner inputs={inputs} position={position} ablation={ablation} notes={offNotes} onPutBack={() => setOff([])} />
         ) : null}
         {!ready ? (
           <Loading label="Running the new prompt" />
@@ -273,13 +270,28 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
             {panels.includes("layers") ? <LayersPanel {...shared} /> : null}
             {panels.includes("odds") ? <OddsPanel {...shared} ablation={ablation} /> : null}
             {switching ? (
-              <Attribution {...shared} arch={result.arch} off={off} mode={mode} ablation={ablation} onChangeOff={setOff} onMode={setMode} />
+              <Attribution
+                {...shared}
+                arch={result.arch}
+                positions={run.config.use_position !== false}
+                off={off}
+                mode={mode}
+                ablation={ablation}
+                onChangeOff={setOff}
+                onMode={setMode}
+              />
             ) : (
               <p className="section__note" data-section="attribution" id={sectionId("attribution")}>
                 No attribution or switching off for this model: {result.arch.unavailable?.components ?? NO_COMPONENTS}
               </p>
             )}
-            {switching && !ablation && fitted.dropped.length > 0 ? <p className="section__note">{droppedNote(fitted.dropped)}</p> : null}
+            {!ablation
+              ? offNotes.map((note) => (
+                  <p key={note} className="section__note">
+                    {note}
+                  </p>
+                ))
+              : null}
             {panels.includes("walkthrough") ? <WalkthroughSection {...shared} untied={run.config.tie_weights === false} /> : null}
           </>
         )}

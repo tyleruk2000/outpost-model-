@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countApplied, fitOff, formatOff, isOff, parseMode, parseOff, partName, toggle, toRequest } from "./ablation";
+import { appliedEffect, countApplied, fitOff, formatOff, isOff, MAX_SWITCHED_OFF, parseMode, parseOff, partName, readOff, resolveOff, toggle, toRequest } from "./ablation";
 
 describe("parseOff and formatOff", () => {
   it("round-trip the address's list", () => {
@@ -81,5 +81,48 @@ describe("naming", () => {
       ]),
     ).toBe("2 heads, 1 attention bias and 1 MLP");
     expect(countApplied([{ kind: "mlp", layer: 1, head: null }])).toBe("1 MLP");
+  });
+});
+
+describe("readOff and resolveOff", () => {
+  const arch = { n_layer: 2, n_head: 2, has_mlp: true };
+
+  it("lets a block in the address take the place of its own heads and MLP, so switching it back on restores them all", () => {
+    const parts = parseOff("h1.0,b1,m1,h0.0");
+    expect(formatOff(parts)).toBe("h0.0,b1");
+    expect(formatOff(toggle(parts, { kind: "block", layer: 1 }))).toBe("h0.0");
+  });
+
+  it("says what it could not read or the model does not have, and sends the rest", () => {
+    expect(readOff("h0.0,x1,h0")).toEqual({ parts: [{ kind: "head", layer: 0, head: 0 }], unreadable: ["x1", "h0"] });
+    const resolved = resolveOff("h0.0,x1,h0.5", "zero", arch, true);
+    expect(resolved.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 0 }], mode: "zero" });
+    expect(resolved.notes).toEqual(["This model has no Layer 1, head 6: it is left out.", 'The address names "x1", which is not a part: left out.']);
+  });
+
+  it("sends nothing for a model that cannot switch parts off", () => {
+    expect(resolveOff("h0.0", "zero", arch, false)).toEqual({ off: [], ablation: null, notes: [] });
+  });
+
+  it("sends nothing, and says why, when more parts are chosen than one request may carry", () => {
+    const big = { n_layer: 12, n_head: 16, has_mlp: true };
+    const all = Array.from({ length: 12 }, (_, layer) => [...Array.from({ length: 16 }, (__, head) => `h${layer}.${head}`), `m${layer}`]).flat().join(",");
+    const resolved = resolveOff(all, "zero", big, true);
+    expect(resolved.off).toHaveLength(204);
+    expect(resolved.ablation).toBeNull();
+    expect(resolved.notes[0]).toBe(`204 parts are chosen, and the server takes at most ${MAX_SWITCHED_OFF} at once, so nothing is switched off. Switch off whole blocks instead of their heads one by one.`);
+  });
+});
+
+describe("appliedEffect", () => {
+  const components = [
+    { kind: "head" as const, layer: 1, head: 0 },
+    { kind: "attn_bias" as const, layer: 1, head: null },
+    { kind: "mlp" as const, layer: 1, head: null },
+  ];
+
+  it("counts an attention bias as left as it is in mean mode, where its average is itself", () => {
+    expect(appliedEffect({ mode: "mean", components, count: 3, note: "" })).toEqual({ changed: [components[0], components[2]], unchanged: [components[1]] });
+    expect(appliedEffect({ mode: "zero", components, count: 3, note: "" })).toEqual({ changed: components, unchanged: [] });
   });
 });

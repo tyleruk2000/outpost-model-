@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "../../api/types";
-import { compareOdds, describeChange, describeDamage, describeOdds, formatPercent, mergeOdds } from "./odds";
+import { compareOdds, describeChange, describeDamage, describeOdds, formatAtMost, formatBound, formatPercent, mergeOdds } from "./odds";
 
 const c = (id: number, text: string, prob: number, logit = 0): Candidate => ({ id, text, prob, logit });
 const raw = [c(1, " the", 0.31, 5), c(2, " a", 0.2, 4.5), c(3, " of", 0.1, 3.8), c(4, " to", 0.05, 3)];
@@ -54,11 +54,11 @@ describe("mergeOdds", () => {
 });
 
 describe("comparing the whole model with the damaged one", () => {
-  const after = [c(2, " a", 0.4), c(5, " in", 0.2), c(1, " the", 0.1)];
+  const after = [c(2, " a", 0.4), c(5, " in", 0.2), c(1, " the", 0.104)];
 
   it("lists the whole model's candidates first, then the damaged model's new ones, with both probabilities where known", () => {
     expect(compareOdds(raw, after)).toEqual([
-      { id: 1, text: " the", before: 0.31, after: 0.1 },
+      { id: 1, text: " the", before: 0.31, after: 0.104 },
       { id: 2, text: " a", before: 0.2, after: 0.4 },
       { id: 3, text: " of", before: 0.1, after: null },
       { id: 4, text: " to", before: 0.05, after: null },
@@ -74,7 +74,21 @@ describe("comparing the whole model with the damaged one", () => {
   });
 
   it("says only what the lists tell of a token that dropped out of them", () => {
-    expect(describeChange(raw, after, 3)).toBe('" of" went from 10% to at most 10%, no longer among the 3 likeliest.');
+    // Rounded up: a bound never understates.
+    expect(describeChange(raw, after, 3)).toBe('" of" went from 10% to at most 11%, no longer among the 3 likeliest.');
+    expect(describeChange(raw, [c(1, " the", 0.9), c(2, " a", 0.004)], 3)).toBe('" of" went from 10% to under 1%, no longer among the 2 likeliest.');
     expect(describeChange(raw, after, 5)).toBe('" in" went from at most 5% to 20%.');
+  });
+});
+
+describe("bounds on a probability not listed", () => {
+  it("round up, so they never understate, and never look like a measured value", () => {
+    expect(formatAtMost(0.104)).toBe("at most 11%");
+    expect(formatAtMost(0.1)).toBe("at most 10%");
+    expect(formatAtMost(0.004)).toBe("under 1%");
+    expect(formatAtMost(0)).toBe("0%");
+    expect(formatBound(0.1504)).toBe("≤ 15.1%");
+    expect(formatBound(0.15)).toBe("≤ 15.0%");
+    expect(formatBound(0.00004)).toBe("≤ 0.1%");
   });
 });

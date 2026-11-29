@@ -21,13 +21,13 @@ import "./BarList.css";
 export interface BarItem {
   key: string | number;
   label: ReactNode;
-  /** Null when not known: no bar, and the list's `missing` text instead of a number. */
+  /** Null when not known: no bar, and the item's `missing` text instead of a number. */
   value: number | null;
   /** A second value to compare with `value`; null when not known. */
   compare?: number | null;
   /** Written for a `value` that is not known, such as "≤ 0.4%"; "?" by default. */
-  missing?: string;
-  compareMissing?: string;
+  missing?: ReactNode;
+  compareMissing?: ReactNode;
 }
 
 export interface BarListProps {
@@ -57,7 +57,7 @@ export function BarList({ items, label, max, format = formatValue, valueName, co
   if (items.length === 0) return <p className="bar-list__empty">{empty}</p>;
   const comparing = items.some((item) => item.compare !== undefined);
   const largest = max ?? Math.max(...items.map((item) => Math.max(item.value ?? Number.NEGATIVE_INFINITY, item.compare ?? Number.NEGATIVE_INFINITY)));
-  const written = (value: number | null, missing = "?") => (value === null ? <span className="bar-list__missing">{missing}</span> : format(value));
+  const written = (value: number | null, missing: ReactNode = "?") => (value === null ? <span className="bar-list__missing">{missing}</span> : format(value));
 
   return (
     <div className="bar-list-frame">

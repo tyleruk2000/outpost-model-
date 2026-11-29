@@ -83,6 +83,8 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
   const [undo, setUndo] = useState<BranchState | null>(null);
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // The server says whether it switched anything off; a damaged request it wrote with the whole model is said.
+  const [wroteWhole, setWroteWhole] = useState(false);
   const [{ temperature, topK, seed }, setValues] = useState({ temperature: 1, topK: 0, seed: 0 });
   const [useCache, setUseCache] = useState(true);
   const controller = useRef<AbortController | null>(null);
@@ -103,7 +105,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
     setError(null);
     const cache = useCache;
     try {
-      await generate(
+      const done = await generate(
         {
           run_id: runId,
           step: checkpoint,
@@ -123,6 +125,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
         },
         control.signal,
       );
+      if (ablation && done && done.ablated === false) setWroteWhole(true);
     } catch (caught) {
       if (!control.signal.aborted) setError(caught);
     } finally {
@@ -215,6 +218,11 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
         <p className="explore-panel__note step-damaged">
           Written by the model with <span className="num">{formatCount(ablation.components.length)}</span> {ablation.components.length === 1 ? "part" : "parts"} switched off (see
           the banner above), so the server writes it without the key-value cache. The race below uses the whole model. Changing what is switched off starts the text again.
+        </p>
+      ) : null}
+      {wroteWhole ? (
+        <p className="explore-panel__note step-damaged" role="status">
+          Parts were asked to be switched off, but the server says it wrote this text with the whole model.
         </p>
       ) : null}
       {error ? <ErrorState error={error} /> : null}

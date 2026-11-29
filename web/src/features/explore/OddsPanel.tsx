@@ -18,7 +18,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import type { AblationRequest } from "../../api/types";
 import { useDebounced } from "../tokenisers/useDebounced";
-import { compareOdds, describeDamage, describeOdds, mergeOdds } from "./odds";
+import { compareOdds, describeDamage, describeOdds, formatBound, mergeOdds } from "./odds";
 import { Panel, type StageProps } from "./Panel";
 import { oddsQuery } from "./queries";
 
@@ -62,10 +62,13 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
     const { raw, baseline } = query.data.result.odds;
     const rows = compareOdds(baseline, raw);
     // A token outside a list has at most the probability of the list's last token.
-    const below = (list: typeof raw) => {
-      const bound = formatProbability(list[list.length - 1]?.prob ?? 0);
-      return bound.startsWith("<") ? bound : `≤ ${bound}`;
-    };
+    // Rounded up, so it never understates; "≤", never "<", so it is not taken for a measured value.
+    const below = (list: typeof raw) => (
+      <>
+        {formatBound(list[list.length - 1]?.prob ?? 0)}
+        <span className="visually-hidden"> (not listed)</span>
+      </>
+    );
     content = (
       <div className={query.isPlaceholderData ? "odds odds--stale" : "odds"} aria-busy={query.isPlaceholderData}>
         <p className="odds__said" aria-live="polite">
@@ -73,7 +76,7 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
         </p>
         <p className="explore-panel__note">
           Both are the models' own probabilities: temperature and top-k are set aside while parts are switched off. A token missing from one of the two lists of the{" "}
-          <span className="num">{raw.length}</span> likeliest has at most the probability of that list's last token, written ≤.
+          <span className="num">{raw.length}</span> likeliest has at most the probability of that list's last token: it is not listed, and the bound is written with ≤, rounded up.
         </p>
         <BarList
           items={rows.map((row) => ({

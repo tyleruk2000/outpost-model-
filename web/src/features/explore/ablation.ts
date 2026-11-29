@@ -10,7 +10,7 @@
  * Everything here is pure: parsing, writing, toggling, and checking against a model.
  */
 
-import type { AblationMode, AblationRequest, AppliedComponent, ArchInfo, SwitchedOff } from "../../api/types";
+import type { AblationEcho, AblationMode, AblationRequest, AppliedComponent, ArchInfo, SwitchedOff } from "../../api/types";
 
 const KIND_ORDER: Record<SwitchedOff["kind"], number> = { block: 0, head: 1, mlp: 2 };
 
@@ -24,24 +24,38 @@ function compare(a: SwitchedOff, b: SwitchedOff): number {
   return a.kind === "head" && b.kind === "head" ? a.head - b.head : 0;
 }
 
-/** Each part once, in model order: by layer, then the whole block, its heads, its MLP. */
+/**
+ * Each part once, in model order: by layer, then the whole block, its heads, its MLP.
+ * A block holds its own heads and MLP, so those are left out where their block is off.
+ */
 function tidy(parts: SwitchedOff[]): SwitchedOff[] {
+  const blocks = new Set(parts.filter((part) => part.kind === "block").map((part) => part.layer));
   const kept: SwitchedOff[] = [];
-  for (const part of [...parts].sort(compare)) if (!kept.some((one) => same(one, part))) kept.push(part);
+  for (const part of [...parts].sort(compare)) {
+    if (part.kind !== "block" && blocks.has(part.layer)) continue;
+    if (!kept.some((one) => same(one, part))) kept.push(part);
+  }
   return kept;
 }
 
-/** The parts the address names; anything it cannot read is left out. */
-export function parseOff(value: string | null): SwitchedOff[] {
-  if (!value) return [];
+/** The parts the address names (`parts`), and the entries it could not read (`unreadable`), as written. */
+export function readOff(value: string | null): { parts: SwitchedOff[]; unreadable: string[] } {
   const parts: SwitchedOff[] = [];
+  const unreadable: string[] = [];
+  if (!value) return { parts, unreadable };
   for (const entry of value.split(",")) {
     const head = /^h(\d+)\.(\d+)$/.exec(entry);
-    if (head) parts.push({ kind: "head", layer: Number(head[1]), head: Number(head[2]) });
     const layer = /^([mb])(\d+)$/.exec(entry);
-    if (layer) parts.push({ kind: layer[1] === "m" ? "mlp" : "block", layer: Number(layer[2]) });
+    if (head) parts.push({ kind: "head", layer: Number(head[1]), head: Number(head[2]) });
+    else if (layer) parts.push({ kind: layer[1] === "m" ? "mlp" : "block", layer: Number(layer[2]) });
+    else unreadable.push(entry);
   }
-  return tidy(parts);
+  return { parts: tidy(parts), unreadable };
+}
+
+/** The parts the address names; anything it cannot read is left out (`readOff` says what). */
+export function parseOff(value: string | null): SwitchedOff[] {
+  return readOff(value).parts;
 }
 
 /** The parts as the address writes them, in model order; "" for none. */
@@ -103,7 +117,12 @@ export function partName(part: SwitchedOff | AppliedComponent): string {
   }
 }
 
-/** What the server switched off, counted by kind: "4 heads, 1 attention bias and 1 MLP". */
+/** Names in a sentence: "a", "a and b", "a, b and c". */
+export function listed(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** Parts counted by kind: "4 heads, 1 attention bias and 1 MLP". */
 export function countApplied(components: AppliedComponent[]): string {
   const count = (kind: AppliedComponent["kind"]) => components.filter((one) => one.kind === kind).length;
   const said: string[] = [];
@@ -113,6 +132,46 @@ export function countApplied(components: AppliedComponent[]): string {
   if (heads) said.push(`${heads} ${heads === 1 ? "head" : "heads"}`);
   if (biases) said.push(`${biases} ${biases === 1 ? "attention bias" : "attention biases"}`);
   if (mlps) said.push(`${mlps} ${mlps === 1 ? "MLP" : "MLPs"}`);
-  if (said.length <= 1) return said[0] ?? "nothing";
-  return `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`;
+  return said.length === 0 ? "nothing" : listed(said);
+}
+
+/**
+ * What the server's echo really changed. In "mean" mode an attention bias is replaced
+ * by its own average, which is itself (`edits.py` `edit_attn_bias` leaves it as it is
+ * unless the mode is "zero"), so it is `unchanged` though the echo names it; every
+ * other part is `changed`.
+ */
+export function appliedEffect(echo: AblationEcho): { changed: AppliedComponent[]; unchanged: AppliedComponent[] } {
+  const keeps = (part: AppliedComponent) => echo.mode === "mean" && part.kind === "attn_bias";
+  return { changed: echo.components.filter((part) => !keeps(part)), unchanged: echo.components.filter(keeps) };
+}
+
+/** The most parts one request may name (`inspect/service.py` `MAX_SWITCHED_OFF`, before blocks are expanded). */
+export const MAX_SWITCHED_OFF = 200;
+
+/** What is switched off, resolved against a model: the parts it has, the request, and a note for anything left out. */
+export interface ResolvedOff {
+  off: SwitchedOff[];
+  ablation: AblationRequest | null;
+  /** In sentences, what the address asked for that is not sent. */
+  notes: string[];
+}
+
+/**
+ * The address's `off` and `mode` against `arch`: only parts the model has, nothing for
+ * a model that cannot switch parts off (`switching` false), and nothing sent when
+ * more parts are named than one request may carry.
+ */
+export function resolveOff(value: string | null, mode: AblationMode, arch: Pick<ArchInfo, "n_layer" | "n_head" | "has_mlp"> | undefined, switching: boolean): ResolvedOff {
+  if (!arch || !switching) return { off: [], ablation: null, notes: [] };
+  const { parts, unreadable } = readOff(value);
+  const { kept, dropped } = fitOff(parts, arch);
+  const notes: string[] = [];
+  if (dropped.length) notes.push(`This model has no ${listed(dropped.map(partName))}: ${dropped.length === 1 ? "it is" : "they are"} left out.`);
+  if (unreadable.length) notes.push(`The address names ${listed(unreadable.map((entry) => `"${entry}"`))}, which ${unreadable.length === 1 ? "is not a part" : "are not parts"}: left out.`);
+  if (kept.length > MAX_SWITCHED_OFF) {
+    notes.push(`${kept.length} parts are chosen, and the server takes at most ${MAX_SWITCHED_OFF} at once, so nothing is switched off. Switch off whole blocks instead of their heads one by one.`);
+    return { off: kept, ablation: null, notes };
+  }
+  return { off: kept, ablation: toRequest(kept, mode), notes };
 }

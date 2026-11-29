@@ -40,9 +40,12 @@ function switchable(component: AttributedComponent): SwitchedOff | null {
   return null;
 }
 
-/** A contribution's name within its layer ("Head 2"), or in full ("Layer 1, head 2"). */
-function contributionName(component: AttributedComponent, full: boolean): string {
-  if (component.kind === "embed") return full ? "Embeddings" : "Token and position";
+/**
+ * A contribution's name within its layer ("Head 2"), or in full ("Layer 1, head 2").
+ * The embeddings are the token's vector, plus its position's in a model that has them.
+ */
+function contributionName(component: AttributedComponent, full: boolean, positions = true): string {
+  if (component.kind === "embed") return full ? "Embeddings" : positions ? "Token and position" : "Token (no position embeddings)";
   const layer = component.layer ?? 0;
   if (component.kind === "head") return full ? partName({ kind: "head", layer, head: component.head ?? 0 }) : `Head ${(component.head ?? 0) + 1}`;
   if (component.kind === "mlp") return full ? partName({ kind: "mlp", layer }) : "MLP";
@@ -67,6 +70,8 @@ export function describePushes(contributions: Contribution[], measure: Measure):
 
 export interface AttributionProps extends StageProps {
   arch: ArchInfo;
+  /** Whether the model has position embeddings, which the embeddings' part then includes. */
+  positions?: boolean;
   off: SwitchedOff[];
   mode: AblationMode;
   /** What the damaged requests send; null when nothing is off. */
@@ -75,7 +80,7 @@ export interface AttributionProps extends StageProps {
   onMode: (mode: AblationMode) => void;
 }
 
-export function Attribution({ inputs, position, result, arch, off, mode, ablation, onChangeOff, onMode }: AttributionProps) {
+export function Attribution({ inputs, position, result, arch, positions = true, off, mode, ablation, onChangeOff, onMode }: AttributionProps) {
   const pickerId = useId();
   const [chosen, setChosen] = useState<number | null>(null);
   const [order, setOrder] = useState<Order>("model");
@@ -103,7 +108,7 @@ export function Attribution({ inputs, position, result, arch, off, mode, ablatio
       const offNow = part ? isOff(off, part) : false;
       return {
         key: `${one.component.kind}-${one.component.layer}-${one.component.head}`,
-        label: contributionName(one.component, order === "size"),
+        label: contributionName(one.component, order === "size", positions),
         value: one[measure],
         group: order === "model" ? groupOf(one.component) : undefined,
         // A part off with its whole block goes back on with the block.

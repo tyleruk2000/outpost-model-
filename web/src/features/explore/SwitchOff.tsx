@@ -13,12 +13,12 @@
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import type { AblationMode, AblationRequest, ArchInfo, SwitchedOff } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { countApplied, isOff, partName, toggle } from "./ablation";
+import { appliedEffect, countApplied, isOff, listed, partName, toggle } from "./ablation";
 import { oddsQuery, type PromptInputs } from "./queries";
 import "./attribution.css";
 
@@ -31,17 +31,6 @@ export function switchName(part: SwitchedOff): string {
 /** What replaces a part, in words. */
 const MODE_WORDS: Record<AblationMode, string> = { zero: "zeros", mean: "its average over the prompt" };
 
-/** A list of names in a sentence: "a", "a and b", "a, b and c". */
-function listed(names: string[]): string {
-  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
-/** The parts asked for that this model does not have, in a sentence; null for none. */
-export function droppedNote(dropped: SwitchedOff[]): string | null {
-  if (dropped.length === 0) return null;
-  return `This model has no ${listed(dropped.map(partName))}: ${dropped.length === 1 ? "it is" : "they are"} left out.`;
-}
-
 export interface SwitchOffControlsProps {
   arch: ArchInfo;
   off: SwitchedOff[];
@@ -52,6 +41,10 @@ export interface SwitchOffControlsProps {
 
 export function SwitchOffControls({ arch, off, mode, onChange, onMode }: SwitchOffControlsProps) {
   const name = useId();
+  // Shown at once: the address, which holds the mode, catches up a moment later.
+  const [shownMode, setShownMode] = useState(mode);
+  useEffect(() => setShownMode(mode), [mode]);
+  const blocksOff = off.filter((one) => one.kind === "block").map((one) => one.layer + 1);
   const layers = Array.from({ length: arch.n_layer }, (_, layer) => layer);
   const heads = Array.from({ length: arch.n_head }, (_, head) => head);
   const hasMlp = arch.has_mlp !== false;
@@ -65,10 +58,10 @@ export function SwitchOffControls({ arch, off, mode, onChange, onMode }: SwitchO
         <button
           type="button"
           className={pressed ? "switch-grid__toggle switch-grid__toggle--off" : "switch-grid__toggle"}
-          aria-label={switchName(part)}
+          // The visible state is in the name too ("…, now off"), and why a toggle cannot be used.
+          aria-label={`${switchName(part)}, now ${pressed ? "off" : "on"}${inBlock ? `, with block ${part.layer + 1}` : ""}`}
           aria-pressed={pressed}
           disabled={inBlock}
-          title={inBlock ? `Off with block ${part.layer + 1}` : undefined}
           onClick={() => onChange(toggle(off, part))}
         >
           {pressed ? "off" : "on"}
@@ -108,6 +101,12 @@ export function SwitchOffControls({ arch, off, mode, onChange, onMode }: SwitchO
           </tbody>
         </table>
       </TableScroll>
+      {blocksOff.length ? (
+        <p className="explore-panel__note">
+          The heads{hasMlp ? " and MLP" : ""} of {blocksOff.length === 1 ? "block" : "blocks"} {listed(blocksOff.map(String))} are off with the whole block, so they
+          cannot be chosen one by one; switch the block back on and every part of it comes back.
+        </p>
+      ) : null}
       {hasMlp ? null : (
         <p className="explore-panel__note">
           This model was trained without MLP layers, so there is no MLP to switch off; a whole block here is its heads and its attention bias.
@@ -118,7 +117,16 @@ export function SwitchOffControls({ arch, off, mode, onChange, onMode }: SwitchO
           <legend className="field__label">Replace each part switched off with</legend>
           {(["zero", "mean"] as const).map((one) => (
             <label key={one} className="switch-off__choice">
-              <input type="radio" name={name} value={one} checked={mode === one} onChange={() => onMode(one)} />
+              <input
+                type="radio"
+                name={name}
+                value={one}
+                checked={shownMode === one}
+                onChange={() => {
+                  setShownMode(one);
+                  onMode(one);
+                }}
+              />
               {one === "zero" ? "Zeros" : "Its average over the prompt"}
             </label>
           ))}
@@ -136,18 +144,18 @@ export interface DamagedBannerProps {
   position: number;
   /** What is switched off and how, as the requests send it. */
   ablation: AblationRequest;
-  /** Parts the address named that this model does not have. */
-  dropped: SwitchedOff[];
+  /** In sentences, what the address asked for that is not sent. */
+  notes: string[];
   onPutBack: () => void;
 }
 
-export function DamagedBanner({ inputs, position, ablation, dropped, onPutBack }: DamagedBannerProps) {
+export function DamagedBanner({ inputs, position, ablation, notes, onPutBack }: DamagedBannerProps) {
   const heading = useId();
   // The same request as the odds panel's, so the echo costs nothing more.
   const query = useQuery({ ...oddsQuery(inputs, position, 1, null, ablation), placeholderData: keepPreviousData });
   const asked = ablation.components.length;
-  const note = droppedNote(dropped);
   const echo = query.data?.result.ablation;
+  const effect = echo ? appliedEffect(echo) : null;
 
   return (
     <section className="damaged" aria-labelledby={heading}>
@@ -170,22 +178,34 @@ export function DamagedBanner({ inputs, position, ablation, dropped, onPutBack }
           </li>
         ))}
       </ul>
-      {note ? <p className="damaged__dropped">{note}</p> : null}
+      {notes.map((note) => (
+        <p key={note} className="damaged__dropped">
+          {note}
+        </p>
+      ))}
       {query.isPending ? (
         <Loading label="Asking the server what it switched off" />
       ) : query.isError ? (
         <ErrorState error={query.error} retry={() => void query.refetch()} />
-      ) : echo ? (
+      ) : echo && effect ? (
         <div className={query.isPlaceholderData ? "damaged__echo damaged__echo--stale" : "damaged__echo"}>
           <p>
-            The server switched off {countApplied(echo.components)} (<span className="num">{formatCount(echo.count)}</span> {echo.count === 1 ? "part" : "parts"}).
+            {echo.mode === "mean" ? "The server replaced " : "The server switched off "}
+            {countApplied(effect.changed)} (<span className="num">{formatCount(effect.changed.length)}</span> {effect.changed.length === 1 ? "part" : "parts"})
+            {echo.mode === "mean" ? " by their average over the prompt" : ""}.
+            {effect.unchanged.length
+              ? ` ${listed(effect.unchanged.map(partName))} ${effect.unchanged.length === 1 ? "is" : "are"} left as ${effect.unchanged.length === 1 ? "it is" : "they are"}: the same at every token, so ${effect.unchanged.length === 1 ? "its" : "each one's"} average is itself.`
+              : ""}
           </p>
           <p className="damaged__note">{echo.note}</p>
           <details className="damaged__details">
-            <summary>Every part the server switched off</summary>
+            <summary>Every part the server {echo.mode === "mean" ? "replaced" : "switched off"}</summary>
             <ul>
-              {echo.components.map((part) => (
+              {effect.changed.map((part) => (
                 <li key={`${part.kind}-${part.layer}-${part.head}`}>{partName(part)}</li>
+              ))}
+              {effect.unchanged.map((part) => (
+                <li key={`${part.kind}-${part.layer}-${part.head}`}>{partName(part)}: named, but left as it is</li>
               ))}
             </ul>
           </details>

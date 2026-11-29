@@ -1,15 +1,18 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AblationRequest, AppliedComponent, AttributionRequest, Candidate, Contribution, GenerateRequest, InspectRequest, KindInfo, RunInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
+import { SwitchOffControls } from "./SwitchOff";
 
 const NEW = "aaaaaaaaaaaa";
 const ZERO_NOTE = "Each part switched off adds zero to the residual stream: it is gone.";
-const MEAN_NOTE = "Each part switched off adds its average output over the prompt instead of its output at each token.";
+// The server's own notes, word for word (`inspect/service.py` `MODE_NOTES`).
+const MEAN_NOTE =
+  "Each part switched off adds its average output over the prompt instead of its output at each token. A block's attention bias is the same at every token, so its average is itself: a block switched off this way keeps its attention bias, and adds the block's average output, not nothing.";
 
 function run(id: string): RunInfo {
   return {
@@ -113,12 +116,12 @@ function attributionRoute(requests: AttributionRequest[], hasMlp = true) {
   };
 }
 
-function generateRoute(requests: GenerateRequest[]) {
+function generateRoute(requests: GenerateRequest[], ablated?: boolean) {
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as GenerateRequest;
     requests.push(body);
     const step = { index: 0, token: { id: 2, text: "b" }, candidates: DAMAGED, ms: 1, cache_used: false, computed_positions: 3, reused_positions: 0 };
-    return streamResponse([`data: ${JSON.stringify(step)}\n\n`, `data: ${JSON.stringify({ done: true, text: "Hi!b", total_ms: 1, ablated: body.ablation !== undefined })}\n\n`]);
+    return streamResponse([`data: ${JSON.stringify(step)}\n\n`, `data: ${JSON.stringify({ done: true, text: "Hi!b", total_ms: 1, ablated: ablated ?? body.ablation !== undefined })}\n\n`]);
   };
 }
 
@@ -232,9 +235,9 @@ describe("Attribution and switching off", () => {
     fakeFetch(routes(recorded));
     renderAt(`/explore?run=${NEW}`);
     const grid = await switchGrid();
-    await userEvent.click(within(grid).getByRole("button", { name: "Switch off layer 1, head 2" }));
+    await userEvent.click(within(grid).getByRole("button", { name: /^Switch off layer 1, head 2,/ }));
     await waitFor(() => expect(address().get("off")).toBe("h0.1"));
-    expect(within(grid).getByRole("button", { name: "Switch off layer 1, head 2" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(grid).getByRole("button", { name: /^Switch off layer 1, head 2,/ })).toHaveAttribute("aria-pressed", "true");
 
     await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
     expect(damagedOdds(recorded)[0]?.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 1 }], mode: "zero" });
@@ -297,11 +300,56 @@ describe("Attribution and switching off", () => {
     fakeFetch(routes(recorded));
     renderAt(`/explore?run=${NEW}&off=h1.0`);
     const grid = await switchGrid();
-    await userEvent.click(within(grid).getByRole("button", { name: "Switch off block 2" }));
+    await userEvent.click(within(grid).getByRole("button", { name: /^Switch off block 2,/ }));
     await waitFor(() => expect(address().get("off")).toBe("b1"));
-    const head = within(grid).getByRole("button", { name: "Switch off layer 2, head 1" });
+    const head = within(grid).getByRole("button", { name: /^Switch off layer 2, head 1,/ });
     expect(head).toHaveAttribute("aria-pressed", "true");
     expect(head).toBeDisabled();
+    // The visible state is in the name, and why it cannot be chosen is said in words.
+    expect(head).toHaveAccessibleName("Switch off layer 2, head 1, now off, with block 2");
+    expect(head).toHaveTextContent("off");
+    expect(await attributionPanel()).toHaveTextContent(/The heads and MLP of block 2 are off with the whole block/);
+  });
+
+  it("says, for a block switched off by its average, that its attention bias is left as it is", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}&off=b1&mode=mean`);
+    const banner = await screen.findByRole("region", { name: "The model is damaged" });
+    await waitFor(() =>
+      expect(banner).toHaveTextContent(
+        "The server replaced 2 heads and 1 MLP (3 parts) by their average over the prompt. Layer 2 attention bias is left as it is: the same at every token, so its average is itself.",
+      ),
+    );
+    expect(banner).not.toHaveTextContent(/server switched off/);
+    expect(within(banner).getByText(MEAN_NOTE)).toBeInTheDocument();
+    expect(within(banner).getByText("Layer 2 attention bias: named, but left as it is")).toBeInTheDocument();
+  });
+
+  it("shows the chosen mode at once, before the address catches up", () => {
+    // The owner has not changed `mode` yet (the address updates in a transition): the radio shows the choice anyway.
+    const onMode = vi.fn();
+    render(<SwitchOffControls arch={ARCH} off={[{ kind: "mlp", layer: 1 }]} mode="zero" onChange={() => undefined} onMode={onMode} />);
+    const mean = screen.getByRole("radio", { name: /Its average over the prompt/ });
+    fireEvent.click(mean);
+    expect(mean).toBeChecked();
+    expect(onMode).toHaveBeenCalledWith("mean");
+  });
+
+  it("says which entries of the address are not parts", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}&off=h0.0,zz`);
+    const banner = await screen.findByRole("region", { name: "The model is damaged" });
+    expect(within(banner).getByText('The address names "zz", which is not a part: left out.')).toBeInTheDocument();
+  });
+
+  it("names the embeddings' part as the token alone in a model without position embeddings", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded, { "/api/runs": { body: [{ ...run(NEW), config: { ...run(NEW).config, use_position: false } }] } }));
+    renderAt(`/explore?run=${NEW}`);
+    const chart = await within(await attributionPanel()).findByRole("group", { name: /Direct pushes/ });
+    expect(within(chart).getByRole("list", { name: "Embeddings" })).toHaveTextContent("Token (no position embeddings)");
   });
 
   it("writes Step through from the damaged model", async () => {
@@ -313,6 +361,22 @@ describe("Attribution and switching off", () => {
     await userEvent.click(within(step).getByRole("button", { name: "Next token" }));
     await waitFor(() => expect(recorded.generates).toHaveLength(1));
     expect(recorded.generates[0]?.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 0 }], mode: "mean" });
+    expect(step).not.toHaveTextContent("the server says it wrote this text with the whole model");
+
+    // The cache race is the whole model's, as the note says.
+    expect(step).toHaveTextContent("The race below uses the whole model.");
+    await userEvent.click(within(step).getByRole("button", { name: "Race: cache on against cache off" }));
+    await waitFor(() => expect(recorded.generates.length).toBeGreaterThanOrEqual(3));
+    expect(recorded.generates.slice(1).every((request) => request.ablation === undefined)).toBe(true);
+  });
+
+  it("says so when the server wrote with the whole model though parts were asked to be off", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded, { "POST /api/generate": generateRoute(recorded.generates, false) }));
+    renderAt(`/explore?run=${NEW}&off=h0.0`);
+    const step = await screen.findByRole("region", { name: "Step through" });
+    await userEvent.click(within(step).getByRole("button", { name: "Next token" }));
+    expect(await within(step).findByText(/the server says it wrote this text with the whole model/)).toBeInTheDocument();
   });
 
   it("leaves out parts the model does not have, and says so", async () => {

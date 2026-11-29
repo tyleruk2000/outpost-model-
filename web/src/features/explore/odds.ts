@@ -88,6 +88,24 @@ export function compareOdds(before: Candidate[], after: Candidate[]): DamageRow[
 }
 
 /**
+ * An upper bound on a probability, as a whole percentage that never understates it:
+ * "at most 11%" for 0.104 (rounded up), "under 1%" below 1%, and "0%" for 0 (a token
+ * listed after one of probability 0 has 0 too).
+ */
+export function formatAtMost(prob: number): string {
+  if (prob <= 0) return "0%";
+  if (prob < 0.01) return "under 1%";
+  // Less a hair, so a value like 0.1 that is 10.000000000000002 in floating point stays 10.
+  return `at most ${Math.ceil(prob * 100 - 1e-9)}%`;
+}
+
+/** The same bound to a tenth of a percent, as `formatProbability` writes values: "≤ 15.1%", or "≤ 0.1%" below that. */
+export function formatBound(prob: number): string {
+  if (prob <= 0) return "0.0%";
+  return `≤ ${(Math.max(1, Math.ceil(prob * 1000 - 1e-9)) / 10).toFixed(1)}%`;
+}
+
+/**
  * What switching parts off did to one token's probability, in words: `id`'s
  * probability in the whole model's `before` against the damaged model's `after`. A
  * token missing from `after` is said to be below its last listed probability, which
@@ -98,8 +116,8 @@ export function describeChange(before: Candidate[], after: Candidate[], id: numb
   const now = after.find((candidate) => candidate.id === id);
   const name = exactText(was?.text ?? now?.text ?? "");
   const last = after[after.length - 1];
-  const from = was ? formatPercent(was.prob) : `at most ${formatPercent(before[before.length - 1]?.prob ?? 0)}`;
-  const to = now ? formatPercent(now.prob) : `at most ${formatPercent(last?.prob ?? 0)}, no longer among the ${after.length} likeliest`;
+  const from = was ? formatPercent(was.prob) : formatAtMost(before[before.length - 1]?.prob ?? 0);
+  const to = now ? formatPercent(now.prob) : `${formatAtMost(last?.prob ?? 0)}, no longer among the ${after.length} likeliest`;
   return `${name} went from ${from} to ${to}.`;
 }
 
