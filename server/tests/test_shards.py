@@ -341,7 +341,8 @@ def test_a_runs_config_records_the_data_it_trained_on_and_says_when_that_changes
     assert check["state"] == "same" and check["recorded"] == recorded
 
     assert recorded["sampling_plan"]["train_tokens"] == dataset["train_chars"]  # a character tokeniser
-    assert check["epochs_done"] == pytest.approx(2 / recorded["sampling_plan"]["steps_per_epoch"])
+    plan = recorded["sampling_plan"]
+    assert check["epochs_done"] == pytest.approx(2 * config["batch_size"] * config["block_size"] / plan["train_tokens"])
 
     # Kept as text files instead: the fingerprint is of the content, so it is the same.
     make_old_form(lab, config["dataset_id"])
@@ -440,3 +441,44 @@ def test_sampling_is_a_setting_an_experiment_may_change(lab):
     assert base["sampling"] == variant["sampling"] == "epochs"
     default, _ = experiments.build_configs(entry, "0123456789ab", "0123456789ab", None, {})
     assert default["sampling"] == "random"
+
+
+def test_two_waiters_on_one_encode_get_sources_of_their_own(lab, monkeypatch):
+    dataset_id, tokeniser_id = char_split(lab)
+    real = encoded._encode_here
+
+    def slow(job, tokeniser, text):
+        threading.Event().wait(0.3)  # long enough for the second caller to join the same encode
+        return real(job, tokeniser, text)
+
+    monkeypatch.setattr(encoded, "_encode_here", slow)
+    before = encoded.encodes
+    got: list[TokenSource] = []
+    callers = [threading.Thread(target=lambda: got.append(encoded.token_source(lab.data_dir, dataset_id, tokeniser_id, "train")))
+               for _ in range(2)]  # fmt: skip
+    for caller in callers:
+        caller.start()
+    for caller in callers:
+        caller.join()
+    assert encoded.encodes == before + 1 and len(got) == 2 and got[0] is not got[1]
+    expected = load_tokeniser(lab.data_dir, tokeniser_id).encode(load_split(lab.data_dir, dataset_id, "train"))
+    got[0].close()
+    assert len(got[0]) == 0 and got[1].tensor().tolist() == expected  # the other is untouched
+
+
+def test_one_step_still_works_after_a_run_on_the_same_dataset_has_ended(lab):
+    config = sample_config(lab, steps=2, warmup_steps=1, eval_interval=2, checkpoint_interval=2)
+    first = start(lab, config)
+    assert wait_for_status(lab.client, first["id"], "finished", "failed")["status"] == "finished"
+    assert lab.client.post(f"/api/runs/{first['id']}/one-step", json={"steps": 1}).status_code == 200  # keeps its inputs
+    second = start(lab, config)
+    assert wait_for_status(lab.client, second["id"], "finished", "failed")["status"] == "finished"
+    r = lab.client.post(f"/api/runs/{first['id']}/one-step", json={"steps": 2})  # its kept inputs, after a run closed its own
+    assert r.status_code == 200, r.json()
+
+
+def test_the_sampling_setting_sits_in_the_training_group():
+    from modellab.kinds.gpt_kind import GPTKind
+
+    [field] = [field for field in GPTKind().settings()["fields"] if field["name"] == "sampling"]
+    assert field["group"] == "Training" and field["choices"] == ["random", "epochs"] and field["default"] == "random"

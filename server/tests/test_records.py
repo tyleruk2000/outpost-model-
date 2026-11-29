@@ -246,13 +246,16 @@ def test_a_conversion_cut_short_after_its_records_moved_in_can_be_made_again(lab
     folder = lab.data_dir / "datasets" / made.id
     real = store._write_json
 
+    class LabStopped(BaseException):
+        """The process ending between moving data/ in and writing the manifest."""
+
     def lab_stops(path, value):
         if path.name == "info.json":
-            raise OSError(5, "the lab stopped")  # between moving data/ in and writing the manifest
+            raise LabStopped
         real(path, value)
 
     monkeypatch.setattr(store, "_write_json", lab_stops)
-    with pytest.raises(OSError):
+    with pytest.raises(LabStopped):
         store.convert_dataset(lab.data_dir, made.id)
     monkeypatch.setattr(store, "_write_json", real)
     assert (folder / "data").is_dir() and get_dataset(lab.data_dir, made.id).format_version == 1
@@ -314,3 +317,36 @@ def test_a_large_old_dataset_converts_in_the_background_with_progress(lab, tmp_p
     assert get_dataset(lab.data_dir, made.id).format_version == 2
     progress = [event for event in events if event["type"] == "dataset.progress" and event["stage"] == "convert"]
     assert progress and progress[-1]["done"] == progress[-1]["total"] == 4
+
+
+def test_a_manifest_that_cannot_be_written_is_a_lab_error_and_leaves_no_records(lab, monkeypatch):
+    from modellab.datasets import store
+
+    made = create_dataset(lab.data_dir, "Sample", None)
+    make_old_form(lab, made.id)
+    real = store._write_json
+
+    def disk_full(path, value):
+        if path.name == "info.json":
+            raise OSError(28, "No space left on device")
+        real(path, value)
+
+    monkeypatch.setattr(store, "_write_json", disk_full)
+    r = lab.client.post(f"/api/datasets/{made.id}/convert")
+    assert r.status_code == 500 and r.json()["error"]["code"] == "conversion_failed"
+    assert not (lab.data_dir / "datasets" / made.id / "data").exists()
+    assert get_dataset(lab.data_dir, made.id).format_version == 1
+
+
+def test_conversion_progress_reaches_its_total_when_each_split_is_one_document(lab, tmp_path):
+    from modellab.datasets import store
+
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"a.txt": "a" * 500, "b.txt": "b" * 500})))
+    make_old_form(lab, made.id)
+    folder = lab.data_dir / "datasets" / made.id
+    info = json.loads((folder / "info.json").read_text())
+    info["files"][0]["chars"] = 400  # the lengths no longer cut the text: one document a split
+    (folder / "info.json").write_text(json.dumps(info))
+    seen = []
+    store._convert(lab.data_dir, get_dataset(lab.data_dir, made.id), folder, lambda done, total: seen.append((done, total)))
+    assert seen[-1] == (4, 4)

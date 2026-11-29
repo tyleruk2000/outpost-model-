@@ -27,7 +27,8 @@ resumable). This module reads them:
   in a shuffled order, instead of the lab's default of independent random starts.
 
 Sharing and deleting: a `TokenSource` never changes once made (until its owner closes
-it), so any number of threads may read it at once. A mapped split holds one file handle
+it), so any number of threads may read it at once. Each caller of
+`encoded.token_source` is given a source of its own over the same files. A mapped split holds one file handle
 per shard while it is open: a 5 GB split in 64 MB shards is about 80, well under any
 system's limit; the worker closes a run's sources when the run ends. Shards are never written in place: a new encode writes new files
 and renames them over the old names, so a reader's map keeps the file it opened. When
@@ -116,10 +117,10 @@ class TokenSource:
         return self._offsets[-1]
 
     def close(self) -> None:
-        """Let go of the shards: their maps and file handles are released once nothing
-        else holds them, and the source is empty from then on. For the one that owns the
-        source, once nothing reads it (the worker, when a run ends): a reader still
-        reading would find nothing left to read."""
+        """Let go of the shards: this source's maps and file handles are released once
+        nothing else holds them, and it is empty from then on. Every caller of
+        `encoded.token_source` gets a source of its own, so closing one (the worker, when
+        a run ends) never touches another reader's; only the source's owner closes it."""
         self._arrays, self._offsets = [], [0]
 
     @property
@@ -173,14 +174,18 @@ class EpochOrder:
     (an "epoch"), in an order shuffled afresh for each pass.
 
     A sequence is `block_size` inputs and one more token for the last target; sequences
-    start `block_size` apart, so every token is an input exactly once per pass (the
+    start `block_size` apart, so every token is an input at most once per pass (the
     extra target token is the next sequence's first input). Each pass first moves the
     cut by an offset in [0, block_size), so the cuts fall in other places from pass to
     pass and no boundary is always a boundary. A pass holds the same number of
-    sequences whatever its offset, `(tokens - block_size) // block_size`; the
-    `sequences % batch_size` left over after its last whole batch are dropped from that
-    pass (other ones each pass, since the order is shuffled), so every step is a full
-    batch.
+    sequences whatever its offset, `(tokens - block_size) // block_size`, so every pass
+    has the same number of steps and a step's place follows from its number. Some
+    tokens are therefore not used in a pass: those before the offset, at the tail up to
+    one more sequence that would fit for a small offset, and the
+    `sequences % batch_size` sequences left over after the last whole batch (other ones
+    each pass, since the order is shuffled), so every step is a full batch. Using that
+    one extra sequence would make passes of different lengths, and the step-to-pass
+    arithmetic a running count; it is left out for that.
 
     The lab's default, random windows, is different: every window starts at an
     independent random place, so in any short run some text is seen many times and

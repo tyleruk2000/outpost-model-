@@ -100,6 +100,17 @@ class CleaningStep(BaseModel):
         return {key: getattr(self, key) for key in _OPTIONS.get(self.name, [])}
 
 
+def stored_steps(steps: list | None) -> list[dict]:
+    """Cleaning steps as a kept request holds them, read leniently: a request kept by an
+    earlier version of the lab held every option on every step, so each step keeps only
+    its name and the options it uses."""
+    return [
+        {"name": step["name"], **{key: step[key] for key in _OPTIONS.get(step.get("name"), []) if key in step}}
+        for step in steps or []
+        if isinstance(step, dict) and "name" in step
+    ]
+
+
 # The options each step uses; a step not listed takes none.
 _OPTIONS = {"min_length": ["min_chars"], "near_duplicates": ["threshold"], "language": ["script", "min_share"]}
 

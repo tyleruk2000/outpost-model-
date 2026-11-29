@@ -67,8 +67,12 @@ def check_trained_on(data_dir, config: dict, step: int = 0) -> dict:
         return {"state": "not_recorded", "recorded": None, "now": None, "epochs_done": None,
                 "message": "This run was made before runs recorded exactly what they trained on."}  # fmt: skip
     plan = recorded.get("sampling_plan") or {}
-    per_epoch = plan.get("steps_per_epoch")
-    epochs_done = step / per_epoch if per_epoch else None
+    epochs_done = None
+    if plan.get("mode") == "epochs" and plan.get("steps_per_epoch"):
+        epochs_done = step / plan["steps_per_epoch"]
+    elif plan.get("train_tokens"):
+        # Random windows: the input tokens so far over the tokens of the training split.
+        epochs_done = step * plan["tokens_per_step"] / plan["train_tokens"]
     try:
         now = trained_on(data_dir, {**config, "sampling": recorded.get("sampling", "random")})
     except (LabError, OSError) as error:

@@ -183,8 +183,11 @@ Two ways of choosing windows, the run setting **Sampling**:
   (`epochs_done`, 1.5 for one and a half). A run stopped and carried on continues the
   same pass at the same place: the order follows from the seed, the pass and the step.
 
-This is how pretraining reads its data: each token is an input once per epoch, and
-nothing is seen twice before everything has been seen once. Large language models are
+This is how pretraining reads its data: each token is an input at most once per epoch,
+and nothing is seen twice before everything has been seen once. (A few tokens are not
+used in a given pass: those before its offset, at most one more sequence at the end
+that would fit for a small offset (every pass is kept the same length so a step's place
+follows from its number), and the dropped part batch.) Large language models are
 pretrained for about one epoch over far more text than they could pass over many
 times, because new text teaches more than a repeat. Fine-tuning, on a small dataset,
 usually runs a few epochs. The estimate before a run (`/api/kinds/gpt/estimate`, its

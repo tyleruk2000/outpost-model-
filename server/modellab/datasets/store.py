@@ -471,7 +471,7 @@ def _convert(data_dir: Path, info: DatasetInfo, directory: Path, progress) -> Da
         results, old_hashes = {}, {}
         total = 2 * max(1, len(info.files))
         done = 0
-        for split in ("train", "val"):
+        for number, split in enumerate(("train", "val"), start=1):
             data = (directory / f"{split}.txt").read_bytes()
             old_hashes[records.FILE_SPLITS[split]] = hashlib.sha256(data).hexdigest()
             text = data.decode("utf-8")
@@ -488,6 +488,9 @@ def _convert(data_dir: Path, info: DatasetInfo, directory: Path, progress) -> Da
                     if progress is not None:
                         progress(done, total)
             results[split] = writer.close()
+            done = number * total // 2  # a split kept as one document counts as all its documents
+            if progress is not None:
+                progress(done, total)
         manifest = records.describe(results["train"], results["val"], [])
         if {name: split["text_sha256"] for name, split in manifest["splits"].items()} != old_hashes:
             raise LabError(
@@ -521,7 +524,16 @@ def _convert(data_dir: Path, info: DatasetInfo, directory: Path, progress) -> Da
                     "old_files_kept": True,
                 },
             )
-            _write_json(directory / "info.json", asdict(converted))
+            try:
+                _write_json(directory / "info.json", asdict(converted))
+            except OSError as error:
+                shutil.rmtree(directory / records.DATA_FOLDER, ignore_errors=True)  # back as it was
+                raise LabError(
+                    "conversion_failed",
+                    f"The manifest of the dataset {info.name!r} could not be written: {error.strerror or error}.",
+                    f"Nothing was changed. Check that the lab may change files in {directory}, then convert it again.",
+                    status=500,
+                ) from error
         return converted
     finally:
         shutil.rmtree(staging, ignore_errors=True)

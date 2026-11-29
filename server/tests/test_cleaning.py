@@ -198,3 +198,24 @@ def test_a_passage_of_white_space_alone_is_left_to_the_minimum_length_rule():
     cleaner.clean("Words here.\n\n   \n\n   \n\nMore words.")
     duplicates, short = cleaner.funnel()["steps"]
     assert duplicates["dropped"] == 0 and short["dropped"] == 2  # both, though the same
+
+
+def test_a_retry_reads_a_request_kept_with_every_option_on_every_step(lab, monkeypatch):
+    import json
+
+    from test_datasets import wait_built
+
+    from modellab.datasets import builds
+
+    monkeypatch.setattr(builds, "IN_REQUEST_BYTES", 1)
+    monkeypatch.setattr(builds, "READ", lambda manifest, out, progress, **options: (_ for _ in ()).throw(RuntimeError("fails")))
+    made = post(lab, "same\n\nsame", [{"name": "exact_duplicates"}]).json()
+    assert wait_built(lab, made["id"]).status == "failed"
+    request = lab.data_dir / "datasets" / made["id"] / "request.json"
+    kept = json.loads(request.read_text())
+    kept["cleaning"] = [{"name": "exact_duplicates", "min_chars": 20, "threshold": 0.8, "script": "latin", "min_share": 0.5}]
+    request.write_text(json.dumps(kept))  # as an earlier version of the lab kept it
+    monkeypatch.undo()
+    monkeypatch.setattr(builds, "IN_REQUEST_BYTES", 1)
+    assert lab.client.post(f"/api/datasets/{made['id']}/retry").status_code == 200
+    assert wait_built(lab, made["id"]).cleaning["steps"][0]["name"] == "exact_duplicates"

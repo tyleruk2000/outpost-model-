@@ -46,7 +46,7 @@ from modellab.datasets import fetch as fe
 from modellab.datasets import hub, hub_rows, records
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
-from modellab.datasets.cleaning import CleaningStep
+from modellab.datasets.cleaning import CleaningStep, stored_steps
 from modellab.datasets.store import (
     _ID_PATTERN,
     SAMPLE_PATH,
@@ -649,7 +649,8 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
         try:
             request = json.loads((_datasets_dir(data_dir) / dataset_id / REQUEST_FILE).read_text(encoding="utf-8"))
             sources = _SOURCES.validate_python(request["sources"])
-            steps = check_cleaning(request.get("cleaning"))  # a request kept before cleaning existed has none
+            # A request kept before cleaning existed has none; an older one, every option on every step.
+            steps = check_cleaning(stored_steps(request.get("cleaning")))
         except (OSError, ValueError, KeyError, TypeError, LabError):
             raise LabError(
                 "dataset_not_retryable",

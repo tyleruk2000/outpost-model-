@@ -84,7 +84,7 @@ class _Job:
     total: int = 0  # characters in the text
     cancel: threading.Event = field(default_factory=threading.Event)
     finished: threading.Event = field(default_factory=threading.Event)
-    result: sh.TokenSource | None = None
+    result: list[dict] | None = None  # the split's shards, once made (each waiter opens its own source)
     error: BaseException | None = None
     child_started: bool = False  # a child process has loaded the text and is encoding it
 
@@ -259,7 +259,9 @@ def token_source(
             continue  # stopped for its last waiter just as this one joined: start again
         if job.error is not None:
             raise job.error
-        return job.result
+        # Each caller opens its own source, so closing one (a run that ended) leaves
+        # the others' maps alone.
+        return sh.TokenSource.open(job.folder, job.result, job.tokeniser["dtype"])
 
 
 def known_tokens(data_dir: Path, dataset_id: str, tokeniser_id: str, split: Split = "train") -> int | None:
@@ -415,8 +417,9 @@ def _make(job: _Job, tokeniser, tokeniser_type: str, source: dict) -> None:
             shards = _encode_here(job, tokeniser, text)
             del text
         _record(job, shards)
-        job.result = sh.TokenSource.open(job.folder, shards, job.tokeniser["dtype"])
-        logger.info("Encoded %s into %d shards (%d tokens) in %.1f s", job.folder, len(shards), len(job.result), time.monotonic() - started)
+        job.result = shards
+        tokens = sum(shard["tokens"] for shard in shards)
+        logger.info("Encoded %s into %d shards (%d tokens) in %.1f s", job.folder, len(shards), tokens, time.monotonic() - started)
     except BaseException as error:  # noqa: BLE001 - handed to every waiter, who raises it
         job.error = error
     finally:

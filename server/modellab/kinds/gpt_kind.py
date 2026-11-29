@@ -263,6 +263,7 @@ FIELDS: list[dict] = [
         "pass takes are known; the last part batch of each pass is left out. Over a long "
         "run the losses come out much as with random windows.",
         choices=SAMPLING_MODES,
+        group="Training",  # the Train form's group, beside the seed and batch size
         look_for="The estimate says how many passes over the training text the steps come "
         "to. In epochs, the step rows count the passes; watch whether the validation loss "
         "turns up after the first few, the sign of a dataset learnt by heart.",
