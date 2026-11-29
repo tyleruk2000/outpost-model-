@@ -313,12 +313,15 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
                 allowed = cols <= rows  # (T, T): no cache here, so the offset is 0
                 scores = scores.masked_fill(~allowed, float("-inf"))  # (1, H, T, T)
                 hidden = T - visible
-                against = "The score against the one later token becomes" if hidden == 1 else (
-                    f"The {hidden} scores against later tokens become")
+                # The pronoun follows how many scores are masked; the rest, how many remain.
+                if hidden == 1:
+                    masked = "The score against the one later token becomes minus infinity, so it gets no weight"
+                else:
+                    masked = f"The {hidden} scores against later tokens become minus infinity, so they get no weight"
                 if hidden and visible == 1:
-                    note = f"{against} minus infinity, so it gets no weight; only its score against itself remains."
+                    note = f"{masked}; only its score against itself remains."
                 elif hidden:
-                    note = f"{against} minus infinity, so they get no weight; {visible} scores remain."
+                    note = f"{masked}; {visible} scores remain."
                 elif T == 1:
                     note = "Nothing is masked: this is the only token, so its one score remains."
                 else:

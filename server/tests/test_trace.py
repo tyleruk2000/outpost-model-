@@ -346,18 +346,46 @@ def test_a_token_that_sees_only_itself_is_described_plainly(prompt, position):
     assert ("only token" in mask) if len(prompt) == 1 else ("only its score against itself remains" in mask)
 
 
+@pytest.mark.parametrize(("length", "position", "expected"), [
+    (19, 0, ("The 18 scores against later tokens become minus infinity, so they get no weight; "
+             "only its score against itself remains.")),
+    (19, 17, "The score against the one later token becomes minus infinity, so it gets no weight; 18 scores remain."),
+    (19, 18, "Nothing is masked: no token comes after token 18, so all 19 scores remain."),
+    (2, 0, ("The score against the one later token becomes minus infinity, so it gets no weight; "
+            "only its score against itself remains.")),
+    (1, 0, "Nothing is masked: this is the only token, so its one score remains."),
+])
+def test_the_mask_note_counts_what_is_masked_and_what_remains(length, position, expected):
+    prompt = ids()[:length]
+    assert len(prompt) == length
+    for step in by_id(trace(adapter(), prompt, position, 0), "mask"):
+        assert step["note"] == expected
+
+
 def _normalised(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Steps whose formula is a fragment of its line, not the whole of it: the layer norm
+# inside a block is applied in the argument of the next call
+# (`self.attn(self.ln_1(x), ...)`, `self.mlp(self.ln_2(x))`), so its formula is the call alone.
+FRAGMENTS = {"ln1", "ln2"}
+# A line shared by an add and its replacement: `x = (x + out) if self.residual else out`.
+_SHARED = re.compile(r"^(\w+) = \((.+)\) if self\.residual else (.+)$")
+
+
 def formula_in_its_line(step: dict, where: dict) -> bool:
-    """Whether the call a step's formula names (its right-hand side) is on the line `where` marks."""
+    """Whether a step's formula is the code on the line `where` marks: the whole line;
+    for a shared add or replace line, the branch the step takes; for a fragment, a call in it."""
     lines = (excerpts.REPO_ROOT / where["file"]).read_text(encoding="utf-8").splitlines()
     code = _normalised(lines[where["line"] - 1].split("#")[0])
-    call = formula = _normalised(step["formula"])
-    if " = " in formula:
-        call = formula.split(" = ", 1)[1]
-    return call in code
+    formula = _normalised(step["formula"])
+    if step["id"] in FRAGMENTS:
+        return " = " not in formula and formula in code
+    if shared := _SHARED.match(code):
+        name, added, replaced = shared.groups()
+        return formula == f"{name} = {replaced if step['id'].startswith('replace_') else added}"
+    return formula == code
 
 
 def test_each_formula_is_the_code_on_its_line():
@@ -365,9 +393,17 @@ def test_each_formula_is_the_code_on_its_line():
     for step in steps:
         assert formula_in_its_line(step, excerpts.step_line(step["id"])), (step["id"], step["formula"])
     # Two markers swapped would point each formula at the other's line, and fail.
-    for one, other in [("qkv", "scores"), ("proj", "mlp_down"), ("ln1", "ln2"), ("softmax", "softmax_out")]:
+    for one, other in [("qkv", "scores"), ("proj", "mlp_down"), ("ln1", "ln2"), ("softmax", "softmax_out"),
+                       ("add_attn", "add_mlp")]:
         first = next(step for step in steps if step["id"] == one)
         assert not formula_in_its_line(first, excerpts.step_line(other)), (one, other)
+    # A false formula on the right line fails too: the add is not the replacement.
+    add = next(step for step in steps if step["id"] == "add_attn")
+    assert not formula_in_its_line({**add, "formula": "x = attn_out"}, excerpts.step_line("add_attn"))
+    replace = next(step for step in steps if step["id"] == "replace_mlp")
+    assert not formula_in_its_line({**replace, "formula": "x = x + mlp_out"}, excerpts.step_line("replace_mlp"))
+    proj = next(step for step in steps if step["id"] == "proj")
+    assert not formula_in_its_line({**proj, "formula": "x = self.proj(out)"}, excerpts.step_line("proj"))
 
 
 def test_the_displayed_slices_are_the_chosen_head_and_token():
