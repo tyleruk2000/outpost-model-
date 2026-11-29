@@ -63,7 +63,7 @@ export function compareRun(id: string, overrides: Partial<RunInfo> = {}): RunInf
     disk_bytes: 4_200_000,
     experiment: null,
     queue_position: null,
-    hardware_summary: { peak_rss_bytes: 512_000_000, peak_gpu_bytes: null, mean_tokens_per_s: 41_234, duration_s: 20, device: "cpu" },
+    hardware_summary: { peak_rss_bytes: 512_000_000, peak_gpu_bytes: null, mean_tokens_per_s: 41_234, duration_s: 20, device: "cpu", session: "s1" },
     warning: null,
     ...overrides,
   };

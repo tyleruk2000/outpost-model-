@@ -330,6 +330,13 @@ describe("Train", () => {
     expect(last).toMatchObject({ dataset_id: dataset.id, tokeniser_id: "cccccccccccc", n_layer: 2, steps: 500, snapshot_interval: 50, use_causal_mask: false });
   });
 
+  it("says what the steps come to against the training text, as the server works it out", async () => {
+    const plan = { mode: "random", train_tokens: 17_802, tokens_per_step: 2048, tokens_per_epoch: 17_802, steps_per_epoch: 9, epochs: 57.52, summary: "About 57.52 times the training text, with repeats." };
+    fakeFetch(routes({ "POST /api/kinds/gpt/estimate": (init) => ({ body: { ...(estimateRoute()(init) as { body: KindEstimate }).body, data: plan } }) }));
+    renderTrain();
+    expect(await screen.findByTestId("estimate-data")).toHaveTextContent("Against the training text: About 57.52 times the training text, with repeats.");
+  });
+
   it("shows the server's refusal of the settings in place of the estimate", async () => {
     fakeFetch(
       routes({

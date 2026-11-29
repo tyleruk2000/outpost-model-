@@ -7,16 +7,24 @@
  * What a snapshot delete frees is worked out from the model's size (the kind's own
  * disk estimate for one snapshot, times the snapshots there are); once done, what it
  * freed is the run's folder before less after, as the server measured them.
+ *
+ * A run that is training or waiting in the queue cannot be deleted: the buttons say
+ * so and wait until it is stopped (the server refuses it anyway, and that refusal is
+ * still shown should the run start between a click and the request).
+ *
+ * Focus follows the question: opening it moves focus to its heading; Escape or "Keep
+ * it" closes it and returns focus to the button that opened it; after a snapshot
+ * delete, focus moves to the line saying what was deleted.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { estimateQuery } from "../train/queries";
-import { deleteRun, deleteSnapshots, shortId } from "./queries";
+import { deleteRun, deleteSnapshots, isActive, shortId } from "./queries";
 
 function plural(count: number, one: string, many: string): string {
   return count === 0 ? `no ${many}` : `${formatCount(count)} ${count === 1 ? one : many}`;
@@ -40,6 +48,10 @@ export function DeleteRun({ run }: { run: RunInfo }) {
   const navigate = useNavigate();
   const [asking, setAsking] = useState<Asking>(null);
   const snapshots = run.snapshots ?? [];
+  const runButton = useRef<HTMLButtonElement>(null);
+  const snapshotButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const doneLine = useRef<HTMLParagraphElement>(null);
   // The size of one snapshot, from the model's size: asked for only when a snapshot delete is being considered.
   const estimate = useQuery({ ...estimateQuery(run.kind, run.config), enabled: asking === "snapshots" });
   const disk = estimate.data?.disk;
@@ -65,11 +77,33 @@ export function DeleteRun({ run }: { run: RunInfo }) {
   });
 
   const busy = removeRun.isPending || removeSnapshots.isPending;
+  const active = isActive(run);
   const ask = (what: Asking) => {
     removeRun.reset();
     removeSnapshots.reset();
     setAsking(what);
   };
+  /** Close the question and give focus back to the button that opened it. */
+  const keep = () => {
+    const opener = asking === "snapshots" ? snapshotButton.current : runButton.current;
+    setAsking(null);
+    opener?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && !busy) {
+      event.preventDefault();
+      keep();
+    }
+  };
+
+  // Opening the question moves focus into it, to its heading.
+  useEffect(() => {
+    if (asking !== null) heading.current?.focus();
+  }, [asking]);
+  // After a snapshot delete the button that opened the question is gone: focus the line saying what went.
+  useEffect(() => {
+    if (removeSnapshots.isSuccess) doneLine.current?.focus();
+  }, [removeSnapshots.isSuccess]);
 
   const done = removeSnapshots.data;
   const before = removeSnapshots.variables;
@@ -79,24 +113,47 @@ export function DeleteRun({ run }: { run: RunInfo }) {
     <div className="delete-run">
       <div className="delete-run__buttons">
         {snapshots.length > 0 ? (
-          <button type="button" className="button" disabled={busy} onClick={() => ask("snapshots")}>
+          <button
+            ref={snapshotButton}
+            type="button"
+            className="button"
+            disabled={busy || active}
+            aria-describedby={active ? `${run.id}-delete-why` : undefined}
+            onClick={() => ask("snapshots")}
+          >
             Delete the snapshots
           </button>
         ) : null}
-        <button type="button" className="button button--danger" disabled={busy} onClick={() => ask("run")}>
+        <button
+          ref={runButton}
+          type="button"
+          className="button button--danger"
+          disabled={busy || active}
+          aria-describedby={active ? `${run.id}-delete-why` : undefined}
+          onClick={() => ask("run")}
+        >
           Delete this run
         </button>
       </div>
+      {active ? (
+        <p className="delete-run__why" id={`${run.id}-delete-why`}>
+          {run.status === "queued"
+            ? "This run is waiting in the queue: stop it to take it out of the queue, then it can be deleted."
+            : "This run is training, so its files are in use: stop it first, then it can be deleted."}
+        </p>
+      ) : null}
       {done && asking === null ? (
-        <p className="delete-run__done" role="status">
+        <p className="delete-run__done" role="status" tabIndex={-1} ref={doneLine}>
           Deleted {plural(before?.count ?? 0, "snapshot", "snapshots")}
           {freed !== null && freed > 0 ? `, freeing ${formatBytes(freed)}` : ""}.
         </p>
       ) : null}
 
       {asking === "run" ? (
-        <div className="delete-run__confirm" role="group" aria-label="Delete this run?">
-          <p className="delete-run__title">Delete this run?</p>
+        <div className="delete-run__confirm" role="group" aria-labelledby={`${run.id}-delete-title`} onKeyDown={onKeyDown}>
+          <h3 className="delete-run__title" id={`${run.id}-delete-title`} tabIndex={-1} ref={heading}>
+            Delete this run?
+          </h3>
           <p>
             This removes the run's folder, <code>runs/{run.id}/</code> in the data folder, and everything in it:{" "}
             {plural(run.checkpoints.length, "checkpoint", "checkpoints")}, {plural(snapshots.length, "snapshot", "snapshots")}, its metrics and samples.{" "}
@@ -118,7 +175,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             <button type="button" className="button button--danger" disabled={busy} onClick={() => removeRun.mutate()}>
               {removeRun.isPending ? "Deleting…" : "Delete the run"}
             </button>
-            <button type="button" className="button" disabled={busy} onClick={() => ask(null)}>
+            <button type="button" className="button" disabled={busy} onClick={keep}>
               Keep it
             </button>
           </div>
@@ -127,8 +184,10 @@ export function DeleteRun({ run }: { run: RunInfo }) {
       ) : null}
 
       {asking === "snapshots" ? (
-        <div className="delete-run__confirm" role="group" aria-label="Delete the snapshots?">
-          <p className="delete-run__title">Delete the snapshots?</p>
+        <div className="delete-run__confirm" role="group" aria-labelledby={`${run.id}-delete-title`} onKeyDown={onKeyDown}>
+          <h3 className="delete-run__title" id={`${run.id}-delete-title`} tabIndex={-1} ref={heading}>
+            Delete the snapshots?
+          </h3>
           <p>
             This deletes run {shortId(run.id)}'s {plural(snapshots.length, "snapshot", "snapshots")} ({describeSteps(snapshots)}) and keeps its{" "}
             {plural(run.checkpoints.length, "checkpoint", "checkpoints")}, which can still be explored and carried on from. Those steps can no longer be
@@ -152,7 +211,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             <button type="button" className="button button--danger" disabled={busy} onClick={() => removeSnapshots.mutate({ count: snapshots.length, bytes: run.disk_bytes ?? null })}>
               {removeSnapshots.isPending ? "Deleting…" : `Delete ${plural(snapshots.length, "snapshot", "snapshots")}`}
             </button>
-            <button type="button" className="button" disabled={busy} onClick={() => ask(null)}>
+            <button type="button" className="button" disabled={busy} onClick={keep}>
               Keep them
             </button>
           </div>

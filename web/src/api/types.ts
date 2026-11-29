@@ -305,6 +305,8 @@ export interface KindEstimate {
   /** The device the run will compute on: "auto" worked out for this size. */
   device: Device;
   disk: DiskEstimate | null;
+  /** What the steps come to against the training text; null without a dataset and tokeniser (`kinds/routes.py`). */
+  data?: SamplingPlan | null;
 }
 
 // ---------------------------------------------------------------- runs
@@ -613,7 +615,29 @@ export interface TrainedOn {
   tokeniser_sha256: string;
   /** How training windows are drawn: "random" or "epochs". */
   sampling: string;
+  /** What the run's steps came to against its training text; null when a setting it needs was missing. Left out by runs recorded before it. */
+  sampling_plan?: SamplingPlan | null;
   recorded_at: string;
+}
+
+/**
+ * What a run's steps come to against its training text: `datasets/shards.py`
+ * `sampling_plan`. Everything but `mode` and `tokens_per_step` is null when the number
+ * of training tokens is not known (a byte-pair split not encoded yet), or the text is
+ * too short for one batch of sequences.
+ */
+export interface SamplingPlan {
+  mode: "random" | "epochs" | (string & {});
+  train_tokens: number | null;
+  tokens_per_step: number;
+  /** One pass's tokens; for random windows, the training text's length. */
+  tokens_per_epoch: number | null;
+  /** For random windows, the steps one text's worth of tokens takes. */
+  steps_per_epoch: number | null;
+  /** For random windows, how many times the training text the run's tokens add up to, with repeats. */
+  epochs: number | null;
+  /** The plan in a sentence, or why it cannot be worked out. */
+  summary: string | null;
 }
 
 /** `DELETE /api/runs/{id}`. */

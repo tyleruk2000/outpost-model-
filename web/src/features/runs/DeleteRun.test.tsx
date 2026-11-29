@@ -65,13 +65,13 @@ describe("Deleting a run", () => {
     expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
   });
 
-  it("shows a refusal with its hint, and stays on the page", async () => {
+  it("shows a refusal with its hint, and stays on the page (the run started between the click and the request)", async () => {
     fakeFetch({
       "/api/kinds": { body: kindList },
       "POST /api/kinds/gpt/estimate": { body: estimate },
       [`DELETE /api/runs/${A}`]: refusal("run_in_progress", `The run ${A} is still training, so its files are in use.`, "Stop it first, then delete it."),
     });
-    renderDelete(compareRun(A, { status: "running" }));
+    renderDelete(compareRun(A, { status: "stopped" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete this run" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete the run" }));
     const alert = await screen.findByRole("alert");
@@ -99,13 +99,13 @@ describe("Deleting a run", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/${A}`);
   });
 
-  it("shows a refusal to delete the snapshots of a queued run", async () => {
+  it("shows a refusal to delete the snapshots of a run that has just been queued", async () => {
     fakeFetch({
       "/api/kinds": { body: kindList },
       "POST /api/kinds/gpt/estimate": { body: estimate },
       [`DELETE /api/runs/${A}/snapshots`]: refusal("run_queued", `The run ${A} is waiting in the queue to train.`, "Stop it to take it out of the queue, then delete it."),
     });
-    renderDelete(compareRun(A, { status: "queued", queue_position: 1 }));
+    renderDelete(compareRun(A, { status: "stopped" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete the snapshots" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete 3 snapshots" }));
     const alert = await screen.findByRole("alert");
@@ -122,5 +122,53 @@ describe("Deleting a run", () => {
   it("lists a few snapshot steps in full and a long list by its ends", () => {
     expect(describeSteps([10, 20, 30, 40, 60, 70, 80, 90])).toBe("steps 10, 20, 30, 40, 60, 70, 80 and 90");
     expect(describeSteps(Array.from({ length: 13 }, (_, index) => (index + 1) * 10))).toBe("between step 10 and step 130");
+  });
+
+  it("says up front that a training or queued run must be stopped first", () => {
+    fakeFetch({ "/api/kinds": { body: kindList } });
+    const { unmount } = renderDelete(compareRun(A, { status: "running" }));
+    const button = screen.getByRole("button", { name: "Delete this run" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(/stop it first/);
+    expect(screen.getByRole("button", { name: "Delete the snapshots" })).toBeDisabled();
+    unmount();
+    renderDelete(compareRun(A, { status: "queued", queue_position: 1 }));
+    expect(screen.getByRole("button", { name: "Delete this run" })).toHaveAccessibleDescription(/waiting in the queue/);
+  });
+
+  it("moves focus into the question when it opens, and back to its button when kept", async () => {
+    fakeFetch({ "/api/kinds": { body: kindList }, "POST /api/kinds/gpt/estimate": { body: estimate } });
+    renderDelete(compareRun(A));
+    const opener = screen.getByRole("button", { name: "Delete this run" });
+    await userEvent.click(opener);
+    expect(screen.getByRole("heading", { name: "Delete this run?" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(opener).toHaveFocus();
+  });
+
+  it("closes on Escape as Keep would, returning focus to the snapshot button", async () => {
+    fakeFetch({ "/api/kinds": { body: kindList }, "POST /api/kinds/gpt/estimate": { body: estimate } });
+    renderDelete(compareRun(A));
+    const opener = screen.getByRole("button", { name: "Delete the snapshots" });
+    await userEvent.click(opener);
+    expect(screen.getByRole("heading", { name: "Delete the snapshots?" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Delete the snapshots?" })).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it("moves focus to what was deleted after a snapshot delete", async () => {
+    fakeFetch({
+      "/api/kinds": { body: kindList },
+      "POST /api/kinds/gpt/estimate": { body: estimate },
+      [`DELETE /api/runs/${A}/snapshots`]: { body: compareRun(A, { snapshots: [], disk_bytes: 2_900_000 }) },
+      "/api/runs": { body: [] },
+    });
+    renderDelete(compareRun(A));
+    await userEvent.click(screen.getByRole("button", { name: "Delete the snapshots" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete 3 snapshots" }));
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status).toHaveFocus());
+    expect(status).toHaveTextContent("Deleted 3 snapshots, freeing 1.3 MB.");
   });
 });

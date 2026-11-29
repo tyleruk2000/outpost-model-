@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { RunInfo, RunLosses, TrainedOn } from "../../api/types";
-import { checkHolds, lossSeries, measureOf, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
+import type { RunInfo, RunLosses } from "../../api/types";
+import { brokenMeasureOf, checkHolds, lossSeries, measureOf, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
+import { trainedOn } from "./compareFixtures";
 
 function run(id: string, config: Record<string, unknown>, extra: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -31,20 +32,6 @@ const losses = (overrides: Partial<RunLosses> = {}): RunLosses => ({
     { step: 4, train_loss: 2.1, val_loss: 2.4, sample: "cd" },
   ],
   tokens_per_step: 2048,
-  ...overrides,
-});
-
-const trainedOn = (overrides: Partial<TrainedOn> = {}): TrainedOn => ({
-  dataset_id: "dddddddddddd",
-  dataset_name: "Built-in sample",
-  format_version: 2,
-  dataset_fingerprint: "f".repeat(64),
-  text_sha256: { train: "a".repeat(64), val: "b".repeat(64) },
-  cleaning: [],
-  tokeniser_id: "cccccccccccc",
-  tokeniser_sha256: "c".repeat(64),
-  sampling: "random",
-  recorded_at: "2026-11-28T12:00:00+00:00",
   ...overrides,
 });
 
@@ -163,10 +150,20 @@ describe("trainedOnDiff", () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it("falls back to the dataset and tokeniser a run names when one did not record what it trained on", () => {
+    const old = run("aaaaaaaaaaaa", { dataset_id: "dddddddddddd", tokeniser_id: "t1t1t1t1t1t1" });
+    const other = run("bbbbbbbbbbbb", { dataset_id: "eeeeeeeeeeee", tokeniser_id: "t2t2t2t2t2t2", trained_on: trainedOn() });
+    const { warnings } = trainedOnDiff([old, other]);
+    expect(warnings.join(" ")).toMatch(/compared by the dataset and tokeniser they name/);
+    expect(warnings.join(" ")).toMatch(/trained on different datasets/);
+    expect(warnings.join(" ")).toMatch(/different tokenisers/);
+  });
+
   it("says when a run did not record what it trained on", () => {
     const result = trainedOnDiff([run("aaaaaaaaaaaa", {}), run("bbbbbbbbbbbb", { trained_on: trainedOn() })]);
     expect(result.rows[0]?.values[0]).toBe("not recorded");
     expect(result.warnings.join(" ")).toMatch(/aaaaaa was made before runs recorded/);
+    expect(result.warnings.join(" ")).toMatch(/whether its text was exactly the same/);
   });
 });
 
@@ -186,6 +183,20 @@ describe("measureOf", () => {
   it("gives null for a number the losses cannot give", () => {
     expect(measureOf("word_share", losses())).toBeNull();
     expect(measureOf("val_loss", losses({ evals: [] }))).toBeNull();
+  });
+});
+
+describe("measureOf, as the calibration keeps numbers", () => {
+  it("rounds to four decimals before anything is checked", () => {
+    const l = losses({ evals: [{ step: 2, train_loss: 1.234_56, val_loss: 2.000_04, sample: "" }] });
+    expect(measureOf("train_loss", l)).toBe(1.2346);
+    expect(measureOf("val_loss", l)).toBe(2);
+  });
+
+  it("judges a run that broke down by its evaluations before, and as infinitely high where it had none", () => {
+    expect(brokenMeasureOf("val_loss", losses())).toBe(2.4);
+    expect(brokenMeasureOf("val_loss", losses({ evals: [] }))).toBe(Number.POSITIVE_INFINITY);
+    expect(brokenMeasureOf("word_share", losses())).toBeNull();
   });
 });
 

@@ -24,6 +24,7 @@ import { kindsQuery } from "../train/queries";
 import { type LossAxis, lossSeries, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
 import { formatLoss, isActive, lossesQuery, runQuery } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
+import { TableScroll } from "../../components/TableScroll";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
@@ -106,7 +107,7 @@ function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
 function FinalLosses({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
   const after = (run: RunInfo) => (isActive(run) ? "when it ends" : "not recorded");
   return (
-    <div className="table-scroll">
+    <TableScroll label="Final losses and speed">
       <table className="data-table">
         <caption className="compare-caption">Final losses and speed</caption>
         <thead>
@@ -167,7 +168,7 @@ function FinalLosses({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
           })}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 
@@ -179,7 +180,7 @@ function SettingsThatDiffer({ runs, fields }: { runs: RunInfo[]; fields: Setting
     return <p className="section__note">Every setting is the same, and so is what the runs trained on, as far as each run recorded it.</p>;
   }
   return (
-    <div className="table-scroll">
+    <TableScroll label="Settings that differ">
       <table className="data-table">
         <caption className="compare-caption">Settings that differ</caption>
         <thead>
@@ -218,7 +219,7 @@ function SettingsThatDiffer({ runs, fields }: { runs: RunInfo[]; fields: Setting
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 

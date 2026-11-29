@@ -1,7 +1,8 @@
 /**
  * What the settings will train: the model's size and the device it will use, as the
  * server works them out (`POST /api/kinds/{id}/estimate`), the disk its checkpoints and
- * snapshots will take, and a rough guess at how long it takes.
+ * snapshots will take, what the steps come to against the training text (in epochs, or
+ * times the text for random windows), and a rough guess at how long it takes.
  */
 
 import { ApiError } from "../../api/client";
@@ -72,6 +73,11 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
           <p className="estimate__line">
             Training takes <strong>{formatDuration(estimateTrainingSeconds(shape, estimate.parameters, device))}</strong> on the {device}, as a rough
             guess from the model's size. The run shows its real speed in tokens per second.
+          </p>
+        ) : null}
+        {estimate.data?.summary ? (
+          <p className="estimate__line" data-testid="estimate-data">
+            Against the training text: {estimate.data.summary}
           </p>
         ) : null}
         {autoNote ? <p className="estimate__line">{autoNote}</p> : null}

@@ -461,6 +461,7 @@
 }
 
 .delete-run__title {
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
 }
 
@@ -553,4 +554,75 @@
   margin: 0;
   padding-inline-start: var(--space-5);
   max-inline-size: var(--measure);
+}
+
+.run-row__model {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  min-inline-size: 12rem;
+}
+
+/* The runs list on a phone: one stacked item per run, its figures named. */
+
+.run-items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.run-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.run-item + .run-item {
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.run-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.run-item__id {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.run-item__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* Each fact's term and value sit in the grid's two columns. */
+.run-item__facts > div {
+  display: contents;
+}
+
+.run-item__facts dt {
+  color: var(--ink-3);
+}
+
+.run-item__facts dd {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--ink-1);
+}
+
+.delete-run__why {
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }

@@ -4,8 +4,12 @@
  * disk its folder takes. All of it comes with the run itself (the layout keeps step
  * and losses live), so the list never downloads a run's metrics.
  *
+ * A table on a wide screen; on a phone each run is a stacked item with its figures
+ * named, which reads better than a table scrolled sideways.
+ *
  * Ticking two or more runs and pressing "Compare selected" opens them side by side
- * (`/runs/compare?ids=a,b`).
+ * (`/runs/compare?ids=a,b`), oldest first, so an experiment's baseline comes before
+ * its variant.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -17,16 +21,25 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes, formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { switchesOn } from "../train/form";
-import { kindsQuery } from "../train/queries";
-import { experimentPath } from "../train/queries";
+import { experimentPath, kindsQuery } from "../train/queries";
 import { ordinal } from "../train/queue";
 import { comparePath, describeShape, formatLoss } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
+import { useNarrowScreen } from "./useNarrowScreen";
 
 /** A queued run's place in words: "next in the queue", "second in the queue". */
 export function queueWords(position: number): string {
   return position === 1 ? "next in the queue" : `${ordinal(position)} in the queue`;
+}
+
+/** The chosen runs, oldest first: the order they were made in, so a baseline comes before its variant. */
+export function oldestFirst(runs: RunInfo[], ids: string[]): string[] {
+  return runs
+    .filter((run) => ids.includes(run.id))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+    .map((run) => run.id);
 }
 
 function Progress({ run }: { run: RunInfo }) {
@@ -43,16 +56,141 @@ function Progress({ run }: { run: RunInfo }) {
   );
 }
 
+/** What each row shows, worked out once per run. */
+interface RowProps {
+  run: RunInfo;
+  /** The labels of the break-it switches the run has on. */
+  removed: string[];
+  chosen: boolean;
+  onChoose: (on: boolean) => void;
+}
+
+function ChooseBox({ run, chosen, onChoose }: Pick<RowProps, "run" | "chosen" | "onChoose">) {
+  return <input type="checkbox" aria-label={`Compare run ${run.id}`} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />;
+}
+
+function Experiment({ run }: { run: RunInfo }) {
+  if (!run.experiment) return null;
+  return (
+    <span className="run-row__experiment">
+      <Link to={experimentPath(run.experiment.id)}>{run.experiment.name}</Link>, {run.experiment.role}
+    </span>
+  );
+}
+
+function Status({ run }: { run: RunInfo }) {
+  return (
+    <span className="run-row__status">
+      <RunStatusWord status={run.status} />
+      {run.status === "queued" && run.queue_position ? <span className="run-row__queue">{queueWords(run.queue_position)}</span> : null}
+      {run.status === "failed" && run.error ? <span className="run-row__error">{run.error.message}</span> : null}
+    </span>
+  );
+}
+
+function LastLoss({ run }: { run: RunInfo }) {
+  return run.last_val_loss !== null ? <>{formatLoss(run.last_val_loss)}</> : <span className="data-table__meta">none yet</span>;
+}
+
+function Model({ run, removed }: Pick<RowProps, "run" | "removed">) {
+  return (
+    <>
+      {describeShape(run.config)}
+      {removed.length > 0 ? <span className="run-row__removed">Parts removed: {removed.join(", ")}</span> : null}
+    </>
+  );
+}
+
+function Disk({ run }: { run: RunInfo }) {
+  return typeof run.disk_bytes === "number" ? <>{formatBytes(run.disk_bytes)}</> : <span className="data-table__meta">not measured</span>;
+}
+
+function RunRow({ run, removed, chosen, onChoose }: RowProps) {
+  return (
+    <tr>
+      <td className="run-row__pick">
+        <ChooseBox run={run} chosen={chosen} onChoose={onChoose} />
+      </td>
+      <th scope="row" className="data-table__mono">
+        <Link to={run.id}>{run.id}</Link>
+        <Experiment run={run} />
+      </th>
+      <td>
+        <Status run={run} />
+      </td>
+      <td>
+        <Progress run={run} />
+      </td>
+      <td className="data-table__num">
+        <LastLoss run={run} />
+      </td>
+      <td className="run-row__model">
+        <Model run={run} removed={removed} />
+      </td>
+      <td className="data-table__num">
+        <Disk run={run} />
+      </td>
+      <td className="data-table__meta">{formatDate(run.created_at)}</td>
+    </tr>
+  );
+}
+
+function RunItem({ run, removed, chosen, onChoose }: RowProps) {
+  return (
+    <li className="run-item">
+      <div className="run-item__head">
+        <ChooseBox run={run} chosen={chosen} onChoose={onChoose} />
+        <Link className="run-item__id" to={run.id}>
+          {run.id}
+        </Link>
+        <Status run={run} />
+      </div>
+      <Experiment run={run} />
+      <dl className="run-item__facts">
+        <div>
+          <dt>Steps</dt>
+          <dd>
+            <Progress run={run} />
+          </dd>
+        </div>
+        <div>
+          <dt>Last validation loss</dt>
+          <dd className="num">
+            <LastLoss run={run} />
+          </dd>
+        </div>
+        <div>
+          <dt>Model</dt>
+          <dd>
+            <Model run={run} removed={removed} />
+          </dd>
+        </div>
+        <div>
+          <dt>Disk</dt>
+          <dd className="num">
+            <Disk run={run} />
+          </dd>
+        </div>
+        <div>
+          <dt>Started</dt>
+          <dd>{formatDate(run.created_at)}</dd>
+        </div>
+      </dl>
+    </li>
+  );
+}
+
 export function RunList() {
   const runs = useQuery(runsQuery);
   const navigate = useNavigate();
+  const narrow = useNarrowScreen();
   const [chosen, setChosen] = useState<string[]>([]);
   // Only runs still listed count: one deleted elsewhere drops out of the choice.
   const selected = chosen.filter((id) => runs.data?.some((run) => run.id === id));
-  const toggle = (id: string, on: boolean) => setChosen((ids) => (on ? [...ids.filter((one) => one !== id), id] : ids.filter((one) => one !== id)));
+  const choose = (id: string) => (on: boolean) => setChosen((ids) => (on ? [...ids.filter((one) => one !== id), id] : ids.filter((one) => one !== id)));
   // The kinds' forms say which settings are break-it switches, to mark a run built with parts removed.
   const kinds = useQuery(kindsQuery);
-  const removed = (run: RunInfo) => switchesOn(kinds.data?.find((kind) => kind.id === run.kind)?.settings.fields ?? [], run.config);
+  const removedOf = (run: RunInfo) => switchesOn(kinds.data?.find((kind) => kind.id === run.kind)?.settings.fields ?? [], run.config);
   const trainLink = (
     <Link className="button button--primary" to="/train">
       Train a model
@@ -64,80 +202,61 @@ export function RunList() {
   else if (runs.isError) content = <ErrorState error={runs.error} retry={() => void runs.refetch()} />;
   else if (runs.data.length === 0)
     content = <Empty title="No runs yet" hint="A run trains a model from a dataset and a tokeniser, and records every step here." action={trainLink} />;
-  else
+  else {
+    const rows = runs.data.map((run) => ({ run, removed: removedOf(run), chosen: selected.includes(run.id), onChoose: choose(run.id) }));
+    const note =
+      selected.length < 2
+        ? `Choose at least two runs to compare their losses, settings and samples${selected.length === 1 ? " (1 chosen)" : ""}.`
+        : `${selected.length} runs chosen.`;
     content = (
       <>
-      <div className="compare-bar">
-        <button type="button" className="button" disabled={selected.length < 2} onClick={() => navigate(comparePath(runs.data.filter((run) => selected.includes(run.id)).map((run) => run.id)))}>
-          Compare selected
-        </button>
-        <span className="compare-bar__note" aria-live="polite">
-          {selected.length < 2 ? `Choose at least two runs to compare their losses, settings and samples${selected.length === 1 ? " (1 chosen)" : ""}.` : `${selected.length} runs chosen.`}
-        </span>
-      </div>
-      <div className="table-scroll">
-      <table className="data-table">
-        <caption className="visually-hidden">Training runs</caption>
-        <thead>
-          <tr>
-            <th scope="col">
-              <span className="visually-hidden">Compare</span>
-            </th>
-            <th scope="col">Run</th>
-            <th scope="col">Status</th>
-            <th scope="col">Steps</th>
-            <th scope="col" className="data-table__num">
-              Last validation loss
-            </th>
-            <th scope="col">Model</th>
-            <th scope="col" className="data-table__num">
-              Disk
-            </th>
-            <th scope="col">Started</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.data.map((run) => (
-            <tr key={run.id}>
-              <td className="run-row__pick">
-                <input type="checkbox" aria-label={`Compare run ${run.id}`} checked={selected.includes(run.id)} onChange={(event) => toggle(run.id, event.target.checked)} />
-              </td>
-              <th scope="row" className="data-table__mono">
-                <Link to={run.id}>{run.id}</Link>
-                {run.experiment ? (
-                  <span className="run-row__experiment">
-                    <Link to={experimentPath(run.experiment.id)}>{run.experiment.name}</Link>, {run.experiment.role}
-                  </span>
-                ) : null}
-              </th>
-              <td>
-                <span className="run-row__status">
-                  <RunStatusWord status={run.status} />
-                  {run.status === "queued" && run.queue_position ? <span className="run-row__queue">{queueWords(run.queue_position)}</span> : null}
-                  {run.status === "failed" && run.error ? <span className="run-row__error">{run.error.message}</span> : null}
-                </span>
-              </td>
-              <td>
-                <Progress run={run} />
-              </td>
-              <td className="data-table__num">
-                {run.last_val_loss !== null ? formatLoss(run.last_val_loss) : <span className="data-table__meta">none yet</span>}
-              </td>
-              <td className="data-table__meta">
-                {describeShape(run.config)}
-                {removed(run).length > 0 ? <span className="run-row__removed">Parts removed: {removed(run).join(", ")}</span> : null}
-              </td>
-              <td className="data-table__num">
-                {typeof run.disk_bytes === "number" ? formatBytes(run.disk_bytes) : <span className="data-table__meta">not measured</span>}
-              </td>
-              <td className="data-table__meta">{formatDate(run.created_at)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
+        <div className="compare-bar">
+          <button type="button" className="button" disabled={selected.length < 2} onClick={() => navigate(comparePath(oldestFirst(runs.data, selected)))}>
+            Compare selected
+          </button>
+          <span className="compare-bar__note" aria-live="polite">
+            {note}
+          </span>
+        </div>
+        {narrow ? (
+          <ul className="run-items" aria-label="Training runs">
+            {rows.map((row) => (
+              <RunItem key={row.run.id} {...row} />
+            ))}
+          </ul>
+        ) : (
+          <TableScroll label="Training runs">
+            <table className="data-table">
+              <caption className="visually-hidden">Training runs</caption>
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="visually-hidden">Compare</span>
+                  </th>
+                  <th scope="col">Run</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Steps</th>
+                  <th scope="col" className="data-table__num">
+                    Last validation loss
+                  </th>
+                  <th scope="col">Model</th>
+                  <th scope="col" className="data-table__num">
+                    Disk
+                  </th>
+                  <th scope="col">Started</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <RunRow key={row.run.id} {...row} />
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+        )}
       </>
     );
+  }
 
   return (
     <Page title="Runs" lede="Training runs, live as they train, and the checkpoints they save." actions={runs.data?.length ? trainLink : null}>

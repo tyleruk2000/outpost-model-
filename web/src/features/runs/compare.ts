@@ -129,6 +129,10 @@ const NOT_RECORDED = "not recorded";
  * the sampling, where they differ; and warnings when the comparison is not like for
  * like. Different data makes the losses not directly comparable; a different
  * tokeniser makes a loss per token a different measure.
+ *
+ * When a run predates the record, the runs are compared by the dataset and tokeniser
+ * they name instead (`dataset_id`, `tokeniser_id`): that tells different ones apart,
+ * though not a dataset whose text changed under the same id.
  */
 export function trainedOnDiff(runs: RunInfo[]): { rows: TrainedOnRow[]; warnings: string[] } {
   const records = runs.map(recordOf);
@@ -137,21 +141,32 @@ export function trainedOnDiff(runs: RunInfo[]): { rows: TrainedOnRow[]; warnings
   const add = (label: string, read: (record: TrainedOn) => string) => {
     const values = records.map((record) => (record ? read(record) : NOT_RECORDED));
     if (new Set(values).size > 1) rows.push({ label, values });
-    return records.filter((record): record is TrainedOn => record !== null).map(read);
   };
-  const fingerprints = add("Dataset fingerprint", (record) => shortHash(record.dataset_fingerprint));
+  add("Dataset fingerprint", (record) => shortHash(record.dataset_fingerprint));
   add("Cleaning steps", (record) => describeCleaning(record.cleaning));
-  const tokenisers = add("Tokeniser file", (record) => shortHash(record.tokeniser_sha256));
+  add("Tokeniser file", (record) => shortHash(record.tokeniser_sha256));
   add("Sampling", (record) => record.sampling ?? NOT_RECORDED);
 
   const missing = runs.filter((_, index) => records[index] === null).map((run) => shortId(run.id));
-  if (missing.length > 0) {
+  const allRecorded = missing.length === 0;
+  const named = (run: RunInfo, key: string) => String(run.config[key] ?? "");
+  const datasets = allRecorded ? records.map((record) => record?.dataset_fingerprint) : runs.map((run) => named(run, "dataset_id"));
+  const tokenisers = allRecorded ? records.map((record) => record?.tokeniser_sha256) : runs.map((run) => named(run, "tokeniser_id"));
+  const differentData = new Set(datasets).size > 1;
+
+  if (!allRecorded) {
     const who = missing.length === 1 ? `Run ${missing[0]} was` : `Runs ${missing.join(", ")} were`;
-    warnings.push(`${who} made before runs recorded exactly what they trained on, so whether the data was the same cannot be told.`);
-  }
-  if (new Set(fingerprints).size > 1) {
     warnings.push(
-      "These runs trained on different data (their datasets' fingerprints differ), so their losses are not directly comparable: a loss is measured on each run's own validation text.",
+      differentData
+        ? `${who} made before runs recorded exactly what they trained on, so the runs are compared by the dataset and tokeniser they name.`
+        : `${who} made before runs recorded exactly what they trained on. The runs name the same dataset, but whether its text was exactly the same when each trained cannot be told.`,
+    );
+  }
+  if (differentData) {
+    warnings.push(
+      allRecorded
+        ? "These runs trained on different data (their datasets' fingerprints differ), so their losses are not directly comparable: a loss is measured on each run's own validation text."
+        : "These runs trained on different datasets, so their losses are not directly comparable: a loss is measured on each run's own validation text.",
     );
   }
   if (new Set(tokenisers).size > 1) {
@@ -178,13 +193,35 @@ function largestRise(losses: number[]): number {
   return rise;
 }
 
+/** The measured numbers the losses can give; the rest need the text, the gradients or the time. */
+export const LOSS_MEASURES = new Set(["val_loss", "train_loss", "first_val_loss", "best_val_loss", "val_rise_from_best", "largest_rise", "early_rise"]);
+
+/** Four decimals, as the calibration keeps every number before checking it. */
+function fourDecimals(value: number | null): number | null {
+  return value === null ? null : Math.round(value * 1e4) / 1e4;
+}
+
 /**
  * A measured number of an experiment, for one run, from its losses, as
- * `scripts/calibrate_experiments.py` `summarise` works it out; null for a number the
- * losses cannot give (word shares need the training text, gradients the layer
- * statistics) or a run with no evaluation yet.
+ * `scripts/calibrate_experiments.py` `summarise` works it out, to four decimals as it
+ * keeps them; null for a number the losses cannot give (word shares need the training
+ * text, gradients the layer statistics) or a run with no evaluation yet.
  */
 export function measureOf(metric: string, losses: RunLosses): number | null {
+  return fourDecimals(rawMeasure(metric, losses));
+}
+
+/**
+ * A run's number as the calibration judges a run that broke down (`metric`): from the
+ * evaluations it made before it did, and infinitely high where it never got as far as
+ * one. Numbers the losses cannot give stay null.
+ */
+export function brokenMeasureOf(metric: string, losses: RunLosses): number | null {
+  if (!LOSS_MEASURES.has(metric)) return null;
+  return measureOf(metric, losses) ?? Number.POSITIVE_INFINITY;
+}
+
+function rawMeasure(metric: string, losses: RunLosses): number | null {
   const { evals, steps } = losses;
   const last = evals[evals.length - 1];
   const first = evals[0];

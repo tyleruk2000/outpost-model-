@@ -11,6 +11,7 @@ import { datasetsQuery } from "../datasets/queries";
 import { NewTokeniserForm } from "./NewTokeniserForm";
 import { tokenisersQuery, typeLabel } from "./queries";
 import { TokeniserStatus } from "./TokeniserStatus";
+import { TableScroll } from "../../components/TableScroll";
 
 export function TokeniserList() {
   const tokenisers = useQuery(tokenisersQuery);
@@ -47,7 +48,7 @@ export function TokeniserList() {
     );
   else
     content = (
-      <div className="table-scroll">
+      <TableScroll label="Tokenisers">
         <table className="data-table">
           <caption className="visually-hidden">Tokenisers</caption>
           <thead>
@@ -79,7 +80,7 @@ export function TokeniserList() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     );
 
   return (

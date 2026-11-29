@@ -9,6 +9,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { NewDatasetForm } from "./NewDatasetForm";
 import { datasetsQuery } from "./queries";
+import { TableScroll } from "../../components/TableScroll";
 
 export function DatasetList() {
   const datasets = useQuery(datasetsQuery);
@@ -34,7 +35,7 @@ export function DatasetList() {
     );
   else
     content = (
-      <div className="table-scroll">
+      <TableScroll label="Datasets">
         <table className="data-table">
           <caption className="visually-hidden">Datasets</caption>
           <thead>
@@ -68,7 +69,7 @@ export function DatasetList() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     );
 
   return (

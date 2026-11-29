@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { A, B, compareLosses, compareRoutes, compareRun, tinyConfig, trainedOn } from "./compareFixtures";
@@ -55,6 +55,35 @@ describe("Runs list: selecting runs to compare", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: `Compare run ${B}` }));
     expect(compare).toBeEnabled();
     await userEvent.click(compare);
+    expect(screen.getByTestId("where")).toHaveTextContent(`/runs/compare?ids=${A},${B}`);
+  });
+});
+
+describe("Runs list on a phone", () => {
+  beforeEach(() => fakeEventSource());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows each run as a stacked item with its figures named, and compares the chosen ones oldest first", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 48rem)", addEventListener: () => undefined, removeEventListener: () => undefined }));
+    fakeEventSource();
+    const older = compareRun(A, { created_at: "2026-11-28T10:00:00+00:00", experiment: { id: "e0e0e0e0e0e0", name: "Attention only (no MLP)", role: "baseline" } });
+    const newer = compareRun(B, { created_at: "2026-11-28T11:00:00+00:00", status: "queued", queue_position: 1 });
+    fakeFetch(compareRoutes([newer, older]));
+    renderAt("/runs");
+    const list = await screen.findByRole("list", { name: "Training runs" });
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    const first = items[0] as HTMLElement;
+    expect(within(first).getByRole("link", { name: B })).toHaveAttribute("href", `/runs/${B}`);
+    expect(first).toHaveTextContent("next in the queue");
+    expect(within(first).getByText("Disk").nextElementSibling).toHaveTextContent("4.2 MB");
+    expect(within(first).getByText("Last validation loss").nextElementSibling).toHaveTextContent("1.900");
+    expect(within(items[1] as HTMLElement).getByRole("link", { name: /Attention only \(no MLP\)/ })).toHaveAttribute("href", "/experiments/e0e0e0e0e0e0");
+    await userEvent.click(within(first).getByRole("checkbox", { name: `Compare run ${B}` }));
+    await userEvent.click(screen.getByRole("checkbox", { name: `Compare run ${A}` }));
+    await userEvent.click(screen.getByRole("button", { name: "Compare selected" }));
+    // Oldest first: the baseline before the run made after it, whatever order they were ticked in.
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/compare?ids=${A},${B}`);
   });
 });

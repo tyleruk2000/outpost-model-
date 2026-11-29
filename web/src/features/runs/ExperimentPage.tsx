@@ -18,10 +18,11 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { capitalised, describeCheck, measureName, spread } from "../train/Experiments";
 import { catalogueQuery } from "../train/queries";
 import { ordinal } from "../train/queue";
-import { checkHolds, measureOf } from "./compare";
+import { brokenMeasureOf, checkHolds, measureOf } from "./compare";
 import { CompareView } from "./CompareRuns";
 import { experimentQuery, formatLoss, lossesQuery, shortId } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
@@ -58,7 +59,7 @@ function unfinished(run: RunInfo, role: Role): string | null {
     const why = run.error ? `: ${run.error.message}` : ".";
     const meaning =
       run.error?.code === "loss_not_finite"
-        ? "Breaking down can be the result itself: when this experiment was measured, a run that broke down counted as an infinitely high loss."
+        ? "Breaking down can be the result itself. When this experiment was measured, a run that broke down was judged by the evaluations it made before it did, and a number it never reached counted as infinitely high; your pair is judged the same way below."
         : "The comparison covers only the steps it took, and its numbers are not comparable with the measured result.";
     return `${who} failed at step ${formatCount(run.step)}${why.endsWith(".") ? why : `${why}.`} ${meaning}`;
   }
@@ -67,7 +68,7 @@ function unfinished(run: RunInfo, role: Role): string | null {
 
 function StatusTable({ runs }: { runs: RunInfo[] }) {
   return (
-    <div className="table-scroll">
+    <TableScroll label="The two runs">
       <table className="data-table">
         <caption className="compare-caption">The two runs</caption>
         <thead>
@@ -100,7 +101,7 @@ function StatusTable({ runs }: { runs: RunInfo[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 
@@ -120,7 +121,15 @@ function datasetOf(run: RunInfo): string {
   return record?.dataset_name ?? String(run.config.dataset_id ?? "an unknown dataset");
 }
 
-function YourResult({ measured, baseline, variant }: { measured: Measured; baseline: RunInfo; variant: RunInfo }) {
+interface YourResultProps {
+  measured: Measured;
+  baseline: RunInfo;
+  variant: RunInfo;
+  /** The run that broke down (`loss_not_finite`), judged as the calibration judges one; null when both finished. */
+  broken: Role | null;
+}
+
+function YourResult({ measured, baseline, variant, broken }: YourResultProps) {
   const [b, v] = useQueries({ queries: [lossesQuery(baseline.id), lossesQuery(variant.id)] });
   let body;
   if (b?.isError || v?.isError) body = <ErrorState error={b?.error ?? v?.error} retry={() => void (b?.isError ? b.refetch() : v?.refetch())} />;
@@ -128,14 +137,24 @@ function YourResult({ measured, baseline, variant }: { measured: Measured; basel
   else {
     const baseLosses = b.data as RunLosses;
     const variantLosses = v.data as RunLosses;
-    const ofBaseline = (metric: string) => measureOf(metric, baseLosses);
-    const ofVariant = (metric: string) => measureOf(metric, variantLosses);
-    const yours = (value: number | null) => (value === null ? <span className="data-table__meta">not worked out here</span> : formatLoss(value));
+    const ofBaseline = (metric: string) => (broken === "baseline" ? brokenMeasureOf : measureOf)(metric, baseLosses);
+    const ofVariant = (metric: string) => (broken === "variant" ? brokenMeasureOf : measureOf)(metric, variantLosses);
+    const yours = (value: number | null) => {
+      if (value === null) return <span className="data-table__meta">not worked out here</span>;
+      return value === Number.POSITIVE_INFINITY ? <span className="data-table__meta">infinite (none before it broke down)</span> : formatLoss(value);
+    };
+    const brokenRun = broken === "baseline" ? baseline : broken === "variant" ? variant : null;
     const checks = checksOf(measured);
     const seed = baseline.config.seed;
     body = (
       <>
-        <div className="table-scroll">
+        {brokenRun ? (
+          <p>
+            The {broken} broke down at step {formatCount(brokenRun.step)}. As when this was measured, its numbers are from the evaluations it made before
+            then, and a number it never reached counts as infinitely high.
+          </p>
+        ) : null}
+        <TableScroll label="Measured and your results">
           <table className="data-table">
             <caption className="compare-caption">
               When this was measured: the mean over three seeds, with the lowest and highest in brackets. Your runs: one seed each.
@@ -169,7 +188,7 @@ function YourResult({ measured, baseline, variant }: { measured: Measured; basel
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
         <p>
           <strong>When this was measured:</strong> {measured.summary} ({measured.settings})
         </p>
@@ -273,6 +292,12 @@ export function ExperimentPage() {
     }
   }
   const bothFinished = baseline?.status === "finished" && variant?.status === "finished";
+  // A pair where one run broke down (the loss stopped being a number) and the other
+  // finished is judged too, as the calibration judges such a pair.
+  const brokeDown = (run: RunInfo | undefined) => run?.status === "failed" && run.error?.code === "loss_not_finite";
+  const broken: Role | null =
+    brokeDown(variant) && baseline?.status === "finished" ? "variant" : brokeDown(baseline) && variant?.status === "finished" ? "baseline" : null;
+  const resultReady = bothFinished || broken !== null;
   const anchor = whereAnchor(experiment.where);
 
   return (
@@ -294,9 +319,9 @@ export function ExperimentPage() {
           ))}
         </aside>
       ) : null}
-      {bothFinished && baseline && variant ? (
+      {resultReady && baseline && variant ? (
         entry?.measured ? (
-          <YourResult measured={entry.measured} baseline={baseline} variant={variant} />
+          <YourResult measured={entry.measured} baseline={baseline} variant={variant} broken={broken} />
         ) : catalogue.isError ? (
           <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />
         ) : catalogue.isPending ? (

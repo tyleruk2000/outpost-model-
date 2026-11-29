@@ -170,7 +170,6 @@ describe("Run view", () => {
     expect(await screen.findByText(/Built with parts removed: No causal mask, No layer norm/)).toBeInTheDocument();
   });
 
-
   it("says it is loading", () => {
     fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: never }));
     renderAt(`/runs/${RUN_ID}`);

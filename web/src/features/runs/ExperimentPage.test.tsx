@@ -124,6 +124,20 @@ describe("Experiment page", () => {
     renderPage();
     const note = await screen.findByRole("note", { name: "About this comparison" });
     expect(note).toHaveTextContent("The variant failed at step 40: The loss became infinite at step 40.");
-    expect(note).toHaveTextContent("counted as an infinitely high loss");
+    expect(note).toHaveTextContent("judged by the evaluations it made before it did");
+    // Judged as the calibration judges a run that broke down: its evaluations before the break.
+    const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
+    expect(result).toHaveTextContent("The variant broke down at step 40.");
+    await waitFor(() => expect(result).toHaveTextContent("In your two runs it holds: 2.300 against 1.900."));
+  });
+
+  it("counts a number a broken-down run never reached as infinitely high, as the calibration does", async () => {
+    const error = { code: "loss_not_finite", message: "The loss became infinite at step 3.", hint: "Lower the learning rate." };
+    const runs = [compareRun(A, { experiment: tag("baseline") }), compareRun(B, { status: "failed", step: 3, error, experiment: tag("variant") })];
+    fakeFetch(routes(runs, { [`/api/runs/${B}/losses`]: { body: { steps: [{ step: 1, loss: 4 }], evals: [], tokens_per_step: 2048 } } }));
+    renderPage();
+    const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
+    await waitFor(() => expect(result).toHaveTextContent("infinite (none before it broke down)"));
+    expect(result).toHaveTextContent("In your two runs it holds: ∞ against 1.900.");
   });
 });

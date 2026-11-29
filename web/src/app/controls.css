@@ -333,3 +333,22 @@ a.button {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
+
+/* A list's table: scrolls sideways only, and only when wider than the screen (TableScroll). */
+.table-scroll--sideways {
+  max-block-size: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.table-scroll--sideways:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-width);
+}
+
+/* Short cells keep to one line, so a narrow screen scrolls the table instead of breaking ids and numbers. */
+.table-scroll--sideways .data-table__num,
+.table-scroll--sideways .data-table__mono,
+.table-scroll--sideways .data-table__meta {
+  white-space: nowrap;
+}

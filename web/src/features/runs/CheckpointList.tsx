@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import type { RunEvalRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { formatLoss } from "./queries";
+import { TableScroll } from "../../components/TableScroll";
 
 export interface CheckpointListProps {
   runId: string;
@@ -26,7 +27,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
   const evalAt = new Map(evals.map((row) => [row.step, row]));
   const query = (step: number) => `run=${encodeURIComponent(runId)}&step=${step}`;
   return (
-    <div className="table-scroll">
+    <TableScroll label="Checkpoints">
       <table className="data-table">
         <caption className="visually-hidden">Checkpoints</caption>
         <thead>
@@ -64,6 +65,6 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
           })}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 });
