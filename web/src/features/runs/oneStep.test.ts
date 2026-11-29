@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OneStepResult } from "../../api/types";
-import { historyPoints, learningRateLine, readRequest, rounded, scheduleOf, shownAverage, totalFromLayers, updateLines, writeRequest, written } from "./oneStep";
+import { agreement, clipFactorLine, historyPoints, learningRateLine, readRequest, rounded, scheduleOf, shownAverage, totalFromLayers, totalNormLine, updateLines, writeRequest, written } from "./oneStep";
 import { dropoutRun, fromCheckpoint, fromFresh, run, threeSteps, withDropout } from "./oneStepFixtures";
 
 const answers: [string, OneStepResult][] = [
@@ -58,8 +58,10 @@ describe("the update, written out", () => {
       step: ([lr = 0, m = 0, v = 0, eps = 0]) => (lr * m) / (Math.sqrt(v) + eps),
       decay: ([w = 0, lr = 0, decay = 0]) => w * lr * decay,
       new: ([w = 0, decay = 0, step = 0]) => w - decay - step,
+      clip_factor: ([limit = 0, total = 0]) => limit / (total + 0.000001),
+      total: (norms) => Math.sqrt(norms.reduce((sum, norm) => sum + norm ** 2, 0)),
     };
-    for (const line of updateLines(answer.update, answer.backward)) {
+    for (const line of [...updateLines(answer.update, answer.backward), clipFactorLine(answer.backward), totalNormLine(answer.backward.layers, answer.backward.total_norm)]) {
       const numbers = line.parts.filter((part) => typeof part !== "string").map((part) => readBack(written(part.value)));
       const sum = sums[line.id];
       expect(sum, line.id).toBeDefined();
@@ -89,6 +91,33 @@ describe("the update, written out", () => {
     const [kept] = updateLines(withDropout.update, withDropout.backward);
     expect(kept?.rule).toMatch(/within grad_clip/);
     expect(kept?.result).toBe(rounded(withDropout.update.grad));
+  });
+});
+
+describe("the backward stage's sums", () => {
+  it.each(answers)("writes the clipping factor and the total in the same six figures as the update (%s)", (_, answer) => {
+    const factor = clipFactorLine(answer.backward);
+    expect(factor.parts.filter((part) => typeof part !== "string").map((part) => (part as { value: number }).value)).toEqual([
+      rounded(answer.backward.clip_at),
+      rounded(answer.backward.total_norm),
+    ]);
+    const total = totalNormLine(answer.backward.layers, answer.backward.total_norm);
+    expect(total.parts.filter((part) => typeof part !== "string")).toHaveLength(answer.backward.layers.length);
+    // From the norms as written, the total comes within a last figure of the loop's own.
+    expect(agreement(total.result, answer.backward.total_norm).kind).not.toBe("more");
+  });
+});
+
+describe("comparing a sum with the model's own value", () => {
+  it("says same, last figure, or more, by the size of the difference", () => {
+    const own = fromCheckpoint.update.new_value; // 0.0528154 to six figures
+    expect(agreement(rounded(own), own).kind).toBe("same");
+    expect(agreement(rounded(own) + 1e-7, own)).toEqual({ kind: "last_figure", difference: expect.closeTo(1e-7, 12) });
+    expect(agreement(rounded(own) + 5e-7, own).kind).toBe("more");
+    // A doctored answer whose new value is off by more than rounding.
+    const doctored = { ...fromCheckpoint.update, new_value: own + 3e-6 };
+    const last = updateLines(doctored, fromCheckpoint.backward).at(-1);
+    expect(agreement(last?.result ?? 0, doctored.new_value).kind).toBe("more");
   });
 });
 

@@ -947,3 +947,14 @@
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
+
+.one-step-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.one-step-details summary {
+  cursor: pointer;
+  max-inline-size: var(--measure);
+}

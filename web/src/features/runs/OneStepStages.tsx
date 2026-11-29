@@ -16,9 +16,9 @@ import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip } from "../../components/TokenStrip";
 import type { ExplainTopic } from "../../content/explain";
-import { historyPoints, learningRateLine, scheduleOf, shownAverage, totalFromLayers, written } from "./oneStep";
+import { agreement, clipFactorLine, historyPoints, learningRateLine, scheduleOf, shownAverage, totalNormLine, written } from "./oneStep";
 import { formatLoss } from "./queries";
-import { UpdateArithmetic } from "./UpdateArithmetic";
+import { SumLineView, UpdateArithmetic } from "./UpdateArithmetic";
 
 export const STAGES = [
   { id: "batch", title: "1. The batch" },
@@ -150,29 +150,29 @@ export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: 
   );
 }
 
-const norms = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 4 });
-function formatNorm(value: number): string {
-  return value !== 0 && Math.abs(value) < 1e-3 ? written(value) : norms.format(value);
-}
-
 export function BackwardStage({ result }: { result: OneStepResult }) {
   const { layers, total_norm: total, clip_at: limit, clipped } = result.backward;
   const chosen = layers.findIndex((layer) => layer.name === result.update.parameter);
-  const summed = totalFromLayers(layers.map((layer) => layer.grad_norm));
+  const totalLine = totalNormLine(layers, total);
+  const sameTotal = agreement(totalLine.result, total);
   let clipping: ReactNode;
-  if (limit <= 0) clipping = "Clipping is switched off for this run (grad_clip 0): the gradients went to AdamW as they were.";
+  if (limit <= 0) clipping = <p className="one-step__text">Clipping is switched off for this run (grad_clip 0): the gradients went to AdamW as they were.</p>;
   else if (clipped)
     clipping = (
       <>
-        <strong>Clipped this step.</strong> The total, {formatNorm(total)}, is over the limit of {formatNorm(limit)}, so every gradient was multiplied by {formatNorm(limit)} / ({formatNorm(total)} +
-        0.000001) = <span className="num">{written(limit / (total + 1e-6))}</span> before the update.
+        <p className="one-step__text">
+          <strong>Clipped this step.</strong> The total, {written(total)}, is over the limit of {written(limit)}, so every gradient was multiplied by this factor before the update:
+        </p>
+        <ol className="update-arithmetic__lines">
+          <SumLineView line={clipFactorLine(result.backward)} />
+        </ol>
       </>
     );
   else
     clipping = (
-      <>
-        <strong>Not clipped this step.</strong> The total, {formatNorm(total)}, is within the limit of {formatNorm(limit)}, so the gradients went to AdamW as they were.
-      </>
+      <p className="one-step__text">
+        <strong>Not clipped this step.</strong> The total, {written(total)}, is within the limit of {written(limit)}, so the gradients went to AdamW as they were.
+      </p>
     );
   return (
     <Stage id="backward" topic="one_step_backward" code={<StageCode name="training_step" mark="loss.backward()" caption="Backpropagation: every weight's gradient at once" />}>
@@ -183,12 +183,21 @@ export function BackwardStage({ result }: { result: OneStepResult }) {
             { key: "total", label: "Total gradient norm", value: total },
             { key: "limit", label: "Clipping limit, grad_clip", value: limit },
           ]}
-          format={formatNorm}
+          format={written}
         />
-        <p className="one-step__text">{clipping}</p>
-        <p className="one-step__text">
-          The total is √(the sum of the {layers.length} norms below, each squared) = <span className="num">{formatNorm(summed)}</span>.
-        </p>
+        {clipping}
+        <details className="one-step-details">
+          <summary>
+            The total from the {layers.length} norms listed below: <span className="num">{written(totalLine.result)}</span>
+          </summary>
+          <ol className="update-arithmetic__lines">
+            <SumLineView line={totalLine} />
+          </ol>
+          <p className="one-step__text">
+            The loop measures it from every gradient number itself: {written(total)}
+            {sameTotal.kind === "same" ? ", the same to the figures shown." : `, ${written(sameTotal.difference)} away, from rounding each norm to the figures shown.`}
+          </p>
+        </details>
       </div>
       <h3 className="one-step-window__title">Each tensor's gradient norm, before clipping, from the output back to the embeddings</h3>
       <div className="one-step-bars" data-own-arrows="">
@@ -204,7 +213,7 @@ export function BackwardStage({ result }: { result: OneStepResult }) {
             ),
             value: layer.grad_norm ?? 0,
           }))}
-          format={formatNorm}
+          format={written}
           selected={chosen >= 0 ? chosen : undefined}
         />
       </div>

@@ -6,8 +6,9 @@ import type { KindInfo, OneStepRequest, OneStepResult, RunInfo } from "../../api
 import { eventSources, fakeEventSource, fakeFetch, type Route as FakeRoute, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { CheckpointList } from "./CheckpointList";
+import { seedProblemOf, sameAsTheRun } from "./OneStep";
 import { rounded, written } from "./oneStep";
-import { fromCheckpoint, run, threeSteps } from "./oneStepFixtures";
+import { dropoutRun, fromCheckpoint, run, threeSteps, withDropout } from "./oneStepFixtures";
 import { RunsScreen } from "./RunsScreen";
 
 const RUN = run.id;
@@ -111,11 +112,12 @@ describe("One step", () => {
     const lines = await screen.findByRole("list", { name: /The update of tok_emb\.weight\[2, 7\], line by line/ });
     const { update } = fromCheckpoint;
     const first = within(lines).getByRole("listitem", { name: "First moment, m" });
-    expect(first).toHaveTextContent(`${written(update.m_before)}m before`);
-    expect(first).toHaveTextContent(`${written(rounded(update.beta1))}β1`);
+    // Each number's name comes first for a screen reader: "m before, 0.00245619".
+    expect(first).toHaveTextContent(`m before, ${written(update.m_before)}`);
+    expect(first).toHaveTextContent(`β1, ${written(rounded(update.beta1))}`);
     const last = within(lines).getByRole("listitem", { name: "New value" });
-    expect(last).toHaveTextContent(`= ${written(update.new_value)}`);
-    expect(within(lines).getByRole("listitem", { name: "Learning rate, decaying" })).toHaveTextContent(`= ${written(update.lr)}`);
+    expect(last).toHaveTextContent(`= New value, ${written(update.new_value)}`);
+    expect(within(lines).getByRole("listitem", { name: "Learning rate, decaying" })).toHaveTextContent(`, ${written(update.lr)}`);
     expect(screen.getByText(/The sums above give the same, to the 6 figures shown/)).toBeInTheDocument();
   });
 
@@ -202,6 +204,67 @@ describe("One step", () => {
     await userEvent.click(screen.getByRole("button", { name: "Start again with one step" }));
     await waitFor(() => expect(requests.at(-1)?.steps).toBe(1));
     expect(await screen.findByText(/Step/, { selector: ".one-step__summary" })).toBeInTheDocument();
+  });
+
+  it("offers the largest-gradient weight when the server refuses the weight asked for", async () => {
+    const refusal = { code: "bad_weight", message: "ln_f.weight has the shape [64], so [99] is not one of its weights.", hint: "Give 1 whole numbers." };
+    const { all, requests } = routes((request) => (request.weight === "largest" ? { body: fromCheckpoint } : { status: 400, body: { error: refusal } }));
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step?step=200&weight=ln_f.weight&index=99`);
+    expect(await screen.findByRole("alert")).toHaveTextContent("is not one of its weights");
+    await userEvent.click(screen.getByRole("button", { name: "Show the weight with the largest gradient" }));
+    await waitFor(() => expect(requests.at(-1)?.weight).toBe("largest"));
+    expect(await screen.findByText(/Step/, { selector: ".one-step__summary" })).toBeInTheDocument();
+  });
+
+  it("offers the starts there are when the checkpoint was removed meanwhile", async () => {
+    const refusal = { code: "checkpoint_not_found", message: "The checkpoint of run 2e74891d5f3e at step 200 was removed while it was being opened.", hint: "Choose one of the run's saved checkpoints." };
+    const { all } = routes(() => ({ status: 404, body: { error: refusal } }));
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step?step=200`);
+    expect(await screen.findByRole("alert")).toHaveTextContent("was removed while it was being opened");
+    expect(screen.getByRole("link", { name: "From fresh weights" })).toHaveAttribute("href", `/runs/${RUN}/one-step`);
+    expect(screen.getByRole("link", { name: "From the checkpoint at step 300" })).toBeInTheDocument();
+  });
+
+  it("says a queued run can be stepped from its fresh weights", async () => {
+    const queued: RunInfo = { ...run, status: "queued", checkpoints: [], snapshots: [] };
+    const { all } = routes(() => ({ body: fromCheckpoint }), { [`/api/runs/${RUN}`]: { body: queued } });
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step`);
+    expect(await screen.findByText(/This run is waiting to train\. It has no checkpoints yet, but one step from its fresh weights works now/)).toBeInTheDocument();
+  });
+
+  it("shows the server's note when a training run may have changed the step's random draws", async () => {
+    const note = "A training run with dropout is using the same random generator on the CPU, so this step's dropout may not repeat exactly.";
+    const { all } = routes(() => ({ body: { ...withDropout, deterministic: false, note } }));
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step?step=100&seed=3`);
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
+
+  it("refuses a seed the server cannot take, saying why, and asks nothing", async () => {
+    const { all, requests } = routes(() => ({ body: fromCheckpoint }));
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step?step=200&seed=1`);
+    await screen.findByText(/Step/, { selector: ".one-step__summary" });
+    const field = screen.getByRole("textbox", { name: /Batch seed/ });
+    await userEvent.clear(field);
+    await userEvent.type(field, "99999999999999999999");
+    await userEvent.click(screen.getByRole("button", { name: "Use this batch" }));
+    expect(screen.getByText(/A seed is a whole number from 0 to 9,007,199,254,740,991/)).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(requests).toHaveLength(1);
+    expect(seedProblemOf("12")).toBeNull();
+    expect(seedProblemOf("")).toBeNull();
+    expect(seedProblemOf("-3")).not.toBeNull();
+  });
+
+  it("says a step on the run's own batch is the run's step only when it can be", () => {
+    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, run)).toBe("It is the very step the run took next.");
+    expect(sameAsTheRun({ ...withDropout, seed: null }, dropoutRun)).toMatch(/very next batch\. With dropout on, the numbers dropped here are not the ones the run dropped/);
+    const onGpu: RunInfo = { ...run, hardware_summary: { ...(run.hardware_summary ?? {}), device: "cuda" } as RunInfo["hardware_summary"] };
+    expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, onGpu)).toMatch(/The run trained on cuda/);
   });
 
   it("says plainly when the run is gone", async () => {

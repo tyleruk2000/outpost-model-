@@ -291,6 +291,60 @@ export function updateLines(update: OneStepUpdate, backward: { total_norm: numbe
   ];
 }
 
+// ---------------------------------------------------------------- the gradients' sums
+
+/**
+ * Every sum the page writes out goes through a `SumLine`: its numbers rounded with
+ * `rounded` and written with `written`, its result worked out from those rounded
+ * numbers. So whatever a person checks with a calculator comes out as shown.
+ */
+
+/** The factor clipping multiplied every gradient by: `grad_clip / (total + 0.000001)`. */
+export function clipFactorLine(backward: { total_norm: number; clip_at: number }): SumLine {
+  const limit = rounded(backward.clip_at);
+  const total = rounded(backward.total_norm);
+  return {
+    id: "clip_factor",
+    title: "Clipping factor",
+    rule: "factor = grad_clip / (total norm + 0.000001)",
+    parts: [{ value: limit, label: "grad_clip" }, " / (", { value: total, label: "total norm" }, " + 0.000001)"],
+    result: rounded(limit / (total + 1e-6)),
+    reported: null,
+  };
+}
+
+/**
+ * The total gradient norm from the tensors' norms as the list writes them:
+ * `√(n1² + n2² + …)`. The loop measures it from every gradient number itself, so it
+ * can differ from this in the last figure (`reported`).
+ */
+export function totalNormLine(layers: { name: string; grad_norm: number | null }[], total: number): SumLine {
+  const norms = layers.map((layer) => ({ value: rounded(layer.grad_norm ?? 0), label: layer.name }));
+  const parts: (string | Operand)[] = ["√("];
+  norms.forEach((norm, index) => parts.push(...(index === 0 ? [] : [" + "]), norm, "²"));
+  parts.push(")");
+  return {
+    id: "total",
+    title: "Total gradient norm",
+    rule: "total = √(the sum of every tensor's norm, squared)",
+    parts,
+    result: rounded(Math.sqrt(norms.reduce((sum, norm) => sum + norm.value ** 2, 0))),
+    reported: total,
+  };
+}
+
+/**
+ * How a sum's result compares with the model's own value, both as written: the same,
+ * different only in the last figure shown, or different by more (with the size).
+ */
+export function agreement(shown: number, own: number): { kind: "same" | "last_figure" | "more"; difference: number } {
+  const difference = Math.abs(shown - rounded(own));
+  if (difference === 0) return { kind: "same", difference };
+  // One unit in the last of `FIGURES` significant figures of the model's value.
+  const unit = 10 ** (Math.floor(Math.log10(Math.abs(own) || 1)) - (FIGURES - 1));
+  return { kind: difference <= unit * 1.0000001 ? "last_figure" : "more", difference };
+}
+
 // ---------------------------------------------------------------- the batch and its losses
 
 /** The average of every position's loss in the windows shown. */

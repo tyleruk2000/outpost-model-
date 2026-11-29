@@ -209,15 +209,28 @@ export function OneStep() {
 }
 
 /** Where to start from and which batch; changing either starts afresh. */
+/** Why `text` cannot be a batch seed, or null if it can (empty is the run's own batch). */
+export function seedProblemOf(text: string): string | null {
+  if (text === "") return null;
+  // The server takes up to 2^62; a browser counts whole numbers exactly only up to 2^53 − 1, a smaller limit.
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) return `A seed is a whole number from 0 to ${formatCount(Number.MAX_SAFE_INTEGER)}.`;
+  return null;
+}
+
 function Controls({ run, request, go }: { run: RunInfo; request: OneStepRequest; go: (change: Partial<OneStepRequest>, replace?: boolean) => void }) {
   const startId = useId();
   const seedId = useId();
+  const seedHelpId = useId();
   const [seed, setSeed] = useState(request.seed === null ? "" : String(request.seed));
+  const [seedProblem, setSeedProblem] = useState<string | null>(null);
   useEffect(() => setSeed(request.seed === null ? "" : String(request.seed)), [request.seed]);
   const starts = request.step === null || run.checkpoints.includes(request.step) ? run.checkpoints : [...run.checkpoints, request.step].sort((a, b) => a - b);
   const useSeed = (event: FormEvent) => {
     event.preventDefault();
-    go({ seed: /^\d+$/.test(seed) ? Number(seed) : null, steps: 1 }, false);
+    const text = seed.trim();
+    const problem = seedProblemOf(text);
+    setSeedProblem(problem);
+    if (problem === null) go({ seed: text === "" ? null : Number(text), steps: 1 }, false);
   };
   return (
     <div className="one-step-controls">
@@ -240,13 +253,26 @@ function Controls({ run, request, go }: { run: RunInfo; request: OneStepRequest;
       <form className="one-step-controls__seed" onSubmit={useSeed}>
         <label className="field" htmlFor={seedId}>
           <span className="field__label">Batch seed (empty: the run's own next batch)</span>
-          <input id={seedId} className="field__input field__input--short field__input--mono" inputMode="numeric" value={seed} onChange={(event) => setSeed(event.target.value)} />
+          <input
+            id={seedId}
+            className="field__input field__input--short field__input--mono"
+            inputMode="numeric"
+            value={seed}
+            aria-invalid={seedProblem !== null || undefined}
+            aria-describedby={seedProblem ? seedHelpId : undefined}
+            onChange={(event) => setSeed(event.target.value)}
+          />
+          {seedProblem ? (
+            <span className="field__help" id={seedHelpId} role="alert">
+              {seedProblem}
+            </span>
+          ) : null}
         </label>
         <button type="submit" className="button">
           Use this batch
         </button>
       </form>
-      <button type="button" className="button" onClick={() => go({ seed: request.seed === null ? 1 : request.seed + 1, steps: 1 }, false)}>
+      <button type="button" className="button" onClick={() => go({ seed: request.seed === null || request.seed >= Number.MAX_SAFE_INTEGER ? 1 : request.seed + 1, steps: 1 }, false)}>
         New batch
       </button>
       {request.seed !== null ? (
@@ -256,6 +282,23 @@ function Controls({ run, request, go }: { run: RunInfo; request: OneStepRequest;
       ) : null}
     </div>
   );
+}
+
+/**
+ * What a step on the run's own batch has in common with the step the run itself took:
+ * always the batch; the numbers too, unless dropout drew differently here or the run
+ * trained on another device, whose arithmetic rounds differently from this CPU's.
+ */
+export function sameAsTheRun(result: OneStepResult, run: RunInfo): string {
+  const which = result.from_step === null ? "first" : "next";
+  const device = run.hardware_summary?.device;
+  if (result.dropout > 0) {
+    return `It is the run's very ${which} batch. With dropout on, the numbers dropped here are not the ones the run dropped, so the step differs a little from the run's.`;
+  }
+  if (device && device !== "cpu") {
+    return `It is the run's very ${which} batch. The run trained on ${device}, which rounds its arithmetic a little differently from the CPU used here, so the numbers may differ from the run's in their last figures.`;
+  }
+  return `It is the very step the run took ${which === "first" ? "first" : "next"}.`;
 }
 
 interface StepsProps {
@@ -313,7 +356,7 @@ function Steps({ run, request, step, go, stage, moveTo }: StepsProps) {
     <>
       <p className="one-step__summary" aria-live="polite">
         Step <span className="num">{formatCount(result.step)}</span> of the run{shownSteps > 1 ? `, the last of ${formatCount(shownSteps)} taken here` : ""}, from {from} on {batch}.
-        {result.from_step !== null && result.seed === null && shownSteps === 1 ? " It is the very step the run took next." : ""}
+        {result.seed === null && shownSteps === 1 ? ` ${sameAsTheRun(result, run)}` : ""}
       </p>
       {!result.deterministic && result.note ? <p className="note">{result.note}</p> : null}
       {updating ? (

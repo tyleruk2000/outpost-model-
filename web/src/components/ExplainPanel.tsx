@@ -27,6 +27,8 @@ export function ExplainPanel({ topic }: { topic: ExplainTopic }) {
         What you are looking at
       </p>
       {query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} /> : null}
+      {/* A browser may keep a failed download of the text's file and fail the same way again. */}
+      {query.isError && query.errorUpdateCount > 1 ? <p className="explain__body">It failed again: reload the page to fetch the text afresh.</p> : null}
       {query.isPending ? <Loading label="Loading the explanation" /> : null}
       {entry ? (
         <>
