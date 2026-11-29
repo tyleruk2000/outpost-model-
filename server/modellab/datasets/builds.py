@@ -387,13 +387,13 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build) -
     directory = _datasets_dir(data_dir) / info.id
     # A name of its own: a cancelled build's thread may still be ending when a retry starts.
     staging = _datasets_dir(data_dir) / f".staging-{info.id}-{uuid.uuid4().hex[:8]}"
-    staging.mkdir(parents=True)
     error: dict | None = None
 
     def progress(done: int, total: int, path: str) -> None:
         bus.publish({"type": "dataset.progress", "dataset_id": info.id, "stage": "read", "label": path, "done": done, "total": total})
 
     try:
+        staging.mkdir(parents=True)
         manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set)
         if READ_IN_CHILD:
             result = _read_in_child(manifest, staging, build, progress)
@@ -401,8 +401,9 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build) -
             result = READ(manifest, staging, progress)
         finished = _finished(info, sources, summaries, result)
         with _builds_lock:
-            if build.stop.is_set():
+            if build.stop.is_set() or _builds.get(info.id) is not build:
                 raise _Stopped
+            del _builds[info.id]
             for name in ("train.txt", "val.txt", "sources"):
                 (staging / name).replace(directory / name)
             _write_json(directory / "info.json", asdict(finished))  # last: "ready" only once complete
@@ -422,16 +423,20 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build) -
         }
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+        # Leaving the register and saying how it ended are one step: once this build is
+        # no longer the registered one (cancelled, and perhaps retried as another), the
+        # dataset is not its to write.
+        failed = False
         with _builds_lock:
             if _builds.get(info.id) is build:
                 del _builds[info.id]
-    with _builds_lock:
-        if build.stop.is_set():
-            return
-        # There is no request to send this back on, so it is kept with the dataset to show.
-        logger.error("Making dataset %s failed: %s", info.id, error["message"])
-        _write_json(directory / "info.json", asdict(replace(info, status="failed", error=error)))
-    bus.publish({"type": "dataset.failed", "dataset_id": info.id})
+                if error is not None and not build.stop.is_set():
+                    # There is no request to send this back on, so it is kept with the dataset.
+                    logger.error("Making dataset %s failed: %s", info.id, error["message"])
+                    _write_json(directory / "info.json", asdict(replace(info, status="failed", error=error)))
+                    failed = True
+    if failed:
+        bus.publish({"type": "dataset.failed", "dataset_id": info.id})
 
 
 def _start(data_dir: Path, info: DatasetInfo, sources: list, bus) -> None:

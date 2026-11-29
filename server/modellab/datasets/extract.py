@@ -65,10 +65,16 @@ def decode_text(data: bytes, encoding: str = "utf-8") -> str:
         if data.startswith(mark):
             encoding = marked
             break
+    unknown = Unreadable(f"It claims to be in {encoding}, which is not an encoding the lab knows.")
     try:
-        codec = codecs.lookup(encoding).name
+        found = codecs.lookup(encoding)
     except LookupError:
-        raise Unreadable(f"It claims to be in {encoding}, which is not an encoding the lab knows.") from None
+        raise unknown from None
+    # Python also has codecs that are not text encodings (base64, hex, rot13, zlib):
+    # a server naming one as its charset is not describing text.
+    if not getattr(found, "_is_text_encoding", True):
+        raise unknown
+    codec = found.name
     binary = Unreadable("Looks like binary data, not text (it holds NUL bytes).")
     # A NUL byte is valid UTF-8 (and most other one-byte encodings) but never appears in
     # text; in UTF-16 and UTF-32 it is part of nearly every character.
@@ -76,6 +82,8 @@ def decode_text(data: bytes, encoding: str = "utf-8") -> str:
         raise binary
     try:
         text = data.decode(codec)
+    except LookupError:
+        raise unknown from None
     except UnicodeDecodeError:
         raise Unreadable("Not UTF-8 text." if codec == "utf-8" else f"Not text in {encoding}, as it claims.") from None
     if "\x00" in text:

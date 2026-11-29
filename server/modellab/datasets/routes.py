@@ -63,6 +63,15 @@ async def new_dataset(request: Request) -> dict:
         body += chunk
         if len(body) > BODY_LIMIT:
             raise _too_large()
+    # A body must say it is JSON; an empty one is the usual 422 for a missing body.
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if body and media_type != "application/json" and not media_type.endswith("+json"):
+        raise LabError(
+            "unsupported_media_type",
+            f"A new dataset is described in JSON, not {media_type or 'a body of no stated type'}.",
+            "Send the request with Content-Type: application/json.",
+            status=415,
+        )
     try:
         parsed = NewDataset.model_validate_json(bytes(body))
     except ValidationError as error:

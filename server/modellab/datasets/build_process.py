@@ -34,6 +34,9 @@ from modellab.datasets.sources import TextStats
 from modellab.errors import LabError
 
 MEMORY_LIMIT_BYTES = 2 * 1024**3  # about 2 GB of address space for the child
+# Seconds of CPU the child may use: a little over the parent's wall-clock limit
+# (`builds.BUILD_SECONDS`), so a child left behind by a server that died hard still ends.
+CPU_LIMIT_SECONDS = 130
 PREVIEW_CHARS = 500
 
 # What one entry of a manifest holds: which source it came from, the path to show, the
@@ -108,20 +111,25 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
     return result
 
 
-def _limit_memory() -> None:
-    """Cap the child's address space where the system lets a process do so.
+def _limit_resources() -> None:
+    """Cap the child's address space and CPU time where the system lets a process do so.
 
-    Linux honours `RLIMIT_AS`; macOS refuses to set it (or ignores it), and Windows has
-    no `resource` module: there the child simply runs without the cap.
+    Linux honours both; macOS refuses to set `RLIMIT_AS` (or ignores it), and Windows
+    has no `resource` module: there the child runs without that cap, each limit being
+    tried on its own.
     """
     try:
         import resource
-
-        soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-        limit = MEMORY_LIMIT_BYTES if hard == resource.RLIM_INFINITY else min(MEMORY_LIMIT_BYTES, hard)
-        resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
-    except (ImportError, ValueError, OSError, AttributeError):
-        pass
+    except ImportError:
+        return
+    for name, wanted in (("RLIMIT_AS", MEMORY_LIMIT_BYTES), ("RLIMIT_CPU", CPU_LIMIT_SECONDS)):
+        try:
+            which = getattr(resource, name)
+            soft, hard = resource.getrlimit(which)
+            limit = wanted if hard == resource.RLIM_INFINITY else min(wanted, hard)
+            resource.setrlimit(which, (limit, hard))
+        except (ValueError, OSError, AttributeError):
+            pass
 
 
 def read_in_child(read: Callable, manifest: list[Entry], out: str, queue: Queue) -> None:
@@ -130,7 +138,7 @@ def read_in_child(read: Callable, manifest: list[Entry], out: str, queue: Queue)
     Messages: `("progress", done, total, path)` after each file; then exactly one of
     `("ready",)`, `("lab_error", code, message, hint)` or `("error", description)`.
     """
-    _limit_memory()
+    _limit_resources()
     try:
         read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)))
         queue.put(("ready",))

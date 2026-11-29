@@ -94,7 +94,10 @@ def _fetch_failed(url: str, reason: str, hint: str | None = None) -> LabError:
 
 _GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
 _IPV4_COMPATIBLE = ipaddress.ip_network("::/96")
-_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+# Local-use NAT64 (RFC 8215): the IPv4 address may sit anywhere in it, and it leads into
+# a network of the operator's own, so the whole range is refused.
+_LOCAL_NAT64 = ipaddress.ip_network("64:ff9b:1::/48")
 
 
 def _is_public(address: str) -> bool:
@@ -103,14 +106,17 @@ def _is_public(address: str) -> bool:
 
     An IPv6 address that carries an IPv4 address (IPv4-mapped `::ffff:a.b.c.d`,
     IPv4-compatible `::a.b.c.d`, NAT64 `64:ff9b::a.b.c.d`, 6to4 `2002:aabb:ccdd::`) is
-    judged by that IPv4 address, since that is where it leads; any other IPv6 address
-    must be global unicast (`2000::/3`).
+    judged by that IPv4 address, since that is where it leads; local-use NAT64
+    (`64:ff9b:1::/48`) is refused; any other IPv6 address must be global unicast
+    (`2000::/3`).
     """
     ip = ipaddress.ip_address(address.split("%", 1)[0])  # drop an IPv6 zone ("fe80::1%eth0")
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped is not None:
             return _is_public(str(ip.ipv4_mapped))
-        if ip in _IPV4_COMPATIBLE or any(ip in network for network in _NAT64):
+        if ip in _LOCAL_NAT64:
+            return False
+        if ip in _IPV4_COMPATIBLE or ip in _NAT64:
             return _is_public(str(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)))  # the last 32 bits
         if ip.sixtofour is not None:
             return _is_public(str(ip.sixtofour))
@@ -325,8 +331,12 @@ class _PinnedConnection(http.client.HTTPConnection):
         self.sock = socket.create_connection((self.address, self.port), self.timeout)
         self.watchdog.watch(self.sock)
         if self.tls is not None:
-            self.sock = self.tls.wrap_socket(self.sock, server_hostname=self.host)
+            # Wrapping takes the connection over from the plain socket, so the watchdog is
+            # handed the wrapped one before the handshake starts: a server that accepts
+            # and then never answers the handshake can still be stopped.
+            self.sock = self.tls.wrap_socket(self.sock, server_hostname=self.host, do_handshake_on_connect=False)
             self.watchdog.watch(self.sock)
+            self.sock.do_handshake()
         self.raw = self.sock
 
 

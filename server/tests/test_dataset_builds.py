@@ -3,6 +3,7 @@ that reads them, and cancelling, deleting and retrying a dataset."""
 
 import json
 import multiprocessing
+import threading
 import time
 
 import pytest
@@ -99,19 +100,27 @@ def test_a_child_that_fails_fails_the_dataset_with_its_reason(lab, tmp_path, chi
     assert info.error["message"] == "Reading the sources failed: RuntimeError: the test's reader fails."
 
 
-def test_the_child_limits_its_memory_where_the_system_allows(monkeypatch):
+def test_the_child_limits_its_memory_and_cpu_where_the_system_allows(monkeypatch):
     resource = pytest.importorskip("resource")
     calls = []
     monkeypatch.setattr(resource, "setrlimit", lambda which, limits: calls.append((which, limits)))
     monkeypatch.setattr(resource, "getrlimit", lambda which: (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
-    build_process._limit_memory()
-    assert calls == [(resource.RLIMIT_AS, (build_process.MEMORY_LIMIT_BYTES, resource.RLIM_INFINITY))]
+    build_process._limit_resources()
+    assert calls == [
+        (resource.RLIMIT_AS, (build_process.MEMORY_LIMIT_BYTES, resource.RLIM_INFINITY)),
+        (resource.RLIMIT_CPU, (build_process.CPU_LIMIT_SECONDS, resource.RLIM_INFINITY)),
+    ]
+    assert build_process.CPU_LIMIT_SECONDS > builds.BUILD_SECONDS
 
-    def refuse(which, limits):
-        raise ValueError("not allowed here")  # as macOS answers
+    def refuse_address_space(which, limits):
+        if which == resource.RLIMIT_AS:
+            raise ValueError("not allowed here")  # as macOS answers
+        calls.append((which, limits))
 
-    monkeypatch.setattr(resource, "setrlimit", refuse)
-    build_process._limit_memory()  # quietly goes without
+    calls.clear()
+    monkeypatch.setattr(resource, "setrlimit", refuse_address_space)
+    build_process._limit_resources()  # goes without that one, keeps the other
+    assert [which for which, _ in calls] == [resource.RLIMIT_CPU]
 
 
 def test_a_large_build_leaves_other_threads_their_speed(lab, tmp_path, child_reads):
@@ -190,6 +199,50 @@ def test_stopping_the_lab_marks_a_build_interrupted_at_once(lab, tmp_path, monke
     assert read_dataset(lab.data_dir, made.id).error["code"] == "dataset_interrupted"
 
 
+def test_a_cancelled_build_that_fails_later_does_not_overwrite_its_retry(lab, tmp_path, monkeypatch):
+    """Build A is cancelled after it has left the register (the moment between its end
+    and its failure being written), then retried as build B; A failing afterwards must
+    leave B's result alone."""
+    release = threading.Event()
+    calls = []
+
+    def held_then_failing_read(manifest, out, progress):
+        calls.append(1)
+        if len(calls) == 1:  # build A: held, then fails
+            release.wait(10)
+            raise LabError("dataset_failed", "A failed late.", None)
+        return build_process.read_files(manifest, out, progress)
+
+    monkeypatch.setattr(builds, "READ", held_then_failing_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("B's words")})))
+    while not calls:
+        time.sleep(0.01)
+    with builds._builds_lock:
+        build_a = builds._builds.pop(made.id)  # as if A had just left the register
+    builds.cancel_dataset(lab.data_dir, made.id)
+    assert not build_a.stop.is_set()  # the cancel found no build to stop
+    builds.retry_dataset(lab.data_dir, made.id)
+    assert wait_built(lab, made.id).status == "ready"
+    release.set()
+    build_a.thread.join(10)
+    info = read_dataset(lab.data_dir, made.id)
+    assert info.status == "ready" and [f["path"] for f in info.files] == ["doc.pdf"]
+
+
+def test_a_build_that_cannot_make_its_working_folder_fails_the_dataset(lab, tmp_path, monkeypatch):
+    real_mkdir = builds.Path.mkdir
+
+    def no_staging(self, *args, **kwargs):
+        if self.name.startswith(".staging-"):
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_mkdir(self, *args, **kwargs)
+
+    monkeypatch.setattr(builds.Path, "mkdir", no_staging)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    info = wait_built(lab, made.id)
+    assert info.status == "failed" and info.error["code"] == "dataset_failed"
+
+
 # ---------------------------------------------------------------- deleting
 
 
@@ -229,6 +282,24 @@ def test_a_building_dataset_must_be_cancelled_before_it_is_deleted(lab, tmp_path
     assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
     time.sleep(0.8)  # the cancelled build's thread ends without bringing it back
     assert list((lab.data_dir / "datasets").iterdir()) == []
+
+
+def test_deleting_follows_no_link_out_of_the_data_folder(lab, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("the person's file")
+    made = create_dataset(lab.data_dir, "d", None)
+    (lab.data_dir / "datasets" / made.id / "sources").mkdir()
+    (lab.data_dir / "datasets" / made.id / "sources" / "link").symlink_to(outside, target_is_directory=True)
+    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+    assert (outside / "keep.txt").read_text() == "the person's file"
+    # A dataset folder that is itself a link: the link goes, what it points to stays.
+    real = tmp_path / "real-dataset"
+    other = create_dataset(lab.data_dir, "e", None)
+    (lab.data_dir / "datasets" / other.id).rename(real)
+    (lab.data_dir / "datasets" / other.id).symlink_to(real, target_is_directory=True)
+    assert lab.client.delete(f"/api/datasets/{other.id}").status_code == 200
+    assert (real / "info.json").is_file() and list((lab.data_dir / "datasets").iterdir()) == []
 
 
 def test_only_dataset_ids_reach_the_filesystem(lab):
@@ -324,3 +395,14 @@ def test_a_request_to_make_a_dataset_is_limited_as_it_is_read(lab, monkeypatch):
     assert r.status_code == 413
     r = lab.client.post("/api/datasets", content=b"{not json", headers={"Content-Type": "application/json"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_request"
+
+
+def test_a_request_to_make_a_dataset_must_be_json(lab):
+    body = json.dumps({"name": "d"})
+    for content_type in ["text/plain", "application/x-www-form-urlencoded", ""]:
+        r = lab.client.post("/api/datasets", content=body, headers={"Content-Type": content_type})
+        assert r.status_code == 415 and r.json()["error"]["code"] == "unsupported_media_type"
+    for content_type in ["application/json; charset=utf-8", "application/vnd.lab+json"]:
+        r = lab.client.post("/api/datasets", content=body, headers={"Content-Type": content_type})
+        assert r.status_code == 200, r.text
+    assert lab.client.post("/api/datasets").status_code == 422  # no body at all: as before

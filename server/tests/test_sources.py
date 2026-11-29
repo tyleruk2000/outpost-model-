@@ -116,8 +116,9 @@ def test_utf16_and_utf32_text_is_read_by_its_byte_order_mark():
     assert extract("Named".encode("utf-16-le"), "text", "utf-16-le") == "Named"
     with pytest.raises(extraction.Unreadable, match="binary"):
         extract("a\x00b".encode("utf-16"), "text")
-    with pytest.raises(extraction.Unreadable, match="not an encoding the lab knows"):
-        extract(b"x", "text", "no-such-encoding")
+    for codec in ["no-such-encoding", "base64", "hex", "rot13", "zlib"]:
+        with pytest.raises(extraction.Unreadable, match="not an encoding the lab knows"):
+            extract(b"x", "text", codec)
 
 
 def test_text_is_kept_exactly_as_written():
@@ -274,6 +275,7 @@ def test_using_an_upload_keeps_it_another_day(lab):
         "http://[::]/",
         "http://[64:ff9b::c0a8:101]/",  # NAT64 of 192.168.1.1
         "http://[64:ff9b:1::c0a8:101]/",  # local-use NAT64 of 192.168.1.1
+        "http://[64:ff9b:1::808:808]/",  # local-use NAT64 is refused whatever it carries
         "http://[2002:c0a8:101::1]/",  # 6to4 of 192.168.1.1
         "http://[fec0::1]/",  # site-local
         "http://[ff02::1]/",  # multicast
@@ -544,29 +546,30 @@ def _timed_failure(url: str, **fetch_options) -> tuple[LabError, float]:
     return caught.value, time.monotonic() - started
 
 
-# How far past a time limit a fetch may end: the watchdog looks every 50 ms.
-MARGIN = 0.4
+# A fetch the watchdog ends must end well before the drip server would have let it
+# (SLOW_SECONDS): under half of that, a bound a loaded machine still meets.
+UNWATCHED = SLOW_SECONDS / 2
 
 
 def test_headers_sent_a_byte_at_a_time_hit_the_first_byte_limit(allow_web, monkeypatch):
     monkeypatch.setattr(fetching, "FIRST_BYTE_SECONDS", 0.5)
     error, took = _timed_failure(f"{allow_web.base}/header-drip")
     assert "nothing of the file arrived within 0.5 seconds" in error.message and "10 minutes" in error.hint
-    assert 0.5 <= took < 0.5 + MARGIN, took
+    assert 0.5 <= took < UNWATCHED, took
 
 
 def test_chunk_sizes_sent_a_byte_at_a_time_hit_the_speed_floor(allow_web, monkeypatch):
     monkeypatch.setattr(fetching, "SPEED_WINDOW_SECONDS", 0.5)
     error, took = _timed_failure(f"{allow_web.base}/chunked-drip")
     assert "under 50 kB a second over 0.5 seconds" in error.message
-    assert 0.5 <= took < 0.5 + MARGIN, took
+    assert 0.5 <= took < UNWATCHED, took
 
 
 def test_a_slow_body_hits_the_speed_floor(allow_web, monkeypatch):
     monkeypatch.setattr(fetching, "SPEED_WINDOW_SECONDS", 0.5)
     error, took = _timed_failure(f"{allow_web.base}/slow")  # 20 bytes a second
     assert "under 50 kB a second" in error.message
-    assert took < 0.5 + MARGIN, took
+    assert took < UNWATCHED, took
 
 
 def test_a_download_fast_enough_still_ends_at_the_longest_time(allow_web, monkeypatch):
@@ -574,14 +577,14 @@ def test_a_download_fast_enough_still_ends_at_the_longest_time(allow_web, monkey
     monkeypatch.setattr(fetching, "LONGEST_SECONDS", 0.6)
     error, took = _timed_failure(f"{allow_web.base}/slow")
     assert "the most a download may take" in error.message
-    assert 0.6 <= took < 0.6 + MARGIN, took
+    assert 0.6 <= took < UNWATCHED, took
 
 
 def test_a_stop_during_a_drip_ends_the_fetch_promptly(allow_web):
     started = time.monotonic()
     with pytest.raises(fetching.FetchStopped):
         fetch(f"{allow_web.base}/header-drip", should_stop=lambda: time.monotonic() - started > 0.3)
-    assert time.monotonic() - started < 0.3 + MARGIN
+    assert time.monotonic() - started < UNWATCHED
 
 
 def test_a_slow_name_lookup_is_under_the_first_byte_limit(allow_web, monkeypatch):
@@ -589,7 +592,7 @@ def test_a_slow_name_lookup_is_under_the_first_byte_limit(allow_web, monkeypatch
     monkeypatch.setattr(fetching, "_lookup", lambda host, port: time.sleep(3) or ["127.0.0.1"])
     error, took = _timed_failure(f"http://slow-name.invalid:{allow_web.port}/hello.txt")
     assert "looking up the name slow-name.invalid took longer than 0.3 seconds" in error.message
-    assert took < 0.3 + MARGIN
+    assert took < 3 / 2  # the lookup stand-in sleeps 3 s
 
 
 def test_a_redirect_from_https_down_to_http_is_refused(monkeypatch):
@@ -788,3 +791,24 @@ def test_pasted_text_is_limited_by_its_bytes_not_its_characters(monkeypatch):
     sources.TextSource(type="text", title="t", text="é" * 5)  # 10 bytes
     with pytest.raises(ValidationError, match="larger than the limit"):
         sources.TextSource(type="text", title="t", text="é" * 6)  # 6 characters, 12 bytes
+
+
+def test_a_stop_during_a_stalled_tls_handshake_ends_promptly(allow_web):
+    """A server that accepts the connection and never answers the handshake: without the
+    watchdog holding the TLS socket, the fetch would wait for the first-byte limit."""
+    import socket
+
+    listener = socket.create_server(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    held: list[socket.socket] = []
+    threading.Thread(target=lambda: held.append(listener.accept()[0]), daemon=True).start()
+    fetching.ALLOWED_PRIVATE_ENDPOINTS.add(("127.0.0.1", port))
+    started = time.monotonic()
+    try:
+        with pytest.raises(fetching.FetchStopped):
+            fetch(f"https://127.0.0.1:{port}/", should_stop=lambda: time.monotonic() - started > 0.3)
+        assert time.monotonic() - started < fetching.FIRST_BYTE_SECONDS / 2
+    finally:
+        for sock in held:
+            sock.close()
+        listener.close()

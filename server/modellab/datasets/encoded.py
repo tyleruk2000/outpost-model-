@@ -19,8 +19,8 @@ the server:
   "split", "done", "total"}`, in characters, on the bus the app registered for its data
   folder (`publish_to`).
 
-Datasets and tokenisers never change once made, and the lab cannot delete either yet;
-the header catches a text edited by hand. Deleting a dataset's folder takes its cache
+Datasets and tokenisers never change once made; the header catches a text edited by
+hand. Deleting a dataset (`store.delete_dataset`) removes its whole folder, this cache
 with it. The files are written under a temporary name and renamed into place; temporary
 files left by a stop are cleared at start-up (`clear_temporary_files`).
 """
