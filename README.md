@@ -12,7 +12,9 @@ code that does it.
 written out by hand in plain, commented Python and PyTorch, with no ready-made
 transformer, trainer or tokeniser, so every number on screen can be traced to a few
 lines of code. It runs entirely on your machine, on a CPU, with no GPU, account or
-download beyond installing it. It makes no request to the internet.
+download beyond installing it. It goes online only when you ask it to (to fetch a text
+or a dataset you chose; a large one is downloaded in the background, resumably, and
+carries on after a restart until it is finished, paused or cancelled).
 
 **What it is not:** a way to get a good model. The models here are tiny (0.1 to 6
 million parameters, against billions for the assistants you may have used) and trained

@@ -18,7 +18,8 @@ your own dataset with its counts, sizes and an example of each file format.
 ## 1. Sources
 
 What a dataset is made from: folders, uploads, pasted text, the built-in sample, web
-pages, public texts and Hugging Face Hub datasets (`server/modellab/datasets/sources.py`).
+pages, public texts and Hugging Face Hub datasets (`server/modellab/datasets/sources.py`);
+a file over 50 MB comes through a download ([large datasets](#large-datasets)).
 Each is read into text (`extract.py`: HTML without its markup, PDF from its text layer).
 A file, a page or a download is one *document*. A Hugging Face Hub split is kept as one
 document too: its rows are joined into one text, as the lab has always taken them, so
@@ -202,6 +203,41 @@ are let go as soon as it ends. Shards are never rewritten in place. If a dataset
 is deleted while something still reads its shards, the files leave the folder at once,
 but on Linux and macOS the reader keeps the data it mapped until it is done; on Windows a
 mapped file cannot be removed, and the delete fails and says so.
+
+## Large datasets
+
+A dataset may be far larger than memory: a source over 50 MB comes through a download
+([downloads and tasks](downloads-and-tasks.md)), up to 20 GB a dataset
+(`MODELLAB_MAX_DATASET_BYTES`). No stage holds it whole:
+
+| Stage | How a large file is handled |
+| --- | --- |
+| Reading | A plain-text file over 64 MiB is decoded 8 MiB at a time (`extract.decode_stream`), once through first to check it is text throughout, so nothing is counted from a file that turns out not to be. A page or PDF over 50 MB cannot be read in pieces and is not read |
+| Cleaning | A run of whole passages at a time (`records.stream_passages`, `Cleaner.clean_passages`): cleaning works passage by passage, so the result is the whole file's. The duplicate steps remember a short hash of every passage kept, so on a very large dataset they cost memory as it grows (about 100 bytes a passage) |
+| Splitting | The cleaned text goes to a temporary file, counted as it goes; the last tenth, by characters, is then read back into the validation records |
+| Statistics | Counted piece by piece (`TextStats.add_stream`), each piece's end held back so no word is cut. Past a million distinct words the rarest half are let go, and the statistics say so (`words_approximate`) |
+| Records | Written a passage at a time (`SplitWriter.add_stream`), in Parquet files of about 64 MB |
+| Encoding | The split is read back from its records a piece at a time (`store.iter_source`), and encoded into shards: a character tokeniser in the same slices as ever, a byte-pair one chunk by chunk (`encode_process.bpe_stream`) |
+| Tokenisers | A character tokeniser collects its characters piece by piece; a byte-pair tokeniser learns its merges from at most the first 50 million characters of the training split |
+| Training | Reads windows from the mapped shards (above) |
+
+Every stage gives exactly what reading the file whole gives: the same passages and
+rows, the same hashes, statistics, funnel and fingerprint, and the same token ids; tests
+check each against the whole-text version, and a dataset downloaded and read in pieces
+against the same text read at once.
+
+**Memory, measured.** At the lab's own sizes, a 1 GB plain-text file built (read,
+checked, split, counted and written as records) in 160 seconds on the development
+machine with the process's peak memory 104 MB above where it started, and encoding its
+training split with a character tokeniser (into shards of 32 million ids, the stage
+that holds most) brought that to 235 MB: amounts set by the piece and shard sizes, not
+by the dataset's. Read whole, the same file would need several gigabytes. The test
+suite measures the same thing in a child process at a smaller scale, every piece size
+scaled down alike (256 KiB pieces for 8 MiB): a 16 MB text rises 13 MB built and 19 MB
+encoded, against a ceiling of 32 MB, where reading it whole rises 54 MB.
+
+A large build is given time by its size: two minutes for the first 100 MB, and a second
+more for each megabyte after (it reads at about 6 MB a second).
 
 ## 6. Data versioning: what a run trained on
 

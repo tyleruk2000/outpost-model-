@@ -11,6 +11,16 @@ dependencies of its own, each under its own licence; the lock files
 Nothing from these packages is copied into this repository; they are installed by
 `uv` and `pnpm`.
 
+## Ported from Outpost
+
+The download manager (`server/modellab/downloads/`: its states, resumable transfers with
+`Range` and `If-Range`, retries with backoff, checksum checks, speed limit, how many run
+at once, history, speed samples and the queue's plan) and the tasks list
+(`server/modellab/tasks.py`) follow Outpost's Downloads and tasks
+(`apps/server/src/modules/downloads/` and `docs/downloads-and-tasks.md` in Outpost), the
+same owner's project, also under the MIT licence. The design was ported to Python and
+to the lab's files on disk; no code was copied as it is.
+
 ## Server (`server/pyproject.toml`)
 
 | Package | Version | Licence | Used for |

@@ -18,6 +18,7 @@ One Python process, bound to 127.0.0.1 (server/modellab/)
    ├── FastAPI app (app.py): every route, error handling, and the built web app
    ├── event bus (events.py): in-process publish/subscribe, fanned out to SSE streams
    ├── training worker thread (training/worker.py): at most one run at a time
+   ├── download threads (downloads/service.py): a queue, and one thread per transfer
    └── tokeniser processes (tokenisers/bpe_process.py): one child process per byte-pair
        tokeniser being trained, each watched by a thread (tokenisers/store.py)
           │
@@ -101,6 +102,12 @@ data/
 │       ├── train-00000.bin       that split as token ids, flat uint16 (or uint32), made once
 │       └── validation-00000.bin  (a byte-pair encode in a child process, shard by shard)
 ├── uploads/<id>/         an uploaded file and its info.json, until a day after it was last used
+├── downloads/
+│   ├── <id>.json          a download: address, state, bytes, size and checksum expected and found,
+│   │                      validators, attempts, error, what it is for, where it was put, history
+│   ├── <id>.samples.jsonl the bytes on disk about once a second, for its speed chart
+│   ├── settings.json      speed limit and how many run at once
+│   └── files/<id>/<name>.part   the file as it arrives; renamed to <name> once whole and checked
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
 │   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
@@ -144,6 +151,8 @@ happened, the hint what to do.
 | Live events | `GET /api/events` (SSE) |
 | Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id} \| {type: "hub", id, config, split, column \| columns, max_bytes?, join?}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}`, `DELETE /api/datasets/{id}` (not while building or in use by a tokeniser or run), `POST /api/datasets/{id}/cancel`, `POST /api/datasets/{id}/retry`; a new dataset may name `cleaning: [{name, ...options}]` (none by default); `GET /api/datasets/{id}/pipeline` (each stage with its counts and an example of each file format), `POST /api/datasets/{id}/convert` (an older dataset to records, its text files kept), `DELETE /api/datasets/{id}/old-files`, `GET /api/runs/{id}/trained-on` (what a run trained on, and whether that is unchanged) |
 | Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (`{results, filtered}`: public text datasets with id, description, downloads, likes, licence, size category, gated; `filtered` counts those left out as not text), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, `renamed_from`, configurations with splits, row counts, Parquet sizes, the largest file and whether any of it can be taken now, columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then. A busy or rate-limiting Hub is `hub_busy` (503), never "unusable"; a configuration or split is checked by name against the dataset's own list first |
+| Downloads | `GET /api/downloads` (`{in_progress, needs_attention, history, history_total}`), `GET /api/downloads/history?offset&limit`, `GET /api/downloads/plan`, `GET`/`PUT /api/downloads/settings` (`{concurrency, rate_limit_bytes_per_second}`), `POST /api/downloads/pause-all`, `POST /api/downloads/resume-all`, `POST /api/downloads/check` (`{url}` → its size, and whether it needs a download and fits), `GET /api/downloads/{id}` (its page), `POST /api/downloads/{id}/pause`, `/resume`, `/cancel`, `/retry`, `DELETE /api/downloads/{id}` (finished only); events `download.updated`, `download.removed`, `downloads.settings`. See [downloads and tasks](downloads-and-tasks.md) |
+| Tasks | `GET /api/tasks` (`{tasks}`: the background work under way and waiting, read-only) |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
 | Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `GET /api/runs/{id}/losses` (losses and samples only, with `tokens_per_step`, for comparing runs), `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
@@ -282,19 +291,25 @@ it starts nothing and does not import the app.
   one of those names (`bad_origin`, 403). Listening on 127.0.0.1 keeps other machines
   out; the name check keeps out web pages that rebind their own name to 127.0.0.1. The
   Vite dev server's page (`http://127.0.0.1:5173`) passes, as it is on a loopback name.
-  The app reaches the internet only when the person asks it to fetch a web address or a
-  public text for a dataset, or searches, opens or takes a dataset from the Hugging Face
-  Hub (huggingface.co and its dataset viewer, datasets-server.huggingface.co, and the
-  storage hosts their downloads redirect to, each checked like any other address), and
-  only then: no fonts, scripts or analytics from a
-  CDN, nothing at start-up or in the background, and FastAPI's own documentation pages
-  (which load from a CDN) are switched off. A fetch is http or https only; every address
+  The app reaches the internet only as the direct result of something the person does:
+  fetching a web address or a public text for a dataset, checking a file's size,
+  searching, opening or taking a dataset from the Hugging Face Hub (huggingface.co and
+  its dataset viewer, datasets-server.huggingface.co, and the storage hosts their
+  downloads redirect to, each checked like any other address). A download the person
+  started keeps going by itself, pausing and trying again, and carries on when the lab
+  starts again unless they paused or cancelled it: that is the only thing that happens
+  on the network at start-up. No fonts, scripts or analytics from a CDN, and FastAPI's
+  own documentation pages (which load from a CDN) are switched off. A fetch is http or
+  https only; every address
   the name resolves to, and every redirect (at most 5), must be on the public internet
   (never loopback, private, link-local or otherwise reserved, so a pasted address cannot
   read the lab's own API or the router) and the connection goes to the address checked;
   50 MB is counted as the bytes arrive; the first byte must come within 30 seconds, the
   rest at 50 kB a second or more over any 20 seconds, and all of it within 10 minutes,
-  held to by a watchdog that shuts the connection. The tests
+  held to by a watchdog that shuts the connection. A download (`downloads/`) goes
+  through the same checks on every attempt and resumed range, with its own time rules:
+  no limit on the whole, and a stall (under 1 kB a second for a minute) tried again
+  after a wait rather than failed. The tests
   fetch from a server on this machine; the end-to-end test blocks and fails on any
   request off the machine.
 - **No black boxes.** The model, tokenisers, training loop and sampler are written out;
