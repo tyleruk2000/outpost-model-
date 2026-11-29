@@ -626,3 +626,312 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+
+/* One step in slow motion ----------------------------------------------------------- */
+
+.one-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+.one-step__text,
+.one-step__summary,
+.one-step__readout {
+  max-inline-size: var(--measure);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.one-step__readout {
+  min-block-size: calc(var(--leading-normal) * 2em);
+}
+
+.one-step__updating {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.one-step-controls,
+.one-step-controls__seed,
+.one-step-again,
+.one-step-nav__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.one-step-controls {
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.one-step-again {
+  align-items: center;
+}
+
+.one-step-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.one-step-nav__stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.one-step-nav__stages a[aria-current="step"] {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+}
+
+.one-step-nav__keys {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.one-step-stages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.one-step-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  scroll-margin-block-start: var(--space-5);
+}
+
+.one-step-stage__title {
+  margin: 0;
+}
+
+/* Numbers and the code that makes them, side by side when there is room. */
+.one-step-stage__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.one-step-stage__numbers,
+.one-step-stage__code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.one-step-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.one-step-code__caption,
+.one-step-window__row-label {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.one-step-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.one-step-window__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.one-step-facts {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  align-items: baseline;
+}
+
+.one-step-facts dd {
+  overflow-wrap: anywhere;
+}
+
+.one-step-layer {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.one-step-layer code {
+  font-size: var(--text-sm);
+}
+
+.one-step-layer__note {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.one-step-total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.one-step-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.one-step-picker__modes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.one-step-picker__weight {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.one-step-picker__weight select {
+  max-inline-size: 100%;
+}
+
+.one-step-starts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.one-step-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.one-step-waiting__bar {
+  inline-size: min(100%, 24rem);
+  accent-color: var(--accent);
+}
+
+.one-step-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* The update written out: each number with what it is, under it. */
+.update-arithmetic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.update-arithmetic__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-end: var(--space-3);
+  border-block-end: var(--line-width) solid var(--line-1);
+}
+
+.sum__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.sum__rule {
+  margin: 0;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.sum__numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+}
+
+.sum__sign {
+  white-space: pre;
+  color: var(--ink-2);
+}
+
+.sum__number {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sum__value {
+  color: var(--ink-1);
+}
+
+.sum__number--result .sum__value {
+  font-weight: var(--weight-bold);
+}
+
+.sum__label {
+  max-inline-size: 12ch;
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.update-arithmetic__check {
+  max-inline-size: var(--measure);
+  margin: 0;
+}

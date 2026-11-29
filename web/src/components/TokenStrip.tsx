@@ -36,6 +36,12 @@ export interface TokenStripProps {
   showIds?: boolean;
   /** What the strip is, for screen readers. */
   label?: string;
+  /**
+   * A value per token to shade it by: `step` is its colour step on the heat scale
+   * (0 to 8, from `components/Heatmap.tsx` `stepOf`), `note` the value in words, added
+   * to the token's description and tooltip so it can be read on focus as well as seen.
+   */
+  shades?: ({ step: number; note: string } | null)[];
 }
 
 const MARK_LABELS: Record<TokenMark, string> = {
@@ -157,7 +163,7 @@ function placeTip(element: HTMLElement): void {
   element.dataset.tip = box.left > window.innerWidth / 2 ? "end" : "start";
 }
 
-export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, label = "Tokens" }: TokenStripProps) {
+export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, label = "Tokens", shades }: TokenStripProps) {
   const stripId = useId();
   const stripRef = useRef<HTMLElement | null>(null);
   const boxes = useRef<(HTMLElement | null)[]>([]);
@@ -222,7 +228,8 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
       partial ? "part of a character: not text on its own" : null,
     ].filter(Boolean);
     // The note is part of the token's name; the description adds only what the box hides.
-    const description = `id ${token.id}: ${exactText(token.text)}`;
+    const shade = shades?.[index] ?? null;
+    const description = `id ${token.id}: ${exactText(token.text)}${shade ? `, ${shade.note}` : ""}`;
     const tipId = `${stripId}-${index}`;
     const className = [
       "token",
@@ -230,6 +237,7 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
       mark ? `token--${mark}` : "",
       partial ? "token--partial" : "",
       selected === index ? "token--selected" : "",
+      shade ? `token--heat token--heat-${shade.step}` : "",
     ]
       .filter(Boolean)
       .join(" ");

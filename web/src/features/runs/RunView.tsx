@@ -16,6 +16,7 @@ import { formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { tokeniserQuery } from "../tokenisers/queries";
+import { kindsQuery } from "../train/queries";
 import { CheckpointList } from "./CheckpointList";
 import { DeleteRun } from "./DeleteRun";
 import { Hardware } from "./Hardware";
@@ -81,6 +82,7 @@ export function RunView() {
   const metrics = useRunMetrics(id);
   const tokeniserId = typeof run.data?.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
   const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: tokeniserId !== null });
+  const kinds = useQuery(kindsQuery);
 
   const title = `Run ${shortId(id)}`;
   if (run.isPending) {
@@ -159,7 +161,9 @@ export function RunView() {
       </RunSection>
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
-        <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} />
+        <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")}
+          oneStep={kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false}
+        />
       </RunSection>
       <RunSection title="Delete">
         <h2 className="section__title">Delete</h2>

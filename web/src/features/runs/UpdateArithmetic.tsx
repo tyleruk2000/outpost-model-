@@ -1,0 +1,69 @@
+/**
+ * AdamW's update of one weight, written out line by line with every number labelled,
+ * so it can be checked with a calculator: each line's result is worked out from the
+ * rounded numbers written on it (see `oneStep.ts` `updateLines`). The model's own new
+ * value, as the step left it, is shown underneath to compare.
+ */
+
+import type { OneStepResult } from "../../api/types";
+import { FIGURES, type SumLine, updateLines, written, rounded } from "./oneStep";
+
+function Line({ line }: { line: SumLine }) {
+  return (
+    <li className="sum" aria-labelledby={`sum-${line.id}`}>
+      <h4 className="sum__title" id={`sum-${line.id}`}>
+        {line.title}
+      </h4>
+      <p className="sum__rule">{line.rule}</p>
+      <p className="sum__numbers">
+        {line.parts.map((part, index) =>
+          typeof part === "string" ? (
+            <span key={index} className="sum__sign">
+              {part}
+            </span>
+          ) : (
+            <span key={index} className="sum__number">
+              <span className="sum__value">{written(part.value)}</span>
+              <span className="sum__label">{part.label}</span>
+            </span>
+          ),
+        )}
+        <span className="sum__sign"> = </span>
+        <span className="sum__number sum__number--result">
+          <span className="sum__value">{written(line.result)}</span>
+          <span className="sum__label">{line.title.toLowerCase()}</span>
+        </span>
+      </p>
+    </li>
+  );
+}
+
+export interface UpdateArithmeticProps {
+  result: OneStepResult;
+  /** How the learning rate was worked out for this step, when the run's settings say. */
+  learningRate: SumLine | null;
+}
+
+export function UpdateArithmetic({ result, learningRate }: UpdateArithmeticProps) {
+  const { update, backward } = result;
+  const lines = updateLines(update, backward);
+  const last = lines[lines.length - 1];
+  const own = rounded(update.new_value);
+  const agrees = last !== undefined && last.result === own;
+  return (
+    <div className="update-arithmetic">
+      <ol className="update-arithmetic__lines" aria-label={`The update of ${update.parameter}[${update.index.join(", ")}], line by line`}>
+        {learningRate ? <Line line={learningRate} /> : null}
+        {lines.map((line) => (
+          <Line key={line.id} line={line} />
+        ))}
+      </ol>
+      <p className="update-arithmetic__check">
+        The model's own new value for this weight, read back after the step: <span className="num">{written(update.new_value)}</span>.{" "}
+        {agrees
+          ? `The sums above give the same, to the ${FIGURES} figures shown.`
+          : "The sums above, worked from rounded numbers, differ from it in the last figure: the rounding, not a different sum."}
+      </p>
+    </div>
+  );
+}

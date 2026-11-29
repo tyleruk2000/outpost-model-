@@ -153,3 +153,54 @@
 .token:focus-visible .token__tip {
   display: block;
 }
+
+/* Shaded by a value (`shades`): the heat scale's colour and its ink, in place of the two tints. */
+.token.token--heat-0 {
+  background: var(--heat-0);
+  color: var(--heat-ink-0);
+}
+
+.token.token--heat-1 {
+  background: var(--heat-1);
+  color: var(--heat-ink-1);
+}
+
+.token.token--heat-2 {
+  background: var(--heat-2);
+  color: var(--heat-ink-2);
+}
+
+.token.token--heat-3 {
+  background: var(--heat-3);
+  color: var(--heat-ink-3);
+}
+
+.token.token--heat-4 {
+  background: var(--heat-4);
+  color: var(--heat-ink-4);
+}
+
+.token.token--heat-5 {
+  background: var(--heat-5);
+  color: var(--heat-ink-5);
+}
+
+.token.token--heat-6 {
+  background: var(--heat-6);
+  color: var(--heat-ink-6);
+}
+
+.token.token--heat-7 {
+  background: var(--heat-7);
+  color: var(--heat-ink-7);
+}
+
+.token.token--heat-8 {
+  background: var(--heat-8);
+  color: var(--heat-ink-8);
+}
+
+.token--heat .token__id,
+.token--heat .token__drawn {
+  color: inherit;
+}

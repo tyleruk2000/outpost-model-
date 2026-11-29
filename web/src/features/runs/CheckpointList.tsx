@@ -1,9 +1,13 @@
-/** The run's saved checkpoints, each with its losses and links to open it in Explore and Chat. */
+/**
+ * The run's saved checkpoints, each with its losses and links to open it in Explore and Chat, and, for a model
+ * that offers it, to take one training step from it in slow motion (or from the fresh weights the run began with).
+ */
 
 import { memo } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { oneStepPath } from "./oneStep";
 import { formatLoss } from "./queries";
 import { TableScroll } from "../../components/TableScroll";
 
@@ -13,20 +17,32 @@ export interface CheckpointListProps {
   evals: RunEvalRow[];
   /** When the next checkpoint is due, for the empty state. */
   interval: number | null;
+  /** Whether the run's kind offers one step in slow motion (`one_step`). */
+  oneStep?: boolean;
 }
 
-export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval }: CheckpointListProps) {
+export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false }: CheckpointListProps) {
+  const fresh = oneStep ? (
+    <p className="run-chart__note">
+      <Link to={oneStepPath(runId, null)}>Open one step from fresh weights</Link>: the run's first training step, taken apart.
+    </p>
+  ) : null;
   if (checkpoints.length === 0) {
     return (
-      <p className="run-chart__note">
-        No checkpoint yet.{" "}
-        {interval ? `The first is saved at step ${formatCount(interval)}, or sooner if the run stops or ends.` : "One is saved when the run stops or ends."}
-      </p>
+      <>
+        <p className="run-chart__note">
+          No checkpoint yet.{" "}
+          {interval ? `The first is saved at step ${formatCount(interval)}, or sooner if the run stops or ends.` : "One is saved when the run stops or ends."}
+        </p>
+        {fresh}
+      </>
     );
   }
   const evalAt = new Map(evals.map((row) => [row.step, row]));
   const query = (step: number) => `run=${encodeURIComponent(runId)}&step=${step}`;
   return (
+    <>
+    {fresh}
     <TableScroll label="Checkpoints">
       <table className="data-table">
         <caption className="visually-hidden">Checkpoints</caption>
@@ -58,6 +74,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
                   <span className="checkpoints__links">
                     <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
                     <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
+                    {oneStep ? <Link to={oneStepPath(runId, step)}>Open one step from step {step}</Link> : null}
                   </span>
                 </td>
               </tr>
@@ -66,5 +83,6 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
         </tbody>
       </table>
     </TableScroll>
+    </>
   );
 });
