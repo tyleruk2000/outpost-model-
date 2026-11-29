@@ -86,15 +86,20 @@ tokeniser and one run, it looks like this (ids are 12 hex characters):
 ```
 data/
 ├── datasets/<id>/
-│   ├── info.json          name, sources (with each address and fetch time), files read and
-│   │                      skipped, split sizes, preview, statistics, status (building/ready/failed)
-│   ├── train.txt          the first 90% of every file, joined with blank lines
-│   ├── val.txt            the last 10% of every file, joined the same way
+│   ├── info.json          the manifest: name, sources (with each address and fetch time), files
+│   │                      read and skipped, cleaning steps and their funnel, the record files with
+│   │                      sizes, rows and SHA-256, split rule and sizes, fingerprint, preview,
+│   │                      statistics, status (building/ready/failed)
+│   ├── data/
+│   │   ├── train-00000-of-00001.parquet       the first 90% of every file, a row per passage
+│   │   └── validation-00000-of-00001.parquet  the last 10% of every file
 │   ├── sources/           a copy of each uploaded, pasted or downloaded file, as it came
 │   │                      (for a Hub source, the text taken from its rows, not the Parquet files)
 │   ├── request.json       what was asked for, kept until the dataset is ready (to retry it)
-│   └── encoded/
-│       └── <tokeniser>.<split>.pt  that split as token ids, made once (a byte-pair encode in a child process)
+│   └── encoded/<tokeniser>/
+│       ├── manifest.json  dtype, tokeniser hash, each split's tokens, shards and what they were made from
+│       ├── train-00000.bin       that split as token ids, flat uint16 (or uint32), made once
+│       └── validation-00000.bin  (a byte-pair encode in a child process, shard by shard)
 ├── uploads/<id>/         an uploaded file and its info.json, until a day after it was last used
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
@@ -118,6 +123,11 @@ steps writes about 420 kB of metrics, and each of its checkpoints is 9.6 MB (the
 weights are a third of that; AdamW's two running averages are the rest). That run was
 set to save every 100 steps; the default is every 250.
 
+A dataset made before records existed has `train.txt` and `val.txt` instead of `data/`
+(and may have `encoded/<tokeniser>.<split>.pt`, an older cache, replaced by shards the
+next time it is used); it is read as it is, and converted only on request. Each stage
+is described in [the data pipeline](data-pipeline.md).
+
 Files are written to a temporary name and renamed into place, and a dataset is built in
 a hidden staging folder and renamed, so a reader never sees half a file and a
 half-made item is never listed.
@@ -132,7 +142,7 @@ happened, the hint what to do.
 | --- | --- |
 | System | `GET /api/system` (`device`, `devices`, `torch_version`, `data_dir`, `threads`) |
 | Live events | `GET /api/events` (SSE) |
-| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id} \| {type: "hub", id, config, split, column \| columns, max_bytes?, join?}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}`, `DELETE /api/datasets/{id}` (not while building or in use by a tokeniser or run), `POST /api/datasets/{id}/cancel`, `POST /api/datasets/{id}/retry` |
+| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id} \| {type: "hub", id, config, split, column \| columns, max_bytes?, join?}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}`, `DELETE /api/datasets/{id}` (not while building or in use by a tokeniser or run), `POST /api/datasets/{id}/cancel`, `POST /api/datasets/{id}/retry`; a new dataset may name `cleaning: [{name, ...options}]` (none by default); `GET /api/datasets/{id}/pipeline` (each stage with its counts and an example of each file format), `POST /api/datasets/{id}/convert` (an older dataset to records, its text files kept), `DELETE /api/datasets/{id}/old-files`, `GET /api/runs/{id}/trained-on` (what a run trained on, and whether that is unchanged) |
 | Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (`{results, filtered}`: public text datasets with id, description, downloads, likes, licence, size category, gated; `filtered` counts those left out as not text), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, `renamed_from`, configurations with splits, row counts, Parquet sizes, the largest file and whether any of it can be taken now, columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then. A busy or rate-limiting Hub is `hub_busy` (503), never "unusable"; a configuration or split is checked by name against the dataset's own list first |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |

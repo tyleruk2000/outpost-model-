@@ -44,11 +44,13 @@ sys.path.insert(0, str(REPO_ROOT / "server"))
 import torch  # noqa: E402
 
 from modellab.config import apply_torch_threads, torch_threads  # noqa: E402
+from modellab.datasets.shards import TokenSource, dtype_for  # noqa: E402
 from modellab.datasets.store import SAMPLE_PATH, split_texts  # noqa: E402
 from modellab.kinds import registry  # noqa: E402
 from modellab.kinds.base import TrainContext  # noqa: E402
 from modellab.tokenisers.bpe import BPETokeniser  # noqa: E402
 from modellab.tokenisers.char import CharTokeniser  # noqa: E402
+from modellab.tokenisers.encode_process import ShardWriter  # noqa: E402
 from modellab.training import experiments  # noqa: E402
 from modellab.model.gpt import GPT  # noqa: E402
 from modellab.training.loop import EVAL_BATCHES, get_batch, model_config, read_checkpoint, train_gpt  # noqa: E402
@@ -119,11 +121,29 @@ def run_key(config: dict) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
+# The splits are trained on from shards of this many ids, mapped from disk as the lab's
+# runs read them: small, so windows run across shard boundaries as on a large dataset.
+SHARD_TOKENS = 4096
+
+
+def as_shards(ids: torch.Tensor, folder: Path, vocab_size: int) -> TokenSource:
+    """The ids written as binary shards in `folder` and mapped back (`datasets/shards.py`)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    dtype = dtype_for(vocab_size)
+    writer = ShardWriter(folder, "split", dtype, SHARD_TOKENS, {})
+    values = ids.tolist()
+    for start in range(0, len(values), 1000):
+        writer.add(start + 1000, values[start : start + 1000])
+    return TokenSource.open(folder, writer.close(), dtype, map_above=0)
+
+
 def train(config: dict, data: Data, workdir: Path) -> dict:
-    """Train one run with the lab's loop and summarise what it did."""
+    """Train one run with the lab's loop, on its splits' shards, and summarise what it did."""
     tokeniser = data.tokeniser(config["tokeniser_id"])
-    train_ids = torch.tensor(tokeniser.encode(data.train_text))
     val_ids = torch.tensor(tokeniser.encode(data.val_text))
+    shards = workdir / "shards" / run_key(config)
+    train_ids = as_shards(torch.tensor(tokeniser.encode(data.train_text)), shards / "train", tokeniser.vocab_size)
+    val_source = as_shards(val_ids, shards / "val", tokeniser.vocab_size)
     store = RunStore(workdir)
     run = store.create("gpt", config)
     rows: list[dict] = []
@@ -133,7 +153,7 @@ def train(config: dict, data: Data, workdir: Path) -> dict:
         data_dir=workdir,
         tokeniser=tokeniser,
         train_ids=train_ids,
-        val_ids=val_ids,
+        val_ids=val_source,
         device="cpu",
         report=rows.append,  # nothing is written to metrics.jsonl: only the rows are needed
         wait_if_paused=lambda: None,
