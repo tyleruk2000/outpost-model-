@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { TimelineSteps } from "../../api/types";
-import { type Assembled, assemble, CHUNK, framesInOrder, listSteps, merge, nearestStep, remaining, type TimelineSource } from "./timeline";
+import { type Assembled, assemble, CHUNK, framesInOrder, listSteps, merge, nearestStep, newSteps, remaining, thin, type TimelineSource } from "./timeline";
 
 interface Answer extends TimelineSteps {
   values: number[];
@@ -37,12 +37,61 @@ describe("assemble", () => {
     expect(framesInOrder(done).map((one) => one.frame)).toEqual(range(30).map((step) => step * 10));
   });
 
-  it("follows the timeline as it grows between requests", async () => {
+  it("keeps the first answer's steps while the run saves more, and says how many a newer list would change", async () => {
     let count = 14;
     const { source, asked } = server(() => range(count));
     const done = await assemble(source, null, () => (count = 16), new AbortController().signal);
-    expect(asked).toEqual([null, [130, 140], [150, 160]]);
-    expect(done.covered).toEqual(range(16));
+    expect(asked).toEqual([null, [130, 140]]);
+    expect(done.covered).toEqual(range(14));
+    expect(done.latest).toEqual(range(16));
+    expect(newSteps(done)).toBe(2);
+    expect(done.complete).toBe(true);
+  });
+
+  it("finishes even when the thinned list moves on with every answer", async () => {
+    // Past 60 saved steps each save moves most of the list: a new list on every request.
+    let saved = 70;
+    const { source, asked } = server(() => thin(range((saved += 1))));
+    const done = await assemble(source, null, () => undefined, new AbortController().signal);
+    expect(asked).toHaveLength(Math.ceil(60 / CHUNK));
+    expect(done.complete).toBe(true);
+    expect(Object.keys(done.frames)).toHaveLength(60);
+    expect(framesInOrder(done)).toHaveLength(60);
+  });
+
+  it("takes on the newest list only when asked, reading the steps it lacks", async () => {
+    let count = 14;
+    const { source, asked } = server(() => range(count));
+    const done = await assemble(source, null, () => undefined, new AbortController().signal);
+    count = 16;
+    asked.length = 0;
+    const adopted = await assemble(source, { ...done, adopt: true }, () => undefined, new AbortController().signal);
+    expect(asked).toEqual([[140], [150, 160]]);
+    expect(adopted.covered).toEqual(range(16));
+    expect(adopted.adopt).toBeUndefined();
+    expect(adopted.complete).toBe(true);
+  });
+
+  it("takes on the newest list when the last step read has gone since", async () => {
+    let count = 14;
+    const gone: number[] = [];
+    const { source, asked } = server(() => range(count), gone);
+    const done = await assemble(source, null, () => undefined, new AbortController().signal);
+    count = 16;
+    gone.push(140);
+    asked.length = 0;
+    const adopted = await assemble(source, { ...done, adopt: true }, () => undefined, new AbortController().signal);
+    expect(asked).toEqual([[140], null, [130, 150, 160].filter((step) => !(step in done.frames))]);
+    expect(adopted.covered).toEqual(range(16));
+    expect(adopted.complete).toBe(true);
+  });
+
+  it("carries on when the first request can open none of its steps, from the list the run gives", async () => {
+    const { source, asked } = server(() => range(20), range(12));
+    const done = await assemble(source, null, () => undefined, new AbortController().signal, range(20));
+    expect(asked).toEqual([null, range(20).slice(12)]);
+    expect(done.missing).toEqual(range(12));
+    expect(done.meta).toBe("shared");
     expect(done.complete).toBe(true);
   });
 
@@ -55,7 +104,7 @@ describe("assemble", () => {
     expect(150 in done.frames).toBe(false);
   });
 
-  it("carries on from what was read before, and with all read, reads the last step again to see whether the run saved more", async () => {
+  it("carries on from what was read before, and with all read, reads nothing more unless asked", async () => {
     let count = 20;
     const { source, asked } = server(() => range(count));
     const part = merge<Answer, number, string>(null, await source.fetch(null, null, new AbortController().signal), {
@@ -68,8 +117,9 @@ describe("assemble", () => {
     count = 22;
     asked.length = 0;
     const again = await assemble(source, done, () => undefined, new AbortController().signal);
-    expect(asked).toEqual([[200], [210, 220]]);
-    expect(again.covered).toEqual(range(22));
+    expect(asked).toEqual([]);
+    expect(again.covered).toEqual(range(20));
+    expect(newSteps(again)).toBe(0); // no answer has told it of the new steps yet
   });
 
   it("passes any other refusal on", async () => {
@@ -84,6 +134,15 @@ describe("assemble", () => {
 });
 
 describe("helpers", () => {
+  it("thins as the server does", () => {
+    const steps = range(100);
+    const thinned = thin(steps);
+    expect(thinned).toHaveLength(60);
+    expect(thinned.slice(0, 8)).toEqual([10, 30, 40, 60, 80, 90, 110, 130]);
+    expect(thinned.at(-1)).toBe(1000);
+    expect(thin([4, 8])).toEqual([4, 8]);
+  });
+
   it("lists what is left to read", () => {
     const assembled: Pick<Assembled<number, string>, "covered" | "frames" | "missing"> = { covered: [1, 2, 3, 4], frames: { 1: 0 }, missing: [3] };
     expect(remaining(assembled)).toEqual([2, 4]);

@@ -237,8 +237,9 @@ activation is above 0. A neuron fires when its input to GELU is positive. See [t
 
 How far one frame of the timeline's vocabulary map lies from the reference step's map
 once it has been turned to match it as well as it can: `|X R - Ref|² / |Ref|²` over
-every token, 0 for an exact match, about 1 or more for a frame with nothing in common
-with it. See [embeddings](concepts/embeddings.md).
+every token, 0 for an exact match. Nothing is scaled, so it counts a difference in size
+as well as in shape: the reference's own shape at half its size scores 0.25, and a tight
+cloud near the middle close to 1 whatever its shape. See [embeddings](concepts/embeddings.md).
 
 ### Forced token
 

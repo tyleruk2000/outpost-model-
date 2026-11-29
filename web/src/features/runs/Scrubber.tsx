@@ -17,10 +17,26 @@ export const FRAME_MS = 900;
 export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
 
-/** Elements whose own arrow keys must not move the scrubber: boxes, menus, and charts and maps that move with them. */
-const OWN_ARROWS = "input, select, textarea, [contenteditable], [role='listbox'], [role='option'], [tabindex], [data-own-arrows]";
-/** Elements that Space presses or types into. */
-const OWN_SPACE = `${OWN_ARROWS}, button, a, summary`;
+/** Controls with their own use for the arrow keys: boxes, menus, sliders, lists of options. */
+const OWN_ARROWS = "input, select, textarea, [contenteditable], [role='listbox'], [role='option'], [role='slider'], [role='application'], [data-own-arrows]";
+/** Elements that Space presses. */
+const PRESSED_BY_SPACE = "button, a, summary";
+
+/**
+ * Whether the element with focus has its own use for `key`, so the scrubber must
+ * stand aside. Only the focused element itself counts, never what it sits in (the
+ * page's main area can take focus, from the skip link, and owns no keys). Besides the
+ * controls above, anything made focusable on purpose (a tab index of 0 or more) that is
+ * not a button or link moves with the arrows: the map, a heatmap, a chart, a table
+ * that scrolls sideways.
+ */
+export function ownsKey(target: Element | null, key: string): boolean {
+  if (!(target instanceof HTMLElement || target instanceof SVGElement)) return false;
+  if (target.closest("[contenteditable='true'], [contenteditable='']") || target.matches(OWN_ARROWS)) return true;
+  const pressable = target.matches(PRESSED_BY_SPACE);
+  const madeFocusable = target.hasAttribute("tabindex") && target.tabIndex >= 0;
+  return key === " " ? pressable || madeFocusable : madeFocusable && !pressable;
+}
 
 export interface ScrubberProps {
   /** The steps that can be shown, in order. */
@@ -81,7 +97,7 @@ export function Scrubber(props: ScrubberProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest(event.key === " " ? OWN_SPACE : OWN_ARROWS)) return;
+      if (ownsKey(target, event.key)) return;
       const { move: go, play: toggle, index: at, last: end } = keys.current;
       if (event.key === "ArrowLeft") go(at - 1);
       else if (event.key === "ArrowRight") go(at + 1);

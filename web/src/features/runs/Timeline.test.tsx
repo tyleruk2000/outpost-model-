@@ -55,8 +55,10 @@ interface Options {
   kinds?: KindInfo[];
   /** Steps the server reports missing when asked for them. */
   gone?: number[];
-  /** The timeline's steps, which a test may change between requests. */
-  covered?: () => number[];
+  /** The timeline's steps as each answer gives them (`asked`: the steps the request named, null for none). */
+  covered?: (asked: number[] | null) => number[];
+  /** Refuse map requests naming a reference step with `bad_reference_step`, as the server does once that step's file is gone. */
+  referenceGone?: () => boolean;
   /** Holds every timeline answer until the promise resolves. */
   hold?: Promise<void>;
   /** Holds the answers to requests for particular steps (all but each view's first). */
@@ -65,10 +67,10 @@ interface Options {
   attentionError?: { status: number; code: string; message: string };
 }
 
-function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = () => STEPS, hold, holdLater, attentionError }: Options = {}): Server {
+function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = () => STEPS, hold, holdLater, attentionError, referenceGone }: Options = {}): Server {
   const seen: Server = { attention: [], map: [], surprise: [] };
   const answer = (steps: number[] | null) => {
-    const all = covered();
+    const all = covered(steps);
     const wanted = steps ?? all.slice(0, 12);
     return { steps: wanted.filter((step) => !gone.includes(step)), all_steps: all, missing: wanted.filter((step) => gone.includes(step)), unreadable: [] };
   };
@@ -111,6 +113,9 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
         seen.map.push(url.searchParams);
         await hold;
         if (url.searchParams.has("steps")) await holdLater;
+        if (url.searchParams.has("reference_step") && referenceGone?.()) {
+          return jsonResponse(400, { error: { code: "bad_reference_step", message: "The run has no saved step 150 to turn the map's frames to match.", hint: null } });
+        }
         const asked = url.searchParams.getAll("steps").map(Number);
         const steps = answer(asked.length > 0 ? asked : null);
         const reply: TimelineVocabMap = {
@@ -147,11 +152,14 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
   return seen;
 }
 
+/** The screen inside a main area that takes focus, as the app's layout has (its skip link focuses it). */
 function renderAt(path = `/runs/${RUN}/timeline`) {
   return renderWithApp(
-    <Routes>
-      <Route path="/runs/*" element={<RunsScreen />} />
-    </Routes>,
+    <main id="main" tabIndex={-1}>
+      <Routes>
+        <Route path="/runs/*" element={<RunsScreen />} />
+      </Routes>
+    </main>,
     { path },
   );
 }
@@ -290,7 +298,6 @@ describe("Timeline", () => {
   it("lists a step whose file had gone, and passes over it", async () => {
     fakeServer({ gone: [140] });
     renderAt();
-    await loaded().catch(() => undefined);
     await waitFor(() => expect(shownStep()).toMatch(/of 14/));
     expect(screen.getByText(/step 140 could not be opened: its file was removed/)).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: "End" });
@@ -298,12 +305,55 @@ describe("Timeline", () => {
     expect(shownStep()).toBe("Step 130, 13 of 14");
   });
 
-  it("follows a timeline that grows while it is read", async () => {
-    let count = 0;
-    const seen = fakeServer({ covered: () => (count++ === 0 ? STEPS : [...STEPS, 160]) });
+  it("keeps its steps while the run saves more, and reads the new ones when asked", async () => {
+    // The first answer lists 15 steps; every later one, 16.
+    const seen = fakeServer({ covered: (asked) => (asked === null ? STEPS : [...STEPS, 160]) });
     renderAt();
+    await loaded();
+    expect(screen.getByText(/reading them would change 1 of its 15 steps/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Read the new steps" }));
     await waitFor(() => expect(shownStep()).toMatch(/of 16/));
+    // Still turned to match the first answer's reference.
     expect(seen.map.at(-1)?.toString()).toContain("reference_step=150");
+    expect(seen.map.at(-1)?.getAll("steps")).toEqual(["160"]);
+  });
+
+  it("says when the map's reference step has gone, and reads the map again against the latest", async () => {
+    let gone = true;
+    const seen = fakeServer({ referenceGone: () => gone });
+    renderAt();
+    expect(await screen.findByText(/The step every frame of the map is turned to match \(step 150\) is no longer saved/)).toBeInTheDocument();
+    expect(screen.queryByText(/removed after the timeline listed/)).not.toBeInTheDocument();
+    gone = false;
+    await userEvent.click(screen.getByRole("button", { name: "Read the map again against the latest step" }));
+    await waitFor(() => expect(seen.map.at(-1)?.toString()).toBe("steps=130&steps=140&steps=150&reference_step=150"));
+    expect(seen.map.filter((params) => params.toString() === "")).toHaveLength(2);
+  });
+
+  it("takes the step keys with a button or the main area focused, and leaves them to boxes and the slider", async () => {
+    fakeServer();
+    renderAt();
+    await loaded();
+    const play = screen.getByRole("button", { name: "Play" });
+    play.focus();
+    fireEvent.keyDown(play, { key: "ArrowRight" });
+    expect(shownStep()).toBe("Step 20, 2 of 15");
+    const main = screen.getByRole("main");
+    main.focus();
+    fireEvent.keyDown(main, { key: "End" });
+    expect(shownStep()).toBe("Step 150, 15 of 15");
+    fireEvent.keyDown(main, { key: "Home" });
+    fireEvent.keyDown(main, { key: " " });
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+    fireEvent.keyDown(main, { key: " " });
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+    // Space on a button presses the button, not the scrubber's play.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Next step" }), { key: " " });
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+    // The slider and the prompt box keep their keys.
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Step" }), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Prompt" }), { key: "ArrowRight" });
+    expect(shownStep()).toBe("Step 10, 1 of 15");
   });
 
   it("explains how to save more steps when a run has fewer than three, with the Train form filled in", async () => {

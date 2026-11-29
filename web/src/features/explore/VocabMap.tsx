@@ -123,9 +123,15 @@ export interface VocabScatterProps {
   caption?: ReactNode;
   /** While the points are drawn between two real frames: hovering reads nothing out, since no point there is data. */
   moving?: boolean;
+  /**
+   * Draw both axes to one scale, so distances on screen keep their proportions (the
+   * timeline's frames are only turned, and turning keeps distances); by default each
+   * axis is stretched to fill the plot, which uses the space but distorts distances.
+   */
+  equalScale?: boolean;
 }
 
-export function VocabScatter({ points, tokens, position, bounds, caption, moving = false }: VocabScatterProps) {
+export function VocabScatter({ points, tokens, position, bounds, caption, moving = false, equalScale = false }: VocabScatterProps) {
   const [frameRef, width] = useWidth(DEFAULT_WIDTH);
   const [view, setView] = useState<View>(WHOLE);
   const [hover, setHover] = useState<VocabPoint | null>(null);
@@ -139,14 +145,21 @@ export function VocabScatter({ points, tokens, position, bounds, caption, moving
     const { x0, x1, y0, y1 } = bounds ?? boundsOf([points]);
     const spanX = x1 - x0 || 1;
     const spanY = y1 - y0 || 1;
-    const toX = (x: number) => PAD + ((x - x0) / spanX) * (width - 2 * PAD);
+    // Pixels per unit along each axis; with `equalScale`, the smaller for both, the
+    // points centred in the plot.
+    let scaleX = (width - 2 * PAD) / spanX;
+    let scaleY = (HEIGHT - 2 * PAD) / spanY;
+    if (equalScale) scaleX = scaleY = Math.min(scaleX, scaleY);
+    const offsetX = PAD + (width - 2 * PAD - spanX * scaleX) / 2;
+    const offsetY = PAD + (HEIGHT - 2 * PAD - spanY * scaleY) / 2;
+    const toX = (x: number) => offsetX + (x - x0) * scaleX;
     // Up is larger on the map, as on any chart.
-    const toY = (y: number) => HEIGHT - PAD - ((y - y0) / spanY) * (HEIGHT - 2 * PAD);
+    const toY = (y: number) => HEIGHT - offsetY - (y - y0) * scaleY;
     const placed = points.map((point) => ({ point, px: toX(point.x), py: toY(point.y) }));
     // Every point in one path of zero-length strokes with round ends: one element however large the vocabulary.
     const path = placed.map(({ px, py }) => `M${px.toFixed(1)},${py.toFixed(1)}h0`).join("");
     return { placed, path };
-  }, [points, width, bounds]);
+  }, [points, width, bounds, equalScale]);
 
   const drawn = layout !== null;
   // The wheel zooms the map only with Ctrl or ⌘ held, or once the map has focus, so

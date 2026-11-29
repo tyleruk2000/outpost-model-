@@ -101,9 +101,11 @@ export interface TimelineMapProps {
   playing: boolean;
   /** How long each step is shown while playing, so a glide ends before the next. */
   frameMs: number;
+  /** Whether more steps are still to come: the range drawn may widen when they do. */
+  loading?: boolean;
 }
 
-export function TimelineMap({ meta, frames, step, missing, labels, position, playing, frameMs }: TimelineMapProps) {
+export function TimelineMap({ meta, frames, step, missing, labels, position, playing, frameMs, loading = false }: TimelineMapProps) {
   const reduced = useReducedMotion();
   const at = frames.find((one) => one.step === step);
   const target = at ? at.frame.points : null;
@@ -132,7 +134,13 @@ export function TimelineMap({ meta, frames, step, missing, labels, position, pla
     <div className="timeline-map">
       <p className="timeline__note">
         Every frame is turned, or turned over, to lie as close as it can to step <span className="num">{formatCount(reference)}</span>
-        {frames.at(-1)?.step === reference ? ", the last" : ""}; none is stretched or shrunk, so when the points spread out or draw together, the embeddings did.{" "}
+        {reference === meta.final ? ", the last" : ""}; none is stretched or shrunk, and both axes are drawn to one scale, so when the points spread out or draw together, the
+        embeddings did.{" "}
+        {reference !== meta.final ? (
+          <>
+            The last step, <span className="num">{formatCount(meta.final)}</span>, could not be read, so step {formatCount(reference)} is the latest that could.{" "}
+          </>
+        ) : null}
         {meta.chosen_by === "first" ? (
           <>
             The first <span className="num">{formatCount(meta.shown)}</span> of the <span className="num">{formatCount(meta.of)}</span> tokens are drawn (by id).
@@ -142,17 +150,18 @@ export function TimelineMap({ meta, frames, step, missing, labels, position, pla
             All <span className="num">{formatCount(meta.of)}</span> tokens are drawn.
           </>
         )}
+        {loading ? " Until every step has been read, the picture may rescale as wider frames arrive." : ""}
       </p>
       {at && points ? (
         <>
           <p className="timeline__figures" aria-live="polite">
-            Step <span className="num">{formatCount(step)}</span>: fit to step {formatCount(reference)} <span className="num">{formatFit(at.frame.fit)}</span> (0 is exact) · the
+            {moving ? "Arriving at step" : "Step"} <span className="num">{formatCount(step)}</span>: fit to step {formatCount(reference)} <span className="num">{formatFit(at.frame.fit)}</span> (0 is exact) · the
             two axes show <span className="num">{formatProbability(at.frame.explained)}</span> of the spread
           </p>
           {at.frame.fit !== null && at.frame.fit > POOR_FIT ? (
             <p className="note">
-              This frame matches step {formatCount(reference)} poorly: its two widest directions lie in a different plane, so the best turn still leaves it far off, and
-              where its points sit means little beside the later frames.
+              This frame lies far from step {formatCount(reference)} even after the best turn. The fit counts a difference in size as well as in shape: usually such a frame is
+              still near its random start, smaller, and lying in a different plane of the embeddings, so where its points sit means little beside the later frames.
             </p>
           ) : null}
           <VocabScatter
@@ -160,6 +169,7 @@ export function TimelineMap({ meta, frames, step, missing, labels, position, pla
             tokens={onMap}
             position={mapPosition}
             bounds={bounds}
+            equalScale
             moving={moving}
             caption={
               <>

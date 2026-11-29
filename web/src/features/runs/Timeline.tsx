@@ -45,6 +45,8 @@ import {
   surpriseKey,
   surpriseSource,
   type TimelineText,
+  adoptLatest,
+  newSteps,
   useTimeline,
 } from "./timeline";
 import { TimelineMap } from "./TimelineMap";
@@ -201,22 +203,42 @@ interface ViewState<F, M> {
   refetch: () => unknown;
 }
 
-/** A view's loading and error states around what it has read so far. */
-function ViewStates<F, M>({ query, label, children }: { query: ViewState<F, M>; label: string; children: (data: Assembled<F, M>) => ReactNode }) {
+/**
+ * A view's loading and error states around what it has read so far. `refusal`, when
+ * it gives something for the error, is shown in place of the usual error and its
+ * Try again (for an error trying again cannot mend).
+ */
+function ViewStates<F, M>({
+  query,
+  label,
+  refusal,
+  children,
+}: {
+  query: ViewState<F, M>;
+  label: string;
+  refusal?: (error: unknown) => ReactNode;
+  children: (data: Assembled<F, M> & { meta: M }) => ReactNode;
+}) {
   const retry = () => void query.refetch();
-  if (query.data === undefined) {
-    return query.isError ? <ErrorState error={query.error} retry={retry} /> : <Loading label={label} />;
-  }
+  const failed = query.isError ? (refusal?.(query.error) ?? <ErrorState error={query.error} retry={retry} />) : null;
+  if (query.data === undefined) return failed ?? <Loading label={label} />;
+  const { data } = query;
   return (
     <>
       {/* Steps read before the error stay; trying again carries on from them. */}
-      {query.isError ? <ErrorState error={query.error} retry={retry} /> : null}
-      {query.data.notes.map((note) => (
+      {failed}
+      {data.notes.map((note) => (
         <p key={note} className="note">
           {note}
         </p>
       ))}
-      {children(query.data)}
+      {data.meta !== null ? (
+        children({ ...data, meta: data.meta })
+      ) : data.complete ? (
+        <p className="timeline__note">None of the timeline's steps could be opened.</p>
+      ) : (
+        <Loading label={label} />
+      )}
     </>
   );
 }
@@ -237,9 +259,10 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
   const [speed, setSpeed] = useState<Speed>(1);
 
   const passageText: TimelineText = { text: passage };
-  const attention = useTimeline(attentionKey(run.id, ask), attentionSource(run.id, ask));
-  const map = useTimeline(mapKey(run.id), mapSource(run.id));
-  const surprise = useTimeline(surpriseKey(run.id, passageText), surpriseSource(run.id, passageText));
+  const listed = run.steps_available ?? run.checkpoints;
+  const attention = useTimeline(attentionKey(run.id, ask), attentionSource(run.id, ask), listed);
+  const map = useTimeline(mapKey(run.id), mapSource(run.id), listed);
+  const surprise = useTimeline(surpriseKey(run.id, passageText), surpriseSource(run.id, passageText), listed);
   const losses = useQuery(lossesQuery(run.id));
   const views = [attention, map, surprise];
 
@@ -270,18 +293,42 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
   const missing = sortedUnion(views.map((query) => query.data?.missing ?? []));
   const unreadable = sortedUnion(views.map((query) => query.data?.unreadable ?? []));
   const gone = missing.filter((at) => !unreadable.includes(at));
-  const latest = covered.at(-1);
-  const newer = latest !== undefined && (run.steps_available ?? []).some((at) => at > latest);
+  // What reading the run's newest list would change: steps it reads that this timeline does not
+  // (from the latest answer), and steps saved since (from the run, kept live by its events).
+  const last = covered.at(-1);
+  const savedSince = last === undefined ? 0 : listed.filter((at) => at > last).length;
+  const changed = Math.max(0, ...views.map((query) => (query.data ? newSteps(query.data) : 0)));
+  const newer = savedSince > 0 || changed > 0;
 
   // Static queries are left alone by the client's refetch and reset, so each view's own refetch reads again.
+  const keys = [attentionKey(run.id, ask), mapKey(run.id), surpriseKey(run.id, passageText)];
   const readAgain = (fresh: boolean) => {
     setPlaying(false);
-    for (const key of [attentionKey(run.id, ask), mapKey(run.id), surpriseKey(run.id, passageText)]) {
-      // From the start (the map's reference too), or carrying on to the steps saved since.
+    for (const key of keys) {
+      // From the start (the map's reference too), or taking on the run's newest list of steps.
       if (fresh) void client.resetQueries({ queryKey: key, exact: true });
+      else adoptLatest(client, key);
     }
     for (const query of views) void query.refetch();
   };
+  const mapAgain = () => {
+    setPlaying(false);
+    void client.resetQueries({ queryKey: mapKey(run.id), exact: true });
+    void map.refetch();
+  };
+  /** The map's reference step was removed while it was read: trying again cannot mend that. */
+  const referenceGone = (error: unknown) =>
+    error instanceof ApiError && error.code === "bad_reference_step" ? (
+      <div className="note timeline__missing" role="alert">
+        <p>
+          The step every frame of the map is turned to match{map.data?.meta ? ` (step ${formatCount(map.data.meta.reference_step)})` : ""} is no longer saved, so the rest of the
+          map cannot be turned to match it. The frames read so far are kept.
+        </p>
+        <button type="button" className="button button--small" onClick={mapAgain}>
+          Read the map again against the latest step
+        </button>
+      </div>
+    ) : null;
 
   const attentionMeta = attention.data?.meta;
   const layers = numberSetting(run, "n_layer");
@@ -309,9 +356,13 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
           </button>
         </div>
       ) : null}
-      {newer && !loading ? (
+      {newer ? (
         <div className="note timeline__missing">
-          <p>The run has saved more steps since the timeline was read.</p>
+          <p>
+            The run has saved {savedSince > 0 ? `${formatCount(savedSince)} more ${savedSince === 1 ? "step" : "steps"}` : "more steps"} since the timeline's steps were listed
+            {changed > 0 ? `; reading them would change ${formatCount(changed)} of its ${formatCount(covered.length)} steps (past 60 saved steps, the timeline spreads its 60 evenly over all of them)` : ""}.
+            The timeline keeps the steps it started with until you ask.
+          </p>
           <button type="button" className="button button--small" onClick={() => readAgain(false)}>
             Read the new steps
           </button>
@@ -319,7 +370,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
       ) : null}
 
       <Section title="The vocabulary map" lede="Every token's embedding as a point, step by step: watch tokens that behave alike gather." topic="timeline_map">
-        <ViewStates query={map} label="Reading the map at each step">
+        <ViewStates query={map} label="Reading the map at each step" refusal={referenceGone}>
           {(data) =>
             step === undefined ? null : (
               <TimelineMap
@@ -331,6 +382,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
                 position={attentionMeta?.position ?? 0}
                 playing={playing}
                 frameMs={FRAME_MS / speed}
+                loading={!data.complete}
               />
             )
           }
