@@ -8,7 +8,7 @@ function run(id: string, checkpoints: number[], sample_prompt = "\n"): RunInfo {
 
 describe("readParams", () => {
   it("reads the run, step, prompt, position and panel from the address", () => {
-    expect(readParams(new URLSearchParams("run=abc&step=250&text=Hello%20there&ids=4,0,17&pos=3&panel=attention&run2=def&step2=100&pos2=2"))).toEqual({
+    expect(readParams(new URLSearchParams("run=abc&step=250&text=Hello%20there&ids=4,0,17&pos=3&panel=attention&run2=def&step2=100&pos2=2&off=h0.1,m2&mode=mean"))).toEqual({
       run: "abc",
       step: 250,
       text: "Hello there",
@@ -18,11 +18,13 @@ describe("readParams", () => {
       run2: "def",
       step2: 100,
       pos2: 2,
+      off: "h0.1,m2",
+      mode: "mean",
     });
   });
 
   it("ignores what it cannot use", () => {
-    expect(readParams(new URLSearchParams("step=-1&pos=x&panel=nonsense&text=&step2=y&ids=1,,2"))).toEqual({
+    expect(readParams(new URLSearchParams("step=-1&pos=x&panel=nonsense&text=&step2=y&ids=1,,2&off=&mode=zero"))).toEqual({
       run: null,
       step: null,
       text: null,
@@ -32,6 +34,8 @@ describe("readParams", () => {
       run2: null,
       step2: null,
       pos2: null,
+      off: null,
+      mode: null,
     });
   });
 });

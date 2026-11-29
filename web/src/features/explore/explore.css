@@ -591,6 +591,11 @@ button.pipeline__stage:hover {
   gap: var(--space-3) var(--space-6);
 }
 
+/* Set aside while parts of the model are switched off. */
+.odds-controls[hidden] {
+  display: none;
+}
+
 .odds-controls__row {
   display: flex;
   align-items: center;

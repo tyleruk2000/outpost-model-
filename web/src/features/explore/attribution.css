@@ -1,0 +1,189 @@
+/* Attribution and switching off (Attribution.tsx, SwitchOff.tsx). Values from tokens.css only. */
+
+.attribution-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-6);
+}
+
+.attribution-controls__choice,
+.switch-off__mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-md);
+}
+
+.attribution-controls__choice legend,
+.switch-off__mode legend {
+  flex-basis: 100%;
+  margin-block-end: var(--space-2);
+}
+
+.attribution-controls__choice label,
+.switch-off__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.attribution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.attribution--stale {
+  opacity: 0.7;
+}
+
+.attribution__said,
+.attribution__sum,
+.attribution__change {
+  max-inline-size: var(--measure);
+}
+
+.attribution__caution {
+  max-inline-size: var(--measure);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--focus-width) solid var(--line-control);
+  background: var(--surface-sunken);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.attribution__change {
+  font-weight: var(--weight-bold);
+}
+
+/* The switch-off grid ------------------------------------------------------------- */
+
+.switch-off {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.switch-grid {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.switch-grid th,
+.switch-grid td {
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.switch-grid thead th {
+  color: var(--ink-2);
+  font-weight: var(--weight-bold);
+}
+
+.switch-grid__toggle {
+  min-inline-size: 4ch;
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.switch-grid__toggle:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.switch-grid__toggle--off {
+  border-color: var(--status-warn);
+  background: var(--status-warn-wash);
+  color: var(--status-warn-ink);
+  font-weight: var(--weight-bold);
+}
+
+.switch-grid__toggle:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.switch-off__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+/* The banner: the model is damaged ------------------------------------------------- */
+
+.damaged {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--focus-width) solid var(--status-warn);
+  border-radius: var(--radius-sm);
+  background: var(--status-warn-wash);
+  color: var(--ink-1);
+}
+
+.damaged__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.damaged__title {
+  color: var(--status-warn-ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.damaged__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.damaged__part {
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--status-warn);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.damaged__dropped,
+.damaged__note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.damaged__echo--stale {
+  opacity: 0.7;
+}
+
+.damaged__details {
+  font-size: var(--text-sm);
+}
+
+.damaged__details ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-5);
+  font-family: var(--font-mono);
+}

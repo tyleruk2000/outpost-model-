@@ -67,3 +67,48 @@ export function mergeOdds(raw: Candidate[], adjusted: Candidate[]): OddsRow[] {
   const rawById = new Map(raw.map((candidate) => [candidate.id, candidate.prob]));
   return adjusted.map((candidate) => ({ id: candidate.id, text: candidate.text, adjusted: candidate.prob, raw: rawById.get(candidate.id) }));
 }
+
+export interface DamageRow {
+  id: number;
+  text: string;
+  /** The probability with the parts switched off; null when the token is not among the damaged model's candidates listed. */
+  after: number | null;
+  /** The whole model's probability; null when it is not among the whole model's candidates listed. */
+  before: number | null;
+}
+
+/** The whole model's candidates in their order, then any the damaged model lists that the whole model does not, each with both probabilities where known. */
+export function compareOdds(before: Candidate[], after: Candidate[]): DamageRow[] {
+  const afterById = new Map(after.map((candidate) => [candidate.id, candidate.prob]));
+  const beforeIds = new Set(before.map((candidate) => candidate.id));
+  return [
+    ...before.map((candidate) => ({ id: candidate.id, text: candidate.text, before: candidate.prob, after: afterById.get(candidate.id) ?? null })),
+    ...after.filter((candidate) => !beforeIds.has(candidate.id)).map((candidate) => ({ id: candidate.id, text: candidate.text, before: null, after: candidate.prob })),
+  ];
+}
+
+/**
+ * What switching parts off did to one token's probability, in words: `id`'s
+ * probability in the whole model's `before` against the damaged model's `after`. A
+ * token missing from `after` is said to be below its last listed probability, which
+ * is all the list tells.
+ */
+export function describeChange(before: Candidate[], after: Candidate[], id: number): string {
+  const was = before.find((candidate) => candidate.id === id);
+  const now = after.find((candidate) => candidate.id === id);
+  const name = exactText(was?.text ?? now?.text ?? "");
+  const last = after[after.length - 1];
+  const from = was ? formatPercent(was.prob) : `at most ${formatPercent(before[before.length - 1]?.prob ?? 0)}`;
+  const to = now ? formatPercent(now.prob) : `at most ${formatPercent(last?.prob ?? 0)}, no longer among the ${after.length} likeliest`;
+  return `${name} went from ${from} to ${to}.`;
+}
+
+/** One or two sentences on the whole model's top token with the parts switched off, and the damaged model's own top token if it is another. */
+export function describeDamage(before: Candidate[], after: Candidate[]): string {
+  const top = before[0];
+  const newTop = after[0];
+  if (!top || !newTop) return "";
+  const said = `With these parts switched off, the whole model's top token ${describeChange(before, after, top.id)}`;
+  if (newTop.id === top.id) return `${said} It is still the damaged model's top token.`;
+  return `${said} The damaged model's top token is now ${exactText(newTop.text)}, at ${formatPercent(newTop.prob)}.`;
+}

@@ -12,13 +12,15 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import type { RunInfo, Token } from "../../api/types";
+import type { AblationMode, ArchInfo, RunInfo, SwitchedOff, Token } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { datasetQuery } from "../datasets/queries";
 import { kindsQuery } from "../train/queries";
+import { fitOff, formatOff, parseMode, parseOff, toRequest } from "./ablation";
 import { AttentionPanel } from "./AttentionPanel";
+import { Attribution } from "./Attribution";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { Compare } from "./Compare";
 import { EmbeddingsPanel } from "./EmbeddingsPanel";
@@ -30,6 +32,7 @@ import { PromptForm } from "./PromptForm";
 import { encodeQuery, type PromptInputs, promptQuery, vocabQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
 import { type Moment, STEP_LEDE, STEP_TOPICS, StepThrough } from "./StepThrough";
+import { DamagedBanner, droppedNote } from "./SwitchOff";
 import { TokensPanel } from "./TokensPanel";
 import { Walkthrough } from "./Walkthrough";
 
@@ -102,6 +105,14 @@ function WalkthroughSection({ untied, ...props }: StageProps & { untied: boolean
   );
 }
 
+/** Why a model cannot be split into parts when it gives no reason of its own. */
+export const NO_COMPONENTS = "this kind of model does not offer to split its answer into parts or to switch parts off.";
+
+/** Whether `arch` can be split into parts and have them switched off (the "components" ability). */
+function canSwitchOff(arch: ArchInfo | undefined): boolean {
+  return arch?.abilities?.includes("components") ?? false;
+}
+
 export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const [search, setSearch] = useSearchParams();
   const update = (changes: Partial<ExploreParams>, replace = false) => setSearch(writeParams(search, changes), { replace });
@@ -119,7 +130,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   // stays for the prompt box, and for a second checkpoint with another tokeniser.
   const givenIds = params.ids;
   const base: PromptInputs = givenIds ? { runId: run.id, step, text, ids: givenIds } : { runId: run.id, step, text };
-  const baseKey = `${run.id}\u0000${step}\u0000${givenIds ? `ids:${givenIds.join(",")}` : text}`;
+  // What is switched off is part of it: Step through starts again when that changes.
+  const baseKey = `${run.id}\u0000${step}\u0000${givenIds ? `ids:${givenIds.join(",")}` : text}\u0000${params.off ? `${params.off}:${params.mode ?? "zero"}` : ""}`;
   // A moment of Step through, kept only while the prompt it was made from is the one open.
   const [chosenMoment, setMoment] = useState<{ key: string; moment: Moment } | null>(null);
   const moment = chosenMoment?.key === baseKey ? chosenMoment.moment : null;
@@ -135,6 +147,18 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const wholeTokens = givenIds ? vocab.data && givenIds.map((id) => vocab.data[id] ?? { id, text: "\ufffd" }) : wholeText.data?.tokens;
   const promptTokens = cut ? wholeTokens : basePrompt.data?.tokens;
   const prompt = useQuery({ ...promptQuery(inputs), enabled: !choosingPrompt, placeholderData: keepPreviousData });
+
+  // What is switched off (`off=`, `mode=`): only the parts this model has, and none
+  // for a model that cannot have parts switched off.
+  const arch = prompt.data?.arch ?? basePrompt.data?.arch;
+  const switching = canSwitchOff(arch);
+  const asked = parseOff(params.off);
+  const mode = parseMode(params.mode);
+  const fitted = arch ? fitOff(asked, arch) : { kept: [], dropped: [] };
+  const off = switching ? fitted.kept : [];
+  const ablation = toRequest(off, mode);
+  const setOff = (next: SwitchedOff[]) => update({ off: formatOff(next) || null }, true);
+  const setMode = (next: AblationMode) => update({ mode: next === "mean" ? "mean" : null }, true);
 
   const [current, setCurrent] = useState<Section | null>(params.panel);
   const ready = prompt.isSuccess && !prompt.isPlaceholderData;
@@ -163,7 +187,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const kind = kinds.data?.find((one) => one.id === run.kind);
   // The Walkthrough is an ability (the hand-written GPT's), not one of a kind's panels:
   // its place is always there, holding either the panel or the reason a model has none.
-  const panels = SECTIONS.filter((section) => section === "walkthrough" || kind?.explore_panels.includes(section));
+  // Attribution is an ability too: its place holds the panel or the reason a model has none.
+  const panels = SECTIONS.filter((section) => section === "walkthrough" || section === "attribution" || kind?.explore_panels.includes(section));
   const pickers = (
     <div className="explore-pickers">
       <CheckpointPicker
@@ -234,6 +259,9 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
           <TokenStrip tokens={result.tokens} marks={marks} selected={position} onSelect={choose} label="Tokens of the prompt" />
         </div>
         <Pipeline arch={result.arch} panels={panels} current={current} onGo={go} tokens={result.tokens} position={position} onSelectPosition={choose} />
+        {ablation && ready ? (
+          <DamagedBanner inputs={inputs} position={position} ablation={ablation} dropped={fitted.dropped} onPutBack={() => setOff([])} />
+        ) : null}
         {!ready ? (
           <Loading label="Running the new prompt" />
         ) : (
@@ -243,7 +271,15 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
             {panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null}
             {panels.includes("attention") ? <AttentionPanel {...shared} /> : null}
             {panels.includes("layers") ? <LayersPanel {...shared} /> : null}
-            {panels.includes("odds") ? <OddsPanel {...shared} /> : null}
+            {panels.includes("odds") ? <OddsPanel {...shared} ablation={ablation} /> : null}
+            {switching ? (
+              <Attribution {...shared} arch={result.arch} off={off} mode={mode} ablation={ablation} onChangeOff={setOff} onMode={setMode} />
+            ) : (
+              <p className="section__note" data-section="attribution" id={sectionId("attribution")}>
+                No attribution or switching off for this model: {result.arch.unavailable?.components ?? NO_COMPONENTS}
+              </p>
+            )}
+            {switching && !ablation && fitted.dropped.length > 0 ? <p className="section__note">{droppedNote(fitted.dropped)}</p> : null}
             {panels.includes("walkthrough") ? <WalkthroughSection {...shared} untied={run.config.tie_weights === false} /> : null}
           </>
         )}
@@ -276,6 +312,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
         promptResult={basePrompt.data}
         promptTokens={promptTokens}
         chosenStep={moment?.step ?? null}
+        ablation={ablation}
         onChooseMoment={(next) => {
           setMoment(next ? { key: baseKey, moment: next } : null);
           update({ pos: null }, true);

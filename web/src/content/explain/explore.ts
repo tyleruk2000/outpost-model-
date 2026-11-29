@@ -177,4 +177,26 @@ export const entries: Record<ExploreTopic, ExplainEntry> = {
       "Try a prompt that stops part-way through a common word, where the next token should be clear, and see how much of the probability the top token takes.",
     ].join("\n\n"),
   },
+  attribution: {
+    title: "Attribution: what each part pushed into one score",
+    body: [
+      "The residual stream at the chosen token is a running sum. The embeddings put in the first vector (token plus position); then, in each block, every attention head adds its output (its `D` mixed values through its own slice of the output projection `proj`), `proj` adds its bias, the same for every token (the *attention bias*), and the MLP adds its output. Add all of these up and you have the final stream `x`, `C` numbers, exactly. That is `(N, C)`: `N` parts, one for the embeddings and, for each of the `L` layers, `H` heads, the attention bias and the MLP (a model without MLPs has none to show).",
+      "The last step turns `x` into scores: the final layer norm, then the unembedding, `logits = ((x − mean(x)) / std(x) × weight + bias) @ unembeddingᵀ`. Everything in it is linear in `x` except `std(x)`, the norm's scale. The server holds that scale at the value it actually had for the whole stream at this token, and puts each part through on its own: `((p − mean(p)) / std × weight) @ unembeddingᵀ`, `(N, C)` to `(N, V)`. The norm's bias goes through once, on its own. Each bar is one part's score for the chosen candidate: its *direct contribution*, how far it pushed that token's score up (to the right) or down (to the left). The parts and the bias add up to the real score, to within rounding, and the panel shows both. In a model built without the final layer norm nothing is held: the stream goes straight to the unembedding.",
+      "**What the bars are not.** They are not \"what caused the answer\". The split is exact only with the scale held where it was: the scale comes from all the parts together, so taking one away would change every other part's share as well. And a bar is a *direct* effect only: a head can matter mostly by changing what a later head or MLP reads, and that shows up in the later part's bar, not in its own. A part with a small bar can still matter a great deal through the parts after it. Switching it off shows its total effect.",
+      "A score only matters relative to the others: softmax gives the same probabilities when every token's score goes up by the same amount. **Push less the average token's** shows each part's push on this token less its average push over all `V` tokens: a part that raises every token alike has a long bar on the score and a short one here, and changes no probability. These do not add up to the score.",
+      "Try choosing a candidate other than the top one and see which parts change sign; then click the longest bar to switch that part off, and see whether the odds move as far as the bar suggests.",
+    ].join("\n\n"),
+    excerpt: "unembed",
+  },
+  ablation: {
+    title: "Switching parts off: what changes without them",
+    body: [
+      "To find out what a part does, take it away and run the same prompt again. Switching off an attention head replaces its slice of the mixed values, `(T, D)` for this prompt, before the heads are joined and passed through `proj`; switching off an MLP replaces what it adds to the residual stream, `(T, C)`. A whole block is all its heads, its attention bias and its MLP: zeroing the heads alone would leave `proj`'s bias, which it adds whatever the heads say. The server writes back what it really switched off, with a block counted out into its parts, and the banner shows it.",
+      "**Zeros** puts nothing in the part's place, as if it were not there. But the model never saw zeros there while training, so part of what changes is the model being fed something it has never met, not only the missing part. **Its average over the prompt** puts in the part's average output over every token of this prompt, the same vector at every token: it keeps the part's usual background and removes only what it says about each token in particular, which is gentler. The average is over the whole prompt, including tokens after the chosen one, so an early token is given a little of what comes later. A block's attention bias is the same at every token, so its average is itself: a block switched off this way keeps it.",
+      "The odds then set the damaged model's own probabilities beside the whole model's. The change is the part's *total effect*: everything after it reads a different stream, so later heads and MLPs react to what is missing, and the final norm rescales what is left. That is why the change can be far larger, or far smaller, than the part's bar in the attribution chart. A small change does not prove a part useless either: on this prompt and token it may have had little to do.",
+      "Step through writes from the damaged model too, without the key-value cache (the server recomputes the whole text at every step), so with the average each step takes it afresh over the text the model reads.",
+      "Try switching off one head at a time in the first layer and then the last; then a whole block, by zeros and by its average, and compare how far the top token falls.",
+    ].join("\n\n"),
+    excerpt: "block",
+  },
 };

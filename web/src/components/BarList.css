@@ -119,3 +119,7 @@ button.bar-list__row:hover {
 .bar-list__empty {
   color: var(--ink-3);
 }
+
+.bar-list__missing {
+  color: var(--ink-3);
+}

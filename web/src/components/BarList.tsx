@@ -7,6 +7,8 @@
  * bar under the first and written beside it, to compare two versions of the same
  * list (the model's own probability against the one after temperature and top-k).
  * The numbers are always written, so the bars are never the only way to read them.
+ * A value of null is one not known (a token outside a list of the likeliest): it has
+ * no bar, and the item's `missing` (or `compareMissing`) text is written in its place.
  *
  * With `onSelect`, each row is a button (in the Tab order, chosen with Enter, Space or
  * a click), so a screen can act on the row chosen.
@@ -19,9 +21,13 @@ import "./BarList.css";
 export interface BarItem {
   key: string | number;
   label: ReactNode;
-  value: number;
-  /** A second value to compare with `value`. */
-  compare?: number;
+  /** Null when not known: no bar, and the list's `missing` text instead of a number. */
+  value: number | null;
+  /** A second value to compare with `value`; null when not known. */
+  compare?: number | null;
+  /** Written for a `value` that is not known, such as "≤ 0.4%"; "?" by default. */
+  missing?: string;
+  compareMissing?: string;
 }
 
 export interface BarListProps {
@@ -50,7 +56,8 @@ function widthOf(value: number, max: number): string {
 export function BarList({ items, label, max, format = formatValue, valueName, compareName, onSelect, selected, empty = "Nothing to show." }: BarListProps) {
   if (items.length === 0) return <p className="bar-list__empty">{empty}</p>;
   const comparing = items.some((item) => item.compare !== undefined);
-  const largest = max ?? Math.max(...items.map((item) => Math.max(item.value, item.compare ?? Number.NEGATIVE_INFINITY)));
+  const largest = max ?? Math.max(...items.map((item) => Math.max(item.value ?? Number.NEGATIVE_INFINITY, item.compare ?? Number.NEGATIVE_INFINITY)));
+  const written = (value: number | null, missing = "?") => (value === null ? <span className="bar-list__missing">{missing}</span> : format(value));
 
   return (
     <div className="bar-list-frame">
@@ -72,21 +79,21 @@ export function BarList({ items, label, max, format = formatValue, valueName, co
             <>
               <span className="bar-list__label">{item.label}</span>
               <span className="bar-list__track" aria-hidden="true">
-                <span className="bar-list__bar bar-list__bar--value" style={{ inlineSize: widthOf(item.value, largest) }} />
-                {item.compare !== undefined ? (
+                <span className="bar-list__bar bar-list__bar--value" style={{ inlineSize: item.value === null ? "0%" : widthOf(item.value, largest) }} />
+                {item.compare !== undefined && item.compare !== null ? (
                   <span className="bar-list__bar bar-list__bar--compare" style={{ inlineSize: widthOf(item.compare, largest) }} />
                 ) : null}
               </span>
               <span className="bar-list__value">
                 {valueName && comparing ? <span className="visually-hidden">{valueName} </span> : null}
-                {format(item.value)}
+                {written(item.value, item.missing)}
               </span>
               {comparing ? (
                 <span className="bar-list__value bar-list__value--compare">
                   {item.compare !== undefined ? (
                     <>
                       {compareName ? <span className="visually-hidden">{compareName} </span> : null}
-                      {format(item.compare)}
+                      {written(item.compare, item.compareMissing)}
                     </>
                   ) : null}
                 </span>

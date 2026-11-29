@@ -1,0 +1,371 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes, useLocation } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { AblationRequest, AppliedComponent, AttributionRequest, Candidate, Contribution, GenerateRequest, InspectRequest, KindInfo, RunInfo } from "../../api/types";
+import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { ExploreScreen } from "./ExploreScreen";
+
+const NEW = "aaaaaaaaaaaa";
+const ZERO_NOTE = "Each part switched off adds zero to the residual stream: it is gone.";
+const MEAN_NOTE = "Each part switched off adds its average output over the prompt instead of its output at each token.";
+
+function run(id: string): RunInfo {
+  return {
+    id,
+    kind: "gpt",
+    config: { dataset_id: "dddddddddddd", tokeniser_id: "cccccccccccc", n_layer: 2, n_head: 2, n_embd: 4, block_size: 8, sample_prompt: "Hi!" },
+    status: "finished",
+    step: 200,
+    total_steps: 200,
+    error: null,
+    created_at: "2026-11-28T12:00:00+00:00",
+    checkpoints: [100, 200],
+    last_train_loss: null,
+    last_val_loss: null,
+  };
+}
+
+const kind: KindInfo = { id: "gpt", name: "Text generator (GPT)", capabilities: ["generate"], explore_panels: ["odds", "step"], abilities: [], settings: { presets: {}, fields: [] } };
+
+const ARCH = {
+  kind: "gpt",
+  n_layer: 2,
+  n_head: 2,
+  n_embd: 4,
+  block_size: 8,
+  vocab_size: 10,
+  parameters: 1234,
+  abilities: ["components"],
+  unavailable: {},
+  has_mlp: true,
+};
+
+const c = (id: number, text: string, prob: number): Candidate => ({ id, text, logit: prob * 10, prob });
+const WHOLE = [c(1, "a", 0.5), c(2, "b", 0.3), c(3, "c", 0.2)];
+const DAMAGED = [c(2, "b", 0.6), c(4, "d", 0.25), c(3, "c", 0.15)];
+
+/** The server's echo: blocks become their heads, attention bias and MLP. */
+function applied(ablation: AblationRequest, hasMlp: boolean): AppliedComponent[] {
+  const out: AppliedComponent[] = [];
+  for (const part of ablation.components) {
+    if (part.kind === "head") out.push({ kind: "head", layer: part.layer, head: part.head });
+    if (part.kind === "block") {
+      for (const head of [0, 1]) out.push({ kind: "head", layer: part.layer, head });
+      out.push({ kind: "attn_bias", layer: part.layer, head: null });
+    }
+    if (part.kind !== "head" && hasMlp) out.push({ kind: "mlp", layer: part.layer, head: null });
+  }
+  return out;
+}
+
+function inspectRoute(requests: InspectRequest[], arch = ARCH) {
+  return (init: RequestInit | undefined) => {
+    const body = JSON.parse(String(init?.body)) as InspectRequest;
+    requests.push(body);
+    const chars = [...(body.text ?? "Hi!")];
+    const result: Record<string, unknown> = {
+      tokens: chars.map((char, index) => ({ id: index + 1, text: char })),
+      arch,
+      truncated: false,
+      unknown: [],
+      position: body.position ?? chars.length - 1,
+    };
+    if ((body.parts ?? []).includes("odds")) {
+      result.odds = body.ablation ? { raw: DAMAGED, adjusted: DAMAGED, baseline: WHOLE } : { raw: WHOLE, adjusted: WHOLE };
+    }
+    if (body.ablation) {
+      const components = applied(body.ablation, arch.has_mlp);
+      result.ablation = { mode: body.ablation.mode, components, count: components.length, note: body.ablation.mode === "mean" ? MEAN_NOTE : ZERO_NOTE };
+    }
+    return { body: result };
+  };
+}
+
+function attributionRoute(requests: AttributionRequest[], hasMlp = true) {
+  return (init: RequestInit | undefined) => {
+    const body = JSON.parse(String(init?.body)) as AttributionRequest;
+    requests.push(body);
+    const id = body.candidate ?? 1;
+    const contributions: Contribution[] = [{ component: { kind: "embed", layer: null, head: null }, logit: 0.5, logit_minus_mean: 0.25 }];
+    for (const layer of [0, 1]) {
+      for (const head of [0, 1]) contributions.push({ component: { kind: "head", layer, head }, logit: head === 1 ? -0.75 : 1.25, logit_minus_mean: 0.5 });
+      contributions.push({ component: { kind: "attn_bias", layer, head: null }, logit: 0.125, logit_minus_mean: 0 });
+      if (hasMlp) contributions.push({ component: { kind: "mlp", layer, head: null }, logit: layer === 1 ? 2.5 : -0.5, logit_minus_mean: 1 });
+    }
+    const sum = contributions.reduce((total, one) => total + one.logit, 0) + 0.1;
+    return {
+      body: {
+        tokens: [...(body.text ?? "Hi!")].map((char, index) => ({ id: index + 1, text: char })),
+        truncated: false,
+        position: body.position ?? 2,
+        candidate: { id, text: WHOLE.find((one) => one.id === id)?.text ?? "?" },
+        logit: sum,
+        prob: WHOLE.find((one) => one.id === id)?.prob ?? 0,
+        sum,
+        bias: 0.1,
+        contributions,
+        runner_up: null,
+        approximation: "These are direct effects only: each part's output is passed straight to the scores.",
+      },
+    };
+  };
+}
+
+function generateRoute(requests: GenerateRequest[]) {
+  return (init: RequestInit | undefined) => {
+    const body = JSON.parse(String(init?.body)) as GenerateRequest;
+    requests.push(body);
+    const step = { index: 0, token: { id: 2, text: "b" }, candidates: DAMAGED, ms: 1, cache_used: false, computed_positions: 3, reused_positions: 0 };
+    return streamResponse([`data: ${JSON.stringify(step)}\n\n`, `data: ${JSON.stringify({ done: true, text: "Hi!b", total_ms: 1, ablated: body.ablation !== undefined })}\n\n`]);
+  };
+}
+
+const excerpts: FakeRoutes = Object.fromEntries(
+  ["block", "unembed", "sample", "temperature", "top_k", "generate_loop", "kv_cache"].map((name) => [
+    `/api/source/${name}`,
+    { body: { name, file: "server/modellab/model/gpt.py", start_line: 1, code: `# ${name}` } },
+  ]),
+);
+
+interface Recorded {
+  inspects: InspectRequest[];
+  attributions: AttributionRequest[];
+  generates: GenerateRequest[];
+}
+
+function routes(recorded: Recorded, overrides: FakeRoutes = {}): FakeRoutes {
+  return {
+    ...excerpts,
+    "/api/runs": { body: [run(NEW)] },
+    "/api/kinds": { body: [kind] },
+    "POST /api/inspect": inspectRoute(recorded.inspects),
+    "POST /api/inspect/attribution": attributionRoute(recorded.attributions),
+    "POST /api/generate": generateRoute(recorded.generates),
+    ...overrides,
+  };
+}
+
+function Address() {
+  const location = useLocation();
+  return <output data-testid="address">{location.search}</output>;
+}
+
+function renderAt(path: string) {
+  return renderWithApp(
+    <Routes>
+      <Route
+        path="/explore/*"
+        element={
+          <>
+            <ExploreScreen />
+            <Address />
+          </>
+        }
+      />
+    </Routes>,
+    { path },
+  );
+}
+
+const recorder = (): Recorded => ({ inspects: [], attributions: [], generates: [] });
+const address = () => new URLSearchParams(screen.getByTestId("address").textContent ?? "");
+const never = () => new Promise<Response>(() => undefined);
+
+async function attributionPanel() {
+  return screen.findByRole("region", { name: "Which parts made the answer" });
+}
+
+async function switchGrid() {
+  return within(await attributionPanel()).findByRole("table", { name: "Parts to switch off" });
+}
+
+function damagedOdds(recorded: Recorded): InspectRequest[] {
+  return recorded.inspects.filter((request) => (request.parts ?? []).includes("odds") && request.ablation);
+}
+
+describe("Attribution and switching off", () => {
+  beforeEach(() => {
+    fakeEventSource();
+  });
+
+  it("splits the top candidate's score into a signed bar per part, grouped by layer, with the sum and the server's caution", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}`);
+    const panel = await attributionPanel();
+    const chart = await within(panel).findByRole("group", { name: /Direct pushes on the score of "a"/ });
+    expect(within(chart).getByRole("list", { name: "Embeddings" })).toHaveTextContent("+0.5");
+    const layer2 = within(chart).getByRole("list", { name: "Layer 2" });
+    expect(layer2).toHaveTextContent("Head 2−0.75");
+    expect(layer2).toHaveTextContent("MLP+2.5");
+    expect(within(panel).getByText(/These are direct effects only/)).toBeInTheDocument();
+    // The parts plus the final norm's bias, against the real score.
+    expect(panel).toHaveTextContent(/add up to 3\.85.*real score.*3\.85/);
+    expect(recorded.attributions[0]).toMatchObject({ run_id: NEW, step: 200, text: "Hi!", position: 2, candidate: null });
+  });
+
+  it("splits another candidate's score when one is chosen from the odds", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}`);
+    const panel = await attributionPanel();
+    await userEvent.selectOptions(await within(panel).findByRole("combobox", { name: "Candidate" }), "2");
+    await within(panel).findByRole("group", { name: /Direct pushes on the score of "b"/ });
+    expect(recorded.attributions.at(-1)?.candidate).toBe(2);
+  });
+
+  it("sorts the parts by size when asked", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}`);
+    const panel = await attributionPanel();
+    await within(panel).findByRole("group", { name: /Direct pushes/ });
+    await userEvent.click(within(panel).getByRole("radio", { name: "Largest first" }));
+    const rows = within(within(panel).getByRole("group", { name: /Direct pushes/ })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Layer 2 MLP+2.5");
+  });
+
+  it("switches a head off from the grid: the address says so, and the odds come from the damaged model beside the whole one", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}`);
+    const grid = await switchGrid();
+    await userEvent.click(within(grid).getByRole("button", { name: "Switch off layer 1, head 2" }));
+    await waitFor(() => expect(address().get("off")).toBe("h0.1"));
+    expect(within(grid).getByRole("button", { name: "Switch off layer 1, head 2" })).toHaveAttribute("aria-pressed", "true");
+
+    await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
+    expect(damagedOdds(recorded)[0]?.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 1 }], mode: "zero" });
+
+    const odds = screen.getByRole("region", { name: "Next-token odds" });
+    expect(await within(odds).findByText(/the whole model's top token "a" went from 50% to at most 15%, no longer among the 3 likeliest/)).toBeInTheDocument();
+    expect(within(odds).getByText(/The damaged model's top token is now "b", at 60%/)).toBeInTheDocument();
+    const list = within(odds).getByRole("list", { name: /Switched off against the whole model/ });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("a");
+    expect(rows[0]).toHaveTextContent("Switched off ≤ 15.0%");
+    expect(rows[0]).toHaveTextContent("Whole model 50.0%");
+    expect(rows[3]).toHaveTextContent("Switched off 25.0%");
+  });
+
+  it("says the model is damaged, lists what is off and what the server applied, with its note, and puts everything back", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}&off=h0.1,b1`);
+    const banner = await screen.findByRole("region", { name: "The model is damaged" });
+    expect(within(banner).getByRole("list", { name: "Switched off" })).toHaveTextContent("Layer 1, head 2Block 2");
+    await waitFor(() => expect(banner).toHaveTextContent(/The server switched off 3 heads, 1 attention bias and 1 MLP \(5 parts\)/));
+    expect(within(banner).getByText(ZERO_NOTE)).toBeInTheDocument();
+    await userEvent.click(within(banner).getByRole("button", { name: "Put everything back" }));
+    await waitFor(() => expect(address().get("off")).toBeNull());
+    expect(screen.queryByRole("region", { name: "The model is damaged" })).not.toBeInTheDocument();
+  });
+
+  it("switches parts off by their average when asked, and shows the server's note for it", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}&off=m1`);
+    const panel = await attributionPanel();
+    await userEvent.click(within(panel).getByRole("radio", { name: /Its average over the prompt/ }));
+    await waitFor(() => expect(address().get("mode")).toBe("mean"));
+    const banner = screen.getByRole("region", { name: "The model is damaged" });
+    expect(await within(banner).findByText(MEAN_NOTE)).toBeInTheDocument();
+    expect(damagedOdds(recorded).at(-1)?.ablation).toEqual({ components: [{ kind: "mlp", layer: 1 }], mode: "mean" });
+  });
+
+  it("toggles a part when its bar in the attribution chart is clicked", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}`);
+    const panel = await attributionPanel();
+    const chart = await within(panel).findByRole("group", { name: /Direct pushes/ });
+    await userEvent.click(within(chart).getByRole("button", { name: /Switch off layer 2 MLP/ }));
+    await waitFor(() => expect(address().get("off")).toBe("m1"));
+    expect(within(chart).getByRole("button", { name: /Switch off layer 2 MLP/ })).toHaveAttribute("aria-pressed", "true");
+    // The embeddings and an attention bias are not switched off on their own.
+    expect(within(within(chart).getByRole("list", { name: "Embeddings" })).queryByRole("button")).not.toBeInTheDocument();
+    // Before and after for the chosen candidate, side by side.
+    expect(await within(panel).findByText(/With the parts switched off, "a" went from 50% to at most 15%/)).toBeInTheDocument();
+    await userEvent.click(within(chart).getByRole("button", { name: /Switch off layer 2 MLP/ }));
+    await waitFor(() => expect(address().get("off")).toBeNull());
+  });
+
+  it("switches a whole block off, which covers its heads and MLP", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}&off=h1.0`);
+    const grid = await switchGrid();
+    await userEvent.click(within(grid).getByRole("button", { name: "Switch off block 2" }));
+    await waitFor(() => expect(address().get("off")).toBe("b1"));
+    const head = within(grid).getByRole("button", { name: "Switch off layer 2, head 1" });
+    expect(head).toHaveAttribute("aria-pressed", "true");
+    expect(head).toBeDisabled();
+  });
+
+  it("writes Step through from the damaged model", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}&off=h0.0&mode=mean`);
+    const step = await screen.findByRole("region", { name: "Step through" });
+    expect(step).toHaveTextContent(/Written by the model with 1 part switched off/);
+    await userEvent.click(within(step).getByRole("button", { name: "Next token" }));
+    await waitFor(() => expect(recorded.generates).toHaveLength(1));
+    expect(recorded.generates[0]?.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 0 }], mode: "mean" });
+  });
+
+  it("leaves out parts the model does not have, and says so", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}&off=h0.5,h0.0`);
+    const banner = await screen.findByRole("region", { name: "The model is damaged" });
+    expect(within(banner).getByText(/This model has no Layer 1, head 6: it is left out/)).toBeInTheDocument();
+    await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
+    expect(damagedOdds(recorded).every((request) => request.ablation?.components.length === 1)).toBe(true);
+  });
+
+  it("has no MLP to switch off in a model trained without, and says so", async () => {
+    const recorded = recorder();
+    const arch = { ...ARCH, has_mlp: false };
+    fakeFetch(routes(recorded, { "POST /api/inspect": inspectRoute(recorded.inspects, arch), "POST /api/inspect/attribution": attributionRoute(recorded.attributions, false) }));
+    renderAt(`/explore?run=${NEW}`);
+    const panel = await attributionPanel();
+    const grid = await switchGrid();
+    expect(within(grid).queryByRole("button", { name: /MLP/ })).not.toBeInTheDocument();
+    expect(within(panel).getByText(/trained without MLP layers, so there is no MLP to switch off/)).toBeInTheDocument();
+  });
+
+  it("is absent with the model's reason when it cannot be split into parts", async () => {
+    const recorded = recorder();
+    const reason = "This model was trained without residual connections: each block replaces the stream instead of adding to it.";
+    const arch = { ...ARCH, abilities: [], unavailable: { components: reason } };
+    fakeFetch(routes(recorded, { "POST /api/inspect": inspectRoute(recorded.inspects, arch) }));
+    renderAt(`/explore?run=${NEW}&off=h0.0`);
+    expect(await screen.findByText(new RegExp(`No attribution or switching off for this model: ${reason}`))).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Which parts made the answer" })).not.toBeInTheDocument();
+    // Nothing is sent switched off to a model that cannot take it.
+    expect(recorded.inspects.some((request) => request.ablation)).toBe(false);
+    expect(recorded.attributions).toHaveLength(0);
+  });
+
+  it("says it is loading, and shows the server's error", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded, { "POST /api/inspect/attribution": never }));
+    renderAt(`/explore?run=${NEW}`);
+    const panel = await attributionPanel();
+    expect(within(panel).getByText("Splitting the score into parts…")).toBeInTheDocument();
+  });
+
+  it("shows the server's error for attribution", async () => {
+    const recorded = recorder();
+    fakeFetch(
+      routes(recorded, {
+        "POST /api/inspect/attribution": { status: 400, body: { error: { code: "bad_token", message: "There is no token 99.", hint: "Choose a candidate from the vocabulary." } } },
+      }),
+    );
+    renderAt(`/explore?run=${NEW}`);
+    const panel = await attributionPanel();
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("There is no token 99.");
+  });
+});

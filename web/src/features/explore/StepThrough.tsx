@@ -8,12 +8,15 @@
  * back). Choosing a generated token opens every panel above at that point. Under it,
  * the inference view draws the chosen step as a turn of the loop.
  *
- * The text lives here, not in the address, and starts again when the prompt or the
- * checkpoint changes (the screen gives this panel a new key).
+ * With parts of the model switched off (`ablation`), every step is written by the
+ * damaged model, which the server runs without the key-value cache.
+ *
+ * The text lives here, not in the address, and starts again when the prompt, the
+ * checkpoint or what is switched off changes (the screen gives this panel a new key).
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { GenStep, InspectResult, Token } from "../../api/types";
+import type { AblationRequest, GenStep, InspectResult, Token } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { BarList } from "../../components/BarList";
 import { formatCount, formatProbability } from "../../components/format";
@@ -58,6 +61,8 @@ export interface StepThroughProps {
   /** The step whose moment the panels show, if any. */
   chosenStep: number | null;
   onChooseMoment: (moment: Moment | null) => void;
+  /** Parts switched off while it writes; null for the whole model. */
+  ablation?: AblationRequest | null;
 }
 
 function momentOf(state: BranchState, index: number): Moment {
@@ -68,7 +73,7 @@ function momentOf(state: BranchState, index: number): Moment {
   return { step: index, text: textOf(state, index), ids: idsOf(state, index), tokens, marks };
 }
 
-export function StepThrough({ runId, step: checkpoint, prompt, promptResult, promptTokens, chosenStep, onChooseMoment }: StepThroughProps) {
+export function StepThrough({ runId, step: checkpoint, prompt, promptResult, promptTokens, chosenStep, onChooseMoment, ablation = null }: StepThroughProps) {
   const [state, setState] = useState<BranchState>(() => startState(prompt, promptTokens));
   // Whether each step was asked for with the cache: without it, a step past the context had no cache to drop.
   const [cacheAsked, setCacheAsked] = useState<Record<number, boolean>>({});
@@ -109,6 +114,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
           seed: stepSeed(seed, from),
           use_cache: cache,
           ...(forced !== undefined ? { forced: { 0: forced } } : {}),
+          ...(ablation ? { ablation } : {}),
         },
         (step) => {
           setState((current) => applyStep(current, { ...step, index: from + step.index }));
@@ -205,6 +211,12 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
         </span>
       </div>
 
+      {ablation ? (
+        <p className="explore-panel__note step-damaged">
+          Written by the model with <span className="num">{formatCount(ablation.components.length)}</span> {ablation.components.length === 1 ? "part" : "parts"} switched off (see
+          the banner above), so the server writes it without the key-value cache. The race below uses the whole model. Changing what is switched off starts the text again.
+        </p>
+      ) : null}
       {error ? <ErrorState error={error} /> : null}
 
       <div className="step-strip">

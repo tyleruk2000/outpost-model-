@@ -2,6 +2,11 @@
  * Next-token odds: the likeliest tokens after the chosen one, the model's own
  * probabilities beside those after temperature and top-k, with controls that ask
  * for the odds again (and only the odds) and a sentence saying what changed.
+ *
+ * With parts of the model switched off (`ablation`), the panel instead sets the
+ * damaged model's own probabilities beside the whole model's, both from one request,
+ * and says what happened to the whole model's top token. Temperature and top-k are
+ * set aside meanwhile, so the comparison is of the two models' own odds.
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -11,8 +16,9 @@ import { formatProbability } from "../../components/format";
 import { MAX_TEMPERATURE } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
+import type { AblationRequest } from "../../api/types";
 import { useDebounced } from "../tokenisers/useDebounced";
-import { describeOdds, mergeOdds } from "./odds";
+import { compareOdds, describeDamage, describeOdds, mergeOdds } from "./odds";
 import { Panel, type StageProps } from "./Panel";
 import { oddsQuery } from "./queries";
 
@@ -22,13 +28,22 @@ const STEP = 0.05;
 /** How long the controls must be still before the odds are asked for again. */
 const SETTLE_MS = 150;
 
-export function OddsPanel({ inputs, position, result }: StageProps) {
+export interface OddsPanelProps extends StageProps {
+  /** Parts switched off; null for the whole model. */
+  ablation?: AblationRequest | null;
+}
+
+export function OddsPanel({ inputs, position, result, ablation = null }: OddsPanelProps) {
   const [temperature, setTemperature] = useState(1);
   const [temperatureText, setTemperatureText] = useState("1");
   const [topK, setTopK] = useState(0);
   // Each on its own: a value made afresh on every render would never settle.
   const settled = { temperature: useDebounced(temperature, SETTLE_MS), topK: useDebounced(topK, SETTLE_MS) };
-  const query = useQuery({ ...oddsQuery(inputs, position, settled.temperature, settled.topK === 0 ? null : settled.topK), placeholderData: keepPreviousData });
+  // A damaged model's odds are compared at the model's own settings, the same request the banner makes.
+  const query = useQuery({
+    ...(ablation ? oddsQuery(inputs, position, 1, null, ablation) : oddsQuery(inputs, position, settled.temperature, settled.topK === 0 ? null : settled.topK)),
+    placeholderData: keepPreviousData,
+  });
   const controlsId = useId();
   const chosen = result.tokens[position];
   const V = result.arch.vocab_size;
@@ -43,7 +58,38 @@ export function OddsPanel({ inputs, position, result }: StageProps) {
   if (query.isPending) content = <Loading label="Working out the odds" />;
   else if (query.isError) content = <ErrorState error={query.error} retry={() => void query.refetch()} />;
   else if (!query.data.result.odds) content = <ErrorState error={new Error("The server did not send the odds.")} />;
-  else {
+  else if (ablation && query.data.result.odds.baseline) {
+    const { raw, baseline } = query.data.result.odds;
+    const rows = compareOdds(baseline, raw);
+    // A token outside a list has at most the probability of the list's last token.
+    const below = (list: typeof raw) => `≤ ${formatProbability(list[list.length - 1]?.prob ?? 0)}`;
+    content = (
+      <div className={query.isPlaceholderData ? "odds odds--stale" : "odds"} aria-busy={query.isPlaceholderData}>
+        <p className="odds__said" aria-live="polite">
+          {describeDamage(baseline, raw)}
+        </p>
+        <p className="explore-panel__note">
+          Both are the models' own probabilities: temperature and top-k are set aside while parts are switched off. A token missing from one of the two lists of the{" "}
+          <span className="num">{raw.length}</span> likeliest has at most the probability of that list's last token, written ≤.
+        </p>
+        <BarList
+          items={rows.map((row) => ({
+            key: row.id,
+            label: visibleText(row.text) || "∅",
+            value: row.after,
+            missing: below(raw),
+            compare: row.before,
+            compareMissing: below(baseline),
+          }))}
+          label={`Switched off against the whole model, after ${chosen ? exactText(chosen.text) : "the chosen token"}`}
+          max={Math.max(raw[0]?.prob ?? 0, baseline[0]?.prob ?? 0)}
+          format={formatProbability}
+          valueName="Switched off"
+          compareName="Whole model"
+        />
+      </div>
+    );
+  } else {
     const { raw, adjusted } = query.data.result.odds;
     const rows = mergeOdds(raw, adjusted);
     const stale = query.isPlaceholderData || settled.temperature !== temperature || settled.topK !== topK;
@@ -76,7 +122,7 @@ export function OddsPanel({ inputs, position, result }: StageProps) {
       }
       topics={["next_token_odds", "temperature", "top_k"]}
     >
-      <div className="odds-controls" id={controlsId}>
+      <div className="odds-controls" id={controlsId} hidden={ablation !== null}>
         <div className="field">
           <span className="field__label" aria-hidden="true">
             Temperature

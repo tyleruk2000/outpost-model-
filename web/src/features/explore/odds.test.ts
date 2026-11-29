@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "../../api/types";
-import { describeOdds, formatPercent, mergeOdds } from "./odds";
+import { compareOdds, describeChange, describeDamage, describeOdds, formatPercent, mergeOdds } from "./odds";
 
 const c = (id: number, text: string, prob: number, logit = 0): Candidate => ({ id, text, prob, logit });
 const raw = [c(1, " the", 0.31, 5), c(2, " a", 0.2, 4.5), c(3, " of", 0.1, 3.8), c(4, " to", 0.05, 3)];
@@ -50,5 +50,31 @@ describe("mergeOdds", () => {
       { id: 2, text: " a", adjusted: 0.6, raw: 0.2 },
       { id: 1, text: " the", adjusted: 0.4, raw: 0.31 },
     ]);
+  });
+});
+
+describe("comparing the whole model with the damaged one", () => {
+  const after = [c(2, " a", 0.4), c(5, " in", 0.2), c(1, " the", 0.1)];
+
+  it("lists the whole model's candidates first, then the damaged model's new ones, with both probabilities where known", () => {
+    expect(compareOdds(raw, after)).toEqual([
+      { id: 1, text: " the", before: 0.31, after: 0.1 },
+      { id: 2, text: " a", before: 0.2, after: 0.4 },
+      { id: 3, text: " of", before: 0.1, after: null },
+      { id: 4, text: " to", before: 0.05, after: null },
+      { id: 5, text: " in", before: null, after: 0.2 },
+    ]);
+  });
+
+  it("says what happened to the top token, and names the new one", () => {
+    expect(describeDamage(raw, after)).toBe(
+      'With these parts switched off, the whole model\'s top token " the" went from 31% to 10%. The damaged model\'s top token is now " a", at 40%.',
+    );
+    expect(describeDamage(raw, [c(1, " the", 0.5)])).toBe('With these parts switched off, the whole model\'s top token " the" went from 31% to 50%. It is still the damaged model\'s top token.');
+  });
+
+  it("says only what the lists tell of a token that dropped out of them", () => {
+    expect(describeChange(raw, after, 3)).toBe('" of" went from 10% to at most 10%, no longer among the 3 likeliest.');
+    expect(describeChange(raw, after, 5)).toBe('" in" went from at most 5% to 20%.');
   });
 });

@@ -65,3 +65,14 @@ describe("BarList", () => {
     expect(screen.getByText("No candidates.")).toBeInTheDocument();
   });
 });
+
+describe("BarList with values not known", () => {
+  it("draws no bar for them and writes what is known about them instead", () => {
+    render(<BarList items={[{ key: 1, label: "a", value: 0.5, compare: null, compareMissing: "≤ 1.0%" }, { key: 2, label: "b", value: null, missing: "≤ 2.0%", compare: 0.25 }]} label="Odds" valueName="After" compareName="Before" format={(value) => `${value * 100}%`} />);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("After 50%");
+    expect(rows[0]).toHaveTextContent("≤ 1.0%");
+    expect(rows[1]).toHaveTextContent("After ≤ 2.0%");
+    expect(rows[1]).toHaveTextContent("Before 25%");
+  });
+});

@@ -10,6 +10,9 @@
 
 import { api, streamPost } from "../../api/client";
 import type {
+  AblationRequest,
+  AttributionRequest,
+  AttributionResult,
   DoneEvent,
   GenerateEvent,
   GenerateRequest,
@@ -23,6 +26,7 @@ import type {
   TraceResult,
   VocabPoint,
 } from "../../api/types";
+import { formatOff } from "./ablation";
 
 type Signal = { signal: AbortSignal };
 
@@ -102,15 +106,40 @@ export interface OddsAnswer {
   topK: number | null;
 }
 
-/** The next-token candidates at the chosen token, raw and after temperature and top-k. */
-export function oddsQuery(inputs: PromptInputs, position: number, temperature: number, topK: number | null) {
+/** What is switched off, as part of a query key: "whole" for the whole model. */
+export function ablationKey(ablation: AblationRequest | null): string {
+  return ablation ? `${ablation.mode}:${formatOff(ablation.components)}` : "whole";
+}
+
+/**
+ * The next-token candidates at the chosen token, raw and after temperature and top-k.
+ * With an `ablation`, from the model with those parts switched off, with the whole
+ * model's own odds as `baseline` and what was switched off as the result's `ablation`.
+ */
+export function oddsQuery(inputs: PromptInputs, position: number, temperature: number, topK: number | null, ablation: AblationRequest | null = null) {
   return {
-    queryKey: [...base(inputs), "odds", position, temperature, topK] as const,
+    queryKey: [...base(inputs), "odds", position, temperature, topK, ablationKey(ablation)] as const,
     queryFn: async ({ signal }: Signal): Promise<OddsAnswer> => ({
-      result: await inspect(inputs, ["odds"], { position, temperature, top_k: topK }, signal),
+      result: await inspect(inputs, ["odds"], { position, temperature, top_k: topK, ...(ablation ? { ablation } : {}) }, signal),
       temperature,
       topK,
     }),
+    staleTime: Infinity,
+  };
+}
+
+/**
+ * How much each part of the whole model pushed `candidate`'s score at `position` (null:
+ * the likeliest token there), sent as the panels' token ids or text.
+ */
+export function attributionQuery(inputs: PromptInputs, position: number, candidate: number | null) {
+  return {
+    queryKey: [...base(inputs), "attribution", position, candidate] as const,
+    queryFn: ({ signal }: Signal) => {
+      const prompt = inputs.ids ? { ids: inputs.ids } : { text: inputs.text };
+      const body: AttributionRequest = { run_id: inputs.runId, step: inputs.step, ...prompt, position, candidate };
+      return api.post<AttributionResult>("/api/inspect/attribution", body, { signal });
+    },
     staleTime: Infinity,
   };
 }

@@ -4,6 +4,9 @@
  * `/explore?run=<id>&step=<n>&text=<prompt>&pos=<index>&panel=<name>`, and for
  * Compare the second checkpoint and its own chosen token, `run2=<id>&step2=<n>&pos2=<index>`.
  *
+ * `off=h0.1,m2,b3&mode=mean` switches parts of the model off (see `ablation.ts`): the
+ * odds and Step through then use the damaged model.
+ *
  * `ids=<id>,<id>,…` gives the prompt as token ids, which win over `text`: Chat links
  * here with the very tokens the model read and wrote, which the text would not always
  * cut back into (`text` comes too, for the prompt box).
@@ -16,7 +19,7 @@
 import type { RunInfo } from "../../api/types";
 
 /** The panels, in the order data flows through the model. */
-export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "odds", "walkthrough", "step", "compare"] as const;
+export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "odds", "attribution", "walkthrough", "step", "compare"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export interface ExploreParams {
@@ -34,6 +37,10 @@ export interface ExploreParams {
   step2: number | null;
   /** Compare's second side's own chosen token, when the two are not aligned; null for the last. */
   pos2: number | null;
+  /** The parts switched off, as `ablation.ts` writes them; null for none. */
+  off: string | null;
+  /** What replaces them: "mean" for their average; null for zeros, the default. */
+  mode: "mean" | null;
 }
 
 function whole(value: string | null): number | null {
@@ -60,6 +67,8 @@ export function readParams(search: URLSearchParams): ExploreParams {
     run2: search.get("run2") || null,
     step2: whole(search.get("step2")),
     pos2: whole(search.get("pos2")),
+    off: search.get("off") || null,
+    mode: search.get("mode") === "mean" ? "mean" : null,
   };
 }
 

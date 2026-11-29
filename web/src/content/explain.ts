@@ -60,6 +60,8 @@ const EXPLORE = [
   "walk_attention",
   "walk_mlp",
   "walk_unembed",
+  "attribution",
+  "ablation",
 ] as const;
 const CHAT = ["chat_is_continuation"] as const;
 
