@@ -233,7 +233,10 @@ def _encode_in_child(job: _Job, tokeniser, source: Path, out: Path) -> Tensor:
                 job.child_started = True
                 _publish(job)
             elif message[0] == "ready":
-                ids = torch.frombuffer(bytearray(out.read_bytes()), dtype=torch.int32)  # (N,)
+                data = out.read_bytes()
+                # `frombuffer` refuses an empty buffer, and an empty split (a dataset of a
+                # few characters has an empty validation text) is no error.
+                ids = torch.frombuffer(bytearray(data), dtype=torch.int32) if data else torch.zeros(0, dtype=torch.int32)
                 if len(ids) != message[1]:
                     raise LabError("encoding_failed", "The encoded text was cut short.", "Try again.", status=500)
                 return ids.long()
@@ -252,16 +255,18 @@ def _make(job: _Job, tokeniser, tokeniser_type: str, source: Path, path: Path) -
     global encodes
     try:
         header = _header(source, job.key[2], tokeniser.vocab_size)  # taken before the text is read
-        text = source.read_bytes().decode("utf-8")
-        job.total = len(text)
-        _publish(job)
         path.parent.mkdir(exist_ok=True)
         encodes += 1
         started = time.monotonic()
         if tokeniser_type == "bpe":
+            # The child reads the text and reports its length; it is not held here as well.
             ids = _encode_in_child(job, tokeniser, source, path.with_name(f".{path.name}.ids.tmp"))
         else:
+            text = source.read_bytes().decode("utf-8")
+            job.total = len(text)
+            _publish(job)
             ids = _encode_here(job, tokeniser, text)
+            del text
         logger.info("Encoded %s (%d tokens) in %.1f s", source, len(ids), time.monotonic() - started)
         temporary = path.with_name(f".{path.name}.tmp")
         try:

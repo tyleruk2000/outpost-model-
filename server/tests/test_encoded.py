@@ -148,9 +148,57 @@ def test_a_byte_pair_encode_in_a_child_leaves_other_threads_their_speed(lab, tmp
     )
     encoding.start()
     # Timed once the child has begun reporting, so it is encoding, not starting up.
-    wait_for(lambda: any(job.child_started for job in encoded._jobs.values()) or result, timeout=30)
+    def child_started() -> bool:
+        with encoded._jobs_lock:
+            return any(job.child_started for job in encoded._jobs.values())
+
+    wait_for(lambda: child_started() or result, timeout=30)
     assert not result, "the encode finished before it could be timed"
     during = min(small_ops() for _ in range(3))
     encoding.join(60)
     assert result and result[0].tolist() == tokeniser.encode(load_split(lab.data_dir, dataset.id, "train"))
     assert during < 5 * alone + 0.05, (alone, during)
+
+
+def test_an_encode_keeps_going_for_its_other_waiter_when_one_stops(lab, monkeypatch):
+    dataset_id, tokeniser_id = char_split(lab)
+    real = encoded._encode_here
+    go_on = threading.Event()
+
+    def held(job, tokeniser, text):
+        go_on.wait(5)
+        return real(job, tokeniser, text)
+
+    monkeypatch.setattr(encoded, "_encode_here", held)
+    before = encoded.encodes
+    got: list[torch.Tensor] = []
+    staying = threading.Thread(target=lambda: got.append(encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "train")))
+    staying.start()
+    wait_for(lambda: encoded._jobs)
+    asked = time.monotonic()
+    with pytest.raises(encoded.EncodeStopped):
+        encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "train", should_stop=lambda: time.monotonic() - asked > 0.2)
+    with encoded._jobs_lock:
+        assert not any(job.cancel.is_set() for job in encoded._jobs.values())
+    go_on.set()
+    staying.join(5)
+    expected = load_tokeniser(lab.data_dir, tokeniser_id).encode(load_split(lab.data_dir, dataset_id, "train"))
+    assert got and got[0].tolist() == expected and encoded.encodes == before + 1
+
+
+def test_an_empty_split_under_byte_pairs_is_empty_not_an_error(lab, tmp_path):
+    folder = tmp_path / "tiny"
+    folder.mkdir()
+    (folder / "tiny.txt").write_text("abcdefghi", encoding="utf-8")  # 9 characters: an empty val.txt
+    dataset = create_dataset(lab.data_dir, "Tiny", str(folder))
+    tokeniser = BPETokeniser.train("abcdefghi abcdefghi", 260)
+    info = _save_trained(lab.data_dir, lab.app.state.bus, _new_info("bpe", dataset.id, 260), tokeniser)
+
+    val = encoded.encoded_split(lab.data_dir, dataset.id, info.id, "val")
+    assert val.dtype == torch.long and val.shape == (0,)
+    assert encoded.encoded_split(lab.data_dir, dataset.id, info.id, "val").shape == (0,)  # read back from the cache
+
+    config = sample_config(lab, dataset_id=dataset.id, tokeniser_id=info.id)
+    response = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
+    assert response.status_code == 400, response.json()
+    assert response.json()["error"]["code"] == "dataset_too_small"
