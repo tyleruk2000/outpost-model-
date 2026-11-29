@@ -468,6 +468,15 @@ for data, moving to the device, forward, backward, optimiser, evaluation, writin
 checkpoints) and the run page shows **where the time goes**, names the bottleneck and
 compares the same run on local disk and on the NAS.
 
+**Everything a person might want to train on** (the owner's brief, 2026-11-29):
+besides the above, books and documents (EPUB, DOCX, ODT and plain formats), a whole
+website followed politely from a start page, Outpost's own library read in place and
+read-only (documents, saved web pages, notes, books, and articles from its downloaded
+ZIM collections through kiwix-serve or zimdump, never by linking GPL code), and
+personal notes. A dataset can be marked private: a model trained on private writing
+can repeat it word for word, the lab shows that happening, and export, the chat API
+and network mode warn before serving such a model.
+
 ### L. The stack, explained (a "Map" page and a guide)
 
 A page in the app and a matching guide, drawn afresh (not a copy of any published
