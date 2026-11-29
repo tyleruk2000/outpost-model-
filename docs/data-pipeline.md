@@ -213,12 +213,12 @@ A dataset may be far larger than memory: a source over 50 MB comes through a dow
 | Stage | How a large file is handled |
 | --- | --- |
 | Reading | A plain-text file over 64 MiB is decoded 8 MiB at a time (`extract.decode_stream`), once through first to check it is text throughout, so nothing is counted from a file that turns out not to be. A page or PDF over 50 MB cannot be read in pieces and is not read |
-| Cleaning | A run of whole passages at a time (`records.stream_passages`, `Cleaner.clean_passages`): cleaning works passage by passage, so the result is the whole file's. The duplicate steps remember a short hash of every passage kept, so on a very large dataset they cost memory as it grows (about 100 bytes a passage) |
-| Splitting | The cleaned text goes to a temporary file, counted as it goes; the last tenth, by characters, is then read back into the validation records |
+| Cleaning | A run of whole passages at a time (`records.stream_passages`, `Cleaner.clean_passages`): cleaning works passage by passage, so the result is the whole file's. The duplicate steps remember every passage they keep: about 110 bytes each for `exact_duplicates` and 640 for `near_duplicates` (measured). They may use 1 GB of the reading process's 2 GB, about 9 million passages for the exact step (some 4 to 5 GB of prose at 500 characters a passage) and 1.5 million for the near one (about 0.8 GB); past that the dataset stops, naming the step and the limit |
+| Splitting | Counted as it is read; the last tenth, by characters, then goes to the validation records. With cleaning steps the cleaned text is written to a temporary file between the two (removed after); with none, the records are split from the file itself and no copy is written |
 | Statistics | Counted piece by piece (`TextStats.add_stream`), each piece's end held back so no word is cut. Past a million distinct words the rarest half are let go, and the statistics say so (`words_approximate`) |
 | Records | Written a passage at a time (`SplitWriter.add_stream`), in Parquet files of about 64 MB |
 | Encoding | The split is read back from its records a piece at a time (`store.iter_source`), and encoded into shards: a character tokeniser in the same slices as ever, a byte-pair one chunk by chunk (`encode_process.bpe_stream`) |
-| Tokenisers | A character tokeniser collects its characters piece by piece; a byte-pair tokeniser learns its merges from at most the first 50 million characters of the training split |
+| Tokenisers | A character tokeniser collects its characters piece by piece (in the background for a training split over 50 million characters); a byte-pair tokeniser learns its merges from at most the first 50 million characters of the training split |
 | Training | Reads windows from the mapped shards (above) |
 
 Every stage gives exactly what reading the file whole gives: the same passages and
