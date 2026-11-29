@@ -39,10 +39,12 @@ protection that remains on Windows; it is not a supported platform.
 """
 
 import contextlib
+import ctypes
 import errno
 import os
 import shutil
 import stat
+import sys
 from pathlib import Path
 from typing import Self
 
@@ -59,6 +61,7 @@ BY_DESCRIPTOR = bool(_NOFOLLOW) and all(
 )
 _MODES = {
     "rb": os.O_RDONLY,
+    "xb": os.O_WRONLY | os.O_CREAT | os.O_EXCL,
     "ab": os.O_WRONLY | os.O_APPEND | os.O_CREAT,
     "r+b": os.O_RDWR,
 }
@@ -155,6 +158,63 @@ class Folder:
             if _refused_link(error) or error.errno == errno.ENOTDIR:
                 raise UnsafeFile(f"{name} is not a folder (it is a link, or a file)") from None
             raise
+
+    @classmethod
+    def anchored(cls, path: Path) -> "Folder":
+        """Open an absolute, canonical directory one component at a time, refusing links."""
+        if not path.is_absolute() or ".." in path.parts or not BY_DESCRIPTOR:
+            raise UnsafeFile("An absolute directory with descriptor support is required")
+        directory = cls.at(Path(path.anchor))
+        try:
+            for name in path.parts[1:]:
+                child = directory.folder(name)
+                directory.close()
+                directory = child
+            return directory
+        except BaseException:
+            directory.close()
+            raise
+
+    def stat(self) -> os.stat_result:
+        """The open directory's identity, even if its pathname has moved."""
+        return os.fstat(self._fd) if self._fd is not None else self.path.stat()
+
+    def free_bytes(self) -> int:
+        """Space available on the open directory's filesystem."""
+        space = os.fstatvfs(self._fd) if self._fd is not None else os.statvfs(self.path)
+        return space.f_bavail * space.f_frsize
+
+    def mkdir(self, name: str) -> None:
+        """Create an empty directory exclusively."""
+        os.mkdir(self._name(name), 0o700, **self._at(name))
+
+    def rmdir(self, name: str) -> None:
+        """Remove an empty directory, reporting failures."""
+        os.rmdir(self._name(name), **self._at(name))
+
+    def rename_into_private(self, name: str, destination: "Folder", target: str) -> None:
+        """Rename into a fresh private directory held by the caller, relative to both descriptors."""
+        if self._fd is None or destination._fd is None:
+            raise OSError(errno.ENOTSUP, "Directory descriptors are required for staged deletion")
+        os.rename(_plain_name(name), _plain_name(target), src_dir_fd=self._fd, dst_dir_fd=destination._fd)
+
+    def rename_exclusive(self, name: str, destination: "Folder", target: str) -> None:
+        """Publish a file or directory atomically, preserving any existing destination."""
+        # POSIX rename can overwrite even an existing empty directory. Both supported
+        # operating systems offer an exclusive form that also works between dir_fds.
+        names = os.fsencode(_plain_name(name)), os.fsencode(_plain_name(target))
+        libc = ctypes.CDLL(None, use_errno=True)
+        if sys.platform.startswith("linux"):
+            rename, flag = getattr(libc, "renameat2", None), 1  # RENAME_NOREPLACE
+        elif sys.platform == "darwin":
+            rename, flag = getattr(libc, "renameatx_np", None), 4  # RENAME_EXCL
+        else:
+            rename, flag = None, 0
+        if rename is None or self._fd is None or destination._fd is None:
+            raise OSError(errno.ENOTSUP, "Exclusive rename is unavailable")
+        if rename(self._fd, names[0], destination._fd, names[1], flag):
+            number = ctypes.get_errno()
+            raise OSError(number, os.strerror(number), target)
 
     def names(self) -> list[str]:
         """The entries of this folder, sorted."""

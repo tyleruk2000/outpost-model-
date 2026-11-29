@@ -35,7 +35,7 @@ import { CheckpointPicker } from "./CheckpointPicker";
 import { Panel } from "./Panel";
 import { shortId } from "../runs/queries";
 import { type SecondCheckpoint, type SurpriseInput, surpriseQuery } from "./queries";
-import { chooseStep, type ExploreParams, parseCheckpoint, type SurpriseSource } from "./state";
+import { chooseStep, type ExploreParams, parseCheckpoint, savedSteps, type SurpriseSource } from "./state";
 import "./surprise.css";
 
 /** How many tokens the strip shows at once: a 20,000-token text would be too many boxes to draw. */
@@ -318,7 +318,7 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
             const other = runs.find((one) => one.id === id);
             if (!other) return;
             // The same run: its earliest checkpoint, so the first comparison is the whole of training; another run: its latest.
-            const chosenStep = at ?? (id === run.id ? other.checkpoints[0] : chooseStep(other, null));
+            const chosenStep = at ?? (id === run.id ? savedSteps(other)[0] : chooseStep(other, null));
             if (chosenStep === undefined || chosenStep === null) return;
             update({ scmp: `${id}:${chosenStep}` }, true);
           }}
@@ -456,7 +456,8 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
     { name: firstName, points: tokens.flatMap((token, index) => (token.loss === null ? [] : [{ x: index + 1, y: token.loss }])) },
   ];
   if (second && secondName) {
-    series.push({ name: secondName, points: second.flatMap((token, index) => (token.loss === null ? [] : [{ x: index + 1, y: token.loss }])) });
+    const name = secondName === firstName ? `${secondName} (comparison)` : secondName;
+    series.push({ name, points: second.flatMap((token, index) => (token.loss === null ? [] : [{ x: index + 1, y: token.loss }])) });
   }
   // Short labels, written beside the plot where the data cannot hide them; the facts above give them in full.
   const references = [{ y: result.uniform_loss, label: `uniform ${formatNats(result.uniform_loss)}` }];

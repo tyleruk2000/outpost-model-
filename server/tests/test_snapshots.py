@@ -317,8 +317,11 @@ def test_a_failed_delete_leaves_no_run_listed_and_says_what_could_not_be_removed
     # Moved aside before removing, so the half-deleted run is not listed as a broken one.
     assert lab.client.get("/api/runs").json() == []
     assert lab.client.get(f"/api/runs/{run.id}").status_code == 404
-    staged = [path.name for path in (lab.data_dir / "runs").iterdir()]
-    assert len(staged) == 1 and staged[0].startswith(".deleting-")
+    entries = list((lab.data_dir / "runs").iterdir())
+    [private] = [entry for entry in entries if entry.is_dir()]
+    assert private.name.startswith(f".deleting-{run.id}-")
+    assert set(entries) == {private, private.with_suffix(".json")}
+    assert (private / "item").is_dir()
 
     # The next start removes what was left.
     monkeypatch.setattr(runs_module.shutil, "rmtree", real_rmtree)

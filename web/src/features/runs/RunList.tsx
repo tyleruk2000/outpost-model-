@@ -103,7 +103,9 @@ function Model({ run, removed }: Pick<RowProps, "run" | "removed">) {
 }
 
 function Disk({ run }: { run: RunInfo }) {
-  return typeof run.disk_bytes === "number" ? <>{formatBytes(run.disk_bytes)}</> : <span className="data-table__meta">not measured</span>;
+  return typeof run.disk_bytes === "number"
+    ? <>{formatBytes(run.disk_bytes)}{run.archived && <span className="data-table__meta">Includes last recorded archive size</span>}</>
+    : <span className="data-table__meta">not measured</span>;
 }
 
 function RunRow({ run, removed, chosen, onChoose }: RowProps) {

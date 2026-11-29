@@ -22,7 +22,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
   storage: {
     title: "Where a run keeps its saved steps",
     body: [
-      "Training reads and writes files repeatedly. Keeping that work in the local data folder lets training carry on even when the archive drive disconnects.",
+      "Training writes the active run’s checkpoints and snapshots to the local data folder. Other run operations can wait while the lab checks and switches the saved files at the end of a transfer.",
       "Archiving copies a run’s checkpoints and snapshots into the chosen folder. The lab checks the copied file sizes before it removes the source files. The settings, metrics and samples stay local, so you can still read a run’s charts with the drive unplugged.",
       "Explore and Chat can open the saved weights directly from a connected archive. Reading them can take longer on a shared drive. Restore the run to bring the files back before continuing training or opening One step.",
     ].join("\n\n"),

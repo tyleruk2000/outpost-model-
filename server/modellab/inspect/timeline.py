@@ -167,8 +167,7 @@ def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) ->
             skipped.missing.append(step)
             continue
         try:
-            path = store.saved_step_path(run, step)
-            adapter = registry.read_step(store, run, step, path, DEVICE)
+            adapter = registry.read_step(store, run, step, DEVICE)
         except LabError as error:
             if error.code == "checkpoint_not_found":
                 skipped.missing.append(step)

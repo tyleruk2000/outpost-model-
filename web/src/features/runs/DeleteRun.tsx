@@ -1,12 +1,11 @@
 /**
  * Deleting a run, or only its snapshots, on the run's page. Each asks first, naming
- * exactly what goes and how much disk it frees, and acts only when the server has
+ * exactly what goes and how large the files are, and acts only when the server has
  * confirmed: nothing changes on screen before. The server refuses while the run
  * trains or waits in the queue (409), and the refusal is shown with its hint.
  *
- * What a snapshot delete frees is worked out from the model's size (the kind's own
- * disk estimate for one snapshot, times the snapshots there are); once done, what it
- * freed is the run's folder before less after, as the server measured them.
+ * Snapshot sizes are estimated from the model. After deletion the lab can compare
+ * the measured file sizes in the run folder before and after.
  *
  * A run that is training or waiting in the queue cannot be deleted: the buttons say
  * so and wait until it is stopped (the server refuses it anyway, and that refusal is
@@ -108,7 +107,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
 
   const done = removeSnapshots.data;
   const before = removeSnapshots.variables;
-  const freed = done && before?.bytes != null && typeof done.disk_bytes === "number" ? before.bytes - done.disk_bytes : null;
+  const decrease = done && before?.bytes != null && typeof done.disk_bytes === "number" ? before.bytes - done.disk_bytes : null;
 
   return (
     <div className="delete-run">
@@ -145,8 +144,8 @@ export function DeleteRun({ run }: { run: RunInfo }) {
       ) : null}
       {done && asking === null ? (
         <p className="delete-run__done" role="status" tabIndex={-1} ref={doneLine}>
-          Deleted {plural(before?.count ?? 0, "snapshot", "snapshots")}
-          {freed !== null && freed > 0 ? `, freeing ${formatBytes(freed)}` : ""}.
+          Deleted {plural(before?.count ?? 0, "snapshot", "snapshots")}.
+          {decrease !== null && decrease > 0 ? ` Run files now total ${formatBytes(decrease)} less.` : ""}
         </p>
       ) : null}
 
@@ -160,10 +159,10 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             {plural(run.checkpoints.length, "checkpoint", "checkpoints")}, {plural(snapshots.length, "snapshot", "snapshots")}, its metrics and samples.{" "}
             {typeof run.disk_bytes === "number" ? (
               <>
-                That frees <strong>{formatBytes(run.disk_bytes)}</strong>{run.archived && " across the data folder and archive"}.
+                File sizes total <strong>{formatBytes(run.disk_bytes)}</strong>{run.archived && " across the data folder and archive, using the last recorded archive size"}.
               </>
             ) : (
-              "How much that frees was not measured."
+              "The total file size is unknown."
             )}{" "}
             It cannot be undone.
           </p>
@@ -197,14 +196,14 @@ export function DeleteRun({ run }: { run: RunInfo }) {
           <p>
             {perSnapshot !== null ? (
               <>
-                It frees about <strong>{formatBytes(perSnapshot * snapshots.length)}</strong>, from the model's size ({formatBytes(perSnapshot)} a snapshot).
+                The snapshot files total about <strong>{formatBytes(perSnapshot * snapshots.length)}</strong>, estimated from the model's size ({formatBytes(perSnapshot)} a snapshot).
               </>
             ) : estimate.isPending && estimate.fetchStatus !== "idle" ? (
-              "Working out how much it frees…"
+              "Estimating the snapshot file sizes…"
             ) : (
               <>
-                How much it frees is not known beforehand
-                {typeof run.disk_bytes === "number" ? `; the whole run takes ${formatBytes(run.disk_bytes)}` : ""}.
+                The snapshot file sizes are unknown.
+                {typeof run.disk_bytes === "number" ? ` Files in the whole run total ${formatBytes(run.disk_bytes)}.` : ""}
               </>
             )}
           </p>

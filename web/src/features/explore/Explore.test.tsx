@@ -119,6 +119,21 @@ describe("Explore", () => {
     fakeEventSource();
   });
 
+  it.each([
+    ["/explore", 70],
+    [`/explore?run=${NEW}&step=25`, 25],
+  ] as const)("opens a connected archive containing only snapshots at %s", async (path, expectedStep) => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests, { "/api/runs": { body: [run(NEW, {
+      checkpoints: [], snapshots: [25, 70], steps_available: [25, 70], archived: true, archive_connected: true,
+    })] } }));
+    renderAt(path);
+    expect(await screen.findByText("Archived run.")).toBeVisible();
+    const picker = screen.getByRole("combobox", { name: "Checkpoint or snapshot" });
+    expect(picker).toHaveValue(String(expectedStep));
+    expect(within(picker).getByRole("option", { name: /25.*snapshot/ })).toBeInTheDocument();
+    await waitFor(() => expect(requests.some((request) => request.run_id === NEW && request.step === expectedStep)).toBe(true));
+  });
   it("says it is loading", () => {
     fakeFetch(routes([], { "/api/runs": never }));
     renderAt("/explore");

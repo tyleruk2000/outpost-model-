@@ -474,8 +474,8 @@ def _file_identity(store: RunStore, run_id: str, step: int) -> tuple | None:
     or None if the run or the file is gone."""
     try:
         run = store.get(run_id, measure=False)
-        path = store.saved_step_path(run, step)
-        stat = path.stat()
+        with store.open_step(run, step) as saved:
+            path, stat = saved.path, saved.stat()
     except (LabError, OSError):
         return None
     return (str(path), stat.st_ino, stat.st_mtime_ns)

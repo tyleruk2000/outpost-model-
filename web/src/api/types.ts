@@ -804,9 +804,10 @@ export interface StorageItem {
   type: "run" | "dataset" | "tokeniser" | "upload";
   id: string;
   name: string;
-  bytes: number;
-  archived: boolean;
+  bytes: number | null;
+  archived: boolean | null;
   archived_bytes?: number;
+  error?: ErrorInfo;
 }
 
 export interface StorageInfo {

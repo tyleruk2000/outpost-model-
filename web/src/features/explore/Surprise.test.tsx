@@ -222,6 +222,9 @@ describe("Surprise", () => {
     expect(address().get("scmp")).toBe(`${NEW}:100`);
     await userEvent.selectOptions(within(view).getByRole("combobox", { name: "Second checkpoint" }), "200");
     await waitFor(() => expect(requests.at(-1)?.step2).toBe(200));
+    const legend = within(view).getByRole("list", { name: "Latest values" });
+    await waitFor(() => expect(legend).toHaveTextContent("step 200 (comparison)"));
+    expect(within(legend).getAllByRole("listitem")).toHaveLength(2);
     await userEvent.click(within(view).getByRole("button", { name: "Stop comparing" }));
     await strip();
     expect(address().get("scmp")).toBeNull();

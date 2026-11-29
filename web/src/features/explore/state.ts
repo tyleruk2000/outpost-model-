@@ -16,9 +16,8 @@
  * `scmp=<run>:<step>` for the second checkpoint. Neurons keeps the open one:
  * `nlayer=<n>&neuron=<n>`, both counted from 0 as the server counts them.
  *
- * With no `run`, the newest run that has a checkpoint is opened; with no `step`, its
- * latest checkpoint; with no `text`, a short default prompt; with no `pos`, the last
- * token.
+ * With no `run`, Explore opens the newest available run with saved weights. Its
+ * latest saved step, a short default prompt and the last token are the defaults.
  */
 
 import type { RunInfo } from "../../api/types";
@@ -109,16 +108,21 @@ export function writeParams(current: URLSearchParams, changes: Partial<ExplorePa
   return next;
 }
 
-/** The run asked for, else the newest run (runs come newest first) that has a checkpoint to open. */
-export function chooseRun(runs: RunInfo[], id: string | null): RunInfo | undefined {
-  if (id !== null) return runs.find((run) => run.id === id);
-  return runs.find((run) => run.checkpoints.length > 0 && !(run.archived && run.archive_connected === false))
-    ?? runs.find((run) => run.checkpoints.length > 0);
+/** Saved weights in step order. Older runs exposed only their checkpoints. */
+export function savedSteps(run: RunInfo): number[] {
+  return run.steps_available ?? run.checkpoints;
 }
 
-/** The checkpoint asked for, else the run's latest; null if it has none. */
+/** The run asked for, else the newest run with saved weights on an available disk. */
+export function chooseRun(runs: RunInfo[], id: string | null): RunInfo | undefined {
+  if (id !== null) return runs.find((run) => run.id === id);
+  return runs.find((run) => savedSteps(run).length > 0 && !(run.archived && run.archive_connected === false))
+    ?? runs.find((run) => savedSteps(run).length > 0);
+}
+
+/** The saved step asked for, else the latest checkpoint or snapshot. */
 export function chooseStep(run: RunInfo, step: number | null): number | null {
-  return step ?? run.checkpoints[run.checkpoints.length - 1] ?? null;
+  return step ?? savedSteps(run).at(-1) ?? null;
 }
 
 const PROMPT_WORDS = 6;

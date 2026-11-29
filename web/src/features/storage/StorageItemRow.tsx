@@ -66,21 +66,21 @@ export function StorageItemRow({ item, run, connected, reading, onDeleted }: Pro
   const isRun = item.type === "run";
   const active = run && isActive(run);
   const busy = change.isPending || reading?.status === "running";
-  const missingArchive = item.archived && (!connected || run?.archive_connected === false);
-  const unavailable = isRun && (!run || active || missingArchive);
+  const missingArchive = item.archived === true && (!connected || run?.archive_connected === false);
+  const unavailable = Boolean(item.error) || (isRun && (!run || active || missingArchive));
   const blocked = busy || unavailable;
   const archivedBytes = item.archived_bytes ?? 0;
 
   return <li className="storage-item"><div role="group" aria-labelledby={titleId}>
     <div className="storage-item__head">
       <div>
-        <h3 id={titleId}>{isRun ? <Link to={"/runs/" + encodeURIComponent(item.id)}>{item.name}</Link> : item.name}</h3>
+        <h3 id={titleId}>{isRun && !item.error ? <Link to={"/runs/" + encodeURIComponent(item.id)}>{item.name}</Link> : item.name}</h3>
         <p className="section__note">{names[item.type]}{item.name !== item.id && <> · <code>{item.id}</code></>}
           {item.archived && " · Archived"}</p>
       </div>
       <div className="storage-item__size">
-        <span className="num">{formatBytes(item.bytes)}</span>
-        {item.archived && <p>{formatBytes(item.bytes - archivedBytes)} local · {formatBytes(archivedBytes)} in archive{missingArchive ? " (last recorded)" : ""}</p>}
+        <span className="num">{item.bytes === null ? "Size unknown" : formatBytes(item.bytes)}</span>
+        {item.archived && item.bytes !== null && <p>{formatBytes(item.bytes - archivedBytes)} local · {formatBytes(archivedBytes)} in archive (last recorded)</p>}
       </div>
     </div>
     <div className="storage-actions">
@@ -89,9 +89,10 @@ export function StorageItemRow({ item, run, connected, reading, onDeleted }: Pro
       <button ref={opener} className="button button--small" type="button" disabled={blocked} aria-expanded={asking}
         onClick={() => { change.reset(); setAsking(true); }}>Delete</button>
     </div>
+    {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}
     {missingArchive && <p className="section__note">Connect the archive containing this run to restore or delete it.</p>}
     {active && <p className="section__note">Stop this run before archiving or deleting it.</p>}
-    {reading && <Transfer reading={reading} />}
+    {reading && !item.error && <Transfer reading={reading} />}
     {asking && <div className="storage-confirm" role="group" aria-labelledby={titleId + "-question"} onKeyDown={(event) => {
       if (event.key === "Escape" && !change.isPending) { event.preventDefault(); keep(); }
     }}>

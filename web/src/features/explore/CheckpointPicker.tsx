@@ -3,6 +3,7 @@
 import type { RunInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { describeShape, RUN_STATUS_LABELS, shortId } from "../runs/queries";
+import { savedSteps } from "./state";
 
 export interface CheckpointPickerProps {
   /** Runs to offer: those with a checkpoint, and the one chosen. */
@@ -18,7 +19,8 @@ export interface CheckpointPickerProps {
 }
 
 export function CheckpointPicker({ runs, run, step, runLabel, stepLabel, onChange, placeholder }: CheckpointPickerProps) {
-  const choosable = runs.filter((one) => one.checkpoints.length > 0 || one.id === run?.id);
+  const choosable = runs.filter((one) => savedSteps(one).length > 0 || one.id === run?.id);
+  const steps = run ? savedSteps(run) : [];
   return (
     <>
       <label className="field">
@@ -38,12 +40,13 @@ export function CheckpointPicker({ runs, run, step, runLabel, stepLabel, onChang
       </label>
       {run && step !== null ? (
         <label className="field">
-          <span className="field__label">{stepLabel}</span>
+          <span className="field__label">{stepLabel}{Boolean(run.snapshots?.length) && " or snapshot"}</span>
           <select className="field__input field__input--mono" value={String(step)} onChange={(event) => onChange(run.id, Number(event.target.value))}>
-            {!run.checkpoints.includes(step) ? <option value={String(step)}>step {formatCount(step)}</option> : null}
-            {[...run.checkpoints].reverse().map((one, index) => (
+            {!steps.includes(step) ? <option value={String(step)}>step {formatCount(step)}</option> : null}
+            {[...steps].reverse().map((one, index) => (
               <option key={one} value={String(one)}>
                 step {formatCount(one)}
+                {!run.checkpoints.includes(one) && " · snapshot"}
                 {index === 0 ? " (latest)" : ""}
               </option>
             ))}

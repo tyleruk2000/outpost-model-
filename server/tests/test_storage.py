@@ -207,18 +207,239 @@ def test_inventory_retains_last_transfer_and_identifies_bytes_on_a_disconnected_
     assert item["bytes"] == local_bytes + len(content)
 
 
-def test_restart_finishes_only_the_labs_interrupted_deletions(tmp_path):
-    data = tmp_path / "data"
-    outside = tmp_path / "keep.txt"
-    outside.write_text("still here")
-    for collection in ["uploads", "tokenisers"]:
-        root = data / collection
-        staged = root / ".deleting-0123456789ab"
-        staged.mkdir(parents=True)
-        (staged / "link").symlink_to(outside)
-        (root / ".deleting-user-files").mkdir()
-    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)) as client:
-        assert client.get("/api/storage").json()["items"] == []
-    for collection in ["uploads", "tokenisers"]:
-        assert sorted(path.name for path in (data / collection).iterdir()) == [".deleting-user-files"]
-    assert outside.read_text() == "still here"
+@pytest.mark.parametrize("kind", ["upload", "tokeniser"])
+def test_restart_preserves_foreign_staging_and_resumes_a_real_delete(lab, monkeypatch, kind):
+    from modellab import storage_routes
+
+    root = lab.data_dir / (kind + "s")
+    if kind == "upload":
+        item = upload(lab)
+    else:
+        dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
+        item = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    foreign = root / ".deleting-0123456789ab"
+    foreign.mkdir()
+    (foreign / "notes").write_text("keep")
+    # Even an empty destination belongs to whoever created it.
+    staged = root / (".deleting-" + item["id"])
+    staged.mkdir()
+    inode = staged.stat().st_ino
+    url = f"/api/{kind}s/{item['id']}"
+    response = lab.client.delete(url)
+    assert response.status_code == 409 and response.json()["error"]["code"] == "delete_failed"
+    assert staged.stat().st_ino == inode and (root / item["id"]).is_dir()
+    staged.rmdir()
+    # Leave an actual HTTP deletion between its rename and its final cleanup.
+    with monkeypatch.context() as hook:
+        hook.setattr(storage_routes, "finish_delete", lambda _staged: None)
+        assert lab.client.delete(url).status_code == 200
+    private, = [path for path in root.glob(".deleting-" + item["id"] + "-*") if path.is_dir()]
+    staged = private / "item"
+    assert staged.is_dir()
+    # A partial removal can already have taken the original item's metadata.
+    for file in staged.iterdir():
+        if file.is_file():
+            file.unlink()
+    (staged / "link").symlink_to(foreign, target_is_directory=True)
+    with TestClient(create_app(lab.data_dir, allowed_hosts=TEST_HOSTS)) as restarted:
+        assert restarted.get("/api/storage").status_code == 200
+    assert not staged.exists() and (foreign / "notes").read_text() == "keep"
+
+
+def test_damaged_archive_record_names_the_affected_run_and_keeps_neighbours(lab):
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {})
+    store.set_status(run.id, "finished")
+    journal = lab.data_dir / "runs" / run.id / "archive.json"
+    journal.write_text("{")
+    with TestClient(create_app(lab.data_dir, allowed_hosts=TEST_HOSTS)) as restarted:
+        damaged, = restarted.get("/api/storage").json()["items"]
+        assert damaged["id"] == run.id and damaged["type"] == "run"
+        assert damaged["bytes"] is None and damaged["archived"] is None
+        assert damaged["error"]["code"] == "archive_files" and damaged["error"]["hint"]
+        neighbour = store.create("gpt", {})
+        assert {item["id"] for item in restarted.get("/api/storage").json()["items"]} == {run.id, neighbour.id}
+        assert restarted.get(f"/api/runs/{neighbour.id}").status_code == 200
+        for suffix in ("/archive", "/restore"):
+            assert restarted.post(f"/api/runs/{run.id}" + suffix).json()["error"]["code"] == "archive_files"
+        assert restarted.delete(f"/api/runs/{run.id}").json()["error"]["code"] == "archive_files"
+    assert journal.read_text() == "{"
+
+
+@pytest.mark.parametrize("replaced", ["directory", "receipt", "unpublished rename"])
+def test_restart_verifies_deletion_evidence_before_touching_files(lab, monkeypatch, replaced):
+    from modellab import storage_routes
+
+    item = upload(lab)
+    item_id = item["id"]
+    root = lab.data_dir / "uploads"
+    with monkeypatch.context() as hook:
+        hook.setattr(storage_routes, "finish_delete", lambda _staged: None)
+        assert lab.client.delete(f"/api/uploads/{item_id}").status_code == 200
+    private, = [path for path in root.glob(".deleting-" + item_id + "-*") if path.is_dir()]
+    staged = private / "item"
+    receipt = private.with_suffix(".json")
+    if replaced == "directory":
+        staged.rename(root / "original-item")
+        staged.mkdir()
+        (staged / "personal").write_text("keep")
+    elif replaced == "receipt":
+        # A malformed file with a valid prefix is still a damaged receipt.
+        receipt.write_bytes(receipt.read_bytes().ljust(600) + b"other content")
+    else:
+        staged.rename(root / item_id)
+    with TestClient(create_app(lab.data_dir, allowed_hosts=TEST_HOSTS)):
+        pass
+    if replaced == "directory":
+        assert (staged / "personal").read_text() == "keep"
+    elif replaced == "receipt":
+        assert (staged / item["name"]).read_bytes() == b"A chapter of local text."
+    else:
+        assert (root / item_id / item["name"]).is_file() and not receipt.exists()
+
+
+def test_staging_keeps_a_replacement_for_the_directory_that_was_approved(lab):
+    from modellab.errors import LabError
+    from modellab.staged_delete import stage_delete
+
+    item = upload(lab)
+    directory = lab.data_dir / "uploads" / item["id"]
+    expected = directory.stat()
+    directory.rename(directory.with_name("original"))
+    directory.mkdir()
+    with pytest.raises(LabError, match="directory has changed"):
+        stage_delete(directory, expected=expected)
+    assert directory.is_dir() and not list(directory.parent.glob(".deleting-*"))
+
+
+def test_final_cleanup_keeps_the_directory_substituted_after_the_receipt_check(lab, monkeypatch):
+    from modellab import staged_delete
+    from modellab.errors import LabError
+
+    item = upload(lab)
+    root = lab.data_dir / "uploads"
+    pending = staged_delete.stage_delete(root / item["id"])
+    path = pending / "item"
+    renamed = root / "original"
+    real_receipt = staged_delete._receipt
+
+    def swap_after_read(*args):
+        identity = real_receipt(*args)
+        path.rename(renamed)
+        path.mkdir()
+        (path / "personal").write_text("keep")
+        return identity
+
+    with monkeypatch.context() as hook:
+        hook.setattr(staged_delete, "_receipt", swap_after_read)
+        with pytest.raises(LabError):
+            staged_delete.finish_delete(pending)
+    assert (path / "personal").read_text() == "keep" and pending.with_suffix(".json").is_file()
+    path.rename(root / "personal-folder")
+    renamed.rename(path)
+    assert staged_delete.recover_deletes(root) == [pending]
+    assert (root / "personal-folder" / "personal").is_file()
+
+
+def test_recovery_waits_for_the_receipt_and_rename_to_finish(lab, monkeypatch):
+    from modellab import staged_delete
+
+    item = upload(lab)
+    root = lab.data_dir / "uploads"
+    entered, release, recovering = threading.Event(), threading.Event(), threading.Event()
+    real_rename = staged_delete.Folder.rename_into_private
+
+    def pause_before_rename(folder, source, destination, target):
+        if source == item["id"]:
+            entered.set()
+            assert release.wait(5)
+        return real_rename(folder, source, destination, target)
+
+    def recover():
+        recovering.set()
+        return staged_delete.recover_deletes(root)
+
+    monkeypatch.setattr(staged_delete.Folder, "rename_into_private", pause_before_rename)
+    with ThreadPoolExecutor() as pool:
+        pending = pool.submit(staged_delete.stage_delete, root / item["id"])
+        try:
+            assert entered.wait(5)
+            recovery = pool.submit(recover)
+            assert recovering.wait(5)
+            with pytest.raises(TimeoutError):
+                recovery.result(timeout=0.15)
+        finally:
+            release.set()
+        operation = pending.result(timeout=5)
+        assert recovery.result(timeout=5) == [operation]
+    # Recovery finished this particular operation before the HTTP handler resumed.
+    staged_delete.finish_delete(operation)
+    assert list(root.iterdir()) == []
+
+
+def test_a_late_completion_cannot_consume_the_next_deletion_receipt(lab):
+    from modellab import staged_delete
+
+    item = upload(lab)
+    directory = lab.data_dir / "uploads" / item["id"]
+    first = staged_delete.stage_delete(directory)
+    staged_delete.recover_deletes(directory.parent)
+    directory.mkdir()
+    (directory / "second").write_text("new")
+    second = staged_delete.stage_delete(directory)
+    staged_delete.finish_delete(first)
+    assert (second / "item" / "second").read_text() == "new"
+    staged_delete.finish_delete(second)
+
+
+def test_local_deletion_does_not_need_exclusive_rename(lab, monkeypatch):
+    import errno
+    from modellab.downloads.safefs import Folder
+
+    def unsupported(*args):
+        raise OSError(errno.ENOTSUP, "Exclusive rename unavailable")
+
+    item = upload(lab)
+    monkeypatch.setattr(Folder, "rename_exclusive", unsupported)
+    assert lab.client.delete(f"/api/uploads/{item['id']}").status_code == 200
+    assert list((lab.data_dir / "uploads").iterdir()) == []
+
+
+@pytest.mark.parametrize("missing", ["wrapper", "item"])
+def test_missing_payload_without_empty_proof_keeps_its_receipt(lab, missing):
+    from modellab import staged_delete
+
+    item = upload(lab)
+    root = lab.data_dir / "uploads"
+    pending = staged_delete.stage_delete(root / item["id"])
+    original = pending if missing == "wrapper" else pending / "item"
+    original.rename(root / "aside")
+    assert staged_delete.recover_deletes(root) == []
+    assert pending.with_suffix(".json").exists()
+    (root / "aside").rename(original)
+    staged_delete.finish_delete(pending)
+    assert list(root.iterdir()) == []
+
+
+def test_recovery_completes_when_only_the_final_empty_proof_is_left(lab, monkeypatch):
+    from modellab import staged_delete
+    from modellab.errors import LabError
+
+    item = upload(lab)
+    root = lab.data_dir / "uploads"
+    pending = staged_delete.stage_delete(root / item["id"])
+    receipt = pending.with_suffix(".json")
+    unlink = staged_delete.Folder.unlink
+
+    def interrupt(folder, name):
+        if name == receipt.name:
+            raise OSError("interrupted before retiring receipt")
+        unlink(folder, name)
+
+    with monkeypatch.context() as hook:
+        hook.setattr(staged_delete.Folder, "unlink", interrupt)
+        with pytest.raises(LabError, match="interrupted before retiring receipt"):
+            staged_delete.finish_delete(pending)
+    assert not pending.exists() and receipt.exists()
+    staged_delete.recover_deletes(root)
+    assert list(root.iterdir()) == []

@@ -32,7 +32,7 @@ const refusal = (code: string, message: string, hint: string) => ({ status: 409,
 describe("Deleting a run", () => {
   beforeEach(() => fakeEventSource());
 
-  it("asks first, naming what goes and how much disk it frees, then deletes and leaves the page", async () => {
+  it("asks first, naming what goes and its total file size, then deletes and leaves the page", async () => {
     const calls: string[] = [];
     fakeFetch({
       "/api/kinds": { body: kindList },
@@ -49,6 +49,7 @@ describe("Deleting a run", () => {
     expect(confirm).toHaveTextContent(`runs/${A}/`);
     expect(confirm).toHaveTextContent("2 checkpoints, 3 snapshots, its metrics and samples");
     expect(confirm).toHaveTextContent("4.2 MB");
+    expect(confirm).toHaveTextContent("File sizes total 4.2 MB");
     expect(confirm).toHaveTextContent("cannot be undone");
     expect(calls).toEqual([]);
     await userEvent.click(within(confirm).getByRole("button", { name: "Delete the run" }));
@@ -80,7 +81,7 @@ describe("Deleting a run", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/${A}`);
   });
 
-  it("deletes the snapshots alone, saying how many and about how much they free, and what it freed", async () => {
+  it("shows the estimated snapshot size and the measured change in file sizes after deletion", async () => {
     fakeFetch({
       "/api/kinds": { body: kindList },
       "POST /api/kinds/gpt/estimate": { body: estimate },
@@ -95,7 +96,7 @@ describe("Deleting a run", () => {
     // 431,000 bytes a snapshot, from the model's size.
     await waitFor(() => expect(confirm).toHaveTextContent("about 1.3 MB"));
     await userEvent.click(within(confirm).getByRole("button", { name: "Delete 3 snapshots" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Deleted 3 snapshots, freeing 1.3 MB.");
+    expect(await screen.findByRole("status")).toHaveTextContent("Deleted 3 snapshots. Run files now total 1.3 MB less.");
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/${A}`);
   });
 
@@ -169,6 +170,6 @@ describe("Deleting a run", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete 3 snapshots" }));
     const status = await screen.findByRole("status");
     await waitFor(() => expect(status).toHaveFocus());
-    expect(status).toHaveTextContent("Deleted 3 snapshots, freeing 1.3 MB.");
+    expect(status).toHaveTextContent("Deleted 3 snapshots. Run files now total 1.3 MB less.");
   });
 });

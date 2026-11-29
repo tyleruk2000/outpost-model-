@@ -144,7 +144,7 @@ def test_file_archived_between_selecting_and_opening_its_path_is_still_readable(
     monkeypatch.setattr(kind, "load", move_before_opening)
     response = inspect(lab, run.id, 4)
     assert response.status_code == 200, response.json()
-    assert len(opened) == 2 and opened[-1].is_relative_to(archive)
+    assert len(opened) == 2 and opened[-1].name == "step_4.pt"
 
 
 def test_a_transfer_reserves_the_run_before_returning_to_the_browser(lab, archive, ctx_factory, monkeypatch):
@@ -194,3 +194,53 @@ def test_cleanup_and_deletion_do_not_follow_linked_run_folders(lab, tmp_path):
     assert store.clear_temporary_files() == []
     assert lab.client.delete(f"/api/runs/{run.id}").status_code == 409
     assert outside.read_bytes() == b"other files" and (external.root / run.id / "config.json").exists()
+
+
+def test_kind_opens_original_archived_file_after_volume_changes(lab, archive, ctx_factory, monkeypatch):
+    run = trained_run(lab, ctx_factory)
+    expected = inspect(lab, run.id, 4).json()["odds"]
+    transfer(lab, run.id, "archive")
+    registry.forget_adapters(run.id)
+    kind = registry.get("gpt")
+    load = kind.load
+
+    def read_after_exchange(info, checkpoint, data_dir, device):
+        old = archive.with_name("detached")
+        archive.rename(old)
+        (archive / "runs" / run.id / "checkpoints").mkdir(parents=True)
+        file = archive / "runs" / run.id / "checkpoints" / "step_4.pt"
+        file.write_bytes(bytes((old / file.relative_to(archive)).stat().st_size))
+        assert checkpoint.name == "step_4.pt"
+        return load(info, checkpoint, data_dir, device)
+
+    monkeypatch.setattr(kind, "load", read_after_exchange)
+    response = inspect(lab, run.id, 4)
+    assert response.status_code == 200, response.json()
+    assert response.json()["odds"] == expected
+
+
+def test_registered_path_based_kind_reads_pinned_archived_weights(lab, archive, monkeypatch):
+    import torch
+    from test_kinds import DummyKind
+
+    store = RunStore(lab.data_dir)
+    kind = DummyKind()
+    registry.register(kind)
+    try:
+        run = store.create(kind.id, {"steps": 3})
+        table = torch.arange(26 * 4).reshape(26, 4)
+        torch.save({"table": table}, store.checkpoint_path(run.id, 3))
+        store.set_status(run.id, "finished")
+        transfer(lab, run.id, "archive")
+        load = kind.load
+        def read_after_rename(info, path, data_dir, device):
+            # A path-based plugin may canonicalise the path ahead of reading it.
+            selected = path.resolve(strict=True)
+            assert path.name == "step_3.pt"
+            archive.rename(archive.with_name("unmounted"))
+            return load(info, selected, data_dir, device)
+        monkeypatch.setattr(kind, "load", read_after_rename)
+        adapter = registry.load_adapter(lab.data_dir, run.id, 3)
+        assert torch.equal(adapter.embedding_table(), table)
+    finally:
+        registry.unregister(kind.id)

@@ -27,8 +27,8 @@ export function ArchiveSetting({ archive }: { archive: StorageInfo["archive"] })
   }, [archive?.path, save.isSuccess, save.data, save.variables]);
   return <section className="section storage-card" aria-labelledby="storage-archive">
     <h2 className="section__title" id="storage-archive">Archive location</h2>
-    <p>Choose an existing, writable folder outside the lab’s data folder. It can be on a mounted drive or network share. The lab writes a marker there so it can recognise the same archive when you reconnect it.</p>
-    <p className="section__note">Training writes checkpoints to the data folder so a slow or disconnected archive does not hold up a training step.</p>
+    <p>Choose an existing, writable folder outside the lab’s data folder. A mounted drive or network share must support renaming a folder only when its destination is free. The lab checks this and writes a marker so it can recognise the archive when you reconnect it.</p>
+    <p className="section__note">Training writes checkpoints to the local data folder. A shared drive can take longer to copy or open saved steps.</p>
     <form className="storage-form" onSubmit={(event) => {
       event.preventDefault();
       if (path.trim() && !save.isPending) save.mutate(path);

@@ -4,7 +4,10 @@ The registry is the socket later kinds plug into: a kind registers itself here, 
 the routes, the training worker and Explore find it by the `kind` stored with each run.
 """
 
+import shutil
+import tempfile
 import threading
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
@@ -12,6 +15,7 @@ from pathlib import Path
 from modellab.config import pick_device
 from modellab.errors import LabError
 from modellab.kinds.base import ModelAdapter, ModelKind
+from modellab.storage import SavedStep
 from modellab.training.runs import RunInfo, RunStore
 
 _kinds: dict[str, ModelKind] = {}
@@ -82,25 +86,70 @@ def forget_adapters(run_id: str) -> None:
         hook(run_id)
 
 
-def read_step(store: RunStore, run: RunInfo, step: int, path: Path, device: str) -> ModelAdapter:
-    """Read a model without caching. Retry if an archive transfer moved the file as it was opened."""
+class _PluginAdapter:
+    """Keep a private checkpoint alive for a plugin adapter which cannot be weakly referenced."""
+
+    def __init__(self, adapter, temporary):
+        self._adapter = adapter
+        self._temporary = temporary
+
+    def __getattr__(self, name):
+        return getattr(self._adapter, name)
+
+
+def _load(kind: ModelKind, run: RunInfo, saved: SavedStep, data_dir: Path, device: str):
+    from modellab.kinds.gpt_kind import GPTKind
+
+    if saved.file is None or type(kind) is GPTKind:
+        with saved.for_kind() as path:
+            return kind.load(run, path, data_dir, device)
+
+    # A plugin may resolve a path, pass it to another process, or read lazily
+    # after load returns. Give it a real private file copied from the pinned source.
+    temporary = tempfile.TemporaryDirectory(prefix="modellab-plugin-step-")
+    try:
+        path = Path(temporary.name) / saved.path.name
+        with path.open("xb") as target:
+            shutil.copyfileobj(saved.file, target)
+        adapter = kind.load(run, path, data_dir, device)
+        try:
+            weakref.finalize(adapter, temporary.cleanup)
+        except TypeError:  # a slots-only adapter need not support weak references
+            return _PluginAdapter(adapter, temporary)
+        return adapter
+    except BaseException:
+        temporary.cleanup()
+        raise
+
+
+def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=False) -> ModelAdapter:
+    """Use the selected step's verified file throughout the kind load, including on retries."""
     kind = get(run.kind)
     for attempt in (1, 2):
-        try:
-            return kind.load(run, path, store.root.parent, device)
-        except FileNotFoundError as error:
-            current = store.saved_step_path(run, step)
-            if attempt == 1 and current != path:
-                path = current
-                continue
-            if current.is_file():
-                raise  # a missing file shared by every step, such as the tokeniser
-            raise LabError(
-                "checkpoint_not_found",
-                f"The checkpoint of run {run.id} at step {step} was removed while it was being opened.",
-                "Choose one of the run's saved checkpoints.",
-                status=404,
-            ) from error
+        with store.open_step(run, step) as saved:
+            key = (run.id, saved.path, device)
+            if cached:
+                with _adapters_lock:
+                    if key in _adapters:
+                        _adapters.move_to_end(key)
+                        return _adapters[key]
+            try:
+                adapter = _load(kind, run, saved, store.root.parent, device)
+            except FileNotFoundError as error:
+                with store.open_step(run, step) as current:
+                    if attempt == 1 and current.path != saved.path:
+                        continue
+                    if current.file is not None or current.path.is_file():
+                        raise  # a shared file, such as the tokeniser, is missing
+                raise LabError("checkpoint_not_found",
+                               f"The checkpoint of run {run.id} at step {step} was removed while it was being opened.",
+                               "Choose one of the run's saved checkpoints.", status=404) from error
+            if cached:
+                with _adapters_lock:
+                    _adapters[key] = adapter
+                    while len(_adapters) > _ADAPTERS_KEPT:
+                        _adapters.popitem(last=False)
+            return adapter
 
 
 def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu") -> ModelAdapter:
@@ -134,19 +183,4 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
             "Choose one of the run's saved checkpoints.",
             status=404,
         )
-    # Resolving the file before consulting the cache checks the archive identity even
-    # when the model is already in memory. A move to another disk gets its own entry.
-    path = store.saved_step_path(run, step)
-    key = (run_id, path, device)
-    with _adapters_lock:
-        if key in _adapters:
-            _adapters.move_to_end(key)
-            return _adapters[key]
-
-    adapter = read_step(store, run, step, path, device)
-
-    with _adapters_lock:
-        _adapters[key] = adapter
-        while len(_adapters) > _ADAPTERS_KEPT:
-            _adapters.popitem(last=False)
-    return adapter
+    return read_step(store, run, step, device, cached=True)

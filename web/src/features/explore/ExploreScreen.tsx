@@ -13,7 +13,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { shortId } from "../runs/queries";
 import { ExploreView } from "./ExploreView";
-import { chooseRun, readParams } from "./state";
+import { chooseRun, readParams, savedSteps } from "./state";
 import "./explore.css";
 
 const TITLE = "Explore";
@@ -64,7 +64,7 @@ export function ExploreScreen() {
     <ArchiveNotice run={run} />
     <Link to="/runs">Choose another run</Link>
   </>);
-  if (run.checkpoints.length === 0) {
+  if (savedSteps(run).length === 0) {
     return frame(
       <Empty
         title="No checkpoint yet"

@@ -213,3 +213,4 @@ Task 25: reviewed by Codex, second pass — 4f2b3aa, 767f117 (Map, Settings, sta
 Task 34: reviewed by Codex, second pass — 1979f2a, c03167e.
 Task 22: reviewed by Codex, second pass — 0147162, e92247d.
 Task 23: reviewed by Codex, second pass — 6cf3c7e, acb889c.
+Task 24: reviewed by Codex, second pass — 69a0982, 9283cdf.

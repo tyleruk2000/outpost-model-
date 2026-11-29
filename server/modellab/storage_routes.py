@@ -1,6 +1,5 @@
 """Space used by the lab's items and the actions on them from the Storage page."""
 
-import logging
 import re
 import shutil
 from pathlib import Path
@@ -12,14 +11,13 @@ from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
 from modellab.errors import LabError
 from modellab.hardware import folder_bytes
+from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 from modellab.storage import archive_status
 from modellab.tokenisers.store import get_tokeniser
 
 router = APIRouter()
-logger = logging.getLogger(__name__)
 _ITEM_ID = re.compile(r"[0-9a-f]{12}")
 _METADATA = {"run": "config.json", "dataset": "info.json", "tokeniser": "info.json", "upload": UPLOAD_INFO}
-_DELETING = ".deleting-"
 
 
 def _item_folder(data_dir: Path, kind: str, item_id: str) -> Path:
@@ -41,7 +39,14 @@ def _item_folder(data_dir: Path, kind: str, item_id: str) -> Path:
 def _storage_item(state, kind: str, item_id: str) -> dict:
     directory = _item_folder(state.data_dir, kind, item_id)
     if kind == "run":
-        run = state.worker.store.get(item_id)
+        try:
+            run = state.worker.store.get(item_id)
+        except LabError as error:
+            if error.code != "archive_files":
+                raise
+            # An unreadable archive record makes both the file sizes and their location unknown.
+            return {"type": kind, "id": item_id, "name": "Run", "bytes": None, "archived": None,
+                    "error": {"code": error.code, "message": error.message, "hint": error.hint}}
         return {
             "type": kind, "id": item_id, "name": "GPT run" if run.kind == "gpt" else f"{run.kind} run",
             "archived": run.archived, "bytes": run.disk_bytes, "archived_bytes": run.archive_bytes,
@@ -109,38 +114,10 @@ def restore_run(run_id: str, request: Request) -> dict:
     return _transfer(request, run_id, "restore")
 
 
-def _stage_delete(directory: Path) -> Path:
-    """Take the item out of the listing before removing the first file inside it."""
-    staged = directory.with_name(_DELETING + directory.name)
-    try:
-        directory.rename(staged)
-    except OSError as error:
-        raise LabError("delete_failed", f"Could not set {directory.name} aside for deletion.",
-                       f"Check that the lab may change files in {directory.parent}.", status=500) from error
-    return staged
-
-
-def _finish_delete(staged: Path) -> None:
-    try:
-        shutil.rmtree(staged)  # Removes any links inside the folder as links.
-    except OSError as error:
-        raise LabError("delete_failed", f"Could not finish removing {staged.name}.",
-                       f"Check that the lab may remove files in {staged} and restart it.", status=500) from error
-
-
 def clear_interrupted_deletes(data_dir: Path) -> None:
-    """Finish removing tokenisers and uploads that were set aside before a restart."""
-    for name in ("uploads", "tokenisers"):
-        root = data_dir / name
-        if root.is_symlink() or not root.is_dir():
-            continue
-        for path in root.iterdir():
-            if (path.name.startswith(_DELETING) and _ITEM_ID.fullmatch(path.name[len(_DELETING):])
-                    and not path.is_symlink() and path.is_dir()):
-                try:
-                    _finish_delete(path)
-                except LabError as error:
-                    logger.warning("%s %s", error.message, error.hint)
+    """Recover only deletions the lab recorded before setting an item aside."""
+    for collection in ("uploads", "tokenisers"):
+        recover_deletes(data_dir / collection)
 
 
 @router.delete("/api/tokenisers/{tokeniser_id}")
@@ -153,10 +130,10 @@ def delete_tokeniser(tokeniser_id: str, request: Request) -> dict:
         if get_tokeniser(state.data_dir, tokeniser_id).status == "training":
             raise LabError("tokeniser_training", "This tokeniser is still training.",
                            "Wait for training to finish before deleting it.", status=409)
-        return _stage_delete(directory)
+        return stage_delete(directory)
 
     staged = state.worker.delete_tokeniser(tokeniser_id, stage)
-    _finish_delete(staged)
+    finish_delete(staged)
     return {"id": tokeniser_id, "deleted": True}
 
 
@@ -165,6 +142,6 @@ def delete_upload(upload_id: str, request: Request) -> dict:
     """Remove the uploaded file. A finished dataset has its own copy."""
     data_dir = request.app.state.data_dir
     with builds.unused_upload(data_dir, upload_id):
-        staged = _stage_delete(_item_folder(data_dir, "upload", upload_id))
-    _finish_delete(staged)
+        staged = stage_delete(_item_folder(data_dir, "upload", upload_id))
+    finish_delete(staged)
     return {"id": upload_id, "deleted": True}

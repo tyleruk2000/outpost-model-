@@ -25,7 +25,7 @@ import { AnswerSentence, LensTable } from "./LayersPanel";
 import { formatPercent } from "./odds";
 import { Panel } from "./Panel";
 import { attentionRowQuery, layersQuery, oddsQuery, type PromptInputs, promptQuery } from "./queries";
-import { chooseStep, type ExploreParams } from "./state";
+import { chooseStep, type ExploreParams, savedSteps } from "./state";
 
 function tokeniserOf(run: RunInfo): string | null {
   return typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null;
@@ -160,8 +160,9 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
   });
   // Not aligned: the second side's own chosen token (in the address), the last until one is chosen.
   const own = params.pos2;
-  const first = run.checkpoints[0];
-  const last = run.checkpoints[run.checkpoints.length - 1];
+  const steps = savedSteps(run);
+  const first = steps[0];
+  const last = steps.at(-1);
 
   const pickers = (
     <div className="compare-pickers">
@@ -192,7 +193,7 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
         disabled={first === undefined || last === undefined || first === last}
         onClick={() => update({ step: first ?? null, run2: run.id, step2: last ?? null, pos: null, pos2: null })}
       >
-        First checkpoint against the last of this run
+        First {run.snapshots?.length ? "saved step" : "checkpoint"} against the last of this run
       </button>
     </div>
   );

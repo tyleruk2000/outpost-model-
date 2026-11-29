@@ -17,6 +17,19 @@ function open(routes: Routes = {}) {
 }
 describe("Storage", () => {
   beforeEach(fakeEventSource);
+  it("keeps a damaged run visible with its error and disables its actions even with cached run information", async () => {
+    const error = { code: "archive_files", message: "The archive record cannot be read.", hint: "Check the run folder." };
+    open({ "/api/storage": { body: { ...storage, items: [{ ...run, archived: null, bytes: null, error }] } } });
+    const row = within(await screen.findByRole("group", { name: run.name }));
+    expect(await row.findByRole("alert")).toHaveTextContent(error.message);
+    expect(row.getByRole("alert")).toHaveTextContent(error.hint);
+    expect(row.getByText(run.id)).toBeVisible();
+    expect(row.getByText("Size unknown")).toBeVisible();
+    expect(row.getByRole("button", { name: "Archive" })).toBeDisabled();
+    expect(row.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(row.queryByRole("link")).toBeNull();
+    expect(screen.queryByText("No stored items")).toBeNull();
+  });
   it("reads item sizes, resumes progress on reload and refreshes placement only after verification", async () => {
     let complete = false;
     const requests = open({ "/api/storage": () => ({ body: { ...storage, transfers: complete ? [{ ...moving, status: "done" }] : [moving],
@@ -32,6 +45,7 @@ describe("Storage", () => {
     act(() => eventSources[0]?.emit({ ...moving, done: 1e6, status: "done" }));
     expect(await row.findByRole("button", { name: "Restore" })).toBeEnabled();
     expect(row.getByText(/100 kB local/)).toBeVisible();
+    expect(row.getByText(/1.0 MB in archive \(last recorded\)/)).toBeVisible();
   });
   it("shows a disconnected archive and keeps archived sizes distinct from free space", async () => {
     open({ "/api/storage": { body: { ...storage, archive: { ...storage.archive, connected: false, free_bytes: null },

@@ -34,16 +34,12 @@ from typing import Literal, get_args
 
 from modellab import storage
 from modellab.errors import LabError
+from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 
 RunStatus = Literal["queued", "running", "paused", "stopped", "finished", "failed", "interrupted"]
 
 _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 _STEP_FILE_PATTERN = re.compile(r"step_(\d+)\.pt")
-
-# A run being deleted is renamed to this first (see `RunStore.delete`). The dot hides it
-# from the listing, and the id pattern never matches it, so a delete cut short cannot
-# leave a run that is listed but broken.
-_DELETING_PREFIX = ".deleting-"
 
 # `set_status` and `append_metric` both rewrite status.json, possibly from different
 # threads; one lock for the whole process keeps either from losing the other's change.
@@ -546,12 +542,7 @@ class RunStore:
         removed: list[Path] = []
         if self.root.is_symlink() or not self.root.is_dir():
             return removed
-        for staged in self.root.glob(f"{_DELETING_PREFIX}*"):
-            try:
-                _remove(staged, "a run whose delete was cut short")
-            except LabError:
-                continue  # still not removable; it is not listed, and is tried again next start
-            removed.append(staged)
+        removed.extend(recover_deletes(self.root))
         for directory in self.root.iterdir():
             if not _ID_PATTERN.fullmatch(directory.name) or directory.is_symlink() or not directory.is_dir():
                 continue
@@ -571,11 +562,10 @@ class RunStore:
         with storage.transfer_lock:
             storage.require_local(self._run_dir(run_id))
 
-    def saved_step_path(self, run: RunInfo, step: int) -> Path:
-        """Resolve a saved step for reading, checking the disk's identity on every use."""
+    def open_step(self, run: RunInfo, step: int):
+        """Open a readable step, keeping an archived file pinned until the reader finishes."""
         folder = "checkpoints" if step in run.checkpoints else "snapshots"
-        with storage.transfer_lock:
-            return storage.step_path(self._run_dir(run.id), folder, step)
+        return storage.open_step(self._run_dir(run.id), folder, step)
 
     def checkpoint_path(self, run_id: str, step: int) -> Path:
         """Where the checkpoint after `step` is (or would be) saved."""
@@ -631,17 +621,8 @@ class RunStore:
                 return
             if storage.delete_archive(directory):
                 return  # the archived delete took care of both folders
-            staged = self.root / f"{_DELETING_PREFIX}{run_id}-{uuid.uuid4().hex[:8]}"
-            try:
-                os.rename(directory, staged)
-            except OSError as error:
-                raise LabError(
-                    "delete_failed",
-                    f"Could not move the run {run_id}'s folder aside to delete it: {error.strerror or error}.",
-                    f"Check that the lab may change files in {self.root}, then delete it again.",
-                    status=500,
-                ) from error
-        _remove(staged, f"the run {run_id}")
+            staged = stage_delete(directory)
+        finish_delete(staged)
 
     def delete_snapshots(self, run_id: str) -> None:
         """Remove the run's `snapshots/` folder (its checkpoints stay) and the neuron
