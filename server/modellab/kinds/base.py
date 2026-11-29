@@ -129,6 +129,17 @@ class GeneratingAdapter(ModelAdapter, Protocol):
         ...
 
 
+class BatchingAdapter(ModelAdapter, Protocol):
+    """An adapter that can also score several prompts in one call: optional, for
+    speed. Surprise uses it to read a long text's windows a batch at a time, and
+    falls back to `forward` one window at a time for an adapter without it."""
+
+    def forward_logits_batch(self, batch: list[list[int]]) -> list[Tensor]:
+        """The logits (T_i, V) of each prompt in `batch`, as `forward(ids, set())`
+        would give them one at a time."""
+        ...
+
+
 def require_generating(adapter: ModelAdapter) -> GeneratingAdapter:
     """`adapter` itself if it can generate; otherwise raise `not_a_generator`.
 

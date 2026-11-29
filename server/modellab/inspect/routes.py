@@ -1,12 +1,13 @@
 """HTTP routes for Explore: inspect a prompt (with parts switched off, if asked),
-split an answer into what each part added, map the vocabulary, find a token's neighbours."""
+split an answer into what each part added, score a text's surprise token by token,
+map the vocabulary, find a token's neighbours."""
 
 from typing import Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from modellab.inspect import attribution, service, trace
+from modellab.inspect import attribution, service, surprise, trace
 from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
@@ -76,6 +77,19 @@ class TraceRequest(BaseModel):
     head: int = 0  # the head the attention steps show
 
 
+class SurpriseRequest(BaseModel):
+    """A text to score token by token on one checkpoint, and optionally a second to compare."""
+
+    run_id: str
+    step: int | None = None  # None: the latest checkpoint
+    text: str | None = None  # the text, as text or as token ids (exactly one)
+    ids: list[int] | None = None
+    # The checkpoint to compare with: `run2` (None for the same run) at `step2` (None
+    # for its latest). Neither given: no comparison.
+    step2: int | None = None
+    run2: str | None = None
+
+
 class EncodeRequest(BaseModel):
     """Text to cut into tokens with a run's own tokeniser."""
 
@@ -132,6 +146,15 @@ def inspect_trace(body: TraceRequest, request: Request) -> dict:
     one token, with its numbers and its line of code (the Walkthrough)."""
     return trace.walkthrough(
         request.app.state.data_dir, body.run_id, body.step, body.text, body.ids, body.position, body.head
+    )
+
+
+@router.post("/api/inspect/surprise")
+def inspect_surprise(body: SurpriseRequest, request: Request) -> dict:
+    """`{tokens, unknown, mean_loss, perplexity, uniform_loss, windows, stride, second, ...}`:
+    how unexpected the model found each token of the whole text, read in windows."""
+    return surprise.score_text(
+        request.app.state.data_dir, body.run_id, body.step, body.text, body.ids, body.step2, body.run2
     )
 
 

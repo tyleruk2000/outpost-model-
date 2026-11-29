@@ -520,6 +520,30 @@ class GPTAdapter:
             out["resid"] = [stream[0] for stream in capture.resid]  # n_layer + 1 of (T, C)
         return out
 
+    def forward_logits_batch(self, batch: list[list[int]]) -> list[Tensor]:
+        """The logits (T_i, V) of each prompt in `batch`, as `forward(ids, set())`
+        gives them, with prompts of one length run through the model together.
+
+        Surprise reads a long text as many windows; one call for many of them lets
+        the matrix products work on a whole batch at a time, which on a CPU is about
+        a fifth faster than one window after another (a Medium model, 20,000 tokens).
+        Raises `bad_prompt` for an empty prompt or one longer than the context.
+        """
+        for ids in batch:
+            self._check_ids(ids)
+        by_length: dict[int, list[int]] = {}  # length -> indexes into `batch`
+        for index, ids in enumerate(batch):
+            by_length.setdefault(len(ids), []).append(index)
+        out: list[Tensor] = [torch.empty(0)] * len(batch)
+        for indexes in by_length.values():
+            idx = torch.tensor([batch[index] for index in indexes], device=self._device())  # (B, T)
+            with torch.no_grad():
+                logits, _ = self.model(idx)  # (B, T, V)
+            logits = logits.detach().cpu()
+            for row, index in enumerate(indexes):
+                out[index] = logits[row]  # (T, V)
+        return out
+
     def components(self, ids: list[int]) -> dict:
         """What each part of the model adds to the residual stream for `ids`, and what is
         needed to follow one part through to the next-token scores.
