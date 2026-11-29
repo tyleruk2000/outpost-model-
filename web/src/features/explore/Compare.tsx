@@ -14,6 +14,7 @@ import type { InspectResult, RunInfo, Token } from "../../api/types";
 import { BarList } from "../../components/BarList";
 import { formatCount } from "../../components/format";
 import { HeatLegend } from "../../components/Heatmap";
+import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { exactText, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { shortId } from "../runs/queries";
@@ -66,10 +67,11 @@ interface SideProps {
   result: InspectResult;
   position: number;
   onSelectPosition: (position: number) => void;
+  updating?: boolean;
 }
 
 /** One checkpoint's views of the prompt at the chosen token. */
-function Side({ name, inputs, result, position, onSelectPosition }: SideProps) {
+function Side({ name, inputs, result, position, onSelectPosition, updating }: SideProps) {
   const rows = useQuery(attentionRowQuery(inputs, position));
   const layers = useQuery(layersQuery(inputs, position));
   const odds = useQuery(oddsQuery(inputs, position, 1, null));
@@ -124,6 +126,7 @@ function Side({ name, inputs, result, position, onSelectPosition }: SideProps) {
       {lens}
       <h4 className="compare-side__heading">The likeliest next tokens</h4>
       {next}
+      {!updating && odds.isSuccess && result.arch.kind === "gpt" ? <ReproduceThis name="odds" request={snippetPrompt(inputs, result.tokens, { position })} /> : null}
     </section>
   );
 }
@@ -244,7 +247,7 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
         <HeatLegend domain={SHARE} curve="sqrt" format={formatPercent} caption="of the token's attention" />
         <div className={prompt2.isPlaceholderData ? "compare compare--stale" : "compare"} aria-busy={prompt2.isPlaceholderData}>
           <Side name={checkpointName(run, step)} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} />
-          <Side name={checkpointName(second, inputs2.step)} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} />
+          <Side name={checkpointName(second, inputs2.step)} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
         </div>
       </>
     );

@@ -318,7 +318,11 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
       topics={topics}
     >
       {content}
-      <ReproduceThis name="trace_step" request={step ? { run_id: inputs.runId, step: inputs.step, ids, position, head, layer: step.layer ?? 0, operation: step.id } : null} emptyReason="The walkthrough's steps are still loading." />
+      <ReproduceThis
+        name="trace_step"
+        request={step && !trace.isPlaceholderData ? { run_id: inputs.runId, step: inputs.step, ids, position, head, layer: step.layer ?? 0, operation: step.id } : null}
+        emptyReason="A program is available once the walkthrough has shown an operation for this token."
+      />
     </Panel>
   );
 }

@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { AblationRequest, GenStep, InspectResult, Token } from "../../api/types";
+import type { AblationRequest, InspectResult, Token } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { BarList } from "../../components/BarList";
 import { ReproduceThis } from "../../components/ReproduceThis";
@@ -24,7 +24,7 @@ import { formatCount, formatProbability } from "../../components/format";
 import { GenerationSettings, MAX_NEW_TOKENS } from "../../components/GenerationSettings";
 import { ErrorState } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip, visibleText } from "../../components/TokenStrip";
-import { applyStep, type BranchState, branchAt, idsOf, marksOf, startState, stepSeed, textOf, tokensOf, writingRequest } from "./branching";
+import { applyStep, type BranchState, branchAt, idsOf, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
 import { InferenceView } from "./InferenceView";
 import { formatPercent } from "./odds";
 import { Panel } from "./Panel";
@@ -76,10 +76,6 @@ function momentOf(state: BranchState, index: number): Moment {
 
 export function StepThrough({ runId, step: checkpoint, prompt, promptResult, promptTokens, chosenStep, onChooseMoment, ablation = null }: StepThroughProps) {
   const [state, setState] = useState<BranchState>(() => startState(prompt, promptTokens));
-  // Whether each step was asked for with the cache: without it, a step past the context had no cache to drop.
-  const [cacheAsked, setCacheAsked] = useState<Record<number, boolean>>({});
-  // Whether each step was the first of its request: such a step had no cache built up yet.
-  const [firstAsked, setFirstAsked] = useState<Record<number, boolean>>({});
   const [racing, setRacing] = useState(false);
   const [undo, setUndo] = useState<BranchState | null>(null);
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
@@ -95,7 +91,21 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
   const settings = { runId, step: checkpoint, temperature, topK: topK === 0 ? null : topK, seed };
   const offset = state.promptTokens.length;
   const shownIndex = chosenStep !== null && chosenStep < state.steps.length ? chosenStep : state.steps.length - 1;
-  const shown: GenStep | null = state.steps[shownIndex] ?? null;
+  const shown = state.steps[shownIndex] ?? null;
+
+  const draw = shown?.draw;
+  const forcedAtStart = draw && state.forced[draw.from];
+  const snippet = shown && draw ? {
+    run_id: runId,
+    step: checkpoint,
+    ids: idsOf(state, draw.from - 1),
+    new_tokens: shown.index - draw.from + 1,
+    temperature: draw.temperature,
+    top_k: draw.top_k,
+    seed: draw.seed,
+    ...(forcedAtStart !== undefined ? { forced: { 0: forcedAtStart } } : {}),
+    ...(ablation ? { ablation } : {}),
+  } : null;
 
   /** Ask for `count` steps from step `from` of `base`, with a token forced at the first if given. */
   const request = async (base: BranchState, from: number, count: number, forced?: number) => {
@@ -104,7 +114,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
     controller.current = control;
     setBusy(count === 1 ? "one" : "run");
     setError(null);
-    const cache = useCache;
+    const draw = { from, temperature, top_k: settings.topK, seed: stepSeed(seed, from), cache: useCache };
     try {
       const done = await generate(
         {
@@ -114,15 +124,13 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
           max_new_tokens: count,
           temperature,
           top_k: settings.topK,
-          seed: stepSeed(seed, from),
-          use_cache: cache,
+          seed: draw.seed,
+          use_cache: draw.cache,
           ...(forced !== undefined ? { forced: { 0: forced } } : {}),
           ...(ablation ? { ablation } : {}),
         },
         (step) => {
-          setState((current) => applyStep(current, { ...step, index: from + step.index }));
-          setCacheAsked((current) => ({ ...current, [from + step.index]: cache }));
-          setFirstAsked((current) => ({ ...current, [from + step.index]: step.index === 0 }));
+          setState((current) => applyStep(current, { ...step, index: from + step.index, draw }));
         },
         control.signal,
       );
@@ -264,12 +272,12 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
           />
         </div>
       ) : null}
-      <ReproduceThis name="generate" request={writingRequest(state, shownIndex, firstAsked, settings, ablation)} emptyReason="Write a token first: the program writes the same tokens again." />
+      <ReproduceThis name="generate" request={snippet} emptyReason="Choose Next token or Run 20 to generate some text first." />
 
       <InferenceView
         step={shown}
-        cacheAsked={shown ? (cacheAsked[shown.index] ?? useCache) : useCache}
-        firstOfRequest={shown ? (firstAsked[shown.index] ?? false) : false}
+        cacheAsked={draw?.cache ?? useCache}
+        firstOfRequest={draw !== undefined && draw.from === shown?.index}
         promptLength={offset}
         blockSize={arch.block_size}
         useCache={useCache}

@@ -187,7 +187,7 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
         </button>
       </div>
       {content}
-      <ReproduceThis name={ablation ? "ablation" : "odds"} request={snippetPrompt(inputs, ablation ? { position, ablation } : { position, temperature: settled.temperature, top_k: settled.topK || null })} />
+      <ReproduceThis name={ablation ? "ablation" : "odds"} request={snippetPrompt(inputs, result.tokens, ablation ? { position, ablation } : { position, temperature: settled.temperature, top_k: settled.topK || null })} />
     </Panel>
   );
 }

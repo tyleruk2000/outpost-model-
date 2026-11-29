@@ -8,18 +8,19 @@
  */
 
 import { lazy, Suspense, useId, useState } from "react";
-import type { SnippetName, SnippetRequest } from "../api/types";
+import type { SnippetName, SnippetRequest, Token } from "../api/types";
 import { Loading } from "./StateViews";
 import "./ReproduceThis.css";
 
 const ReproduceBody = lazy(() => import("./ReproduceBody"));
 
-/** The prompt part of a request, as Explore's panels hold it: ids when they have them, else the text. */
+/** The exact tokens inspected, including the context cut a long prompt has already undergone. */
 export function snippetPrompt(
-  inputs: { runId: string; step: number; text: string; ids?: number[] },
+  inputs: { runId: string; step: number },
+  tokens: Token[],
   extra: Omit<SnippetRequest, "run_id" | "step" | "text" | "ids"> = {},
 ): SnippetRequest {
-  return { run_id: inputs.runId, step: inputs.step, ...(inputs.ids ? { ids: inputs.ids } : { text: inputs.text }), ...extra };
+  return { run_id: inputs.runId, step: inputs.step, ids: tokens.map((token) => token.id), ...extra };
 }
 
 export interface ReproduceThisProps {

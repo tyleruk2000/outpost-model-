@@ -63,6 +63,25 @@ function renderAt(path: string) {
 beforeEach(() => fakeEventSource());
 
 describe("One step", () => {
+  it("reproduces the displayed checkpoint, batch, step count and resolved weight", async () => {
+    const snippets: unknown[] = [];
+    const { all } = routes((request) => ({ body: stepsOf(request.steps) }), {
+      "POST /api/snippets/one_step": (init) => {
+        snippets.push(JSON.parse(String(init?.body)));
+        return { body: { name: "one_step", code: "print(1)", expects: "The last step's loss." } };
+      },
+    });
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step?step=100&seed=7&steps=2`);
+    const button = await screen.findByRole("button", { name: "Reproduce this in Python" });
+    expect(snippets).toEqual([]);
+    await userEvent.click(button);
+    const body = { run_id: RUN, step: 100, seed: 7, train_steps: 2, weight: { parameter: threeSteps.update.parameter, index: threeSteps.update.index } };
+    await waitFor(() => expect(snippets).toEqual([body]));
+    await userEvent.click(screen.getAllByRole("button", { name: "Step again" })[0] as HTMLElement);
+    await waitFor(() => expect(snippets.at(-1)).toEqual({ ...body, train_steps: 3 }));
+  });
+
   it("asks for the step, seed, steps and weight the address names", async () => {
     const { all, requests } = routes(() => ({ body: fromCheckpoint }));
     fakeFetch(all);
@@ -238,9 +257,12 @@ describe("One step", () => {
   it("shows the server's note when a training run may have changed the step's random draws", async () => {
     const note = "A training run with dropout is using the same random generator on the CPU, so this step's dropout may not repeat exactly.";
     const { all } = routes(() => ({ body: { ...withDropout, deterministic: false, note } }));
-    fakeFetch(all);
+    const fetch = fakeFetch(all);
     renderAt(`/runs/${RUN}/one-step?step=100&seed=3`);
     expect(await screen.findByText(note)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reproduce this in Python" }));
+    expect(await screen.findByText("Nothing to reproduce yet")).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/api/snippets/"))).toBe(false);
   });
 
   it("refuses a seed the server cannot take, saying why, and asks nothing", async () => {

@@ -45,6 +45,7 @@ const meanAt = (step: number) => 4 - step / 100;
 const fitAt = (step: number) => (step === 150 ? 0 : 1 / step);
 
 interface Server {
+  snippets: { name: string; body: Record<string, unknown> }[];
   attention: { body: Record<string, unknown> }[];
   map: URLSearchParams[];
   surprise: { body: Record<string, unknown> }[];
@@ -68,7 +69,7 @@ interface Options {
 }
 
 function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = () => STEPS, hold, holdLater, attentionError, referenceGone }: Options = {}): Server {
-  const seen: Server = { attention: [], map: [], surprise: [] };
+  const seen: Server = { attention: [], map: [], surprise: [], snippets: [] };
   const answer = (steps: number[] | null) => {
     const all = covered(steps);
     const wanted = steps ?? all.slice(0, 12);
@@ -81,6 +82,11 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
       const method = (init?.method ?? "GET").toUpperCase();
       const path = url.pathname;
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      if (path.startsWith("/api/snippets/") && method === "POST") {
+        const name = path.slice("/api/snippets/".length);
+        seen.snippets.push({ name, body });
+        return jsonResponse(200, { name, code: "print(1)", expects: "The selected frame's numbers." });
+      }
       if (path === `/api/runs/${RUN}`) return jsonResponse(200, run);
       if (path === "/api/kinds") return jsonResponse(200, kinds);
       if (path === "/api/datasets/ds") return jsonResponse(200, { id: "ds", preview: "To be or not" });
@@ -181,6 +187,27 @@ afterEach(() => {
 });
 
 describe("Timeline", () => {
+  it("reproduces the chosen attention and surprise frames with their tokens", async () => {
+    const seen = fakeServer();
+    renderAt();
+    await loaded();
+    const attention = within(screen.getByRole("region", { name: "Attention" }));
+    fireEvent.change(attention.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
+    await userEvent.click(within(await attention.findByRole("listbox")).getAllByRole("option")[1] as HTMLElement);
+    fireEvent.change(screen.getByRole("slider", { name: "Step" }), { target: { value: "14" } });
+    expect(seen.snippets).toEqual([]);
+    await userEvent.click(await attention.findByRole("button", { name: "Reproduce this in Python" }));
+    const ids = TOKENS.map((token) => token.id);
+    await waitFor(() => expect(seen.snippets).toContainEqual({
+      name: "timeline", body: { run_id: RUN, step: 150, steps: [150], ids, layer: 0, head: 1, position: 1 },
+    }));
+    const surprise = within(screen.getByRole("region", { name: "Surprise" }));
+    await userEvent.click(surprise.getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(seen.snippets).toContainEqual({ name: "surprise", body: { run_id: RUN, step: 150, ids } }));
+    fireEvent.change(screen.getByRole("slider", { name: "Step" }), { target: { value: "12" } });
+    await waitFor(() => expect(seen.snippets).toContainEqual({ name: "surprise", body: { run_id: RUN, step: 130, ids } }));
+  });
+
   it("reads each view a dozen steps at a time, then the rest with the first answer's tokens and reference", async () => {
     const seen = fakeServer();
     renderAt();

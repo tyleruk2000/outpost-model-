@@ -67,7 +67,7 @@ export function TokensPanel({ inputs, result, position, tokeniserId }: StageProp
           ]
         </p>
       </div>
-      <ReproduceThis name="tokens" request={snippetPrompt(inputs, { position })} />
+      <ReproduceThis name="tokens" request={snippetPrompt(inputs, result.tokens, { position })} />
     </Panel>
   );
 }

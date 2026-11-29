@@ -20,6 +20,7 @@ export interface LossChartProps {
   vocabSize: number | null;
   /** The run, for "Reproduce this in Python": given only for a model whose evaluations a snippet can repeat. */
   reproduceRunId?: string;
+  savedSteps?: number[];
 }
 
 /**
@@ -40,7 +41,7 @@ export function lossVerdict(evals: RunEvalRow[]): string {
   return `${where}: close together, so what it has learnt carries over to text it has not seen.`;
 }
 
-export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId }: LossChartProps) {
+export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId, savedSteps = checkpoints }: LossChartProps) {
   const [logY, setLogY] = useState(false);
   const series = useMemo(
     () => [
@@ -75,16 +76,16 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         {checkpoints.length > 0 ? "Dotted lines mark checkpoints." : null}
       </p>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}
-      {reproduceRunId ? <ReproduceThis name="loss_curve" request={latestEvaluatedCheckpoint(evals, checkpoints, reproduceRunId)} emptyReason={NOTHING_EVALUATED} /> : null}
+      {reproduceRunId ? <ReproduceThis name="loss_curve" request={latestSavedEvaluation(evals, savedSteps, reproduceRunId)} emptyReason={NOTHING_EVALUATED} /> : null}
     </div>
   );
 });
 
-const NOTHING_EVALUATED = "No checkpoint has an evaluation yet: the program measures again what an evaluation at a checkpoint measured.";
+const NOTHING_EVALUATED = "Reproducing a point needs its saved weights. No evaluation here has a checkpoint or snapshot yet.";
 
-/** The snippet request for the latest evaluation made at a saved checkpoint, whose weights a program can load; null if there is none. */
-export function latestEvaluatedCheckpoint(evals: RunEvalRow[], checkpoints: number[], runId: string) {
-  const row = [...evals].reverse().find((one) => checkpoints.includes(one.step));
+/** The snippet request for the latest evaluation whose saved weights a program can load; null if there is none. */
+export function latestSavedEvaluation(evals: RunEvalRow[], savedSteps: number[], runId: string) {
+  const row = [...evals].reverse().find((one) => savedSteps.includes(one.step));
   return row ? { run_id: runId, step: row.step } : null;
 }
 

@@ -331,7 +331,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
           )}
         </div>
       </div>
-      <ReproduceThis name="neuron" request={snippetPrompt(inputs, { position, layer: shownLayer, neuron: open?.neuron ?? null })} />
+      <ReproduceThis name="neuron" request={snippetPrompt(inputs, result.tokens, { position, layer: shownLayer, neuron: open?.neuron ?? null })} />
     </div>
   );
 }

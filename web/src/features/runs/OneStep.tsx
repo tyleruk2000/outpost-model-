@@ -26,6 +26,7 @@ import { useLiveEvents } from "../../api/events";
 import type { OneStepRequest, OneStepResult, RunInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { kindsQuery } from "../train/queries";
 import { MAX_STEPS, oneStepQuery, readRequest, sameWeight, writeRequest } from "./oneStep";
@@ -409,6 +410,17 @@ function Steps({ run, request, step, go, stage, moveTo }: StepsProps) {
         <UpdateStage result={result} request={request} run={run} onChoose={(weight) => (sameWeight(weight, request.weight) ? undefined : go({ weight }))} />
         <AfterStage result={result} controls={stepAgain} />
       </div>
+      <ReproduceThis
+        name="one_step"
+        request={result.deterministic ? {
+          run_id: result.run_id,
+          step: result.from_step,
+          seed: result.seed,
+          train_steps: result.steps,
+          weight: { parameter: result.update.parameter, index: result.update.index },
+        } : null}
+        emptyReason={result.note ?? undefined}
+      />
     </>
   );
 }

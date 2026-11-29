@@ -8,8 +8,13 @@
  * step i drops it and the steps after it until the forced step comes back.
  */
 
-import type { AblationRequest, GenStep, SnippetRequest, Token } from "../../api/types";
+import type { GenStep, Token } from "../../api/types";
 import type { TokenMark } from "../../components/TokenStrip";
+
+/** The settings and request boundary used for this draw, kept with the generated token across a branch or undo. */
+export interface WrittenStep extends GenStep {
+  draw?: { from: number; temperature: number; top_k: number | null; seed: number; cache: boolean };
+}
 
 export interface BranchState {
   /** The prompt as typed: what each request sends first. */
@@ -17,7 +22,7 @@ export interface BranchState {
   /** Every token of the prompt (not cut to the context): the start of what each request sends. */
   promptTokens: Token[];
   /** The generated steps, in order; `steps[i].index` is i. */
-  steps: GenStep[];
+  steps: WrittenStep[];
   /** Step index to the token id the person chose there. */
   forced: Record<number, number>;
 }
@@ -41,7 +46,7 @@ function keepForced(forced: Record<number, number>, keep: (index: number, id: nu
  * step): the steps after it are dropped, since they followed from what it replaced.
  * The step stays marked as forced only if it is the token that was forced there.
  */
-export function applyStep(state: BranchState, step: GenStep): BranchState {
+export function applyStep(state: BranchState, step: WrittenStep): BranchState {
   const index = Math.min(step.index, state.steps.length);
   const placed = { ...step, index };
   return {
@@ -106,45 +111,4 @@ export function marksOf(state: BranchState): Record<number, TokenMark> {
  */
 export function stepSeed(seed: number, index: number): number {
   return seed + index;
-}
-
-/** What Step through was writing with: the checkpoint and the sampling settings. */
-export interface WritingSettings {
-  runId: string;
-  step: number;
-  temperature: number;
-  topK: number | null;
-  seed: number;
-}
-
-/**
- * The generation request that wrote step `index` of `state`, as "Reproduce this"
- * asks for it, or null before anything is written. Steps come in requests: Next
- * token asks for one, Run for many from one generator. The request that drew step
- * `index` began at the latest step at or before it that was the first of its request
- * (`first`), from the text before that step, seeded with seed + that step's number;
- * a branch's request forced its first token. The settings are the panel's current ones.
- */
-export function writingRequest(
-  state: BranchState,
-  index: number,
-  first: Record<number, boolean>,
-  settings: WritingSettings,
-  ablation: AblationRequest | null,
-): SnippetRequest | null {
-  if (index < 0 || index >= state.steps.length) return null;
-  let from = index;
-  while (from > 0 && !first[from]) from--;
-  const forced = state.forced[from];
-  return {
-    run_id: settings.runId,
-    step: settings.step,
-    ids: idsOf(state, from - 1),
-    new_tokens: index - from + 1,
-    temperature: settings.temperature,
-    top_k: settings.topK,
-    seed: stepSeed(settings.seed, from),
-    ...(forced !== undefined ? { forced: { 0: forced } } : {}),
-    ...(ablation ? { ablation } : {}),
-  };
 }

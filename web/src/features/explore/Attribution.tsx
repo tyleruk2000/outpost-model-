@@ -225,13 +225,13 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
       </div>
       {whole.isError ? <ErrorState error={whole.error} retry={() => void whole.refetch()} /> : null}
       {chart}
-      <ReproduceThis name="attribution" request={snippetPrompt(inputs, { position, candidate: listed })} />
+      <ReproduceThis name="attribution" request={snippetPrompt(inputs, result.tokens, { position, candidate: listed })} />
       <h3 className="explore-panel__subtitle">Switch parts off</h3>
       <p className="explore-panel__note">
         Choose heads, MLPs or whole blocks to take out of the model, here or by clicking a head's or an MLP's bar above. The odds and Step through then use the damaged model.
       </p>
       <SwitchOffControls arch={arch} off={off} mode={mode} onChange={onChangeOff} onMode={onMode} />
-      {ablation ? <ReproduceThis name="ablation" request={snippetPrompt(inputs, { position, ablation })} /> : null}
+      {ablation ? <ReproduceThis name="ablation" request={snippetPrompt(inputs, result.tokens, { position, ablation })} /> : null}
     </Panel>
   );
 }

@@ -317,6 +317,22 @@ describe("Explore", () => {
     await waitFor(() => expect(partsOf(requests, "attention_layer")).toHaveLength(1));
   });
 
+  it("requests the opened attention head and selected token, using the token ids the checkpoint actually read", async () => {
+    const requests: unknown[] = [];
+    fakeFetch(routes([], {
+      "POST /api/snippets/attention_row": (init) => {
+        requests.push(JSON.parse(String(init?.body)));
+        return { body: { name: "attention_row", code: "print(row)", expects: "Prints the attention weights." } };
+      },
+    }));
+    renderAt(`/explore?run=${NEW}&text=Hi!&pos=1`);
+    const region = await screen.findByRole("region", { name: "Attention" });
+    await userEvent.click(await within(region).findByRole("button", { name: /Layer 2, head 2/ }));
+    expect(requests).toHaveLength(0);
+    await userEvent.click(within(region).getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(requests).toEqual([{ run_id: NEW, step: 200, ids: [1, 2, 3], position: 1, layer: 1, head: 1 }]));
+  });
+
   it("traces the final answer's rank and probability through every stage", async () => {
     fakeFetch(routes([]));
     renderAt("/explore");

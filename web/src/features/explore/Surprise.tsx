@@ -360,7 +360,11 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
       {form}
       {compare}
       {result}
-      <ReproduceThis name="surprise" request={{ run_id: run.id, step, ...input }} />
+      <ReproduceThis
+        name="surprise"
+        request={data && data.tokens.length > 1 ? { run_id: run.id, step, ids: data.tokens.map((one) => one.token.id) } : null}
+        emptyReason="Score a passage of at least two tokens to reproduce its surprise."
+      />
       {history.length > 1 ? <History history={history} onScore={score} /> : null}
     </div>
   );

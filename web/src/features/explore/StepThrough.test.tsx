@@ -263,6 +263,53 @@ describe("Step through", () => {
     expect(within(top).getAllByRole("option")[3]).toHaveAttribute("aria-selected", "true");
   });
 
+  it("reproduces the draw with the settings used at the time, including after undoing a branch", async () => {
+    const snippets: unknown[] = [];
+    fakeFetch(routes([], [], {
+      "POST /api/snippets/generate": (init) => {
+        snippets.push(JSON.parse(String(init?.body)));
+        return { body: { name: "generate", code: "print(1)", expects: "Prints the generated ids." } };
+      },
+    }));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    await userEvent.click(within(region).getByRole("button", { name: "Run 20" }));
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(22));
+    const seed = within(region).getByRole("spinbutton", { name: "Seed" });
+    await userEvent.clear(seed);
+    await userEvent.type(seed, "7");
+    await userEvent.click(options(region)[3] as HTMLElement);
+    await userEvent.click(within(region).getByRole("button", { name: "Reproduce this in Python" }));
+    const original = { run_id: NEW, step: 200, ids: [11, 12], temperature: 1, top_k: null, seed: 0 };
+    await waitFor(() => expect(snippets.at(-1)).toEqual({ ...original, new_tokens: 2 }));
+    const candidates = within(region).getByRole("list", { name: "Candidates at step 2" });
+    await userEvent.click(within(candidates).getByRole("button", { name: /z/ }));
+    await waitFor(() => expect(snippets.at(-1)).toEqual({
+      ...original, ids: [11, 12, 1], seed: 8, new_tokens: 1, forced: { 0: 3 },
+    }));
+    await userEvent.click(within(region).getByRole("button", { name: "Undo the branch" }));
+    await waitFor(() => expect(snippets.at(-1)).toEqual({ ...original, new_tokens: 20 }));
+  });
+
+  it("reproduces the odds of each compared checkpoint with its own token ids and position", async () => {
+    const snippets: unknown[] = [];
+    fakeFetch(routes([], [], {
+      "POST /api/snippets/odds": (init) => {
+        snippets.push(JSON.parse(String(init?.body)));
+        return { body: { name: "odds", code: "print(1)", expects: "Prints the odds." } };
+      },
+    }));
+    renderAt(`/explore?run=${NEW}&run2=${OTHER}&text=xyz&pos=0&pos2=1`);
+    const compare = await screen.findByRole("region", { name: "Compare" });
+    await waitFor(() => expect(within(compare).getAllByRole("button", { name: "Reproduce this in Python" })).toHaveLength(2));
+    const buttons = within(compare).getAllByRole("button", { name: "Reproduce this in Python" });
+    for (const button of buttons) await userEvent.click(button);
+    await waitFor(() => expect(snippets).toEqual([
+      { run_id: NEW, step: 200, ids: [1, 2, 3], position: 0 },
+      { run_id: OTHER, step: 50, ids: [101, 102, 103], position: 1 },
+    ]));
+  });
+
   it("branches when another candidate is clicked, and Undo puts back the tokens and the marks", async () => {
     const generates: GenerateRequest[] = [];
     fakeFetch(routes([], generates));

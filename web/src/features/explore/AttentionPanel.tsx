@@ -326,7 +326,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
       topics={["attention"]}
     >
       {content}
-      <ReproduceThis name="attention_row" request={snippetPrompt(inputs, { position, layer: opened?.layer ?? 0, head: opened?.head ?? 0 })} />
+      <ReproduceThis name="attention_row" request={snippetPrompt(inputs, result.tokens, { position, layer: opened?.layer ?? 0, head: opened?.head ?? 0 })} />
     </Panel>
   );
 }

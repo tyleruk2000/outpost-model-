@@ -147,7 +147,7 @@ export function LayersPanel({ inputs, position, result }: StageProps) {
       topics={["residual_stream", "logit_lens"]}
     >
       {content}
-      <ReproduceThis name="logit_lens" request={snippetPrompt(inputs, { position })} />
+      <ReproduceThis name="logit_lens" request={snippetPrompt(inputs, result.tokens, { position })} />
     </Panel>
   );
 }

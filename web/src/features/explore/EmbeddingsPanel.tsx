@@ -141,18 +141,18 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
       topics={["embeddings", "position"]}
     >
       {vectors}
-      <ReproduceThis name="embeddings" request={snippetPrompt(inputs, { position })} />
+      <ReproduceThis name="embeddings" request={snippetPrompt(inputs, result.tokens, { position })} />
       <div className="explore-two">
         <div className="explore-two__part">
           <h3 className="explore-panel__subtitle">Nearest neighbours{token ? <> of <code>{exactText(token.text)}</code></> : null}</h3>
           <p className="explore-panel__note">Cosine similarity of rows of the token table: 1 is the same direction, 0 unrelated, -1 opposite.</p>
           {similar}
-          <ReproduceThis name="neighbours" request={snippetPrompt(inputs, { position })} />
+          <ReproduceThis name="neighbours" request={snippetPrompt(inputs, result.tokens, { position })} />
         </div>
         <div className="explore-two__part">
           <h3 className="explore-panel__subtitle">The vocabulary map</h3>
           <VocabMap runId={inputs.runId} step={inputs.step} tokens={result.tokens} position={position} />
-          <ReproduceThis name="vocab_map" request={snippetPrompt(inputs, { position })} />
+          <ReproduceThis name="vocab_map" request={snippetPrompt(inputs, result.tokens, { position })} />
         </div>
       </div>
     </Panel>

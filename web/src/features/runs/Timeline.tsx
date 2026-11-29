@@ -331,6 +331,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
     ) : null;
 
   const attentionMeta = attention.data?.meta;
+  const snippetRunId = run.kind === "gpt" ? run.id : null;
   const layers = numberSetting(run, "n_layer");
   const heads = numberSetting(run, "n_head");
 
@@ -406,6 +407,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
           {(data) =>
             step === undefined ? null : (
               <AttentionView
+                snippetRunId={snippetRunId}
                 meta={data.meta}
                 frames={attentionFrames}
                 step={step}
@@ -424,7 +426,9 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
       <Section title="Surprise" lede="How unexpected the model finds each token of a passage, step by step: the loss, token by token." topic="timeline">
         <PassageForm passage={passage} preview={preview} onPassage={setPassage} />
         <ViewStates query={surprise} label="Scoring the passage at each step">
-          {(data) => (step === undefined ? null : <SurpriseView meta={data.meta} frames={surpriseFrames} step={step} missing={data.missing.includes(step)} />)}
+          {(data) => step === undefined ? null : (
+            <SurpriseView snippetRunId={snippetRunId} meta={data.meta} frames={surpriseFrames} step={step} missing={data.missing.includes(step)} />
+          )}
         </ViewStates>
       </Section>
 

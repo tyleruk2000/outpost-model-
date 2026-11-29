@@ -3,8 +3,8 @@
  * panel's state, how to run it, a copy button and what it prints. Loaded on first use.
  */
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { api } from "../api/client";
 import type { Snippet, SnippetName, SnippetRequest } from "../api/types";
 import { splitComment } from "./CodeExcerpt";
@@ -12,29 +12,28 @@ import { ExplainPanel } from "./ExplainPanel";
 import { Empty, ErrorState, Loading } from "./StateViews";
 import "./CodeExcerpt.css";
 
-/** The program for one panel's state: a saved checkpoint's answer never changes. */
-export function snippetQuery(name: SnippetName, request: SnippetRequest) {
+/** Keep requests for different panel inputs separate. */
+function snippetQuery(name: SnippetName, request: SnippetRequest) {
   return {
     queryKey: ["snippets", name, request] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) => api.post<Snippet>(`/api/snippets/${encodeURIComponent(name)}`, request, { signal }),
-    staleTime: Infinity,
   };
 }
 
 type Copied = "idle" | "copied" | "failed";
 
 export default function ReproduceBody({ name, request, emptyReason }: { name: SnippetName; request: SnippetRequest | null; emptyReason?: string }) {
-  const query = useQuery({ ...snippetQuery(name, request ?? { run_id: "" }), enabled: request !== null, placeholderData: keepPreviousData });
-  const [copied, setCopied] = useState<Copied>("idle");
-  const code = query.data?.code;
-  // A new program has not been copied yet.
-  useEffect(() => setCopied("idle"), [code]);
+  const query = useQuery({ ...snippetQuery(name, request ?? { run_id: "" }), enabled: request !== null });
 
   if (request === null) return <Empty title="Nothing to reproduce yet" hint={emptyReason} />;
   if (query.isPending) return <Loading label="Writing the snippet" />;
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
 
-  const snippet = query.data;
+  return <Program key={query.data.code} snippet={query.data} />;
+}
+
+function Program({ snippet }: { snippet: Snippet }) {
+  const [copied, setCopied] = useState<Copied>("idle");
   const lines = snippet.code.replace(/\n$/, "").split("\n");
   const copy = async () => {
     try {
@@ -45,20 +44,20 @@ export default function ReproduceBody({ name, request, emptyReason }: { name: Sn
     }
   };
   return (
-    <div className="reproduce__content" aria-busy={query.isPlaceholderData || undefined}>
+    <div className="reproduce__content">
       <p className="reproduce__how">
-        In a terminal, from the repository's folder: <code>cd server && uv run python</code>, then paste the program. It opens this lab's data folder and prints
-        the numbers this panel shows.
+        From the repository folder, start a fresh Python session with <code>cd server && uv run python</code>. Paste the program at the Python prompt and press Enter.
+        To use Python's paste mode, press F3 before pasting, then press F3 again and press Enter.
       </p>
-      <section className={query.isPlaceholderData ? "code-excerpt reproduce__code reproduce__code--stale" : "code-excerpt reproduce__code"} aria-label="The program">
+      <section className="code-excerpt" aria-label="The program">
         <header className="code-excerpt__header reproduce__header">
           <span className="code-excerpt__file">{snippet.name}.py</span>
           <span className="code-excerpt__line-ref">{lines.length} lines</span>
-          <button type="button" className="button button--small reproduce__copy" onClick={() => void copy()} disabled={query.isPlaceholderData}>
+          <button type="button" className="button button--small reproduce__copy" onClick={() => void copy()}>
             Copy
           </button>
           <span className="reproduce__copied" role="status" aria-live="polite">
-            {copied === "copied" ? "Copied" : copied === "failed" ? "Copying is not allowed here: select the code and copy it yourself." : ""}
+            {copied === "copied" ? "Copied" : copied === "failed" ? "Select the code and copy it manually. The browser could not copy it." : ""}
           </span>
         </header>
         <pre className="code-excerpt__body" tabIndex={0}>

@@ -13,6 +13,7 @@ import type { RunLossEval } from "../../api/types";
 import { formatCount, formatProbability } from "../../components/format";
 import { HeatLegend, Heatmap, stepOf } from "../../components/Heatmap";
 import { LineChart } from "../../components/LineChart";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
 import { exactText, type TokenShade, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { formatFit } from "./TimelineMap";
@@ -60,6 +61,7 @@ function strongest(row: number[], count: number): number[] {
 }
 
 export interface AttentionViewProps {
+  snippetRunId: string | null;
   meta: AttentionMeta;
   frames: { step: number; frame: AttentionFrame }[];
   step: number;
@@ -68,7 +70,7 @@ export interface AttentionViewProps {
   onStep: (step: number) => void;
 }
 
-export const AttentionView = memo(function AttentionView({ meta, frames, step, missing, onPosition, onStep }: AttentionViewProps) {
+export const AttentionView = memo(function AttentionView({ snippetRunId, meta, frames, step, missing, onPosition, onStep }: AttentionViewProps) {
   const { tokens, position, uniform_entropy: uniform } = meta;
   const at = frames.find((one) => one.step === step);
   const upTo = position + 1;
@@ -101,6 +103,12 @@ export const AttentionView = memo(function AttentionView({ meta, frames, step, m
       ) : (
         <Absent step={step} missing={missing} what="attention" />
       )}
+      {at && snippetRunId ? (
+        <ReproduceThis
+          name="timeline"
+          request={{ run_id: snippetRunId, step, steps: [step], ids: tokens.map((token) => token.id), position, layer: meta.layer, head: meta.head }}
+        />
+      ) : null}
       {frames.length > 0 ? (
         <>
           <h4 className="timeline__subtitle">Every step's row</h4>
@@ -145,13 +153,14 @@ export function surpriseShades(losses: (number | null)[], top: number): TokenSha
 }
 
 export interface SurpriseViewProps {
+  snippetRunId: string | null;
   meta: SurpriseMeta;
   frames: { step: number; frame: SurpriseFrame }[];
   step: number;
   missing: boolean;
 }
 
-export const SurpriseView = memo(function SurpriseView({ meta, frames, step, missing }: SurpriseViewProps) {
+export const SurpriseView = memo(function SurpriseView({ snippetRunId, meta, frames, step, missing }: SurpriseViewProps) {
   const at = frames.find((one) => one.step === step);
   const top = useMemo(() => surpriseTop(frames, meta.uniform_loss), [frames, meta.uniform_loss]);
   const shades = useMemo(() => (at ? surpriseShades(at.frame.losses, top) : undefined), [at, top]);
@@ -175,6 +184,9 @@ export const SurpriseView = memo(function SurpriseView({ meta, frames, step, mis
       )}
       <TokenStrip tokens={meta.tokens} shades={shades} marks={marks} label="The passage, each token shaded by its surprise at this step" showIds={false} />
       <HeatLegend domain={[0, top]} format={formatNats} caption="nats of surprise: the same scale at every step" />
+      {at && at.frame.mean !== null && snippetRunId ? (
+        <ReproduceThis name="surprise" request={{ run_id: snippetRunId, step, ids: meta.tokens.map((token) => token.id) }} />
+      ) : null}
       {frames.length > 0 ? (
         <LineChart series={series} xLabel="Step" yLabel="Mean surprise (nats)" markers={markers} references={references} height={180} formatY={formatNats} />
       ) : null}

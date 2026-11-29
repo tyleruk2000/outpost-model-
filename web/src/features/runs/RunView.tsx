@@ -137,7 +137,8 @@ export function RunView() {
             evals={evals}
             checkpoints={info.checkpoints}
             vocabSize={tokeniser.data?.vocab_size ?? null}
-            reproduceRunId={kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ? info.id : undefined}
+            reproduceRunId={info.kind === "gpt" ? info.id : undefined}
+            savedSteps={info.steps_available}
           />
         </RunSection>
         <RunSection title="Learning rate" topic="learning_rate">
