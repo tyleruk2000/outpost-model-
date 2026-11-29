@@ -259,7 +259,13 @@ export function Hardware({ run, steps }: HardwareProps) {
   const rows = hardware.data;
   const device = typeof run.config.device === "string" && run.config.device !== "auto" ? run.config.device : (lastOf(rows ?? [], (row) => row.gpu?.kind) ?? "cpu");
   const summary = useMemo(
-    () => (!live && run.hardware_summary ? run.hardware_summary : summariseSoFar(rows ?? [], steps, run.hardware_summary?.device ?? device, run.hardware_summary?.duration_s ?? 0)),
+    () => (!live && run.hardware_summary ? run.hardware_summary : summariseSoFar(
+            rows ?? [],
+            steps,
+            run.hardware_summary?.device ?? device,
+            run.hardware_summary?.duration_s ?? 0,
+            run.hardware_summary?.session ?? null,
+          )),
     [live, run.hardware_summary, rows, steps, device],
   );
 

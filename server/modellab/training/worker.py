@@ -15,7 +15,9 @@ each row. It reads only the step the run has reported; the training loop knows
 nothing of it. It also guards the disk: below three checkpoints' worth of free space the
 run is warned about (`run.warning`, once), and below two it is stopped as a person's
 stop would (its last save still fits, with one to spare), with a `disk_low` error. A
-run stopped that way does not hand over to the
+run that fails with its disk out of space (judged by the free space left when it
+fails, since PyTorch's save does not say why it failed) ends the same way. A run
+stopped either way does not hand over to the
 next queued run, which would only fill the same disk: the queue waits until a run is
 next started or carried on, or the lab next starts.
 
@@ -29,6 +31,7 @@ import errno
 import logging
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -259,6 +262,8 @@ class TrainingWorker:
         self._device: str | None = None
         self._step_now = 0
         self._low_disk: dict | None = None
+        # The size of one checkpoint of the active run, or None while it is not known.
+        self._checkpoint_bytes: Callable[[], int | None] = lambda: None
 
     @property
     def active_run_id(self) -> str | None:
@@ -624,6 +629,7 @@ class TrainingWorker:
         self._stop_requested = False
         self._stop_seen = False
         self._low_disk = None
+        self._checkpoint_bytes = lambda: None
         self._device = device
         self._step_now = resume_step or 0
         try:
@@ -652,9 +658,10 @@ class TrainingWorker:
         run_id = run.id
         try:
             per_checkpoint = checkpoint_estimate(kind, run.config, inputs)
+            # The kind's estimate if it has one, else the size of the run's latest checkpoint.
+            self._checkpoint_bytes = lambda: per_checkpoint or self.store.latest_checkpoint_bytes(run_id)
             guard = hardware.LowDiskGuard(
-                # The kind's estimate if it has one, else the size of the run's latest checkpoint.
-                lambda: per_checkpoint or self.store.latest_checkpoint_bytes(run_id),
+                self._checkpoint_bytes,
                 warn=lambda free, size: self._warn_low_disk(run_id, free, size),
                 stop=lambda free, size: self._stop_for_low_disk(run_id, free, size),
             )
@@ -727,33 +734,36 @@ class TrainingWorker:
         """The background thread: train, then record how the run ended."""
         run_id = ctx.run.id
         error = None
-        disk_full = False
+        disk_full: str | None = None
         began = time.monotonic()
         try:
             kind.train(ctx)
         except Exception as caught:  # any failure must end the run as failed, not kill the thread
             logger.exception("Run %s failed", run_id)
             error = error_info(caught)
-            disk_full = is_disk_full(caught)
+            # Asked now, while the save that failed (if one did) still holds its space.
+            disk_full = self._ran_out_of_disk(run_id, caught)
         # Stopped first, with the lock released: the sampler's disk guard takes it.
         with self._changed:
             sampler, low_disk = self._sampler, self._low_disk
         if sampler is not None:
             sampler.stop()
-        # Stopped by the disk guard: told to stop and saved, or the disk filled after
-        # it was asked to. Any other failure is recorded as what it was, and a run that
-        # took its last step before hearing the stop has finished.
-        stopped_for_disk = low_disk is not None and ((error is None and self._stop_seen) or disk_full)
-        if stopped_for_disk and disk_full:
-            # The file the save cut short goes; the checkpoints before it are whole.
+        if error is not None:
+            # Whatever went wrong, a save it cut short is never read: its file goes.
             self._quietly(self.store.remove_partial_saves, run_id)
-        self._quietly(self._record_summary, run_id, ctx.device, time.monotonic() - began)
+        # Stopped for the disk: the guard asked and the run stopped and saved, or it
+        # failed with the disk out of space. Any other failure is recorded as what it
+        # was, and a run that took its last step before hearing the guard has finished.
+        stopped_for_disk = disk_full is not None or (low_disk is not None and error is None and self._stop_seen)
+        self._quietly(
+            self._record_summary, run_id, ctx.device, time.monotonic() - began, sampler.session if sampler else None
+        )
         held = False
         with self._changed:
             try:
                 if stopped_for_disk:
                     status: RunStatus = "stopped"
-                    error = self._low_disk_error(run_id, low_disk)
+                    error = self._low_disk_error(run_id, low_disk, disk_full)
                     held = True
                 elif error is not None:
                     status = "failed"
@@ -785,9 +795,31 @@ class TrainingWorker:
         # with the lock released: its inputs load while requests carry on.
         self._hand_over_safely()
 
-    def _low_disk_error(self, run_id: str, low_disk: dict) -> dict:
-        """The `disk_low` error a run stopped by the guard ends with: what was free, and
-        what to do, which depends on whether it has a checkpoint to carry on from."""
+    def _ran_out_of_disk(self, run_id: str, error: BaseException) -> str | None:
+        """Whether the run that failed with `error` failed because its disk is full: the
+        error says so (an `OSError` out of space), or less than one checkpoint's worth
+        is free where the run's folder is. PyTorch's own save on a full disk raises a
+        plain RuntimeError ("unexpected pos ..."), with no sign of the cause, so the
+        disk itself is asked. Returns why, for the error's detail, or None."""
+        if is_disk_full(error):
+            return f"{type(error).__name__}: {error}"
+        try:
+            size = self._checkpoint_bytes()
+            free = hardware._disk_free(self.store.root / run_id)
+        except Exception:
+            return None
+        if size and free is not None and free < size:
+            return (
+                f"{type(error).__name__}: {error} (with {hardware.gigabytes(free)} free, "
+                f"less than one checkpoint, {hardware.gigabytes(size)})"
+            )
+        return None
+
+    def _low_disk_error(self, run_id: str, low_disk: dict | None, detail: str | None = None) -> dict:
+        """The `disk_low` error a run stopped for the disk ends with: what was free (the
+        guard's message, or that a save ran out of space), what to do, which depends on
+        whether it has a checkpoint to carry on from, and as `detail` the error that
+        stopped it, if one did."""
         try:
             checkpoints = self.store.get(run_id, measure=False).checkpoints
         except Exception:
@@ -800,16 +832,21 @@ class TrainingWorker:
             f"Free some space (delete snapshots or runs you no longer need), {then}. "
             "Runs waiting in the queue stay queued until a run is next started or carried on."
         )
-        return {**low_disk, "hint": hint}
+        found = low_disk or {
+            "code": "disk_low",
+            "message": "Training stopped: the disk that holds this run's folder ran out of space while it was saving.",
+        }
+        return {**found, "hint": hint, **({"detail": detail} if detail else {})}
 
-    def _record_summary(self, run_id: str, device: str, seconds: float) -> None:
+    def _record_summary(self, run_id: str, device: str, seconds: float, session: str | None = None) -> None:
         """Write the run's hardware summary, from all its hardware rows and steps; the
-        time is added to that of its earlier sessions (it may have been carried on)."""
+        time is added to that of its earlier sessions (it may have been carried on), and
+        `session`, the sampler's, is noted as counted."""
         earlier = self.store.get(run_id, measure=False).hardware_summary or {}
         duration = float(earlier.get("duration_s") or 0.0) + seconds
         steps = [row for row in self.store.read_metrics(run_id) if row.get("type") == "run.step"]
         summary = hardware.summarise(self.store.read_hardware(run_id), steps, device, duration)
-        self.store.update_status(run_id, {"hardware_summary": summary})
+        self.store.update_status(run_id, {"hardware_summary": {**summary, "session": session}})
 
     @staticmethod
     def _quietly(call, *args) -> None:

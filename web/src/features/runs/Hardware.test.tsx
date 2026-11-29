@@ -112,10 +112,12 @@ describe("mergeHardware", () => {
   it("counts training time over sessions without the time a run sat stopped", () => {
     const day = 86_400;
     // Session one: 10 s, kept by the server as the earlier sessions' time when it ended.
-    const earlier = [reading(0, 1000, { elapsed_s: 0 }), reading(5, 1010, { elapsed_s: 10 })];
+    const earlier = [reading(0, 1000, { elapsed_s: 0, session: "one" }), reading(5, 1010, { elapsed_s: 10, session: "one" })];
+    // Just carried on, before the new session's first reading: only the stored time.
+    expect(trainingSeconds(earlier, 10, "one")).toBe(10);
     // Carried on a day later: 4 s so far.
-    const later = [reading(5, 1000 + day, { elapsed_s: 0 }), reading(8, 1004 + day, { elapsed_s: 4 })];
-    expect(trainingSeconds([...earlier, ...later], 10)).toBe(14);
+    const later = [reading(5, 1000 + day, { elapsed_s: 0, session: "two" }), reading(8, 1004 + day, { elapsed_s: 4, session: "two" })];
+    expect(trainingSeconds([...earlier, ...later], 10, "one")).toBe(14);
     // Readings without elapsed_s: gaps between readings, each at most a few intervals.
     const old = [reading(0, 1000), reading(5, 1002), reading(5, 1002 + day), reading(8, 1004 + day)];
     expect(trainingSeconds(old, 0)).toBe(10);
@@ -262,7 +264,12 @@ describe("Run header and the disk", () => {
       status: "stopped",
       step: 40,
       checkpoints: [40],
-      error: { code: "disk_low", message: "Training stopped: only 10 MB is free.", hint: "Free some space, then carry the run on." },
+      error: {
+        code: "disk_low",
+        message: "Training stopped: only 10 MB is free.",
+        hint: "Free some space, then carry the run on.",
+        detail: "RuntimeError: [enforce fail at inline_container.cc:671] . unexpected pos 704 vs 598",
+      },
     });
     fakeFetch(routes([], stopped));
     renderRun();
@@ -270,5 +277,6 @@ describe("Run header and the disk", () => {
     expect(alert).toHaveTextContent("The lab stopped the run after step 40");
     expect(alert).toHaveTextContent("only 10 MB is free");
     expect(alert).toHaveTextContent("disk_low");
+    expect(alert).toHaveTextContent("What failed: RuntimeError: [enforce fail at inline_container.cc:671]");
   });
 });

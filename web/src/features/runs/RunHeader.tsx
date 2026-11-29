@@ -127,6 +127,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           <p className="run-failure__title">The lab stopped the run after step {formatCount(run.step)}</p>
           <p>{run.error.message}</p>
           {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
+          {run.error.detail ? <p className="run-failure__hint">What failed: {run.error.detail}</p> : null}
           <p className="run-failure__footer">
             <code>{run.error.code}</code>
           </p>

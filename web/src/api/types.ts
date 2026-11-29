@@ -18,6 +18,8 @@ export interface ErrorInfo {
   code: ErrorCode | (string & {});
   message: string;
   hint: string | null;
+  /** The error underneath, as it was raised, where the lab names a cause of its own (a run stopped for the disk). */
+  detail?: string;
 }
 
 /** Every code the server can send. Unknown codes are still accepted as strings. */
@@ -314,7 +316,7 @@ export interface GpuSample {
   temperature_c: number | null;
   /** The card's memory; on a Mac, what Metal recommends one program use at most. */
   total_bytes: number | null;
-  /** Why a figure is missing on this kind of GPU (Apple's does not report how busy it is). */
+  /** Why a figure is missing on this kind of GPU (PyTorch has no way to ask how busy Apple's is). */
   note?: string;
 }
 
@@ -350,6 +352,8 @@ export interface RunHardwareRow extends HardwareSample {
   step: number;
   /** Seconds since this session of the run started, on a clock that never steps back. */
   elapsed_s?: number;
+  /** Names the session (a run carried on has several), so its rows can be told from earlier ones'. */
+  session?: string;
   /** What the run's folder holds: on the first row and then every 30 seconds. */
   run_bytes?: number | null;
 }
@@ -371,6 +375,8 @@ export interface HardwareSummary {
   /** Time spent training, over every session of the run. */
   duration_s: number;
   device: Device | (string & {});
+  /** The session whose time `duration_s` last took in; null for none recorded. */
+  session?: string | null;
 }
 
 /** `POST /api/runs`. */

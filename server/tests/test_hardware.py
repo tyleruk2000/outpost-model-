@@ -266,6 +266,8 @@ def test_the_sampler_writes_rows_with_the_current_step_and_measures_the_folder_l
     # Seconds since the session started, on a clock that never steps back.
     elapsed = [row["elapsed_s"] for row in rows]
     assert elapsed[0] == 0 and elapsed == sorted(elapsed)
+    # One session, named on every row.
+    assert {row["session"] for row in rows} == {sampler.session}
     assert SAMPLE_KEYS <= set(rows[0])
     steps = [row["step"] for row in rows]
     assert steps == sorted(steps) and steps[0] == 0 and steps[-1] == 5
@@ -396,6 +398,17 @@ def test_thinning_keeps_every_memory_peak_and_dip():
     assert max(row["rss_bytes"] for row in thinned) == 123_456
 
 
+@pytest.mark.parametrize("memory", [None, 1000], ids=["unread", "flat"])
+def test_thinning_keeps_points_spread_evenly_when_memory_says_nothing(memory):
+    rows = [{"step": index, "rss_bytes": memory, "gpu": None} for index in range(9000)]
+    thinned = hardware.thin(rows, 2000)
+    assert 1000 <= len(thinned) <= 2000
+    steps = [row["step"] for row in thinned]
+    gaps = [later - earlier for earlier, later in zip(steps, steps[1:], strict=False)]
+    # No stretch of the run is left bare: the widest gap is a bucket's width or so.
+    assert max(gaps) <= 2 * 9000 / len(thinned)
+
+
 def test_the_summary_takes_peaks_and_the_mean_speed():
     rows = [
         {"rss_bytes": 100, "gpu": None},
@@ -453,7 +466,9 @@ def test_a_run_records_hardware_rows_apart_from_its_metrics_and_a_summary_at_the
     assert any(event["type"] == "run.hardware" and event["run_id"] == run["id"] for event in events)
 
     summary = finished["hardware_summary"]
-    assert set(summary) == {"peak_rss_bytes", "peak_gpu_bytes", "mean_tokens_per_s", "duration_s", "device"}
+    assert set(summary) == {"peak_rss_bytes", "peak_gpu_bytes", "mean_tokens_per_s", "duration_s", "device", "session"}
+    # The session counted is the one whose rows the run has.
+    assert summary["session"] == rows[-1]["session"]
     assert summary["device"] == "cpu" and summary["peak_gpu_bytes"] is None
     assert summary["peak_rss_bytes"] == max(row["rss_bytes"] for row in rows)
     assert summary["mean_tokens_per_s"] > 0 and summary["duration_s"] > 0
@@ -588,7 +603,7 @@ def test_low_disk_warns_once_then_stops_the_run_keeping_its_checkpoints_and_hold
 
     disk.free = int(size * 2.5)  # under three checkpoints: a warning, once
     wait_for(lambda: get_run(lab.client, run["id"])["warning"], timeout=10)
-    time.sleep(0.1)  # several samples more, still under two checkpoints
+    time.sleep(0.1)  # several samples more, still under three checkpoints
     warnings = [event for event in events if event["type"] == "run.warning"]
     assert len(warnings) == 1
     assert warnings[0]["run_id"] == run["id"] and warnings[0]["code"] == "disk_low"
@@ -659,13 +674,102 @@ def test_another_failure_after_the_guard_fired_is_recorded_as_what_it_was(lab, m
         monkeypatch.setattr(hardware, "_disk_free", disk)
         run = post_gate_kind(lab, "full-disk", unrelated=True)
         wait_for(lambda: get_run(lab.client, run["id"])["checkpoints"] == [1], timeout=10)
-        disk.free = 10
+        size = (lab.data_dir / "runs" / run["id"] / "checkpoints" / "step_1.pt").stat().st_size
+        # Under two checkpoints, so the guard stops the run; over one, so the disk had room.
+        disk.free = int(size * 1.5)
         failed = wait_for_status(lab.client, run["id"], "stopped", "failed")
         assert failed["status"] == "failed"
         assert failed["error"]["code"] == "training_failed" and "something else broke" in failed["error"]["message"]
+        # The save it cut short goes all the same.
+        assert list((lab.data_dir / "runs" / run["id"]).rglob("*.tmp")) == []
         no_sampler_left()
     finally:
         registry.unregister(kind.id)
+
+
+needs_dev_full = pytest.mark.skipif(not Path("/dev/full").exists(), reason="no /dev/full on this machine")
+
+
+@needs_dev_full
+def test_torch_save_on_a_full_disk_raises_a_plain_runtime_error():
+    # What the worker must recognise: PyTorch's own save, on a device that is always
+    # full, says nothing of the disk. Its errors carry no errno and no OSError.
+    with pytest.raises(RuntimeError) as raised:
+        torch.save({"table": torch.zeros(100_000)}, "/dev/full")
+    from modellab.training.worker import is_disk_full
+
+    assert not isinstance(raised.value, OSError)
+    assert not is_disk_full(raised.value)
+
+
+class RealSaveKind(GateKind):
+    """Saves a checkpoint at step 1, waits for its gate, then saves its next step the
+    way a full disk fails a real save: a temporary file left part-written, and
+    PyTorch's own error from saving onto `/dev/full`."""
+
+    id = "real-save"
+    name = "Saves onto a full device"
+
+    def train(self, ctx: TrainContext) -> None:
+        ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": 1, "loss": 1.0})
+        torch.save({"table": torch.zeros(1000)}, ctx.store.checkpoint_path(ctx.run.id, 1))
+        ctx.report({"type": "run.step", "run_id": ctx.run.id, "step": 2, "loss": 1.0})
+        self.gate(ctx.run.id).wait(10)
+        partial = ctx.store.checkpoint_path(ctx.run.id, 2)
+        partial.with_name(f".{partial.name}.tmp").write_bytes(b"cut short")
+        torch.save({"table": torch.zeros(100_000)}, "/dev/full")
+
+
+@pytest.fixture
+def real_save():
+    kind = RealSaveKind()
+    registry.register(kind)
+    yield kind
+    kind.open_all()
+    registry.unregister(kind.id)
+
+
+@needs_dev_full
+def test_a_real_save_failing_with_the_disk_nearly_full_is_a_low_disk_stop(lab, gate, real_save, monkeypatch):
+    # The sampler's default interval: its first sample sees plenty of room, and the
+    # failure comes before the next, so the guard itself never fires.
+    disk = Disk(10**15)
+    monkeypatch.setattr(hardware, "_disk_free", disk)
+    run = post_gate_kind(lab, "real-save")
+    waiting = post_gate(lab, "waiting")
+    wait_for(lambda: get_run(lab.client, run["id"])["checkpoints"] == [1], timeout=10)
+    size = (lab.data_dir / "runs" / run["id"] / "checkpoints" / "step_1.pt").stat().st_size
+    disk.free = size // 2  # less than one checkpoint
+    real_save.open(run["id"])
+    stopped = wait_for_status(lab.client, run["id"], "stopped", "failed")
+    assert stopped["status"] == "stopped"
+    assert stopped["error"]["code"] == "disk_low"
+    assert "ran out of space" in stopped["error"]["message"]
+    assert "unexpected pos" in stopped["error"]["detail"]  # the real error, kept
+    assert "checkpoint at step 1" in stopped["error"]["hint"]
+    assert stopped["checkpoints"] == [1]
+    assert list((lab.data_dir / "runs" / run["id"]).rglob("*.tmp")) == []
+    no_sampler_left()
+    time.sleep(0.2)
+    assert get_run(lab.client, waiting["id"])["status"] == "queued"
+
+
+@needs_dev_full
+def test_a_real_save_failing_with_room_on_the_disk_is_a_failure(lab, gate, real_save, monkeypatch):
+    disk = Disk(10**15)
+    monkeypatch.setattr(hardware, "_disk_free", disk)
+    run = post_gate_kind(lab, "real-save")
+    waiting = post_gate(lab, "waiting")
+    wait_for(lambda: get_run(lab.client, run["id"])["checkpoints"] == [1], timeout=10)
+    real_save.open(run["id"])
+    failed = wait_for_status(lab.client, run["id"], "stopped", "failed")
+    assert failed["status"] == "failed"
+    assert failed["error"]["code"] == "training_failed" and "unexpected pos" in failed["error"]["message"]
+    assert list((lab.data_dir / "runs" / run["id"]).rglob("*.tmp")) == []
+    # Not the disk: the queue moves on.
+    wait_for_status(lab.client, waiting["id"], "running")
+    gate.open(waiting["id"])
+    wait_for_status(lab.client, waiting["id"], "finished")
 
 
 def test_disk_full_errors_are_told_apart_from_others():

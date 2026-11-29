@@ -13,9 +13,9 @@ run. Where the figures come from:
 - the process and the machine: `psutil` (the lab's processor share, its threads and
   memory; the machine's available and total memory);
 - free disk: `shutil.disk_usage` on the filesystem holding the run's folder;
-- Apple's GPU (`mps`): PyTorch's own counters. Apple does not report how busy its
-  GPU is, or its temperature, to programs like this one, so those are None, with a
-  note saying so rather than a guess;
+- Apple's GPU (`mps`): PyTorch's own counters. PyTorch has no way to ask how busy
+  Apple's GPU is, or how hot (macOS shows how busy in Activity Monitor), so those are
+  None, with a note saying so rather than a guess;
 - NVIDIA's GPU (`cuda`): memory from PyTorch, and how busy the card is and its
   temperature from `nvidia-smi` if it is installed, asked at most every
   `NVIDIA_SMI_SECONDS`, with a time limit.
@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import threading
 import time
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 
@@ -353,6 +354,9 @@ class HardwareSampler:
         self._lock = threading.Lock()
         self._next_size = 0.0
         self._started: float | None = None
+        # Names this session of the run, so a reader can tell one session's rows (and
+        # their `elapsed_s`) from another's.
+        self.session = uuid.uuid4().hex[:12]
         # The kinds of failure to record a row already logged, each logged once.
         self._failures_logged: set[str] = set()
         self.latest: dict | None = None
@@ -394,6 +398,7 @@ class HardwareSampler:
             # Seconds since this sampler (this session of the run) started, on a clock
             # that never steps back as the wall clock `t` can.
             "elapsed_s": began - self._started,
+            "session": self.session,
             **self._machine.sample(self.device, self.run_dir),
         }
         if began >= self._next_size:
@@ -484,12 +489,14 @@ _KEPT_EXTREMES: tuple[Callable[[dict], int | None], ...] = (lambda row: row.get(
 
 
 def _extremes(pairs: list[tuple[int, dict]], limit: int) -> list[tuple[int, dict]]:
-    """At most `limit` of `pairs`, in order: the first and last, and in each of equal
-    runs of neighbours the rows with the lowest and highest memory figures, so no
-    peak (or dip) is ever thinned away."""
+    """At most `limit` of `pairs`, in order. First, in each of equal runs of
+    neighbours, the rows with the lowest and highest memory figures, so no peak (or
+    dip) is thinned away; then, filling the rest of the limit, rows evenly spaced over
+    all of them, so the points stay spread out whatever the memory does (flat, or
+    never read)."""
     if len(pairs) <= limit:
         return pairs
-    buckets = max(1, (limit - 2) // (2 * len(_KEPT_EXTREMES)))
+    buckets = max(1, (limit // 2) // (2 * len(_KEPT_EXTREMES)))
     size = math.ceil(len(pairs) / buckets)
     kept = {0, len(pairs) - 1}
     for start in range(0, len(pairs), size):
@@ -499,6 +506,8 @@ def _extremes(pairs: list[tuple[int, dict]], limit: int) -> list[tuple[int, dict
             if known:
                 kept.add(min(known, key=lambda index: read(pairs[index][1])))
                 kept.add(max(known, key=lambda index: read(pairs[index][1])))
+    rest = [index for index in range(len(pairs)) if index not in kept]
+    kept.update(_evenly(rest, limit - len(kept)))
     return [pairs[index] for index in sorted(kept)]
 
 
