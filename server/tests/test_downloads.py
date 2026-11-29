@@ -948,3 +948,192 @@ def test_an_interrupted_dataset_is_retried_from_its_finished_download(site, api,
     assert store.read_dataset(lab.data_dir, dataset_id).error["code"] == "dataset_interrupted"
     assert lab.client.post(f"/api/datasets/{dataset_id}/retry").status_code == 200
     assert made(lab, dataset_id).status == "ready" and len(site.requests) == asked
+
+
+# ---------------------------------------------------------------- records made or edited by hand
+
+
+def crafted(data_dir, download_id: str, **fields) -> None:
+    """A record written into the downloads folder by hand, as an attacker or a mistake might."""
+    import json
+
+    folder = data_dir / "downloads"
+    folder.mkdir(parents=True, exist_ok=True)
+    record = {"id": download_id, "title": "x", "url": "http://127.0.0.1:1/x", "state": "queued", "received_bytes": 0,
+              "total_bytes": None, "expected_bytes": None, "created_at": "2026-11-29T00:00:00+00:00", "events": [],
+              "purpose": {"kind": "dataset", "dataset_id": "d0d0d0d0d0d0", "key": "source 0"}, **fields}  # fmt: skip
+    (folder / f"{download_id}.json").write_text(json.dumps(record), encoding="utf-8")
+
+
+def test_a_record_whose_path_leads_outside_is_set_aside_and_never_acted_on(tmp_path):
+    victim = tmp_path / "outside" / "victim.txt"
+    victim.parent.mkdir()
+    victim.write_text("keep me", encoding="utf-8")
+    data = tmp_path / "data"
+    cases = {
+        "aaaaaaaaaaa1": {"state": "completed", "file_path": "../outside/victim.txt", "file_name": "victim.txt"},  # remove
+        "aaaaaaaaaaa2": {"state": "queued", "file_path": "../../outside/victim.txt", "file_name": "../../outside/victim.txt"},  # cancel
+        "aaaaaaaaaaa3": {"state": "paused", "file_path": str(victim), "file_name": str(victim)},  # forget_dataset
+        "aaaaaaaaaaa4": {"state": "queued", "file_path": str(victim), "file_name": "victim.txt"},  # taken as "already in place"
+        "../escaping0": {"state": "queued", "file_path": "downloads/files/x/y", "file_name": "y"},
+    }
+    for download_id, fields in cases.items():
+        if "/" not in download_id:
+            crafted(data, download_id, **fields)
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    service.start_scheduler()
+    try:
+        assert service.lists()["history_total"] == 0 and service.lists()["in_progress"] == []
+        for download_id in [key for key in cases if "/" not in key]:
+            with pytest.raises(LabError) as caught:
+                service.remove(download_id)
+            assert caught.value.code == "download_not_found"
+            with pytest.raises(LabError):
+                service.cancel(download_id)
+            assert (data / "downloads" / f"{download_id}.json.quarantined").is_file()
+        service.forget_dataset("d0d0d0d0d0d0")
+        time.sleep(0.2)  # the queue has had its chance to act on any of them
+        assert victim.read_text(encoding="utf-8") == "keep me"
+    finally:
+        service.close()
+
+
+def test_a_record_whose_folder_is_a_link_elsewhere_is_set_aside(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "f.bin").write_bytes(b"theirs")
+    data = tmp_path / "data"
+    (data / "downloads" / "files").mkdir(parents=True)
+    (data / "downloads" / "files" / "bbbbbbbbbbbb").symlink_to(outside, target_is_directory=True)
+    crafted(data, "bbbbbbbbbbbb", state="completed", file_path="downloads/files/bbbbbbbbbbbb/f.bin", file_name="f.bin")
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    with pytest.raises(LabError):
+        service.remove("bbbbbbbbbbbb")
+    assert (outside / "f.bin").read_bytes() == b"theirs"
+
+
+def test_the_one_deletion_helper_refuses_a_path_outside_the_download_folder(tmp_path):
+    outside = tmp_path / "victim.txt"
+    outside.write_text("keep me", encoding="utf-8")
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    record = service._records[service.start("https://example.org/f.bin", "F", "f.bin")["id"]]
+    service._remove(record, outside)
+    service._remove(record, service.folder_of(record) / ".." / ".." / ".." / ".." / "victim.txt")
+    assert outside.read_text(encoding="utf-8") == "keep me"
+
+
+# ---------------------------------------------------------------- the person's pause or cancel stands
+
+
+def held(service, name: str):
+    """Hold the service's worker as it enters `service.<name>`: returns (reached, go)."""
+    reached, go = threading.Event(), threading.Event()
+    real = getattr(service, name)
+
+    def wrapper(*args, **kwargs):
+        reached.set()
+        assert go.wait(10)
+        return real(*args, **kwargs)
+
+    setattr(service, name, wrapper)
+    return reached, go
+
+
+def test_a_pause_as_the_in_place_check_begins_stays_paused(site, tmp_path):
+    data = payload(30_000)
+    site.files["f.bin"] = Served(data)
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    (service.data_dir / made["file_path"]).write_bytes(data)  # in place, the record not yet saying so
+    reached, go = held(service, "_in_place_and_whole")
+    service.start_scheduler()
+    try:
+        assert reached.wait(5)
+        service.pause(made["id"])
+        go.set()
+        until(lambda: stopped(service, made["id"]))
+        assert service.get(made["id"])["state"] == "paused"  # not left "verifying" with no worker
+        service.resume(made["id"])
+        assert settle(service, made["id"])["state"] == "completed" and site.requests == []
+    finally:
+        go.set()
+        service.close()
+
+
+def test_a_cancel_during_the_check_of_a_file_already_in_place_removes_it(site, tmp_path):
+    data = payload(30_000)
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=len(data))
+    final = service.data_dir / made["file_path"]
+    final.write_bytes(data)
+    reached, go = held(service, "_hash")
+    service.start_scheduler()
+    try:
+        assert reached.wait(5)
+        service.cancel(made["id"])
+        go.set()
+        until(lambda: stopped(service, made["id"]))
+        assert service.get(made["id"])["state"] == "cancelled" and not final.exists()
+    finally:
+        go.set()
+        service.close()
+
+
+def test_a_cancel_during_the_last_check_of_a_bad_file_makes_no_more_requests_even_after_a_restart(site, manager, tmp_path):
+    site.files["f.bin"] = Served(payload(30_000))
+    first = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = first.start(site.url("f.bin"), "F", "f.bin", expected_bytes=30_000, sha256="0" * 64)
+    reached, go = held(first, "_hash")
+    first.start_scheduler()
+    try:
+        assert reached.wait(5)
+        first.cancel(made["id"])
+        go.set()
+        until(lambda: stopped(first, made["id"]))
+        assert first.get(made["id"])["state"] == "cancelled" and len(site.requests) == 1
+        assert not list((first.data_dir / made["file_path"]).parent.iterdir())
+    finally:
+        go.set()
+        first.close()
+    second = manager()  # the lab starts again
+    time.sleep(0.3)
+    assert second.get(made["id"])["state"] == "cancelled" and len(site.requests) == 1
+
+
+def test_a_pause_while_a_bad_file_is_checked_is_not_overwritten_by_its_refetch(site, tmp_path):
+    site.files["f.bin"] = Served(payload(30_000))
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=30_000, sha256="0" * 64)
+    reached, go = held(service, "_hash")
+    service.start_scheduler()
+    try:
+        assert reached.wait(5)
+        service.pause(made["id"])
+        go.set()
+        until(lambda: stopped(service, made["id"]))
+        assert service.get(made["id"])["state"] == "paused" and len(site.requests) == 1
+    finally:
+        go.set()
+        service.close()
+
+
+def test_the_attempts_do_not_reset_unless_the_kept_part_grows(site, manager):
+    # A server that ignores ranges and drops each time: every attempt starts again from
+    # nothing, so the part never grows past its best, and the download gives up.
+    site.files["f.bin"] = Served(payload(200_000), ranges=False, drops=[50_000] * 20)
+    service = manager(attempts=4)
+    done = settle(service, service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=200_000)["id"])
+    assert done["state"] == "needs_attention" and done["error"]["code"] == "gave_up" and len(site.requests) <= 5
+
+
+def test_raising_the_speed_limit_takes_effect_at_once(site, manager):
+    data = payload(400_000)
+    site.files["f.bin"] = Served(data)
+    service = manager()
+    service.update_settings({"rate_limit_bytes_per_second": 16_000})
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=len(data))
+    until(lambda: service.get(made["id"])["received_bytes"] > 0)
+    began = time.monotonic()
+    service.update_settings({"rate_limit_bytes_per_second": None})
+    settle(service, made["id"])
+    assert time.monotonic() - began < 2.0  # at 16 kB/s what was left would take over 20 s

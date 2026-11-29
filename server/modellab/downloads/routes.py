@@ -7,6 +7,8 @@ before a dataset is made from it: like everything else the lab fetches, only bec
 the person asked.
 """
 
+from dataclasses import replace
+
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
@@ -14,9 +16,11 @@ from modellab import hardware
 from modellab.datasets import fetch as fe
 from modellab.datasets.sources import MAX_BYTES, max_dataset_bytes
 from modellab.downloads import fetcher
-from modellab.downloads.service import MAX_CONCURRENCY, DownloadService
+from modellab.downloads.service import MAX_CONCURRENCY, MIN_RATE_LIMIT, DownloadService
 
 router = APIRouter()
+
+CHECK_SECONDS = 10.0  # the most `POST /api/downloads/check` waits for a server to start answering
 
 
 def _service(request: Request) -> DownloadService:
@@ -51,7 +55,7 @@ class SettingsChange(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     concurrency: StrictInt | None = Field(default=None, ge=1, le=MAX_CONCURRENCY)
-    rate_limit_bytes_per_second: StrictInt | None = Field(default=None, ge=1)
+    rate_limit_bytes_per_second: StrictInt | None = Field(default=None, ge=MIN_RATE_LIMIT)
 
 
 @router.put("/api/downloads/settings")
@@ -84,7 +88,9 @@ def check_size(body: SizeCheck, request: Request) -> dict:
     spare and within the per-dataset cap."""
     service = _service(request)
     fe.check_url(body.url, resolve=False)
-    found = fetcher.probe(body.url, service.rules)
+    # Asked in the request, so held to a short first-byte time: a server that does not
+    # answer in 10 seconds is said so, rather than keeping the page waiting.
+    found = fetcher.probe(body.url, replace(service.rules, first_byte_seconds=min(service.rules.first_byte_seconds, CHECK_SECONDS)))
     free = hardware._probe(service.free_bytes, service.root)
     size = found["bytes"]
     cap = max_dataset_bytes()

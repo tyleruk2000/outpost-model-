@@ -99,6 +99,8 @@ class Transfer:
     remember: Callable[[dict], None]  # validators and where the bytes came from, kept for the next attempt
     note: Callable[[str], None]  # a line for the download's history
     check_disk: Callable[[], None]  # raises `DiskLow` when the disk is nearly full
+    discard: Callable[[], None] = lambda: None  # delete the partial file (the manager's own, checked, deletion)
+    limit_generation: Callable[[], int] = lambda: 0  # changes when the speed limit is changed
     etag: str | None = None
     last_modified: str | None = None
     served_by: str | None = None
@@ -169,7 +171,7 @@ def _changed(transfer: Transfer, headers: dict[str, str], host: str, total: int 
 
 
 def _restart(transfer: Transfer, why: str) -> str:
-    transfer.part.unlink(missing_ok=True)
+    transfer.discard()
     transfer.note(why)
     transfer.etag = transfer.last_modified = transfer.served_by = None
     transfer.served_bytes = None
@@ -178,6 +180,8 @@ def _restart(transfer: Transfer, why: str) -> str:
 
 def _attempt(transfer: Transfer) -> str:
     """One request: "done", or "restart" once a stale partial file has been removed."""
+    if transfer.should_stop():
+        raise fe.FetchStopped  # paused or cancelled: no request after that
     have = _size(transfer.part)
     transfer.progress(have, transfer.served_bytes or transfer.expected_bytes)
     headers: dict[str, str] = {}
@@ -241,7 +245,7 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
                 transfer.note("The server would not continue from where the download stopped (it sent the whole file), so it started again from the beginning.")
 
     if transfer.expected_bytes is not None and total is not None and total != transfer.expected_bytes:
-        transfer.part.unlink(missing_ok=True)
+        transfer.discard()
         raise Attention(
             "size_changed",
             f"The server says the file is {total:,} bytes, not the {transfer.expected_bytes:,} bytes this download was started for: "
@@ -268,7 +272,7 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
                 if received + len(piece) > limit:
                     if total is None and transfer.expected_bytes is not None:
                         file.close()
-                        transfer.part.unlink(missing_ok=True)
+                        transfer.discard()
                         raise Attention(
                             "size_changed",
                             f"More than the {transfer.expected_bytes:,} bytes this download was started for arrived: "
@@ -277,18 +281,18 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
                         )
                     if total is None:
                         file.close()
-                        transfer.part.unlink(missing_ok=True)
+                        transfer.discard()
                         raise Attention(
                             "too_large",
                             f"This file states no size and has gone past {limit:,} bytes, the most a dataset may take. It was stopped and nothing was kept.",
                             "Make the dataset from a smaller file.",
                         )
                     file.close()
-                    transfer.part.unlink(missing_ok=True)
+                    transfer.discard()
                     raise Retry("More data arrived than the server said the file holds. The lab will start this download again.")
                 wait = transfer.throttle(len(piece))
                 if wait > 0:
-                    _wait(answer, wait, transfer.should_stop)
+                    _wait(answer, wait, transfer.should_stop, transfer.limit_generation)
                 try:
                     file.write(piece)
                 except OSError as error:
@@ -303,7 +307,7 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
                     transfer.check_disk()
     on_disk = _size(transfer.part)
     if total is not None and on_disk > total:
-        transfer.part.unlink(missing_ok=True)
+        transfer.discard()
         raise Retry("More data arrived than the server said the file holds. The lab will start this download again.")
     if total is not None and on_disk < total:
         raise Retry("The connection closed before the file was complete. The lab will continue from where it stopped.")
@@ -311,14 +315,19 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
     return "done"
 
 
-def _wait(answer: fe.Stream, seconds: float, should_stop: Callable[[], bool]) -> None:
+def _wait(answer: fe.Stream, seconds: float, should_stop: Callable[[], bool], generation: Callable[[], int] = lambda: 0) -> None:
     """Wait for the speed limit, with the stall rule paused (the lab chose this slowness),
-    looking at the stop flag often enough that pausing stays quick."""
+    looking at the stop flag often enough that pausing stays quick. A change of the limit
+    ends the wait at once: the next slice asks the limiter again, so a raised limit takes
+    effect within a twentieth of a second."""
     deadline = time.monotonic() + seconds
+    began = generation()
     with answer.held():
         while (left := deadline - time.monotonic()) > 0:
             if should_stop():
                 raise fe.FetchStopped
+            if generation() != began:
+                return
             time.sleep(min(left, 0.05))
 
 

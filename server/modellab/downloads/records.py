@@ -14,6 +14,7 @@ import itertools
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections import deque
@@ -22,6 +23,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from modellab import hardware
+from modellab.datasets.sources import safe_file_name
 from modellab.downloads.plan import QueueItem, forecast_queue
 from modellab.errors import LabError
 
@@ -52,6 +54,8 @@ MAX_SAMPLES = 4000  # beyond this the samples file keeps every other one
 CHART_POINTS = 600  # the most points the speed chart is given
 HASH_BLOCK = 4 * 1024**2  # read this much at a time to check a checksum
 HISTORY_PAGE = 20
+HISTORY_KEEP = 200  # finished downloads kept in the history; older ones whose files are gone are let go
+_ID = re.compile(r"[0-9a-f]{12}")  # a download's id, as `service.start` makes them
 
 
 def _now() -> str:
@@ -66,10 +70,16 @@ def _epoch(iso: str | None) -> float | None:
     return None if iso is None else datetime.fromisoformat(iso).timestamp()
 
 
-def _write_json(path: Path, value: dict) -> None:
-    """Through a temporary file renamed into place: a crash leaves the old file or the new."""
+def _write_json(path: Path, value: dict, durable: bool = False) -> None:
+    """Through a temporary file renamed into place: a crash leaves the old file or the new.
+    `durable` also has it reach the disk itself before the rename (for a change that must
+    survive a power cut, such as a download completing)."""
     temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    with open(temporary, "w", encoding="utf-8") as file:
+        file.write(json.dumps(value, indent=2))
+        if durable:
+            file.flush()
+            os.fsync(file.fileno())
     os.replace(temporary, path)
 
 
@@ -146,11 +156,91 @@ class DownloadRecords:
     def _samples_path(self, download_id: str) -> Path:
         return self.root / f"{download_id}.samples.jsonl"
 
-    def part_path(self, record: dict) -> Path:
-        return self.data_dir / (record["file_path"] + PART_SUFFIX)
+    # Every path of a download is made from its id and its file name, never read from its
+    # record: a record is a file on disk, and one edited (or made) by hand must not lead
+    # the lab to read, replace or delete a file anywhere else. `_load` refuses a record
+    # whose stored path is not exactly this form.
+
+    def folder_of(self, record: dict) -> Path:
+        """The download's own folder, `downloads/files/<id>/`."""
+        return self.root / FILES / record["id"]
 
     def file_path(self, record: dict) -> Path:
-        return self.data_dir / record["file_path"]
+        return self.folder_of(record) / record["file_name"]
+
+    def part_path(self, record: dict) -> Path:
+        return self.folder_of(record) / (record["file_name"] + PART_SUFFIX)
+
+    def _inside(self, record: dict, path: Path) -> bool:
+        """Whether `path`, links followed, is in the download's own folder (which itself
+        must be where it should be, not a link elsewhere)."""
+        files = (self.root / FILES).resolve()
+        folder = self.folder_of(record)
+        try:
+            return folder.resolve() == files / record["id"] and Path(path).resolve().parent == files / record["id"]
+        except OSError:
+            return False
+
+    def _rename_into_place(self, record: dict) -> None:
+        """Give the whole, checked partial file its final name, both checked to be in the
+        download's own folder first."""
+        part, final = self.part_path(record), self.file_path(record)
+        if not (self._inside(record, part) and self._inside(record, final)):
+            raise OSError(f"{part} is not in download {record['id']}'s own folder")
+        os.replace(part, final)
+
+    def _remove_folder_if_empty(self, record: dict) -> None:
+        folder = self.folder_of(record)
+        if folder.resolve() == (self.root / FILES).resolve() / record["id"]:
+            try:
+                folder.rmdir()
+            except OSError:
+                pass  # not empty, or already gone
+
+    @staticmethod
+    def _durable(path: Path) -> None:
+        """Have a file's bytes reach the disk itself (fsync), so a power cut just after
+        cannot leave a completed record naming data that was never written."""
+        with open(path, "rb") as file:
+            os.fsync(file.fileno())
+
+    def _remove(self, record: dict, path: Path) -> None:
+        """Delete one of the download's own files: the one place a download's file is
+        deleted, checking first that it is in the download's own folder."""
+        if not self._inside(record, path):
+            logger.error("Refusing to delete %s: it is not in download %s's own folder", path, record["id"])
+            return
+        Path(path).unlink(missing_ok=True)
+
+    def _problem(self, record: object, stem: str) -> str | None:
+        """Why a stored record cannot be used, or None: its id, state and file name must
+        be of the lab's own forms, and its file path exactly `downloads/files/<id>/<name>`."""
+        if not isinstance(record, dict):
+            return "it is not a record"
+        stored = record.get("file_path")
+        if "file_name" not in record and isinstance(stored, str) and stored.count("/") == 3:
+            record["file_name"] = stored.rsplit("/", 1)[-1]  # written before records named their file; checked below
+        download_id, name = record.get("id"), record.get("file_name")
+        if not isinstance(download_id, str) or not _ID.fullmatch(download_id) or download_id != stem:
+            return "its id is not the one its file is named after"
+        if record.get("state") not in STATES:
+            return f"its state {record.get('state')!r} is not one the lab knows"
+        if not isinstance(name, str) or name != safe_file_name(name, "download") or name in (".", ".."):
+            return "its file name is not one the lab would make"
+        if record.get("file_path") != f"{FOLDER}/{FILES}/{download_id}/{name}":
+            return "its file path is not in its own folder"
+        if not isinstance(record.get("received_bytes"), int):
+            return "its progress is not a number"
+        return None
+
+    def _quarantine(self, path: Path, reason: str) -> None:
+        """Set aside a record that cannot be used: renamed (in the downloads folder) so it
+        is not read again, never acted on, and the reason logged."""
+        logger.warning("Setting aside the download record %s, which %s", path, reason)
+        try:
+            os.replace(path, path.with_name(path.name + ".quarantined"))
+        except OSError:
+            logger.exception("Could not set aside %s", path)
 
     def _read_settings(self) -> dict:
         try:
@@ -175,10 +265,14 @@ class DownloadRecords:
                 continue
             try:
                 record = json.loads(path.read_text(encoding="utf-8"))
-                if record["state"] not in STATES or record["id"] != path.stem:
-                    raise ValueError(record["state"])
-            except (OSError, ValueError, KeyError, TypeError):
-                logger.warning("Skipping the download record %s, which cannot be read", path)
+            except (OSError, ValueError):
+                self._quarantine(path, "cannot be read")
+                continue
+            problem = self._problem(record, path.stem)
+            if problem is None and not self._inside(record, self.file_path(record)):
+                problem = "has a folder that leads outside the downloads folder"
+            if problem is not None:
+                self._quarantine(path, problem)
                 continue
             self._records[record["id"]] = record
             if record["state"] in UNFINISHED:
@@ -194,9 +288,9 @@ class DownloadRecords:
         for stray in self.root.glob(".*.tmp"):
             stray.unlink(missing_ok=True)
 
-    def _save(self, record: dict) -> None:
+    def _save(self, record: dict, durable: bool = False) -> None:
         record["updated_at"] = _now()
-        _write_json(self._record_path(record["id"]), record)
+        _write_json(self._record_path(record["id"]), record, durable)
         self._last_save[record["id"]] = time.monotonic()
 
     def _event(self, record: dict, state: str, detail: str | None = None) -> None:
@@ -205,16 +299,28 @@ class DownloadRecords:
             line["detail"] = detail
         record["events"] = [*record.get("events", []), line][-EVENT_LIMIT:]
 
-    def _set_state(self, record: dict, state: str, detail: str | None = None) -> None:
+    def _set_state(self, record: dict, state: str, detail: str | None = None, durable: bool = False) -> None:
         """Move `record` to `state` (with a line of history), save and announce it; call with the lock held."""
         if record["state"] != state or detail:
             self._event(record, state, detail)
         record["state"] = state
         if state in FINISHED:
             record["finished_at"] = _now()
-        self._save(record)
+        self._save(record, durable)
         self._announce(record)
         self._wake.notify_all()
+
+    def _trim_history(self) -> None:
+        """Keep the most recent `HISTORY_KEEP` finished downloads; older ones go if nothing
+        of theirs is left to delete (cancelled, or their file taken by a dataset)."""
+        finished = sorted((r for r in self._records.values() if r["state"] in FINISHED),
+                          key=lambda r: (r.get("finished_at") or r["updated_at"], r["id"]), reverse=True)  # fmt: skip
+        for record in finished[HISTORY_KEEP:]:
+            if record["state"] == "cancelled" or record.get("placed"):
+                self._record_path(record["id"]).unlink(missing_ok=True)
+                self._samples_path(record["id"]).unlink(missing_ok=True)
+                self._remove_folder_if_empty(record)
+                del self._records[record["id"]]
 
     def _announce(self, record: dict) -> None:
         self._last_publish[record["id"]] = time.monotonic()
