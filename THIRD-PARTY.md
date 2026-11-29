@@ -32,13 +32,17 @@ controls, progress, history and detail views from Outpost's `apps/web/src/featur
 | [NumPy](https://numpy.org/) | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Used by PyTorch for tensor conversion |
 | [pypdf](https://github.com/py-pdf/pypdf) | 7.2.0 | BSD-3-Clause | Reading the text layer of PDF dataset sources |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.34 | Apache-2.0 | Reading uploads as they arrive |
-| [PyArrow](https://arrow.apache.org/docs/python/) (`pyarrow`) | 26.0.1 | Apache-2.0 | Reading the Parquet files of Hugging Face Hub datasets (only in the child process that reads a dataset) |
+| [PyArrow](https://arrow.apache.org/docs/python/) (`pyarrow`) | 26.0.1 | Apache-2.0 | Reading Hub datasets and writing, exporting and importing the lab’s Parquet passage records |
 | [psutil](https://github.com/giampaolo/psutil) | 7.2.2 | BSD-3-Clause (its `License` field; it declares no `License-Expression`) | What the machine is doing while a run trains: processor, memory and threads |
 | [pytest](https://pytest.org/) (development) | 9.2.0 | MIT | The server's tests |
 | [pytest-xdist](https://pytest-xdist.readthedocs.io/) (development) | 3.8.0 | MIT | Running test modules on two workers |
 | [filelock](https://py-filelock.readthedocs.io/) (development) | 4.3.2 | MIT | Giving timing tests exclusive use of the workers |
 | [HTTPX](https://www.python-httpx.org/) (development) | 0.29.0 | BSD-3-Clause | The test client |
 | [Hatchling](https://hatch.pypa.io/) (build) | 1.33.0 | MIT | Building the `modellab` package |
+
+## Optional ZIM reader
+
+To read a ZIM collection, install zim-tools on the server machine and make its `zimdump` command available on the executable search path. The lab starts this command as a separate process. The upstream project supplies the GNU General Public License, version 3. Model lab distributes neither the executable nor libzim. The reader uses the program’s listing and article output. The upstream licence and command implementation were checked on 2026-11-29. [zim-tools licence](https://github.com/openzim/zim-tools/blob/78c9c1cbc5b28b95e21ba503387cd675641ac76a/LICENSE) · [zimdump source](https://github.com/openzim/zim-tools/blob/78c9c1cbc5b28b95e21ba503387cd675641ac76a/src/zimdump.cpp)
 
 ## Web app (`web/package.json`)
 

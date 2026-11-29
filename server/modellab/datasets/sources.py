@@ -13,7 +13,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 from modellab.errors import LabError
 
@@ -55,8 +55,24 @@ class _Source(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class FolderSource(_Source):
+class _FileSource(_Source):
+    """The column or JSON field to use for structured text files."""
+
+    text_column: str = Field(default="text", min_length=1, max_length=200)
+
+    @field_validator("text_column")
+    @classmethod
+    def _valid_column(cls, value: str) -> str:
+        return _column_name(value)
+
+
+class FolderSource(_FileSource):
     """Every readable file under a folder on this machine; the folder is only read."""
+
+    # Ephemeral scan results are shared by planning and gathering this request.
+    # Retrying always selects the root and scans it afresh.
+    _root_identity: list[int] = PrivateAttr(default_factory=list)
+    _entries: list[dict] | None = PrivateAttr(default=None)
 
     type: Literal["folder"]
     path: str = Field(min_length=1)
@@ -75,7 +91,7 @@ class FolderSource(_Source):
         return normalised
 
 
-class UploadSource(_Source):
+class UploadSource(_FileSource):
     """A file sent to `POST /api/uploads`, by the id that returned."""
 
     type: Literal["upload"]
@@ -109,7 +125,7 @@ class SampleSource(_Source):
 # confirmed its size (`confirmed_bytes`, as `POST /api/downloads/check` gave it).
 
 
-class UrlSource(_Source):
+class UrlSource(_FileSource):
     """One page or file from the web, fetched once when the dataset is made; over 50 MB,
     downloaded, once its size is confirmed (`confirmed_bytes`: the file's exact size, or
     "unknown" for a file whose server states none, taken up to the per-dataset cap and
@@ -218,8 +234,51 @@ def _column_name(name: str) -> str:
     return name
 
 
+class SiteSource(_Source):
+    """Pages linked from a starting address, within one host and path prefix."""
+
+    type: Literal["site"]
+    start_url: str = Field(min_length=1, max_length=2000)
+    path_prefix: str = Field(default="/", min_length=1, max_length=2000)
+    same_host_only: Literal[True] = True
+    max_pages: int = Field(default=200, ge=1, le=2000)
+
+
+class OutpostSource(_Source):
+    """An Outpost data directory and an optional notes export inside it."""
+
+    type: Literal["outpost"]
+    path: str = Field(min_length=1)
+    notes_export: str | None = Field(default=None, min_length=1)
+
+
+class ExportSource(_Source):
+    """A folder containing an exported Model lab dataset."""
+
+    type: Literal["export"]
+    path: str = Field(min_length=1)
+
+
+class ZimSource(_Source):
+    """A bounded selection of articles from a local ZIM archive."""
+
+    type: Literal["zim"]
+    path: str = Field(min_length=1)
+    article_count: int | None = Field(default=None, ge=1, le=2000)
+    title_prefix: str | None = Field(default=None, min_length=1, max_length=512)
+    titles: list[Annotated[str, Field(min_length=1, max_length=512)]] | None = Field(default=None, min_length=1, max_length=2000)
+
+    @model_validator(mode="after")
+    def _one_selection(self):
+        if sum(item is not None for item in (self.article_count, self.title_prefix, self.titles)) != 1:
+            raise ValueError("Choose one article count, title prefix or list of titles.")
+        if any(ord(c) < 32 or ord(c) == 127 for title in self.titles or [self.title_prefix or ""] for c in title):
+            raise ValueError("Titles may not contain control characters.")
+        return self
+
+
 Source = Annotated[
-    FolderSource | UploadSource | TextSource | SampleSource | UrlSource | PublicSource | HubSource,
+    FolderSource | UploadSource | TextSource | SampleSource | UrlSource | PublicSource | HubSource | SiteSource | OutpostSource | ZimSource | ExportSource,
     Field(discriminator="type"),
 ]
 

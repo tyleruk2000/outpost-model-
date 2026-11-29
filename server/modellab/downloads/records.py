@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 from modellab import hardware
 from modellab.datasets.sources import safe_file_name
 from modellab.downloads.plan import QueueItem, forecast_queue
-from modellab.downloads.safefs import Folder, UnsafeFile
+from modellab.downloads.safefs import CompletedFile, Folder, UnsafeFile
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -179,13 +179,13 @@ class DownloadRecords:
 
     def _root(self) -> Folder:
         """The downloads folder (records, samples, settings), opened without following a link."""
-        return Folder.at(self.root, create=True)
+        return Folder.registered(self.root)
 
     @contextlib.contextmanager
     def _own(self, record: dict, create: bool = False):
         """The download's own folder, `downloads/files/<id>/`, each step opened without
         following a link; made if `create`."""
-        with Folder.at(self.files_root) as files, files.folder(record["id"], create=create) as own:
+        with Folder.registered(self.files_root) as files, files.folder(record["id"], create=create) as own:
             yield own
 
     def folder_of(self, record: dict) -> Path:
@@ -234,19 +234,22 @@ class DownloadRecords:
         except UnsafeFile:
             logger.error("Not deleting anything of download %s: its folder is a link or not a folder", record["id"])
 
-    def _rename_into_place(self, record: dict) -> None:
+    def _rename_into_place(self, record: dict, checked: CompletedFile) -> CompletedFile:
         """Give the whole, checked partial file its final name, by the folder's descriptor;
         the result is looked at again (anything but a plain single-link file is removed and
         refused) and the folder written through to the disk, so the rename survives a power cut."""
         with self._own(record) as own:
             if own.lstat(record["file_name"]) is not None:
                 raise UnsafeFile(f"{record['file_name']} is already there")
+            checked.check(own.lstat(checked.name))
             own.rename(record["file_name"] + PART_SUFFIX, record["file_name"])
+            final = CompletedFile.capture(own, record["file_name"], renamed_from=checked)
             own.fsync()
+            return final
 
     def _remove_folder_if_empty(self, record: dict) -> None:
         try:
-            with Folder.at(self.files_root) as files:
+            with Folder.registered(self.files_root) as files:
                 files.remove_folder_if_empty(record["id"])
         except (FileNotFoundError, UnsafeFile):
             pass
@@ -418,7 +421,7 @@ class DownloadRecords:
     def _save(self, record: dict, durable: bool = False) -> None:
         record["updated_at"] = _now()
         with self._root() as root:
-            root.write(self._record_name(record["id"]), _json(record), durable)
+            root.write(self._record_name(record["id"]), _json(record), durable, strict=durable)
         self._last_save[record["id"]] = time.monotonic()
 
     def _event(self, record: dict, state: str, detail: str | None = None) -> None:

@@ -1,10 +1,12 @@
 """What a run trained on, exactly, and whether that is still so.
 
-A new run's config carries `trained_on` (`trained_on`): the dataset's fingerprint, the
-hash of each split's text, the cleaning steps it was made with, the tokeniser's hash
-and how windows are sampled, so a result can be traced to the exact data.
+A new run's config carries `trained_on` (`trained_on`): the dataset's fingerprint,
+privacy mark, the hash of each split's text, the cleaning steps it was made with,
+the tokeniser's hash and how windows are sampled, so a result can be traced to the exact data.
 `check_trained_on` compares that record with the dataset and tokeniser as they are now.
 """
+
+from modellab.errors import LabError
 
 
 def _text_hashes(directory, info) -> tuple[str, dict]:
@@ -23,7 +25,7 @@ def _text_hashes(directory, info) -> tuple[str, dict]:
 
 def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
     """What a run with `config` trains on, exactly, for its config: the dataset (its
-    fingerprint, the hash of each split's text, the cleaning steps it was made with),
+    fingerprint, privacy mark, split text hashes and cleaning steps),
     the tokeniser (the hash of its `tokeniser.json`) and how windows are sampled, with
     what its steps come to against `train_tokens` (`shards.sampling_plan`)."""
     import hashlib
@@ -39,6 +41,7 @@ def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
     return {
         "dataset_id": info.id,
         "dataset_name": info.name,
+        "dataset_private": info.private,
         "format_version": info.format_version,
         "dataset_fingerprint": fingerprint,
         "text_sha256": texts,
@@ -53,6 +56,38 @@ def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
     }
 
 
+def private_training_warning(config: dict) -> dict[str, str] | None:
+    """The warning for sharing or serving a privately trained run, if applicable.
+
+    The saved provenance supplies the name and privacy mark even if the dataset's
+    files have since been moved or lost.
+    """
+    recorded = config.get("trained_on")
+    if not isinstance(recorded, dict) or recorded.get("dataset_private") is not True:
+        return None
+    dataset_id = recorded.get("dataset_id", "")
+    dataset_name = recorded.get("dataset_name") or dataset_id or "Unknown dataset"
+    return {
+        "code": "private_training_data",
+        "dataset_id": dataset_id,
+        "dataset_name": dataset_name,
+        "message": f"This model was trained on the private dataset {dataset_name!r} and can repeat its writing word for word.",
+    }
+
+
+def require_private_training_confirmation(config: dict) -> None:
+    """Refuse unconfirmed generation from a privately trained run."""
+    if warning := private_training_warning(config):
+        error = LabError(
+            warning["code"],
+            warning["message"],
+            "Set confirm_private to true to continue with this model.",
+            status=403,
+        )
+        error.param = "confirm_private"  # the OpenAI-compatible error also names the field
+        raise error
+
+
 def check_trained_on(data_dir, config: dict, step: int = 0) -> dict:
     """Whether a run's data is still what it trained on: `{"state", "message",
     "recorded", "now", "epochs_done"}`, the state one of "same", "same_text" (the text
@@ -60,8 +95,6 @@ def check_trained_on(data_dir, config: dict, step: int = 0) -> dict:
     "gone" and "not_recorded" (a run made before runs recorded it). `epochs_done` is
     what the run's `step` steps come to in passes over the text (`shards.sampling_plan`),
     None when that is not known."""
-    from modellab.errors import LabError
-
     recorded = config.get("trained_on")
     if not isinstance(recorded, dict):
         return {"state": "not_recorded", "recorded": None, "now": None, "epochs_done": None,

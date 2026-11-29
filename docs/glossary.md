@@ -185,6 +185,10 @@ The loss: minus the natural log of the probability the model gave to the right n
 token, averaged over every position. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### CSV (comma-separated values)
+
+A text table with named columns and a row for each record. The dataset reader takes the values from the column you select.
+
 ### Dataset (`dataset_id`)
 
 *(setting)* The text a model learns from: files from folders (Markdown, plain text,
@@ -227,6 +231,10 @@ Compare [total effect](#total-effect). See [the residual stream](concepts/residu
 
 Space the lab keeps free when deciding whether a download fits. The download plan also accounts for bytes that other downloads still have to write. See [Downloads and tasks](downloads-and-tasks.md).
 
+### DOCX
+
+A word-processing document format. The lab reads the document text inside the file and keeps paragraph breaks.
+
 ### Dropout (`dropout`)
 
 *(setting)* The fraction of values zeroed at random during training, so the model cannot
@@ -249,6 +257,10 @@ attention head's row, step by step. See [attention](concepts/attention.md).
 One pass over the training text, every sequence used once. Large language models are
 pretrained for about one epoch over far more text than a small model sees; fine-tuning
 usually runs a few. See [sampling](#sampling-sampling-random-windows-epochs).
+
+### EPUB
+
+A digital book format. The book lists its reading order in a structure called the spine. The lab follows that order when extracting chapter text.
 
 ### Error function (erf)
 
@@ -344,6 +356,10 @@ Always taking the single likeliest token: temperature 0, or top-k 1. See
 The threads a processor can run at once. Many processors run two on each physical
 core, so they have twice as many hardware threads as cores. The run page's processor
 use counts 100% as every hardware thread busy.
+
+### JSON lines (JSONL)
+
+A text file with a separate JSON value on each line. The lab reads lines containing objects and takes the text field you select.
 
 ### Key
 
@@ -447,6 +463,10 @@ passages that made it fire most and its firing rate. Kept beside the checkpoint.
 The size of a vector or tensor: the square root of the sum of its numbers squared.
 See [the residual stream](concepts/residual-stream.md).
 
+### ODT (OpenDocument Text)
+
+A word-processing document format. The lab reads headings and paragraphs in its document body.
+
 ### Orchestration
 
 Arranging the steps that answer a request. For example, a program might find passages, build a prompt from them and then ask a model to write a reply.
@@ -460,6 +480,10 @@ stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md)
 
 One of the numbers the model learns; the lab counts them for each model. "Weight" is
 used loosely for any of them. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Parquet
+
+A columnar file format for tables. Values belonging to one column are stored together within each group of rows. A reader can select the columns it needs. The lab uses rows for passages of training and validation text.
 
 ### Partial file
 
@@ -496,6 +520,10 @@ field can still be changed. See [the optimiser](concepts/optimiser-and-learning-
 
 The vector a token uses to look for matches among the keys in attention: "what am I
 looking for?". See [attention](concepts/attention.md).
+
+### Private dataset
+
+A dataset marked as containing private writing. The lab records the mark on runs trained on it so it can warn before sharing. A model can reproduce words from its training data.
 
 ### Raises and lowers (raises, lowers)
 

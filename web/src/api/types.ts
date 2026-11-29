@@ -1219,6 +1219,8 @@ export interface Excerpt {
 export type ExcerptName =
   | "archive_run"
   | "download_plan"
+  | "dataset_reader"
+  | "dataset_record"
   | "dataset_split"
   | "char_tokeniser"
   | "bpe_train"

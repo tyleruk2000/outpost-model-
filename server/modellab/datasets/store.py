@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Literal
 
 from modellab.datasets import records
+from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -79,17 +80,23 @@ class DatasetInfo:
     cleaning: dict | None = None
     fingerprint: str | None = None
     converted: dict | None = None
+    private: bool = False  # older manifests have no privacy mark
 
 
 def _datasets_dir(data_dir: Path) -> Path:
     return Path(data_dir) / "datasets"
 
 
+def _dataset_folder(directory: Path) -> Folder:
+    """Open a dataset or staging directory. Only the configured data root may be a link."""
+    datasets = directory.parent
+    return Folder.registered(datasets.parent.resolve() / datasets.name / directory.name)
+
+
 def _write_json(path: Path, value: dict) -> None:
-    """Write through a temporary file and rename it into place, so a reader never sees half a file."""
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
-    os.replace(temporary, path)
+    """Persist the complete manifest before replacing its name, then flush the directory."""
+    with _dataset_folder(path.parent) as dataset:
+        dataset.write(path.name, json.dumps(value, indent=2).encode(), durable=True, strict=True)
 
 
 # [excerpt: dataset_split]
@@ -133,6 +140,8 @@ def create_dataset(
     sources: list | None = None,
     bus=None,
     cleaning: list | None = None,
+    *,
+    private: bool = False,
 ) -> DatasetInfo:
     """Make a dataset from `sources` (see `sources.Source`), or, without them, from the
     text files under `source_dir` (the built-in sample if that is None too).
@@ -143,7 +152,8 @@ def create_dataset(
     (`source_not_found`, `source_contains_data`, `upload_not_found`,
     `public_text_not_found`, `fetch_failed` for an address that is not allowed) and,
     for a dataset made here, `source_empty`. `cleaning` names the cleaning steps to
-    apply (`cleaning.CleaningStep`s or their dicts), none by default.
+    apply (`cleaning.CleaningStep`s or their dicts), none by default. `private` marks
+    the dataset and is recorded in the provenance of runs trained on it.
     """
     from modellab.datasets import builds  # here: `builds` imports this module
 
@@ -158,6 +168,7 @@ def create_dataset(
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         preview="",
         format_version=records.FORMAT_VERSION,
+        private=private,
     )
     with builds.reserve_uploads(data_dir, info.id, sources):
         return builds.create(data_dir, info, source_dir, sources, bus, cleaning)
@@ -170,11 +181,11 @@ def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
     builds.stop_building(data_dir, timeout)
 
 
-def fail_interrupted_builds(data_dir: Path) -> None:
+def fail_interrupted_builds(data_dir: Path, service=None) -> None:
     """`builds.fail_interrupted_builds`, under the name `app.py` calls when the lab starts."""
     from modellab.datasets import builds
 
-    builds.fail_interrupted_builds(data_dir)
+    builds.fail_interrupted_builds(data_dir, service)
 
 
 def dataset_dir(data_dir: Path, dataset_id: str) -> Path:

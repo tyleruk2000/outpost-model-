@@ -646,8 +646,13 @@ def test_progress_is_published_while_downloading_and_decoding(lab, site):
     assert (rows[-1]["done"], rows[-1]["total"]) == (20, 20)
 
 
-def test_parquet_is_decoded_in_the_child_process(lab, site, child_reads):
-    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"], timeout=60)
+@pytest.mark.parametrize("registered", [False, True])
+def test_parquet_is_decoded_in_the_child_process(lab, site, child_reads, downloads_api, monkeypatch, registered):
+    options = {}
+    if registered:
+        monkeypatch.setattr(hub, "FILE_LIMIT", 1)
+        options["confirmed_bytes"] = len(_BYTES[("lab/stories", "validation", 0)])
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text", **options)["id"], timeout=60)
     assert info.status == "ready", info.error
     assert info.sources[0]["rows"] == 20
 
@@ -885,3 +890,69 @@ def test_a_confirmation_is_the_most_a_source_may_fetch_even_when_none_was_needed
     info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sizes[0])["id"])
     assert info.status == "ready" and info.sources[0]["note"].startswith("Stopped before file 2 of 3")
     assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]
+
+
+def test_hub_originals_survive_failed_ready_write(lab, site, downloads_api, monkeypatch):
+    from modellab.datasets import builds
+
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1000)
+    sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
+    real_write = builds._write_json
+
+    def fail_ready(path, value):
+        if value.get("status") == "ready":
+            raise OSError("interrupted ready write")
+        real_write(path, value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(builds, "_write_json", fail_ready)
+        info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sum(sizes))["id"])
+    assert info.status == "failed"
+    downloads = downloads_api.for_dataset(info.id)
+    assert len(downloads) == 3
+    for entry in downloads:
+        assert entry["placed"] is None
+        assert (lab.data_dir / entry["file_path"]).is_file()
+    assert lab.client.post(f"/api/datasets/{info.id}/retry").status_code == 200
+    assert wait_built(lab, info.id).status == "ready"
+    assert [entry["id"] for entry in downloads_api.for_dataset(info.id)] == [entry["id"] for entry in downloads]
+
+
+@pytest.mark.parametrize("interruption", ["before_record", "after_record", "after_removal"])
+def test_restart_finishes_retiring_hub_files_for_a_ready_dataset(lab, site, downloads_api, monkeypatch, tmp_path, interruption):
+    import shutil
+
+    from fastapi.testclient import TestClient
+    from modellab.app import create_app
+    from tests.conftest import TEST_HOSTS
+
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1000)
+    size = len(_BYTES[("lab/stories", "validation", 0)])
+    interrupted = tmp_path / "interrupted"
+    placed, drop_file = downloads_api.placed, downloads_api.drop_file
+
+    def record(download_id, where, how):
+        if interruption == "before_record":
+            shutil.copytree(lab.data_dir, interrupted)
+        placed(download_id, where, how)
+        if interruption == "after_record":
+            shutil.copytree(lab.data_dir, interrupted)
+
+    def drop(download_id, completed):
+        drop_file(download_id, completed)
+        if interruption == "after_removal":
+            shutil.copytree(lab.data_dir, interrupted)
+
+    monkeypatch.setattr(downloads_api, "placed", record)
+    monkeypatch.setattr(downloads_api, "drop_file", drop)
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text", confirmed_bytes=size)["id"])
+    assert info.status == "ready"
+    assert downloads_api.for_dataset(info.id)[0]["placed"] == "removed"
+    requests = list(site.requests)
+    app = create_app(interrupted, allowed_hosts=TEST_HOSTS)
+    with TestClient(app) as client:
+        assert client.get(f"/api/datasets/{info.id}").json()["status"] == "ready"
+        entry, = app.state.downloads.for_dataset(info.id)
+        assert entry["placed"] == "removed"
+        assert not (interrupted / entry["file_path"]).exists()
+    assert site.requests == requests

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from modellab import events, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
-from modellab.datasets import encoded
+from modellab.datasets import encoded, export_routes
 from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
@@ -182,7 +182,6 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed=allowed_hosts)
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
-    store.fail_interrupted_builds(data_dir)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).
     sources.clear_stale_uploads(data_dir)
     # Encoded splits are announced on this app's bus; one cut short left a temporary file.
@@ -197,6 +196,7 @@ def create_app(
         app.state.downloads = downloads.open_service(data_dir, app.state.bus, checkpoint_bytes=app.state.worker.checkpoint_bytes_ahead)
     except LabError as error:
         app.state.downloads_failure = error
+    store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker)
     app.state.bus.listen(app.state.tasks.listen)
@@ -208,6 +208,7 @@ def create_app(
     app.include_router(system_router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)
+    app.include_router(export_routes.router)
     app.include_router(tokenisers_routes.router)
     app.include_router(kinds_routes.router)
     app.include_router(runs_routes.router)

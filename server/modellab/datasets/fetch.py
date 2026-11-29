@@ -490,7 +490,7 @@ def fetch(
         watchdog.close()
 
 
-def _connect(url: str, watchdog: _Watchdog, headers: dict[str, str] | None = None):
+def _connect(url: str, watchdog: _Watchdog, headers: dict[str, str] | None = None, *, follow_redirects: bool = True):
     """Request `url`, following at most `MAX_REDIRECTS` redirects, each checked as the
     first address was; returns (connection, the answer that is not a redirect, the
     address it came from). The caller closes the connection."""
@@ -518,7 +518,7 @@ def _connect(url: str, watchdog: _Watchdog, headers: dict[str, str] | None = Non
         except OSError as error:
             watchdog.end_if_ended()
             raise _fetch_failed(url, f"could not connect to {target.host} ({error.strerror or error})", retryable=True) from None
-        if response.status not in _REDIRECTS:
+        if response.status not in _REDIRECTS or not follow_redirects:
             return connection, response, current
         try:
             location = response.getheader("Location")
@@ -645,16 +645,22 @@ def open_stream(
     headers: dict[str, str] | None = None,
     rules: TimeRules | None = None,
     should_stop: Callable[[], bool] | None = None,
+    *,
+    follow_redirects: bool = True,
 ):
     """Request `url` for a download, with every check a fetch makes (the address and
     each redirect looked up and checked, the connection pinned to the checked address,
     never from https down to http), adding `headers` (`Range`, `If-Range`) to the
     request; yields the `Stream` of the answer that is not a redirect, whatever its
-    status, and closes it after. `rules` are its time rules (by default a fetch's).
+    status, and closes it after. With `follow_redirects=False` it returns the first
+    answer, so a crawler can check its policy and pause before any further request.
+    `rules` are its time rules (by default a fetch's).
     """
     watchdog = _Watchdog(url, should_stop, rules)
     try:
-        connection, response, final_url = _connect(url, watchdog, {**_STREAM_HEADERS, **(headers or {})})
+        connection, response, final_url = _connect(
+            url, watchdog, {**_STREAM_HEADERS, **(headers or {})}, follow_redirects=follow_redirects
+        )
         try:
             yield Stream(url, final_url, connection, response, watchdog)
         finally:
@@ -717,15 +723,24 @@ def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progr
     return bytes(received)
 
 
-def fetched_from_file(url: str, final_url: str, content_type: str | None, path) -> Fetched:
+def fetched_from_file(url: str, final_url: str, content_type: str | None, stream) -> Fetched:
     """A downloaded file described as a fetch is (its type and charset from the server's
     Content-Type), holding only its first bytes, so `fetched_kind` and
     `fetched_encoding` can tell how to read it without reading it all."""
     media_type, _, parameters = (content_type or "").partition(";")
     charset = re.search(r"charset\s*=\s*\"?([\w.:-]+)", parameters, re.IGNORECASE)
-    with open(path, "rb") as file:
-        start = file.read(ERROR_BODY_BYTES)
+    start = stream.read(ERROR_BODY_BYTES)
     return Fetched(url, final_url, _now(), media_type.strip().lower(), charset.group(1).lower() if charset else None, start)
+
+
+_MEDIA_FORMATS: dict[str, Kind] = {
+    "text/csv": "csv",
+    "application/jsonl": "jsonl",
+    "application/x-ndjson": "jsonl",
+    "application/epub+zip": "epub",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.oasis.opendocument.text": "odt",
+}
 
 
 def fetched_kind(fetched: Fetched) -> Kind:
@@ -735,10 +750,12 @@ def fetched_kind(fetched: Fetched) -> Kind:
         return "html"
     if media == "application/pdf":
         return "pdf"
-    if media.startswith("text/"):
-        return "text"
-    # A server that gives no useful type: the address's extension, else the bytes.
+    if media in _MEDIA_FORMATS:
+        return _MEDIA_FORMATS[media]
     by_name = kind_for_name(urlsplit(fetched.final_url).path, set())
+    if media.startswith("text/"):
+        return by_name if by_name in ("csv", "jsonl") else "text"
+    # A server that gives no useful type: the address's extension, else the bytes.
     if by_name is not None and by_name != "text":
         return by_name
     return "pdf" if fetched.data.startswith(b"%PDF-") else "text"

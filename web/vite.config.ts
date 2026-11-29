@@ -11,6 +11,8 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
+    // The Map bundles the architecture guide from the repository's docs directory.
+    fs: { allow: [".", "../docs"] },
     proxy: {
       "/v1": { target: API, changeOrigin: false },
       "/api": {

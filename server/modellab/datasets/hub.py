@@ -723,7 +723,7 @@ def gather(
     decoded before the next is fetched, and none is fetched once the text is full.
 
     A file over `FILE_LIMIT` comes through `download(url, size, sha256, label, key,
-    file_name, keep_as) -> Path` (from `builds._downloader`) when the person confirmed the
+    file_name, keep_as) -> CompletedFile` (from `builds._downloader`) when the person confirmed the
     split's size; it is read where it is and removed once the dataset is ready.
 
     A source that could take more than 50 MB by any route (its listed files come to more,
@@ -822,9 +822,11 @@ def gather(
         if downloaded:
             sha256 = checksums.get(file.get("filename"))
             name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}-{file.get('filename') or index}", "hub.parquet")
-            part = download(file["url"], file["size"], sha256, label, key, name, None)
+            completed = download(file["url"], file["size"], sha256, label, key, name, None)
+            location = {"download": completed, "size": completed.size}
         else:
             part = resolve_inside(kept, f".{number}-{index:04d}.parquet")
+            location = {"file": str(part)}
             try:
                 fetch(file["url"], part, file["size"], progress_for("download", label), should_stop)
             except LabError as error:
@@ -838,7 +840,7 @@ def gather(
                 break
         try:
             result = decode({
-                "file": str(part), "text": str(text_path), "columns": [list(column) for column in columns],
+                **location, "text": str(text_path), "columns": [list(column) for column in columns],
                 "join": source.join, "budget": source.max_bytes, "written": written, "label": label,
             })  # fmt: skip
         finally:

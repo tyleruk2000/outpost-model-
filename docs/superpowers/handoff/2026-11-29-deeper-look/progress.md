@@ -216,3 +216,5 @@ Task 22: reviewed by Codex, second pass — 0147162, e92247d.
 Task 23: reviewed by Codex, second pass — 6cf3c7e, acb889c.
 Task 24: reviewed by Codex, second pass — 69a0982, 9283cdf.
 Task 26: reviewed by Codex, second pass — 2c4670d, 9ec9d05. Steps 0–2 closed. A separate whole-branch review is still due after Task 28.
+
+Task 36: implemented and reviewed by Codex, second pass — “Build datasets from books, sites and local libraries and export their records”. Server 1,574 in 197.34 s, web 744, Chromium 3. Task 21 supplies the source forms, private acknowledgements and dataset explorer.

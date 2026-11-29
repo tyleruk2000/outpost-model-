@@ -13,6 +13,8 @@ names at least one part).
 Everything that can be wrong with a request is checked before the stream starts, so
 it is refused as an ordinary error. Something that goes wrong while the model is
 writing ends the stream with an `{"error": {...}}` event instead.
+Models trained on private datasets require `"confirm_private": true` before either
+route loads their weights or starts its stream.
 """
 
 import json
@@ -24,6 +26,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from modellab.datasets.provenance import require_private_training_confirmation
 from modellab.errors import LabError
 from modellab.inspect.routes import AblationRequest
 from modellab.inspect.service import switch_off
@@ -33,6 +36,7 @@ from modellab.model.edits import Ablation
 from modellab.model.sampling import MAX_TEMPERATURE, GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
+from modellab.training.runs import RunStore
 
 router = APIRouter()
 
@@ -56,6 +60,7 @@ class GenerateOptions(BaseModel):
     top_k: int | None = Field(default=None, ge=0)  # None or 0: keep every token
     seed: int = Field(default=0, ge=0, le=MAX_SEED)
     use_cache: bool = True
+    confirm_private: bool = Field(default=False, strict=True)
     # Step index -> the token id to take there instead of the sampled one.
     forced: dict[int, int] = {}
 
@@ -95,6 +100,12 @@ class ChatRequest(GenerateOptions):
 
 def _empty_prompt() -> LabError:
     return LabError("empty_prompt", "The prompt is empty.", "Type some text for the model to continue.")
+
+
+def _check_privacy(request: Request, options: GenerateOptions) -> None:
+    if not options.confirm_private:
+        run = RunStore(request.app.state.data_dir).get(options.run_id, measure=False)
+        require_private_training_confirmation(run.config)
 
 
 def _prepare(
@@ -184,6 +195,7 @@ def _stream(events: Iterator[str]) -> StreamingResponse:
 @router.post("/api/generate")
 def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
     """Continue `text` (or `ids`): one event per new token, then the whole text."""
+    _check_privacy(request, body)
     adapter, ids = _prepare(request, body, body.text, body.ids)
     ablation = None
     if body.ablation is not None:
@@ -420,6 +432,7 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     `dropped` (how many at its front the model cannot see as it writes the first token
     of the reply; see `context`).
     """
+    _check_privacy(request, body)
     adapter, prompt, ids, segments = prepare_chat(request, body, body.messages)
     read = context(segments, adapter.describe()["block_size"])
 

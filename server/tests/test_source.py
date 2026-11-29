@@ -45,6 +45,23 @@ def test_the_bpe_excerpts_show_the_helpers_they_call(lab):
     assert "def train(" not in encode and "def _count_pairs(" not in encode
 
 
+def test_dataset_record_shows_the_columns_the_writer_uses(lab):
+    response = lab.client.get("/api/source/dataset_record")
+    assert response.status_code == 200
+    excerpt = response.json()
+    assert excerpt["file"] == "server/modellab/datasets/records.py"
+    for column in ("text", "source", "doc", "doc_index", "position", "chars"):
+        assert f'("{column}",' in excerpt["code"]
+
+
+def test_dataset_reader_shows_how_files_are_routed(lab):
+    response = lab.client.get("/api/source/dataset_reader")
+    assert response.status_code == 200
+    code = response.json()["code"]
+    assert "book_text(data, kind)" in code
+    assert "table_text(data, kind, encoding, text_column)" in code
+
+
 def test_unknown_name_is_not_found(lab):
     response = lab.client.get("/api/source/no_such_thing")
     assert response.status_code == 404

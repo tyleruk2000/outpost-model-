@@ -35,6 +35,7 @@ class NewDataset(BaseModel):
     name: str = Field(min_length=1)
     sources: list[Source] | None = Field(default=None, min_length=1)
     source_dir: str | None = None
+    private: bool = Field(default=False, strict=True)
     # The cleaning steps to apply, in order (`cleaning.py`); none unless asked for.
     cleaning: list[CleaningStep] | None = Field(default=None, max_length=len(LABELS))
 
@@ -89,9 +90,16 @@ async def new_dataset(request: Request) -> dict:
         # The same 422 FastAPI gives for a body it reads itself.
         raise RequestValidationError([{**problem, "loc": ("body", *problem["loc"])} for problem in error.errors()]) from None
     state = request.app.state
-    # A small dataset is made in the request: plain Python, so off the event loop.
+    # A small request waits for the reader child, away from the event loop.
     made = await run_in_threadpool(
-        create_dataset, state.data_dir, parsed.name, parsed.source_dir, parsed.sources, state.bus, parsed.cleaning
+        create_dataset,
+        state.data_dir,
+        parsed.name,
+        parsed.source_dir,
+        parsed.sources,
+        state.bus,
+        parsed.cleaning,
+        private=parsed.private,
     )
     return asdict(made)
 

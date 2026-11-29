@@ -110,38 +110,39 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
     rows = empty = 0
     full = False
     try:
-        parquet = pyarrow.parquet.ParquetFile(entry["file"])
-        total = parquet.metadata.num_rows
-        missing = [name for name, _ in columns if name not in parquet.schema_arrow.names]
-        if missing:
-            raise LabError(
-                "hub_column_not_found",
-                f"The dataset's Parquet file has no column {missing[0]!r}.",
-                "Choose a column from the dataset's list.",
-            )
-        _check_parts(parquet.metadata, chosen_chunks(parquet.schema_arrow, {name for name, _ in columns}, parquet.metadata.num_columns))
-        last = 0.0
-        with open(entry["text"], "a", encoding="utf-8", newline="") as text:
-            for batch in parquet.iter_batches(batch_size=_BATCH_ROWS, columns=[name for name, _ in columns]):
-                values = {name: batch.column(name).to_pylist() for name, _ in columns}
-                for index in range(batch.num_rows):
-                    piece = passage({name: values[name][index] for name, _ in columns}, columns)
-                    if not piece:
+        source = entry["download"].open() if "download" in entry else open(entry["file"], "rb")
+        with source as stream, pyarrow.parquet.ParquetFile(stream) as parquet:
+            total = parquet.metadata.num_rows
+            missing = [name for name, _ in columns if name not in parquet.schema_arrow.names]
+            if missing:
+                raise LabError(
+                    "hub_column_not_found",
+                    f"The dataset's Parquet file has no column {missing[0]!r}.",
+                    "Choose a column from the dataset's list.",
+                )
+            _check_parts(parquet.metadata, chosen_chunks(parquet.schema_arrow, {name for name, _ in columns}, parquet.metadata.num_columns))
+            last = 0.0
+            with open(entry["text"], "a", encoding="utf-8", newline="") as text:
+                for batch in parquet.iter_batches(batch_size=_BATCH_ROWS, columns=[name for name, _ in columns]):
+                    values = {name: batch.column(name).to_pylist() for name, _ in columns}
+                    for index in range(batch.num_rows):
+                        piece = passage({name: values[name][index] for name, _ in columns}, columns)
+                        if not piece:
+                            rows += 1
+                            empty += 1
+                            continue
+                        encoded = len(piece.encode("utf-8")) + (len(join) if written else 0)
+                        if written + encoded > budget:
+                            full = True
+                            break
+                        text.write((entry["join"] if written else "") + piece)
+                        written += encoded
                         rows += 1
-                        empty += 1
-                        continue
-                    encoded = len(piece.encode("utf-8")) + (len(join) if written else 0)
-                    if written + encoded > budget:
-                        full = True
+                    if progress is not None and (full or time.monotonic() - last >= _PROGRESS_SECONDS):
+                        last = time.monotonic()
+                        progress(rows, total, entry["label"])
+                    if full:
                         break
-                    text.write((entry["join"] if written else "") + piece)
-                    written += encoded
-                    rows += 1
-                if progress is not None and (full or time.monotonic() - last >= _PROGRESS_SECONDS):
-                    last = time.monotonic()
-                    progress(rows, total, entry["label"])
-                if full:
-                    break
     except (pyarrow.ArrowException, OSError) as error:
         raise LabError(
             "hub_file_unreadable",

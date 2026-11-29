@@ -25,10 +25,10 @@ A build has two halves:
    it with the steps the person chose (`cleaning.py`, none by default), splitting it,
    counting it and writing it as records (`records.py`). This is the CPU-heavy half.
 
-A build whose sources hold no PDF, download nothing and come to at most
-`IN_REQUEST_BYTES` is done in the request, both halves, and the reply is the finished
-dataset. Every other build is listed at once as "building" and runs on a background
-thread, with its reading in a child process (`build_process.py`: its own interpreter,
+Small text, Markdown or HTML inputs within `IN_REQUEST_BYTES` wait for the reader
+child and return ready in the request. Every other build is listed as "building"
+and runs on a background thread. All reading happens in a child process
+(`build_process.py`: its own interpreter,
 a memory cap, killed after `BUILD_SECONDS`), reporting `dataset.progress`
 (`stage: "read"`, in files) and ending with `dataset.ready` or `dataset.failed`.
 
@@ -44,13 +44,17 @@ import json
 import logging
 import os
 import shutil
+import signal
+import stat
+import tempfile
 import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from queue import Empty
+from urllib.parse import urlsplit
 
 from pydantic import TypeAdapter
 
@@ -67,6 +71,7 @@ from modellab.datasets.store import (
     _ID_PATTERN,
     SAMPLE_PATH,
     DatasetInfo,
+    _dataset_folder,
     _datasets_dir,
     _remove_folder,
     _write_json,
@@ -74,6 +79,7 @@ from modellab.datasets.store import (
     read_dataset,
 )
 from modellab.downloads import service as downloads
+from modellab.downloads.safefs import CompletedFile, Folder, UnsafeFile
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -87,6 +93,7 @@ READ_BYTES_PER_SECOND = 1_000_000  # ...and a second more for each this many byt
 # stopped cleanly if the disk runs low while it writes (`_read_in_child`).
 RECORDS_PER_TEXT_BYTE = 0.75
 DISK_CHECK_SECONDS = 0.5  # how often the free disk is looked at while the reading child writes
+PLACEMENT_FILE = ".publishing-downloads.json"
 REQUEST_FILE = "request.json"  # what was asked for, kept until the dataset is ready
 _PROGRESS_SECONDS = 0.1  # the least time between two progress events of one download
 _POLL_SECONDS = 0.1  # how often the build thread looks at its child and its stop flag
@@ -100,6 +107,22 @@ READ = build_process.read_files
 HUB_READ = hub_rows.read_parquet
 
 _SOURCES = TypeAdapter(list[src.Source])
+_EXPANDED_SOURCES = (src.SiteSource, src.OutpostSource, src.ZimSource, src.ExportSource)
+# These suffixes are always parsed in the bounded build child, even for a tiny
+# file, including the markup formats which retain their original plain text.
+_CHILD_SUFFIXES = {".epub", ".docx", ".odt", ".rst", ".org", ".tex", ".csv", ".jsonl", ".pdf"}
+
+
+def _child_file(name: str, kind: str | None) -> bool:
+    return kind not in {None, "text", "html"} or Path(name).suffix.lower() in _CHILD_SUFFIXES
+
+
+def _file_format(name: str, kind: str) -> str:
+    """The source format, including Markdown and plain-text markup."""
+    if kind == "text":
+        suffix = Path(name).suffix.lower()
+        return suffix[1:] if suffix in {".md", ".rst", ".org", ".tex"} else "text"
+    return kind
 
 
 class _Publisher:
@@ -116,10 +139,13 @@ class _Stopped(Exception):
 # ---------------------------------------------------------------- checking the request
 
 
-def _check_folder(data_dir: Path, path: str) -> Path:
-    """The folder `path` resolved, if it exists and is apart from the lab's data folder."""
-    folder = Path(path).expanduser().resolve()
-    if not folder.is_dir():
+def _check_local_source(data_dir: Path, path: str, *, zim: bool = False) -> Path:
+    """Resolve a selected filesystem source for planning and retries."""
+    selected = Path(path).expanduser()
+    if zim and (not selected.is_file() or selected.is_symlink() or selected.suffix.lower() != ".zim"):
+        raise LabError("source_not_found", f"There is no regular ZIM archive at {path}.", "Choose a local .zim file.")
+    folder = selected.resolve()
+    if not zim and not folder.is_dir():
         raise LabError(
             "source_not_found",
             f"There is no folder at {path}.",
@@ -133,7 +159,7 @@ def _check_folder(data_dir: Path, path: str) -> Path:
         where = "contains" if data.is_relative_to(folder) else "is inside"
         raise LabError(
             "source_contains_data",
-            f"The folder {folder} {where} the lab's own data folder ({data}), "
+            f"The {'archive' if zim else 'folder'} {folder} {where} the lab's own data folder ({data}), "
             "so the dataset would read or write the lab's own files.",
             "Pick a folder that neither holds the data folder nor is inside it, "
             "or set MODELLAB_DATA to a data folder somewhere else.",
@@ -165,8 +191,24 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
             confirmed += size
             if confirmed > size:
                 _check_cap("The sources together", confirmed, plural=True)
-        if isinstance(source, src.FolderSource):
-            source = source.model_copy(update={"path": str(_check_folder(data_dir, source.path))})
+        if isinstance(source, (src.FolderSource, src.OutpostSource, src.ExportSource)):
+            folder = _check_local_source(data_dir, source.path)
+            source = source.model_copy(update={"path": str(folder)})
+            if isinstance(source, src.FolderSource):
+                node = folder.stat()
+                source._root_identity = [node.st_dev, node.st_ino]
+                source._entries = None
+                from modellab.datasets.export_read import MARKER
+
+                if (folder / MARKER).exists() or (folder / MARKER).is_symlink():
+                    source = src.ExportSource(type="export", path=str(folder))
+        elif isinstance(source, src.ZimSource):
+            path = _check_local_source(data_dir, source.path, zim=True)
+            source = source.model_copy(update={"path": str(path)})
+        elif isinstance(source, src.SiteSource):
+            from modellab.datasets.site import check_start
+
+            check_start(source.start_url, source.path_prefix)
         elif isinstance(source, src.UploadSource):
             up.get_upload(data_dir, source.id)
         elif isinstance(source, src.PublicSource):
@@ -216,8 +258,10 @@ def _check_cap(what: str, size: int, plural: bool = False) -> None:
 
 def _label(data_dir: Path, source) -> str:
     """How a source is named to the person: its folder, file name, title or address."""
-    if isinstance(source, src.FolderSource):
+    if isinstance(source, (src.FolderSource, src.OutpostSource, src.ExportSource, src.ZimSource)):
         return source.path
+    if isinstance(source, src.SiteSource):
+        return source.start_url
     if isinstance(source, src.UploadSource):
         return up.get_upload(data_dir, source.id).name
     if isinstance(source, src.TextSource):
@@ -231,24 +275,43 @@ def _label(data_dir: Path, source) -> str:
     return "The built-in sample"
 
 
+def _scan_folder(data_dir, source, *, quick, should_stop):
+    """Reuse a completed scan of this root. A quick scan can defer a large tree."""
+    if source._entries is None:
+        Path(data_dir).mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=data_dir, prefix=".dataset-scan-") as scratch:
+            out = Path(scratch)
+            scan = [{"root": source.path, "extensions": source.extensions, "root_identity": source._root_identity, "quick": quick}]
+            if READ_IN_CHILD:
+                result = _read_in_child(scan, out, should_stop, lambda *_: None, read=build_process.scan_folder)
+            else:
+                build_process.scan_folder(scan, out, None)
+                result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+            source._entries = result["entries"]
+    return source._entries
+
+
 def needs_background(data_dir: Path, sources: list) -> bool:
-    """True unless every source is on this machine, none is a PDF, and together they come
-    to at most `IN_REQUEST_BYTES`: only such a build is quick enough for the request."""
+    """Whether making the dataset needs to outlast the request. Small plain text,
+    Markdown and HTML may wait for their child reader and return ready."""
     total = 0
+    planning_until = time.monotonic() + 2.0
     for source in sources:
-        if isinstance(source, src.UrlSource | src.PublicSource | src.HubSource):
+        if isinstance(source, (src.UrlSource, src.PublicSource, src.HubSource, *_EXPANDED_SOURCES)):
             return True
         if isinstance(source, src.FolderSource):
-            for _, path, kind in ex.find_files(Path(source.path), source.extensions):
-                if kind == "pdf":
+            if time.monotonic() >= planning_until:
+                return True
+            entries = _scan_folder(data_dir, source, quick=True, should_stop=lambda: False)
+            if entries is None:
+                return True
+            for entry in entries:
+                if _child_file(entry["path"], entry["kind"]):
                     return True
-                try:
-                    total += path.stat().st_size
-                except OSError:
-                    pass  # it will be skipped, with the reason, when it is read
+                total += entry["size"]
         elif isinstance(source, src.UploadSource):
             info = up.get_upload(data_dir, source.id)
-            if ex.kind_for_name(info.name) == "pdf":
+            if _child_file(info.name, ex.kind_for_name(info.name)):
                 return True
             total += info.bytes
         elif isinstance(source, src.TextSource):
@@ -376,13 +439,14 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: st
     downloaded = copied = text = largest = 0
     for index, source in enumerate(sources):
         size = 0
+        if isinstance(source, _EXPANDED_SOURCES):
+            # Size is unknown until the child reads the selected pages or documents.
+            # Its cap is the shared remaining budget and its free disk is monitored.
+            continue
         if isinstance(source, src.FolderSource):
-            for _, path, _ in ex.find_files(Path(source.path), source.extensions):
-                try:
-                    largest = max(largest, path.stat().st_size)
-                    size += path.stat().st_size
-                except OSError:
-                    pass
+            for entry in source._entries or []:
+                largest = max(largest, entry["size"])
+                size += entry["size"]
             text += size
             continue
         if isinstance(source, src.UploadSource):
@@ -423,12 +487,21 @@ class _Used:
     ready (moved into its `sources/` under `keep_as`, or, with None, removed)."""
 
     download_id: str
-    path: Path
+    completed: CompletedFile
     keep_as: str | None
 
 
+@contextmanager
+def _unchanged_download():
+    try:
+        yield
+    except (FileNotFoundError, UnsafeFile) as error:
+        raise LabError("source_changed", f"A downloaded file changed while the dataset was being made ({error}).",
+                       "Check the download and retry the dataset.") from error
+
+
 def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, used: list[_Used]):
-    """`download(url, size, sha256, label, key, file_name, keep_as) -> Path` for a build:
+    """`download(url, size, sha256, label, key, file_name, keep_as) -> CompletedFile` for a build:
     the download made for this dataset's `key` (carried on, resumed or retried if the
     dataset was made before), else a new one; waited for, its progress published as
     `dataset.progress` (`stage: "download"`). Returns the downloaded file."""
@@ -437,7 +510,7 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
 
     def download(
         url: str, size: int | None, sha256: str | None, label: str, key: str, file_name: str, keep_as: str | None, limit: int | None = None
-    ) -> Path:
+    ) -> CompletedFile:
         found = service.find(dataset_id, key, url, size)
         if found is None:
             found = service.start(
@@ -452,13 +525,14 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
         service.claim(found["id"])
         progress = progress_for("download", label)
         try:
-            path = service.wait(found["id"], should_stop, lambda dto: progress(dto["received_bytes"], dto["total_bytes"]))
+            with _unchanged_download():
+                completed = service.wait(found["id"], should_stop, lambda dto: progress(dto["received_bytes"], dto["total_bytes"]))
         except BaseException:
             service.release(found["id"])
             raise
-        used.append(_Used(found["id"], path, keep_as))
-        progress(size or path.stat().st_size, size or path.stat().st_size)
-        return path
+        used.append(_Used(found["id"], completed, keep_as))
+        progress(completed.size, completed.size)
+        return completed
 
     return download
 
@@ -502,31 +576,64 @@ def _gather(
         number = index + 1
         summary: dict = {"type": source.type, "label": _label(data_dir, source)}
 
-        def add(path: str, file: Path, kind: ex.Kind, **more) -> None:
-            manifest.append({"source": index, "path": path, "file": str(file), "kind": kind, "encoding": "utf-8", **more})
+        source_index = len(summaries)
+
+        def add(path: str, file: Path | CompletedFile, kind: ex.Kind, **more) -> None:
+            more.setdefault("format", _file_format(path, kind))
+            location = {"download": file, "size": file.size} if isinstance(file, CompletedFile) else {"file": str(file)}
+            manifest.append({"source": source_index, "path": path, **location, "kind": kind, "encoding": "utf-8", **more})
+
+        if isinstance(source, _EXPANDED_SOURCES):
+            # Only metadata crosses into the server. Every new reader runs inside a
+            # fresh process, with its own memory/CPU deadline and cancellation.
+            scratch = staging / f".source-{number}"
+            scratch.mkdir()
+            stage = "pages" if isinstance(source, src.SiteSource) else "documents"
+
+            def progress(done: int, total: int | None, label: str) -> None:
+                bus.publish({"type": "dataset.progress", "dataset_id": dataset_id, "stage": stage,
+                             "source": index, "label": label, "done": done, "total": total})
+
+            result = _read_in_child(
+                [source.model_dump()], scratch, should_stop, progress, read=build_process.prepare_source,
+                options={"max_bytes": budget.left()}, data_dir=data_dir,
+            )
+            budget.take(result["bytes"], summary["label"])
+            if isinstance(source, src.ExportSource):
+                for origin in result["sources"] or [summary]:
+                    summaries.append({**origin, "imported_from": source.path, "_import_private": result["private"]})
+                manifest.extend({**entry, "source_base": source_index, "source": source_index + entry["source"]} for entry in result["files"])
+            else:
+                summary.update(source.model_dump(), bytes=result["bytes"])
+                if isinstance(source, src.SiteSource):
+                    summary.update(pages=result["pages"], fetched_bytes=result["fetched_bytes"])
+                summaries.append(summary)
+                manifest.extend({**entry, "source": source_index} for entry in result["files"])
+            continue
 
         if isinstance(source, src.FolderSource):
-            summary.update(path=source.path, extensions=source.extensions)
-            for relative, path, kind in ex.find_files(Path(source.path), source.extensions):
-                try:
-                    budget.take(path.stat().st_size, f"{source.path}/{relative}")
-                except OSError:
-                    pass  # reading it says why
-                add(relative, path, kind)
+            summary.update(path=source.path, extensions=source.extensions, text_column=source.text_column)
+            for entry in _scan_folder(data_dir, source, quick=False, should_stop=should_stop):
+                relative = entry["relative"]
+                budget.take(entry["size"], f"{source.path}/{relative}")
+                add(entry["path"], Path(source.path) / relative, entry["kind"], size=entry["size"],
+                    root=source.path, relative=relative, root_identity=source._root_identity, identity=entry["identity"],
+                    text_column=source.text_column)
         elif isinstance(source, src.UploadSource):
             budget.take(up.get_upload(data_dir, source.id).bytes, summary["label"])
             info, path = up.use_upload(data_dir, source.id)
             copy = src.resolve_inside(kept, f"{number}-{info.name}")
             shutil.copyfile(path, copy)
-            summary.update(upload_id=info.id, bytes=info.bytes)
-            add(info.name, copy, ex.kind_for_name(info.name) or "text")
+            summary.update(upload_id=info.id, bytes=info.bytes, text_column=source.text_column)
+            add(info.name, copy, ex.kind_for_name(info.name) or "text", text_column=source.text_column)
         elif isinstance(source, src.TextSource):
             budget.take(len(source.text.encode("utf-8")), source.title)
             name = src.safe_file_name(source.title, "pasted")
             copy = src.resolve_inside(kept, f"{number}-{name}" + ("" if name.endswith(".txt") else ".txt"))
             copy.write_bytes(source.text.encode("utf-8"))
-            add(source.title, copy, "text")
+            add(source.title, copy, "text", format="text")
         elif isinstance(source, src.SampleSource):
+            budget.take(SAMPLE_PATH.stat().st_size, summary["label"])
             add("sample.txt", SAMPLE_PATH, "text")
         elif isinstance(source, src.HubSource):
             progress_for = _progress_for(dataset_id, index, bus)
@@ -537,7 +644,7 @@ def _gather(
                 room=lambda size, key, url: _room_for_file(data_dir, dataset_id, size, key, url), take=budget.take, give=budget.give,
             )  # fmt: skip
             summary.update(provenance)
-            add(summary["label"], text, "text")
+            add(summary["label"], text, "text", format="parquet")
         else:  # fetched: an address the person gave, or a public text
             sha256 = None
             if isinstance(source, src.PublicSource):
@@ -546,23 +653,26 @@ def _gather(
                 summary.update(public_id=entry["id"], licence=entry["licence"], origin=entry["source"])
             else:
                 url, size = source.url, source.confirmed_bytes
+                summary["text_column"] = source.text_column
             name = src.safe_file_name(url.rstrip("/").rsplit("/", 1)[-1].split("?", 1)[0], "download")
             unknown = size == "unknown"  # the person confirmed a file whose server states no size, up to the cap
             if source.confirmed_bytes is not None and (unknown or size > src.MAX_BYTES):
                 if not unknown:
                     budget.take(size, summary["label"])  # before any of it is fetched
                 download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
-                path = download(url, None if unknown else size, sha256, summary["label"], f"source {index}", name,
+                completed = download(url, None if unknown else size, sha256, summary["label"], f"source {index}", name,
                                 f"{number}-{name}", budget.left() if unknown else None)  # fmt: skip
                 if unknown:
-                    budget.take(path.stat().st_size, summary["label"])
+                    budget.take(completed.size, summary["label"])
                 found = downloads.service_for(data_dir).detail(used[-1].download_id)
-                fetched = fe.fetched_from_file(url, found["source"]["final_url"] or url, found["source"]["content_type"], path)
+                with _unchanged_download(), completed.open() as stream:
+                    fetched = fe.fetched_from_file(url, found["source"]["final_url"] or url, found["source"]["content_type"], stream)
                 summary.update(url=url, final_url=fetched.final_url, fetched_at=found["timing"]["finished_at"],
-                               content_type=fetched.content_type, bytes=path.stat().st_size, download_id=used[-1].download_id,
+                               content_type=fetched.content_type, bytes=completed.size, download_id=used[-1].download_id,
                                sha256=found["integrity"]["sha256_actual"])  # fmt: skip
-                add(summary["label"], path, fe.fetched_kind(fetched), encoding=fe.fetched_encoding(fetched), url=url,
-                    content_type=fetched.content_type)  # fmt: skip
+                add(summary["label"], completed, fe.fetched_kind(fetched), encoding=fe.fetched_encoding(fetched), url=url,
+                    content_type=fetched.content_type, text_column=getattr(source, "text_column", "text"),
+                    format=_file_format(urlsplit(fetched.final_url).path, fe.fetched_kind(fetched)))  # fmt: skip
                 summaries.append(summary)
                 continue
             try:
@@ -586,6 +696,8 @@ def _gather(
                 encoding=fe.fetched_encoding(fetched),
                 url=fetched.url,
                 content_type=fetched.content_type,
+                text_column=getattr(source, "text_column", "text"),
+                format=_file_format(urlsplit(fetched.final_url).path, fe.fetched_kind(fetched)),
             )
         summaries.append(summary)
     return manifest, summaries
@@ -595,7 +707,8 @@ def _gather(
 
 
 def _read_in_child(
-    manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None, data_dir: Path | None = None
+    manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None, data_dir: Path | None = None,
+    *, estimated_bytes: int = 0, disk_path: Path | None = None,
 ) -> dict:
     """`read` (`READ`, unless given) in a child process writing into `out`, with
     `options` as its keywords, ended if the build stops or takes too long, or (given the
@@ -605,25 +718,38 @@ def _read_in_child(
     # then at least a megabyte a second (streaming reads ten to twenty times that).
     size = 0
     for entry in manifest:
+        if "root" in entry or "file" not in entry:
+            size += entry.get("size", 0)
+            continue
         try:
             size += os.stat(entry["file"]).st_size
         except OSError:
             pass
-    extra = max(0, size - 100_000_000) / READ_BYTES_PER_SECOND
+    extra = max(0, max(size, estimated_bytes) - 100_000_000) / READ_BYTES_PER_SECOND
     seconds = BUILD_SECONDS + extra
+    quick_scan = read is build_process.scan_folder and manifest[0].get("quick")
+    if quick_scan:
+        seconds = 2.0  # a slow disk also defers discovery to the cancellable build
+    if read is build_process.prepare_source and manifest[0]["type"] == "site":
+        # Network waits and the mandatory one-second pauses consume wall time,
+        # while parsing keeps its existing CPU budget. Slow sites can time out.
+        seconds += 10 * manifest[0]["max_pages"]
     cpu_seconds = build_process.CPU_LIMIT_SECONDS + extra
     process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
     deadline = time.monotonic() + seconds
     service = downloads.available(data_dir) if data_dir is not None else None
-    reserve = service.reserve() if service is not None else 0
+    reserve = service.reserve() if service is not None else downloads.DISK_RESERVE_BYTES
     looked = time.monotonic()
     try:
         while True:
             if should_stop():
                 raise _Stopped
-            if service is not None and time.monotonic() - looked >= DISK_CHECK_SECONDS:
+            if data_dir is not None and time.monotonic() - looked >= DISK_CHECK_SECONDS:
                 looked = time.monotonic()
-                free = hardware._probe(service.free_bytes, service.root)
+                if service is not None and disk_path is None:
+                    free = hardware._probe(service.free_bytes, service.root)
+                else:
+                    free = hardware._probe(hardware._disk_free, disk_path or data_dir)
                 if free is not None and free < reserve:
                     # Stopped before it fills the disk; what it wrote goes with the staging folder.
                     raise LabError(
@@ -634,6 +760,8 @@ def _read_in_child(
                         status=507,
                     )
             if time.monotonic() > deadline:
+                if quick_scan:
+                    return {"entries": None}
                 raise LabError(
                     "dataset_failed",
                     f"Reading the sources took longer than {f'{seconds:g}' if seconds < 1000 else f'{seconds:,.0f}'} seconds, so it was stopped.",
@@ -668,6 +796,13 @@ def _read_in_child(
             process.join(2)
             if process.is_alive():
                 process.kill()
+        # Normally the reader reaps zimdump on SIGTERM. A resource limit or a
+        # forced kill may have ended it first, leaving a helper in its group.
+        if hasattr(os, "killpg") and manifest and manifest[0].get("type") == "zim" and process.pid:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
         process.join(2)
         queue.close()
 
@@ -688,14 +823,26 @@ def _finished(info: DatasetInfo, sources: list, summaries: list[dict], result: d
     """The ready dataset's description, from what reading gave."""
     if not result["files"]:
         raise _nothing_readable(summaries, result["skipped"])
-    for index, summary in enumerate(summaries):
-        mine = [entry for entry in result["files"] if entry["source"] == index]
-        summary["files"] = len(mine)
-        summary["chars"] = sum(entry["chars"] for entry in mine)
+    private = info.private
+    for summary in summaries:
+        if summary.pop("_import_private", False):
+            private = True
+        summary.update(files=0, chars=0)
+    for entry in result["files"]:
+        for source, chars in entry.get("source_chars", {entry["source"]: entry["chars"]}).items():
+            summary = summaries[int(source)]
+            summary["files"] += 1
+            summary["chars"] += chars
+    total = result["stats"]["chars"]
+    result["stats"]["by_source"] = [
+        {"source": index, "chars": summary["chars"], "share": summary["chars"] / total if total else 0}
+        for index, summary in enumerate(summaries)
+    ]
     folders = [source.path for source in sources if isinstance(source, src.FolderSource)]
     return replace(
         info,
         source_dir=folders[0] if folders else None,
+        private=private,
         files=result["files"],
         skipped=result["skipped"],
         train_chars=result["train_chars"],
@@ -793,7 +940,8 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set, used)
         options = {"cleaning": cleaning} if cleaning else {}
         # Again, now the text is all here: its records, and a cleaned copy of the largest file.
-        sizes = [Path(entry["file"]).stat().st_size for entry in manifest if Path(entry["file"]).is_file()]
+        sizes = [entry["size"] if "size" in entry else Path(entry["file"]).stat().st_size for entry in manifest
+                 if "size" in entry or Path(entry["file"]).is_file()]
         _check_room(data_dir, 0, int(sum(sizes) * RECORDS_PER_TEXT_BYTE), max(sizes, default=0) if cleaning else 0, "now its sources are in",
                     except_dataset=info.id)  # fmt: skip
         if READ_IN_CHILD:
@@ -801,15 +949,19 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         else:
             result = READ(manifest, staging, progress, **options)
         finished = _finished(info, sources, summaries, result)
+        # These files can be large. Flush the outputs before taking either publication
+        # lock, while other downloads and dataset requests can still run.
+        with _dataset_folder(staging) as prepared:
+            for name in (records.DATA_FOLDER, "sources"):
+                with prepared.folder(name) as output:
+                    _flush_output(output)
         with _builds_lock:
             if build.stop.is_set() or _builds.get(info.id) is not build:
                 raise _Stopped
+            service = downloads.service_for(data_dir) if used else None
+            with service.placing_files() if service else nullcontext():
+                _publish_build(directory, staging, finished, used, service)
             del _builds[info.id]
-            for name in (records.DATA_FOLDER, "sources"):
-                (staging / name).replace(directory / name)
-            _place_downloads(data_dir, directory, used)
-            _write_json(directory / "info.json", asdict(finished))  # last: "ready" only once complete
-            (directory / REQUEST_FILE).unlink(missing_ok=True)
         bus.publish({"type": "dataset.ready", "dataset_id": info.id})
         return
     except (_Stopped, fe.FetchStopped):
@@ -845,26 +997,95 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         bus.publish({"type": "dataset.failed", "dataset_id": info.id})
 
 
-def _place_downloads(data_dir: Path, directory: Path, used: list[_Used]) -> None:
-    """Once the dataset is ready: each downloaded web address or public text is moved
-    into its `sources/` (a rename within the data folder), each downloaded Hub Parquet
-    file removed (its text is kept), and the download told where its file went."""
-    service = downloads.service_for(data_dir)
-    for item in used:
-        if item.keep_as is not None:
-            target = src.resolve_inside(directory / "sources", item.keep_as)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            # A rename: the dataset's folder and the downloads folder are both in the data
-            # folder, so on one file system, and a file of many gigabytes moves at once
-            # without being copied. A dataset kept in another storage location (Task 35)
-            # breaks that: `os.replace` fails across file systems, and moving it there
-            # must copy, check the copy against the download's SHA-256, then remove the
-            # original. `test_a_downloaded_file_is_moved_into_its_dataset_not_copied`
-            # holds the assumption. The move is made by the download manager, which never
-            # follows a link in its own folder.
-            service.move_into(item.download_id, target)
+def _flush_output(folder: Folder) -> None:
+    """Write the staged files and their containing directories to disk, leaves first."""
+    for name in folder.names():
+        if stat.S_ISDIR(folder.lstat(name).st_mode):
+            with folder.folder(name) as child:
+                _flush_output(child)
         else:
-            service.drop_file(item.download_id)
+            with folder.open(name, "rb") as stream:
+                os.fsync(stream.fileno())
+    folder.fsync(strict=True)
+
+
+def _publish_build(directory: Path, staging: Path, finished: DatasetInfo, used: list[_Used], service) -> None:
+    """The ready manifest commits publication. Until then every downloaded byte can
+    return to its original name. The journal survives both a crash and failed rollback."""
+    with _dataset_folder(directory) as dataset:
+        ids = [item.download_id for item in used]
+        # Persist the path to the journal before allowing an original to leave Downloads.
+        with Folder.registered(dataset.path.parent) as datasets, Folder.registered(datasets.path.parent) as root:
+            datasets.fsync(strict=True)
+            root.fsync(strict=True)
+        dataset.write(PLACEMENT_FILE, json.dumps(ids).encode(), durable=True, strict=True)
+        try:
+            with _dataset_folder(staging) as prepared:
+                for name in (records.DATA_FOLDER, "sources"):
+                    prepared.rename_exclusive(name, dataset, name)
+                dataset.fsync(strict=True)
+                prepared.fsync(strict=True)
+            with _unchanged_download():
+                for item in used:
+                    with item.completed.open():
+                        pass
+                for item in used:
+                    if item.keep_as is not None:
+                        service.move_into(item.download_id, dataset.path / "sources" / item.keep_as, item.completed)
+            _write_json(directory / "info.json", asdict(finished))
+        except BaseException:
+            # A writer may fail after its atomic rename. The visible manifest decides
+            # ownership in that case, just as it would after a process interruption.
+            if json.loads(dataset.read("info.json"))["status"] != "ready":
+                _settle_publication(dataset, ids, service, ready=False)
+                raise
+        try:
+            _settle_publication(dataset, ids, service, ready=True)
+        except Exception:
+            # The dataset already owns its output. Retain the journal and the Hub
+            # originals for another cleanup attempt when the lab opens.
+            logger.exception("Finishing download cleanup for dataset %s on restart", finished.id)
+
+
+def _settle_publication(dataset: Folder, ids: list, service, *, ready: bool) -> None:
+    """Replay a publication forward or back. The journal contains IDs, never paths."""
+    if not isinstance(ids, list) or not all(isinstance(value, str) and _ID_PATTERN.fullmatch(value) for value in ids):
+        raise UnsafeFile("The dataset publication does not list valid download IDs")
+    if ready:
+        # Flush the actual manifest and its rename before retiring any Hub original.
+        with dataset.open("info.json", "rb") as info:
+            os.fsync(info.fileno())
+        dataset.fsync(strict=True)
+    first_error = None
+    for download_id in ids:
+        try:
+            service.recover_placement(dataset.path.name, download_id, ready)
+        except (LabError, OSError) as error:
+            first_error = first_error or error  # restore independent files even when one is unavailable
+    if first_error:
+        raise first_error
+    if ready:
+        dataset.unlink(REQUEST_FILE)
+    else:
+        # All moved downloads are home. Anything else is unpublished output, including
+        # an interrupted directory rename before the first download was placed.
+        for name in (records.DATA_FOLDER, "sources"):
+            dataset.remove_folder(name)
+    dataset.fsync(strict=True)
+    dataset.unlink(PLACEMENT_FILE)
+    dataset.fsync(strict=True)
+
+
+def _recover_publication(directory: Path, status: str, service=None) -> None:
+    """Settle any publication left by an earlier build before it can be retried."""
+    with _dataset_folder(directory) as dataset:
+        journal = dataset.read(PLACEMENT_FILE)
+        if journal is None:
+            return
+        ids = json.loads(journal)
+        if ids and service is None:
+            service = downloads.service_for(directory.parent.parent)
+        _settle_publication(dataset, ids, service, ready=status == "ready")
 
 
 def pause_downloads(data_dir: Path, dataset_id: str) -> None:
@@ -934,7 +1155,7 @@ def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
             build.thread.join(max(0.0, deadline - time.monotonic()))
 
 
-def fail_interrupted_builds(data_dir: Path) -> None:
+def fail_interrupted_builds(data_dir: Path, service=None) -> None:
     """For when the lab starts: mark as interrupted every dataset still "building" (no
     build survives a restart; it can be retried), and clear half-made and half-deleted
     folders (the lab's own, named after an id) and records left half-written by a
@@ -952,6 +1173,10 @@ def fail_interrupted_builds(data_dir: Path) -> None:
                 info = read_dataset(data_dir, path.name)
             except LabError:
                 continue
+            try:
+                _recover_publication(path, info.status, service)
+            except (LabError, OSError, ValueError) as error:
+                logger.warning("Keeping unfinished publication for dataset %s: %s", path.name, error)
             clear_half_converted(path, info)  # a conversion cut short
             if info.status == "building":
                 _write_json(path / "info.json", asdict(replace(info, status="failed", error=_interrupted())))
@@ -1006,7 +1231,11 @@ def create(
     staging.mkdir(parents=True)
     try:
         manifest, summaries = _gather(data_dir, info.id, checked, staging, bus, lambda: False)
-        info = _finished(info, checked, summaries, build_process.read_files(manifest, staging, cleaning=steps))
+        if READ_IN_CHILD:
+            result = _read_in_child(manifest, staging, lambda: False, lambda *_: None, options={"cleaning": steps}, data_dir=data_dir)
+        else:
+            result = build_process.read_files(manifest, staging, cleaning=steps)
+        info = _finished(info, checked, summaries, result)
         (staging / "result.json").unlink()
         (staging / "info.json").write_text(json.dumps(asdict(info), indent=2), encoding="utf-8")
         if not any((staging / "sources").iterdir()):
@@ -1044,6 +1273,11 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 "Delete it and make it again.",
                 status=409,
             ) from None
+        try:
+            _recover_publication(_datasets_dir(data_dir) / dataset_id, info.status)
+        except (OSError, ValueError) as error:
+            raise LabError("source_changed", f"Could not restore the dataset's downloads ({error}).",
+                           "Check the dataset and its downloads, then retry.", status=409) from error
         checked = check_sources(data_dir, None, sources)
         _check_room(data_dir, *_planned(data_dir, checked, steps, dataset_id), "", except_dataset=dataset_id)
         return _in_background(data_dir, info, checked, bus or _Publisher(), steps)

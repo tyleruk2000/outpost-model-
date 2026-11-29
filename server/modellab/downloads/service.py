@@ -50,13 +50,13 @@ The records, their persistence and the views of them (`to_dto`, the lists, `deta
 the queue and the transfers, and moves records between states.
 """
 
-import hashlib
 import logging
 import re
 import threading
 import time
 import uuid
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -93,7 +93,7 @@ from modellab.downloads.records import (  # noqa: F401 - FOLDER and the states a
     speed_history,
     thin,
 )
-from modellab.downloads.safefs import Folder
+from modellab.downloads.safefs import CompletedFile, Folder
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -139,6 +139,7 @@ class _Worker:
     reserve: int = 0  # the free disk this run leaves, worked out as it starts and every `RESERVE_SECONDS`
     reserve_at: float = 0.0
     thread: threading.Thread | None = None
+    checked_file: CompletedFile | None = None
 
 
 def _unsafe_error(error: UnsafeFile) -> dict:
@@ -411,7 +412,7 @@ class DownloadService(DownloadRecords):
             with self._root() as root:
                 if _ID_FORM.fullmatch(record_id):
                     # Its folder first: if that fails, the record stays listed, to be tried again.
-                    with Folder.at(self.files_root) as files:
+                    with Folder.registered(self.files_root) as files:
                         files.remove_folder(record_id)
                 for name in (record_id + QUARANTINED, record_id + ".json" + QUARANTINED, record_id + QUARANTINED + ".reason"):
                     root.unlink(name)
@@ -457,7 +458,7 @@ class DownloadService(DownloadRecords):
             else:
                 self._claims.pop(download_id, None)
 
-    def wait(self, download_id: str, should_stop, on_update=None) -> Path:
+    def wait(self, download_id: str, should_stop, on_update=None) -> CompletedFile:
         """Wait for the download to complete and return its file. `on_update(dto)` is
         called as it moves; a cancel raises `download_cancelled`; `should_stop()` true
         raises `fetch.FetchStopped`. A paused download, or one needing attention, is
@@ -467,15 +468,17 @@ class DownloadService(DownloadRecords):
                 record = self._get(download_id)
                 dto = self.to_dto(record)
                 if record["state"] == "completed":
-                    # Handed to the reader by its path: looked at once more (a plain single-link file).
                     try:
-                        present = self.own_size(record, self.file_path(record))
+                        with self._own(record) as own:
+                            completed = CompletedFile.capture(own, record["file_name"])
+                        if completed.identity == record.get("verified_identity"):
+                            return completed
+                        break
                     except UnsafeFile as error:
                         raise LabError("unsafe_file", _unsafe_error(error)["message"], _unsafe_error(error)["hint"], status=409) from None
-                    if present is None:
+                    except FileNotFoundError:
                         raise LabError("download_missing", f"The downloaded file of {record['title']} is no longer there.",
-                                       "Retry the dataset to download it again.")  # fmt: skip
-                    return self.file_path(record)
+                                       "Retry the dataset to download it again.") from None  # fmt: skip
                 if record["state"] == "cancelled":
                     raise LabError(
                         "download_cancelled",
@@ -488,34 +491,136 @@ class DownloadService(DownloadRecords):
                     on_update(dto)
                 self._wake.wait(0.2)
 
-    def move_into(self, download_id: str, target: Path) -> None:
+        # Older records have no descriptor identity. A copied data folder can have
+        # a new one too. Verify those bytes against the recorded digest outside the
+        # service lock so other transfers, cancellation and progress keep working.
+        def check_stop(_size: int) -> None:
+            if should_stop():
+                raise fe.FetchStopped
+
+        if completed.size != record["received_bytes"] or completed.size > self.max_bytes:
+            raise LabError("source_changed", "The completed download no longer has its recorded size.",
+                           "Remove it from Downloads and retry the dataset.")
+        expected = record.get("sha256_actual") or record.get("sha256_expected")
+        if not expected or completed.sha256(HASH_BLOCK, check_stop) != expected:
+            raise LabError("source_changed", "The completed download no longer matches its recorded checksum.",
+                           "Remove it from Downloads and retry the dataset.")
+        with self._lock:
+            record = self._get(download_id)
+            if record["state"] != "completed" or record.get("placed"):
+                raise LabError("download_missing", "The download is no longer available for this dataset.",
+                               "Retry the dataset to download it again.")
+            record["verified_identity"] = completed.identity
+            self._save(record)
+        return completed
+
+    def move_into(self, download_id: str, target: Path, completed: CompletedFile) -> None:
         """Move a completed download's file to `target`, a dataset's own folder in the data
         folder (on the same file system: a rename, by the folder's descriptor), and record it."""
         with self._lock:
             record = self._get(download_id)
             with self._own(record) as own:
-                own.move_out(record["file_name"], target)
+                own.move_out(record["file_name"], target, completed)
             self.placed(download_id, target, "moved")
 
-    def drop_file(self, download_id: str) -> None:
-        """Remove a completed download's file once the dataset has read it (a Hub Parquet
-        file, whose text is kept), and record it."""
+    @contextmanager
+    def placing_files(self):
+        """Publish the dataset and its download records before serving another download operation."""
+        with self._lock:
+            yield
+
+    def drop_file(self, download_id: str, completed: CompletedFile) -> None:
+        """Retire a Hub file after ready metadata is durable. The journal closes either
+        interruption window: the file still exists, or its removal has been recorded."""
         with self._lock:
             record = self._get(download_id)
-            self._remove(record, self.file_path(record))
-            self.placed(download_id, None, "removed")
+            with self._own(record) as own:
+                completed.check(own.lstat(record["file_name"]))
+                try:
+                    self.placed(download_id, None, "removed")
+                    own.unlink(record["file_name"])
+                except OSError:
+                    if own.lstat(record["file_name"]) is not None:
+                        self._clear_placement(record)
+                    raise
+                own.fsync(strict=True)
+
+    def _clear_placement(self, record: dict) -> None:
+        """Save the returned file as available for the next build."""
+        record = {**record, "placed": None, "placed_at": None}
+        self._event(record, "completed", "Kept in Downloads.")
+        self._save(record, durable=True)
+        self._records[record["id"]] = record
+        self._announce(record)
+
+    def recover_placement(self, dataset_id: str, download_id: str, ready: bool) -> None:
+        """Reconcile a journal entry with this dataset's own verified download.
+        All names come from the registered record and its original source position.
+        A renamed or copied file is checked against the transfer's checksum."""
+        with self._lock:
+            record = self._records.get(download_id)
+            if record is None and ready:
+                return  # a completed history entry may already have been removed
+            purpose = (record or {}).get("purpose") or {}
+            index = purpose.get("source")
+            if (not record or record["state"] != "completed" or purpose.get("kind") != "dataset"
+                    or purpose.get("dataset_id") != dataset_id or type(index) is not int or index < 0):
+                raise UnsafeFile("The download does not belong to this dataset publication")
+            file_name = record["file_name"]
+            retained = purpose.get("key") == f"source {index}"
+            if ready == retained:
+                if ready:
+                    self._remove_folder_if_empty(record)
+                return  # URL files move before the commit; Hub files are retired after it
+            with self._own(record, create=True) as own:
+                if ready:
+                    if own.lstat(file_name) is None and record.get("placed") == "removed":
+                        return
+                    checked = CompletedFile.capture(own, file_name)
+                    if checked.identity != record.get("verified_identity"):
+                        self._check_placement_digest(record, checked)
+                    self.drop_file(download_id, checked)
+                    return
+                sources = self.data_dir.resolve() / "datasets" / dataset_id / "sources"
+                target = f"{index + 1}-{file_name}"
+                try:
+                    with Folder.registered(sources) as kept:
+                        checked = CompletedFile.capture(kept, target)
+                except FileNotFoundError:
+                    # The process stopped before this rename, or after reversing it.
+                    if record.get("placed"):
+                        self._check_placement_digest(record, CompletedFile.capture(own, file_name))
+                        self._clear_placement(record)
+                    return
+                if own.lstat(file_name) is not None:
+                    raise UnsafeFile(f"Both the download and dataset have a file for {file_name}; both have been kept")
+                self._check_placement_digest(record, checked)
+                with Folder.registered(sources) as kept:
+                    kept.move_out(target, own.path / file_name, checked)
+                with Folder.registered(self.files_root) as files:
+                    files.fsync(strict=True)  # the restored download's directory may have been recreated
+                # A failed save may already have replaced the record on disk.
+                self._clear_placement(record)
+
+    def _check_placement_digest(self, record: dict, completed: CompletedFile) -> None:
+        digest = record.get("sha256_actual")
+        if (not digest or completed.size != record["received_bytes"] or completed.size > self.max_bytes
+                or completed.sha256(HASH_BLOCK, lambda _: None) != digest):
+            raise UnsafeFile("The file in the interrupted dataset no longer matches its download")
 
     def placed(self, download_id: str, where: Path | None, how: str) -> None:
         """Record what became of a completed download's file: "moved" into a dataset
         (`where`), or "removed" once its text was read."""
         with self._lock:
             record = self._get(download_id)
+            if how == record.get("placed"):
+                return
+            record = dict(record)
             record["placed"] = how
-            record["placed_at"] = None if where is None else Path(where).resolve().relative_to(self.data_dir.resolve()).as_posix()
+            record["placed_at"] = None if where is None else Path(where).relative_to(self.data_dir.resolve()).as_posix()
             detail = f"Moved into {record['placed_at']}." if how == "moved" else "Removed once the dataset had read it."
-            self._set_state(record, "completed", detail)
-            if how == "moved":
-                self._remove_folder_if_empty(record)
+            self._set_state(record, "completed", detail, durable=True)
+            self._records[download_id] = record
 
     # ------------------------------------------------------------ the queue and the transfers
 
@@ -641,19 +746,24 @@ class DownloadService(DownloadRecords):
         """The SHA-256 of the partial file (or `path`), a block at a time. `hashlib` lets
         go of Python's lock while it hashes a large block, so a training run on another
         thread keeps its speed; the stop flag is looked at between blocks."""
-        digest = hashlib.sha256()
+        with self._own(record) as own:
+            name = self._name_of(record, path or self.part_path(record))
+            completed = CompletedFile.capture(own, name)
         done = 0
-        with self.open_own(record, path or self.part_path(record), "rb") as file:
-            while block := file.read(HASH_BLOCK):
-                if worker.stop.is_set():
-                    raise fe.FetchStopped
-                digest.update(block)
-                done += len(block)
-                with self._lock:
-                    record["checked_bytes"] = done
-                    if time.monotonic() - self._last_publish.get(record["id"], 0.0) >= PUBLISH_SECONDS:
-                        self._announce(record)
-        return digest.hexdigest()
+
+        def update(size: int) -> None:
+            nonlocal done
+            if worker.stop.is_set():
+                raise fe.FetchStopped
+            done += size
+            with self._lock:
+                record["checked_bytes"] = done
+                if time.monotonic() - self._last_publish.get(record["id"], 0.0) >= PUBLISH_SECONDS:
+                    self._announce(record)
+
+        digest = completed.sha256(HASH_BLOCK, update)
+        worker.checked_file = completed
+        return digest
 
     def _advance(self, record: dict, worker: _Worker, expect: tuple, state: str, detail: str | None = None) -> None:
         """Move `record` to `state` for its worker: only while the worker has not been
@@ -677,6 +787,7 @@ class DownloadService(DownloadRecords):
         if record.get("sha256_expected") and sha256 != record["sha256_expected"]:
             return False
         record["sha256_actual"] = sha256
+        record["verified_identity"] = worker.checked_file.identity
         return True
 
     def _fetch_and_check(self, record: dict, worker: _Worker) -> None:
@@ -761,7 +872,8 @@ class DownloadService(DownloadRecords):
             with self._lock:
                 if worker.stop.is_set() or record["state"] != "verifying":
                     raise fe.FetchStopped
-                self._rename_into_place(record)
+                completed = self._rename_into_place(record, worker.checked_file)
+                record["verified_identity"] = completed.identity
                 outcome = ("completed",)
         except fe.FetchStopped:
             outcome = ("stopped",)

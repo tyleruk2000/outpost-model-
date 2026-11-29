@@ -44,6 +44,14 @@ describe("ExplainPanel", () => {
 });
 
 describe("the teaching text", () => {
+  it("explains the document, private writing and Parquet choices available when building a dataset", async () => {
+    expect(allTopics).toEqual(expect.arrayContaining(["data_formats", "training_on_your_own_writing", "parquet"]));
+    const privateWriting = await loadExplain("training_on_your_own_writing");
+    expect(privateWriting.body).toMatch(/word for word/);
+    expect(privateWriting.body).toContain("Surprise");
+    expect(privateWriting.body).toContain("prompt");
+  });
+
   it("has a title and a body for every topic, in the file its group names", async () => {
     expect(new Set(allTopics).size).toBe(allTopics.length);
     for (const topic of allTopics) {

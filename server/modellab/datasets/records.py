@@ -141,6 +141,7 @@ def fingerprint(text_hashes: dict[str, str], cleaning: list[dict], split_rule: d
 def _schema():
     import pyarrow
 
+    # [excerpt: dataset_record]
     return pyarrow.schema([
         ("text", pyarrow.string()),
         ("source", pyarrow.int32()),
@@ -149,6 +150,7 @@ def _schema():
         ("position", pyarrow.int64()),
         ("chars", pyarrow.int64()),
     ])  # fmt: skip
+    # [/excerpt]
 
 
 class SplitWriter:
@@ -202,6 +204,31 @@ class SplitWriter:
         if not any_row:
             self._row("", source, doc, doc_index, offset)  # an empty part is still a row
 
+    @property
+    def next_document(self) -> int:
+        """Index of the next document, including those imported from a stored split."""
+        return self._docs
+
+    def add_stored(self, rows: Iterable[dict], source_base: int) -> None:
+        """Append validated historical rows without changing their passage boundaries.
+
+        Older conversions sometimes recovered different sets of documents from
+        the two splits. Each writer maintains its own document numbering.
+        """
+        base = self.next_document
+        previous = None
+        for row in rows:
+            index, text = row["doc_index"], row["text"]
+            if index != previous:
+                if self._docs:
+                    self._text_hash.update(SEPARATOR.encode("utf-8"))
+                    self.chars += len(SEPARATOR)
+                self._docs += 1
+                previous = index
+            self._text_hash.update(text.encode("utf-8"))
+            self.chars += len(text)
+            self._row(text, source_base + row["source"], row["doc"], base + index, row["position"])
+
     def _row(self, text: str, source: int, doc: str, doc_index: int, position: int) -> None:
         for name, value in (("text", text), ("source", source), ("doc", doc), ("doc_index", doc_index),
                             ("position", position), ("chars", len(text))):  # fmt: skip
@@ -254,10 +281,11 @@ class SplitWriter:
         return {"files": files, "rows": self.rows, "chars": self.chars, "text_sha256": self._text_hash.hexdigest()}
 
 
-def describe(train: dict, val: dict, cleaning: list[dict]) -> dict:
+def describe(train: dict, val: dict, cleaning: list[dict], split_rule: dict | None = None) -> dict:
     """The manifest's part about the records, from the two `SplitWriter.close` results
     and the cleaning steps applied (`[{"name", "options"}]`): `format_version`,
     `data_files`, `splits`, `split_rule` and `fingerprint`."""
+    rule = split_rule or SPLIT_RULE
     files = train["files"] + val["files"]
     hashes = {FILE_SPLITS[split]: result["text_sha256"] for split, result in (("train", train), ("val", val))}
     return {
@@ -267,8 +295,8 @@ def describe(train: dict, val: dict, cleaning: list[dict]) -> dict:
             FILE_SPLITS[split]: {"rows": result["rows"], "chars": result["chars"], "text_sha256": result["text_sha256"]}
             for split, result in (("train", train), ("val", val))
         },
-        "split_rule": dict(SPLIT_RULE),
-        "fingerprint": fingerprint(hashes, cleaning, SPLIT_RULE),
+        "split_rule": dict(rule),
+        "fingerprint": fingerprint(hashes, cleaning, rule),
     }
 
 

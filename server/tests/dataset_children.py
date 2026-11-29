@@ -105,3 +105,13 @@ def measure_streamed_build(folder: str, size: int, queue) -> None:
         "built": built, "encoded": streamed_and_encoded, "whole": peak() - base,
         "fingerprints": [streamed["fingerprint"], whole["fingerprint"]],
     })  # fmt: skip
+
+
+def read_require_child(manifest, out, progress, **options):
+    """Read a local document only when running in a real spawned build process."""
+    import multiprocessing
+
+    from modellab.datasets.build_process import read_files
+
+    assert multiprocessing.parent_process() is not None
+    return read_files(manifest, out, progress, **options)

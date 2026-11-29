@@ -190,6 +190,21 @@ The essentials of the main requests and answers:
 - **`POST /api/chat`** takes the same sampling options and `messages`, a list of
   `{role: "you" | "model", text}` ending with yours.
 
+Set `"private": true` in `POST /api/datasets` to mark a dataset as private. A run
+records the dataset's flag as `config.trained_on.dataset_private`, along with its name
+and id. The record stays with the run when it is continued or the dataset is unavailable.
+For these runs, `POST /api/chat` and `POST /api/generate` require `"confirm_private": true`.
+Without confirmation, they return HTTP 403 with `private_training_data` and name the
+dataset before loading the model or opening a stream.
+
+In the OpenAI-compatible API, `GET /v1/models` and `GET /v1/models/{model}` include a
+`privacy_warning` with `code`, `dataset_id`, `dataset_name` and `message` for models
+trained on a private dataset. The warning names the dataset because a model may repeat
+its contents word for word. `POST /v1/chat/completions` responds with HTTP 403 and
+the error code `private_training_data` before loading the model or opening a stream
+unless the request includes `"confirm_private": true`. Clients using the OpenAI Python
+SDK can send this field with `extra_body={"confirm_private": True}`.
+
 **Live events** on `/api/events`, one JSON object per `data:` line, with a comment line
 every 15 seconds when nothing happens:
 

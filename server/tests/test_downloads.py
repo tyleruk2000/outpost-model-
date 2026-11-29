@@ -745,9 +745,10 @@ def test_a_downloaded_file_is_moved_into_its_dataset_not_copied(site, api, small
     real_wait = service.wait
 
     def wait(download_id, should_stop, on_update=None):
-        path = real_wait(download_id, should_stop, on_update)
-        inodes["downloaded"] = os.stat(path).st_ino
-        return path
+        completed = real_wait(download_id, should_stop, on_update)
+        with completed.open() as stream:
+            inodes["downloaded"] = os.fstat(stream.fileno()).st_ino
+        return completed
 
     service.wait = wait
     source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": len(text)}
@@ -1735,3 +1736,91 @@ def test_waiting_for_a_download_whose_file_became_a_link_fails_with_the_reason(s
     with pytest.raises(LabError) as caught:
         service.wait(done["id"], lambda: False)
     assert caught.value.code == "unsafe_file" and "link" in caught.value.message
+
+
+@pytest.mark.parametrize("registered", [False, True])
+def test_url_keeps_selected_column_in_provenance(site, api, registered, child_reads):
+    lab, _, _ = api
+    site.files["columns.csv"] = Served(b"body,other\nA selected passage.,Another column.\n")
+    source = {"type": "url", "url": site.url("columns.csv"), "text_column": "body"}
+    if registered:
+        source["confirmed_bytes"] = "unknown"
+    result = made(lab, lab.client.post("/api/datasets", json={"name": "columns", "sources": [source]}).json()["id"])
+    assert result.status == "ready", result.error
+    assert result.preview == "A selected passage."
+    assert result.sources[0]["text_column"] == "body"
+
+
+def test_completed_download_refuses_a_different_file_after_wait(site, manager, tmp_path):
+    site.files["edition.txt"] = Served(b"First edition")
+    service = manager()
+    done = settle(service, service.start(site.url("edition.txt"), "Edition", "edition.txt")["id"])
+    completed = service.wait(done["id"], lambda: False)
+    final = service.data_dir / done["file_path"]
+    (tmp_path / "next-edition").write_text("Later edition")
+    (tmp_path / "next-edition").replace(final)
+    with pytest.raises(dl.UnsafeFile):
+        with completed.open() as stream:
+            stream.read()
+    with pytest.raises(dl.UnsafeFile):
+        service.move_into(done["id"], tmp_path / "kept", completed)
+    assert not (tmp_path / "kept").exists()
+
+
+def test_dataset_fails_cleanly_if_download_changes_after_reading(site, api, monkeypatch, tmp_path):
+    from modellab.datasets import builds
+
+    lab, service, _ = api
+    site.files["story.txt"] = Served(b"A short original story.")
+    finish = builds._finished
+
+    def replace_edition(info, sources, summaries, result):
+        finished = finish(info, sources, summaries, result)
+        download = service.get(summaries[0]["download_id"])
+        replacement = tmp_path / "revised.txt"
+        replacement.write_text("A subsequent revision.")
+        replacement.replace(lab.data_dir / download["file_path"])
+        return finished
+
+    monkeypatch.setattr(builds, "_finished", replace_edition)
+    source = {"type": "url", "url": site.url("story.txt"), "confirmed_bytes": "unknown"}
+    result = made(lab, lab.client.post("/api/datasets", json={"name": "story", "sources": [source]}).json()["id"])
+    assert result.status == "failed" and result.error["code"] == "source_changed"
+    (download,) = service.for_dataset(result.id)
+    assert download["placed"] is None
+    assert not (lab.data_dir / "datasets" / result.id / "sources" / "1-story.txt").exists()
+
+
+def test_wait_checks_the_saved_checksum_before_reusing_a_changed_download(site, manager):
+    site.files["edition.txt"] = Served(b"First edition")
+    service = manager()
+    done = settle(service, service.start(site.url("edition.txt"), "Edition", "edition.txt")["id"])
+    final = service.data_dir / done["file_path"]
+    final.write_bytes(b"Later edition")  # Same byte count as the recorded transfer.
+    with pytest.raises(LabError) as caught:
+        service.wait(done["id"], lambda: False)
+    assert caught.value.code == "source_changed"
+
+def test_older_completed_record_is_verified_in_place_once(site, manager, monkeypatch):
+    from modellab.downloads.safefs import CompletedFile
+
+    text = b"Original edition"
+    site.files["edition.txt"] = Served(text)
+    service = manager()
+    done = settle(service, service.start(site.url("edition.txt"), "Edition", "edition.txt")["id"])
+    with service._lock:
+        record = service._records[done["id"]]
+        record.pop("verified_identity")  # An old record knows the digest only.
+        service._save(record)
+    calls = []
+    real = CompletedFile.sha256
+
+    def count(self, *args):
+        calls.append(self.name)
+        return real(self, *args)
+
+    monkeypatch.setattr(CompletedFile, "sha256", count)
+    for _ in range(2):
+        with service.wait(done["id"], lambda: False).open() as stream:
+            assert stream.read() == text
+    assert calls == ["edition.txt"]

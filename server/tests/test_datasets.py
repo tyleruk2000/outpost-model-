@@ -46,7 +46,7 @@ def test_files_are_recursive_sorted_and_kept_as_written(lab, tmp_path):
         {
             "b.md": "# B\r\nline\r\n" * 10,
             "a/z.txt": "zz" * 50,
-            "a/notes.rst": "not read",
+            "a/notes.unknown": "not read",
             "image.png": b"\x89PNG",
         },
     )
@@ -278,12 +278,12 @@ def test_a_binary_file_named_txt_is_skipped(lab, tmp_path):
 
 
 def test_other_extensions_are_read_only_when_named(lab, tmp_path):
-    source = make_source(tmp_path, {"a.md": "markdown " * 20, "tool.py": "print('hi')\n" * 10, "data.CSV": "a,b\n1,2\n"})
+    source = make_source(tmp_path, {"a.md": "markdown " * 20, "tool.py": "print('hi')\n" * 10, "data.LOG": "a,b\n1,2\n"})
     plain = post_sources(lab, [{"type": "folder", "path": str(source), "extensions": None}]).json()
     assert [f["path"] for f in plain["files"]] == ["a.md"]
-    named = post_sources(lab, [{"type": "folder", "path": str(source), "extensions": ["py", ".csv"]}]).json()
-    assert [f["path"] for f in named["files"]] == ["a.md", "data.CSV", "tool.py"]
-    assert named["sources"][0]["extensions"] == [".py", ".csv"]
+    named = post_sources(lab, [{"type": "folder", "path": str(source), "extensions": ["py", ".log"]}]).json()
+    assert [f["path"] for f in named["files"]] == ["a.md", "data.LOG", "tool.py"]
+    assert named["sources"][0]["extensions"] == [".py", ".log"]
     r = post_sources(lab, [{"type": "folder", "path": str(source), "extensions": ["../x"]}])
     assert r.status_code == 422
 

@@ -41,10 +41,12 @@ protection that remains on Windows; it is not a supported platform.
 import contextlib
 import ctypes
 import errno
+import hashlib
 import os
 import shutil
 import stat
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
@@ -89,6 +91,68 @@ def _check_file(found: os.stat_result, name: str) -> None:
 
 def _refused_link(error: OSError) -> bool:
     return error.errno in (errno.ELOOP, errno.EMLINK)
+
+
+@dataclass(frozen=True)
+class CompletedFile:
+    """Identity captured by the manager when handing a finished file to a dataset.
+
+    Only metadata crosses the process boundary. The child opens the canonical
+    directory by descriptor and checks the actual open file before reading it.
+    """
+
+    directory: Path
+    name: str
+    device: int
+    inode: int
+    size: int
+    modified_ns: int
+    changed_ns: int
+
+    @classmethod
+    def capture(cls, directory: "Folder", name: str, *, renamed_from: Self | None = None) -> Self:
+        with directory.open(name, "rb") as stream:
+            node = os.fstat(stream.fileno())
+            if renamed_from is not None:
+                renamed_from.check(node, renamed=True)
+        return cls(directory.path, name, node.st_dev, node.st_ino, node.st_size, node.st_mtime_ns, node.st_ctime_ns)
+
+    @property
+    def identity(self) -> list[int]:
+        """Persistable metadata for the exact version whose digest was checked."""
+        return [self.device, self.inode, self.size, self.modified_ns, self.changed_ns]
+
+    def sha256(self, block_size: int, on_block) -> str:
+        """Hash this single-link file in place, reporting after every bounded read."""
+        digest = hashlib.sha256()
+        with self.open() as stream:
+            left = self.size
+            while left:
+                block = stream.read(min(block_size, left))
+                if not block:
+                    raise UnsafeFile(f"{self.name} shrank during verification")
+                digest.update(block)
+                left -= len(block)
+                on_block(len(block))
+            if stream.read(1):
+                raise UnsafeFile(f"{self.name} grew during verification")
+        return digest.hexdigest()
+
+    def check(self, node: os.stat_result | None, *, renamed: bool = False) -> None:
+        if node is None:
+            raise FileNotFoundError(self.name)
+        _check_file(node, self.name)
+        if ((node.st_dev, node.st_ino, node.st_size, node.st_mtime_ns) != (self.device, self.inode, self.size, self.modified_ns)
+                or (not renamed and node.st_ctime_ns != self.changed_ns)):
+            raise UnsafeFile(f"{self.name} changed after the download was handed to the dataset")
+
+    @contextlib.contextmanager
+    def open(self):
+        """Keep one checked file open for the entire read, including seeks."""
+        with Folder.registered(self.directory) as directory, directory.open(self.name, "rb") as stream:
+            self.check(os.fstat(stream.fileno()))
+            yield stream
+            self.check(os.fstat(stream.fileno()))
 
 
 class Folder:
@@ -175,6 +239,11 @@ class Folder:
             directory.close()
             raise
 
+    @classmethod
+    def registered(cls, path: Path) -> "Folder":
+        """Reopen a canonical directory chosen at registration without resolving it again."""
+        return cls.anchored(path) if BY_DESCRIPTOR else cls.at(path)
+
     def stat(self) -> os.stat_result:
         """The open directory's identity, even if its pathname has moved."""
         return os.fstat(self._fd) if self._fd is not None else self.path.stat()
@@ -215,6 +284,10 @@ class Folder:
         if rename(self._fd, names[0], destination._fd, names[1], flag):
             number = ctypes.get_errno()
             raise OSError(number, os.strerror(number), target)
+
+    def scan(self):
+        """Iterate directory entries without first materialising the entire listing."""
+        return os.scandir(self._fd if self._fd is not None else self.path)
 
     def names(self) -> list[str]:
         """The entries of this folder, sorted."""
@@ -352,14 +425,13 @@ class Folder:
             self.unlink(target)
             raise UnsafeFile(f"{target} was not a plain file once renamed, so it was removed") from None
 
-    def move_out(self, name: str, target: Path) -> None:
-        """Move the plain file `name` to `target`, a path outside the downloads folder (a
-        dataset's own folder, on the same file system), by descriptor."""
-        found = self.lstat(name)
-        if found is None:
-            raise FileNotFoundError(errno.ENOENT, "no such file", name)
-        _check_file(found, name)
-        if self._fd is not None:
-            os.rename(name, target, src_dir_fd=self._fd)
-        else:
-            os.replace(self._name(name), target)
+    def move_out(self, name: str, target: Path, completed: CompletedFile) -> None:
+        """Move the verified file into a dataset and check what was actually renamed."""
+        with Folder.registered(target.parent) as destination:
+            completed.check(self.lstat(name))
+            self.rename_exclusive(name, destination, target.name)
+            # A rename changes ctime. If the entry was replaced during the move,
+            # preserve it: it is no longer known to be the verified file.
+            completed.check(destination.lstat(target.name), renamed=True)
+            destination.fsync(strict=True)
+            self.fsync(strict=True)

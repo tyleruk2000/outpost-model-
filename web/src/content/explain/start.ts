@@ -19,6 +19,31 @@ export const entries: Record<StartTopic, ExplainEntry> = {
       "Every screen says what it shows and where in the code it happens.",
     ].join("\n\n"),
   },
+  data_formats: {
+    title: "What becomes training text",
+    excerpt: "dataset_reader",
+    body: [
+      "For an EPUB book, the lab follows the reading order stored in the book. For DOCX and ODT documents, it extracts text from document paragraphs. For a CSV table or a JSON-lines file, it reads the field you choose. Choosing a title gives the model different text from choosing the whole article.",
+      "Read the preview before training. It shows the beginning of the extracted text. If it begins with a licence notice, those words are part of the source too.",
+      "For a website, check its terms and copyright before fetching pages. A site allowing a crawler to read a page does not give permission to reuse its writing.",
+    ].join("\n\n"),
+  },
+  training_on_your_own_writing: {
+    title: "What a model can remember about private writing",
+    body: [
+      "A model trained on your notes can repeat passages word for word. Mark the dataset private so the lab can identify the training source when you use the model. Consider who could read those words before sharing an export or serving the model on a network.",
+      "Try it locally with writing you are comfortable using. In Explore, open Surprise and enter a passage from your notes. A low surprise means the model assigned a high probability to the observed next token. Familiar wording can also earn a low surprise.",
+      "Then use the beginning of the passage as a prompt and compare the continuation with the original. An exact match shows what this run produced for that prompt and those sampling settings. One different continuation leaves other prompts and draws untested.",
+    ].join("\n\n"),
+  },
+  parquet: {
+    title: "Reading a dataset by column",
+    excerpt: "dataset_record",
+    body: [
+      "Parquet stores a table in groups of rows, with values from each column kept together inside each group. A reader can ask for just the text column and leave other columns unread. Keeping similar values together can also help compression.",
+      "The lab keeps training and validation passages in separate files. Each row carries its text, its source and a position measured in characters in the document. The dataset card describes the split so someone opening the export can see which passages were held back.",
+    ].join("\n\n"),
+  },
   storage: {
     title: "Where a run keeps its saved steps",
     body: [

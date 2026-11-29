@@ -9,6 +9,10 @@ also does) can talk to a model trained in the lab.
   with `"stream": true`, as server-sent `chat.completion.chunk` events ending with
   `data: [DONE]`.
 
+A model trained on a private dataset has a `privacy_warning` in the model listing
+and lookup. A completion for that model requires `"confirm_private": true` to
+acknowledge that it can repeat the named dataset's writing word for word.
+
 A conversation goes through exactly the path `/api/chat` takes (`prepare_chat`,
 `reply_steps`, `reply_of`): "user" messages are "You" lines, "assistant" messages
 "Model" lines, and system (or "developer") messages come first, as plain lines. The
@@ -81,6 +85,7 @@ from modellab.chat.routes import (
     reply_of,
     reply_steps,
 )
+from modellab.datasets.provenance import private_training_warning, require_private_training_confirmation
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.kinds.base import GeneratingAdapter
@@ -180,13 +185,16 @@ def _generates(run: RunInfo) -> bool:
 
 
 def _model_object(run: RunInfo) -> dict:
-    return {
+    model = {
         "id": f"{MODEL_PREFIX}{run.id}",
         "object": "model",
         # Seconds since 1970, as OpenAI gives it; the run's own time is ISO text.
         "created": int(datetime.fromisoformat(run.created_at).timestamp()),
         "owned_by": OWNER,
     }
+    if warning := private_training_warning(run.config):
+        model["privacy_warning"] = warning
+    return model
 
 
 def _model_not_found(model: str, reason: str = "") -> LabError:
@@ -254,6 +262,7 @@ class CompletionRequest(BaseModel):
     messages: list[ChatMessage]
     stream: bool = False
     stream_options: StreamOptions | None = None
+    confirm_private: bool = Field(default=False, strict=True)
     # The same bounds as the lab's own chat (`GenerateOptions`).
     temperature: float | None = Field(default=None, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
     max_tokens: int | None = Field(default=None, ge=1)
@@ -457,6 +466,8 @@ def _prepare_completion(
     """
     _refuse_what_cannot_be_done(body)
     run = find_model(request.app.state.data_dir, body.model)
+    if not body.confirm_private:
+        require_private_training_confirmation(run.config)
     options = _options(body, run.id)
     system, conversation = lab_conversation(body.messages)
     try:

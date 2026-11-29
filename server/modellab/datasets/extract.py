@@ -1,4 +1,4 @@
-"""How each kind of file becomes plain text: plain text, HTML and PDF.
+"""How each kind of file becomes plain text.
 
 Plain text must be UTF-8 (or the encoding a web server names). HTML keeps the text of
 the page and drops markup, scripts and styles, with a line break for each block element.
@@ -9,16 +9,22 @@ the dataset lists as the reason the file was skipped.
 
 import codecs
 import html.parser
+import os
+import stat
 import re
+from contextlib import ExitStack, contextmanager, nullcontext
 from io import BytesIO
 from pathlib import Path, PurePosixPath
-from typing import Literal
+from typing import BinaryIO, Literal
+
+from modellab.downloads.safefs import Folder
+from modellab.errors import LabError
 
 # Extensions a folder source reads unless told otherwise; `extensions` adds to these.
-DEFAULT_EXTENSIONS = (".md", ".txt", ".html", ".htm", ".pdf")
+DEFAULT_EXTENSIONS = (".md", ".txt", ".html", ".htm", ".pdf", ".org", ".rst", ".tex", ".epub", ".docx", ".odt", ".csv", ".jsonl")
 HTML_SUFFIXES = {".html", ".htm", ".xhtml"}
 
-Kind = Literal["text", "html", "pdf"]
+Kind = Literal["text", "html", "pdf", "epub", "docx", "odt", "csv", "jsonl"]
 
 
 # ---------------------------------------------------------------- turning bytes into text
@@ -29,17 +35,17 @@ class Unreadable(Exception):
 
 
 def kind_for_name(name: str, extra_extensions: set[str] | None = None) -> Kind | None:
-    """How to read a file by its name: HTML, PDF or plain text; None when it is not read.
+    """How to read a file by its name; None when it is not read.
 
     With `extra_extensions` None every other name is read as plain text (an upload: the
-    person chose the file); otherwise only `.md`, `.txt` and the extras are.
+    person chose the file); folders include the default extensions and any extras.
     """
     suffix = PurePosixPath(name).suffix.lower()
     if suffix in HTML_SUFFIXES:
         return "html"
-    if suffix == ".pdf":
-        return "pdf"
-    if extra_extensions is None or suffix in {".md", ".txt"} | extra_extensions:
+    if suffix in {".pdf", ".docx", ".odt", ".epub", ".csv", ".jsonl"}:
+        return suffix[1:]
+    if extra_extensions is None or suffix in DEFAULT_EXTENSIONS or suffix in extra_extensions:
         return "text"
     return None
 
@@ -91,13 +97,28 @@ def decode_text(data: bytes, encoding: str = "utf-8") -> str:
     return text
 
 
-def decode_stream(path: Path, encoding: str = "utf-8", block_bytes: int = 8 * 1024**2):
+def decode_stream(path: Path | BinaryIO, encoding: str = "utf-8", block_bytes: int = 8 * 1024**2, *, size: int | None = None):
     """The text of a large file, a piece at a time (about `block_bytes` of it each),
     decoded exactly as `decode_text` decodes a whole file, never held whole; `Unreadable`
     as soon as a piece shows it is not text (so read it through once first if nothing
     may be counted before that is known)."""
-    with open(path, "rb") as file:
-        start = file.read(block_bytes)
+    # All passes over a discovered document use the same open file description.
+    with (nullcontext(path) if hasattr(path, "read") else open(path, "rb")) as file:
+        file.seek(0)
+        remaining = size
+
+        def read_block():
+            nonlocal remaining
+            if remaining is None:
+                return file.read(block_bytes)
+            block = file.read(min(block_bytes, remaining + 1))
+            if len(block) > remaining or (not block and remaining):
+                raise LabError("source_changed", "The file changed size while the dataset was being read.",
+                               "Retry after the source files have finished changing.")
+            remaining -= len(block)
+            return block
+
+        start = read_block()
         for mark, marked in _BOMS:
             if start.startswith(mark):
                 encoding = marked
@@ -114,7 +135,7 @@ def decode_stream(path: Path, encoding: str = "utf-8", block_bytes: int = 8 * 10
         decoder = codecs.getincrementaldecoder(codec)()
         block = start
         while True:
-            following = file.read(block_bytes) if block else b""
+            following = read_block() if block else b""
             if not wide and b"\x00" in block:
                 raise Unreadable("Looks like binary data, not text (it holds NUL bytes).")
             try:
@@ -144,8 +165,10 @@ _BLOCK_ELEMENTS = {
 class _TextOfPage(html.parser.HTMLParser):
     """Collects the text a reader of a page sees: markup, scripts and styles dropped."""
 
-    def __init__(self) -> None:
+    def __init__(self, skip_navigation: bool = False) -> None:
         super().__init__(convert_charrefs=True)  # "&amp;" arrives as "&"
+        self.skip_navigation = skip_navigation
+        self.article_depth = 0
         self.pieces: list[str] = []
         self.skipping: list[str] = []  # the skipped elements we are inside, innermost last
         self.in_pre = 0
@@ -157,7 +180,13 @@ class _TextOfPage(html.parser.HTMLParser):
     def handle_starttag(self, tag: str, attrs) -> None:
         if tag == "body" and "head" in self.skipping:
             self.skipping.remove("head")  # a page that never closed its head
-        if tag in _SKIPPED_ELEMENTS:
+        if tag == "article":
+            self.article_depth += 1
+        navigation = self.skip_navigation and (
+            tag == "nav" or (tag in {"header", "footer"} and not self.article_depth)
+            or (dict(attrs).get("role") or "").lower() == "navigation"
+        )
+        if tag in _SKIPPED_ELEMENTS or navigation or (self.skip_navigation and tag in self.skipping):
             self.skipping.append(tag)
         if tag == "pre":
             self.in_pre += 1
@@ -165,6 +194,8 @@ class _TextOfPage(html.parser.HTMLParser):
             self._new_line()
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "article" and self.article_depth:
+            self.article_depth -= 1
         if tag in self.skipping:
             # Drop it and anything left open inside it.
             del self.skipping[len(self.skipping) - 1 - self.skipping[::-1].index(tag) :]
@@ -185,9 +216,9 @@ class _TextOfPage(html.parser.HTMLParser):
             self.pieces.append(data)
 
 
-def html_to_text(page: str) -> str:
+def html_to_text(page: str, *, skip_navigation: bool = False) -> str:
     """The text of an HTML page: one line per block element, at most one blank line between."""
-    parser = _TextOfPage()
+    parser = _TextOfPage(skip_navigation)
     parser.feed(page)
     parser.close()
     text = "".join(parser.pieces)
@@ -215,8 +246,17 @@ def pdf_to_text(data: bytes) -> str:
     return text
 
 
-def extract(data: bytes, kind: Kind, encoding: str = "utf-8") -> str:
+# [excerpt: dataset_reader]
+def extract(data: bytes, kind: Kind, encoding: str = "utf-8", *, text_column: str = "text") -> str:
     """The text of a file's bytes, read as `kind`; `Unreadable` when it gives none."""
+    if kind in {"docx", "odt", "epub"}:
+        from modellab.datasets.formats import book_text
+
+        return book_text(data, kind)
+    if kind in {"csv", "jsonl"}:
+        from modellab.datasets.formats import table_text
+
+        return table_text(data, kind, encoding, text_column)
     if kind == "pdf":
         text = pdf_to_text(data)
     elif kind == "html":
@@ -228,19 +268,98 @@ def extract(data: bytes, kind: Kind, encoding: str = "utf-8") -> str:
     if not text:
         raise Unreadable("The file is empty.")
     return text
+# [/excerpt]
 
 
 # ---------------------------------------------------------------- folders
 
 
+MAX_FOLDER_ENTRIES = 25_000
+MAX_FOLDER_DEPTH = 64
+MAX_FOLDER_NAMES = 4_000_000  # characters of paths in one worker result
+
+
+def _identity(st):
+    return [st.st_dev, st.st_ino]
+
+
+def discover_files(folder: Path, extensions: list[str] | None, identity: list[int], *, quick: bool = False) -> list[dict] | None:
+    """List inputs relative to a pinned root, with bounded traversal and metadata.
+
+    A quick scan stops after 128 entries. Its caller can schedule a full scan in
+    a cancellable child. File symlinks within the root are pinned by target name
+    and identity. Directory links are never traversed.
+    """
+    extra = set(extensions or [])
+    wanted = set(DEFAULT_EXTENSIONS) | extra
+    entries, visited, names = [], 0, 0
+
+    def walk(directory: Folder, relative: Path, depth: int) -> bool:
+        nonlocal visited, names
+        if depth > MAX_FOLDER_DEPTH:
+            raise LabError("folder_too_large", f"The folder is more than {MAX_FOLDER_DEPTH} levels deep.", "Select a smaller subfolder.")
+        with directory.scan() as children:
+            for child in children:
+                visited += 1
+                if quick and visited > 128:
+                    return False
+                if visited > MAX_FOLDER_ENTRIES:
+                    raise LabError("folder_too_large", f"The folder contains more than {MAX_FOLDER_ENTRIES:,} entries.", "Select a smaller subfolder.")
+                name = relative / child.name
+                try:
+                    metadata = child.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(metadata.st_mode):
+                        with directory.folder(child.name) as nested:
+                            if not walk(nested, name, depth + 1):
+                                return False
+                        continue
+                    if name.suffix.lower() not in wanted:
+                        continue
+                    target = name
+                    if stat.S_ISLNK(metadata.st_mode):
+                        resolved = (folder / name).resolve(strict=True)
+                        if not resolved.is_relative_to(folder):
+                            continue
+                        target = resolved.relative_to(folder)
+                        metadata = resolved.lstat()
+                    if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+                        continue
+                except (OSError, RuntimeError):
+                    continue
+                names += len(str(name)) + len(str(target))
+                if names > MAX_FOLDER_NAMES:
+                    raise LabError("folder_too_large", "The selected folder’s filenames exceed the reading limit.", "Select a smaller subfolder.")
+                entries.append({"path": name.as_posix(), "relative": target.as_posix(), "size": metadata.st_size,
+                                "identity": _identity(metadata), "kind": kind_for_name(name.as_posix(), extra) or "text"})
+        return True
+
+    with Folder.anchored(folder) as root:
+        if _identity(root.stat()) != identity:
+            raise LabError("source_changed", "The selected folder was replaced before it could be read.", "Select the folder again.")
+        complete = walk(root, Path(), 0)
+    return sorted(entries, key=lambda entry: entry["path"]) if complete else None
+
+
+@contextmanager
+def open_discovered(entry):
+    """Open the discovered plain file without following names changed since selection."""
+    relative = Path(entry["relative"])
+    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+        raise OSError("Invalid discovered path")
+    with ExitStack() as opened:
+        directory = opened.enter_context(Folder.anchored(Path(entry["root"])))
+        if _identity(directory.stat()) != entry["root_identity"]:
+            raise OSError("The selected folder was replaced")
+        for component in relative.parts[:-1]:
+            directory = opened.enter_context(directory.folder(component))
+        handle = opened.enter_context(directory.open(relative.name, "rb"))
+        if _identity(os.fstat(handle.fileno())) != entry["identity"]:
+            raise OSError("The selected file was replaced")
+        yield handle
+
+
 def find_files(folder: Path, extra_extensions: list[str] | None) -> list[tuple[str, Path, Kind]]:
-    """Every readable file under `folder`, as (relative path, path, kind), sorted by path."""
-    extras = set(extra_extensions or [])
-    wanted = set(DEFAULT_EXTENSIONS) | extras
-    found = []
-    for path in folder.rglob("*"):
-        if path.suffix.lower() not in wanted or not path.is_file():
-            continue
-        relative = path.relative_to(folder).as_posix()
-        found.append((relative, path, kind_for_name(relative, extras) or "text"))
-    return sorted(found)
+    """The bounded folder listing as (display name, canonical path, reader)."""
+    root = folder.resolve()
+    entries = discover_files(root, extra_extensions, _identity(root.stat()))
+    return [(entry["path"], root / entry["relative"], entry["kind"]) for entry in entries]
