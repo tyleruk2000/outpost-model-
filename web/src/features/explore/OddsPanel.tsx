@@ -12,6 +12,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { BarList } from "../../components/BarList";
+import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { formatProbability } from "../../components/format";
 import { MAX_TEMPERATURE } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -186,6 +187,7 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
         </button>
       </div>
       {content}
+      <ReproduceThis name={ablation ? "ablation" : "odds"} request={snippetPrompt(inputs, ablation ? { position, ablation } : { position, temperature: settled.temperature, top_k: settled.topK || null })} />
     </Panel>
   );
 }

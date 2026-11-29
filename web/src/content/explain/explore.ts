@@ -223,4 +223,13 @@ export const entries: Record<ExploreTopic, ExplainEntry> = {
     ].join("\n\n"),
     excerpt: "mlp",
   },
+  reproduce: {
+    title: "Reproducing a number in Python",
+    body: [
+      "Every number on this panel comes out of the model's own code, and the program here computes it again in a few lines you can run yourself: with this checkpoint, this prompt and these settings filled in, it prints what the panel shows. It is for checking that nothing is hidden, and above all for changing: once it runs, the model is yours to poke at.",
+      "In a terminal, go to the repository's `server` folder and start Python with the lab's packages: `cd server && uv run python` (or a notebook started there). Paste the program. It opens the same data folder the lab is using (its `MODELLAB_DATA`; the path is written in the code), loads the checkpoint on the CPU with `modellab.lab`, and from then on uses only PyTorch and the model's own parts: `gpt.blocks[0].attn` is the very `CausalSelfAttention` of `model/gpt.py`, and `loaded.forward` runs `GPT.forward` with nothing switched off unless you ask.",
+      "The printed numbers are rounded to 4 places, as the server rounds them, so they should agree with the panel to the last digit shown, or within a unit or two of it: the same sums done in a different order differ in the last bits. Step through writes without the key-value cache here, which can tip a near tie the other way, very rarely.",
+      "**What to try.** Change `p` to another token, or `layer` and `head`, and see the panel's other answers; change the prompt; switch a head off with `loaded.switch_off([{'kind': 'head', 'layer': 0, 'head': 1}])` and pass the result as `edits=`; load another step (`lab.load(run_id, step=...)`) to see what training changed; or `copy.deepcopy(loaded.model)` and change a weight, never the loaded model itself, which the lab shares.",
+    ].join("\n\n"),
+  },
 };

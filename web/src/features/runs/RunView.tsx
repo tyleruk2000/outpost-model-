@@ -132,7 +132,13 @@ export function RunView() {
     body = (
       <>
         <RunSection title="Loss" topic="loss">
-          <LossChart steps={steps} evals={evals} checkpoints={info.checkpoints} vocabSize={tokeniser.data?.vocab_size ?? null} />
+          <LossChart
+            steps={steps}
+            evals={evals}
+            checkpoints={info.checkpoints}
+            vocabSize={tokeniser.data?.vocab_size ?? null}
+            reproduceRunId={kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ? info.id : undefined}
+          />
         </RunSection>
         <RunSection title="Learning rate" topic="learning_rate">
           <LearningRateChart steps={steps} />

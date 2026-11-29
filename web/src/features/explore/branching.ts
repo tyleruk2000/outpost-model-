@@ -8,7 +8,7 @@
  * step i drops it and the steps after it until the forced step comes back.
  */
 
-import type { GenStep, Token } from "../../api/types";
+import type { AblationRequest, GenStep, SnippetRequest, Token } from "../../api/types";
 import type { TokenMark } from "../../components/TokenStrip";
 
 export interface BranchState {
@@ -106,4 +106,45 @@ export function marksOf(state: BranchState): Record<number, TokenMark> {
  */
 export function stepSeed(seed: number, index: number): number {
   return seed + index;
+}
+
+/** What Step through was writing with: the checkpoint and the sampling settings. */
+export interface WritingSettings {
+  runId: string;
+  step: number;
+  temperature: number;
+  topK: number | null;
+  seed: number;
+}
+
+/**
+ * The generation request that wrote step `index` of `state`, as "Reproduce this"
+ * asks for it, or null before anything is written. Steps come in requests: Next
+ * token asks for one, Run for many from one generator. The request that drew step
+ * `index` began at the latest step at or before it that was the first of its request
+ * (`first`), from the text before that step, seeded with seed + that step's number;
+ * a branch's request forced its first token. The settings are the panel's current ones.
+ */
+export function writingRequest(
+  state: BranchState,
+  index: number,
+  first: Record<number, boolean>,
+  settings: WritingSettings,
+  ablation: AblationRequest | null,
+): SnippetRequest | null {
+  if (index < 0 || index >= state.steps.length) return null;
+  let from = index;
+  while (from > 0 && !first[from]) from--;
+  const forced = state.forced[from];
+  return {
+    run_id: settings.runId,
+    step: settings.step,
+    ids: idsOf(state, from - 1),
+    new_tokens: index - from + 1,
+    temperature: settings.temperature,
+    top_k: settings.topK,
+    seed: stepSeed(settings.seed, from),
+    ...(forced !== undefined ? { forced: { 0: forced } } : {}),
+    ...(ablation ? { ablation } : {}),
+  };
 }

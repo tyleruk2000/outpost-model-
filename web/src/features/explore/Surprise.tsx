@@ -22,6 +22,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { type FormEvent, useEffect, useId, useState } from "react";
 import type { RunInfo, SurpriseResult, SurpriseToken } from "../../api/types";
 import { BarList } from "../../components/BarList";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { formatValue } from "../../components/chart";
 import { formatCount, formatProbability } from "../../components/format";
 import { HeatLegend, stepOf } from "../../components/Heatmap";
@@ -359,6 +360,7 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
       {form}
       {compare}
       {result}
+      <ReproduceThis name="surprise" request={{ run_id: run.id, step, ...input }} />
       {history.length > 1 ? <History history={history} onScore={score} /> : null}
     </div>
   );

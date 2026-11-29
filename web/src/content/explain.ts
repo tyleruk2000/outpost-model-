@@ -66,6 +66,7 @@ const EXPLORE = [
   "ablation",
   "surprise",
   "neurons",
+  "reproduce",
 ] as const;
 const CHAT = ["chat_is_continuation", "context"] as const;
 

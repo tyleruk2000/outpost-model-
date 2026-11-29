@@ -19,11 +19,12 @@ import { useEffect, useRef, useState } from "react";
 import type { AblationRequest, GenStep, InspectResult, Token } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { BarList } from "../../components/BarList";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { formatCount, formatProbability } from "../../components/format";
 import { GenerationSettings, MAX_NEW_TOKENS } from "../../components/GenerationSettings";
 import { ErrorState } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip, visibleText } from "../../components/TokenStrip";
-import { applyStep, type BranchState, branchAt, idsOf, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
+import { applyStep, type BranchState, branchAt, idsOf, marksOf, startState, stepSeed, textOf, tokensOf, writingRequest } from "./branching";
 import { InferenceView } from "./InferenceView";
 import { formatPercent } from "./odds";
 import { Panel } from "./Panel";
@@ -263,6 +264,7 @@ export function StepThrough({ runId, step: checkpoint, prompt, promptResult, pro
           />
         </div>
       ) : null}
+      <ReproduceThis name="generate" request={writingRequest(state, shownIndex, firstAsked, settings, ablation)} emptyReason="Write a token first: the program writes the same tokens again." />
 
       <InferenceView
         step={shown}

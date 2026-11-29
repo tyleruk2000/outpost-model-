@@ -3,10 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { formatCount } from "../../components/format";
 import { exactText } from "../../components/TokenStrip";
+import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { Panel, type StageProps } from "./Panel";
 
-export function TokensPanel({ result, position, tokeniserId }: StageProps & { tokeniserId: string | null }) {
+export function TokensPanel({ inputs, result, position, tokeniserId }: StageProps & { tokeniserId: string | null }) {
   const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: tokeniserId !== null });
   const { tokens, arch, truncated, unknown } = result;
   const chosen = tokens[position];
@@ -66,6 +67,7 @@ export function TokensPanel({ result, position, tokeniserId }: StageProps & { to
           ]
         </p>
       </div>
+      <ReproduceThis name="tokens" request={snippetPrompt(inputs, { position })} />
     </Panel>
   );
 }

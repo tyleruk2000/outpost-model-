@@ -7,6 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Candidate, InspectLayers, Token } from "../../api/types";
 import { BarList } from "../../components/BarList";
+import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { formatRatio } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
@@ -146,6 +147,7 @@ export function LayersPanel({ inputs, position, result }: StageProps) {
       topics={["residual_stream", "logit_lens"]}
     >
       {content}
+      <ReproduceThis name="logit_lens" request={snippetPrompt(inputs, { position })} />
     </Panel>
   );
 }

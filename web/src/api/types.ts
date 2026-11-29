@@ -1462,3 +1462,66 @@ export interface TimelineSurprise extends TimelineSteps {
   /** losses[k][i]: token i's loss at `steps[k]`; null for the first token. */
   losses: (number | null)[][];
 }
+
+/** `snippets/templates.py` `TEMPLATES`: the "Reproduce this in Python" programs, one per kind of panel. */
+export type SnippetName =
+  | "tokens"
+  | "embeddings"
+  | "neighbours"
+  | "vocab_map"
+  | "attention_row"
+  | "logit_lens"
+  | "odds"
+  | "ablation"
+  | "attribution"
+  | "surprise"
+  | "neuron"
+  | "trace_step"
+  | "generate"
+  | "one_step"
+  | "loss_curve"
+  | "timeline";
+
+/**
+ * `POST /api/snippets/{name}` body: `snippets/routes.py` `SnippetRequest`, a panel's
+ * current state. Only the fields a snippet uses matter to it; unknown fields are refused.
+ */
+export interface SnippetRequest {
+  run_id: string;
+  /** Omit (or null) for the latest; for `one_step`, 0 or null is the fresh weights. */
+  step?: number | null;
+  /** The prompt, as text or as token ids (exactly one), except for `one_step` and `loss_curve`. */
+  text?: string;
+  ids?: number[];
+  /** Omit (or null) for the last token. */
+  position?: number | null;
+  layer?: number;
+  head?: number;
+  temperature?: number;
+  top_k?: number | null;
+  /** Attribution's candidate; null for the likeliest. */
+  candidate?: number | null;
+  ablation?: AblationRequest;
+  seed?: number | null;
+  /** The Walkthrough's step. */
+  operation?: TraceStepId;
+  neuron?: number | null;
+  /** How many tokens Step through wrote. */
+  new_tokens?: number;
+  /** Step through's forced tokens: step index -> token id. */
+  forced?: Record<number, number>;
+  /** How many steps One step took. */
+  train_steps?: number;
+  weight?: { parameter: string; index: number[] };
+  /** The timeline's steps (at most 12). */
+  steps?: number[];
+}
+
+/** `POST /api/snippets/{name}` response. */
+export interface Snippet {
+  name: SnippetName;
+  /** The program: run it in the repository's `server` folder with `uv run python`. */
+  code: string;
+  /** What it prints, in a sentence. */
+  expects: string;
+}

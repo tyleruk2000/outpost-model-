@@ -9,6 +9,7 @@ import type { RunEvalRow, RunStepRow } from "../../api/types";
 import { formatValue } from "../../components/chart";
 import { formatCount } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { formatLoss } from "./queries";
 
 export interface LossChartProps {
@@ -17,6 +18,8 @@ export interface LossChartProps {
   checkpoints: number[];
   /** The tokeniser's vocabulary size, for the baseline; null until it is known. */
   vocabSize: number | null;
+  /** The run, for "Reproduce this in Python": given only for a model whose evaluations a snippet can repeat. */
+  reproduceRunId?: string;
 }
 
 /**
@@ -37,7 +40,7 @@ export function lossVerdict(evals: RunEvalRow[]): string {
   return `${where}: close together, so what it has learnt carries over to text it has not seen.`;
 }
 
-export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize }: LossChartProps) {
+export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId }: LossChartProps) {
   const [logY, setLogY] = useState(false);
   const series = useMemo(
     () => [
@@ -72,9 +75,18 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         {checkpoints.length > 0 ? "Dotted lines mark checkpoints." : null}
       </p>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}
+      {reproduceRunId ? <ReproduceThis name="loss_curve" request={latestEvaluatedCheckpoint(evals, checkpoints, reproduceRunId)} emptyReason={NOTHING_EVALUATED} /> : null}
     </div>
   );
 });
+
+const NOTHING_EVALUATED = "No checkpoint has an evaluation yet: the program measures again what an evaluation at a checkpoint measured.";
+
+/** The snippet request for the latest evaluation made at a saved checkpoint, whose weights a program can load; null if there is none. */
+export function latestEvaluatedCheckpoint(evals: RunEvalRow[], checkpoints: number[], runId: string) {
+  const row = [...evals].reverse().find((one) => checkpoints.includes(one.step));
+  return row ? { run_id: runId, step: row.step } : null;
+}
 
 export const LearningRateChart = memo(function LearningRateChart({ steps }: { steps: RunStepRow[] }) {
   const series = useMemo(() => [{ name: "Learning rate", points: steps.map((row) => ({ x: row.step, y: row.lr })), colour: 3 }], [steps]);

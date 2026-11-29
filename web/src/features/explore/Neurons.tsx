@@ -21,6 +21,7 @@ import { ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { ArchInfo, NeuronEffect, NeuronExample, NeuronResult, NeuronsStatus, RunInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { HeatLegend, stepOf } from "../../components/Heatmap";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
@@ -330,6 +331,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
           )}
         </div>
       </div>
+      <ReproduceThis name="neuron" request={snippetPrompt(inputs, { position, layer: shownLayer, neuron: open?.neuron ?? null })} />
     </div>
   );
 }
