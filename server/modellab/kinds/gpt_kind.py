@@ -228,11 +228,15 @@ FIELDS: list[dict] = [
         "The largest a step's combined gradient may be. A bigger one is scaled down to "
         "this size before the optimiser sees it, so one unusual batch cannot swamp "
         "AdamW's running averages and throw the weights off. 0 switches clipping off.",
-        "Clipping almost every step does not make the steps smaller (AdamW scales its "
-        "step to the learning rate's size either way), but it hides which batches were "
-        "unusual, so a real spike is treated like any other step.",
-        "Set high, clipping never happens: a rare huge gradient dominates AdamW's "
-        "running averages for a while, and shows as a spike in the loss.",
+        "Set low, clipping acts on almost every step, so AdamW sees every batch's "
+        "gradient at the same size and cannot tell a large one from a small one. This "
+        "seldom does harm, because AdamW sizes its steps by the learning rate either "
+        "way: at the default of 1.0 a Tiny model on the built-in sample is clipped on "
+        "about three steps in four.",
+        "Set high, clipping seldom acts: an unusually large gradient reaches AdamW as it "
+        "is and can dominate its running averages for a while, which may show as a jump "
+        "in the loss. On the built-in sample, Tiny runs with clipping off ended about "
+        "0.2 higher in two seeds of three.",
     ),
     _field(
         "seed", "Seed", "int", 0, 0, 2**31 - 1,
@@ -296,8 +300,10 @@ FIELDS: list[dict] = [
         "The loss levels off well short of the full model's, and the samples are mostly "
         "not words (at Tiny size on the built-in sample, 2.26 against 1.89).",
         "Attention compares tokens with each other but ignores where they are, so "
-        "without position vectors the model cannot tell \"dog bites man\" from "
-        "\"man bites dog\".",
+        "without position vectors the model cannot tell \"spot\" from \"post\" when it "
+        "chooses what follows the t: the same letters come before it. The causal mask "
+        "still gives it indirect hints of order (a token's place changes what it can "
+        "see), which is the usual explanation of why it still learns a good deal.",
     ),
     _switch(
         "use_causal_mask", "No causal mask",
@@ -315,8 +321,12 @@ FIELDS: list[dict] = [
         "built-in sample, it stayed near 3.0 against 1.92 with them, and the first "
         "layers' gradients shrank to almost nothing.",
         "With the connections, every layer only adds a correction, and the gradient has "
-        "a direct path back to the first layers. Without them, the gradient must pass "
-        "back through every layer and shrinks at each, so the first layers hardly learn.",
+        "a direct path back to the first layers. Without them two things go wrong: going "
+        "forwards, stacked layers that replace the stream tend to blur every position's "
+        "vector towards the same one, so the output stops depending on the input (known "
+        "as rank collapse; not measured here); going backwards, the gradient shrinks at "
+        "each layer, so the first layers hardly learn (measured). The run cannot tell "
+        "how much each matters.",
     ),
     _switch(
         "use_layer_norm", "No layer norm",

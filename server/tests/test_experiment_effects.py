@@ -47,12 +47,6 @@ def trained():
         yield train
 
 
-def test_every_entry_has_a_check():
-    # An entry whose effect did not hold in every seed would have a check of None and
-    # wording that says so; at present every entry has one.
-    assert [entry["id"] for entry in KEPT] == [entry["id"] for entry in experiments.CATALOGUE]
-
-
 @pytest.mark.parametrize("entry", KEPT, ids=[entry["id"] for entry in KEPT])
 def test_the_measured_effect_holds(entry, trained):
     base_config, variant_config = calibration.configs_for(entry, SEED)

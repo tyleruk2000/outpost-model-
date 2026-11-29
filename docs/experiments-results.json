@@ -1,12 +1,4 @@
 {
- "machine": {
-  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
-  "cpus": 4,
-  "threads": 2,
-  "torch": "2.15.0+cpu",
-  "python": "3.13.18",
-  "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
- },
  "runs": {
   "3f5508589bfce8f7": {
    "config": {
@@ -36,9 +28,17 @@
     "use_mlp": true,
     "tie_weights": true
    },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
    "broke_at": null,
    "steps_done": 500,
-   "seconds": 14.7,
+   "seconds": 14.9,
    "early_losses": [
     4.0581,
     4.0422,
@@ -146,6 +146,7 @@
    "early_rise": 0.3659,
    "early_rise_step": 25,
    "grad_norm_max": 21.163,
+   "grad_norm_max_step": 25,
    "grad_norm_median": 1.3936,
    "share_over_1": 0.738,
    "share_clipped": 0.738,
@@ -216,7 +217,9 @@
    "block_grad_norms_last_eval": [
     0.55244,
     0.19894
-   ]
+   ],
+   "val_loss_last_position": 1.9939,
+   "val_loss_other_positions": 1.8837
   },
   "a7f6b95645508aa5": {
    "config": {
@@ -426,7 +429,15 @@
    "block_grad_norms_last_eval": [
     0.49692,
     0.18681
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "3328247cd1e3ea61": {
    "config": {
@@ -456,9 +467,17 @@
     "use_mlp": true,
     "tie_weights": true
    },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
    "broke_at": null,
    "steps_done": 500,
-   "seconds": 14.5,
+   "seconds": 16.0,
    "early_losses": [
     4.0797,
     4.0622,
@@ -566,6 +585,7 @@
    "early_rise": 0.0937,
    "early_rise_step": 60,
    "grad_norm_max": 9.041,
+   "grad_norm_max_step": 24,
    "grad_norm_median": 1.4605,
    "share_over_1": 0.734,
    "share_clipped": 0.734,
@@ -636,7 +656,9 @@
    "block_grad_norms_last_eval": [
     0.38268,
     0.08804
-   ]
+   ],
+   "val_loss_last_position": 1.9176,
+   "val_loss_other_positions": 1.9018
   },
   "911763c67478aa2d": {
    "config": {
@@ -846,7 +868,15 @@
    "block_grad_norms_last_eval": [
     0.41329,
     0.20169
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "3ded7e2728ca9b6b": {
    "config": {
@@ -876,9 +906,17 @@
     "use_mlp": true,
     "tie_weights": true
    },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
    "broke_at": null,
    "steps_done": 500,
-   "seconds": 13.4,
+   "seconds": 13.3,
    "early_losses": [
     4.041,
     4.024,
@@ -986,6 +1024,7 @@
    "early_rise": 0.113,
    "early_rise_step": 100,
    "grad_norm_max": 9.7204,
+   "grad_norm_max_step": 26,
    "grad_norm_median": 1.4992,
    "share_over_1": 0.744,
    "share_clipped": 0.744,
@@ -1056,7 +1095,9 @@
    "block_grad_norms_last_eval": [
     0.35347,
     0.08181
-   ]
+   ],
+   "val_loss_last_position": 1.9001,
+   "val_loss_other_positions": 1.8928
   },
   "fffaff7d0c887f90": {
    "config": {
@@ -1266,7 +1307,15 @@
    "block_grad_norms_last_eval": [
     0.60183,
     0.35334
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "3fe886dd68b436e8": {
    "config": {
@@ -1296,9 +1345,17 @@
     "use_mlp": true,
     "tie_weights": true
    },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
    "broke_at": null,
    "steps_done": 500,
-   "seconds": 11.6,
+   "seconds": 14.9,
    "early_losses": [
     4.0554,
     4.0416,
@@ -1406,6 +1463,7 @@
    "early_rise": 0.087,
    "early_rise_step": 66,
    "grad_norm_max": 3.4324,
+   "grad_norm_max_step": 2,
    "grad_norm_median": 0.4259,
    "share_over_1": 0.096,
    "share_clipped": 0.096,
@@ -1476,7 +1534,9 @@
    "block_grad_norms_last_eval": [
     0.06352,
     0.01337
-   ]
+   ],
+   "val_loss_last_position": 2.7117,
+   "val_loss_other_positions": 0.0187
   },
   "7f9a907dfaaea93f": {
    "config": {
@@ -1506,9 +1566,17 @@
     "use_mlp": true,
     "tie_weights": true
    },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
    "broke_at": null,
    "steps_done": 500,
-   "seconds": 14.6,
+   "seconds": 14.0,
    "early_losses": [
     4.0799,
     4.0621,
@@ -1616,6 +1684,7 @@
    "early_rise": 0.096,
    "early_rise_step": 60,
    "grad_norm_max": 4.6472,
+   "grad_norm_max_step": 23,
    "grad_norm_median": 0.4658,
    "share_over_1": 0.1,
    "share_clipped": 0.1,
@@ -1686,7 +1755,9 @@
    "block_grad_norms_last_eval": [
     0.05538,
     0.01256
-   ]
+   ],
+   "val_loss_last_position": 2.6262,
+   "val_loss_other_positions": 0.022
   },
   "9ff3cf36a82ab0eb": {
    "config": {
@@ -1716,9 +1787,17 @@
     "use_mlp": true,
     "tie_weights": true
    },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
    "broke_at": null,
    "steps_done": 500,
-   "seconds": 13.6,
+   "seconds": 13.2,
    "early_losses": [
     4.0363,
     4.0207,
@@ -1826,6 +1905,7 @@
    "early_rise": 0.0903,
    "early_rise_step": 75,
    "grad_norm_max": 10.8615,
+   "grad_norm_max_step": 25,
    "grad_norm_median": 0.4546,
    "share_over_1": 0.076,
    "share_clipped": 0.076,
@@ -1896,7 +1976,9 @@
    "block_grad_norms_last_eval": [
     0.06456,
     0.01651
-   ]
+   ],
+   "val_loss_last_position": 2.571,
+   "val_loss_other_positions": 0.02
   },
   "0271a7bb1ec88520": {
    "config": {
@@ -2114,7 +2196,15 @@
     0.1054,
     0.10903,
     0.11134
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "2a6a1107a35448ee": {
    "config": {
@@ -2332,7 +2422,15 @@
     0.0,
     5e-05,
     0.01547
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "01d0fca20a49eb82": {
    "config": {
@@ -2550,7 +2648,15 @@
     0.13147,
     0.13642,
     0.12237
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "d85b7160603809df": {
    "config": {
@@ -2768,7 +2874,15 @@
     0.0,
     6e-05,
     0.01817
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "86f355f8ae462069": {
    "config": {
@@ -2986,7 +3100,15 @@
     0.09216,
     0.09979,
     0.08539
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "cf18ba9ff9509675": {
    "config": {
@@ -3204,7 +3326,15 @@
     0.0,
     0.00012,
     0.02314
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "0015373a7ae38427": {
    "config": {
@@ -3414,7 +3544,15 @@
    "block_grad_norms_last_eval": [
     0.53837,
     0.13617
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "62f6ff1d81e86953": {
    "config": {
@@ -3624,7 +3762,15 @@
    "block_grad_norms_last_eval": [
     0.32663,
     0.23339
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "e6ce1d9a44207683": {
    "config": {
@@ -3834,7 +3980,15 @@
    "block_grad_norms_last_eval": [
     0.53516,
     0.13472
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "c889003cc0207d00": {
    "config": {
@@ -4044,7 +4198,15 @@
    "block_grad_norms_last_eval": [
     0.25175,
     0.23214
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "3aa773e66c6b0bf8": {
    "config": {
@@ -4254,7 +4416,15 @@
    "block_grad_norms_last_eval": [
     0.42191,
     0.09988
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "659eeca6978dc8e0": {
    "config": {
@@ -4464,7 +4634,15 @@
    "block_grad_norms_last_eval": [
     0.17156,
     0.11576
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "7b57827b98119c48": {
    "config": {
@@ -4674,7 +4852,15 @@
    "block_grad_norms_last_eval": [
     0.66085,
     0.44075
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "35de3a20f250a577": {
    "config": {
@@ -4884,7 +5070,15 @@
    "block_grad_norms_last_eval": [
     0.31563,
     0.22331
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "cdeb856478946dcf": {
    "config": {
@@ -5094,7 +5288,15 @@
    "block_grad_norms_last_eval": [
     0.21955,
     0.11174
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "98b49fb96d2ae6f0": {
    "config": {
@@ -5304,7 +5506,15 @@
    "block_grad_norms_last_eval": [
     0.5352,
     0.16671
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "7598aa93b6d22502": {
    "config": {
@@ -5514,7 +5724,15 @@
    "block_grad_norms_last_eval": [
     0.36389,
     0.12492
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "8d3d70c19ff2cad5": {
    "config": {
@@ -5724,7 +5942,15 @@
    "block_grad_norms_last_eval": [
     0.39044,
     0.11472
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "1e9a53afd36cd329": {
    "config": {
@@ -5934,7 +6160,15 @@
    "block_grad_norms_last_eval": [
     0.33688,
     0.19256
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "101b129f28a04cf1": {
    "config": {
@@ -6144,7 +6378,15 @@
    "block_grad_norms_last_eval": [
     0.16057,
     0.06205
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "16696994a09dc17d": {
    "config": {
@@ -6354,7 +6596,15 @@
    "block_grad_norms_last_eval": [
     0.45166,
     0.27814
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "e7063b6abdcfa0a7": {
    "config": {
@@ -6564,7 +6814,15 @@
    "block_grad_norms_last_eval": [
     1.17424,
     0.22483
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "199a43b8b6ecc537": {
    "config": {
@@ -6774,7 +7032,15 @@
    "block_grad_norms_last_eval": [
     1.23219,
     0.26089
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "8296d43ebdf8d174": {
    "config": {
@@ -6984,7 +7250,15 @@
    "block_grad_norms_last_eval": [
     0.60661,
     0.16135
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "830ae1f12b8e32f9": {
    "config": {
@@ -7194,7 +7468,15 @@
    "block_grad_norms_last_eval": [
     0.07976,
     0.01222
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "0e71e8b7211662b3": {
    "config": {
@@ -7404,7 +7686,15 @@
    "block_grad_norms_last_eval": [
     0.22213,
     0.03676
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "4676325a7ba4575e": {
    "config": {
@@ -7614,7 +7904,15 @@
    "block_grad_norms_last_eval": [
     0.0291,
     0.00696
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "c603db5fc17f58bf": {
    "config": {
@@ -7824,7 +8122,15 @@
    "block_grad_norms_last_eval": [
     0.27962,
     0.1357
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "456fef162199a759": {
    "config": {
@@ -8034,7 +8340,15 @@
    "block_grad_norms_last_eval": [
     0.27932,
     0.14259
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "373d1d7639e917ff": {
    "config": {
@@ -8244,7 +8558,15 @@
    "block_grad_norms_last_eval": [
     0.28612,
     0.11873
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "8067f1d79ae022ef": {
    "config": {
@@ -8454,7 +8776,15 @@
    "block_grad_norms_last_eval": [
     0.39631,
     0.09612
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "23e0d6dbfc1e1342": {
    "config": {
@@ -8664,7 +8994,15 @@
    "block_grad_norms_last_eval": [
     0.39459,
     0.12407
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "ded6ea346c06d8a1": {
    "config": {
@@ -8874,7 +9212,15 @@
    "block_grad_norms_last_eval": [
     0.44638,
     0.12289
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "af1cb67aa5a76d69": {
    "config": {
@@ -9084,7 +9430,15 @@
    "block_grad_norms_last_eval": [
     0.35234,
     0.09583
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "5ab06ee17fbd0b47": {
    "config": {
@@ -9294,7 +9648,15 @@
    "block_grad_norms_last_eval": [
     0.40534,
     0.12085
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "396c0b849ff4aaa1": {
    "config": {
@@ -9504,7 +9866,15 @@
    "block_grad_norms_last_eval": [
     0.25635,
     0.0647
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "6140c0e5549dbf73": {
    "config": {
@@ -9712,7 +10082,15 @@
    ],
    "block_grad_norms_last_eval": [
     0.59775
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "90da81a048a5d07d": {
    "config": {
@@ -9934,7 +10312,15 @@
     0.16434,
     0.18218,
     0.16278
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "1c5c71e4a630f1b5": {
    "config": {
@@ -10142,7 +10528,15 @@
    ],
    "block_grad_norms_last_eval": [
     0.60509
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "0b8092a475e479f4": {
    "config": {
@@ -10364,7 +10758,15 @@
     0.16225,
     0.15823,
     0.19585
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "8c692d69a03bd1b5": {
    "config": {
@@ -10572,7 +10974,15 @@
    ],
    "block_grad_norms_last_eval": [
     0.68953
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "7a1d2fc0f1105f92": {
    "config": {
@@ -10794,7 +11204,15 @@
     0.15173,
     0.14648,
     0.1279
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "6dc856ffa46502b2": {
    "config": {
@@ -11004,7 +11422,15 @@
    "block_grad_norms_last_eval": [
     0.62261,
     0.1289
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "e9f258d2036306a0": {
    "config": {
@@ -11214,7 +11640,15 @@
    "block_grad_norms_last_eval": [
     0.6564,
     0.11212
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "bbcf8b19a9f34a23": {
    "config": {
@@ -11424,7 +11858,15 @@
    "block_grad_norms_last_eval": [
     0.63318,
     0.1489
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "3b20f4aa58058c34": {
    "config": {
@@ -11634,7 +12076,15 @@
    "block_grad_norms_last_eval": [
     0.7629,
     0.34462
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "c2c758416cb1cd3f": {
    "config": {
@@ -11844,7 +12294,15 @@
    "block_grad_norms_last_eval": [
     0.7708,
     0.35718
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "a3df67bc9bf7628c": {
    "config": {
@@ -12054,7 +12512,15 @@
    "block_grad_norms_last_eval": [
     0.80292,
     0.37029
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "ac61b8a86694db9a": {
    "config": {
@@ -12364,7 +12830,15 @@
    "block_grad_norms_last_eval": [
     0.41622,
     0.1542
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "ffe9d89258aa6a3d": {
    "config": {
@@ -12674,7 +13148,15 @@
    "block_grad_norms_last_eval": [
     0.40272,
     0.19009
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "a867e4b7e2069639": {
    "config": {
@@ -12984,7 +13466,15 @@
    "block_grad_norms_last_eval": [
     0.4836,
     0.16837
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "d44dd40add18d0a1": {
    "config": {
@@ -13294,7 +13784,15 @@
    "block_grad_norms_last_eval": [
     0.4244,
     0.23148
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "4869bb791616ded4": {
    "config": {
@@ -13604,7 +14102,15 @@
    "block_grad_norms_last_eval": [
     0.44422,
     0.17851
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
   },
   "351e0f762065ca95": {
    "config": {
@@ -13914,7 +14420,678 @@
    "block_grad_norms_last_eval": [
     0.40653,
     0.20607
-   ]
+   ],
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   }
+  },
+  "85e40a831888738b": {
+   "config": {
+    "dataset_id": "sample",
+    "tokeniser_id": "char",
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 64,
+    "block_size": 8,
+    "dropout": 0.0,
+    "batch_size": 256,
+    "steps": 500,
+    "learning_rate": 0.003,
+    "warmup_steps": 50,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "seed": 0,
+    "eval_interval": 50,
+    "checkpoint_interval": 250,
+    "snapshot_interval": 0,
+    "sample_prompt": "\n",
+    "device": "auto",
+    "use_position": true,
+    "use_causal_mask": true,
+    "use_residual": true,
+    "use_layer_norm": true,
+    "use_mlp": true,
+    "tie_weights": true
+   },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
+   "broke_at": null,
+   "steps_done": 500,
+   "seconds": 14.8,
+   "early_losses": [
+    4.0648,
+    4.052,
+    4.0198,
+    3.9607,
+    3.9019,
+    3.8407,
+    3.7766,
+    3.7318,
+    3.6956,
+    3.6662,
+    3.6229,
+    3.5965,
+    3.5645,
+    3.5165,
+    3.4965,
+    3.4195,
+    3.3801,
+    3.3454,
+    3.2874,
+    3.2433,
+    3.2106,
+    3.142,
+    3.1124,
+    3.0827,
+    3.0432,
+    2.9714,
+    3.0085,
+    2.9206,
+    2.9068,
+    2.8674,
+    2.8723,
+    2.8246,
+    2.7942,
+    2.7463,
+    2.7591,
+    2.7088,
+    2.6749,
+    2.667,
+    2.6768,
+    2.6194,
+    2.6,
+    2.6221,
+    2.6242,
+    2.5743,
+    2.5265,
+    2.6213,
+    2.5109,
+    2.5336,
+    2.5122,
+    2.5156,
+    2.5126,
+    2.4746,
+    2.4863,
+    2.4738,
+    2.4535,
+    2.4224,
+    2.4267,
+    2.4104,
+    2.4606,
+    2.4256,
+    2.4158,
+    2.4227,
+    2.4126,
+    2.388,
+    2.3482,
+    2.415,
+    2.3937,
+    2.3891,
+    2.3411,
+    2.2742,
+    2.3495,
+    2.4355,
+    2.3404,
+    2.3251,
+    2.3006,
+    2.3085,
+    2.344,
+    2.3371,
+    2.3121,
+    2.2623,
+    2.3111,
+    2.3084,
+    2.3045,
+    2.2925,
+    2.331,
+    2.2849,
+    2.2881,
+    2.2969,
+    2.2988,
+    2.2965,
+    2.2604,
+    2.2437,
+    2.2551,
+    2.2452,
+    2.2876,
+    2.2483,
+    2.218,
+    2.2097,
+    2.2327,
+    2.1851
+   ],
+   "largest_rise": 0.1613,
+   "largest_rise_step": 72,
+   "early_rise": 0.1613,
+   "early_rise_step": 72,
+   "grad_norm_max": 2.9397,
+   "grad_norm_max_step": 1,
+   "grad_norm_median": 0.9304,
+   "share_over_1": 0.29,
+   "share_clipped": 0.29,
+   "curve": [
+    [
+     50,
+     2.4913,
+     2.5305
+    ],
+    [
+     100,
+     2.2309,
+     2.2569
+    ],
+    [
+     150,
+     2.1143,
+     2.1483
+    ],
+    [
+     200,
+     2.0318,
+     2.0707
+    ],
+    [
+     250,
+     1.9668,
+     2.0274
+    ],
+    [
+     300,
+     1.9084,
+     1.9719
+    ],
+    [
+     350,
+     1.8484,
+     1.9428
+    ],
+    [
+     400,
+     1.8134,
+     1.9098
+    ],
+    [
+     450,
+     1.7777,
+     1.8902
+    ],
+    [
+     500,
+     1.753,
+     1.8759
+    ]
+   ],
+   "train_loss": 1.753,
+   "val_loss": 1.8759,
+   "val_loss_per_char": 1.8759,
+   "best_val_loss": 1.8759,
+   "best_val_step": 500,
+   "val_rise_from_best": 0.0,
+   "sample": "\nSe for one a for candly nogo freeab the do before youlde, and room to for will at and do the abour wind in for furboing lind eem is is meops what make not the fican follong and the somes anst mall do",
+   "word_share": 0.6429,
+   "block_grad_norms_first_eval": [
+    0.7937,
+    0.20193
+   ],
+   "block_grad_norms_last_eval": [
+    0.78641,
+    0.27311
+   ],
+   "val_loss_last_position": 1.7522,
+   "val_loss_other_positions": 1.8936
+  },
+  "261b6b64da402422": {
+   "config": {
+    "dataset_id": "sample",
+    "tokeniser_id": "char",
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 64,
+    "block_size": 8,
+    "dropout": 0.0,
+    "batch_size": 256,
+    "steps": 500,
+    "learning_rate": 0.003,
+    "warmup_steps": 50,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "seed": 1,
+    "eval_interval": 50,
+    "checkpoint_interval": 250,
+    "snapshot_interval": 0,
+    "sample_prompt": "\n",
+    "device": "auto",
+    "use_position": true,
+    "use_causal_mask": true,
+    "use_residual": true,
+    "use_layer_norm": true,
+    "use_mlp": true,
+    "tie_weights": true
+   },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
+   "broke_at": null,
+   "steps_done": 500,
+   "seconds": 15.8,
+   "early_losses": [
+    4.0754,
+    4.0532,
+    4.0203,
+    3.9608,
+    3.8914,
+    3.8245,
+    3.7772,
+    3.7314,
+    3.7122,
+    3.6684,
+    3.6424,
+    3.6128,
+    3.5638,
+    3.533,
+    3.4965,
+    3.4461,
+    3.4094,
+    3.3615,
+    3.3055,
+    3.256,
+    3.2266,
+    3.1893,
+    3.1184,
+    3.1317,
+    3.0701,
+    3.0157,
+    3.0005,
+    2.9622,
+    2.9035,
+    2.8925,
+    2.9034,
+    2.854,
+    2.8232,
+    2.8037,
+    2.8025,
+    2.7401,
+    2.7434,
+    2.7204,
+    2.6675,
+    2.6356,
+    2.6535,
+    2.6041,
+    2.5595,
+    2.5735,
+    2.5765,
+    2.52,
+    2.5735,
+    2.5447,
+    2.5065,
+    2.4518,
+    2.4926,
+    2.4661,
+    2.4357,
+    2.485,
+    2.4058,
+    2.4141,
+    2.3852,
+    2.3735,
+    2.3838,
+    2.4451,
+    2.339,
+    2.3331,
+    2.3663,
+    2.3749,
+    2.4323,
+    2.3735,
+    2.3337,
+    2.3438,
+    2.3355,
+    2.3183,
+    2.3214,
+    2.3336,
+    2.3032,
+    2.2786,
+    2.3062,
+    2.3404,
+    2.3487,
+    2.2757,
+    2.2931,
+    2.3421,
+    2.3524,
+    2.2674,
+    2.2752,
+    2.2421,
+    2.2811,
+    2.2942,
+    2.2634,
+    2.285,
+    2.2459,
+    2.264,
+    2.2498,
+    2.1838,
+    2.2609,
+    2.2503,
+    2.1972,
+    2.3125,
+    2.2615,
+    2.2792,
+    2.2176,
+    2.2128
+   ],
+   "largest_rise": 0.1436,
+   "largest_rise_step": 176,
+   "early_rise": 0.1287,
+   "early_rise_step": 96,
+   "grad_norm_max": 3.221,
+   "grad_norm_max_step": 1,
+   "grad_norm_median": 0.9386,
+   "share_over_1": 0.324,
+   "share_clipped": 0.324,
+   "curve": [
+    [
+     50,
+     2.4717,
+     2.5022
+    ],
+    [
+     100,
+     2.2195,
+     2.2348
+    ],
+    [
+     150,
+     2.0934,
+     2.1169
+    ],
+    [
+     200,
+     2.0036,
+     2.0337
+    ],
+    [
+     250,
+     1.9335,
+     2.0032
+    ],
+    [
+     300,
+     1.8716,
+     1.937
+    ],
+    [
+     350,
+     1.8178,
+     1.9201
+    ],
+    [
+     400,
+     1.7755,
+     1.8863
+    ],
+    [
+     450,
+     1.7478,
+     1.8687
+    ],
+    [
+     500,
+     1.7307,
+     1.8501
+    ]
+   ],
+   "train_loss": 1.7307,
+   "val_loss": 1.8501,
+   "val_loss_per_char": 1.8501,
+   "best_val_loss": 1.8501,
+   "best_val_step": 500,
+   "val_rise_from_best": 0.0,
+   "sample": "## Diods of a door bours, wanter feach the a dost twith shalk and minut to what as after. Most bleanter and is the before fon in a rearightirst and cak it.\n\n## KeYou do it will every prood to cleanigh",
+   "word_share": 0.5833,
+   "block_grad_norms_first_eval": [
+    0.73345,
+    0.19584
+   ],
+   "block_grad_norms_last_eval": [
+    0.76498,
+    0.29652
+   ],
+   "val_loss_last_position": 1.6988,
+   "val_loss_other_positions": 1.8717
+  },
+  "da1ef5410ddc7f1b": {
+   "config": {
+    "dataset_id": "sample",
+    "tokeniser_id": "char",
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 64,
+    "block_size": 8,
+    "dropout": 0.0,
+    "batch_size": 256,
+    "steps": 500,
+    "learning_rate": 0.003,
+    "warmup_steps": 50,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "seed": 2,
+    "eval_interval": 50,
+    "checkpoint_interval": 250,
+    "snapshot_interval": 0,
+    "sample_prompt": "\n",
+    "device": "auto",
+    "use_position": true,
+    "use_causal_mask": true,
+    "use_residual": true,
+    "use_layer_norm": true,
+    "use_mlp": true,
+    "tie_weights": true
+   },
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "threads": 2,
+    "torch": "2.15.0+cpu",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+   },
+   "broke_at": null,
+   "steps_done": 500,
+   "seconds": 13.2,
+   "early_losses": [
+    4.0777,
+    4.0579,
+    4.0357,
+    3.9821,
+    3.9161,
+    3.8609,
+    3.7995,
+    3.7353,
+    3.7127,
+    3.6715,
+    3.6433,
+    3.6091,
+    3.5719,
+    3.5296,
+    3.4949,
+    3.4601,
+    3.4145,
+    3.3615,
+    3.3078,
+    3.2786,
+    3.2276,
+    3.1833,
+    3.137,
+    3.1028,
+    3.0717,
+    3.0373,
+    3.0309,
+    2.9817,
+    2.9488,
+    2.9075,
+    2.9074,
+    2.8897,
+    2.8421,
+    2.8139,
+    2.7905,
+    2.7388,
+    2.7557,
+    2.7086,
+    2.6876,
+    2.6513,
+    2.6291,
+    2.6461,
+    2.6341,
+    2.6206,
+    2.5518,
+    2.5458,
+    2.4962,
+    2.5662,
+    2.4846,
+    2.5022,
+    2.4826,
+    2.4153,
+    2.4676,
+    2.4508,
+    2.4605,
+    2.4923,
+    2.3968,
+    2.4023,
+    2.4136,
+    2.3682,
+    2.3903,
+    2.4107,
+    2.36,
+    2.3534,
+    2.3335,
+    2.3906,
+    2.3308,
+    2.3761,
+    2.3346,
+    2.351,
+    2.3481,
+    2.3344,
+    2.311,
+    2.2793,
+    2.3337,
+    2.3315,
+    2.3031,
+    2.3018,
+    2.3108,
+    2.2731,
+    2.2769,
+    2.3258,
+    2.2551,
+    2.2647,
+    2.2508,
+    2.2479,
+    2.2512,
+    2.2505,
+    2.2934,
+    2.2131,
+    2.2431,
+    2.2674,
+    2.2217,
+    2.2155,
+    2.2332,
+    2.2274,
+    2.2358,
+    2.2769,
+    2.2694,
+    2.1959
+   ],
+   "largest_rise": 0.158,
+   "largest_rise_step": 131,
+   "early_rise": 0.077,
+   "early_rise_step": 56,
+   "grad_norm_max": 5.3264,
+   "grad_norm_max_step": 25,
+   "grad_norm_median": 0.9426,
+   "share_over_1": 0.316,
+   "share_clipped": 0.316,
+   "curve": [
+    [
+     50,
+     2.4821,
+     2.5047
+    ],
+    [
+     100,
+     2.2062,
+     2.2241
+    ],
+    [
+     150,
+     2.0856,
+     2.1123
+    ],
+    [
+     200,
+     2.0006,
+     2.044
+    ],
+    [
+     250,
+     1.9356,
+     1.9851
+    ],
+    [
+     300,
+     1.8729,
+     1.9416
+    ],
+    [
+     350,
+     1.8322,
+     1.9135
+    ],
+    [
+     400,
+     1.7854,
+     1.8856
+    ],
+    [
+     450,
+     1.7528,
+     1.8714
+    ],
+    [
+     500,
+     1.7304,
+     1.8589
+    ]
+   ],
+   "train_loss": 1.7304,
+   "val_loss": 1.8589,
+   "val_loss_per_char": 1.8589,
+   "best_val_loss": 1.8589,
+   "best_val_step": 500,
+   "val_rise_from_best": 0.0,
+   "sample": "\nThe pers. If keep eover oun a was anmith of not now locold starmally?\n\n\nWrite days\n\nFor booth and but if eall thing or the abork is house trough the a greWhat keep not long and the the heat the der k",
+   "word_share": 0.6923,
+   "block_grad_norms_first_eval": [
+    0.78696,
+    0.16989
+   ],
+   "block_grad_norms_last_eval": [
+    0.71185,
+    0.27027
+   ],
+   "val_loss_last_position": 1.7418,
+   "val_loss_other_positions": 1.8756
   }
  },
  "experiments": {
@@ -14179,15 +15356,15 @@
    "pairs": [
     [
      "3f5508589bfce8f7",
-     "6dc856ffa46502b2"
+     "85e40a831888738b"
     ],
     [
      "3328247cd1e3ea61",
-     "e9f258d2036306a0"
+     "261b6b64da402422"
     ],
     [
      "3ded7e2728ca9b6b",
-     "bbcf8b19a9f34a23"
+     "da1ef5410ddc7f1b"
     ]
    ]
   },

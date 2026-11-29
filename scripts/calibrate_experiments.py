@@ -14,6 +14,10 @@ Run it from the server folder, so it uses the server's environment:
     uv run python ../scripts/calibrate_experiments.py --only no_mlp   # one (or several, comma-separated)
     uv run python ../scripts/calibrate_experiments.py --resume        # keep runs already in the file
     uv run python ../scripts/calibrate_experiments.py --report        # print the table, train nothing
+    uv run python ../scripts/calibrate_experiments.py --out /tmp/mine.json   # write elsewhere
+
+Without `--out` the script updates `docs/experiments-results.json`, replacing the runs
+of the experiments it trains (with `--resume`, only those not already there).
 
 Losses are reproducible by seed on the CPU (with the same PyTorch and thread count);
 times depend on the machine and whatever else it is doing, so treat them as rough.
@@ -46,7 +50,8 @@ from modellab.kinds.base import TrainContext  # noqa: E402
 from modellab.tokenisers.bpe import BPETokeniser  # noqa: E402
 from modellab.tokenisers.char import CharTokeniser  # noqa: E402
 from modellab.training import experiments  # noqa: E402
-from modellab.training.loop import train_gpt  # noqa: E402
+from modellab.model.gpt import GPT  # noqa: E402
+from modellab.training.loop import EVAL_BATCHES, get_batch, model_config, read_checkpoint, train_gpt  # noqa: E402
 from modellab.training.runs import RunStore  # noqa: E402
 
 RESULTS_PATH = REPO_ROOT / "docs" / "experiments-results.json"
@@ -144,7 +149,39 @@ def train(config: dict, data: Data, workdir: Path) -> dict:
             raise
         broke_at = len([row for row in rows if row["type"] == "run.step"]) + 1
     seconds = time.perf_counter() - started
-    return summarise(rows, config, data, len(val_ids), seconds, broke_at)
+    summary = summarise(rows, config, data, len(val_ids), seconds, broke_at)
+    if broke_at is None:
+        checkpoint = store.checkpoint_path(run.id, config["steps"])
+        summary |= loss_by_position(checkpoint, val_ids, config)
+    return summary
+
+
+def loss_by_position(checkpoint: Path, val_ids, config: dict) -> dict:
+    """The trained model's validation loss at the last position of each window, and
+    at every other position, on the same windows the lab's evaluation measures.
+
+    The last position is where generating always predicts from, so a model that does
+    well everywhere but there writes badly however low its average loss.
+    """
+    saved = read_checkpoint(checkpoint)
+    model = GPT(model_config(config, saved["config"]["vocab_size"]))
+    model.load_state_dict(saved["model"])
+    model.eval()
+    generator = torch.Generator().manual_seed(config["seed"] + 1)  # as `evaluate` seeds it
+    last, others = [], []
+    with torch.no_grad():
+        for _ in range(EVAL_BATCHES):
+            inputs, targets = get_batch(val_ids, config["batch_size"], config["block_size"], generator)  # (B, T)
+            logits, _ = model(inputs)  # (B, T, V)
+            losses = torch.nn.functional.cross_entropy(
+                logits.transpose(1, 2), targets, reduction="none"
+            )  # (B, T): each position's loss
+            last.append(losses[:, -1].mean().item())
+            others.append(losses[:, :-1].mean().item())
+    return {
+        "val_loss_last_position": round(sum(last) / len(last), 4),
+        "val_loss_other_positions": round(sum(others) / len(others), 4),
+    }
 
 
 def summarise(rows: list[dict], config: dict, data: Data, val_tokens: int, seconds: float, broke_at) -> dict:
@@ -166,6 +203,7 @@ def summarise(rows: list[dict], config: dict, data: Data, val_tokens: int, secon
         "early_rise": round(early_rise, 4),
         "early_rise_step": early_rise_step,
         "grad_norm_max": round(max(grad_norms), 4) if grad_norms else None,
+        "grad_norm_max_step": grad_norms.index(max(grad_norms)) + 1 if grad_norms else None,
         "grad_norm_median": round(statistics.median(grad_norms), 4) if grad_norms else None,
         # How often clipping at the lab's default (1.0) would act, whatever this run's setting.
         "share_over_1": round(sum(norm > 1.0 for norm in grad_norms) / len(grad_norms), 4) if grad_norms else None,
@@ -220,7 +258,43 @@ DERIVED = {
     # The validation loss at the first evaluation (step 50 by default): how far a run
     # got in its first steps.
     "first_val_loss": lambda run: run["curve"][0][2] if run.get("curve") else None,
+    # The lowest validation loss, per character (see `val_loss_per_char`).
+    "best_val_loss_per_char": lambda run: run["best_val_loss"] * run["val_loss_per_char"] / run["val_loss"]
+    if run.get("val_loss")
+    else None,
+    # The gradient reaching the first block at the first evaluation.
+    "first_block_grad_first_eval": lambda run: run["block_grad_norms_first_eval"][0]
+    if run.get("block_grad_norms_first_eval")
+    else None,
+    # The gradient reaching the last block at the first evaluation.
+    "last_block_grad_first_eval": lambda run: run["block_grad_norms_first_eval"][-1]
+    if run.get("block_grad_norms_first_eval")
+    else None,
 }
+
+# How many decimals a measured number is kept to in the catalogue.
+DIGITS = {
+    "seconds": 1,
+    "word_share": 2,
+    "share_over_1": 2,
+    "first_block_grad_first_eval": 5,
+    "last_block_grad_first_eval": 5,
+}
+
+
+def measured_numbers(results: dict, catalogue_id: str, names: list[str]) -> dict:
+    """The catalogue's `measured["numbers"]` for these metrics, from the saved runs:
+    for each, the baseline's and the variant's mean over the seeds, lowest and highest."""
+    pairs = [(results["runs"][b], results["runs"][v]) for b, v in results["experiments"][catalogue_id]["pairs"]]
+    numbers = {}
+    for name in names:
+        digits = DIGITS.get(name, 3)
+        numbers[name] = {}
+        for role, index in (("baseline", 0), ("variant", 1)):
+            values = [metric(pair[index], name) for pair in pairs]
+            numbers[name][role] = [round(statistics.mean(values), digits), round(min(values), digits),
+                                   round(max(values), digits)]
+    return numbers
 
 
 def metric(run: dict, name: str) -> float:
@@ -265,16 +339,17 @@ def machine() -> dict:
     }
 
 
-def load_results() -> dict:
-    if RESULTS_PATH.is_file():
-        return json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
-    return {"machine": None, "runs": {}, "experiments": {}}
+def load_results(path: Path = RESULTS_PATH) -> dict:
+    """The saved results: {"runs": {key: run}, "experiments": {id: {"seeds", "pairs"}}}."""
+    if path.is_file():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"runs": {}, "experiments": {}}
 
 
-def save_results(results: dict) -> None:
-    temporary = RESULTS_PATH.with_name(f".{RESULTS_PATH.name}.tmp")
+def save_results(results: dict, path: Path) -> None:
+    temporary = path.with_name(f".{path.name}.tmp")
     temporary.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
-    os.replace(temporary, RESULTS_PATH)
+    os.replace(temporary, path)
 
 
 def spread(values: list[float]) -> str:
@@ -284,8 +359,9 @@ def spread(values: list[float]) -> str:
     return f"{statistics.mean(values):.3f} ({min(values):.3f}–{max(values):.3f})"
 
 
-REPORTED = ["train_loss", "val_loss", "first_val_loss", "val_loss_per_char", "word_share", "largest_rise",
-            "early_rise", "grad_norm_max", "share_over_1", "val_rise_from_best", "seconds"]
+REPORTED = ["train_loss", "val_loss", "first_val_loss", "val_loss_per_char", "best_val_loss_per_char", "word_share",
+            "largest_rise", "early_rise", "grad_norm_max", "share_over_1", "val_rise_from_best",
+            "val_loss_last_position", "val_loss_other_positions", "first_block_grad_first_eval", "seconds"]
 
 
 def report(results: dict, ids: list[str]) -> None:
@@ -313,6 +389,13 @@ def main() -> None:
     parser.add_argument("--only", help="comma-separated experiment ids (default: all)")
     parser.add_argument("--resume", action="store_true", help="reuse runs already saved in the results file")
     parser.add_argument("--report", action="store_true", help="print the saved numbers and train nothing")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=RESULTS_PATH,
+        help="the results file to read and update (default: docs/experiments-results.json, whose runs for the "
+        "experiments chosen are replaced)",
+    )
     parser.add_argument("--seeds", default=",".join(map(str, SEEDS)), help="comma-separated seeds (default 0,1,2)")
     args = parser.parse_args()
 
@@ -322,13 +405,13 @@ def main() -> None:
     unknown = sorted(set(ids) - set(known))
     if unknown:
         parser.error(f"no such experiment: {', '.join(unknown)}")
-    results = load_results()
+    results = load_results(args.out)
     if args.report:
         report(results, ids)
         return
 
     apply_torch_threads(torch_threads())  # as the lab does: MODELLAB_THREADS, else half the CPUs
-    results["machine"] = machine()
+    here = machine()  # stored with each run, so runs from different machines stay told apart
     seeds = [int(seed) for seed in args.seeds.split(",")]
     data = Data()
     done_now: set[str] = set()  # runs trained in this invocation, reused without --resume too
@@ -344,14 +427,14 @@ def main() -> None:
                     if key not in done_now and not (args.resume and key in results["runs"]):
                         print(f"{entry['id']} {role} seed {seed} ...", end=" ", flush=True)
                         summary = train(config, data, Path(workdir))
-                        results["runs"][key] = {"config": config, **summary}
-                        save_results(results)
+                        results["runs"][key] = {"config": config, "machine": here, **summary}
+                        save_results(results, args.out)
                         print(f"val {summary.get('val_loss')} in {summary['seconds']} s", flush=True)
                     done_now.add(key)
                     pair.append(key)
                 pairs.append(pair)
             results["experiments"][entry["id"]] = {"seeds": seeds, "pairs": pairs}
-            save_results(results)
+            save_results(results, args.out)
     report(results, ids)
 
 

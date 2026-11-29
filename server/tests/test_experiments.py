@@ -1,7 +1,9 @@
 """Guided experiments (a baseline and a variant run) and the light losses for comparing runs."""
 
 import json
+import sys
 import threading
+from pathlib import Path
 
 import pytest
 from test_queue import gate, post  # noqa: F401 (gate is a fixture)
@@ -13,6 +15,9 @@ from modellab.kinds.gpt_kind import GPTKind
 from modellab.tokenisers.store import create_tokeniser, load_tokeniser
 from modellab.training import experiments
 from modellab.training.worker import QUEUE_LIMIT
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import calibrate_experiments as calibration  # noqa: E402
 
 # Few steps, so an experiment's two runs finish in a second or two.
 QUICK = {"steps": 3, "eval_interval": 3, "warmup_steps": 1}
@@ -85,6 +90,21 @@ def test_the_catalogue_covers_every_switch_and_the_classic_settings(lab):
         assert entry["base"] != entry["variant"] or entry["needs"], entry["id"]
     assert by_id["characters_or_byte_pairs"]["needs"] == ["variant_tokeniser"]
     assert all(entry["needs"] == [] for entry in entries if entry["id"] != "characters_or_byte_pairs")
+
+
+def test_every_entry_has_a_check():
+    # An entry whose effect did not hold in every seed would have a check of None and
+    # wording that says so; at present every entry has one (see test_experiment_effects.py).
+    assert all(entry["measured"]["check"] is not None for entry in experiments.CATALOGUE)
+
+
+def test_every_measured_number_is_the_saved_runs():
+    """The catalogue's numbers are the mean, lowest and highest of the runs saved in
+    docs/experiments-results.json, recomputed the way the calibration script does."""
+    results = calibration.load_results()
+    for entry in experiments.CATALOGUE:
+        numbers = entry["measured"]["numbers"]
+        assert calibration.measured_numbers(results, entry["id"], list(numbers)) == numbers, entry["id"]
 
 
 def test_every_entry_builds_two_configs_the_gpt_accepts(tmp_path):
