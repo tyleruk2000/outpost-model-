@@ -172,8 +172,11 @@ FIELDS: list[dict] = [
         "block_size", "Context length", "int", PRESETS["tiny"]["block_size"], 8, 1024,
         "The longest stretch of tokens the model can read at once. Training cuts the "
         "text into windows of this length, and generation forgets anything earlier.",
-        "A short context means the model cannot see far back: samples lose track of a "
-        "sentence half-way through it.",
+        "A short context means the model cannot see far back. At Tiny size on the "
+        "built-in sample a context of 8 cost nothing measurable (with the same tokens a "
+        "step, 1.86 against 1.89 for 64); the usual expectation is that with more text, "
+        "a bigger model or longer training, samples then lose track of a sentence "
+        "half-way through it.",
         "A long context makes each step slower (attention compares every pair of tokens) "
         "and needs a dataset longer than one window in both splits.",
     ),
@@ -229,10 +232,11 @@ FIELDS: list[dict] = [
         "this size before the optimiser sees it, so one unusual batch cannot swamp "
         "AdamW's running averages and throw the weights off. 0 switches clipping off.",
         "Set low, clipping acts on almost every step, so AdamW sees every batch's "
-        "gradient at the same size and cannot tell a large one from a small one. This "
-        "seldom does harm, because AdamW sizes its steps by the learning rate either "
-        "way: at the default of 1.0 a Tiny model on the built-in sample is clipped on "
-        "about three steps in four.",
+        "gradient at the same size and cannot tell a large one from a small one. The "
+        "usual expectation is that this does little harm, because AdamW sizes its steps "
+        "by the learning rate either way; lower values were not measured. At the "
+        "default of 1.0 a Tiny model on the built-in sample is clipped on about three "
+        "steps in four, and ended about the same as or lower than with clipping off.",
         "Set high, clipping seldom acts: an unusually large gradient reaches AdamW as it "
         "is and can dominate its running averages for a while, which may show as a jump "
         "in the loss. On the built-in sample, Tiny runs with clipping off ended about "
@@ -300,8 +304,9 @@ FIELDS: list[dict] = [
         "The loss levels off well short of the full model's, and the samples are mostly "
         "not words (at Tiny size on the built-in sample, 2.26 against 1.89).",
         "Attention compares tokens with each other but ignores where they are, so "
-        "without position vectors the model cannot tell \"spot\" from \"post\" when it "
-        "chooses what follows the t: the same letters come before it. The causal mask "
+        "without position vectors, from the letters alone, attention cannot tell "
+        "\"spot\" from \"post\" when the model chooses what follows the t: the same "
+        "letters come before it. The causal mask "
         "still gives it indirect hints of order (a token's place changes what it can "
         "see), which is the usual explanation of why it still learns a good deal.",
     ),
@@ -322,8 +327,8 @@ FIELDS: list[dict] = [
         "layers' gradients shrank to almost nothing.",
         "With the connections, every layer only adds a correction, and the gradient has "
         "a direct path back to the first layers. Without them two things go wrong: going "
-        "forwards, stacked layers that replace the stream tend to blur every position's "
-        "vector towards the same one, so the output stops depending on the input (known "
+        "forwards, each attention layer averages positions together, and stacked "
+        "without the connections they blur every position towards the same vector, so the output stops depending on the input (known "
         "as rank collapse; not measured here); going backwards, the gradient shrinks at "
         "each layer, so the first layers hardly learn (measured). The run cannot tell "
         "how much each matters.",

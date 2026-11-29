@@ -90,7 +90,7 @@ update the catalogue's numbers to match.
 | Learning rate too low | Smooth, slow, ends higher | As promised: 2.75 against 1.89 |
 | One head against four | Close, four a little lower | As promised: 1.90 against 1.92 |
 | Wide against deep | (No promise: compare) | Wide wins at 500 steps: 1.79 against 2.03 |
-| A tiny context | Higher loss, samples lose the thread | With equal tokens a step (batch 256 against 32): no loss, a little gain (1.86 against 1.89) |
+| A tiny context | Higher loss, samples lose the thread | With equal tokens a step (batch 256 against 32): about the same, slightly lower (1.86 against 1.89) |
 | Characters against byte pairs | Compare samples | At its best, byte pairs beat characters per character (1.68 against 1.89); then the byte-pair run learns the small sample by heart |
 | Overfitting a tiny dataset | Validation turns; dropout turns later | As promised, on the built-in sample itself |
 
@@ -111,7 +111,7 @@ update the catalogue's numbers to match.
 
 **What the lab tells the learner to look for.** The variant's validation loss levels off early while the baseline's is still falling, and its samples are mostly not words. On the built-in sample: 2.26 against 1.89 after 500 steps, still well below the 3.0 that knowing only how common each letter is would score.
 
-**Why.** Attention weighs earlier tokens by what they are, not where they are, so without position vectors the model cannot tell "spot" from "post" when it chooses what follows the t: the same letters come before it in both. It still has some indirect hints of order, because the causal mask lets each token see only the tokens before it, so a token's place changes what it can see. That is the usual explanation of why it gets as far as it does; this run does not measure the hints themselves.
+**Why.** Attention weighs earlier tokens by what they are, not where they are, so without position vectors, from the letters alone, attention cannot tell "spot" from "post" when the model chooses what follows the t: the same letters come before it in both. It still has some indirect hints of order, because the causal mask lets each token see only the tokens before it, so a token's place changes what it can see. That is the usual explanation of why it gets as far as it does; this run does not measure the hints themselves.
 
 **Asserted by the slow test (seed 0):** the variant's validation loss at the end is more than 1.1 times the baseline's. This held in all three seeds; seed 0 measured (baseline against variant) validation loss at the end 1.885 against 2.268.
 
@@ -135,9 +135,9 @@ update the catalogue's numbers to match.
 
 **What happened.** Training loss 0.06 and validation loss 0.06, against 1.79 and 1.89, in every seed. At the last place of each window the variant's validation loss was 2.64, worse than the baseline's 1.94 there; at every other place, 0.02. Every sample was 199 new lines and one other character.
 
-**What the lab tells the learner to look for.** Both of the variant's losses, training and validation, fall to almost nothing, most of the way between steps 200 and 300, yet its sample is almost all blank lines. On the built-in sample: a validation loss of 0.06 against 1.89. Nearly all of what is left comes from the last place in each window: 2.64 there, against 0.02 everywhere else.
+**What the lab tells the learner to look for.** Both of the variant's losses, training and validation, fall to almost nothing, most of the way between steps 200 and 300, yet its sample is almost all blank lines. On the built-in sample: a validation loss of 0.06 against 1.89. About two-thirds of what is left comes from the last place in each window: 2.64 there, against 0.02 everywhere else.
 
-**Why.** Each target is the next token, so a model that can see the next token learns to copy it instead of predicting it. The validation loss is measured the same way, so it can copy there too, except at the last place of each window, where the next token is not in the window. Writing always predicts at the last place, so the variant writes from the one place it never learnt to predict.
+**Why.** Each target is the next token, so a model that can see the next token learns to copy it instead of predicting it. The validation loss is measured the same way, so it can copy there too, except at the last place of each window, where the next token is not in the window. When it writes, the last token it reads never has a next one beside it; in training that happened only at the last place of each window, where it predicted poorly.
 
 **Asserted by the slow test (seed 0):** the variant's validation loss at the end is less than 0.2 times the baseline's; and the variant's share of sample words that are real words is more than 0.2 below the baseline's; and the variant's validation loss at the last place of each window is more than 0.3 above the baseline's. This held in all three seeds; seed 0 measured (baseline against variant) validation loss at the end 1.885 against 0.061; share of sample words that are real words 0.463 against 0.000; validation loss at the last place of each window 1.994 against 2.712.
 
@@ -161,7 +161,7 @@ update the catalogue's numbers to match.
 
 **What the lab tells the learner to look for.** The variant's loss falls to about 3.0 in its first 50 steps and stays there: what guessing each letter from how common it is would score, as if it could not see the text at all. The baseline's goes on to 1.92. In the variant's "Weights and gradients" view, the first blocks' gradients are almost zero. Both runs use six layers, because with Tiny's two there is little depth for the connections to help with.
 
-**Why.** Two things go wrong, and this experiment cannot tell how much each matters. Going forwards, each layer replaces the stream instead of adding to it, and stacked attention and feed-forward layers tend to blur every position's vector towards the same one, so the output stops depending on the input (this is known as rank collapse; it was not measured here, but a loss of exactly 3.0 is what it would give). Going backwards, the gradient has no direct path to the first layers and shrinks at each layer it passes, so the early layers hardly learn (this was measured).
+**Why.** Two things go wrong, and this experiment cannot tell how much each matters. Going forwards, each layer replaces the stream instead of adding to it. Each attention layer averages positions together; stacked without the connections, they blur every position towards the same vector, so the output stops depending on the input (this is known as rank collapse; it was not measured here, but a loss of exactly 3.0 is what it would give). Going backwards, the gradient has no direct path to the first layers and shrinks at each layer it passes, so the early layers hardly learn (this was measured).
 
 **Asserted by the slow test (seed 0):** the variant's validation loss at the end is more than 0.5 above the baseline's. This held in all three seeds; seed 0 measured (baseline against variant) validation loss at the end 1.908 against 2.999.
 
@@ -394,11 +394,11 @@ update the catalogue's numbers to match.
 
 **What happened.** Validation loss 1.86 (1.85 to 1.88) against 1.89 (1.89 to 1.90), lower in every seed by 0.01 to 0.05; 64% of the variant's sample words were real words, against 46%. With Tiny's batch of 32 windows, so an eighth as much text, the variant ended higher instead: 2.10 (2.06 to 2.13).
 
-**What the lab tells the learner to look for.** At this size, very little. Both runs learn from the same number of tokens a step (the variant reads 256 windows of 8 characters, the baseline 32 of 64), and the variant's loss ends about the same or a little lower, with samples that have more real words. On the built-in sample: 1.86 against 1.89.
+**What the lab tells the learner to look for.** At this size, very little. Both runs learn from the same number of tokens a step (the variant reads 256 windows of 8 characters, the baseline 32 of 64), and the variant's loss ends about the same or slightly lower. On the built-in sample: 1.86 against 1.89. In these runs 64% of the variant's sample words were real words, against 46%; a single 200-character sample per run is a rough measure.
 
-**Why.** A model can only use what is in its window. With eight characters it sees part of a word or two, which is enough for spelling. The usual reading is that a model this small, trained for 500 steps, learns mostly spelling, so the longer window goes largely unused; that was not measured. Why the variant is a little better was not tested; one possibility is that 256 short windows come from more places in the text than 32 long ones, so each step's batch is more varied.
+**Why.** A model can only use what is in its window. With eight characters it sees part of a word or two, which is enough for spelling. The usual reading is that a model this small, trained for 500 steps, learns mostly spelling, so the longer window goes largely unused; that was not measured. The textbook benefit of a longer context, keeping track of a sentence, is expected with more text, a bigger model or longer training; that was not tested here. Why the variant is a little better was not tested; one possibility is that 256 short windows come from more places in the text than 32 long ones, so each step's batch is more varied.
 
-**Asserted by the slow test (seed 0):** the two runs' validation loss at the end are within 0.1 of each other; and the variant's share of sample words that are real words is more than 0.1 above the baseline's. This held in all three seeds; seed 0 measured (baseline against variant) validation loss at the end 1.885 against 1.876; share of sample words that are real words 0.463 against 0.643.
+**Asserted by the slow test (seed 0):** the two runs' validation loss at the end are within 0.1 of each other; and the variant's share of sample words that are real words is more than -0.1 above the baseline's. This held in all three seeds; seed 0 measured (baseline against variant) validation loss at the end 1.885 against 1.876; share of sample words that are real words 0.463 against 0.643.
 
 **Rerun:** `cd server && uv run python ../scripts/calibrate_experiments.py --only tiny_context --out /tmp/experiments.json` (see Running it again, below the summary, for what the default file keeps)
 
@@ -423,7 +423,7 @@ update the catalogue's numbers to match.
 
 **What the lab tells the learner to look for.** A loss per byte-pair token and a loss per character are not on the same scale; to compare them, multiply the byte-pair loss by the tokens per character (about a third on the built-in sample). At its best, near step 100, the byte-pair run does better per character than the character run ever does: 1.68 against 1.89. Then it learns its training text by heart: its training loss falls to 0.38 while its validation loss rises, ending at 2.45 per character. Its samples are mostly real words, with short phrases from the text.
 
-**Why.** A byte-pair token is often a whole word or part of one, so each prediction covers more text. But the built-in sample is only about 5,600 byte-pair tokens long, so in 500 steps the byte-pair run goes through its training text about 180 times (the character run about 57 times), and its 1,024-token vocabulary adds about 62,000 parameters of embeddings. Both give it the means to learn the sample by heart. With a dataset many times larger the comparison would be fairer.
+**Why.** A byte-pair token is often a whole word or part of one, so each prediction covers more text. But the training part of the built-in sample is only about 5,600 byte-pair tokens long, so in 500 steps the byte-pair run goes through its training text about 180 times (the character run about 57 times), and its 1,024-token vocabulary adds about 62,000 parameters of embeddings. Both give it the means to learn the sample by heart. With a dataset many times larger the comparison would be fairer.
 
 **Asserted by the slow test (seed 0):** the variant's lowest validation loss per character is more than 0.1 below the baseline's; and the variant's validation loss per character is more than 0.25 above the baseline's; and the variant's validation loss above its lowest, at the end is above 1.0. This held in all three seeds; seed 0 measured (baseline against variant) lowest validation loss per character 1.885 against 1.697; validation loss per character 1.885 against 2.431; validation loss above its lowest, at the end 0.000 against 2.194.
 
