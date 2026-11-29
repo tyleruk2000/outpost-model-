@@ -43,6 +43,14 @@ job, and says so.
    it but it's just crap that's fine"): a run trained on text laid out as question,
    reasoning, answer writes its reasoning first in the same way, and its poor result
    is shown honestly beside the real models as the same mechanism at a small size.
+   **Which tool runs which model** (the owner's question about facebook/sam3,
+   2026-11-29): Ollama runs language models packaged as GGUF, and nothing else. Any
+   other model on the Hub, such as SAM 3 (an image and video segmentation model, 0.9
+   billion parameters, gated, run with `transformers` or Meta's own package), is
+   loaded with the library its model card names. The connector page says this for
+   each model it lists, and one non-language model (SAM 3 if the person has been
+   granted access, else an open segmentation model) can be run on an image to show
+   that "a model" is not always a chat model. Needs the person's Hub access token.
 3. **A fleet of machines** (the owner's brief, 2026-11-29: "if we have multiple
    clients I want that also to be a thing so I can manage a fleet"): one lab acting as
    the control point for several machines each running the lab (a Mac, a Linux machine
