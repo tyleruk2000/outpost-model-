@@ -16,7 +16,7 @@ from test_kinds import DummyKind
 from test_kinds import trained_run as train_by_hand
 
 from modellab.errors import LabError
-from modellab.inspect.service import switch_off
+from modellab.inspect.service import MODE_NOTES, switch_off
 from modellab.kinds import registry
 from modellab.training.runs import RunStore
 
@@ -197,7 +197,7 @@ def test_switching_off_nothing_changes_nothing(trained, trained_run):
     ))
     assert nothing["odds"]["raw"] == plain["odds"]["raw"] == nothing["odds"]["baseline"]
     assert nothing["layers"] == plain["layers"] and nothing["attention_row"] == plain["attention_row"]
-    assert nothing["ablation"] == {"mode": "zero", "components": [], "count": 0}
+    assert nothing["ablation"] == {"mode": "zero", "components": [], "count": 0, "note": MODE_NOTES["zero"]}
     assert "ablation" not in plain and "baseline" not in plain["odds"]
 
 
@@ -239,6 +239,7 @@ def test_the_response_says_what_is_switched_off(trained, trained_run):
             {"kind": "mlp", "layer": 0, "head": None},
         ],
         "count": 5,
+        "note": MODE_NOTES["mean"],
     }
 
 
@@ -326,3 +327,45 @@ def test_generation_refuses_a_bad_ablation_before_the_stream(trained, trained_ru
     })
     assert error(response)["code"] == "bad_ablation"
 
+
+
+def test_generation_with_an_ablation_takes_forced_tokens_and_ids(trained, trained_run):
+    ids = trained.client.post(f"/api/runs/{trained_run['id']}/encode", json={"text": PROMPT}).json()["tokens"]
+    ids = [token["id"] for token in ids]
+    forced = {2: ids[0], 5: ids[1]}
+    by_ids = generate(trained, trained_run, text=None, ids=ids, ablation=every_block(), forced=forced)
+    by_text = generate(trained, trained_run, ablation=every_block(), forced=forced)
+    assert by_ids[-1]["ablated"] is True
+    for steps in (by_ids, by_text):
+        assert steps[2]["token"]["id"] == ids[0] and steps[5]["token"]["id"] == ids[1]
+        assert all(step["cache_used"] is False for step in steps[:-1])
+    # The same tokens either way: the ids are the text's own encoding.
+    assert [s["token"]["id"] for s in by_ids[:-1]] == [s["token"]["id"] for s in by_text[:-1]]
+
+
+def test_generation_with_nothing_switched_off_is_not_ablated(trained, trained_run):
+    steps = generate(trained, trained_run, ablation={"components": [], "mode": "zero"})
+    assert steps[-1]["ablated"] is False
+    # Nothing to switch off: the cache is used as usual.
+    assert steps[-1]["text"] == generate(trained, trained_run)[-1]["text"]
+    assert any(step["cache_used"] for step in steps[:-1])
+
+
+def test_a_negative_head_is_refused(trained, trained_run):
+    ablation = {"components": [{"kind": "head", "layer": 0, "head": -1}], "mode": "zero"}
+    refused = error(inspect(trained, trained_run, ablation=ablation))
+    assert refused["code"] == "bad_ablation" and "no head -1" in refused["message"]
+    response = trained.client.post("/api/generate", json={"run_id": trained_run["id"], "text": PROMPT, "ablation": ablation})
+    assert error(response)["code"] == "bad_ablation"
+
+
+def test_the_echo_says_a_mean_mode_block_keeps_its_average_output(trained, trained_run):
+    mean = ok(inspect(trained, trained_run, ablation=every_block("mean")))["ablation"]
+    assert "average" in mean["note"] and "attention bias" in mean["note"]
+    zero = ok(inspect(trained, trained_run, ablation=every_block("zero")))["ablation"]
+    assert "zero" in zero["note"]
+
+
+def test_a_model_says_whether_it_has_mlps():
+    assert random_adapter().describe()["has_mlp"] is True
+    assert random_adapter(use_mlp=False).describe()["has_mlp"] is False

@@ -1,13 +1,14 @@
 """HTTP routes for Explore: inspect a prompt (with parts switched off, if asked),
 split an answer into what each part added, score a text's surprise token by token,
-map the vocabulary, find a token's neighbours."""
+build and read the index of what each MLP neuron responds to, map the vocabulary,
+find a token's neighbours."""
 
 from typing import Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from modellab.inspect import attribution, service, surprise, trace
+from modellab.inspect import attribution, neurons, service, surprise, trace
 from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
@@ -90,6 +91,22 @@ class SurpriseRequest(BaseModel):
     run2: str | None = None
 
 
+class NeuronsBuildRequest(BaseModel):
+    """Which checkpoint to build the neuron index of."""
+
+    step: int | None = None  # None: the latest checkpoint
+
+
+class ActiveNeuronsRequest(BaseModel):
+    """A prompt, a token in it and a layer, to list the neurons most active there."""
+
+    step: int | None = None  # None: the latest checkpoint
+    text: str | None = None  # the prompt, as text or as token ids (exactly one)
+    ids: list[int] | None = None
+    position: int | None = None  # None: the last token
+    layer: int = 0
+
+
 class EncodeRequest(BaseModel):
     """Text to cut into tokens with a run's own tokeniser."""
 
@@ -155,6 +172,33 @@ def inspect_surprise(body: SurpriseRequest, request: Request) -> dict:
     how unexpected the model found each token of the whole text, read in windows."""
     return surprise.score_text(
         request.app.state.data_dir, body.run_id, body.step, body.text, body.ids, body.step2, body.run2
+    )
+
+
+@router.post("/api/runs/{run_id}/neurons/build")
+def neurons_build(run_id: str, body: NeuronsBuildRequest, request: Request) -> dict:
+    """Start building the checkpoint's neuron index in the background; its status
+    (`{"state", "done", "total", "windows", "error"}`), with `neurons.progress` events."""
+    return neurons.build(request.app.state.data_dir, request.app.state.bus, run_id, body.step)
+
+
+@router.get("/api/runs/{run_id}/neurons/status")
+def neurons_status(run_id: str, request: Request, step: int | None = None) -> dict:
+    """`{"state": "none" | "building" | "ready", "done", "total", "windows", "error"}`."""
+    return neurons.status(request.app.state.data_dir, run_id, step)
+
+
+@router.get("/api/runs/{run_id}/neurons")
+def neurons_one(run_id: str, layer: int, neuron: int, request: Request, step: int | None = None) -> dict:
+    """`{"firing_rate", "examples", "raises", "lowers", ...}`: what one neuron responds to."""
+    return neurons.neuron(request.app.state.data_dir, run_id, step, layer, neuron)
+
+
+@router.post("/api/runs/{run_id}/neurons/active")
+def neurons_active(run_id: str, body: ActiveNeuronsRequest, request: Request) -> dict:
+    """`{"tokens", "position", "layer", "built", "neurons"}`: the neurons most active at one token."""
+    return neurons.active(
+        request.app.state.data_dir, run_id, body.step, body.text, body.ids, body.position, body.layer
     )
 
 

@@ -464,6 +464,7 @@ class GPTAdapter:
             parameters=self.model.parameter_count(),
             abilities=[ability for ability in GPT_ABILITIES if ability not in unavailable],
             unavailable=unavailable,
+            has_mlp=config.use_mlp,
         )
 
     def _device(self) -> torch.device:
@@ -643,15 +644,44 @@ class GPTAdapter:
         MLP's second layer reads. Raises `ability_unavailable` for a model built without
         MLPs, `bad_prompt` for an empty prompt or one longer than the context, and
         ValueError for a model in training mode."""
+        # A batch of one; `torch.long` so that an empty prompt reaches the check as ids.
+        return self.mlp_activations_batch(torch.tensor([ids], dtype=torch.long))[0]  # (L, T, 4C)
+
+    def mlp_activations_batch(self, batch: Tensor) -> Tensor:
+        """`mlp_activations` of each row of `batch` (B, T) in one forward pass:
+        (B, L, T, 4C). The neuron index reads a sample of the training text this way,
+        a batch of windows at a time. Raises as `mlp_activations` does."""
         if not self.model.config.use_mlp:
             raise _unavailable(NO_MLP)
         self._check_eval()
-        self._check_ids(ids)
+        for ids in batch.tolist():
+            self._check_ids(ids)
         projections = [block.mlp.proj for block in self.model.blocks]
-        idx = torch.tensor([ids], device=self._device())  # (1, T)
+        # What each output projection reads is the MLP's activations after GELU.
         with torch.no_grad(), _Recorder(projections, []) as seen:
-            self.model(idx)
-        return torch.stack([seen.inputs[proj][0] for proj in projections])  # (L, T, 4C)
+            self.model(batch.to(self._device()))
+        return torch.stack([seen.inputs[proj] for proj in projections], dim=1)  # (B, L, T, 4C)
+
+    def neuron_readout(self, layer: int) -> dict:
+        """Layer `layer`'s MLP output projection, `"output_weights"` (C, 4C), and the
+        final norm's `"norm_weight"` (C,) and `"mean_removed"` with the output
+        projection `"unembedding"` (V, C): what a neuron writes, and how the stream is
+        read out as scores. Raises `ability_unavailable` for a model without MLPs and
+        IndexError for a layer it does not have."""
+        if not self.model.config.use_mlp:
+            raise _unavailable(NO_MLP)
+        if not 0 <= layer < self.model.config.n_layer:  # -1 would quietly be the last
+            raise IndexError(f"There is no layer {layer}.")
+        proj = self.model.blocks[layer].mlp.proj
+        ln_f = self.model.ln_f
+        C = self.model.config.n_embd
+        layer_norm = isinstance(ln_f, nn.LayerNorm)
+        return {
+            "output_weights": proj.weight.detach().cpu(),  # (C, 4C)
+            "norm_weight": ln_f.weight.detach().cpu() if layer_norm else torch.ones(C),  # (C,)
+            "mean_removed": layer_norm,
+            "unembedding": self.model.head.weight.detach().cpu(),  # (V, C)
+        }
 
     def embedding_table(self) -> Tensor:
         """The token embedding table (V, C)."""

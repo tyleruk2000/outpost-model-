@@ -16,6 +16,7 @@ from modellab.datasets import routes as datasets_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import LOOPBACK_HOSTS, TrustedHostMiddleware
+from modellab.inspect import neurons
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
@@ -136,6 +137,9 @@ def create_app(
         yield
         # Open event streams end, so nothing waits on them.
         app.state.bus.close()
+        # A neuron index being built stops at the end of its batch, unwritten; it can be
+        # built again. Leftover temporary files are cleared at the next start.
+        await asyncio.to_thread(neurons.stop_building, data_dir)
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps
         # serving, and for at most STOP_RUN_SECONDS.

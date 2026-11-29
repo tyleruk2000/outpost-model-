@@ -5,8 +5,9 @@
 lets the model write its next line. Both run on the CPU, like inspection, and both
 answer with a `text/event-stream`: one JSON object per `data:` line, as
 `/api/events` frames them. Each step of generation is one event, then a final
-`{"done": true, "text", "total_ms"}`; generation's also says `"ablated"`, whether parts
-of the model were switched off for it (an `ablation`, as Explore takes one).
+`{"done": true, "text", "total_ms"}`; generation's also says `"ablated"`, whether any
+part of the model was switched off for it (an `ablation`, as Explore takes one, that
+names at least one part).
 
 Everything that can be wrong with a request is checked before the stream starts, so
 it is refused as an ordinary error. Something that goes wrong while the model is
@@ -187,7 +188,10 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
     if body.ablation is not None:
         # Checked before the stream, like everything else.
         adapter = require_ability(adapter, "components")
-        ablation, _ = switch_off(adapter, body.ablation.requested())
+        ablation, understood = switch_off(adapter, body.ablation.requested())
+        if understood["count"] == 0:
+            # Nothing switched off is the whole model, written as usual (with the cache).
+            ablation = None
 
     def events() -> Iterator[str]:
         try:

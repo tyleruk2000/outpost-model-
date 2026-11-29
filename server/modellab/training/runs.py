@@ -9,7 +9,9 @@ Each run directory holds:
 - `checkpoints/step_<N>.pt`: the saved model and optimiser after step N (a full
   checkpoint: enough to explore the model or carry training on);
 - `snapshots/step_<N>.pt`: the model's weights alone after step N (about a third of
-  the size: enough to explore, not to carry on from).
+  the size: enough to explore, not to carry on from);
+- `neurons/step_<N>.pt`: the neuron index of the checkpoint or snapshot at step N,
+  built on request (see `inspect/neurons.py`), and removed when that step goes.
 
 The queue of runs waiting to train is not stored separately: it is every run whose
 status is "queued", first in first out by the `queued_at` time in its status.json (see
@@ -412,7 +414,8 @@ class RunStore:
         return [row for _, row in _parse_metrics(run_id, path.read_text(encoding="utf-8"))]
 
     def rewind(self, run_id: str, step: int) -> None:
-        """Forget every reported row and snapshot after `step`, and make `step` the run's latest.
+        """Forget every reported row and snapshot after `step` (and the neuron index of
+        any step that goes), and make `step` the run's latest.
 
         A run carried on from its checkpoint at `step` reports the steps after it
         again; rows from before the interruption would otherwise appear twice.
@@ -438,6 +441,7 @@ class RunStore:
         for later in self.get(run_id, measure=False).snapshots:
             if later > step:
                 self.snapshot_path(run_id, later).unlink(missing_ok=True)
+        self.drop_stale_neuron_indexes(run_id)
 
     def clear_temporary_files(self) -> list[Path]:
         """Delete the `*.tmp` files left in run folders, and run folders a delete was cut
@@ -465,6 +469,7 @@ class RunStore:
                 *directory.glob("*.tmp"),
                 *directory.glob("checkpoints/*.tmp"),
                 *directory.glob("snapshots/*.tmp"),
+                *directory.glob("neurons/*.tmp"),  # a neuron index cut short
             ]
             for path in temporary:
                 if path.is_file():
@@ -480,6 +485,24 @@ class RunStore:
         """Where the snapshot after `step` is (or would be) saved. Its folder is made by
         the first save, so a run from before snapshots existed has none."""
         return self._run_dir(run_id) / "snapshots" / f"step_{int(step)}.pt"
+
+    def neurons_path(self, run_id: str, step: int) -> Path:
+        """Where the neuron index of the checkpoint or snapshot at `step` is (or would
+        be) saved. Its folder is made by the first build."""
+        return self._run_dir(run_id) / "neurons" / f"step_{int(step)}.pt"
+
+    def drop_stale_neuron_indexes(self, run_id: str) -> None:
+        """Delete the neuron index of every step the run no longer has (its snapshot
+        deleted, or dropped by a rewind): an index describes one step's weights, and a
+        step saved again later has new ones."""
+        folder = self._run_dir(run_id) / "neurons"
+        if folder.is_symlink() or not folder.is_dir():
+            return
+        kept = set(self.get(run_id, measure=False).steps_available)
+        for path in folder.iterdir():
+            match = _STEP_FILE_PATTERN.fullmatch(path.name)
+            if match and int(match.group(1)) not in kept and not path.is_dir():
+                path.unlink(missing_ok=True)
 
     def delete(self, run_id: str) -> None:
         """Remove the run's folder, `runs/<run_id>/`, and nothing else; raises
@@ -509,9 +532,11 @@ class RunStore:
         _remove(staged, f"the run {run_id}")
 
     def delete_snapshots(self, run_id: str) -> None:
-        """Remove the run's `snapshots/` folder (its checkpoints stay); raises
-        `run_not_found`, or `delete_failed` saying what could not be removed."""
+        """Remove the run's `snapshots/` folder (its checkpoints stay) and the neuron
+        indexes of the snapshots' steps; raises `run_not_found`, or `delete_failed`
+        saying what could not be removed."""
         _remove(self._run_dir(run_id) / "snapshots", f"the snapshots of run {run_id}")
+        self.drop_stale_neuron_indexes(run_id)
 
     # Last, because inside the class body this name hides the built-in `list` from
     # the annotations of any method defined after it.

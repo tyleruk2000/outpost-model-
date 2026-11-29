@@ -66,7 +66,7 @@ def _parts_at(adapter: ComponentAdapter, parts: dict, position: int) -> tuple[li
     are left out of what can be switched off.
     """
     arch = adapter.describe()
-    has_mlps = "neurons" not in arch["unavailable"]  # as `service.switch_off` decides it
+    has_mlps = arch["has_mlp"]  # as `service.switch_off` decides it
     names = [_component("embed")]
     rows = [parts["embed"][position]]  # each (C,)
     for layer in range(arch["n_layer"]):

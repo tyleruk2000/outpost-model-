@@ -78,6 +78,9 @@ class ArchInfo(TypedDict):
     # Each of the kind's abilities this model does not offer, with why, as a full
     # sentence to show where the view would be.
     unavailable: dict[str, str]
+    # Whether each block has an MLP (a GPT can be built without), so what can be
+    # switched off or attributed is read from here, not guessed from `unavailable`.
+    has_mlp: bool
 
 
 class ModelAdapter(Protocol):
@@ -130,13 +133,20 @@ class GeneratingAdapter(ModelAdapter, Protocol):
 
 
 class BatchingAdapter(ModelAdapter, Protocol):
-    """An adapter that can also score several prompts in one call: optional, for
-    speed. Surprise uses it to read a long text's windows a batch at a time, and
-    falls back to `forward` one window at a time for an adapter without it."""
+    """An adapter that can also read several prompts in one call: optional, for
+    speed, and each method on its own. Surprise reads a long text's windows a batch at
+    a time with `forward_logits_batch`, and the neuron index its sample of the training
+    text with `mlp_activations_batch`; each falls back to one window at a time for an
+    adapter without the method."""
 
     def forward_logits_batch(self, batch: list[list[int]]) -> list[Tensor]:
         """The logits (T_i, V) of each prompt in `batch`, as `forward(ids, set())`
         would give them one at a time."""
+        ...
+
+    def mlp_activations_batch(self, batch: Tensor) -> Tensor:
+        """`mlp_activations` of each row of `batch` (B, T), prompts of one length,
+        together: (B, L, T, 4C)."""
         ...
 
 
@@ -184,12 +194,20 @@ class ComponentAdapter(GeneratingAdapter, Protocol):
         """Every MLP neuron's activation for `ids`, after GELU: (L, T, 4C)."""
         ...
 
+    def neuron_readout(self, layer: int) -> dict:
+        """What one layer's neurons write and how it is read out as scores:
+        `"output_weights"` (C, 4C), the MLP's output projection (neuron n writes its
+        activation times column n into the stream); `"norm_weight"` (C,) and
+        `"mean_removed"`, the final norm's weight and whether it takes away the mean
+        (weight 1 and False for a model without one); `"unembedding"` (V, C)."""
+        ...
+
 
 # What an adapter must have, besides listing the ability, for each ability that needs
 # more than `ModelAdapter` and `GeneratingAdapter` give.
 _ABILITY_NEEDS: dict[str, list[str]] = {
     "components": ["components", "forward_ablation"],
-    "neurons": ["mlp_activations"],
+    "neurons": ["mlp_activations", "neuron_readout"],
 }
 
 

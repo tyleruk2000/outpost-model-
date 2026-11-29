@@ -1,0 +1,376 @@
+"""Neurons: what one MLP neuron responds to.
+
+`POST /api/runs/{id}/neurons/build` scans a fixed, seeded sample of the run's training
+text in the background and keeps, for every neuron, the passages that make it fire
+most and how often it fires; `GET /api/runs/{id}/neurons` reads one neuron back, with
+the tokens whose scores it raises and lowers; `POST /api/runs/{id}/neurons/active`
+lists the neurons most active at one token of a prompt.
+
+The builds here are small (a Tiny run, under 200 windows), so the file stays fast.
+"""
+
+import os
+import threading
+import time
+
+import pytest
+import torch
+from conftest import TEST_HOSTS
+from test_abilities import adapter as random_adapter
+from test_kinds import trained_run as train_by_hand
+from test_runs_api import record_events, wait_for
+
+from modellab.app import create_app
+from modellab.datasets.store import load_split
+from modellab.errors import LabError
+from modellab.inspect import neurons
+from modellab.kinds.registry import load_adapter
+from modellab.training.runs import RunStore
+
+WINDOWS = 120  # the test builds' cap, in place of the real 2,000
+WIDTH = 4 * 64  # neurons in each layer of the Tiny model (2 layers)
+
+
+@pytest.fixture(autouse=True)
+def few_windows(monkeypatch):
+    monkeypatch.setattr(neurons, "MAX_WINDOWS", WINDOWS)
+
+
+def ok(response) -> dict:
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def error(response, status: int = 400) -> dict:
+    assert response.status_code == status, response.json()
+    return response.json()["error"]
+
+
+def status(lab, run_id: str, step: int | None = None) -> dict:
+    params = {} if step is None else {"step": step}
+    return ok(lab.client.get(f"/api/runs/{run_id}/neurons/status", params=params))
+
+
+def build(lab, run_id: str, step: int | None = None):
+    return lab.client.post(f"/api/runs/{run_id}/neurons/build", json={"step": step})
+
+
+def build_and_wait(lab, run_id: str, step: int | None = None) -> dict:
+    ok(build(lab, run_id, step))
+    return wait_for(lambda: (found := status(lab, run_id, step))["state"] != "building" and found)
+
+
+def neuron(lab, run_id: str, layer: int, index: int, step: int | None = None):
+    params = {"layer": layer, "neuron": index, **({} if step is None else {"step": step})}
+    return lab.client.get(f"/api/runs/{run_id}/neurons", params=params)
+
+
+@pytest.fixture(scope="module")
+def built(trained_lab, trained_run) -> dict:
+    """The shared trained run, with its index built once for the module (and the
+    events the build published)."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(neurons, "MAX_WINDOWS", WINDOWS)
+        events = record_events(trained_lab.app.state.bus)
+        found = build_and_wait(trained_lab, trained_run["id"])
+    assert found["state"] == "ready", found
+    return {"status": found, "events": list(events)}
+
+
+# The scan on its own
+
+
+def test_the_streaming_top_examples_and_firing_rate_match_a_brute_force_count():
+    gpt = random_adapter()
+    generator = torch.Generator().manual_seed(1)
+    windows = torch.randint(0, gpt.tokeniser.vocab_size, (30, 16), generator=generator)  # (W, T)
+
+    index = neurons.scan(gpt, windows, top=5, batch=4)
+
+    acts = torch.stack([gpt.mlp_activations(row.tolist()) for row in windows])  # (W, L, T, M)
+    peak, where = acts.max(dim=2)  # (W, L, M)
+    expected = peak.sort(dim=0, descending=True).values[:5].permute(1, 2, 0)  # (L, M, 5)
+    assert torch.allclose(index["values"], expected, atol=1e-5)
+    # Each kept example is its window's peak for that neuron, at that position, with
+    # the neuron's activation at every position of the window.
+    for layer, unit in [(0, 0), (1, 17), (1, 200)]:
+        for k in range(5):
+            w, position = int(index["window"][layer, unit, k]), int(index["position"][layer, unit, k])
+            assert position == int(where[w, layer, unit])
+            row = index["rows"][layer, unit, k].float()
+            assert torch.allclose(row, acts[w, layer, :, unit], atol=2e-3)
+        # One example per window at most.
+        assert len(set(index["window"][layer, unit].tolist())) == 5
+    fires = (acts > 0).sum(dim=(0, 2))  # (L, M)
+    assert torch.equal(index["fires"], fires)
+    assert index["tokens"] == 30 * 16
+
+
+def test_fewer_windows_than_examples_leaves_the_rest_empty():
+    gpt = random_adapter()
+    windows = torch.zeros(3, 8, dtype=torch.long)
+    index = neurons.scan(gpt, windows, top=12, batch=2)
+    assert (index["window"][..., 3:] == -1).all() and (index["window"][..., :3] >= 0).all()
+
+
+def test_the_sample_is_disjoint_windows_drawn_with_a_fixed_seed():
+    ids = torch.arange(1000)
+    first = neurons.sample_windows(ids, block_size=64, cap=10, seed=0)
+    assert first.shape == (10, 64)
+    assert torch.equal(first, neurons.sample_windows(ids, block_size=64, cap=10, seed=0))
+    starts = first[:, 0].tolist()
+    assert starts == sorted(starts) and all(start % 64 == 0 for start in starts)
+    # A text with fewer whole windows than the cap gives all of them.
+    assert neurons.sample_windows(ids, block_size=64, cap=2000, seed=0).shape == (15, 64)
+    # A text shorter than the context is one window of all of it.
+    assert neurons.sample_windows(torch.arange(40), block_size=64, cap=10, seed=0).shape == (1, 40)
+
+
+def test_a_scan_stops_between_batches_when_asked():
+    gpt = random_adapter()
+    windows = torch.zeros(12, 8, dtype=torch.long)
+    seen: list[int] = []
+    with pytest.raises(neurons.BuildStopped):
+        neurons.scan(gpt, windows, batch=4, on_batch=seen.append, should_stop=lambda: len(seen) >= 1)
+    assert seen == [4]
+
+
+# Building
+
+
+def test_a_build_reaches_ready_and_reports_progress(built, trained_run):
+    found = built["status"]
+    assert found["done"] == found["total"] == found["windows"] == WINDOWS
+    progress = [e for e in built["events"] if e["type"] == "neurons.progress"]
+    assert progress and all(e["run_id"] == trained_run["id"] and e["total"] == WINDOWS for e in progress)
+    done = [e["done"] for e in progress]
+    assert done == sorted(done) and done[-1] == WINDOWS
+    assert [e["type"] for e in built["events"]][-1] == "neurons.ready"
+
+
+def test_each_example_is_what_a_fresh_forward_pass_gives(built, trained_lab, trained_run):
+    adapter = load_adapter(trained_lab.data_dir, trained_run["id"], None)
+    for layer, unit in [(0, 3), (1, 100)]:
+        result = ok(neuron(trained_lab, trained_run["id"], layer, unit))
+        assert 1 <= len(result["examples"]) <= neurons.TOP_EXAMPLES
+        for example in result["examples"]:
+            ids = [token["id"] for token in example["tokens"]]
+            fresh = adapter.mlp_activations(ids)[layer, :, unit]  # (T,)
+            assert len(example["activations"]) == len(ids)
+            assert example["activations"] == pytest.approx(fresh.tolist(), abs=5e-3)
+            assert example["activation"] == pytest.approx(float(fresh.max()), abs=1e-4)
+            assert int(fresh.argmax()) == example["position"]
+
+
+def test_examples_are_sorted_and_distinct_and_from_the_training_text(built, trained_lab, trained_run):
+    train = load_split(trained_lab.data_dir, trained_run["config"]["dataset_id"], "train")
+    result = ok(neuron(trained_lab, trained_run["id"], 1, 5))
+    peaks = [example["activation"] for example in result["examples"]]
+    assert peaks == sorted(peaks, reverse=True)
+    passages = ["".join(token["text"] for token in example["tokens"]) for example in result["examples"]]
+    assert len(set(passages)) == len(passages)
+    assert all(passage in train for passage in passages)
+    assert 0 <= result["firing_rate"] <= 1
+
+
+def test_raises_and_lowers_are_the_neurons_output_weights_through_the_unembedding(built, trained_lab, trained_run):
+    model = load_adapter(trained_lab.data_dir, trained_run["id"], None).model
+    layer, unit = 1, 42
+    result = ok(neuron(trained_lab, trained_run["id"], layer, unit))
+    column = model.blocks[layer].mlp.proj.weight[:, unit].detach()  # (C,)
+    direct = model.head.weight.detach() @ ((column - column.mean()) * model.ln_f.weight.detach())  # (V,)
+    raises, lowers = result["raises"], result["lowers"]
+    assert len(raises) == len(lowers) == neurons.EFFECT_TOKENS
+    assert raises[0]["id"] == int(direct.argmax()) and lowers[0]["id"] == int(direct.argmin())
+    assert raises[0]["logit"] == pytest.approx(float(direct.max()), abs=1e-4)
+    assert [r["logit"] for r in raises] == sorted((r["logit"] for r in raises), reverse=True)
+    assert [r["logit"] for r in lowers] == sorted(r["logit"] for r in lowers)
+    assert "direct" in result["effect_note"]
+
+
+def test_building_twice_is_idempotent(built, trained_lab, trained_run):
+    path = next((trained_lab.data_dir / "runs" / trained_run["id"] / "neurons").glob("step_*.pt"))
+    written = path.stat().st_mtime_ns
+    again = ok(build(trained_lab, trained_run["id"]))
+    assert again["state"] == "ready" and again["windows"] == WINDOWS
+    assert path.stat().st_mtime_ns == written
+
+
+def test_the_index_counts_towards_the_runs_disk_use(built, trained_lab, trained_run):
+    folder = trained_lab.data_dir / "runs" / trained_run["id"]
+    on_disk = sum(os.path.getsize(os.path.join(root, name)) for root, _, names in os.walk(folder) for name in names)
+    assert ok(trained_lab.client.get(f"/api/runs/{trained_run['id']}"))["disk_bytes"] == on_disk
+    header = torch.load(next((folder / "neurons").glob("step_*.pt")), weights_only=True)["header"]
+    assert set(header) >= {"step", "windows", "tokens", "seed", "built_at", "version"}
+
+
+def test_bad_layers_and_neurons_are_refused(built, trained_lab, trained_run):
+    for layer, unit in [(2, 0), (-1, 0), (0, WIDTH), (0, -1)]:
+        assert error(neuron(trained_lab, trained_run["id"], layer, unit))["code"] == "bad_neuron"
+
+
+# Before, during and after a build
+
+
+def test_asking_before_building_is_not_built(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory)
+    assert status(lab, run.id) == {"state": "none", "done": 0, "total": 0, "windows": 0, "error": None}
+    refused = error(neuron(lab, run.id, 0, 0), 404)
+    assert refused["code"] == "neurons_not_built" and "build" in refused["hint"].lower()
+
+
+def test_one_build_at_a_time(lab, ctx_factory, monkeypatch):
+    first, second = train_by_hand(lab, ctx_factory), train_by_hand(lab, ctx_factory)
+    release = threading.Event()
+    real_scan = neurons.scan
+
+    def held_scan(*args, **kwargs):
+        release.wait(10)
+        return real_scan(*args, **kwargs)
+
+    monkeypatch.setattr(neurons, "scan", held_scan)
+    try:
+        assert ok(build(lab, first.id))["state"] == "building"
+        refused = error(build(lab, second.id), 409)
+        assert refused["code"] == "neurons_building"
+        assert first.id in refused["message"] and "step 4" in refused["message"]
+        # The same request again answers with the build in progress.
+        assert ok(build(lab, first.id))["state"] == "building"
+        assert status(lab, second.id)["state"] == "none"
+    finally:
+        release.set()
+    assert wait_for(lambda: status(lab, first.id)["state"] == "ready")
+    assert build_and_wait(lab, second.id)["state"] == "ready"
+
+
+def test_stopping_the_lab_stops_a_build_promptly(tmp_path, ctx_factory, monkeypatch):
+    from conftest import Lab
+    from fastapi.testclient import TestClient
+
+    app = create_app(tmp_path / "data", allowed_hosts=TEST_HOSTS)
+    monkeypatch.setattr(neurons, "PAUSE_SECONDS", 0.2)  # slow enough to be caught mid-build
+    with TestClient(app) as client:
+        lab = Lab(app=app, client=client, data_dir=tmp_path / "data")
+        run = train_by_hand(lab, ctx_factory)
+        ok(build(lab, run.id))
+        wait_for(lambda: status(lab, run.id)["done"] > 0)
+        started = time.monotonic()
+    assert time.monotonic() - started < 2
+    assert not neurons.building()
+    assert not list((tmp_path / "data" / "runs" / run.id).glob("neurons/*.pt"))
+
+
+def test_leftover_temporary_files_are_cleared_at_start(tmp_path):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 1})
+    folder = tmp_path / "runs" / run.id / "neurons"
+    folder.mkdir()
+    left = folder / ".step_4.pt.tmp"
+    left.write_bytes(b"half")
+    assert store.clear_temporary_files() == [left]
+
+
+def test_an_index_from_another_version_is_not_built(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory)
+    assert build_and_wait(lab, run.id)["state"] == "ready"
+    monkeypatch.setattr(neurons, "INDEX_VERSION", neurons.INDEX_VERSION + 1)
+    assert status(lab, run.id)["state"] == "none"
+    assert error(neuron(lab, run.id, 0, 0), 404)["code"] == "neurons_not_built"
+
+
+# Files that go
+
+
+def test_deleting_the_run_removes_the_index(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory)
+    assert build_and_wait(lab, run.id)["state"] == "ready"
+    assert ok(lab.client.delete(f"/api/runs/{run.id}"))
+    assert not (lab.data_dir / "runs" / run.id).exists()
+
+
+def test_deleting_snapshots_or_rewinding_removes_the_indexes_of_steps_that_are_gone(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory, steps=4, checkpoint_interval=4, snapshot_interval=2)
+    store = RunStore(lab.data_dir)
+    folder = lab.data_dir / "runs" / run.id / "neurons"
+    for step in (2, 4):
+        assert build_and_wait(lab, run.id, step)["state"] == "ready"
+    assert sorted(path.name for path in folder.glob("*.pt")) == ["step_2.pt", "step_4.pt"]
+    ok(lab.client.delete(f"/api/runs/{run.id}/snapshots"))
+    assert [path.name for path in folder.glob("*.pt")] == ["step_4.pt"]
+    # A rewind drops snapshots after the step it goes back to, and their indexes.
+    store.snapshot_path(run.id, 6).parent.mkdir()
+    store.snapshot_path(run.id, 6).write_bytes(b"x")
+    (folder / "step_6.pt").write_bytes(b"x")
+    store.rewind(run.id, 4)
+    assert [path.name for path in folder.glob("*.pt")] == ["step_4.pt"]
+
+
+# What cannot be built
+
+
+def test_a_model_without_mlps_has_no_neurons(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory, use_mlp=False)
+    refused = error(build(lab, run.id))
+    assert refused["code"] == "ability_unavailable" and "MLP" in refused["message"]
+
+
+def test_a_run_whose_dataset_is_gone_cannot_build(lab, ctx_factory):
+    import shutil
+
+    run = train_by_hand(lab, ctx_factory)
+    load_adapter(lab.data_dir, run.id, None)  # kept in memory: the check is not the loader's
+    shutil.rmtree(lab.data_dir / "datasets" / run.config["dataset_id"])
+    refused = error(build(lab, run.id), 409)
+    assert refused["code"] == "training_text_missing" and run.config["dataset_id"] in refused["message"]
+
+
+def test_an_unknown_step_is_not_found(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory)
+    assert error(build(lab, run.id, 3), 404)["code"] == "checkpoint_not_found"
+    assert error(lab.client.get(f"/api/runs/{run.id}/neurons/status", params={"step": 3}), 404)
+
+
+# The neurons active at one token
+
+
+def active(lab, run_id: str, **body):
+    return lab.client.post(f"/api/runs/{run_id}/neurons/active", json={"text": "To be, or not", "layer": 1, **body})
+
+
+def test_the_most_active_neurons_at_a_token(built, trained_lab, trained_run):
+    result = ok(active(trained_lab, trained_run["id"], position=4))
+    adapter = load_adapter(trained_lab.data_dir, trained_run["id"], None)
+    acts = adapter.mlp_activations(adapter.tokeniser.encode("To be, or not"))[1, 4]  # (M,)
+    listed = result["neurons"]
+    assert len(listed) == neurons.ACTIVE_SHOWN and result["built"] is True
+    assert [n["neuron"] for n in listed] == acts.topk(neurons.ACTIVE_SHOWN).indices.tolist()
+    assert listed[0]["activation"] == pytest.approx(float(acts.max()), abs=1e-4)
+    rates = [n["firing_rate"] for n in listed]
+    assert all(rate is not None and 0 <= rate <= 1 for rate in rates)
+    assert result["position"] == 4 and len(result["tokens"]) == 13
+
+
+def test_active_neurons_without_an_index_have_no_firing_rate(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory)
+    ids = load_adapter(lab.data_dir, run.id, None).tokeniser.encode("To be")
+    result = ok(active(lab, run.id, text=None, ids=ids, layer=0))
+    assert result["built"] is False and all(n["firing_rate"] is None for n in result["neurons"])
+    assert result["position"] == len(ids) - 1
+    assert error(active(lab, run.id, layer=2))["code"] == "bad_neuron"
+    assert error(active(lab, run.id, position=99))["code"] == "bad_position"
+
+
+def test_a_scan_of_a_model_without_mlps_is_refused():
+    with pytest.raises(LabError) as caught:
+        neurons.scan(random_adapter(use_mlp=False), torch.zeros(2, 4, dtype=torch.long))
+    assert caught.value.code == "ability_unavailable"
+
+
+def test_bigger_models_read_fewer_and_shorter_windows(monkeypatch):
+    monkeypatch.setattr(neurons, "MAX_WINDOWS", 2_000)
+    medium = {"block_size": 256, "parameters": 8_430_000}  # Medium, 8,192 tokens
+    assert neurons.window_cap(medium) == 2_000 and neurons.window_length(medium) == 256
+    wide = {"block_size": 1024, "parameters": 40_000_000}
+    assert neurons.window_length(wide) == neurons.PASSAGE_TOKENS
+    assert neurons.window_cap(wide) == neurons.WORK_BUDGET // (256 * 40_000_000) < 2_000
+    assert neurons.window_cap({"block_size": 1024, "parameters": 300_000_000}) == neurons.MIN_WINDOWS

@@ -79,6 +79,7 @@ def test_describe_embedding_table_and_generate(lab, ctx_factory):
         "parameters": arch["parameters"],
         "abilities": ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"],
         "unavailable": {},
+        "has_mlp": True,
     }
     assert arch["parameters"] > 0
     assert adapter.embedding_table().shape == (vocab, 64)

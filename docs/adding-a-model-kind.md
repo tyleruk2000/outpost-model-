@@ -138,8 +138,9 @@ wrap its own tokeniser the same way.
 - `tokeniser`;
 - `describe()`: an `ArchInfo` with `kind`, `n_layer`, `n_head`, `n_embd`, `block_size`,
   `vocab_size`, `parameters`, `abilities` (the kind's, less any this model's build
-  rules out) and `unavailable` (each ability ruled out, with a sentence saying why;
-  `{}` for none);
+  rules out), `unavailable` (each ability ruled out, with a sentence saying why;
+  `{}` for none) and `has_mlp` (whether its blocks have MLPs, which decides what can
+  be switched off and attributed);
 - `forward(ids, want)`: one forward pass over a list of ids, returning a dict of what
   was asked for;
 - `embedding_table()`: the token embedding table `(V, C)`.
@@ -168,8 +169,12 @@ A kind that offers `components` or `neurons` returns a `ComponentAdapter`, which
 `components(ids)` (each part's own addition to the residual stream: `embed` (T, C),
 `heads` (L, H, T, C), `attn_bias` (L, T, C) and `mlps` (L, T, C), summing to the final
 stream, with `final_scale`, `final_bias_logits` and `unembedding` (V, C) to score one
-part through the final norm and the output projection; see `GPTAdapter.components`), `mlp_activations(ids)` (L, T, 4C), and an `ablation`
+part through the final norm and the output projection; see `GPTAdapter.components`), `mlp_activations(ids)` (L, T, 4C),
+`neuron_readout(layer)` (the MLP's output weights (C, 4C), the final norm's weight and
+the unembedding, for the tokens a neuron raises and lowers), and an `ablation`
 argument to `forward` and `generate` (`model/edits.py`; a bad one is `bad_ablation`).
+An adapter may also offer `mlp_activations_batch(batch)` ((B, T) to (B, L, T, 4C)),
+which the neuron index uses to read its sample of the training text a batch at a time.
 A view checks the ability with `require_ability(adapter, name)`, which raises
 `ability_unavailable` when the model does not list it.
 

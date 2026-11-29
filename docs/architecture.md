@@ -85,8 +85,10 @@ data/
     ├── metrics.jsonl      every reported row, one JSON object per line
     ├── checkpoints/
     │   └── step_<N>.pt    model weights, optimiser state, step, config, batch generator state
-    └── snapshots/
-        └── step_<N>.pt    model weights, step, config: for exploring, not for carrying on
+    ├── snapshots/
+    │   └── step_<N>.pt    model weights, step, config: for exploring, not for carrying on
+    └── neurons/
+        └── step_<N>.pt    neuron index of that step: header, sampled windows, top examples, firing counts
 ```
 
 For scale: the Outpost guides' dataset is about 1.1 MB of text; a Small run of 600
@@ -189,9 +191,16 @@ the causal mask offers no surprise; one without residual connections cannot be s
 into components; one without MLPs has no neurons. `require_ability` refuses the rest
 with `ability_unavailable`, using that sentence. A
 `ComponentAdapter` adds `components` (each embedding, head, attention bias and MLP's own
-addition to the residual stream, and the final norm's scale), `mlp_activations`, and an
-`ablation` argument to `forward` and `generate` (`model/edits.py`). The GPT's adapter
-reads these with forward hooks on the model's own modules.
+addition to the residual stream, and the final norm's scale), `mlp_activations`,
+`neuron_readout` (what a layer's neurons write, and how the stream is read out as
+scores), and an `ablation` argument to `forward` and `generate` (`model/edits.py`). The
+GPT's adapter reads these with forward hooks on the model's own modules.
+
+The **neuron index** (`inspect/neurons.py`) is built on request, one at a time, on a
+background thread: it reads up to 2,000 windows of a run's training text through one
+checkpoint and keeps each neuron's strongest passages and firing rate in
+`runs/<id>/neurons/step_<N>.pt`, with `neurons.progress` events as it goes. It goes
+with its step: deleting snapshots or carrying a run on past a step removes it.
 
 `modellab/lab.py` is a small public module for using a trained run from Python outside
 the app (`open_lab().load(run_id, step)`, then `encode`, `forward`, `decode`). Importing

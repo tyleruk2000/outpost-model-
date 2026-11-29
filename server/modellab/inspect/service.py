@@ -135,15 +135,31 @@ def _bad_ablation(message: str) -> LabError:
     return LabError("bad_ablation", message, "Choose heads, MLPs and blocks this model has.")
 
 
+# What each mode puts in place of a switched-off part, as the echo of an ablation says it.
+MODE_NOTES = {
+    "zero": "Each part switched off adds zero to the residual stream: it is gone.",
+    "mean": (
+        "Each part switched off adds its average output over the prompt instead of its "
+        "output at each token. A block's attention bias is the same at every token, so "
+        "its average is itself: a block switched off this way keeps its attention bias, "
+        "and adds the block's average output, not nothing."
+    ),
+}
+
+
 def switch_off(adapter: ComponentAdapter, requested: dict) -> tuple[Ablation, dict]:
     """The adapter's `Ablation` for what a person asked to switch off, and that
-    ablation as understood, to show back: `{"mode", "components", "count"}`.
+    ablation as understood, to show back: `{"mode", "components", "count", "note"}`,
+    `note` saying in a sentence what the mode puts in place of each part.
 
     `requested` is `{"components": [...], "mode": "zero" | "mean"}`, each component
     `{"kind": "head", "layer", "head"}`, `{"kind": "mlp", "layer"}` or
     `{"kind": "block", "layer"}`. A block becomes all its heads, its attention bias and
     its MLP: zeroing the heads alone would leave the output projection's bias, which
     the projection adds whatever the heads say, so the block would not be quite gone.
+    In "mean" mode each part is replaced by its average over the prompt, and the
+    attention bias, the same at every position, is its own average: a block switched
+    off in "mean" mode is the block's average output, not no block.
     A component named twice (a head, and the block it is in) is switched off once.
 
     Raises `bad_ablation` for a layer or head the model does not have, a head missing
@@ -151,9 +167,8 @@ def switch_off(adapter: ComponentAdapter, requested: dict) -> tuple[Ablation, di
     """
     arch = adapter.describe()
     n_layer, n_head = arch["n_layer"], arch["n_head"]
-    # A model whose own build rules out showing its MLP neurons is one built without
-    # MLPs (the GPT says so), so a block of it is only its heads and attention bias.
-    has_mlps = "neurons" not in arch["unavailable"]
+    # A block of a model built without MLPs is only its heads and attention bias.
+    has_mlps = arch["has_mlp"]
     expanded: list[Component] = []
     for component in requested["components"]:
         kind, layer, head = component["kind"], component["layer"], component.get("head")
@@ -189,7 +204,13 @@ def switch_off(adapter: ComponentAdapter, requested: dict) -> tuple[Ablation, di
             seen.add(key)
             unique.append(component)
     ablation = Ablation(components=unique, mode=requested["mode"])
-    return ablation, {"mode": requested["mode"], "components": unique, "count": len(unique)}
+    understood = {
+        "mode": requested["mode"],
+        "components": unique,
+        "count": len(unique),
+        "note": MODE_NOTES[requested["mode"]],
+    }
+    return ablation, understood
 
 
 def check_head(adapter: ModelAdapter, head: int) -> None:
