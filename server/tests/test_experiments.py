@@ -1,6 +1,7 @@
 """Guided experiments (a baseline and a variant run) and the light losses for comparing runs."""
 
 import json
+import threading
 
 import pytest
 from test_queue import gate, post  # noqa: F401 (gate is a fixture)
@@ -259,12 +260,15 @@ def test_both_runs_on_one_tokeniser_encode_the_text_once(lab, monkeypatch):
     real = worker_module.prepare_inputs
 
     def counting(data_dir, config):
-        calls.append(config["tokeniser_id"])
+        calls.append(threading.current_thread().name)
         return real(data_dir, config)
 
     monkeypatch.setattr(worker_module, "prepare_inputs", counting)
     started = start_experiment(lab, "no_mlp", overrides=QUICK).json()
-    assert len(calls) == 1
+    # Only the request's own calls: once the baseline ends, the hand-over to the queued
+    # variant (on the baseline's thread, or a hand-over thread) loads its inputs too.
+    during_request = [name for name in calls if not name.startswith(("run-", "queue-hand-over"))]
+    assert len(during_request) == 1
     for run in started["runs"]:
         wait_for_status(lab.client, run["id"], "finished")
 

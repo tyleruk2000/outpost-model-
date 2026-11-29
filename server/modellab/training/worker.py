@@ -206,6 +206,9 @@ class TrainingWorker:
         # or None. It holds the worker's one place as `_run_id` does, so nothing else
         # starts meanwhile, but without the lock held while it loads.
         self._starting: str | None = None
+        # The thread that made that claim, so only it gives the claim up (see
+        # `_hand_over_safely`).
+        self._starting_thread: int | None = None
 
     @property
     def active_run_id(self) -> str | None:
@@ -416,17 +419,26 @@ class TrainingWorker:
         self._hand_over_in_background()
         return [self.store.get(run.id, measure=False) for run in created]
 
-    def _claim_next(self) -> str | None:
-        """Take the worker's place for the first queued run and return its id, or None
-        if a run is training or starting, the lab is closing or nothing waits."""
+    def _claim_next(self) -> tuple[str, str] | None:
+        """Take the worker's place for the first queued run and return its id and when
+        it joined the queue, or None if a run is training or starting, the lab is
+        closing or nothing waits."""
         with self._changed:
             if self._run_id is not None or self._starting is not None or self._closing:
                 return None
-            queue = self.store.queue()
-            if not queue:
-                return None
-            self._starting = queue[0]
-            return self._starting
+            for run_id in self.store.queue():
+                queued_at = self.store.queued_since(run_id)
+                if queued_at is None:
+                    continue  # it left the queue since the queue was read
+                self._starting = run_id
+                self._starting_thread = threading.get_ident()
+                return run_id, queued_at
+            return None
+
+    def _release_claim(self) -> None:
+        """Give up the place `_claim_next` took. Call with `_changed` held."""
+        self._starting = None
+        self._starting_thread = None
 
     def _hand_over(self) -> None:
         """Start the first queued run that can start, if nothing is training or starting.
@@ -440,8 +452,14 @@ class TrainingWorker:
         reason. Either way the next queued run is tried. A run with checkpoints (one
         carried on while another trained) carries on from its latest, as `start` with
         `resume` would.
+
+        A run that left the queue and joined it again while its inputs loaded (stopped,
+        then continued) is not launched either: it joined at the back, so the run now
+        at the front goes first. Nor is anything launched if a run has become active
+        meanwhile; that run's end hands over again.
         """
-        while (run_id := self._claim_next()) is not None:
+        while (claim := self._claim_next()) is not None:
+            run_id, queued_at = claim
             try:
                 run = self.store.get(run_id, measure=False)
                 kind = registry.get(run.kind)
@@ -451,16 +469,16 @@ class TrainingWorker:
             except Exception as caught:  # whatever stops this run, the next may still start
                 logger.warning("Queued run %s cannot start: %s", run_id, caught)
                 with self._changed:
-                    self._starting = None
-                    if self._still_queued(run_id):
+                    self._release_claim()
+                    if self._still_claimed(run_id, queued_at):
                         self._record_failure_quietly(run_id, caught)
                 continue
             with self._changed:
-                self._starting = None
-                if self._closing:
+                self._release_claim()
+                if self._closing or self._run_id is not None:
                     return
-                if not self._still_queued(run_id):
-                    continue  # stopped while its inputs loaded
+                if not self._still_claimed(run_id, queued_at):
+                    continue  # stopped (and perhaps queued again) while its inputs loaded
                 try:
                     resume_step = run.checkpoints[-1] if run.checkpoints else None
                     # As for a run carried on: rows and snapshots after the checkpoint go
@@ -472,16 +490,17 @@ class TrainingWorker:
                 except Exception as caught:
                     # `_launch` marks its own failures; anything before it is marked here.
                     logger.warning("Queued run %s could not be launched: %s", run_id, caught)
-                    if self._still_queued(run_id):
+                    if self._still_claimed(run_id, queued_at):
                         self._record_failure_quietly(run_id, caught)
                     continue
                 return
 
-    def _still_queued(self, run_id: str) -> bool:
-        """Whether `run_id` still exists and waits in the queue."""
+    def _still_claimed(self, run_id: str, queued_at: str) -> bool:
+        """Whether `run_id` still exists and waits in the queue from the same moment
+        (`queued_at`) as when its place was claimed."""
         try:
-            return self.store.get(run_id, measure=False).status == "queued"
-        except LabError:
+            return self.store.queued_since(run_id) == queued_at
+        except (LabError, OSError, ValueError, KeyError, TypeError):
             return False
 
     def _hand_over_safely(self) -> None:
@@ -495,7 +514,9 @@ class TrainingWorker:
             except Exception:
                 logger.exception("Handing over to the next queued run failed (attempt %d)", attempt)
                 with self._changed:
-                    self._starting = None
+                    # Only this thread's own claim: another hand-over may hold the place now.
+                    if self._starting_thread == threading.get_ident():
+                        self._release_claim()
 
     def _hand_over_in_background(self) -> None:
         """Run `_hand_over_safely` on its own thread if there may be work for it, so the

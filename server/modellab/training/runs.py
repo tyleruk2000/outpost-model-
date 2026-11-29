@@ -340,6 +340,14 @@ class RunStore:
                 continue
         return [run_id for _, run_id in sorted(queued)]
 
+    def queued_since(self, run_id: str) -> str | None:
+        """When `run_id` joined the queue, as `queue` orders it, or None if it is not
+        queued. Raises `run_not_found`."""
+        stored, status = self._stored(run_id)
+        if status["status"] != "queued":
+            return None
+        return status.get("queued_at") or stored["created_at"]
+
     def _ids(self) -> list[str]:
         """The id of every run folder, in no particular order."""
         if not self.root.is_dir():

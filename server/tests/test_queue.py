@@ -457,3 +457,84 @@ def test_stopping_a_continued_failed_run_in_the_queue_keeps_its_error(lab, gate)
 
     assert (stopped["status"], stopped["error"]) == ("stopped", error)
     assert get_run(lab.client, active["id"])["status"] == "running"
+
+
+def test_a_run_stopped_and_continued_while_its_inputs_load_does_not_jump_the_queue(lab, gate, monkeypatch):
+    held = HeldInputs(monkeypatch)
+    active = post(lab.client, "active").json()
+    slow, after = post(lab.client, "slow").json(), post(lab.client, "after").json()
+    held.armed = True
+    try:
+        gate.open(active["id"])
+        assert held.entered.wait(TIMEOUT)
+        # While its inputs load, the slow run leaves the queue and joins it again: it
+        # is now behind the run that was waiting after it.
+        lab.client.post(f"/api/runs/{slow['id']}/stop")
+        rejoined = lab.client.post(f"/api/runs/{slow['id']}/continue").json()
+        assert (rejoined["status"], rejoined["queue_position"]) == ("queued", 2)
+    finally:
+        held.release.set()
+
+    wait_for_status(lab.client, after["id"], "running")
+    assert get_run(lab.client, slow["id"])["status"] == "queued"
+    assert slow["id"] not in gate.started()
+    gate.open(after["id"])
+    wait_for_status(lab.client, slow["id"], "running")
+    assert gate.most_at_once == 1
+
+
+def test_a_hand_over_does_not_launch_over_a_run_already_active(lab, gate, monkeypatch):
+    held = HeldInputs(monkeypatch)
+    worker = lab.app.state.worker
+    active = post(lab.client, "active").json()
+    slow = post(lab.client, "slow").json()
+    held.armed = True
+    try:
+        gate.open(active["id"])
+        assert held.entered.wait(TIMEOUT)
+        wait_for(lambda: worker.active_run_id is None)
+        # Something else has taken the worker's place while the inputs loaded.
+        with worker._changed:
+            worker._run_id = "someone-else"
+    finally:
+        held.release.set()
+
+    wait_for(lambda: worker._starting is None)
+    assert worker.active_run_id == "someone-else"
+    assert get_run(lab.client, slow["id"])["status"] == "queued"
+    assert slow["id"] not in gate.started()
+    with worker._changed:
+        worker._run_id = None
+    held.armed = False
+    worker.start_queued()
+    wait_for_status(lab.client, slow["id"], "running")
+
+
+def test_a_failed_hand_over_clears_only_its_own_claim(lab, gate, monkeypatch):
+    worker = lab.app.state.worker
+    store = RunStore(lab.data_dir)
+    first = store.create("gate", {"steps": 3, "label": "first"})
+
+    def claimed_elsewhere_then_broken():
+        # Another thread claims the next run, then this hand-over fails.
+        other = threading.Thread(target=worker._claim_next)
+        other.start()
+        other.join()
+        raise OSError("the disk went away")
+
+    monkeypatch.setattr(worker, "_hand_over", claimed_elsewhere_then_broken)
+    worker._hand_over_safely()
+    assert worker._starting == first.id
+
+    with worker._changed:
+        worker._starting = None
+        worker._starting_thread = None
+
+    def claimed_here_then_broken():
+        worker._claim_next()
+        raise OSError("the disk went away")
+
+    monkeypatch.setattr(worker, "_hand_over", claimed_here_then_broken)
+    worker._hand_over_safely()
+    assert worker._starting is None
+    store.set_status(first.id, "stopped")
