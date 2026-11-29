@@ -41,7 +41,13 @@ const MEASURES: Record<string, string> = {
 /** Shares are measured as fractions and read as percentages. */
 const SHARES = new Set(["word_share", "share_over_1"]);
 
+/** Gradient norms span several orders of magnitude, so they keep significant figures rather than decimals. */
+const GRADIENTS = new Set(["first_block_grad_first_eval", "last_block_grad_first_eval"]);
+
 const plain = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 5 });
+const losses = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const significant = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });
+const tenths = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function measureName(metric: string): string {
   return MEASURES[metric] ?? metric.replace(/_/g, " ");
@@ -51,8 +57,17 @@ function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/**
+ * A measured number, each kind to one precision: shares as whole percentages, seconds
+ * to a tenth, gradient norms to three significant figures, and losses (in nats per
+ * token, or per character where the measure says so) to three decimals. A gradient
+ * stored as 0 was below 0.000005: the catalogue keeps five decimals.
+ */
 function formatMeasure(metric: string, value: number): string {
-  return SHARES.has(metric) ? `${Math.round(value * 100)}%` : plain.format(value);
+  if (SHARES.has(metric)) return `${Math.round(value * 100)}%`;
+  if (metric === "seconds") return tenths.format(value);
+  if (GRADIENTS.has(metric)) return value === 0 ? "<0.00001" : significant.format(value);
+  return losses.format(value);
 }
 
 /** A difference in a measure: percentage points for a share. */
@@ -112,7 +127,10 @@ function MeasuredResult({ measured, titleId }: { measured: Measured; titleId: st
       <p>{measured.summary}</p>
       <div className="table-scroll">
         <table className="data-table experiment__numbers">
-          <caption className="experiment__caption">Mean over three seeds, with the lowest and highest in brackets.</caption>
+          <caption className="experiment__caption">
+            Mean over three seeds, with the lowest and highest in brackets. Losses are in nats per token, or per character where the measure says
+            so; gradients are the size (norm) of a block's gradient.
+          </caption>
           <thead>
             <tr>
               <th scope="col">Measure</th>
@@ -141,6 +159,39 @@ function MeasuredResult({ measured, titleId }: { measured: Measured; titleId: st
   );
 }
 
+interface TokeniserPickProps {
+  label: string;
+  choices: TokeniserInfo[];
+  value: string | undefined;
+  onChange: (id: string) => void;
+  /** What is needed, said when there is no choice. */
+  missing: string;
+  make: { to: string; text: string } | null;
+}
+
+/** A picker for one run's tokeniser, or, with none of its kind ready, what to make. */
+function TokeniserPick({ label, choices, value, onChange, missing, make }: TokeniserPickProps) {
+  if (choices.length === 0) {
+    return (
+      <p className="experiment__meta">
+        {missing} {make ? <Link to={make.to}>{make.text}</Link> : null}
+      </p>
+    );
+  }
+  return (
+    <label className="experiment__variant">
+      <span className="field__label">{label}</span>
+      <select className="field__input" value={value} onChange={(event) => onChange(event.target.value)}>
+        {choices.map((item) => (
+          <option key={item.id} value={item.id}>
+            {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 interface EntryProps {
   entry: CatalogueEntry;
   fields: SettingField[];
@@ -158,19 +209,26 @@ interface EntryProps {
 function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, busy, pending, refusal, onRun }: EntryProps) {
   const id = useId();
   const needsVariant = entry.needs.includes("variant_tokeniser");
-  const others = tokenisers.filter((item) => item.id !== tokeniserId);
+  // An experiment that compares two tokenisers was measured with characters for the
+  // baseline and byte pairs for the variant, so each picker offers only its own kind,
+  // whatever the shared picker holds.
+  const characters = tokenisers.filter((item) => item.type === "char");
+  const bytePairs = tokenisers.filter((item) => item.type === "bpe");
+  const [chosenBaseline, setChosenBaseline] = useState<string | undefined>(undefined);
   const [chosenVariant, setChosenVariant] = useState<string | undefined>(undefined);
-  // A byte-pair tokeniser is the one to compare with characters, so it comes first.
-  const variantChoices = [...others].sort((a, b) => Number(b.type === "bpe") - Number(a.type === "bpe"));
-  const variantId = variantChoices.find((item) => item.id === chosenVariant)?.id ?? variantChoices[0]?.id;
-  const ready = datasetId !== undefined && tokeniserId !== undefined && (!needsVariant || variantId !== undefined);
+  const baselineId = needsVariant
+    ? (characters.find((item) => item.id === chosenBaseline) ?? characters.find((item) => item.id === tokeniserId) ?? characters[0])?.id
+    : tokeniserId;
+  const variantId = (bytePairs.find((item) => item.id === chosenVariant) ?? bytePairs[0])?.id;
+  const ready = datasetId !== undefined && baselineId !== undefined && (!needsVariant || variantId !== undefined);
 
   const run = () => {
-    if (!ready || datasetId === undefined || tokeniserId === undefined) return;
-    const body: NewExperiment = { catalogue_id: entry.id, dataset_id: datasetId, tokeniser_id: tokeniserId };
+    if (!ready || datasetId === undefined || baselineId === undefined) return;
+    const body: NewExperiment = { catalogue_id: entry.id, dataset_id: datasetId, tokeniser_id: baselineId };
     if (needsVariant) body.variant_tokeniser_id = variantId ?? null;
     onRun(body);
   };
+  const makeLink = datasetId ? `/tokenisers?dataset=${encodeURIComponent(datasetId)}` : null;
 
   return (
     <li className="experiment" aria-labelledby={`${id}-title`}>
@@ -201,23 +259,24 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
       </div>
       <div className="experiment__actions">
         {needsVariant ? (
-          variantChoices.length > 0 ? (
-            <label className="experiment__variant">
-              <span className="field__label">The variant's tokeniser</span>
-              <select className="field__input" value={variantId} onChange={(event) => setChosenVariant(event.target.value)}>
-                {variantChoices.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="experiment__meta">
-              This experiment trains its variant with a second tokeniser of the same dataset (a byte-pair one, to compare with characters).{" "}
-              {datasetId ? <Link to={`/tokenisers?dataset=${encodeURIComponent(datasetId)}`}>Make a second tokeniser</Link> : null}
-            </p>
-          )
+          <>
+            <TokeniserPick
+              label="The baseline's tokeniser (characters)"
+              choices={characters}
+              value={baselineId}
+              onChange={setChosenBaseline}
+              missing="This experiment's baseline trains with a character tokeniser of the same dataset."
+              make={makeLink ? { to: makeLink, text: "Make a character tokeniser" } : null}
+            />
+            <TokeniserPick
+              label="The variant's tokeniser (byte pairs)"
+              choices={bytePairs}
+              value={variantId}
+              onChange={setChosenVariant}
+              missing="This experiment's variant trains with a byte-pair tokeniser of the same dataset, to compare with characters."
+              make={makeLink ? { to: makeLink, text: "Make a byte-pair tokeniser" } : null}
+            />
+          </>
         ) : null}
         <button type="button" className="button button--primary" disabled={!ready || busy} onClick={run}>
           {pending ? "Starting…" : "Run both"}
@@ -258,7 +317,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
 
   const dataset = datasets.find((item) => item.id === chosenDataset) ?? datasets[0];
   const ready = tokenisers.filter((item) => item.dataset_id === dataset?.id && item.status === "ready");
-  const tokeniser = ready.find((item) => item.id === chosenTokeniser) ?? ready[0];
+  // Every experiment was measured with a character tokeniser, so one is chosen first.
+  const tokeniser = ready.find((item) => item.id === chosenTokeniser) ?? ready.find((item) => item.type === "char") ?? ready[0];
   const { ahead } = queuePlace(runs.data);
 
   let list;
@@ -329,6 +389,10 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
             </p>
           )}
         </div>
+        <p className="field__help">
+          Every result below was measured with a character tokeniser, so a character one is chosen first. The experiment that compares characters
+          with byte pairs has a picker for each of its runs.
+        </p>
         {notReady > 0 ? (
           <p className="field__help">
             {notReady === 1 ? "1 more dataset is" : `${formatCount(notReady)} more datasets are`} not ready (still being built, or failed to build), so not

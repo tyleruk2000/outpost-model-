@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
+import { Layout } from "../../app/Layout";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
-import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import kindsFixture from "./fixtures/kinds.json";
 import { TrainScreen } from "./TrainScreen";
@@ -340,6 +341,87 @@ describe("Train", () => {
     await waitFor(() => expect(estimate).toHaveTextContent("n_layer must be at most 12, not 13."));
   });
 
+  it("says the estimate is updating while it shows the answer for the settings before", async () => {
+    const user = userEvent.setup();
+    let release: (() => void) | undefined;
+    let calls = 0;
+    fakeFetch(
+      routes({
+        "POST /api/kinds/gpt/estimate": (init) => {
+          calls += 1;
+          const { config } = JSON.parse(String(init?.body)) as { config: RunConfig };
+          if (calls === 1) return { body: fakeEstimate(config) };
+          return new Promise((resolve) => {
+            release = () => resolve({ body: fakeEstimate(config) });
+          });
+        },
+      }),
+    );
+    renderTrain();
+    const estimate = await screen.findByTestId("estimate");
+    await waitFor(() => expect(estimate).toHaveTextContent("110,336 parameters"));
+    expect(within(estimate).getByRole("status")).toHaveTextContent("");
+    await user.click(screen.getByRole("button", { name: "Small" }));
+    await waitFor(() => expect(within(estimate).getByRole("status")).toHaveTextContent("Updating…"));
+    expect(estimate).toHaveAttribute("aria-busy", "true");
+    expect(estimate).toHaveTextContent("110,336 parameters");
+    act(() => release?.());
+    await waitFor(() => expect(estimate).toHaveTextContent("822,016 parameters"));
+    expect(within(estimate).getByRole("status")).toHaveTextContent("");
+  });
+
+  it("asks nothing new when only a setting the estimate does not depend on changes", async () => {
+    const user = userEvent.setup();
+    const seen: RunConfig[] = [];
+    fakeFetch(routes({ "POST /api/kinds/gpt/estimate": estimateRoute("cpu", seen) }));
+    renderTrain();
+    await waitFor(() => expect(screen.getByTestId("estimate")).toHaveTextContent("110,336 parameters"));
+    const asked = seen.length;
+    await user.clear(screen.getByLabelText("Learning rate"));
+    await user.type(screen.getByLabelText("Learning rate"), "0.002");
+    await user.clear(screen.getByLabelText("Seed"));
+    await user.type(screen.getByLabelText("Seed"), "7");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(seen.length).toBe(asked);
+  });
+
+  it("shows a choice setting the form has never heard of, in the group it names, and sends it", async () => {
+    const user = userEvent.setup();
+    const kind = kinds[0] as KindInfo;
+    const sampling = {
+      name: "sampling",
+      label: "How batches are drawn",
+      type: "choice",
+      default: "random",
+      min: null,
+      max: null,
+      choices: ["random", "epochs"],
+      group: "Training",
+      help: "Random windows, or every window once per pass.",
+      too_low: "",
+      too_high: "",
+    };
+    const withSampling: KindInfo[] = [{ ...kind, settings: { ...kind.settings, fields: [...kind.settings.fields, sampling] } }];
+    let posted: { config: Record<string, unknown> } | undefined;
+    fakeFetch(
+      routes({
+        "/api/kinds": { body: withSampling },
+        "POST /api/runs": (init) => {
+          posted = JSON.parse(String(init?.body));
+          return { body: run() };
+        },
+      }),
+    );
+    renderTrain();
+    const training = await screen.findByRole("group", { name: "Training" });
+    const picker = within(training).getByRole("combobox", { name: "How batches are drawn" });
+    expect(within(picker).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["random", "epochs"]);
+    await user.selectOptions(picker, "epochs");
+    await user.click(screen.getByRole("button", { name: "Start training" }));
+    await screen.findByText("Run page 123456789abc");
+    expect(posted?.config).toHaveProperty("sampling", "epochs");
+  });
+
   it("sets about 20 snapshots across the run", async () => {
     const user = userEvent.setup();
     fakeFetch(routes());
@@ -352,6 +434,10 @@ describe("Train", () => {
     await user.type(screen.getByLabelText("Training steps"), "19");
     await user.click(screen.getByRole("button", { name: "About 20 across the run" }));
     expect(snapshots).toHaveValue("1");
+    await user.clear(screen.getByLabelText("Training steps"));
+    const button = screen.getByRole("button", { name: "About 20 across the run" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("Correct the training steps to work out about 20 across the run.");
   });
 
   it("offers only ready datasets, and says when others are not ready", async () => {
@@ -432,6 +518,25 @@ describe("Train", () => {
     await user.click(screen.getByRole("button", { name: "Add to the queue" }));
     expect(await screen.findByText("Run page 123456789abc")).toBeInTheDocument();
     expect(posted).toBe(true);
+  });
+
+  it("changes the queue notice when a run's status changes while the form is open", async () => {
+    let runs: RunInfo[] = [run({ id: "fedcba987654" })];
+    fakeFetch(routes({ "/api/runs": () => ({ body: runs }), "/api/hardware": { status: 404, body: null } }));
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/train/*" element={<TrainScreen />} />
+        </Route>
+      </Routes>,
+      { path: "/train" },
+    );
+    expect(await screen.findByText(/This will queue behind run fedcba/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to the queue" })).toBeInTheDocument();
+    runs = [run({ id: "fedcba987654", status: "finished" })];
+    act(() => eventSources[0]?.emit({ type: "run.status", run_id: "fedcba987654", status: "finished", error: null }));
+    await waitFor(() => expect(screen.queryByText(/This will queue behind/)).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Start training" })).toBeInTheDocument();
   });
 
   it("queues behind the last run waiting, not the one training", async () => {

@@ -28,7 +28,7 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
       <legend className="train__group-title">{title}</legend>
       <p className="break-it__intro">
         Each switch builds the model without one of its parts, to see what the part is for. What to look for is what happened when each was measured:
-        Tiny size, the built-in sample, three seeds. To train a model with every part beside it, use a guided experiment.
+        Tiny size, the built-in sample, three seeds, unless the switch says otherwise. To train a model with every part beside it, use a guided experiment.
       </p>
       <p className="break-it__removed" role="status">
         {removed.length > 0

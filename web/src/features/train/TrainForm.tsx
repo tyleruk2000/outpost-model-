@@ -265,18 +265,25 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     if (field.name === "snapshot_interval") {
       const steps = number("steps");
       return (
-        <span className="setting__with-action">
-          {input}
-          <button
-            type="button"
-            className="button button--small"
-            disabled={steps === null}
-            title={steps === null ? "Correct the training steps first" : `Every ${formatCount(twentySnapshots(steps))} steps`}
-            onClick={() => steps !== null && change(field.name, String(twentySnapshots(steps)))}
-          >
-            About 20 across the run
-          </button>
-        </span>
+        <>
+          <span className="setting__with-action">
+            {input}
+            <button
+              type="button"
+              className="button button--small"
+              disabled={steps === null}
+              aria-describedby={steps === null ? `${inputId}-twenty` : undefined}
+              onClick={() => steps !== null && change(field.name, String(twentySnapshots(steps)))}
+            >
+              About 20 across the run
+            </button>
+          </span>
+          {steps === null ? (
+            <span className="field__help" id={`${inputId}-twenty`}>
+              Correct the training steps to work out about 20 across the run.
+            </span>
+          ) : null}
+        </>
       );
     }
     return input;
@@ -284,8 +291,15 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
 
   const shown = fields.filter((field) => isEditable(field) && field.type !== "switch");
   const switches = fields.filter((field) => field.type === "switch");
-  const grouped = new Set(GROUPS.flatMap((group) => group.names));
-  const groups = [...GROUPS, { title: "Other settings", names: shown.map((field) => field.name).filter((name) => !grouped.has(name)) }]
+  // A field the groups above do not name goes in the group its `group` names, if there
+  // is one, else under "Other settings": a new setting appears without changes here.
+  const named = new Set(GROUPS.flatMap((group) => group.names));
+  const placed = GROUPS.map((group) => ({
+    title: group.title,
+    names: [...group.names, ...shown.filter((field) => !named.has(field.name) && field.group === group.title).map((field) => field.name)],
+  }));
+  const grouped = new Set(placed.flatMap((group) => group.names));
+  const groups = [...placed, { title: "Other settings", names: shown.map((field) => field.name).filter((name) => !grouped.has(name)) }]
     .map((group) => ({ title: group.title, fields: group.names.map((name) => shown.find((field) => field.name === name)).filter((field): field is SettingField => !!field) }))
     .filter((group) => group.fields.length > 0);
 
@@ -328,6 +342,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
           error={estimate.isError ? estimate.error : null}
           device={device}
           autoNote={auto && system.data && estimated ? autoReason(parameters, best) : null}
+          updating={estimate.isPlaceholderData && estimate.isFetching}
         />
         {ahead ? (
           <p className="note">

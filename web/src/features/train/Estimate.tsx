@@ -22,6 +22,8 @@ export interface EstimateProps {
   device: Device | null;
   /** Why "auto" chose `device`, when the device is "auto". */
   autoNote?: string | null;
+  /** True while `estimate` is the answer for the settings before the last change, and the new one is on its way. */
+  updating?: boolean;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -38,7 +40,7 @@ function DiskLine({ disk }: { disk: DiskEstimate }) {
   );
 }
 
-export function Estimate({ shape, vocabSize, estimate, error, device, autoNote = null }: EstimateProps) {
+export function Estimate({ shape, vocabSize, estimate, error, device, autoNote = null, updating = false }: EstimateProps) {
   let body;
   if (vocabSize === null) body = <p className="estimate__note">Choose a tokeniser to see an estimate: its vocabulary sets the embedding's size.</p>;
   else if (!shape) body = <p className="estimate__note">Correct the settings marked to see an estimate.</p>;
@@ -78,9 +80,16 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
     );
   }
   return (
-    <section className="estimate" data-testid="estimate" aria-label="What this will train">
-      <h2 className="estimate__title">What this will train</h2>
-      {body}
+    <section className="estimate" data-testid="estimate" aria-label="What this will train" aria-busy={updating}>
+      <div className="estimate__head">
+        <h2 className="estimate__title">What this will train</h2>
+        {/* Said in words as well as by the fading, so a screen reader hears it too. The
+            live region is always there, so the words are announced when they appear. */}
+        <span className="estimate__updating" role="status">
+          {updating ? "Updating…" : ""}
+        </span>
+      </div>
+      <div className={updating ? "estimate__body estimate__body--stale" : "estimate__body"}>{body}</div>
     </section>
   );
 }

@@ -135,11 +135,23 @@ describe("Guided experiments", () => {
     const table = within(measured).getByRole("table");
     const row = within(table).getByRole("row", { name: /Final validation loss/ });
     expect(row).toHaveTextContent("1.893 (1.885 to 1.902)");
-    expect(row).toHaveTextContent("2.26 (2.254 to 2.268)");
+    expect(row).toHaveTextContent("2.260 (2.254 to 2.268)");
+    expect(within(table).getByRole("caption")).toHaveTextContent("Losses are in nats per token");
     expect(within(table).getByRole("row", { name: /real words/ })).toHaveTextContent("46% (37% to 54%)");
     expect(measured).toHaveTextContent("Held in all three seeds: the variant's final validation loss was more than 1.1 times the baseline's.");
     // What the two runs are.
     expect(entry).toHaveTextContent("Variant: No position embeddings.");
+  });
+
+  it("keeps significant figures for gradients, and never shows a tiny one as 0", async () => {
+    fakeFetch(routes());
+    renderExperiments();
+    await screen.findByRole("heading", { name: "No residual connections" });
+    const table = within(entryOf("No residual connections")).getByRole("table");
+    const first = within(table).getByRole("row", { name: /First block's gradient/ });
+    expect(first).toHaveTextContent("0.475 (0.289 to 0.614)");
+    expect(first).toHaveTextContent("<0.00001 (<0.00001 to <0.00001)");
+    expect(within(table).getByRole("row", { name: /Last block's gradient/ })).toHaveTextContent("0.0491 (0.0451 to 0.0557)");
   });
 
   it("starts both runs on the dataset and tokeniser chosen, then opens the experiment", async () => {
@@ -185,34 +197,67 @@ describe("Guided experiments", () => {
     expect(await within(entry).findByRole("alert")).toHaveTextContent("9 runs are already waiting");
   });
 
-  it("asks for a second tokeniser for an experiment that compares two", async () => {
+  it("runs characters as the baseline and byte pairs as the variant, with tokenisers in the server's order (newest first)", async () => {
     const user = userEvent.setup();
-    let posted: unknown;
+    const posted: unknown[] = [];
     fakeFetch(
       routes({
-        "/api/tokenisers": { body: [tokeniser(), tokeniser({ id: "bbbbbbbbbbbb", type: "bpe", vocab_size: 512 })] },
+        // `list_tokenisers` answers newest first: the byte-pair one made after the character one.
+        "/api/tokenisers": { body: [tokeniser({ id: "bbbbbbbbbbbb", type: "bpe", vocab_size: 512 }), tokeniser()] },
         "POST /api/experiments": (init) => {
-          posted = JSON.parse(String(init?.body));
+          posted.push(JSON.parse(String(init?.body)));
           return { body: { id: "e00000000002", catalogue_id: bytePairs.id, runs: [] } };
         },
       }),
     );
     renderExperiments();
     await screen.findByRole("heading", { name: bytePairs.title });
+    // The shared picker starts on the character tokeniser: every measurement used one.
+    expect(screen.getByRole("combobox", { name: "Tokeniser" })).toHaveValue("cccccccccccc");
     const entry = entryOf(bytePairs.title);
-    const variant = within(entry).getByRole("combobox", { name: "The variant's tokeniser" });
+    const baseline = within(entry).getByRole("combobox", { name: "The baseline's tokeniser (characters)" });
+    const variant = within(entry).getByRole("combobox", { name: "The variant's tokeniser (byte pairs)" });
+    expect(within(baseline).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["cccccccccccc"]);
     expect(within(variant).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["bbbbbbbbbbbb"]);
     await user.click(within(entry).getByRole("button", { name: "Run both" }));
-    await waitFor(() => expect(posted).toEqual({ catalogue_id: bytePairs.id, dataset_id: dataset.id, tokeniser_id: "cccccccccccc", variant_tokeniser_id: "bbbbbbbbbbbb" }));
+    await waitFor(() => expect(posted[0]).toEqual({ catalogue_id: bytePairs.id, dataset_id: dataset.id, tokeniser_id: "cccccccccccc", variant_tokeniser_id: "bbbbbbbbbbbb" }));
   });
 
-  it("cannot start an experiment that compares two tokenisers without a second", async () => {
+  it("keeps characters as the baseline even when byte pairs are chosen for the other experiments", async () => {
+    const user = userEvent.setup();
+    const posted: unknown[] = [];
+    fakeFetch(
+      routes({
+        "/api/tokenisers": { body: [tokeniser({ id: "bbbbbbbbbbbb", type: "bpe", vocab_size: 512 }), tokeniser()] },
+        "POST /api/experiments": (init) => {
+          posted.push(JSON.parse(String(init?.body)));
+          return { body: { id: "e00000000003", catalogue_id: bytePairs.id, runs: [] } };
+        },
+      }),
+    );
+    renderExperiments();
+    await screen.findByRole("heading", { name: bytePairs.title });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Tokeniser" }), "bbbbbbbbbbbb");
+    await user.click(within(entryOf(bytePairs.title)).getByRole("button", { name: "Run both" }));
+    await waitFor(() => expect(posted[0]).toMatchObject({ tokeniser_id: "cccccccccccc", variant_tokeniser_id: "bbbbbbbbbbbb" }));
+  });
+
+  it("cannot start an experiment that compares two tokenisers without a byte-pair one, and says what to make", async () => {
     fakeFetch(routes());
     renderExperiments();
     await screen.findByRole("heading", { name: bytePairs.title });
     const entry = entryOf(bytePairs.title);
     expect(within(entry).getByRole("button", { name: "Run both" })).toBeDisabled();
-    expect(within(entry).getByRole("link", { name: "Make a second tokeniser" })).toHaveAttribute("href", `/tokenisers?dataset=${dataset.id}`);
+    expect(within(entry).getByRole("link", { name: "Make a byte-pair tokeniser" })).toHaveAttribute("href", `/tokenisers?dataset=${dataset.id}`);
+  });
+
+  it("says what to make when the dataset has only a byte-pair tokeniser", async () => {
+    fakeFetch(routes({ "/api/tokenisers": { body: [tokeniser({ id: "bbbbbbbbbbbb", type: "bpe", vocab_size: 512 })] } }));
+    renderExperiments();
+    await screen.findByRole("heading", { name: bytePairs.title });
+    const entry = entryOf(bytePairs.title);
+    expect(within(entry).getByRole("button", { name: "Run both" })).toBeDisabled();
+    expect(within(entry).getByRole("link", { name: "Make a character tokeniser" })).toBeInTheDocument();
   });
 
   it("offers to make a tokeniser when the dataset has none ready", async () => {

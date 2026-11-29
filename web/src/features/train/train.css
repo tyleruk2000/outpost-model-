@@ -484,3 +484,26 @@ div.setting__limits {
   align-items: end;
   gap: var(--space-3) var(--space-5);
 }
+
+.estimate__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.estimate__updating {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.estimate__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The last answer, kept up while the next is fetched: quieter, and said in words above. */
+.estimate__body--stale {
+  opacity: 0.6;
+}

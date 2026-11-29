@@ -12,10 +12,19 @@ export const kindsQuery = {
   staleTime: Infinity,
 };
 
+/**
+ * Settings that cannot change an estimate: it counts parameters, picks the device and
+ * adds up the disk, none of which depends on how the run learns or what it samples.
+ * They are still sent (the server checks every setting) but left out of the query's
+ * key, so changing one asks nothing new.
+ */
+const NOT_ESTIMATED: ReadonlySet<string> = new Set(["sample_prompt", "seed", "learning_rate", "warmup_steps", "weight_decay", "grad_clip", "dropout", "eval_interval"]);
+
 /** What a run of `kindId` with `config` would be: its parameters, the device Auto picks, and its disk. */
 export function estimateQuery(kindId: string, config: RunConfig) {
+  const counted = Object.fromEntries(Object.entries(config).filter(([name]) => !NOT_ESTIMATED.has(name)));
   return {
-    queryKey: ["train", "estimate", kindId, config] as const,
+    queryKey: ["train", "estimate", kindId, counted] as const,
     queryFn: ({ signal }: Signal) => api.post<KindEstimate>(`/api/kinds/${encodeURIComponent(kindId)}/estimate`, { config }, { signal }),
     // The same settings always give the same answer, short of a tokeniser being deleted.
     staleTime: Infinity,
