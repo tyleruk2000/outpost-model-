@@ -54,6 +54,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from modellab.datasets.records import passages
 
 EXAMPLES = 3  # examples kept of what each step changed or dropped
+# The duplicate steps remember every passage they keep: about 110 bytes each for
+# `exact_duplicates` (a 16-byte hash in a set) and 640 for `near_duplicates` (a
+# signature of 128 numbers and its bands), measured. They may use this much of the
+# reading process's 2 GB between them; past it the dataset is refused with the reason,
+# rather than the process running out of memory part way.
+REMEMBERED_BYTES = 1_000_000_000
+_REMEMBERED_EACH = {"exact_duplicates": 110, "near_duplicates": 640}
 EXAMPLE_CHARS = 200  # the most of one example kept
 
 StepName = Literal[
@@ -285,13 +292,37 @@ class Cleaner:
             if key in self._seen:
                 return True
             self._seen.add(key)
+            self._check_memory(step.name)
             return False
         if step.name == "min_length":
             return is_too_short(passage, step.min_chars)
         if step.name == "near_duplicates":
-            return self._near[index].is_duplicate(passage)
+            duplicate = self._near[index].is_duplicate(passage)
+            if not duplicate:
+                self._check_memory(step.name)
+            return duplicate
         share = script_share(passage, step.script)  # "language"
         return share is not None and share < step.min_share
+
+    def _remembered(self) -> int:
+        """About how many bytes the duplicate steps are holding now."""
+        near = sum(len(found.kept) for found in self._near.values())
+        return len(self._seen) * _REMEMBERED_EACH["exact_duplicates"] + near * _REMEMBERED_EACH["near_duplicates"]
+
+    def _check_memory(self, name: str) -> None:
+        if self._remembered() <= REMEMBERED_BYTES:
+            return
+        # Here: the cleaning steps are plain functions otherwise.
+        from modellab.errors import LabError
+
+        kept = len(self._seen) if name == "exact_duplicates" else sum(len(found.kept) for found in self._near.values())
+        raise LabError(
+            "cleaning_too_large",
+            f"The {name} step remembers every passage it keeps (about {_REMEMBERED_EACH[name]} bytes "
+            f"each), and after {kept:,} passages that has reached the {REMEMBERED_BYTES // 10**9} GB it may use of the "
+            "2 GB the reading process has, so the dataset was stopped.",
+            f"Make the dataset without that step, or from less text (about {kept:,} passages is the most it can take).",
+        )
 
     def clean(self, text: str) -> str:
         """One document, cleaned. With no steps it is `text` itself, unchanged."""

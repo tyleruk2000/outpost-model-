@@ -550,8 +550,11 @@ def dataset_detail(dataset_id: str, config: str | None = None, split: str | None
 
 def _split_detail(name: str, numbers: object, files: list[dict]) -> dict:
     """One split as the detail shows it: whether it can be taken, why not if not, and
-    what it would download: `download_bytes`, the total of its files over 50 MB, which
-    come through a download once the person confirms at least that (`confirmed_bytes`)."""
+    what it may fetch. `needs_confirmation`: its files come to more than 50 MB, so taking
+    it needs `confirmed_bytes` of at least `download_bytes_at_most` (all of them: an
+    upper bound, since only as many are fetched as the text asked for needs), as does a
+    source asking for more than 50 MB of text (`max_bytes`) from any split.
+    `needs_download`: some file is over 50 MB and comes through the download manager."""
     numbers = numbers if isinstance(numbers, dict) else {}
     sizes = [file["size"] for file in files]
     large = [size for size in sizes if size > FILE_LIMIT]
@@ -572,7 +575,8 @@ def _split_detail(name: str, numbers: object, files: list[dict]) -> dict:
         "largest_file_bytes": max(sizes) if sizes else None,
         "fetchable": fetchable,
         "needs_download": bool(large),
-        "download_bytes": sum(large),
+        "needs_confirmation": sum(sizes) > FILE_LIMIT,
+        "download_bytes_at_most": sum(sizes),
         "reason": reason,
     }
 
@@ -685,19 +689,21 @@ def _checksums(dataset_id: str, revision: str, config: str, split: str, should_s
     return found
 
 
-def _download_needed(dataset_id: str, source, large: list[dict]) -> LabError:
-    total = sum(file["size"] for file in large)
+def _download_needed(dataset_id: str, source, files: list[dict]) -> LabError:
+    total = sum(file["size"] for file in files)
     return LabError(
         "download_not_confirmed",
-        f"{dataset_id} ({source.config}, {source.split}) has {len(large)} Parquet file{'s' if len(large) != 1 else ''} over "
-        f"{FILE_LIMIT // 1_000_000} MB, {total / 1_000_000:,.0f} MB in all, which the lab downloads in the background "
-        "once you confirm the size.",
-        f"Make the dataset again with confirmed_bytes of at least {total:,}, or choose a smaller split.",
+        f"{dataset_id} ({source.config}, {source.split}) may fetch up to {total / 1_000_000:,.0f} MB "
+        f"({len(files)} Parquet file{'s' if len(files) != 1 else ''}), more than the {FILE_LIMIT // 1_000_000} MB "
+        "the lab takes without asking; it fetches only as many as the text asked for needs, once you confirm.",
+        f"Make the dataset again with confirmed_bytes of at least {total:,} (up to that much is fetched), or choose a smaller split.",
         status=409,
     )
 
 
-def gather(source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None) -> tuple[Path, dict]:
+def gather(
+    source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None, room=None, take=None
+) -> tuple[Path, dict]:
     """Take a `HubSource`'s text into `kept/<number>-<name>.txt`; returns that file and a
     summary of where it came from (its provenance).
 
@@ -708,10 +714,13 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
 
     A file over `FILE_LIMIT` comes through `download(url, size, sha256, label, key,
     file_name, keep_as) -> Path` (from `builds._downloader`) when the person confirmed the
-    split's size (`source.confirmed_bytes`, at least the total of such files); it is
-    read where it is and removed once the dataset is ready. Without that, a large first
-    file is refused (`download_not_confirmed`), and a large later one ends the taking
-    there, keeping what was taken.
+    split's size; it is read where it is and removed once the dataset is ready.
+
+    A source that could take more than 50 MB by any route (its listed files come to more,
+    or it asks for more than 50 MB of text) needs `source.confirmed_bytes` of at least the
+    listed total (`download_not_confirmed` without), and `room(bytes)` (from the build)
+    is asked first whether the disk can hold that much. `take(bytes, what)` counts each
+    file against the dataset's cap before it is fetched.
     """
     info = dataset_info(source.id, should_stop)
     dataset_id = _canonical_id(info, source.id)
@@ -744,17 +753,20 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
     if conversion is not None:
         files = [{**file, "url": _at_revision(file["url"], dataset_id, conversion)} for file in files]
     large = [file for file in files if file["size"] > FILE_LIMIT]
+    listed = sum(file["size"] for file in files)
+    if listed > FILE_LIMIT or source.max_bytes > FILE_LIMIT:
+        # More than 50 MB could be fetched: only with the person's word, and only if it fits.
+        if not isinstance(source.confirmed_bytes, int) or source.confirmed_bytes < listed:
+            raise _download_needed(dataset_id, source, files)
+        if room is not None:
+            room(listed)
     downloading = bool(large) and download is not None and source.confirmed_bytes is not None
     checksums: dict[str, str] = {}
     if downloading:
-        if source.confirmed_bytes < sum(file["size"] for file in large):
-            raise _download_needed(dataset_id, source, large)
         checksums = _checksums(dataset_id, conversion or _CONVERSION_BRANCH, source.config, source.split, should_stop)
         unchecked = [file["filename"] for file in large if file.get("filename") not in checksums]
         if unchecked:
             notes.append(f"The Hub published no checksum for {len(unchecked)} of the downloaded files; they were checked against their sizes only.")
-    elif large and files[0]["size"] > FILE_LIMIT:
-        raise _download_needed(dataset_id, source, large)
 
     name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}", "hub")
     text_path = resolve_inside(kept, f"{number}-{name}.txt")
@@ -767,6 +779,8 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
         if should_stop():
             raise fe.FetchStopped
         label = f"{dataset_id} {source.config}/{source.split}, file {index + 1} of {len(files)}"
+        if take is not None:
+            take(file["size"], label)
         downloaded = downloading and file["size"] > FILE_LIMIT
         if downloaded:
             sha256 = checksums.get(file.get("filename"))

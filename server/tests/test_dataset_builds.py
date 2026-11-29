@@ -337,7 +337,12 @@ def test_a_failed_dataset_can_be_retried_from_what_was_asked(lab, tmp_path, monk
     assert r.status_code == 200 and r.json()["status"] == "building" and r.json()["id"] == failed.id
     info = wait_built(lab, failed.id)
     assert info.status == "ready" and [f["path"] for f in info.files] == ["paper.pdf", "t"]
-    assert not (lab.data_dir / "datasets" / failed.id / "request.json").exists()
+    # "ready" is written a moment before request.json is removed (both under the build's lock).
+    request = lab.data_dir / "datasets" / failed.id / "request.json"
+    deadline = time.monotonic() + 5
+    while request.exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not request.exists()
     r = lab.client.post(f"/api/datasets/{failed.id}/retry")
     assert r.status_code == 409 and r.json()["error"]["code"] == "dataset_not_failed"
 

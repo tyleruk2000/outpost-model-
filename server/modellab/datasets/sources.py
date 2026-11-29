@@ -111,11 +111,13 @@ class SampleSource(_Source):
 
 class UrlSource(_Source):
     """One page or file from the web, fetched once when the dataset is made; over 50 MB,
-    downloaded, once its size is confirmed (`confirmed_bytes`, the file's exact size)."""
+    downloaded, once its size is confirmed (`confirmed_bytes`: the file's exact size, or
+    "unknown" for a file whose server states none, taken up to the per-dataset cap and
+    counted as it arrives)."""
 
     type: Literal["url"]
     url: str = Field(min_length=1, max_length=2000)
-    confirmed_bytes: int | None = Field(default=None, ge=1)
+    confirmed_bytes: Annotated[int, Field(ge=1)] | Literal["unknown"] | None = None
 
 
 class PublicSource(_Source):

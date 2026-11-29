@@ -219,15 +219,18 @@ class TaskBoard:
 
         with store._children_lock:
             ids = [tokeniser_id for tokeniser_id, (folder, _) in store._children.items() if Path(folder) == self.data_dir]
+            chars = {tokeniser_id for tokeniser_id, (folder, _) in store._char_training.items() if Path(folder) == self.data_dir}
         found = []
-        for tokeniser_id in ids:
+        for tokeniser_id in [*ids, *sorted(chars)]:
+            kind = "character" if tokeniser_id in chars else "byte-pair"
             try:
                 info = store.get_tokeniser(self.data_dir, tokeniser_id)
                 on = f" on {self._dataset_name(info.dataset_id)}"
                 subject = {"tokeniser_id": tokeniser_id, "dataset_id": info.dataset_id}
             except LabError:
                 on, subject = "", {"tokeniser_id": tokeniser_id}
-            found.append(self._task("tokeniser_training", tokeniser_id, f"Training a byte-pair tokeniser{on}", "running", subject, unit="merges"))
+            found.append(self._task("tokeniser_training", tokeniser_id, f"Training a {kind} tokeniser{on}", "running", subject,
+                                    unit="merges" if kind == "byte-pair" else None))  # fmt: skip
         return found
 
     def _encodes(self) -> list[dict]:

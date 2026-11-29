@@ -80,6 +80,12 @@ logger = logging.getLogger(__name__)
 IN_REQUEST_BYTES = 5_000_000  # the most a build done in the request may read
 BUILD_SECONDS = 120.0  # the most the reading child may take before it is ended...
 READ_BYTES_PER_SECOND = 1_000_000  # ...and a second more for each this many bytes it reads past the first 100 MB
+# The records a dataset is written as take about half its text (0.51 measured on
+# TinyStories, 0.69 on text of random words, which compresses worse); this much is
+# counted when checking a build will fit. A build that needs more than that is still
+# stopped cleanly if the disk runs low while it writes (`_read_in_child`).
+RECORDS_PER_TEXT_BYTE = 0.75
+DISK_CHECK_SECONDS = 0.5  # how often the free disk is looked at while the reading child writes
 REQUEST_FILE = "request.json"  # what was asked for, kept until the dataset is ready
 _PROGRESS_SECONDS = 0.1  # the least time between two progress events of one download
 _POLL_SECONDS = 0.1  # how often the build thread looks at its child and its stop flag
@@ -149,7 +155,12 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
     if not sources:
         raise LabError("no_sources", "A dataset needs at least one source.", "Add a folder, a file, some text or the sample.")
     checked = []
+    confirmed = 0  # what the sources' confirmed sizes come to together, held to the cap too
     for source in sources:
+        size = source.confirmed_bytes if isinstance(getattr(source, "confirmed_bytes", None), int) else None
+        if size is not None:
+            confirmed += size
+            _check_cap("Together, the sources", confirmed)
         if isinstance(source, src.FolderSource):
             source = source.model_copy(update={"path": str(_check_folder(data_dir, source.path))})
         elif isinstance(source, src.UploadSource):
@@ -161,21 +172,29 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
             _check_cap(entry["title"], entry["bytes"])
         elif isinstance(source, src.UrlSource):
             fe.check_url(source.url, resolve=False)
-            if source.confirmed_bytes is not None:
-                _check_cap(source.url, source.confirmed_bytes)
-        elif isinstance(source, src.HubSource) and source.confirmed_bytes is not None:
-            _check_cap(f"{source.id} ({source.config}, {source.split})", source.confirmed_bytes)
+            if size is not None:
+                _check_cap(source.url, size)
+        elif isinstance(source, src.HubSource) and size is not None:
+            _check_cap(f"{source.id} ({source.config}, {source.split})", size)
         checked.append(source)
     return checked
 
 
 def _not_confirmed(what: str, size: int | None) -> LabError:
     """`download_not_confirmed` (409): a source over 50 MB whose size the person has not confirmed."""
-    of = f" is {hardware.gigabytes(size)}," if size is not None else " is"
+    if size is None:
+        return LabError(
+            "download_not_confirmed",
+            f"{what} is more than the {src.MAX_BYTES // 1_000_000} MB the lab fetches in one go, and its server does not "
+            "say how large it is, so it is downloaded in the background once you confirm that.",
+            'Make the dataset again with confirmed_bytes "unknown": it is then taken up to the most a dataset may take, '
+            "counted as it arrives.",
+            status=409,
+        )
     return LabError(
         "download_not_confirmed",
-        f"{what}{of} more than the {src.MAX_BYTES // 1_000_000} MB the lab fetches in one go, so it is downloaded "
-        "in the background, once you confirm its size.",
+        f"{what} is {hardware.gigabytes(size)}, more than the {src.MAX_BYTES // 1_000_000} MB the lab fetches in one go, "
+        "so it is downloaded in the background, once you confirm its size.",
         "Check its size, then make the dataset again with that size confirmed (confirmed_bytes).",
         status=409,
     )
@@ -268,6 +287,106 @@ def _download(dataset_id: str, index: int, label: str, url: str, bus, should_sto
     return fe.fetch(url, on_progress=_progress_for(dataset_id, index, bus)("download", label), should_stop=should_stop)
 
 
+class _Budget:
+    """The per-dataset cap (`sources.max_dataset_bytes`), counted across all of a
+    build's sources, before each is fetched or downloaded (and, for a download of no
+    stated size, as it arrives: it may take only what is left)."""
+
+    def __init__(self) -> None:
+        self.cap = max_dataset_bytes()
+        self.used = 0
+
+    def left(self) -> int:
+        return max(0, self.cap - self.used)
+
+    def take(self, size: int, what: str) -> None:
+        if self.used + size > self.cap:
+            raise LabError(
+                "dataset_too_large",
+                f"{what} would bring the dataset to {hardware.gigabytes(self.used + size)}, more than the "
+                f"{hardware.gigabytes(self.cap)} a dataset may take.",
+                "Make the dataset from fewer or smaller sources, or start the lab with a larger MODELLAB_MAX_DATASET_BYTES.",
+                status=413,
+            )
+        self.used += size
+
+
+def _check_room(data_dir: Path, downloaded: int, written: int, cleaned: int, when: str) -> None:
+    """Refuse (`disk_low`, 507), with the numbers, a build whose downloads and writing
+    would leave the disk with less than the downloads' reserve free (the larger of 1 GB
+    and three checkpoints of the run training now: `DownloadService.reserve`), counting
+    what the other downloads under way still have to write."""
+    service = downloads.service_for(data_dir)
+    free = hardware._probe(service.free_bytes, service.root)
+    if free is None:
+        return
+    reserve, pending = service.reserve(), service.pending_bytes()
+    needed = downloaded + written + cleaned
+    if free - pending - needed >= reserve:
+        return
+    parts = [f"{hardware.gigabytes(downloaded)} downloaded"] if downloaded else []
+    parts.append(f"{hardware.gigabytes(written)} for its text and records")
+    if cleaned:
+        parts.append(f"{hardware.gigabytes(cleaned)} for a cleaned copy while it is read")
+    if pending:
+        parts.append(f"{hardware.gigabytes(pending)} for the downloads already under way")
+    raise LabError(
+        "disk_low",
+        f"There is not room to make this dataset{" " + when if when else ""}: it needs about {hardware.gigabytes(needed + pending)} "
+        f"({', '.join(parts)}), and the disk has {hardware.gigabytes(free)} free, of which the lab always leaves "
+        f"{hardware.gigabytes(reserve)}.",
+        "Free some space on the disk that holds the lab's data folder, or make the dataset from less.",
+        status=507,
+    )
+
+
+def _planned(data_dir: Path, sources: list, cleaning: list[dict]) -> tuple[int, int, int]:
+    """What a build of `sources` will put on the disk, before any of it is fetched:
+    (downloaded, written, cleaned). Written is the text copied in (uploads, pasted text,
+    a Hub split's text, files fetched in one go, counted at their 50 MB most) and its
+    records (`RECORDS_PER_TEXT_BYTE` of all the text); cleaned is the largest file's
+    cleaned copy, written only with cleaning steps. A download of no stated size counts
+    nothing here: it is held to the cap and the disk as it arrives."""
+    downloaded = copied = text = largest = 0
+    for source in sources:
+        size = 0
+        if isinstance(source, src.FolderSource):
+            for _, path, _ in ex.find_files(Path(source.path), source.extensions):
+                try:
+                    largest = max(largest, path.stat().st_size)
+                    size += path.stat().st_size
+                except OSError:
+                    pass
+            text += size
+            continue
+        if isinstance(source, src.UploadSource):
+            size = up.get_upload(data_dir, source.id).bytes
+            copied += size
+        elif isinstance(source, src.TextSource):
+            size = len(source.text.encode("utf-8"))
+            copied += size
+        elif isinstance(source, src.SampleSource):
+            size = SAMPLE_PATH.stat().st_size
+        elif isinstance(source, src.HubSource):
+            size = source.max_bytes  # its text, kept in the dataset
+            copied += size
+            downloaded += source.confirmed_bytes if isinstance(source.confirmed_bytes, int) else src.MAX_BYTES
+        else:  # a web address or a public text
+            confirmed = source.confirmed_bytes
+            if isinstance(source, src.PublicSource):
+                confirmed = src.public_text(source.id)["bytes"]
+            if isinstance(confirmed, int) and confirmed > src.MAX_BYTES:
+                size = confirmed  # downloaded, then moved into the dataset: on the disk once
+                downloaded += size
+            elif confirmed != "unknown":
+                size = src.MAX_BYTES if not isinstance(confirmed, int) else confirmed
+                copied += size
+        text += size
+        largest = max(largest, size)
+    written = copied + int(text * RECORDS_PER_TEXT_BYTE)
+    return downloaded, written, largest if cleaning else 0
+
+
 @dataclass
 class _Used:
     """A download a build used: its file, and what becomes of it once the dataset is
@@ -286,13 +405,15 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
     service = downloads.service_for(data_dir)
     progress_for = _progress_for(dataset_id, index, bus)
 
-    def download(url: str, size: int | None, sha256: str | None, label: str, key: str, file_name: str, keep_as: str | None) -> Path:
+    def download(
+        url: str, size: int | None, sha256: str | None, label: str, key: str, file_name: str, keep_as: str | None, limit: int | None = None
+    ) -> Path:
         found = service.find(dataset_id, key, url, size)
         if found is None:
             found = service.start(
                 url, label, file_name, expected_bytes=size, sha256=sha256,
                 purpose={"kind": "dataset", "dataset_id": dataset_id, "key": key, "source": index},
-                note=f"Started for a dataset: {label}.",
+                note=f"Started for a dataset: {label}.", limit_bytes=limit,
             )  # fmt: skip
         elif found["state"] == "paused":
             found = service.resume(found["id"])  # the person made the dataset again: they want it
@@ -312,7 +433,7 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
     return download
 
 
-def _decoder(staging: Path, should_stop, progress_for):
+def _decoder(staging: Path, should_stop, progress_for, data_dir: Path | None = None):
     """`decode(entry)` for a Hub source: `hub_rows.read_parquet` on one Parquet file, in a
     child process (as reading is), each in a folder of its own under `staging`."""
 
@@ -322,7 +443,7 @@ def _decoder(staging: Path, should_stop, progress_for):
         progress = progress_for("decode", entry["label"])
         try:
             if READ_IN_CHILD:
-                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), HUB_READ)
+                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), HUB_READ, data_dir=data_dir)
             return HUB_READ([entry], out, lambda done, total, _: progress(done, total))
         finally:
             shutil.rmtree(out, ignore_errors=True)
@@ -340,6 +461,7 @@ def _gather(
     are downloaded files, where they are, each added to `used`.
     """
     used = [] if used is None else used
+    budget = _Budget()
     kept = staging / "sources"
     kept.mkdir(parents=True, exist_ok=True)
     manifest: list[build_process.Entry] = []
@@ -356,14 +478,20 @@ def _gather(
         if isinstance(source, src.FolderSource):
             summary.update(path=source.path, extensions=source.extensions)
             for relative, path, kind in ex.find_files(Path(source.path), source.extensions):
+                try:
+                    budget.take(path.stat().st_size, f"{source.path}/{relative}")
+                except OSError:
+                    pass  # reading it says why
                 add(relative, path, kind)
         elif isinstance(source, src.UploadSource):
+            budget.take(up.get_upload(data_dir, source.id).bytes, summary["label"])
             info, path = up.use_upload(data_dir, source.id)
             copy = src.resolve_inside(kept, f"{number}-{info.name}")
             shutil.copyfile(path, copy)
             summary.update(upload_id=info.id, bytes=info.bytes)
             add(info.name, copy, ex.kind_for_name(info.name) or "text")
         elif isinstance(source, src.TextSource):
+            budget.take(len(source.text.encode("utf-8")), source.title)
             name = src.safe_file_name(source.title, "pasted")
             copy = src.resolve_inside(kept, f"{number}-{name}" + ("" if name.endswith(".txt") else ".txt"))
             copy.write_bytes(source.text.encode("utf-8"))
@@ -372,9 +500,12 @@ def _gather(
             add("sample.txt", SAMPLE_PATH, "text")
         elif isinstance(source, src.HubSource):
             progress_for = _progress_for(dataset_id, index, bus)
-            decode = _decoder(staging, should_stop, progress_for)
+            decode = _decoder(staging, should_stop, progress_for, data_dir)
             download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
-            text, provenance = hub.gather(source, kept, number, should_stop, progress_for, decode, download=download)
+            text, provenance = hub.gather(
+                source, kept, number, should_stop, progress_for, decode, download=download,
+                room=lambda listed: _check_room(data_dir, listed, 0, 0, "now"), take=budget.take,
+            )  # fmt: skip
             summary.update(provenance)
             add(summary["label"], text, "text")
         else:  # fetched: an address the person gave, or a public text
@@ -386,9 +517,15 @@ def _gather(
             else:
                 url, size = source.url, source.confirmed_bytes
             name = src.safe_file_name(url.rstrip("/").rsplit("/", 1)[-1].split("?", 1)[0], "download")
-            if source.confirmed_bytes is not None and size > src.MAX_BYTES:
+            unknown = size == "unknown"  # the person confirmed a file whose server states no size, up to the cap
+            if source.confirmed_bytes is not None and (unknown or size > src.MAX_BYTES):
+                if not unknown:
+                    budget.take(size, summary["label"])  # before any of it is fetched
                 download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
-                path = download(url, size, sha256, summary["label"], f"source {index}", name, f"{number}-{name}")
+                path = download(url, None if unknown else size, sha256, summary["label"], f"source {index}", name,
+                                f"{number}-{name}", budget.left() if unknown else None)  # fmt: skip
+                if unknown:
+                    budget.take(path.stat().st_size, summary["label"])
                 found = downloads.service_for(data_dir).detail(used[-1].download_id)
                 fetched = fe.fetched_from_file(url, found["source"]["final_url"] or url, found["source"]["content_type"], path)
                 summary.update(url=url, final_url=fetched.final_url, fetched_at=found["timing"]["finished_at"],
@@ -402,6 +539,7 @@ def _gather(
                 fetched = _download(dataset_id, index, summary["label"], url, bus, should_stop)
             except fe.TooLarge as error:
                 raise _not_confirmed(url, error.size) from None
+            budget.take(len(fetched.data), summary["label"])
             copy = src.resolve_inside(kept, f"{number}-{name}")
             copy.write_bytes(fetched.data)
             summary.update(
@@ -426,10 +564,13 @@ def _gather(
 # ---------------------------------------------------------------- reading, and the result
 
 
-def _read_in_child(manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None) -> dict:
+def _read_in_child(
+    manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None, data_dir: Path | None = None
+) -> dict:
     """`read` (`READ`, unless given) in a child process writing into `out`, with
-    `options` as its keywords, ended if the build stops or takes too long; returns the
-    `result.json` it writes."""
+    `options` as its keywords, ended if the build stops or takes too long, or (given the
+    `data_dir`) if the disk falls below the downloads' reserve while it writes; returns
+    the `result.json` it writes."""
     # A large build is given time by its size: the first 100 MB in the first two minutes,
     # then at least a megabyte a second (streaming reads ten to twenty times that).
     size = 0
@@ -443,10 +584,25 @@ def _read_in_child(manifest: list, out: Path, should_stop, progress, read=None, 
     cpu_seconds = build_process.CPU_LIMIT_SECONDS + extra
     process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
     deadline = time.monotonic() + seconds
+    service = downloads.service_for(data_dir) if data_dir is not None else None
+    reserve = service.reserve() if service is not None else 0
+    looked = time.monotonic()
     try:
         while True:
             if should_stop():
                 raise _Stopped
+            if service is not None and time.monotonic() - looked >= DISK_CHECK_SECONDS:
+                looked = time.monotonic()
+                free = hardware._probe(service.free_bytes, service.root)
+                if free is not None and free < reserve:
+                    # Stopped before it fills the disk; what it wrote goes with the staging folder.
+                    raise LabError(
+                        "disk_low",
+                        f"The disk ran low while the dataset was being made ({hardware.gigabytes(free)} free; the lab always "
+                        f"leaves {hardware.gigabytes(reserve)}), so it was stopped and what it had written was removed.",
+                        "Free some space on the disk that holds the lab's data folder, then retry the dataset.",
+                        status=507,
+                    )
             if time.monotonic() > deadline:
                 raise LabError(
                     "dataset_failed",
@@ -573,8 +729,11 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         staging.mkdir(parents=True)
         manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set, used)
         options = {"cleaning": cleaning} if cleaning else {}
+        # Again, now the text is all here: its records, and a cleaned copy of the largest file.
+        sizes = [Path(entry["file"]).stat().st_size for entry in manifest if Path(entry["file"]).is_file()]
+        _check_room(data_dir, 0, int(sum(sizes) * RECORDS_PER_TEXT_BYTE), max(sizes, default=0) if cleaning else 0, "now its sources are in")
         if READ_IN_CHILD:
-            result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options)
+            result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options, data_dir=data_dir)
         else:
             result = READ(manifest, staging, progress, **options)
         finished = _finished(info, sources, summaries, result)
@@ -631,6 +790,13 @@ def _place_downloads(data_dir: Path, directory: Path, used: list[_Used]) -> None
         if item.keep_as is not None:
             target = src.resolve_inside(directory / "sources", item.keep_as)
             target.parent.mkdir(parents=True, exist_ok=True)
+            # A rename: the dataset's folder and the downloads folder are both in the data
+            # folder, so on one file system, and a file of many gigabytes moves at once
+            # without being copied. A dataset kept in another storage location (Task 35)
+            # breaks that: `os.replace` fails across file systems, and moving it there
+            # must copy, check the copy against the download's SHA-256, then remove the
+            # original. `test_a_downloaded_file_is_moved_into_its_dataset_not_copied`
+            # holds the assumption.
             os.replace(item.path, target)
             service.placed(item.download_id, target, "moved")
         else:
@@ -765,6 +931,7 @@ def create(
     steps = check_cleaning(cleaning)
     checked = check_sources(data_dir, source_dir, sources)
     if needs_background(data_dir, checked):
+        _check_room(data_dir, *_planned(data_dir, checked, steps), "")
         return _in_background(data_dir, info, checked, bus, steps)
 
     # Small: done here. Written into a hidden directory and renamed into place, so a
@@ -813,4 +980,5 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 status=409,
             ) from None
         checked = check_sources(data_dir, None, sources)
+        _check_room(data_dir, *_planned(data_dir, checked, steps), "")
         return _in_background(data_dir, info, checked, bus or _Publisher(), steps)

@@ -46,6 +46,10 @@ PROGRESS_EVERY = 16
 # source). Learning merges is plain Python that counts every chunk of its text, so a
 # larger text would take far longer and more memory for much the same merges.
 BPE_TRAIN_CHARS = 50_000_000
+# A character tokeniser of a training split up to this many characters is trained in the
+# request (a moment); a larger one on a thread of its own, reported as a byte-pair one is
+# (`tokeniser.ready` or `tokeniser.failed`), since reading 20 GB takes minutes.
+CHAR_IN_REQUEST_CHARS = 50_000_000
 
 _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
@@ -133,6 +137,9 @@ BPE_TRAIN: bpe_process.Train = bpe_process._train
 # stopping an app ends its own children (`stop_training`).
 _children: dict[str, tuple[Path, SpawnProcess]] = {}
 _children_lock = threading.Lock()
+# Character tokenisers training on a thread of their own (a large dataset), by id, with
+# the data folder and the flag that stops them. The tasks list reads this too.
+_char_training: dict[str, tuple[Path, threading.Event]] = {}
 
 # How often the watcher looks up from the queue to see whether the child has died.
 _WATCH_SECONDS = 0.25
@@ -223,6 +230,9 @@ def stop_training(data_dir: Path, timeout: float = 2.0) -> None:
         ours = [(tokeniser_id, process) for tokeniser_id, (owner, process) in _children.items() if owner == Path(data_dir)]
         for tokeniser_id, _ in ours:
             del _children[tokeniser_id]
+        for tokeniser_id, (owner, stop) in list(_char_training.items()):
+            if owner == Path(data_dir):
+                stop.set()  # ends at its next piece; marked failed by it, or at the next start
     for _, process in ours:
         process.terminate()
     for _, process in ours:
@@ -260,14 +270,21 @@ def create_tokeniser(
     source = split_source(data_dir, dataset, "train")
 
     if type == "char":
-        # A character tokeniser trains in a moment, so it is trained here, before replying:
-        # every distinct character, in sorted order, as `CharTokeniser.train` collects
+        # Every distinct character, in sorted order, as `CharTokeniser.train` collects
         # them, the split read a piece at a time so a large one is never held whole.
-        seen: set[str] = set()
-        for piece in iter_source(source):
-            seen.update(piece)
-        tokeniser = CharTokeniser(sorted(seen))
-        return _save_trained(data_dir, bus, _new_info(type, dataset_id, tokeniser.vocab_size), tokeniser)
+        # A small split is done here, before replying; a large one in the background.
+        if dataset.train_chars <= CHAR_IN_REQUEST_CHARS:
+            tokeniser = CharTokeniser(sorted(_characters(source, lambda: False)))
+            return _save_trained(data_dir, bus, _new_info(type, dataset_id, tokeniser.vocab_size), tokeniser)
+        info = _new_info(type, dataset_id, 0)  # its size is known once its characters are
+        directory = _tokenisers_dir(data_dir) / info.id
+        directory.mkdir(parents=True, exist_ok=True)
+        _write_json(directory / "info.json", asdict(info))
+        stop = threading.Event()
+        with _children_lock:
+            _char_training[info.id] = (Path(data_dir), stop)
+        threading.Thread(target=_train_chars, args=(data_dir, bus, info, source, stop), name=f"tokeniser-{info.id}", daemon=True).start()
+        return info
 
     text = _start_of(source, BPE_TRAIN_CHARS)
 
@@ -285,6 +302,36 @@ def create_tokeniser(
     )
     watcher.start()
     return info
+
+
+def _characters(source: dict, should_stop) -> set[str]:
+    """Every distinct character of a split, read a piece at a time."""
+    seen: set[str] = set()
+    for piece in iter_source(source):
+        if should_stop():
+            raise InterruptedError
+        seen.update(piece)
+    return seen
+
+
+def _train_chars(data_dir: Path, bus: Publisher, info: TokeniserInfo, source: dict, stop: threading.Event) -> None:
+    """Train a character tokeniser of a large split on its own thread, saying how it ended."""
+    try:
+        tokeniser = CharTokeniser(sorted(_characters(source, stop.is_set)))
+        _save_trained(data_dir, bus, info, tokeniser)
+    except Exception as error:  # kept on the tokeniser for the person to see
+        stopped = isinstance(error, InterruptedError)
+        _mark_failed(data_dir, info, {
+            "code": "tokeniser_interrupted" if stopped else "tokeniser_failed",
+            "message": "Training was interrupted because the lab stopped." if stopped else f"Training failed ({type(error).__name__}).",
+            "hint": "Train it again." if stopped else "Try again; if it fails again, the lab's log has the details.",
+        })  # fmt: skip
+        if not stopped:
+            logger.exception("Training character tokeniser %s failed", info.id)
+        bus.publish({"type": "tokeniser.failed", "tokeniser_id": info.id})
+    finally:
+        with _children_lock:
+            _char_training.pop(info.id, None)
 
 
 def _start_of(source: dict, chars: int) -> str:

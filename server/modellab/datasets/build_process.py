@@ -25,9 +25,11 @@ request itself: the same code, just not in a child.
 **Large files are never held whole.** A plain-text file over `STREAM_ABOVE_BYTES` is read
 a piece at a time (`extract.decode_stream`), in three passes: once to check it is text
 throughout (so nothing is counted from a file that turns out not to be), once to clean it
-a run of passages at a time (`records.stream_passages`, `Cleaner.clean_passages`) into a
-temporary file while counting it (`TextStats.add_stream`), and once to split that into
-its training and validation records (`SplitWriter.add_stream`). Each stage gives exactly
+a run of passages at a time (`records.stream_passages`, `Cleaner.clean_passages`) while
+counting it (`TextStats.add_stream`), and once to split it into its training and
+validation records (`SplitWriter.add_stream`). With cleaning steps the cleaned text is
+written to a temporary file between the last two passes (as large as the file at most,
+removed after); with none, nothing is written but the records. Each stage gives exactly
 what the whole file read at once would: the same passages, rows, hashes and counts.
 What stays in memory is a few pieces and the counts (and, if asked for, the duplicate
 steps' memory of passages seen). A page or PDF over the 50 MB a fetch holds cannot be
@@ -249,6 +251,26 @@ def _read_large(entry: Entry, out: Path, doc: int, cleaner: Cleaner, stats: Text
         return str(error)
     except OSError as error:
         return f"Could not be read ({error.strerror})."
+    if not cleaner.steps:
+        # Nothing to clean: counted as it is read, then split from the file itself, with
+        # no copy of it written (a copy would need as much room again as the file).
+        chars, start = 0, ""
+
+        def counted():
+            nonlocal chars, start
+            for run in _passage_runs(decode_stream(path, encoding, PIECE_BYTES), CLEAN_CHARS):
+                text = cleaner.clean_passages(run)  # counts the passages, changes nothing
+                chars += len(text)
+                if len(start) < PREVIEW_CHARS:
+                    start = (start + text)[:PREVIEW_CHARS]
+                yield text
+
+        stats.add_stream(counted())
+        cut = chars - int(chars * VALIDATION_FRACTION)
+        parts = _Cut(decode_stream(path, encoding, PIECE_BYTES), cut)
+        train.add_stream(doc, entry["source"], entry["path"], 0, parts.before())
+        val.add_stream(doc, entry["source"], entry["path"], cut, parts.after())
+        return chars, start
     cleaned_path = out / f".cleaned-{doc}.txt"
     chars, start = 0, ""
     try:

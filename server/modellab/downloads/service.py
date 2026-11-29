@@ -471,9 +471,9 @@ class DownloadService(DownloadRecords):
                 now = time.time()
                 waits = []
                 free = self.settings["concurrency"] - len(self._workers)
-                for record in sorted(self._records.values(), key=_queue_order):
-                    if record["state"] != "queued" or record["id"] in self._workers:
-                        continue
+                # Only what waits is put in order: the history, however long, is passed over.
+                waiting = [r for r in self._records.values() if r["state"] == "queued" and r["id"] not in self._workers]
+                for record in sorted(waiting, key=_queue_order):
                     due = _epoch(record.get("next_attempt_at")) or 0.0
                     if due > now:
                         waits.append(due - now)

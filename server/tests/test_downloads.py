@@ -712,7 +712,47 @@ def test_the_app_has_a_download_manager_that_stops_with_it(tmp_path):
     with TestClient(app) as client:
         assert client.get("/api/downloads/plan").json()["counts"] == {"active": 0, "waiting": 0, "paused": 0, "attention": 0}
         assert app.state.downloads._thread.is_alive()
-    assert app.state.downloads._closed
+    assert not app.state.downloads._thread.is_alive()
+
+
+def test_no_download_thread_is_left_once_the_manager_is_closed(site, manager):
+    site.files["f.bin"] = Served(payload(400_000), rate=200_000)
+    service = manager()
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=400_000)
+    until(lambda: service.get(made["id"])["received_bytes"] > 0)
+    service.close()
+    names = {thread.name for thread in threading.enumerate() if thread.is_alive()}
+    assert "downloads" not in names and f"download-{made['id']}" not in names
+
+
+def test_a_downloaded_file_is_moved_into_its_dataset_not_copied(site, api, small_limits):
+    """The dataset's folder and the downloads folder are on one file system (both in the
+    data folder), so the file is renamed, not copied: the same file, by inode, ends up in
+    the dataset. A storage location elsewhere (Task 35) must change this."""
+    import os
+
+    lab, service, _ = api
+    text = story_text(150_000, seed=21)
+    site.files["big.txt"] = Served(text)
+    inodes = {}
+    real = service.placed
+
+    def placed(download_id, where, how):
+        inodes["placed"] = os.stat(where).st_ino
+        return real(download_id, where, how)
+
+    service.placed = placed
+    real_wait = service.wait
+
+    def wait(download_id, should_stop, on_update=None):
+        path = real_wait(download_id, should_stop, on_update)
+        inodes["downloaded"] = os.stat(path).st_ino
+        return path
+
+    service.wait = wait
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": len(text)}
+    assert made(lab, lab.client.post("/api/datasets", json={"name": "big", "sources": [source]}).json()["id"]).status == "ready"
+    assert inodes["placed"] == inodes["downloaded"]
 
 
 def test_checking_a_large_file_leaves_a_training_thread_its_speed(tmp_path):
@@ -752,7 +792,8 @@ def test_checking_a_large_file_leaves_a_training_thread_its_speed(tmp_path):
     finally:
         hashing.set()
         thread.join()
-    assert together > 0.6 * alone, f"{together:.0f} steps a second while hashing, {alone:.0f} alone"
+    # Loose, for small or busy machines: holding the lock throughout would leave it near nothing.
+    assert together > 0.3 * alone, f"{together:.0f} steps a second while hashing, {alone:.0f} alone"
 
 
 # ---------------------------------------------------------------- datasets made through downloads
@@ -1137,3 +1178,87 @@ def test_raising_the_speed_limit_takes_effect_at_once(site, manager):
     service.update_settings({"rate_limit_bytes_per_second": None})
     settle(service, made["id"])
     assert time.monotonic() - began < 2.0  # at 16 kB/s what was left would take over 20 s
+
+
+# ---------------------------------------------------------------- the cap and the disk, across a build
+
+
+def test_the_sources_together_are_held_to_the_cap_before_anything_is_fetched(site, api, small_limits, monkeypatch):
+    lab, _, _ = api
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", "500000")
+    sources = [{"type": "url", "url": site.url(name), "confirmed_bytes": 300_000} for name in ("a.txt", "b.txt")]
+    r = lab.client.post("/api/datasets", json={"name": "two", "sources": sources})
+    assert r.status_code == 413 and r.json()["error"]["code"] == "dataset_too_large" and site.requests == []
+
+
+def test_a_build_that_would_not_fit_is_refused_with_the_numbers(site, api, small_limits):
+    lab, service, _ = api
+    service.reserve_bytes = 1_000_000
+    service.free_bytes = lambda path: 1_400_000
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": 300_000}
+    r = lab.client.post("/api/datasets", json={"name": "big", "sources": [source], "cleaning": [{"name": "nfc"}]})
+    error = r.json()["error"]
+    assert r.status_code == 507 and error["code"] == "disk_low" and site.requests == []
+    # 300 kB downloaded, 225 kB of records (0.75 of the text), 300 kB for a cleaned copy.
+    assert "downloaded" in error["message"] and "cleaned copy" in error["message"] and "1 MB free" in error["message"]
+
+
+def test_running_low_on_disk_while_a_dataset_is_read_stops_it_and_removes_what_it_wrote(api, child_reads, monkeypatch, tmp_path):
+    import dataset_children
+
+    from modellab.datasets import builds, store
+
+    lab, service, _ = api
+    free = {"bytes": 10**12}
+    service.reserve_bytes = 1_000_000
+    service.free_bytes = lambda path: free["bytes"]
+    monkeypatch.setattr(builds, "READ", dataset_children.sleeping_read)
+    folder = tmp_path / "texts"
+    folder.mkdir()
+    (folder / "a.txt").write_text("words " * 2_000_000, encoding="utf-8")  # 12 MB: read in the background
+    dataset_id = lab.client.post("/api/datasets", json={"name": "big", "sources": [{"type": "folder", "path": str(folder)}]}).json()["id"]
+    until(lambda: any(path.name.startswith(".staging-") for path in (lab.data_dir / "datasets").iterdir()))
+    free["bytes"] = 500_000  # something else filled the disk
+    info = made(lab, dataset_id, timeout=10)
+    assert info.status == "failed" and info.error["code"] == "disk_low" and "what it had written was removed" in info.error["message"]
+    assert not any(path.name.startswith(".staging-") for path in (lab.data_dir / "datasets").iterdir())
+    assert store.read_dataset(lab.data_dir, dataset_id).status == "failed"
+
+
+def test_a_file_of_unknown_size_is_taken_once_confirmed_and_held_to_what_the_cap_leaves(site, api, small_limits, monkeypatch):
+    lab, service, _ = api
+    text = story_text(120_000, seed=13)
+    site.files["big.txt"] = Served(text, no_length=True)
+    unconfirmed = made(lab, lab.client.post("/api/datasets", json={"name": "u", "sources": [{"type": "url", "url": site.url("big.txt")}]}).json()["id"])
+    assert unconfirmed.error["code"] == "download_not_confirmed" and '"unknown"' in unconfirmed.error["hint"]
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": "unknown"}
+    info = made(lab, lab.client.post("/api/datasets", json={"name": "u", "sources": [source]}).json()["id"])
+    assert info.status == "ready", info.error
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", "100000")  # less than the file: stopped as it arrives
+    dataset_id = lab.client.post("/api/datasets", json={"name": "capped", "sources": [source]}).json()["id"]
+    until(lambda: service.for_dataset(dataset_id) and service.for_dataset(dataset_id)[0]["state"] == "needs_attention")
+    assert service.for_dataset(dataset_id)[0]["error"]["code"] == "too_large"
+    lab.client.post(f"/api/datasets/{dataset_id}/cancel")
+
+
+def test_downloads_leave_three_checkpoints_of_the_run_ahead_free(tmp_path):
+    service = dl.DownloadService(tmp_path / "data", **{**FAST_OPTIONS, "reserve_bytes": 1_000_000_000})
+    assert service.reserve() == 1_000_000_000
+    service.checkpoint_bytes = lambda: 500_000_000
+    assert service.reserve() == 1_500_000_000
+    service.checkpoint_bytes = lambda: 1 / 0  # an estimate that fails is no reason to refuse
+    assert service.reserve() == 1_000_000_000
+
+
+def test_the_worker_says_how_large_a_checkpoint_of_the_run_ahead_is(lab):
+    from test_runs_api import sample_config, start
+
+    assert lab.app.state.worker.checkpoint_bytes_ahead() is None
+    config = sample_config(lab, steps=100_000, eval_interval=100_000, checkpoint_interval=100_000)
+    first, second = start(lab, config), start(lab, config)
+    try:
+        until(lambda: lab.app.state.worker.active_run_id == first["id"])
+        assert lab.app.state.worker.checkpoint_bytes_ahead() > 0
+    finally:
+        lab.client.post(f"/api/runs/{second['id']}/stop")
+        lab.client.post(f"/api/runs/{first['id']}/stop")

@@ -295,6 +295,34 @@ class TrainingWorker:
         are already waiting (they go first). Call with `_changed` held."""
         return self._run_id is not None or self._starting is not None or bool(self.store.queue())
 
+    def checkpoint_bytes_ahead(self) -> int | None:
+        """One full checkpoint's size for the run training now, or else for the first in
+        the queue (its latest checkpoint, or its kind's estimate), or None with neither.
+        Downloads and dataset builds leave three of these free (`downloads.service`), so
+        they never push a run into the low-disk stop (`hardware.LowDiskGuard`)."""
+        with self._changed:
+            active, size = self._run_id, self._checkpoint_bytes
+        if active is not None:
+            return size() or self.store.latest_checkpoint_bytes(active)
+        queued = self.store.queue()
+        if not queued:
+            return None
+        try:
+            run = self.store.get(queued[0], measure=False)
+            latest = self.store.latest_checkpoint_bytes(run.id)
+            if latest:
+                return latest
+            # Here: the worker needs it for nothing else.
+            from modellab.tokenisers.store import get_tokeniser
+
+            tokeniser_id = run.config.get("tokeniser_id")
+            vocab_size = get_tokeniser(self.data_dir, tokeniser_id).vocab_size if tokeniser_id else None
+            estimate = getattr(registry.get(run.kind), "disk_estimate", None)
+            disk = estimate(run.config, vocab_size) if estimate is not None else None
+            return disk["checkpoint_bytes"] // disk["checkpoints"] if disk and disk.get("checkpoints") else None
+        except LabError:
+            return None
+
     def check_queue_room(self, joining: int = 1) -> None:
         """Raise `queue_full` unless `joining` more runs can wait in the queue.
 

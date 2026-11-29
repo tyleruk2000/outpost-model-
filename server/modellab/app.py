@@ -182,7 +182,7 @@ def create_app(
     encoded.clear_temporary_files(data_dir)
     mark_interrupted_runs(runs)
     # Every download's record is read now; those cut short carry on once the lab is serving.
-    app.state.downloads = downloads.open_service(data_dir, app.state.bus)
+    app.state.downloads = downloads.open_service(data_dir, app.state.bus, checkpoint_bytes=app.state.worker.checkpoint_bytes_ahead)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker)
     app.state.bus.listen(app.state.tasks.listen)

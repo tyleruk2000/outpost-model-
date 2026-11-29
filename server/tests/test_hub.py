@@ -404,11 +404,12 @@ def test_a_dataset_with_only_a_loading_script_is_refused_with_the_reason(lab, si
 def test_a_split_with_files_over_50_mb_says_what_it_would_download(lab, site):
     train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
     assert train["fetchable"] is True and train["needs_download"] is True and train["reason"] is None
-    assert train["largest_file_bytes"] == 60_000_000 and train["download_bytes"] == 60_000_000
+    assert train["needs_confirmation"] is True and train["download_bytes_at_most"] == train["parquet_bytes"]
+    assert train["largest_file_bytes"] == 60_000_000
     mixed = lab.client.get("/api/hub/datasets/lab/mixed").json()["configs"][0]["splits"][0]
-    assert mixed["fetchable"] is True and mixed["needs_download"] is True and mixed["download_bytes"] == 60_000_000
+    assert mixed["needs_download"] is True and mixed["download_bytes_at_most"] == mixed["parquet_bytes"] > 60_000_000
     small = lab.client.get("/api/hub/datasets/lab/stories").json()["configs"][0]["splits"][0]
-    assert small["needs_download"] is False and small["download_bytes"] == 0
+    assert small["needs_download"] is False and small["needs_confirmation"] is False
 
 
 def test_a_split_whose_first_file_is_larger_than_a_dataset_may_take_says_so(lab, site, monkeypatch):
@@ -524,7 +525,7 @@ def test_conversations_and_lists_of_texts_are_flattened(lab, site):
         ({"id": "lab/stories", "split": "train", "column": "missing"}, "hub_column_not_found", "missing"),
         ({"id": "lab/script", "split": "train", "column": "text"}, "hub_no_parquet", "loading script"),
         ({"id": "lab/gated", "split": "train", "column": "text"}, "hub_gated", "gated"),
-        ({"id": "lab/huge", "split": "train", "column": "text"}, "download_not_confirmed", "60 MB in all"),
+        ({"id": "lab/huge", "split": "train", "column": "text"}, "download_not_confirmed", "may fetch up to 60 MB"),
         ({"id": "lab/elsewhere", "split": "train", "column": "text"}, "fetch_failed", "not a public internet address"),
         ({"id": "lab/stories", "split": "test", "column": "text"}, "hub_split_not_found", "test"),
         ({"id": "lab/stories", "config": "nope", "split": "train", "column": "text"}, "hub_config_not_found", "nope"),
@@ -552,13 +553,22 @@ def test_a_cut_in_the_second_file_takes_the_first_whole(lab, site):
     assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(150))
 
 
-def test_a_later_file_too_large_ends_the_taking_and_keeps_what_was_taken(lab, site):
+def test_a_split_that_could_fetch_more_than_50_mb_is_refused_unconfirmed_fetching_nothing(lab, site):
     info = wait_built(lab, make(lab, id="lab/mixed", split="train", column="text")["id"])
-    assert info.status == "ready", info.error
-    (summary,) = info.sources
-    assert summary["taken"] == "first 100 rows of 300" and summary["complete"] is False
-    assert summary["note"].startswith("Stopped before file 2 of 3: This Parquet file is 60 MB")
-    assert fetched_files(site) == ["/storage/lab/mixed/train/0000.parquet"]
+    assert info.status == "failed" and info.error["code"] == "download_not_confirmed"
+    assert "up to" in info.error["message"] and fetched_files(site) == []
+
+
+def test_many_small_files_or_a_large_text_budget_need_confirming_too(lab, site, monkeypatch):
+    sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
+    monkeypatch.setattr(hub, "FILE_LIMIT", max(sizes) + 1)  # no file is large, but together they are
+    unconfirmed = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    assert unconfirmed.error["code"] == "download_not_confirmed" and fetched_files(site) == []
+    confirmed = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sum(sizes))["id"])
+    assert confirmed.status == "ready", confirmed.error
+    monkeypatch.setattr(hub, "FILE_LIMIT", 50_000_000)
+    budget = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text", max_bytes=60_000_000)["id"])
+    assert budget.status == "failed" and budget.error["code"] == "download_not_confirmed"
 
 
 def test_a_renamed_dataset_is_built_under_its_current_name(lab, site):
@@ -821,3 +831,21 @@ def test_a_downloaded_hub_file_with_the_wrong_checksum_needs_attention(lab, site
     assert download["error"]["code"] == "checksum_mismatch"
     assert store.read_dataset(lab.data_dir, made["id"]).status == "building"  # waiting: the person can retry or cancel
     assert lab.client.post(f"/api/datasets/{made['id']}/cancel").status_code == 200
+
+
+def test_a_confirmed_split_that_would_not_fit_on_the_disk_is_refused_before_anything_is_fetched(lab, site, monkeypatch):
+    from modellab.downloads import service as dl
+
+    service = dl.open_service(lab.data_dir, None, reserve_bytes=1_000_000, free_bytes=lambda path: 1_000_000 + 1_000)
+    service.start_scheduler()
+    lab.app.state.downloads = service
+    try:
+        monkeypatch.setattr(hub, "FILE_LIMIT", 1000)
+        sizes = sum(len(_BYTES[("lab/stories", "train", index)]) for index in range(3))
+        body = {"name": "hub", "sources": [{"type": "hub", "config": "default", "id": "lab/stories", "split": "train",
+                                            "column": "text", "confirmed_bytes": sizes}]}  # fmt: skip
+        r = lab.client.post("/api/datasets", json=body)
+        assert r.status_code == 507 and r.json()["error"]["code"] == "disk_low"
+        assert "the lab always leaves 1 MB" in r.json()["error"]["message"] and site.requests == []
+    finally:
+        dl.close_service(lab.data_dir)

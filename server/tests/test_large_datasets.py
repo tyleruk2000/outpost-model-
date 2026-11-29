@@ -129,3 +129,32 @@ def test_the_cap_is_read_from_the_environment(monkeypatch):
     with pytest.raises(LabError) as caught:
         sources.max_dataset_bytes()
     assert caught.value.code == "bad_max_dataset_bytes"
+
+
+def test_the_duplicate_steps_stop_with_the_reason_before_they_run_out_of_memory(monkeypatch):
+    from modellab.datasets import cleaning
+
+    monkeypatch.setattr(cleaning, "REMEMBERED_BYTES", 110 * 50)  # fifty passages' worth, scaled down
+    cleaner = cleaning.Cleaner([cleaning.CleaningStep(name="exact_duplicates")])
+    with pytest.raises(LabError) as caught:
+        cleaner.clean_passages([f"passage {i}\n\n" for i in range(100)])
+    assert caught.value.code == "cleaning_too_large" and "51 passages" in caught.value.message
+    assert "2 GB" in caught.value.message and "without that step" in caught.value.hint
+
+
+def test_a_character_tokeniser_of_a_large_split_is_trained_in_the_background(lab, monkeypatch):
+    import time
+
+    from modellab.tokenisers import store as tokenisers
+
+    dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
+    small = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    assert small["status"] == "ready"
+    monkeypatch.setattr(tokenisers, "CHAR_IN_REQUEST_CHARS", 10)  # the sample counts as large
+    large = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    assert large["status"] == "training"
+    deadline = time.monotonic() + 10
+    while (found := lab.client.get(f"/api/tokenisers/{large['id']}").json())["status"] == "training":
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    assert found["status"] == "ready" and found["vocab_size"] == small["vocab_size"]
