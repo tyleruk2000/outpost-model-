@@ -64,8 +64,9 @@ def attention(lab, run_id: str, **body):
     return lab.client.post(f"/api/runs/{run_id}/timeline/attention", json=body)
 
 
-def vocab_map(lab, run_id: str, steps: list[int] | None = None):
-    return lab.client.get(f"/api/runs/{run_id}/timeline/vocab-map", params={"steps": steps} if steps else None)
+def vocab_map(lab, run_id: str, steps: list[int] | None = None, reference_step: int | None = None):
+    params = {key: value for key, value in (("steps", steps), ("reference_step", reference_step)) if value}
+    return lab.client.get(f"/api/runs/{run_id}/timeline/vocab-map", params=params or None)
 
 
 def surprise(lab, run_id: str, **body):
@@ -362,3 +363,12 @@ def test_surprise_takes_at_most_512_tokens(trained_lab, run):
     refused = error(surprise(trained_lab, run["id"], text="a" * 513))
     assert refused["code"] == "text_too_long" and "512" in refused["message"]
     assert len(ok(surprise(trained_lab, run["id"], text="a" * 512, steps=[5]))["losses"][0]) == 512
+
+
+def test_the_map_route_takes_a_reference_step(trained_lab, run):
+    found = ok(vocab_map(trained_lab, run["id"], [5, 10], reference_step=20))
+    assert found["reference_step"] == 20
+    assert found["frames"] == timeline.vocab_map(trained_lab.data_dir, run["id"], [5, 10], reference_step=20)["frames"]
+    assert len(found["fit"]) == 2 and found["unreadable"] == []
+    refused = error(vocab_map(trained_lab, run["id"], [5], reference_step=7))
+    assert refused["code"] == "bad_reference_step" and "7" in refused["message"]

@@ -257,10 +257,16 @@ def timeline_attention(run_id: str, body: TimelineAttentionRequest, request: Req
 
 
 @router.get("/api/runs/{run_id}/timeline/vocab-map")
-def timeline_vocab_map(run_id: str, request: Request, steps: Annotated[list[int] | None, Query()] = None) -> dict:
-    """`{steps, frames, explained, tokens, shown, of, chosen_by, reference_step, all_steps,
-    missing}`: the vocabulary map at each step asked for, turned to match the last step's."""
-    return timeline.vocab_map(request.app.state.data_dir, run_id, steps)
+def timeline_vocab_map(
+    run_id: str,
+    request: Request,
+    steps: Annotated[list[int] | None, Query()] = None,
+    reference_step: int | None = None,  # None: the run's final step; send back the first response's
+) -> dict:
+    """`{steps, frames, explained, fit, tokens, shown, of, chosen_by, reference_step,
+    all_steps, missing, unreadable}`: the vocabulary map at each step asked for, turned
+    to match the reference step's."""
+    return timeline.vocab_map(request.app.state.data_dir, run_id, steps, reference_step)
 
 
 @router.post("/api/runs/{run_id}/timeline/surprise")
