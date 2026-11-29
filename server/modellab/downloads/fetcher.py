@@ -253,6 +253,7 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
     transfer.remember({
         "etag": transfer.etag, "last_modified": transfer.last_modified, "served_by": host,
         "served_bytes": total, "resumed_at": have if append else 0,
+        "final_url": answer.final_url, "content_type": answer.headers.get("content-type"),
     })  # fmt: skip
 
     received = have if append else 0

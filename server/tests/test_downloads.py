@@ -165,6 +165,20 @@ def payload(size: int, seed: int = 0) -> bytes:
     return bytes(out[:size])
 
 
+@pytest.fixture(autouse=True)
+def _no_internet(monkeypatch):
+    """No test here may reach the internet: the fetcher's name lookups fail (the local
+    fixtures are addressed as 127.0.0.1, which needs none)."""
+    import socket
+
+    from modellab.datasets import fetch
+
+    def refuse(host: str, port: int) -> list[str]:
+        raise socket.gaierror(f"the tests do not look up {host}")
+
+    monkeypatch.setattr(fetch, "_lookup", refuse)
+
+
 FAST = fe.TimeRules(first_byte_seconds=2.0, min_bytes_per_second=1_000, speed_window_seconds=0.4, longest_seconds=None)
 
 
@@ -694,6 +708,9 @@ def test_checking_a_large_file_leaves_a_training_thread_its_speed(tmp_path):
     of Python's lock: a torch loop on another thread keeps most of its speed."""
     import torch
 
+    from modellab.config import apply_torch_threads, torch_threads
+
+    apply_torch_threads(torch_threads())  # as the lab runs: half the processors for PyTorch
     service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)  # its queue is never started: nothing is fetched
     record = service._records[service.start("https://example.org/big.bin", "Big", "big.bin")["id"]]
     part = service.part_path(record)
@@ -724,3 +741,198 @@ def test_checking_a_large_file_leaves_a_training_thread_its_speed(tmp_path):
         hashing.set()
         thread.join()
     assert together > 0.6 * alone, f"{together:.0f} steps a second while hashing, {alone:.0f} alone"
+
+
+# ---------------------------------------------------------------- datasets made through downloads
+
+
+def story_text(size: int, seed: int = 0) -> bytes:
+    """About `size` bytes of plain text in paragraphs, the same for the same seed."""
+    import random
+
+    rng = random.Random(seed)
+    words = ["the", "cat", "sat", "on", "a", "mat", "and", "dog", "ran", "far", "away", "home", "it's"]
+    out = []
+    length = 0
+    while length < size:
+        paragraph = " ".join(rng.choice(words) for _ in range(rng.randint(5, 60))) + ".\n\n"
+        out.append(paragraph)
+        length += len(paragraph)
+    return "".join(out).encode()[:size]
+
+
+@pytest.fixture
+def small_limits(monkeypatch):
+    """Files over 60 kB are large (fetched through a download), and a file over 100 kB is
+    read a piece at a time: the limits of 50 MB and 64 MiB, scaled down."""
+    from modellab.datasets import build_process, sources
+    from modellab.downloads import routes
+
+    for module in (sources, fe, build_process, routes):
+        monkeypatch.setattr(module, "MAX_BYTES", 60_000)
+    monkeypatch.setattr(build_process, "STREAM_ABOVE_BYTES", 100_000)
+    monkeypatch.setattr(build_process, "PIECE_BYTES", 16_384)
+    monkeypatch.setattr(build_process, "CLEAN_CHARS", 20_000)
+
+
+def made(lab, dataset_id: str, timeout: float = 20.0):
+    from modellab.datasets import store
+
+    until(lambda: store.read_dataset(lab.data_dir, dataset_id).status != "building", timeout)
+    return store.read_dataset(lab.data_dir, dataset_id)
+
+
+def test_a_large_web_file_is_downloaded_once_its_size_is_confirmed(site, api, small_limits):
+    from modellab.datasets import store
+
+    lab, service, _ = api
+    text = story_text(300_000)
+    site.files["big.txt"] = Served(text)
+    url = site.url("big.txt")
+    unconfirmed = made(lab, lab.client.post("/api/datasets", json={"name": "big", "sources": [{"type": "url", "url": url}]}).json()["id"])
+    assert unconfirmed.status == "failed" and unconfirmed.error["code"] == "download_not_confirmed"
+    size = lab.client.post("/api/downloads/check", json={"url": url}).json()
+    assert size["bytes"] == len(text) and size["needs_download"] is True
+    site.files["big.txt"].drops = [120_000]  # cut once part way: the download carries on
+    source = {"type": "url", "url": url, "confirmed_bytes": size["bytes"]}
+    info = made(lab, lab.client.post("/api/datasets", json={"name": "big", "sources": [source]}).json()["id"])
+    assert info.status == "ready", info.error
+    (summary,) = info.sources
+    assert summary["bytes"] == len(text) and summary["url"] == url
+    download = service.get(summary["download_id"])
+    # Read where it was downloaded, then moved into the dataset once it was ready.
+    assert download["placed"] == "moved" and download["placed_at"] == f"datasets/{info.id}/sources/1-big.txt"
+    assert (lab.data_dir / download["placed_at"]).read_bytes() == text
+    assert not (lab.data_dir / download["file_path"]).exists()
+    assert store.load_split(lab.data_dir, info.id, "train") + store.load_split(lab.data_dir, info.id, "val") == text.decode()
+    assert [request["range"] for request in site.requests if request["path"] == "/big.txt"].count("bytes=120000-") == 1
+
+
+def test_a_downloaded_dataset_read_in_pieces_is_the_one_read_whole(site, api, small_limits, monkeypatch, tmp_path):
+    """The same text, downloaded and read a piece at a time, and read at once from a
+    folder: the same records, statistics and fingerprint, with and without cleaning."""
+    from modellab.datasets import build_process
+
+    lab, service, _ = api
+    text = story_text(200_000, seed=3)
+    text = text[:50_000] + b"\r\n\r\n\n" + text[50_000:90_000] + b"\n\n\n\n" + text[90_000:]  # line-break runs to cut across
+    site.files["big.txt"] = Served(text)
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    (folder / "big.txt").write_bytes(text)
+    cleaning = [{"name": "whitespace"}, {"name": "exact_duplicates"}, {"name": "min_length", "min_chars": 30}]
+    for steps in (None, cleaning):
+        source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": len(text)}
+        body = {"name": "pieces", "sources": [source], **({"cleaning": steps} if steps else {})}
+        pieces = made(lab, lab.client.post("/api/datasets", json=body).json()["id"])
+        monkeypatch.setattr(build_process, "STREAM_ABOVE_BYTES", 10**12)
+        body = {"name": "whole", "sources": [{"type": "folder", "path": str(folder)}], **({"cleaning": steps} if steps else {})}
+        whole = lab.client.post("/api/datasets", json=body).json()
+        monkeypatch.setattr(build_process, "STREAM_ABOVE_BYTES", 100_000)
+        assert pieces.status == "ready" and whole["status"] == "ready"
+        assert pieces.fingerprint == whole["fingerprint"] and pieces.splits == whole["splits"]
+        assert pieces.stats == whole["stats"] and pieces.cleaning == whole["cleaning"] and pieces.preview == whole["preview"]
+        assert [entry["rows"] for entry in pieces.data_files] == [entry["rows"] for entry in whole["data_files"]]
+
+
+def test_a_large_public_text_needs_its_size_confirmed(api, monkeypatch):
+    lab, _, _ = api
+    r = lab.client.post("/api/datasets", json={"name": "t", "sources": [{"type": "public", "id": "tinystories-train"}]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "download_not_confirmed"
+    assert "1.9 GB" in r.json()["error"]["message"]
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", "1000000000")
+    source = {"type": "public", "id": "tinystories-train", "confirmed_bytes": 1_924_281_556}
+    r = lab.client.post("/api/datasets", json={"name": "t", "sources": [source]})
+    assert r.status_code == 413 and r.json()["error"]["code"] == "dataset_too_large"
+
+
+def test_a_dataset_trains_from_the_mapped_shards_of_a_downloaded_split(site, api, small_limits, monkeypatch):
+    """A dataset made through a download, its split encoded into shards that are mapped
+    rather than read into memory: the same batches as the ids in memory for the same
+    seed, and a run trains a few steps on it."""
+    import torch
+
+    from modellab.datasets import encoded, shards, store
+    from modellab.tokenisers.store import load_tokeniser
+    from modellab.training import loop
+    from tests.conftest import TINY_RUN_CONFIG
+
+    lab, _, _ = api
+    monkeypatch.setattr(shards, "MAP_ABOVE_BYTES", 0)
+    monkeypatch.setattr(shards, "SHARD_BYTES", 20_000)  # several shards
+    text = story_text(240_000, seed=5)
+    site.files["big.txt"] = Served(text)
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": len(text)}
+    info = made(lab, lab.client.post("/api/datasets", json={"name": "big", "sources": [source]}).json()["id"])
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": info.id, "type": "char"}).json()
+    mapped = encoded.token_source(lab.data_dir, info.id, tokeniser["id"], "train")
+    manifest = shards.read_manifest(encoded.shard_folder(lab.data_dir, info.id, tokeniser["id"]))
+    assert mapped.mapped and len(manifest["splits"]["train"]["shards"]) > 1
+    ids = torch.tensor(load_tokeniser(lab.data_dir, tokeniser["id"]).encode(store.load_split(lab.data_dir, info.id, "train")))
+    in_memory, from_shards = torch.Generator().manual_seed(7), torch.Generator().manual_seed(7)
+    for _ in range(10):
+        for a, b in zip(loop.get_batch(ids, 8, 32, in_memory), loop.get_batch(mapped, 8, 32, from_shards), strict=True):
+            assert torch.equal(a, b)
+    mapped.close()
+    config = {**TINY_RUN_CONFIG, "dataset_id": info.id, "tokeniser_id": tokeniser["id"], "steps": 3, "eval_interval": 3,
+              "checkpoint_interval": 3, "batch_size": 4, "block_size": 32, "n_embd": 32}  # fmt: skip
+    run = lab.client.post("/api/runs", json={"kind": "gpt", "config": config}).json()
+    until(lambda: lab.client.get(f"/api/runs/{run['id']}").json()["status"] in ("finished", "failed"), 30)
+    assert lab.client.get(f"/api/runs/{run['id']}").json()["status"] == "finished"
+
+
+def test_cancelling_a_dataset_pauses_its_download_and_retrying_carries_on(site, api, small_limits):
+    lab, service, _ = api
+    text = story_text(300_000, seed=9)
+    site.files["big.txt"] = Served(text, rate=300_000)
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": len(text)}
+    dataset_id = lab.client.post("/api/datasets", json={"name": "big", "sources": [source]}).json()["id"]
+    until(lambda: service.for_dataset(dataset_id) and service.for_dataset(dataset_id)[0]["received_bytes"] > 30_000)
+    assert lab.client.post(f"/api/datasets/{dataset_id}/cancel").status_code == 200
+    (download,) = service.for_dataset(dataset_id)
+    assert download["state"] == "paused"
+    until(lambda: stopped(service, download["id"]))
+    held = (lab.data_dir / (download["file_path"] + ".part")).stat().st_size
+    site.files["big.txt"].rate = None
+    assert lab.client.post(f"/api/datasets/{dataset_id}/retry").status_code == 200
+    info = made(lab, dataset_id)
+    assert info.status == "ready", info.error
+    assert [d["id"] for d in service.for_dataset(dataset_id)] == [download["id"]]  # the same download, carried on
+    assert site.requests[-1]["range"] == f"bytes={held}-"
+
+
+def test_deleting_a_dataset_cancels_its_unfinished_download(site, api, small_limits):
+    lab, service, _ = api
+    site.files["big.txt"] = Served(story_text(300_000), rate=200_000)
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": 300_000}
+    dataset_id = lab.client.post("/api/datasets", json={"name": "big", "sources": [source]}).json()["id"]
+    until(lambda: service.for_dataset(dataset_id) and service.for_dataset(dataset_id)[0]["received_bytes"] > 0)
+    lab.client.post(f"/api/datasets/{dataset_id}/cancel")
+    (download,) = service.for_dataset(dataset_id)
+    until(lambda: stopped(service, download["id"]))
+    assert lab.client.delete(f"/api/datasets/{dataset_id}").status_code == 200
+    assert service.get(download["id"])["state"] == "cancelled"
+    assert not (lab.data_dir / (download["file_path"] + ".part")).exists()
+
+
+def test_an_interrupted_dataset_is_retried_from_its_finished_download(site, api, small_limits):
+    """The lab stopped while a dataset waited for its download: the dataset is marked
+    interrupted at the next start, the download carries on, and retrying the dataset
+    uses the finished file without fetching it again."""
+    from modellab.datasets import builds, store
+
+    lab, service, _ = api
+    text = story_text(200_000, seed=11)
+    site.files["big.txt"] = Served(text, rate=400_000)
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": len(text)}
+    dataset_id = lab.client.post("/api/datasets", json={"name": "big", "sources": [source]}).json()["id"]
+    until(lambda: service.for_dataset(dataset_id) and service.for_dataset(dataset_id)[0]["received_bytes"] > 0)
+    store.stop_building(lab.data_dir)  # the lab stopping: the build is interrupted, the download is not
+    site.files["big.txt"].rate = None
+    (download,) = service.for_dataset(dataset_id)
+    settle(service, download["id"])
+    asked = len(site.requests)
+    builds.fail_interrupted_builds(lab.data_dir)
+    assert store.read_dataset(lab.data_dir, dataset_id).error["code"] == "dataset_interrupted"
+    assert lab.client.post(f"/api/datasets/{dataset_id}/retry").status_code == 200
+    assert made(lab, dataset_id).status == "ready" and len(site.requests) == asked

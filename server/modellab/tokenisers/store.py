@@ -23,7 +23,7 @@ from pathlib import Path
 from queue import Empty
 from typing import Literal, Protocol, TypedDict
 
-from modellab.datasets.store import get_dataset, load_split
+from modellab.datasets.store import get_dataset, iter_source, split_source
 from modellab.errors import LabError
 from modellab.tokenisers import bpe_process
 from modellab.tokenisers.base import Tokeniser
@@ -41,6 +41,11 @@ TOKENISER_CLASSES: dict[str, type[Tokeniser]] = {"char": CharTokeniser, "bpe": B
 # A progress event after every this many merges: often enough for a smooth progress
 # bar, rarely enough not to flood the browser with events.
 PROGRESS_EVERY = 16
+# A byte-pair tokeniser learns its merges from at most this much of the training split
+# (characters, from the start): the most any dataset held before downloads (a 50 MB
+# source). Learning merges is plain Python that counts every chunk of its text, so a
+# larger text would take far longer and more memory for much the same merges.
+BPE_TRAIN_CHARS = 50_000_000
 
 _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
@@ -251,13 +256,20 @@ def create_tokeniser(
     if type == "bpe":
         vocab_size = DEFAULT_VOCAB_SIZE if vocab_size is None else vocab_size
         check_vocab_size(vocab_size)  # refuse a bad size now, not later in the thread
-    get_dataset(data_dir, dataset_id)  # raises dataset_not_found
-    text = load_split(data_dir, dataset_id, "train")
+    dataset = get_dataset(data_dir, dataset_id)  # raises dataset_not_found
+    source = split_source(data_dir, dataset, "train")
 
     if type == "char":
-        # A character tokeniser trains in a moment, so it is trained here, before replying.
-        tokeniser = CharTokeniser.train(text)
+        # A character tokeniser trains in a moment, so it is trained here, before replying:
+        # every distinct character, in sorted order, as `CharTokeniser.train` collects
+        # them, the split read a piece at a time so a large one is never held whole.
+        seen: set[str] = set()
+        for piece in iter_source(source):
+            seen.update(piece)
+        tokeniser = CharTokeniser(sorted(seen))
         return _save_trained(data_dir, bus, _new_info(type, dataset_id, tokeniser.vocab_size), tokeniser)
+
+    text = _start_of(source, BPE_TRAIN_CHARS)
 
     # List the tokeniser as "training" before the thread starts, so it is visible at once.
     info = _new_info(type, dataset_id, vocab_size)
@@ -273,6 +285,17 @@ def create_tokeniser(
     )
     watcher.start()
     return info
+
+
+def _start_of(source: dict, chars: int) -> str:
+    """The first `chars` characters of a split (all of it, if it is shorter), read only as far as that."""
+    pieces, size = [], 0
+    for piece in iter_source(source):
+        pieces.append(piece[: chars - size])
+        size += len(pieces[-1])
+        if size >= chars:
+            break
+    return "".join(pieces)
 
 
 def fail_interrupted_training(data_dir: Path) -> None:

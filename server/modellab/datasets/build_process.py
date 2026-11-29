@@ -21,27 +21,44 @@ child process of its own, as byte-pair training does (`tokenisers/bpe_process.py
 
 A small build (no PDF, no download, at most a few megabytes) calls `read_files` in the
 request itself: the same code, just not in a child.
+
+**Large files are never held whole.** A plain-text file over `STREAM_ABOVE_BYTES` is read
+a piece at a time (`extract.decode_stream`), in three passes: once to check it is text
+throughout (so nothing is counted from a file that turns out not to be), once to clean it
+a run of passages at a time (`records.stream_passages`, `Cleaner.clean_passages`) into a
+temporary file while counting it (`TextStats.add_stream`), and once to split that into
+its training and validation records (`SplitWriter.add_stream`). Each stage gives exactly
+what the whole file read at once would: the same passages, rows, hashes and counts.
+What stays in memory is a few pieces and the counts (and, if asked for, the duplicate
+steps' memory of passages seen). A page or PDF over the 50 MB a fetch holds cannot be
+read in pieces and is not read. The bytes read from all the sources are counted against
+the per-dataset cap (`sources.max_dataset_bytes`).
 """
 
 import json
 import multiprocessing
+import os
 from collections.abc import Callable
 from multiprocessing.context import SpawnProcess
 from pathlib import Path
 from queue import Queue
 
 from modellab.datasets import records
-from modellab.datasets.extract import Unreadable, extract
 from modellab.datasets.cleaning import Cleaner, CleaningStep
+from modellab.datasets.extract import Unreadable, decode_stream, extract
 from modellab.datasets.records import SEPARATOR
-from modellab.datasets.sources import TextStats
+from modellab.datasets.sources import MAX_BYTES, TextStats, max_dataset_bytes
 from modellab.errors import LabError
 
 MEMORY_LIMIT_BYTES = 2 * 1024**3  # about 2 GB of address space for the child
 # Seconds of CPU the child may use: a little over the parent's wall-clock limit
-# (`builds.BUILD_SECONDS`), so a child left behind by a server that died hard still ends.
+# (`builds.BUILD_SECONDS`, more for a large build), so a child left behind by a server
+# that died hard still ends.
 CPU_LIMIT_SECONDS = 130
 PREVIEW_CHARS = 500
+STREAM_ABOVE_BYTES = 64 * 1024**2  # a plain-text file larger than this is read a piece at a time
+PIECE_BYTES = 8 * 1024**2  # read this much of a large file at a time
+CLEAN_CHARS = 4_000_000  # passages cleaned together, about this many characters at a time
 
 # What one entry of a manifest holds: which source it came from, the path to show, the
 # file to read, how to read it, and, for a download, the address it came from (a
@@ -75,7 +92,40 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
     data = out / records.DATA_FOLDER
     data.mkdir(parents=True, exist_ok=True)
     train, val = records.SplitWriter(data, "train"), records.SplitWriter(data, "val")
+    cap, read = max_dataset_bytes(), 0
     for done, entry in enumerate(manifest, start=1):
+        try:
+            size = os.stat(entry["file"]).st_size
+        except OSError:
+            size = 0  # reading it says why
+        read += size
+        if read > cap:
+            raise LabError(
+                "dataset_too_large",
+                f"The sources come to more than {cap:,} bytes, the most a dataset may take (stopped at {entry['path']}).",
+                "Make the dataset from fewer or smaller sources, or start the lab with a larger MODELLAB_MAX_DATASET_BYTES.",
+            )
+        if size > STREAM_ABOVE_BYTES and entry["kind"] == "text":
+            outcome = _read_large(entry, out, len(files), cleaner, stats, train, val)
+            if isinstance(outcome, str):
+                skipped.append({"path": entry["path"], "reason": outcome, "source": entry["source"]})
+            else:
+                chars, start = outcome
+                if len(preview) < PREVIEW_CHARS:
+                    preview = (preview + (SEPARATOR if files else "") + start)[:PREVIEW_CHARS]
+                files.append({"path": entry["path"], "chars": chars, "source": entry["source"]})
+            if progress is not None:
+                progress(done, len(manifest), entry["path"])
+            continue
+        if size > MAX_BYTES and entry["kind"] != "text":
+            reason = (f"It is {size / 1_000_000:,.0f} MB: a page or PDF larger than {MAX_BYTES // 1_000_000} MB is not read "
+                      "(only plain text is read a piece at a time).")  # fmt: skip
+            if entry.get("url"):
+                raise LabError("source_too_large", f"{entry['url']}: {reason}", "Use a plain-text version of it.")
+            skipped.append({"path": entry["path"], "reason": reason, "source": entry["source"]})
+            if progress is not None:
+                progress(done, len(manifest), entry["path"])
+            continue
         try:
             text = extract(Path(entry["file"]).read_bytes(), entry["kind"], entry.get("encoding") or "utf-8")
         except Unreadable as error:
@@ -125,8 +175,110 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
     return result
 
 
-def _limit_resources() -> None:
-    """Cap the child's address space and CPU time where the system lets a process do so.
+def _unreadable_download(entry: Entry, error: Unreadable) -> LabError:
+    called = f" (the server called it {entry['content_type']})" if entry.get("content_type") else ""
+    return LabError(
+        "fetch_failed",
+        f"Could not fetch {entry['url']}: what came back{called} gave no text: {str(error).rstrip('.')}.",
+        "The lab reads plain text, Markdown, HTML and PDF. Check the address leads to one of those.",
+    )
+
+
+def _passage_runs(text_pieces, chars: int):
+    """The document's passages (`records.stream_passages`) gathered into runs of about `chars`."""
+    run, size = [], 0
+    for _, passage in records.stream_passages(text_pieces):
+        run.append(passage)
+        size += len(passage)
+        if size >= chars:
+            yield run
+            run, size = [], 0
+    if run:
+        yield run
+
+
+def _text_pieces(path: Path):
+    """A UTF-8 file the lab wrote, a piece at a time."""
+    import codecs
+
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    with open(path, "rb") as file:
+        while block := file.read(PIECE_BYTES):
+            if text := decoder.decode(block):
+                yield text
+    if tail := decoder.decode(b"", final=True):
+        yield tail
+
+
+class _Cut:
+    """Pieces of a text up to character `at` (`before`), then the rest (`after`)."""
+
+    def __init__(self, pieces, at: int) -> None:
+        self.pieces, self.at, self.left = iter(pieces), at, ""
+
+    def before(self):
+        done = 0
+        for piece in self.pieces:
+            if done + len(piece) >= self.at:
+                yield piece[: self.at - done]
+                self.left = piece[self.at - done :]
+                return
+            done += len(piece)
+            yield piece
+
+    def after(self):
+        if self.left:
+            yield self.left
+        yield from self.pieces
+
+
+def _read_large(entry: Entry, out: Path, doc: int, cleaner: Cleaner, stats: TextStats, train, val) -> tuple[int, str] | str:
+    """Read one large plain-text file a piece at a time into the records (see the module
+    docstring): (its characters, its first `PREVIEW_CHARS`), or why it was skipped."""
+    from modellab.datasets.store import (
+        VALIDATION_FRACTION,  # here: `store` starts this module's children
+    )
+
+    path, encoding = Path(entry["file"]), entry.get("encoding") or "utf-8"
+    try:
+        for _ in decode_stream(path, encoding, PIECE_BYTES):
+            pass  # first, that it is text throughout, so nothing is counted from a file that is not
+    except Unreadable as error:
+        if entry.get("url"):
+            raise _unreadable_download(entry, error) from None
+        return str(error)
+    except OSError as error:
+        return f"Could not be read ({error.strerror})."
+    cleaned_path = out / f".cleaned-{doc}.txt"
+    chars, start = 0, ""
+    try:
+        with open(cleaned_path, "w", encoding="utf-8", newline="") as cleaned_file:
+
+            def cleaned():
+                nonlocal chars, start
+                for run in _passage_runs(decode_stream(path, encoding, PIECE_BYTES), CLEAN_CHARS):
+                    text = cleaner.clean_passages(run)
+                    cleaned_file.write(text)
+                    chars += len(text)
+                    if len(start) < PREVIEW_CHARS:
+                        start = (start + text)[:PREVIEW_CHARS]
+                    yield text
+
+            stats.add_stream(cleaned())
+        if chars == 0 and cleaner.steps:
+            return "Cleaning removed every passage of it."
+        # The last tenth to validation, by the same rule as `store.split_texts`.
+        cut = chars - int(chars * VALIDATION_FRACTION)
+        parts = _Cut(_text_pieces(cleaned_path), cut)
+        train.add_stream(doc, entry["source"], entry["path"], 0, parts.before())
+        val.add_stream(doc, entry["source"], entry["path"], cut, parts.after())
+    finally:
+        cleaned_path.unlink(missing_ok=True)
+    return chars, start
+
+
+def _limit_resources(cpu_seconds: float = CPU_LIMIT_SECONDS) -> None:
+    """Cap the child's address space and CPU time (`cpu_seconds`) where the system lets a process do so.
 
     Linux honours both; macOS refuses to set `RLIMIT_AS` (or ignores it), and Windows
     has no `resource` module: there the child runs without that cap, each limit being
@@ -136,7 +288,7 @@ def _limit_resources() -> None:
         import resource
     except ImportError:
         return
-    for name, wanted in (("RLIMIT_AS", MEMORY_LIMIT_BYTES), ("RLIMIT_CPU", CPU_LIMIT_SECONDS)):
+    for name, wanted in (("RLIMIT_AS", MEMORY_LIMIT_BYTES), ("RLIMIT_CPU", int(cpu_seconds))):
         try:
             which = getattr(resource, name)
             soft, hard = resource.getrlimit(which)
@@ -146,13 +298,15 @@ def _limit_resources() -> None:
             pass
 
 
-def read_in_child(read: Callable, manifest: list[Entry], out: str, queue: Queue, options: dict | None = None) -> None:
+def read_in_child(
+    read: Callable, manifest: list[Entry], out: str, queue: Queue, options: dict | None = None, cpu_seconds: float = CPU_LIMIT_SECONDS
+) -> None:
     """The child's whole job: `read(manifest, out, progress, **options)`, with messages on `queue`.
 
     Messages: `("progress", done, total, path)` after each file; then exactly one of
     `("ready",)`, `("lab_error", code, message, hint)` or `("error", description)`.
     """
-    _limit_resources()
+    _limit_resources(cpu_seconds)
     try:
         read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)), **(options or {}))
         queue.put(("ready",))
@@ -164,15 +318,18 @@ def read_in_child(read: Callable, manifest: list[Entry], out: str, queue: Queue,
         queue.put(("error", f"{type(error).__name__}: {error}"))
 
 
-def start(manifest: list[Entry], out: Path, read: Callable = read_files, options: dict | None = None) -> tuple[SpawnProcess, Queue]:
-    """Start a child reading `manifest` into `out`; returns it and its queue. `read` is
-    `read_files` unless a test supplies another (a module-level function); `options`
-    are passed to it as keywords (the cleaning steps, for `read_files`)."""
+def start(
+    manifest: list[Entry], out: Path, read: Callable = read_files, options: dict | None = None, cpu_seconds: float = CPU_LIMIT_SECONDS
+) -> tuple[SpawnProcess, Queue]:
+    """Start a child reading `manifest` into `out`, with `cpu_seconds` of processor time;
+    returns it and its queue. `read` is `read_files` unless a test supplies another (a
+    module-level function); `options` are passed to it as keywords (the cleaning steps,
+    for `read_files`)."""
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
     # A daemon: if the server itself dies, the child goes with it.
     process = context.Process(
-        target=read_in_child, args=(read, manifest, str(out), queue, options), name="modellab-dataset", daemon=True
+        target=read_in_child, args=(read, manifest, str(out), queue, options, cpu_seconds), name="modellab-dataset", daemon=True
     )
     process.start()
     return process, queue

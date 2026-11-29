@@ -7,6 +7,7 @@ sends file downloads on to; `hub.HUB_URL` and `hub.VIEWER_URL` are pointed at it
 address is added to the fetcher's test-only `ALLOWED_PRIVATE_ENDPOINTS`.
 """
 
+import hashlib
 import http.server
 import io
 import json
@@ -157,6 +158,16 @@ def _handler(requests: list[str], release: threading.Event, other_port: int):
                 return self.json(found[: int(query.get("limit", "20"))])
             if path.startswith("/api/datasets/"):
                 rest = path.removeprefix("/api/datasets/")
+                if "/tree/" in rest:  # the files at a commit, with the SHA-256 of each (`lfs.oid`), as the Hub lists them
+                    name, _, place = rest.partition("/tree/")
+                    _, config, split = unquote(place).split("/")
+                    dataset_id = unquote(name)
+                    entry = DATASETS[dataset_id]
+                    listed = [{"type": "file", "path": f"{config}/{split}/{index:04d}.parquet", "size": len(_BYTES[(dataset_id, split, index)]),
+                               "lfs": {"oid": entry.get("oids", {}).get(index) or hashlib.sha256(_BYTES[(dataset_id, split, index)]).hexdigest(),
+                                       "size": len(_BYTES[(dataset_id, split, index)]), "pointerSize": 134}}
+                              for index in range(len(entry["files"][split]))]  # fmt: skip
+                    return self.json(listed)
                 if "/revision/" in rest:  # the commit of a branch, here refs/convert/parquet
                     entry = DATASETS.get(unquote(rest.split("/revision/")[0]), {})
                     if entry.get("revision") == "busy":
@@ -390,16 +401,20 @@ def test_a_dataset_with_only_a_loading_script_is_refused_with_the_reason(lab, si
     assert "loading script" in detail["reason"] and "never runs a dataset's code" in detail["reason"]
 
 
-def test_a_split_whose_first_file_is_too_large_says_so(lab, site):
+def test_a_split_with_files_over_50_mb_says_what_it_would_download(lab, site):
     train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
-    assert train["fetchable"] is False and "first Parquet file is 60 MB" in train["reason"] and "50 MB" in train["reason"]
-    assert train["largest_file_bytes"] == 60_000_000
+    assert train["fetchable"] is True and train["needs_download"] is True and train["reason"] is None
+    assert train["largest_file_bytes"] == 60_000_000 and train["download_bytes"] == 60_000_000
+    mixed = lab.client.get("/api/hub/datasets/lab/mixed").json()["configs"][0]["splits"][0]
+    assert mixed["fetchable"] is True and mixed["needs_download"] is True and mixed["download_bytes"] == 60_000_000
+    small = lab.client.get("/api/hub/datasets/lab/stories").json()["configs"][0]["splits"][0]
+    assert small["needs_download"] is False and small["download_bytes"] == 0
 
 
-def test_a_split_with_a_later_file_too_large_can_be_taken_in_part(lab, site):
-    train = lab.client.get("/api/hub/datasets/lab/mixed").json()["configs"][0]["splits"][0]
-    assert train["fetchable"] is True and train["largest_file_bytes"] == 60_000_000
-    assert train["reason"].startswith("Only the first part can be taken until downloads arrive")
+def test_a_split_whose_first_file_is_larger_than_a_dataset_may_take_says_so(lab, site, monkeypatch):
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", "50000000")
+    train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
+    assert train["fetchable"] is False and "first Parquet file is 60 MB" in train["reason"] and "a dataset may take" in train["reason"]
 
 
 def test_a_busy_or_limiting_viewer_is_reported_as_busy_not_unusable(lab, site):
@@ -509,7 +524,7 @@ def test_conversations_and_lists_of_texts_are_flattened(lab, site):
         ({"id": "lab/stories", "split": "train", "column": "missing"}, "hub_column_not_found", "missing"),
         ({"id": "lab/script", "split": "train", "column": "text"}, "hub_no_parquet", "loading script"),
         ({"id": "lab/gated", "split": "train", "column": "text"}, "hub_gated", "gated"),
-        ({"id": "lab/huge", "split": "train", "column": "text"}, "hub_file_too_large", "60 MB"),
+        ({"id": "lab/huge", "split": "train", "column": "text"}, "download_not_confirmed", "60 MB in all"),
         ({"id": "lab/elsewhere", "split": "train", "column": "text"}, "fetch_failed", "not a public internet address"),
         ({"id": "lab/stories", "split": "test", "column": "text"}, "hub_split_not_found", "test"),
         ({"id": "lab/stories", "config": "nope", "split": "train", "column": "text"}, "hub_config_not_found", "nope"),
@@ -635,7 +650,7 @@ def test_a_hub_source_takes_no_options_it_does_not_know(lab, site):
     assert post(column="text", allow_private=True).status_code == 422
     assert post(column="text", columns=["text"]).status_code == 422
     assert post().status_code == 422
-    assert post(column="text", max_bytes=50_000_001).status_code == 422
+    assert post(column="text", max_bytes=20_000_000_001).status_code == 422  # over the per-dataset cap
     assert post(column="text", id="../x").status_code == 422
     assert site.requests == []
 
@@ -752,3 +767,57 @@ def test_chunks_are_matched_to_top_level_columns_by_the_schema():
     pyarrow.parquet.write_table(pyarrow.table({"a.b": ["x"], "a": [{"b": "y", "c": 1}]}), buffer)
     metadata = pyarrow.parquet.ParquetFile(io.BytesIO(buffer.getvalue())).metadata
     assert [metadata.row_group(0).column(i).path_in_schema for i in range(3)] == ["a.b", "a.b", "a.c"]  # why paths cannot tell
+
+
+# ---------------------------------------------------------------- large files, through downloads
+
+
+@pytest.fixture
+def downloads_api(lab):
+    """The lab's download manager, with short waits and no disk reserve."""
+    from modellab.downloads import service as dl
+
+    service = dl.open_service(lab.data_dir, None, backoff_first=0.05, reserve_bytes=0, free_bytes=lambda path: 10**12)
+    service.start_scheduler()
+    lab.app.state.downloads = service
+    yield service
+    dl.close_service(lab.data_dir)
+
+
+def test_a_split_with_files_over_the_limit_is_downloaded_once_confirmed(lab, site, downloads_api, monkeypatch):
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1000)  # every fixture file is "large": each comes through a download
+    sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
+    unconfirmed = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    assert unconfirmed.status == "failed" and unconfirmed.error["code"] == "download_not_confirmed"
+    assert f"at least {sum(sizes):,}" in unconfirmed.error["hint"]
+    site.requests.clear()
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sum(sizes))["id"])
+    assert info.status == "ready", info.error
+    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(300))
+    # The checksums come from the Hub's file tree at the conversion's commit, one request.
+    assert [path for path in site.requests if "/tree/" in path] == [f"/api/datasets/lab/stories/tree/{CONVERSION}/default/train"]
+    downloads = downloads_api.for_dataset(info.id)
+    assert [d["total_bytes"] for d in downloads] == sizes and all(d["state"] == "completed" for d in downloads)
+    for download in downloads:
+        detail = downloads_api.detail(download["id"])
+        assert detail["integrity"]["verified"] is True
+        assert download["placed"] == "removed" and not (lab.data_dir / download["file_path"]).exists()  # its text is kept
+    (summary,) = info.sources
+    assert all(entry.get("downloaded") and len(entry["sha256"]) == 64 for entry in summary["parquet_files"])
+
+
+def test_a_downloaded_hub_file_with_the_wrong_checksum_needs_attention(lab, site, downloads_api, monkeypatch):
+    from modellab.datasets import store
+
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1000)
+    monkeypatch.setitem(DATASETS["lab/stories"], "oids", {0: "0" * 64})
+    size = len(_BYTES[("lab/stories", "validation", 0)])
+    made = make(lab, id="lab/stories", split="validation", column="text", confirmed_bytes=size)
+    deadline = time.monotonic() + 10
+    while not downloads_api.for_dataset(made["id"]) or downloads_api.for_dataset(made["id"])[0]["state"] != "needs_attention":
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    (download,) = downloads_api.for_dataset(made["id"])
+    assert download["error"]["code"] == "checksum_mismatch"
+    assert store.read_dataset(lab.data_dir, made["id"]).status == "building"  # waiting: the person can retry or cancel
+    assert lab.client.post(f"/api/datasets/{made['id']}/cancel").status_code == 200

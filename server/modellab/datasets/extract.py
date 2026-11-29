@@ -91,6 +91,45 @@ def decode_text(data: bytes, encoding: str = "utf-8") -> str:
     return text
 
 
+def decode_stream(path: Path, encoding: str = "utf-8", block_bytes: int = 8 * 1024**2):
+    """The text of a large file, a piece at a time (about `block_bytes` of it each),
+    decoded exactly as `decode_text` decodes a whole file, never held whole; `Unreadable`
+    as soon as a piece shows it is not text (so read it through once first if nothing
+    may be counted before that is known)."""
+    with open(path, "rb") as file:
+        start = file.read(block_bytes)
+        for mark, marked in _BOMS:
+            if start.startswith(mark):
+                encoding = marked
+                break
+        unknown = Unreadable(f"It claims to be in {encoding}, which is not an encoding the lab knows.")
+        try:
+            found = codecs.lookup(encoding)
+        except LookupError:
+            raise unknown from None
+        if not getattr(found, "_is_text_encoding", True):
+            raise unknown
+        codec = found.name
+        wide = codec.startswith(("utf-16", "utf-32"))
+        decoder = codecs.getincrementaldecoder(codec)()
+        block = start
+        while True:
+            following = file.read(block_bytes) if block else b""
+            if not wide and b"\x00" in block:
+                raise Unreadable("Looks like binary data, not text (it holds NUL bytes).")
+            try:
+                text = decoder.decode(block, final=not following)
+            except UnicodeDecodeError:
+                raise Unreadable("Not UTF-8 text." if codec == "utf-8" else f"Not text in {encoding}, as it claims.") from None
+            if wide and "\x00" in text:
+                raise Unreadable("Looks like binary data, not text (it holds NUL bytes).")
+            if text:
+                yield text
+            if not following:
+                return
+            block = following
+
+
 # Elements whose content is not text a reader sees.
 _SKIPPED_ELEMENTS = {"head", "script", "style", "noscript", "template", "svg", "math", "iframe", "object"}
 # Elements that start a new line of text.

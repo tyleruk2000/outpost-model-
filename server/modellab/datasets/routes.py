@@ -115,7 +115,8 @@ def default_source() -> dict:
 @router.get("/api/datasets/public-texts")
 def public_texts() -> list[dict]:
     """The well-known public texts a dataset can download (nothing is fetched to list them)."""
-    return [dict(entry) for entry in PUBLIC_TEXTS]
+    # One over 50 MB is downloaded in the background, once its size is confirmed (`confirmed_bytes`).
+    return [{"sha256": None, **entry, "needs_download": entry["bytes"] > MAX_BYTES} for entry in PUBLIC_TEXTS]
 
 
 @router.get("/api/datasets/{dataset_id}")

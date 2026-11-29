@@ -62,7 +62,7 @@ from urllib.parse import urlsplit
 
 from modellab import hardware
 from modellab.datasets import fetch as fe
-from modellab.datasets.sources import safe_file_name
+from modellab.datasets.sources import max_dataset_bytes, safe_file_name
 from modellab.downloads import fetcher
 from modellab.downloads.plan import QueueItem, forecast_queue
 from modellab.errors import LabError
@@ -191,8 +191,6 @@ class DownloadService:
         free_bytes=None,
         max_bytes: int | None = None,
     ) -> None:
-        from modellab.config import max_dataset_bytes
-
         self.data_dir = Path(data_dir)
         self.root = self.data_dir / FOLDER
         (self.root / FILES).mkdir(parents=True, exist_ok=True)
@@ -388,6 +386,7 @@ class DownloadService:
             "attempts_allowed": self.attempts,
             "next_attempt_at": record.get("next_attempt_at"),
             "purpose": record.get("purpose"),
+            "content_type": record.get("content_type"),
             "file_path": record["file_path"],
             "placed_at": record.get("placed_at"),
             "placed": record.get("placed"),
@@ -442,6 +441,8 @@ class DownloadService:
                 "url": record["url"],
                 "host": dto["host"],
                 "served_by": record.get("served_by"),
+                "final_url": record.get("final_url"),
+                "content_type": record.get("content_type"),
                 "etag": record.get("etag"),
                 "last_modified": record.get("last_modified"),
                 "resumed_at": record.get("resumed_at"),
@@ -609,6 +610,22 @@ class DownloadService:
             ]  # fmt: skip
             found.sort(key=_queue_order)
             return self.to_dto(found[-1]) if found else None
+
+    def for_dataset(self, dataset_id: str) -> list[dict]:
+        """Every download made for `dataset_id`, in queue order."""
+        with self._lock:
+            return [self.to_dto(r) for r in sorted(self._records.values(), key=_queue_order)
+                    if (r.get("purpose") or {}).get("dataset_id") == dataset_id]  # fmt: skip
+
+    def forget_dataset(self, dataset_id: str) -> None:
+        """The dataset was deleted: its unfinished downloads are cancelled (their partial
+        files removed) and its finished ones whose files it never took are removed."""
+        with self._lock:
+            for dto in self.for_dataset(dataset_id):
+                if dto["state"] in UNFINISHED:
+                    self.cancel(dto["id"])
+                elif dto["state"] == "completed" and not dto["placed"] and not self._claims.get(dto["id"]):
+                    self.remove(dto["id"])
 
     def pause(self, download_id: str) -> dict:
         with self._lock:

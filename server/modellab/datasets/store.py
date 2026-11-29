@@ -246,9 +246,12 @@ def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val
     if split not in ("train", "val"):
         raise ValueError(f"split must be 'train' or 'val', not {split!r}")
     directory = dataset_dir(data_dir, info.id)
+    # How long the split's text is, in characters, so a reader of it in pieces can say how far it has got.
+    chars = info.train_chars if split == "train" else info.val_chars
     if info.format_version >= 2:
-        return {"kind": "records", "files": [str(path) for path in records.split_files(directory, info.data_files, split)]}
-    return {"kind": "text", "path": str(directory / f"{split}.txt")}
+        files = [str(path) for path in records.split_files(directory, info.data_files, split)]
+        return {"kind": "records", "files": files, "chars": chars}
+    return {"kind": "text", "path": str(directory / f"{split}.txt"), "chars": chars}
 
 
 def read_source(source: dict) -> str:
@@ -256,6 +259,23 @@ def read_source(source: dict) -> str:
     if source["kind"] == "records":
         return records.read_split_text([Path(path) for path in source["files"]])
     return Path(source["path"]).read_bytes().decode("utf-8")
+
+
+def iter_source(source: dict, piece_chars: int = 4_000_000):
+    """`read_source`, a piece at a time (about `piece_chars` characters each), so a large
+    split is never held whole; the pieces joined are `read_source`'s text."""
+    import codecs
+
+    if source["kind"] == "records":
+        yield from records.iter_split_text([Path(path) for path in source["files"]], piece_chars)
+        return
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    with open(source["path"], "rb") as file:
+        while block := file.read(piece_chars):
+            if text := decoder.decode(block):
+                yield text
+    if tail := decoder.decode(b"", final=True):
+        yield tail
 
 
 _text_hashes: dict[tuple[str, int, int], str] = {}  # (path, size, mtime) -> SHA-256
@@ -334,18 +354,31 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
             )
         if directory.is_symlink():
             _remove_folder(directory, f"the dataset {dataset_id}")
-            return
-        staged = _datasets_dir(data_dir) / f"{_DELETING_PREFIX}{dataset_id}-{uuid.uuid4().hex[:8]}"
-        try:
-            os.rename(directory, staged)
-        except OSError as error:
-            raise LabError(
-                "delete_failed",
-                f"Could not move the dataset {dataset_id}'s folder aside to delete it: {error.strerror or error}.",
-                f"Check that the lab may change files in {_datasets_dir(data_dir)}, then delete it again.",
-                status=500,
-            ) from error
-    _remove_folder(staged, f"the dataset {dataset_id}")
+            staged = None
+        else:
+            staged = _datasets_dir(data_dir) / f"{_DELETING_PREFIX}{dataset_id}-{uuid.uuid4().hex[:8]}"
+            try:
+                os.rename(directory, staged)
+            except OSError as error:
+                raise LabError(
+                    "delete_failed",
+                    f"Could not move the dataset {dataset_id}'s folder aside to delete it: {error.strerror or error}.",
+                    f"Check that the lab may change files in {_datasets_dir(data_dir)}, then delete it again.",
+                    status=500,
+                ) from error
+    if staged is not None:
+        _remove_folder(staged, f"the dataset {dataset_id}")
+    _forget_downloads(data_dir, dataset_id)
+
+
+def _forget_downloads(data_dir: Path, dataset_id: str) -> None:
+    """The deleted dataset's downloads go too: those under way are cancelled, finished
+    ones it never took are removed (a file it took went with its folder)."""
+    # Here: the download manager imports this package.
+    from modellab.downloads import service as downloads
+
+    if (Path(data_dir) / downloads.FOLDER).is_dir():
+        downloads.service_for(data_dir).forget_dataset(dataset_id)
 
 
 CONVERT_IN_REQUEST_BYTES = 5_000_000  # an older dataset larger than this converts in the background

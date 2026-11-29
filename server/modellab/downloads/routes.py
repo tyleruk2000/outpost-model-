@@ -11,9 +11,8 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from modellab import hardware
-from modellab.config import max_dataset_bytes
 from modellab.datasets import fetch as fe
-from modellab.datasets.sources import MAX_BYTES
+from modellab.datasets.sources import MAX_BYTES, max_dataset_bytes
 from modellab.downloads import fetcher
 from modellab.downloads.service import MAX_CONCURRENCY, DownloadService
 

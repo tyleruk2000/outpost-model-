@@ -4,11 +4,23 @@ A build has two halves:
 
 1. **Gathering** (`_gather`), in the server: each source becomes files to read. A
    folder's files are read where they are; an upload is copied, pasted text written, and
-   a web address or public text downloaded, into the build's `sources/` folder (kept with
-   the dataset). Downloads report `dataset.progress` (`stage: "download"`, in bytes).
+   a web address or public text fetched, into the build's `sources/` folder (kept with
+   the dataset). Fetches report `dataset.progress` (`stage: "download"`, in bytes).
    A Hugging Face Hub source (`hub.py`) fetches its split's Parquet files one at a
    time, each decoded in a child process of its own (`stage: "decode"`) into one text
    file kept in `sources/`, until its `max_bytes` is reached (`stage: "rows"`).
+
+   A file over the 50 MB a fetch holds in memory (a web address or public text whose
+   size the person confirmed, a Hub Parquet file of a split they confirmed) comes
+   through a **download** instead (`modellab.downloads`): resumable, retried by itself,
+   checked against its size and any published checksum, and listed on the Downloads
+   page, where it can be paused and resumed. The build waits for it, reporting its
+   progress as `stage: "download"`. The downloaded file is read where it is, and only
+   once the dataset is ready is it moved into the dataset's `sources/` (a web address
+   or public text) or removed (a Hub Parquet file, whose text is kept): a build that
+   fails, is cancelled or is interrupted keeps it, so retrying carries on from it.
+   Cancelling a build pauses its downloads; retrying resumes them; deleting the dataset
+   cancels them.
 2. **Reading** (`build_process.read_files`): extracting the text of each file, cleaning
    it with the steps the person chose (`cleaning.py`, none by default), splitting it,
    counting it and writing it as records (`records.py`). This is the CPU-heavy half.
@@ -30,6 +42,7 @@ interrupted dataset can be made again (`retry_dataset`).
 
 import json
 import logging
+import os
 import shutil
 import threading
 import time
@@ -40,6 +53,7 @@ from queue import Empty
 
 from pydantic import TypeAdapter
 
+from modellab import hardware
 from modellab.datasets import build_process
 from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
@@ -47,6 +61,7 @@ from modellab.datasets import hub, hub_rows, records
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
 from modellab.datasets.cleaning import CleaningStep, stored_steps
+from modellab.datasets.sources import max_dataset_bytes
 from modellab.datasets.store import (
     _ID_PATTERN,
     SAMPLE_PATH,
@@ -57,12 +72,14 @@ from modellab.datasets.store import (
     clear_half_converted,
     read_dataset,
 )
+from modellab.downloads import service as downloads
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
 
 IN_REQUEST_BYTES = 5_000_000  # the most a build done in the request may read
-BUILD_SECONDS = 120.0  # the most the reading child may take before it is ended
+BUILD_SECONDS = 120.0  # the most the reading child may take before it is ended...
+READ_BYTES_PER_SECOND = 1_000_000  # ...and a second more for each this many bytes it reads past the first 100 MB
 REQUEST_FILE = "request.json"  # what was asked for, kept until the dataset is ready
 _PROGRESS_SECONDS = 0.1  # the least time between two progress events of one download
 _POLL_SECONDS = 0.1  # how often the build thread looks at its child and its stop flag
@@ -138,11 +155,41 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
         elif isinstance(source, src.UploadSource):
             up.get_upload(data_dir, source.id)
         elif isinstance(source, src.PublicSource):
-            src.public_text(source.id)
+            entry = src.public_text(source.id)
+            if entry["bytes"] > src.MAX_BYTES and source.confirmed_bytes != entry["bytes"]:
+                raise _not_confirmed(entry["title"], entry["bytes"])
+            _check_cap(entry["title"], entry["bytes"])
         elif isinstance(source, src.UrlSource):
             fe.check_url(source.url, resolve=False)
+            if source.confirmed_bytes is not None:
+                _check_cap(source.url, source.confirmed_bytes)
+        elif isinstance(source, src.HubSource) and source.confirmed_bytes is not None:
+            _check_cap(f"{source.id} ({source.config}, {source.split})", source.confirmed_bytes)
         checked.append(source)
     return checked
+
+
+def _not_confirmed(what: str, size: int | None) -> LabError:
+    """`download_not_confirmed` (409): a source over 50 MB whose size the person has not confirmed."""
+    of = f" is {hardware.gigabytes(size)}," if size is not None else " is"
+    return LabError(
+        "download_not_confirmed",
+        f"{what}{of} more than the {src.MAX_BYTES // 1_000_000} MB the lab fetches in one go, so it is downloaded "
+        "in the background, once you confirm its size.",
+        "Check its size, then make the dataset again with that size confirmed (confirmed_bytes).",
+        status=409,
+    )
+
+
+def _check_cap(what: str, size: int) -> None:
+    cap = max_dataset_bytes()
+    if size > cap:
+        raise LabError(
+            "dataset_too_large",
+            f"{what} is {hardware.gigabytes(size)}, more than the {hardware.gigabytes(cap)} a dataset may take.",
+            "Choose a smaller source, or start the lab with a larger MODELLAB_MAX_DATASET_BYTES.",
+            status=413,
+        )
 
 
 def _label(data_dir: Path, source) -> str:
@@ -221,6 +268,50 @@ def _download(dataset_id: str, index: int, label: str, url: str, bus, should_sto
     return fe.fetch(url, on_progress=_progress_for(dataset_id, index, bus)("download", label), should_stop=should_stop)
 
 
+@dataclass
+class _Used:
+    """A download a build used: its file, and what becomes of it once the dataset is
+    ready (moved into its `sources/` under `keep_as`, or, with None, removed)."""
+
+    download_id: str
+    path: Path
+    keep_as: str | None
+
+
+def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, used: list[_Used]):
+    """`download(url, size, sha256, label, key, file_name, keep_as) -> Path` for a build:
+    the download made for this dataset's `key` (carried on, resumed or retried if the
+    dataset was made before), else a new one; waited for, its progress published as
+    `dataset.progress` (`stage: "download"`). Returns the downloaded file."""
+    service = downloads.service_for(data_dir)
+    progress_for = _progress_for(dataset_id, index, bus)
+
+    def download(url: str, size: int | None, sha256: str | None, label: str, key: str, file_name: str, keep_as: str | None) -> Path:
+        found = service.find(dataset_id, key, url, size)
+        if found is None:
+            found = service.start(
+                url, label, file_name, expected_bytes=size, sha256=sha256,
+                purpose={"kind": "dataset", "dataset_id": dataset_id, "key": key, "source": index},
+                note=f"Started for a dataset: {label}.",
+            )  # fmt: skip
+        elif found["state"] == "paused":
+            found = service.resume(found["id"])  # the person made the dataset again: they want it
+        elif found["state"] == "needs_attention":
+            found = service.retry(found["id"])
+        service.claim(found["id"])
+        progress = progress_for("download", label)
+        try:
+            path = service.wait(found["id"], should_stop, lambda dto: progress(dto["received_bytes"], dto["total_bytes"]))
+        except BaseException:
+            service.release(found["id"])
+            raise
+        used.append(_Used(found["id"], path, keep_as))
+        progress(size or path.stat().st_size, size or path.stat().st_size)
+        return path
+
+    return download
+
+
 def _decoder(staging: Path, should_stop, progress_for):
     """`decode(entry)` for a Hub source: `hub_rows.read_parquet` on one Parquet file, in a
     child process (as reading is), each in a folder of its own under `staging`."""
@@ -239,12 +330,16 @@ def _decoder(staging: Path, should_stop, progress_for):
     return decode
 
 
-def _gather(data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, should_stop) -> tuple[list, list]:
+def _gather(
+    data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, should_stop, used: list[_Used] | None = None
+) -> tuple[list, list]:
     """Turn each source into files to read; returns (manifest, a summary of each source).
 
-    Uploads, pasted text and downloads are copied into `staging/sources/` as `N-name`
-    (N counts the sources from 1, so no two share a name); folders are only read.
+    Uploads, pasted text and fetched files are copied into `staging/sources/` as `N-name`
+    (N counts the sources from 1, so no two share a name); folders are only read, and so
+    are downloaded files, where they are, each added to `used`.
     """
+    used = [] if used is None else used
     kept = staging / "sources"
     kept.mkdir(parents=True, exist_ok=True)
     manifest: list[build_process.Entry] = []
@@ -278,18 +373,35 @@ def _gather(data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, 
         elif isinstance(source, src.HubSource):
             progress_for = _progress_for(dataset_id, index, bus)
             decode = _decoder(staging, should_stop, progress_for)
-            text, provenance = hub.gather(source, kept, number, should_stop, progress_for, decode)
+            download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
+            text, provenance = hub.gather(source, kept, number, should_stop, progress_for, decode, download=download)
             summary.update(provenance)
             add(summary["label"], text, "text")
-        else:  # a download: an address the person gave, or a public text
+        else:  # fetched: an address the person gave, or a public text
+            sha256 = None
             if isinstance(source, src.PublicSource):
                 entry = src.public_text(source.id)
-                url = entry["url"]
+                url, size, sha256 = entry["url"], entry["bytes"], entry.get("sha256")
                 summary.update(public_id=entry["id"], licence=entry["licence"], origin=entry["source"])
             else:
-                url = source.url
-            fetched = _download(dataset_id, index, summary["label"], url, bus, should_stop)
+                url, size = source.url, source.confirmed_bytes
             name = src.safe_file_name(url.rstrip("/").rsplit("/", 1)[-1].split("?", 1)[0], "download")
+            if source.confirmed_bytes is not None and size > src.MAX_BYTES:
+                download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
+                path = download(url, size, sha256, summary["label"], f"source {index}", name, f"{number}-{name}")
+                found = downloads.service_for(data_dir).detail(used[-1].download_id)
+                fetched = fe.fetched_from_file(url, found["source"]["final_url"] or url, found["source"]["content_type"], path)
+                summary.update(url=url, final_url=fetched.final_url, fetched_at=found["timing"]["finished_at"],
+                               content_type=fetched.content_type, bytes=path.stat().st_size, download_id=used[-1].download_id,
+                               sha256=found["integrity"]["sha256_actual"])  # fmt: skip
+                add(summary["label"], path, fe.fetched_kind(fetched), encoding=fe.fetched_encoding(fetched), url=url,
+                    content_type=fetched.content_type)  # fmt: skip
+                summaries.append(summary)
+                continue
+            try:
+                fetched = _download(dataset_id, index, summary["label"], url, bus, should_stop)
+            except fe.TooLarge as error:
+                raise _not_confirmed(url, error.size) from None
             copy = src.resolve_inside(kept, f"{number}-{name}")
             copy.write_bytes(fetched.data)
             summary.update(
@@ -318,8 +430,19 @@ def _read_in_child(manifest: list, out: Path, should_stop, progress, read=None, 
     """`read` (`READ`, unless given) in a child process writing into `out`, with
     `options` as its keywords, ended if the build stops or takes too long; returns the
     `result.json` it writes."""
-    process, queue = build_process.start(manifest, out, read or READ, options)
-    deadline = time.monotonic() + BUILD_SECONDS
+    # A large build is given time by its size: the first 100 MB in the first two minutes,
+    # then at least a megabyte a second (streaming reads ten to twenty times that).
+    size = 0
+    for entry in manifest:
+        try:
+            size += os.stat(entry["file"]).st_size
+        except OSError:
+            pass
+    extra = max(0, size - 100_000_000) / READ_BYTES_PER_SECOND
+    seconds = BUILD_SECONDS + extra
+    cpu_seconds = build_process.CPU_LIMIT_SECONDS + extra
+    process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
+    deadline = time.monotonic() + seconds
     try:
         while True:
             if should_stop():
@@ -327,7 +450,7 @@ def _read_in_child(manifest: list, out: Path, should_stop, progress, read=None, 
             if time.monotonic() > deadline:
                 raise LabError(
                     "dataset_failed",
-                    f"Reading the sources took longer than {BUILD_SECONDS:g} seconds, so it was stopped.",
+                    f"Reading the sources took longer than {f'{seconds:g}' if seconds < 1000 else f'{seconds:,.0f}'} seconds, so it was stopped.",
                     "Make the dataset from fewer or smaller files (PDFs are the slowest to read), "
                     "or split them across several datasets.",
                 )
@@ -445,9 +568,10 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
     def progress(done: int, total: int, path: str) -> None:
         bus.publish({"type": "dataset.progress", "dataset_id": info.id, "stage": "read", "label": path, "done": done, "total": total})
 
+    used: list[_Used] = []
     try:
         staging.mkdir(parents=True)
-        manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set)
+        manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set, used)
         options = {"cleaning": cleaning} if cleaning else {}
         if READ_IN_CHILD:
             result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options)
@@ -460,6 +584,7 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
             del _builds[info.id]
             for name in (records.DATA_FOLDER, "sources"):
                 (staging / name).replace(directory / name)
+            _place_downloads(data_dir, directory, used)
             _write_json(directory / "info.json", asdict(finished))  # last: "ready" only once complete
             (directory / REQUEST_FILE).unlink(missing_ok=True)
         bus.publish({"type": "dataset.ready", "dataset_id": info.id})
@@ -477,6 +602,10 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         }
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+        if used:
+            service = downloads.service_for(data_dir)
+            for item in used:
+                service.release(item.download_id)
         # Leaving the register and saying how it ended are one step: once this build is
         # no longer the registered one (cancelled, and perhaps retried as another), the
         # dataset is not its to write.
@@ -491,6 +620,30 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                     failed = True
     if failed:
         bus.publish({"type": "dataset.failed", "dataset_id": info.id})
+
+
+def _place_downloads(data_dir: Path, directory: Path, used: list[_Used]) -> None:
+    """Once the dataset is ready: each downloaded web address or public text is moved
+    into its `sources/` (a rename within the data folder), each downloaded Hub Parquet
+    file removed (its text is kept), and the download told where its file went."""
+    service = downloads.service_for(data_dir)
+    for item in used:
+        if item.keep_as is not None:
+            target = src.resolve_inside(directory / "sources", item.keep_as)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(item.path, target)
+            service.placed(item.download_id, target, "moved")
+        else:
+            item.path.unlink(missing_ok=True)
+            service.placed(item.download_id, None, "removed")
+
+
+def pause_downloads(data_dir: Path, dataset_id: str) -> None:
+    """A build of `dataset_id` was cancelled: its downloads under way are paused, kept for a retry."""
+    service = downloads.service_for(data_dir)
+    for dto in service.for_dataset(dataset_id):
+        if dto["state"] in ("queued", "running", "verifying"):
+            service.pause(dto["id"])
 
 
 def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict]) -> None:
@@ -529,6 +682,7 @@ def cancel_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
             "Only a dataset that is still building can be cancelled.",
             status=409,
         )
+    pause_downloads(data_dir, dataset_id)
     (bus or _Publisher()).publish({"type": "dataset.failed", "dataset_id": dataset_id})
     return info
 

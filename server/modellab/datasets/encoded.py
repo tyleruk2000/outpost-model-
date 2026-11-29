@@ -51,7 +51,7 @@ from typing import Literal
 from torch import Tensor
 
 from modellab.datasets import shards as sh
-from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, read_source, split_source, split_text_sha256
+from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256
 from modellab.errors import LabError
 from modellab.tokenisers import encode_process
 from modellab.tokenisers.store import Publisher, get_tokeniser, load_tokeniser
@@ -169,7 +169,12 @@ def _same_text(job: _Job, entry: dict) -> bool:
     recorded = entry.get("made_from")
     if not isinstance(recorded, dict) or recorded.get("text_sha256") != job.made_from["text_sha256"]:
         return False
-    if job.source is None or hashlib.sha256(read_source(job.source).encode("utf-8")).hexdigest() != job.made_from["text_sha256"]:
+    if job.source is None:
+        return False
+    digest = hashlib.sha256()
+    for piece in iter_source(job.source):  # a piece at a time: a large split is never held whole
+        digest.update(piece.encode("utf-8"))
+    if digest.hexdigest() != job.made_from["text_sha256"]:
         return False
     with _manifest_lock:
         manifest = sh.read_manifest(job.folder)
@@ -311,18 +316,36 @@ def _publish(job: _Job) -> None:
         })
 
 
-def _encode_here(job: _Job, tokeniser, text: str) -> list[dict]:
-    """A character tokeniser's ids for `text`, into shards, in slices, looking at
-    `job.cancel` between them; returns the split's shards."""
+def _slices(pieces, step: int, skip: int):
+    """The text the `pieces` make, from character `skip` on, in slices of exactly `step`
+    characters (the last may be shorter), with where each ends: the slices a character
+    encode always cut, however the text arrives."""
+    held, at = "", 0  # `at`: where `held` starts in the text
+    for piece in pieces:
+        if at + len(piece) <= skip:
+            at += len(piece)
+            continue
+        if at < skip:
+            piece, at = piece[skip - at :], skip
+        held += piece
+        while len(held) >= step:
+            yield at + step, held[:step]
+            held, at = held[step:], at + step
+    if held:
+        yield at + len(held), held
+
+
+def _encode_here(job: _Job, tokeniser, pieces) -> list[dict]:
+    """A character tokeniser's ids for the text `pieces` make, into shards, in slices,
+    looking at `job.cancel` between them; returns the split's shards."""
     writer = job.writer()
     job.done = writer.resume_char
     # Characters are encoded one by one, so slices join up exactly, wherever they start.
     step = min(CHAR_SLICE, sh.shard_tokens(job.tokeniser["dtype"]))
-    for start in range(writer.resume_char, len(text), step):
+    for end, text in _slices(pieces, step, writer.resume_char):
         if job.cancel.is_set():
             raise EncodeStopped
-        end = min(start + step, len(text))
-        writer.add(end, tokeniser.encode(text[start:end]))
+        writer.add(end, tokeniser.encode(text))
         job.done = end
         _publish(job)
     return writer.close()
@@ -411,11 +434,10 @@ def _make(job: _Job, tokeniser, tokeniser_type: str, source: dict) -> None:
             # The child reads the text and reports its length; it is not held here as well.
             shards = _encode_in_child(job, tokeniser, source)
         else:
-            text = read_source(source)
-            job.total = len(text)
+            # Read a piece at a time, so a large split is never held whole here.
+            job.total = source["chars"]
             _publish(job)
-            shards = _encode_here(job, tokeniser, text)
-            del text
+            shards = _encode_here(job, tokeniser, iter_source(source))
         _record(job, shards)
         job.result = shards
         tokens = sum(shard["tokens"] for shard in shards)

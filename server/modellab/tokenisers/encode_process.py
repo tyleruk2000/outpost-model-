@@ -8,9 +8,9 @@ minute. In a process of its own it has an interpreter and a CPU core of its own.
 
 As in `bpe_process.py`, the child is started with "spawn" and imports only this module,
 the tokeniser code and the code that reads a dataset's records, never the web app or
-PyTorch. It reads the split's text (rebuilt from its Parquet records, or from the text
-file an older dataset kept), encodes it chunk by chunk exactly as `BPETokeniser.encode`
-does, sends its progress through a queue, and writes the ids into flat binary shards
+PyTorch. It reads the split's text a piece at a time (rebuilt from its Parquet records, or from
+the text file an older dataset kept; never held whole), encodes it chunk by chunk exactly
+as `BPETokeniser.encode` does (`bpe_stream`), sends its progress through a queue, and writes the ids into flat binary shards
 (`ShardWriter`), which the parent maps (`datasets/shards.py`).
 
 The shards are written one at a time, each under a temporary name and renamed into
@@ -123,6 +123,32 @@ def bpe_pieces(tokeniser: BPETokeniser, text: str, start: int) -> Iterator[tuple
         yield match.end(), tokeniser._encode_chunk(match.group().encode("utf-8"))
 
 
+def bpe_stream(tokeniser: BPETokeniser, pieces, start: int) -> Iterator[tuple[int, list[int]]]:
+    """`bpe_pieces` for a text that arrives in `pieces` (never held whole), from `start`.
+
+    The last chunk found in what has arrived is held back, since the next piece may carry
+    it on (" " then "word" is one chunk, " word"); every chunk before it ends at white
+    space the next piece cannot change, and the scan starts again where the held chunk
+    starts, where the whole text's scan would also start one.
+    """
+    held, at = "", 0  # `at`: where `held` starts in the text
+    for piece in pieces:
+        if at + len(piece) <= start:
+            at += len(piece)
+            continue
+        if at < start:
+            piece, at = piece[start - at :], start
+        held += piece
+        matches = list(CHUNK_PATTERN.finditer(held))
+        for match in matches[:-1]:
+            yield at + match.end(), tokeniser._encode_chunk(match.group().encode("utf-8"))
+        if len(matches) > 1:
+            cut = matches[-1].start()
+            held, at = held[cut:], at + cut
+    for match in CHUNK_PATTERN.finditer(held):
+        yield at + match.end(), tokeniser._encode_chunk(match.group().encode("utf-8"))
+
+
 def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue) -> None:
     """The child's whole job: encode the split `source` describes (`store.split_source`)
     into shards, as `job` says (`folder`, `split_name`, `dtype`, `shard_tokens`,
@@ -133,15 +159,15 @@ def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue)
     record are on disk; the parent writes the manifest.
     """
     try:
-        from modellab.datasets.store import read_source  # here: only the child needs it
+        from modellab.datasets.store import iter_source  # here: only the child needs it
 
         tokeniser = BPETokeniser.from_json(tokeniser_json)
-        text = read_source(source)
-        total = len(text)
+        # Read a piece at a time, so a large split is never held whole.
+        total = source["chars"]
         writer = ShardWriter(Path(job["folder"]), job["split_name"], job["dtype"], job["shard_tokens"], job["made_from"])
         reported = writer.resume_char
         queue.put(("progress", reported, total))  # loaded: encoding starts now
-        for end, ids in bpe_pieces(tokeniser, text, writer.resume_char):
+        for end, ids in bpe_stream(tokeniser, iter_source(source), writer.resume_char):
             writer.add(end, ids)
             if end - reported >= PROGRESS_CHARS:
                 reported = end

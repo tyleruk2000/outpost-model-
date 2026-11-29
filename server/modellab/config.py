@@ -35,29 +35,6 @@ def default_port() -> int:
     return int(configured)
 
 
-# The most text and downloads one dataset may take: "20 GB" unless set otherwise.
-DEFAULT_MAX_DATASET_BYTES = 20_000_000_000
-
-
-def max_dataset_bytes() -> int:
-    """The most one dataset may take, in bytes: `MODELLAB_MAX_DATASET_BYTES` if set, else 20 GB.
-
-    It bounds the files a dataset downloads and the text it reads from its sources, and
-    is enforced as the bytes arrive and as the text is read, not only from what a server
-    or a file says its size is.
-    """
-    configured = os.environ.get("MODELLAB_MAX_DATASET_BYTES", "").strip()
-    if not configured:
-        return DEFAULT_MAX_DATASET_BYTES
-    if not (configured.isascii() and configured.isdecimal()) or int(configured) < 1:
-        raise LabError(
-            "bad_max_dataset_bytes",
-            f"MODELLAB_MAX_DATASET_BYTES is set to {configured!r}, which is not a number of bytes.",
-            "Set it to a whole number of bytes (20000000000 is 20 GB), or unset it to use 20 GB.",
-        )
-    return int(configured)
-
-
 def torch_threads() -> int:
     """How many CPU threads PyTorch may use: `MODELLAB_THREADS` if set, else half the CPUs.
 

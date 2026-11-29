@@ -34,7 +34,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 FORMAT_VERSION = 2  # the manifest's format: 1 is a dataset kept as train.txt and val.txt
@@ -45,6 +45,7 @@ PIECE_BYTES = 64 * 1024**2  # a file is closed once it holds about this much tex
 PASSAGE_CHARS = 100_000  # the longest passage kept in one row; a longer one is cut
 ROW_GROUP_CHARS = 1_000_000  # text buffered before it is written out as a row group
 SEPARATOR = "\n\n"  # between two documents of a split (as `store.SEPARATOR`)
+_BATCH_ROWS = 1024  # rows read at a time when a split is read a piece at a time
 
 # A passage ends after a blank line (two or more line breaks, either kind).
 _BREAK = re.compile(r"(?:\r?\n){2,}")
@@ -74,6 +75,46 @@ def passages(text: str, start: int = 0) -> Iterator[tuple[int, str]]:
         if end > begin:
             yield start + begin, text[begin:end]
             begin = end
+
+
+def _unsafe_start(carry: str, cut: int, breaks: set[int]) -> bool:
+    """Whether scanning `carry` again from `cut` might cut passages differently from a
+    scan of the whole text: `cut` is inside a run of line breaks (a cut of a long
+    passage with line breaks on both sides), or ends one that a lone `\r` at the end of
+    `carry` may yet carry on (its `\n` in the next piece)."""
+    if cut in breaks:
+        return carry[cut:] == "\r"
+    return carry[cut - 1] in "\r\n" and carry[cut] in "\r\n"
+
+
+def stream_passages(pieces: Iterable[str], start: int = 0) -> Iterator[tuple[int, str]]:
+    """`passages` of a text that arrives in `pieces`, never held whole: exactly the
+    passages (and positions) `passages` gives for the pieces joined.
+
+    The last passage found so far is held back, since the next piece may carry it on (a
+    blank line can even straddle two pieces). Scanning starts again where the held
+    passage starts, which is a place the whole text's scan would also have started a
+    passage: after a blank line, or a cut of a long passage at `PASSAGE_CHARS` that is
+    not inside a run of line breaks (one that is, is held back too, so the run is never
+    split between two scans). The text held is at most about one piece and one passage.
+    """
+    carry, carry_at = "", start
+    for piece in pieces:
+        if not piece:
+            continue
+        carry += piece
+        found = list(passages(carry))
+        breaks = {match.end() for match in _BREAK.finditer(carry)}
+        hold = len(found) - 1
+        while hold > 0 and _unsafe_start(carry, found[hold][0], breaks):
+            hold -= 1
+        for position, text in found[:hold]:
+            yield carry_at + position, text
+        if hold > 0:
+            cut = found[hold][0]
+            carry, carry_at = carry[cut:], carry_at + cut
+    for position, text in passages(carry):
+        yield carry_at + position, text
 
 
 def file_sha256(path: Path) -> str:
@@ -138,13 +179,37 @@ class SplitWriter:
         self.chars += len(joiner) + len(part)
         pieces = list(passages(part, offset)) or [(offset, "")]  # an empty part is still a row
         for position, text in pieces:
-            for name, value in (("text", text), ("source", source), ("doc", doc), ("doc_index", doc_index),
-                                ("position", position), ("chars", len(text))):  # fmt: skip
-                self._columns[name].append(value)
-            self._buffered += len(text)
-            self.rows += 1
-            if self._buffered >= ROW_GROUP_CHARS:
-                self._flush()
+            self._row(text, source, doc, doc_index, position)
+
+    def add_stream(self, doc_index: int, source: int, doc: str, offset: int, pieces: Iterable[str]) -> None:
+        """`add`, for a document's part that arrives in `pieces` (a large file read a
+        piece at a time): the same rows, hash and counts, without the part held whole."""
+        joiner = SEPARATOR if self._docs else ""
+        self._docs += 1
+        self._text_hash.update(joiner.encode("utf-8"))
+        self.chars += len(joiner)
+
+        def counted() -> Iterator[str]:
+            for piece in pieces:
+                self._text_hash.update(piece.encode("utf-8"))
+                self.chars += len(piece)
+                yield piece
+
+        any_row = False
+        for position, text in stream_passages(counted(), offset):
+            any_row = True
+            self._row(text, source, doc, doc_index, position)
+        if not any_row:
+            self._row("", source, doc, doc_index, offset)  # an empty part is still a row
+
+    def _row(self, text: str, source: int, doc: str, doc_index: int, position: int) -> None:
+        for name, value in (("text", text), ("source", source), ("doc", doc), ("doc_index", doc_index),
+                            ("position", position), ("chars", len(text))):  # fmt: skip
+            self._columns[name].append(value)
+        self._buffered += len(text)
+        self.rows += 1
+        if self._buffered >= ROW_GROUP_CHARS:
+            self._flush()
 
     def _flush(self) -> None:
         import pyarrow
@@ -225,20 +290,42 @@ def iter_rows(paths: list[Path], columns: list[str] | None = None, batch_rows: i
 def read_split_text(paths: list[Path]) -> str:
     """The split's text, rebuilt from its records exactly as it was made: each
     document's rows put end to end, documents joined by a blank line."""
+    return "".join(iter_split_text(paths))
+
+
+def iter_split_text(paths: list[Path], piece_chars: int = 4_000_000) -> Iterator[str]:
+    """`read_split_text`, a piece of about `piece_chars` characters at a time, so a large
+    split is never held whole. Rows are read a small batch at a time: a row is a
+    passage, up to `PASSAGE_CHARS` long."""
     import pyarrow.parquet
 
     pieces: list[str] = []
+    size = 0
     last_doc = None
     for path in paths:
-        for batch in pyarrow.parquet.ParquetFile(path).iter_batches(batch_size=65_536, columns=["text", "doc_index"]):
+        file = pyarrow.parquet.ParquetFile(path)
+        # A row group at a time, on this thread: left to itself, pyarrow reads ahead
+        # across row groups on threads of its own, holding several times as much.
+        batches = (
+            batch
+            for group in range(file.num_row_groups)
+            for batch in file.iter_batches(batch_size=_BATCH_ROWS, row_groups=[group], columns=["text", "doc_index"], use_threads=False)
+        )
+        for batch in batches:
             texts = batch.column("text").to_pylist()
             docs = batch.column("doc_index").to_pylist()
             for text, doc in zip(texts, docs, strict=True):
                 if last_doc is not None and doc != last_doc:
                     pieces.append(SEPARATOR)
+                    size += len(SEPARATOR)
                 pieces.append(text)
+                size += len(text)
                 last_doc = doc
-    return "".join(pieces)
+            if size >= piece_chars:
+                yield "".join(pieces)
+                pieces, size = [], 0
+    if pieces:
+        yield "".join(pieces)
 
 
 def first_rows(path: Path, count: int) -> list[dict]:

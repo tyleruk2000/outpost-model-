@@ -7,6 +7,7 @@ dataset on the Hugging Face Hub (`hub.py`). Each is
 read into text by `extract.py`; `store.py` splits and stores it, with `text_stats`.
 """
 
+import os
 import re
 from collections import Counter
 from pathlib import Path
@@ -16,7 +17,31 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from modellab.errors import LabError
 
-MAX_BYTES = 50_000_000  # the largest upload or download: "50 MB" in every message
+MAX_BYTES = 50_000_000  # the largest upload, or file fetched in one go: "50 MB" in every message
+
+# The most text and downloads one dataset may take: "20 GB" unless set otherwise.
+DEFAULT_MAX_DATASET_BYTES = 20_000_000_000
+
+
+def max_dataset_bytes() -> int:
+    """The most one dataset may take, in bytes: `MODELLAB_MAX_DATASET_BYTES` if set, else 20 GB.
+
+    It bounds the files a dataset downloads and the text it reads from its sources, and
+    is enforced as the bytes arrive and as the text is read, not only from what a server
+    or a file says its size is. (Here, not in `config.py`, so the child process that
+    reads a dataset can read it without importing PyTorch.)
+    """
+    configured = os.environ.get("MODELLAB_MAX_DATASET_BYTES", "").strip()
+    if not configured:
+        return DEFAULT_MAX_DATASET_BYTES
+    if not (configured.isascii() and configured.isdecimal()) or int(configured) < 1:
+        raise LabError(
+            "bad_max_dataset_bytes",
+            f"MODELLAB_MAX_DATASET_BYTES is set to {configured!r}, which is not a number of bytes.",
+            "Set it to a whole number of bytes (20000000000 is 20 GB), or unset it to use 20 GB.",
+        )
+    return int(configured)
+
 
 _EXTENSION_PATTERN = re.compile(r"\.?[A-Za-z0-9_+-]{1,16}")
 
@@ -79,18 +104,27 @@ class SampleSource(_Source):
     type: Literal["sample"]
 
 
+# A file larger than `MAX_BYTES` is not fetched in one go but downloaded
+# (`modellab.downloads`), resumably, in the background, and only once the person has
+# confirmed its size (`confirmed_bytes`, as `POST /api/downloads/check` gave it).
+
+
 class UrlSource(_Source):
-    """One page or file from the web, fetched once when the dataset is made."""
+    """One page or file from the web, fetched once when the dataset is made; over 50 MB,
+    downloaded, once its size is confirmed (`confirmed_bytes`, the file's exact size)."""
 
     type: Literal["url"]
     url: str = Field(min_length=1, max_length=2000)
+    confirmed_bytes: int | None = Field(default=None, ge=1)
 
 
 class PublicSource(_Source):
-    """One of `PUBLIC_TEXTS`, by its id, fetched once when the dataset is made."""
+    """One of `PUBLIC_TEXTS`, by its id, fetched once when the dataset is made; one over
+    50 MB is downloaded, once its size is confirmed (`confirmed_bytes`, its `bytes`)."""
 
     type: Literal["public"]
     id: str
+    confirmed_bytes: int | None = Field(default=None, ge=1)
 
 
 # A dataset id on the Hugging Face Hub ("name" or "owner/name"), and a configuration or
@@ -117,7 +151,9 @@ def check_hub_name(name: str, what: str = "name") -> str:
 class HubSource(_Source):
     """Rows of one split of a dataset on the Hugging Face Hub (`hub.py`): the chosen text
     column, or columns, of each row, one passage a row, joined by `join`, up to
-    `max_bytes` of text (whole rows only)."""
+    `max_bytes` of text (whole rows only; at most the per-dataset cap,
+    `max_dataset_bytes`). Parquet files over 50 MB are downloaded, once the person
+    has confirmed `confirmed_bytes`: at least the total of those files."""
 
     type: Literal["hub"]
     id: str
@@ -125,8 +161,17 @@ class HubSource(_Source):
     split: str
     column: str | None = None
     columns: list[str] | None = Field(default=None, min_length=1, max_length=20)
-    max_bytes: int = Field(default=MAX_BYTES, ge=1, le=MAX_BYTES)
+    max_bytes: int = Field(default=MAX_BYTES, ge=1)
     join: str = Field(default="\n\n", max_length=100)
+    confirmed_bytes: int | None = Field(default=None, ge=1)
+
+    @field_validator("max_bytes")
+    @classmethod
+    def _within_the_cap(cls, value: int) -> int:
+        cap = max_dataset_bytes()
+        if value > cap:
+            raise ValueError(f"max_bytes may be at most {cap:,} (MODELLAB_MAX_DATASET_BYTES), the most a dataset may take")
+        return value
 
     @field_validator("id")
     @classmethod
@@ -269,6 +314,18 @@ PUBLIC_TEXTS: list[dict] = [
         "source": "The roneneldan/TinyStories dataset on Hugging Face",
     },
     {
+        "id": "tinystories-train",
+        "title": "TinyStories (training part)",
+        "about": "About 2.1 million very short stories in simple words, written by GPT-3.5 and GPT-4 for "
+        "training small models (Eldan and Li, 2023): the dataset's large file, downloaded in the background.",
+        "url": "https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStories-train.txt",
+        "bytes": 1_924_281_556,
+        # The SHA-256 the Hub publishes for the file (its LFS object id), checked after downloading.
+        "sha256": "c5cf5e22ff13614e830afbe61a99fbcbe8bcb7dd72252b989fa1117a368d401f",
+        "licence": "CDLA-Sharing-1.0",
+        "source": "The roneneldan/TinyStories dataset on Hugging Face",
+    },
+    {
         "id": "names",
         "title": "Names",
         "about": "32,000 first names, one per line (the commonest US baby names of 2018): "
@@ -299,6 +356,8 @@ _WORD = re.compile(r"\w+(?:['’]\w+)*")
 TOP = 20  # how many of the commonest characters and words are kept
 _STATS_SLICE = 1_000_000  # characters counted at a time, so a big text is never copied whole
 _SPACE = re.compile(r"\s")
+_LAST_SPACE = re.compile(r"\s(?=\S*\Z)")  # the last white space in a text
+_LONGEST_CARRY = 10_000_000  # characters with no white space held back at most, when counting a stream
 
 
 def _slices(text: str):
@@ -314,8 +373,15 @@ def _slices(text: str):
         start = end
 
 
+# The most distinct words counted exactly. Past this (a large, varied corpus) the rarest
+# half are let go, so the commonest are still right but rare words' counts are not; the
+# statistics then say so (`words_approximate`). Each word held takes about 100 bytes.
+MAX_DISTINCT_WORDS = 1_000_000
+
+
 class TextStats:
-    """Counts over texts added one at a time (a dataset's files, as they are read).
+    """Counts over texts added one at a time (a dataset's files, as they are read), or a
+    piece at a time (`add_stream`, for a large file), with the same result either way.
 
     A word is a run of letters, digits or underscores (with an apostrophe inside, as in
     "don't"), counted without regard to case; a line is what a line break ends (the
@@ -326,6 +392,7 @@ class TextStats:
         self.characters: Counter[str] = Counter()
         self.words: Counter[str] = Counter()
         self.chars = self.word_count = self.lines = 0
+        self.words_approximate = False
 
     def add(self, text: str) -> None:
         """Count one more text."""
@@ -334,13 +401,45 @@ class TextStats:
             self.lines += text.count("\n") + (0 if text.endswith("\n") else 1)
         for piece in _slices(text):
             self.characters.update(piece)
-            found = _WORD.findall(piece.casefold())
-            self.word_count += len(found)
-            self.words.update(found)
+            self._words(piece)
+
+    def add_stream(self, pieces) -> None:
+        """Count one more text that arrives in `pieces`, never held whole. The end of each
+        piece after its last white space is held back for the next, so no word is cut
+        in two (as `_slices` cuts only at white space)."""
+        carry, last = "", ""
+        for piece in pieces:
+            if not piece:
+                continue
+            self.chars += len(piece)
+            self.lines += piece.count("\n")
+            last = piece[-1]
+            self.characters.update(piece)
+            text = carry + piece
+            space = _LAST_SPACE.search(text)
+            if space is None and len(text) < _LONGEST_CARRY:
+                carry = text
+                continue
+            cut = space.end() if space else len(text)  # ten million characters with no space: cut, to bound memory
+            for part in _slices(text[:cut]):
+                self._words(part)
+            carry = text[cut:]
+        for part in _slices(carry):
+            self._words(part)
+        if last and last != "\n":
+            self.lines += 1
+
+    def _words(self, piece: str) -> None:
+        found = _WORD.findall(piece.casefold())
+        self.word_count += len(found)
+        self.words.update(found)
+        if len(self.words) > MAX_DISTINCT_WORDS:
+            self.words = Counter(dict(self.words.most_common(MAX_DISTINCT_WORDS // 2)))
+            self.words_approximate = True
 
     def result(self) -> dict:
         """The counts, in the shape `DatasetInfo.stats` holds."""
-        return {
+        result = {
             "chars": self.chars,
             "words": self.word_count,
             "lines": self.lines,
@@ -348,6 +447,9 @@ class TextStats:
             "top_words": [[word, count] for word, count in self.words.most_common(TOP)],
             "distinct_chars": len(self.characters),
         }
+        if self.words_approximate:
+            result["words_approximate"] = True  # the commonest words' counts are lower bounds
+        return result
 
 
 def text_stats(texts: list[str]) -> dict:

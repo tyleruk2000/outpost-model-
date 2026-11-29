@@ -295,11 +295,21 @@ class Cleaner:
 
     def clean(self, text: str) -> str:
         """One document, cleaned. With no steps it is `text` itself, unchanged."""
-        pieces = [piece for _, piece in passages(text)]
+        if not self.steps:
+            count = sum(1 for _ in passages(text))
+            self.passages_in += count
+            self.passages_out += count
+            return text
+        return self.clean_passages([piece for _, piece in passages(text)])
+
+    def clean_passages(self, pieces: list[str]) -> str:
+        """Passages of a document (some of them: a large one is cleaned a run of passages
+        at a time, `records.stream_passages`), cleaned, joined. Cleaning works passage by
+        passage, so the runs cleaned one after another give what the whole would."""
         self.passages_in += len(pieces)
         if not self.steps:
             self.passages_out += len(pieces)
-            return text
+            return "".join(pieces)
         for index, step in enumerate(self.steps):
             counts = self._counts[index]
             counts["passages_in"] += len(pieces)

@@ -420,8 +420,7 @@ def test_a_build_can_be_stopped_while_its_text_is_prepared(lab, ctx_factory, mon
     run = train_by_hand(lab, ctx_factory)  # trained by hand: its split is not encoded yet
     cancelled = threading.Event()
 
-    def endless(job, tokeniser, text):
-        job.total = len(text)
+    def endless(job, tokeniser, pieces):  # the text arrives in pieces; its length is set already
         while not job.cancel.is_set():
             time.sleep(0.01)
         cancelled.set()

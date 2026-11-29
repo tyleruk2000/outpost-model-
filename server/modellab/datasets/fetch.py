@@ -717,6 +717,17 @@ def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progr
     return bytes(received)
 
 
+def fetched_from_file(url: str, final_url: str, content_type: str | None, path) -> Fetched:
+    """A downloaded file described as a fetch is (its type and charset from the server's
+    Content-Type), holding only its first bytes, so `fetched_kind` and
+    `fetched_encoding` can tell how to read it without reading it all."""
+    media_type, _, parameters = (content_type or "").partition(";")
+    charset = re.search(r"charset\s*=\s*\"?([\w.:-]+)", parameters, re.IGNORECASE)
+    with open(path, "rb") as file:
+        start = file.read(ERROR_BODY_BYTES)
+    return Fetched(url, final_url, _now(), media_type.strip().lower(), charset.group(1).lower() if charset else None, start)
+
+
 def fetched_kind(fetched: Fetched) -> Kind:
     """How to read a fetched file: by the type the server gave, else by its address."""
     media = fetched.content_type

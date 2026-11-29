@@ -726,10 +726,13 @@ def test_a_public_text_is_fetched_with_its_licence_recorded(lab, allow_web, monk
 def test_the_public_texts_are_listed_without_fetching_anything(lab, web):
     before = len(web.requests)
     texts = lab.client.get("/api/datasets/public-texts").json()
-    assert 3 <= len(texts) <= 6 and len({entry["id"] for entry in texts}) == len(texts)
+    assert 3 <= len(texts) <= 8 and len({entry["id"] for entry in texts}) == len(texts)
     for entry in texts:
-        assert set(entry) == {"id", "title", "about", "url", "bytes", "licence", "source"}
-        assert entry["url"].startswith("https://") and entry["bytes"] < sources.MAX_BYTES and entry["licence"]
+        assert set(entry) == {"id", "title", "about", "url", "bytes", "licence", "source", "sha256", "needs_download"}
+        assert entry["url"].startswith("https://") and entry["licence"]
+        # One over 50 MB comes through a download, checked against the checksum its publisher gives.
+        assert entry["needs_download"] == (entry["bytes"] > sources.MAX_BYTES)
+        assert not entry["needs_download"] or len(entry["sha256"]) == 64
         check_url(entry["url"], resolve=False)
     assert len(web.requests) == before
 

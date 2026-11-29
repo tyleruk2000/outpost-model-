@@ -20,7 +20,13 @@ Two services of the Hub are used:
   converted files, with their sizes) and `/first-rows` (a preview).
 
 The rows come from those Parquet files, a file at a time, in order, stopping once
-`max_bytes` of text has been taken. No code from a dataset is ever run: a dataset the
+`max_bytes` of text has been taken. A file up to 50 MB (`FILE_LIMIT`) is fetched in one
+go; a larger one comes through a download (`modellab.downloads`), resumable, once the
+person has confirmed the split's size (`HubSource.confirmed_bytes`), and is checked
+against the SHA-256 the Hub publishes for it: the viewer's `/parquet` listing gives
+each file's size but no checksum, so the checksums are read from the Hub's file tree
+at the conversion's commit (`/api/datasets/<id>/tree/<commit>/<config>/<split>`, each
+file's `lfs.oid`), one request, made only when a file needs a download. No code from a dataset is ever run: a dataset the
 viewer has not converted (often one with a loading script) is refused. Decoding
 Parquet is the CPU-heavy part, so it runs in the build's child process
 (`hub_rows.read_parquet`, through `build_process.py`), and `pyarrow` is imported only
@@ -46,7 +52,7 @@ from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from modellab.datasets import fetch as fe
 from modellab.datasets.hub_rows import Rule, describe_column, flatten
-from modellab.datasets.sources import check_hub_id, check_hub_name, resolve_inside, safe_file_name
+from modellab.datasets.sources import check_hub_id, check_hub_name, max_dataset_bytes, resolve_inside, safe_file_name
 from modellab.errors import LabError
 
 # Where the Hub is. Tests point these at a local fixture server; nothing else sets them
@@ -543,19 +549,18 @@ def dataset_detail(dataset_id: str, config: str | None = None, split: str | None
 
 
 def _split_detail(name: str, numbers: object, files: list[dict]) -> dict:
-    """One split as the detail shows it: what can be taken now, and why not all of it."""
+    """One split as the detail shows it: whether it can be taken, why not if not, and
+    what it would download: `download_bytes`, the total of its files over 50 MB, which
+    come through a download once the person confirms at least that (`confirmed_bytes`)."""
     numbers = numbers if isinstance(numbers, dict) else {}
     sizes = [file["size"] for file in files]
-    fetchable = bool(sizes) and sizes[0] <= FILE_LIMIT
+    large = [size for size in sizes if size > FILE_LIMIT]
+    cap = max_dataset_bytes()
+    fetchable = bool(sizes) and sizes[0] <= cap
     if not sizes:
         reason = "No Parquet files."
     elif not fetchable:
-        reason = _too_large(sizes[0], "first")
-    elif max(sizes) > FILE_LIMIT:
-        reason = (
-            f"Only the first part can be taken until downloads arrive: a later Parquet file is "
-            f"{max(sizes) / 1_000_000:.0f} MB, more than the {FILE_LIMIT // 1_000_000} MB the lab fetches in one go."
-        )
+        reason = f"Its first Parquet file is {sizes[0] / 1_000_000:,.0f} MB, more than the {cap / 1_000_000:,.0f} MB a dataset may take."
     else:
         reason = None
     return {
@@ -566,6 +571,8 @@ def _split_detail(name: str, numbers: object, files: list[dict]) -> dict:
         "parquet_bytes": sum(sizes),
         "largest_file_bytes": max(sizes) if sizes else None,
         "fetchable": fetchable,
+        "needs_download": bool(large),
+        "download_bytes": sum(large),
         "reason": reason,
     }
 
@@ -607,7 +614,7 @@ def _preview(dataset_id: str, config: str, split: str, columns: list[dict]) -> d
 
 # ---------------------------------------------------------------- fetching one split's text
 
-FILE_LIMIT = fe.MAX_BYTES  # the largest Parquet file `fetch_file` can bring in
+FILE_LIMIT = fe.MAX_BYTES  # the largest Parquet file `fetch_file` brings in; a larger one is downloaded
 
 
 def _too_large(size: int, which: str | None = None) -> str:
@@ -618,17 +625,15 @@ def _too_large(size: int, which: str | None = None) -> str:
 def fetch_file(url: str, dest: Path, size: int, on_progress=None, should_stop=None) -> None:
     """Fetch one Parquet file of `size` bytes (as the Hub's listing gives it) to `dest`.
 
-    The one step that brings a file's bytes in: the defensive fetcher, holding the file in
-    memory up to its 50 MB limit (`FILE_LIMIT`), so a larger file is refused
-    (`hub_file_too_large`) before any of it is fetched. Large files are for a resumable
-    download to bring in, replacing this function (and `FILE_LIMIT`).
+    The defensive fetcher, holding the file in memory up to its 50 MB limit
+    (`FILE_LIMIT`), so a larger file is refused (`hub_file_too_large`) before any of it
+    is fetched: `gather` brings those in through a download instead.
     """
     if size > FILE_LIMIT:
         raise LabError(
             "hub_file_too_large",
             _too_large(size),
-            "Choose a smaller split (validation splits are often small) or a smaller dataset; "
-            "large files need a download, which the lab cannot do yet.",
+            "Confirm the split's size so that its large files are downloaded, or choose a smaller split.",
         )
     fetched = fe.fetch(url, on_progress=on_progress, should_stop=should_stop)
     if len(fetched.data) != size:
@@ -660,15 +665,53 @@ def _chosen_columns(source, dataset_id: str, features: dict) -> list[tuple[str, 
     return chosen
 
 
-def gather(source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file) -> tuple[Path, dict]:
+_LFS_OID = re.compile(r"[0-9a-f]{64}")
+
+
+def _checksums(dataset_id: str, revision: str, config: str, split: str, should_stop=None) -> dict[str, str]:
+    """The SHA-256 the Hub publishes for each Parquet file of the split at `revision`
+    (its file tree's `lfs.oid`), by file name; {} if the Hub will not say (the files are
+    then checked against their sizes only)."""
+    path = "/".join(quote(part, safe="") for part in (config, split))
+    answer = _get(f"{HUB_URL}/api/datasets/{_id_path(dataset_id)}/tree/{quote(revision, safe='')}/{path}", should_stop)
+    if answer.status != 200 or not isinstance(answer.value, list):
+        return {}
+    found = {}
+    for entry in answer.value:
+        lfs = entry.get("lfs") if isinstance(entry, dict) else None
+        name = entry.get("path") if isinstance(entry, dict) else None
+        if isinstance(lfs, dict) and isinstance(name, str) and isinstance(lfs.get("oid"), str) and _LFS_OID.fullmatch(lfs["oid"]):
+            found[name.rsplit("/", 1)[-1]] = lfs["oid"]
+    return found
+
+
+def _download_needed(dataset_id: str, source, large: list[dict]) -> LabError:
+    total = sum(file["size"] for file in large)
+    return LabError(
+        "download_not_confirmed",
+        f"{dataset_id} ({source.config}, {source.split}) has {len(large)} Parquet file{'s' if len(large) != 1 else ''} over "
+        f"{FILE_LIMIT // 1_000_000} MB, {total / 1_000_000:,.0f} MB in all, which the lab downloads in the background "
+        "once you confirm the size.",
+        f"Make the dataset again with confirmed_bytes of at least {total:,}, or choose a smaller split.",
+        status=409,
+    )
+
+
+def gather(source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None) -> tuple[Path, dict]:
     """Take a `HubSource`'s text into `kept/<number>-<name>.txt`; returns that file and a
     summary of where it came from (its provenance).
 
     `progress_for(stage, label)` gives a `(done, total)` callback; `decode(entry)` runs
     `hub_rows.read_parquet` on one file (in the child process) and returns its result;
     `fetch` is `fetch_file` (a test may pass another). Files are fetched in order, each
-    decoded and deleted before the next is fetched, and none is fetched once the text is
-    full. A later file too large to fetch ends the taking there, keeping what was taken.
+    decoded before the next is fetched, and none is fetched once the text is full.
+
+    A file over `FILE_LIMIT` comes through `download(url, size, sha256, label, key,
+    file_name, keep_as) -> Path` (from `builds._downloader`) when the person confirmed the
+    split's size (`source.confirmed_bytes`, at least the total of such files); it is
+    read where it is and removed once the dataset is ready. Without that, a large first
+    file is refused (`download_not_confirmed`), and a large later one ends the taking
+    there, keeping what was taken.
     """
     info = dataset_info(source.id, should_stop)
     dataset_id = _canonical_id(info, source.id)
@@ -700,6 +743,18 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
         raise LabError("hub_no_parquet", _no_conversion(dataset_id, script), "Choose another dataset.", status=409)
     if conversion is not None:
         files = [{**file, "url": _at_revision(file["url"], dataset_id, conversion)} for file in files]
+    large = [file for file in files if file["size"] > FILE_LIMIT]
+    downloading = bool(large) and download is not None and source.confirmed_bytes is not None
+    checksums: dict[str, str] = {}
+    if downloading:
+        if source.confirmed_bytes < sum(file["size"] for file in large):
+            raise _download_needed(dataset_id, source, large)
+        checksums = _checksums(dataset_id, conversion or _CONVERSION_BRANCH, source.config, source.split, should_stop)
+        unchecked = [file["filename"] for file in large if file.get("filename") not in checksums]
+        if unchecked:
+            notes.append(f"The Hub published no checksum for {len(unchecked)} of the downloaded files; they were checked against their sizes only.")
+    elif large and files[0]["size"] > FILE_LIMIT:
+        raise _download_needed(dataset_id, source, large)
 
     name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}", "hub")
     text_path = resolve_inside(kept, f"{number}-{name}.txt")
@@ -712,25 +767,34 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
         if should_stop():
             raise fe.FetchStopped
         label = f"{dataset_id} {source.config}/{source.split}, file {index + 1} of {len(files)}"
-        part = resolve_inside(kept, f".{number}-{index:04d}.parquet")
-        try:
-            fetch(file["url"], part, file["size"], progress_for("download", label), should_stop)
-        except LabError as error:
-            if error.code != "hub_file_too_large" or not written:
-                raise
-            stopped = f"Stopped before file {index + 1} of {len(files)}: {error.message}"
-            break
+        downloaded = downloading and file["size"] > FILE_LIMIT
+        if downloaded:
+            sha256 = checksums.get(file.get("filename"))
+            key = f"{source.config}/{source.split}/{file.get('filename') or index}"
+            name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}-{file.get('filename') or index}", "hub.parquet")
+            part = download(file["url"], file["size"], sha256, label, key, name, None)
+        else:
+            part = resolve_inside(kept, f".{number}-{index:04d}.parquet")
+            try:
+                fetch(file["url"], part, file["size"], progress_for("download", label), should_stop)
+            except LabError as error:
+                if error.code != "hub_file_too_large" or not written:
+                    raise
+                stopped = f"Stopped before file {index + 1} of {len(files)}: {error.message} Confirm the split's size to download the rest."
+                break
         try:
             result = decode({
                 "file": str(part), "text": str(text_path), "columns": [list(column) for column in columns],
                 "join": source.join, "budget": source.max_bytes, "written": written, "label": label,
             })  # fmt: skip
         finally:
-            part.unlink(missing_ok=True)  # the text taken is kept, not the Parquet file
+            if not downloaded:
+                part.unlink(missing_ok=True)  # the text taken is kept, not the Parquet file
         rows += result["rows"]
         empty += result["empty"]
         written = result["written"]
-        used.append({"url": file["url"], "bytes": file["size"]})
+        used.append({"url": file["url"], "bytes": file["size"], **({"sha256": checksums[file["filename"]]} if downloaded and file.get("filename") in checksums else {}),
+                     **({"downloaded": True} if downloaded else {})})  # fmt: skip
         progress_for("rows", f"{dataset_id} {source.config}/{source.split}")(rows, rows_total)
         if result["full"]:
             full = True
