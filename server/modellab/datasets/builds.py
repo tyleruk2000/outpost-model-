@@ -312,8 +312,24 @@ class _Budget:
             )
         self.used += size
 
+    def give(self, size: int) -> None:
+        """Give back what was charged for a source that was not taken after all."""
+        self.used = max(0, self.used - size)
 
-def _check_room(data_dir: Path, downloaded: int, written: int, cleaned: int, when: str, except_dataset: str | None = None) -> None:
+
+def _room_for_file(data_dir: Path, dataset_id: str, size: int, key: str, url: str) -> None:
+    """Room for one file a Hub source is about to fetch: what of it is still to come (all
+    of it, or what its download, begun before, has left), with every other download under
+    way counted, the dataset's own others among them."""
+    service = downloads.service_for(data_dir)
+    begun = service.find(dataset_id, key, url, size)
+    needed = size if begun is None else (0 if begun["state"] == "completed" else max(0, size - begun["received_bytes"]))
+    _check_room(data_dir, needed, 0, 0, "now", except_id=begun["id"] if begun else None)
+
+
+def _check_room(
+    data_dir: Path, downloaded: int, written: int, cleaned: int, when: str, except_dataset: str | None = None, except_id: str | None = None
+) -> None:
     """Refuse (`disk_low`, 507), with the numbers, a build whose downloads and writing
     would leave the disk with less than the downloads' reserve free (the larger of 1 GB
     and three checkpoints of the run training now: `DownloadService.reserve`), counting
@@ -323,7 +339,7 @@ def _check_room(data_dir: Path, downloaded: int, written: int, cleaned: int, whe
     free = hardware._probe(service.free_bytes, service.root)
     if free is None:
         return
-    reserve, pending = service.reserve(), service.pending_bytes(except_dataset=except_dataset)
+    reserve, pending = service.reserve(), service.pending_bytes(except_id=except_id, except_dataset=except_dataset)
     needed = downloaded + written + cleaned
     if free - pending - needed >= reserve:
         return
@@ -514,7 +530,7 @@ def _gather(
             download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
             text, provenance = hub.gather(
                 source, kept, number, should_stop, progress_for, decode, download=download,
-                room=lambda size: _check_room(data_dir, size, 0, 0, "now", except_dataset=dataset_id), take=budget.take,
+                room=lambda size, key, url: _room_for_file(data_dir, dataset_id, size, key, url), take=budget.take, give=budget.give,
             )  # fmt: skip
             summary.update(provenance)
             add(summary["label"], text, "text")
@@ -807,12 +823,11 @@ def _place_downloads(data_dir: Path, directory: Path, used: list[_Used]) -> None
             # breaks that: `os.replace` fails across file systems, and moving it there
             # must copy, check the copy against the download's SHA-256, then remove the
             # original. `test_a_downloaded_file_is_moved_into_its_dataset_not_copied`
-            # holds the assumption.
-            os.replace(item.path, target)
-            service.placed(item.download_id, target, "moved")
+            # holds the assumption. The move is made by the download manager, which never
+            # follows a link in its own folder.
+            service.move_into(item.download_id, target)
         else:
-            item.path.unlink(missing_ok=True)
-            service.placed(item.download_id, None, "removed")
+            service.drop_file(item.download_id)
 
 
 def pause_downloads(data_dir: Path, dataset_id: str) -> None:

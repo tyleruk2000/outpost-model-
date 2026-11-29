@@ -1058,8 +1058,11 @@ def test_the_one_deletion_helper_refuses_a_path_outside_the_download_folder(tmp_
     outside.write_text("keep me", encoding="utf-8")
     service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
     record = service._records[service.start("https://example.org/f.bin", "F", "f.bin")["id"]]
-    service._remove(record, outside)
-    service._remove(record, service.folder_of(record) / ".." / ".." / ".." / ".." / "victim.txt")
+    from modellab.downloads.safefs import UnsafeFile
+
+    for path in (outside, service.folder_of(record) / ".." / ".." / ".." / ".." / "victim.txt"):
+        with pytest.raises(UnsafeFile):
+            service._remove(record, path)
     assert outside.read_text(encoding="utf-8") == "keep me"
 
 
@@ -1425,3 +1428,140 @@ def test_a_set_aside_record_is_listed_and_removed_over_http(api):
     assert lab.client.delete("/api/downloads/set-aside/eeeeeeeeeeee").json() == {"ok": True}
     assert lab.client.get("/api/downloads").json()["set_aside"] == []
     assert lab.client.delete("/api/downloads/set-aside/eeeeeeeeeeee").status_code == 404
+
+
+# ---------------------------------------------------------------- nothing under the downloads folder followed
+
+
+def test_nothing_in_the_download_manager_touches_its_folder_but_through_safefs():
+    """Every read, write, rename and deletion under the downloads folder goes through
+    `downloads/safefs.py`; this holds the rest of the package to that (an allow-list of none)."""
+    import ast
+    from pathlib import Path as P
+
+    package = P(dl.__file__).parent
+    forbidden_methods = {"open", "write_text", "read_text", "read_bytes", "write_bytes", "unlink", "rmtree", "rmdir", "mkdir",
+                         "glob", "iterdir", "lstat", "symlink_to", "fdopen", "truncate", "rename", "exists", "is_file", "is_dir"}  # fmt: skip
+    found = []
+    for path in sorted(package.glob("*.py")):
+        if path.name == "safefs.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            if isinstance(function, ast.Name) and function.id == "open":
+                found.append(f"{path.name}:{node.lineno} open()")
+            elif isinstance(function, ast.Attribute):
+                owner = function.value.id if isinstance(function.value, ast.Name) else None
+                if owner in ("os", "shutil") and function.attr not in ("fsync", "fstat", "close", "getenv"):
+                    found.append(f"{path.name}:{node.lineno} {owner}.{function.attr}()")
+                elif function.attr in forbidden_methods and owner not in ("own", "root", "files", "folder", "Folder", "self"):
+                    found.append(f"{path.name}:{node.lineno} .{function.attr}()")
+    assert found == []
+
+
+def test_a_reason_file_that_is_a_link_is_replaced_not_written_through_nor_read(tmp_path):
+    victim = victim_file(tmp_path, b"secret contents")
+    data = tmp_path / "data"
+    crafted(data, "aaaaaaaaaaa7", state="queued", file_path="../x", file_name="x")  # to be set aside
+    (data / "downloads" / "aaaaaaaaaaa7.quarantined.reason").symlink_to(victim)
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    assert victim.read_bytes() == b"secret contents"
+    (entry,) = service.set_aside()
+    assert "secret" not in entry["reason"] and "file path" in entry["reason"]
+    # A reason left as a link by hand is not read either.
+    reason = data / "downloads" / "aaaaaaaaaaa7.quarantined.reason"
+    reason.unlink()
+    reason.symlink_to(victim)
+    (entry,) = service.set_aside()
+    assert "secret" not in entry["reason"] and "not read" in entry["reason"]
+
+
+def test_a_temporary_name_left_as_a_link_is_never_written_through(site, tmp_path):
+    victim = victim_file(tmp_path)
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin")
+    (service.root / f".{made['id']}.json.tmp").symlink_to(victim)
+    (service.root / ".settings.json.tmp").symlink_to(victim)
+    service._save(service._records[made["id"]])
+    service.update_settings({"concurrency": 3})
+    assert victim.read_bytes() == b"theirs!!"
+    assert dl.DownloadService(tmp_path / "data", **FAST_OPTIONS).settings["concurrency"] == 3
+
+
+def test_a_field_of_the_wrong_kind_beside_good_records_stops_nothing(site, manager, tmp_path):
+    import json
+
+    data = payload(20_000)
+    site.files["f.bin"] = Served(data)
+    first = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    good = first.start(site.url("f.bin"), "F", "f.bin", expected_bytes=len(data))
+    bad = first.start(site.url("f.bin"), "G", "g.bin", expected_bytes=len(data))
+    record_path = first.root / f"{bad['id']}.json"
+    record = json.loads(record_path.read_text())
+    record["order"] = "zzz"
+    record_path.write_text(json.dumps(record))
+    service = manager()
+    assert settle(service, good["id"])["state"] == "completed"
+    assert service._thread.is_alive() and "order" in service.set_aside()[0]["reason"]
+
+
+def test_the_queue_carries_on_when_one_download_cannot_be_started(site, manager):
+    data = payload(20_000)
+    site.files["f.bin"] = Served(data)
+    service = manager()
+    real = service._run_worker
+    broken = service.start(site.url("f.bin"), "Broken", "b.bin", expected_bytes=len(data))
+    service._run_worker = lambda record: (_ for _ in ()).throw(RuntimeError("bad")) if record["id"] == broken["id"] else real(record)
+    good = service.start(site.url("f.bin"), "Good", "g.bin", expected_bytes=len(data))
+    assert settle(service, good["id"])["state"] == "completed"
+    assert settle(service, broken["id"])["error"]["code"] == "record_damaged" and service._thread.is_alive()
+
+
+def test_a_part_or_file_with_another_name_elsewhere_is_never_used(site, tmp_path):
+    import os
+
+    victim = victim_file(tmp_path)
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=30_000)
+    service.pause(made["id"])
+    os.link(victim, service.data_dir / (made["file_path"] + ".part"))  # a hard link: the same file, two names
+    service.start_scheduler()
+    try:
+        service.resume(made["id"])
+        done = settle(service, made["id"])
+        assert done["state"] == "needs_attention" and done["error"]["code"] == "unsafe_file" and "hard link" in done["error"]["message"]
+        assert victim.read_bytes() == b"theirs!!" and site.requests == []
+    finally:
+        service.close()
+    assert "hard link" in dl.DownloadService(tmp_path / "data", **FAST_OPTIONS).set_aside()[0]["reason"]
+
+
+def test_removing_a_set_aside_record_is_refused_while_a_live_download_has_its_id_and_old_names_are_listed(tmp_path):
+    data = tmp_path / "data"
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    made = service.start("https://example.org/f.bin", "F", "f.bin")
+    (service.root / f"{made['id']}.quarantined").write_text("{}", encoding="utf-8")  # a stale entry of a live id
+    with pytest.raises(LabError) as caught:
+        service.remove_set_aside(made["id"])
+    assert caught.value.code == "download_conflict"
+    (service.root / "ffffffffffff.json.quarantined").write_text("{}", encoding="utf-8")  # as round 1 named them
+    assert "ffffffffffff" in [entry["id"] for entry in service.set_aside()]
+    service.remove_set_aside("ffffffffffff")
+    assert "ffffffffffff" not in [entry["id"] for entry in service.set_aside()]
+
+
+def test_a_rename_refuses_a_link_and_leaves_no_link_in_place(tmp_path):
+    from modellab.downloads.safefs import Folder, UnsafeFile
+
+    victim = victim_file(tmp_path)
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "folder" / "f.bin.part").symlink_to(victim)
+    with Folder.at(tmp_path / "folder") as folder:
+        with pytest.raises(UnsafeFile):
+            folder.rename("f.bin.part", "f.bin")
+        assert folder.lstat("f.bin") is None
+        with pytest.raises(UnsafeFile):
+            folder.open("f.bin.part", "ab")
+    assert victim.read_bytes() == b"theirs!!"

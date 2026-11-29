@@ -1,0 +1,284 @@
+"""The only way the download manager touches its folder: reading, writing, creating,
+renaming and deleting without ever following a link.
+
+**Why this care.** The downloads folder (`<data>/downloads/`) is the person's own, in
+their own data folder. These checks are not against the person; they stop a damaged,
+hand-edited or deliberately prepared data folder (one copied from elsewhere, say) from
+making the lab read, write or delete anything outside it. A record is only a file, and a
+file there could be a link to `~/.ssh/authorized_keys` or a hard link to a file the
+person cares about: following either would let a crafted folder have the lab overwrite,
+append to, truncate, hash and report, or delete it.
+
+**How.** A `Folder` is a directory opened with `O_DIRECTORY | O_NOFOLLOW`, relative to
+the descriptor of the folder it is in (the downloads folder itself is opened by its path,
+without following a link at its last part). Every operation names one entry of it, by a
+plain name with no separator, through that descriptor (`dir_fd`), never by a path:
+
+- a file is opened with `O_NOFOLLOW`, and the open file is checked (`fstat`) to be a plain
+  file with exactly one link (`st_nlink == 1`), so neither a symbolic nor a hard link to
+  something else is ever read or written; an open refused because the name is a link
+  (`ELOOP`, or `EMLINK` on BSD) is `UnsafeFile`, as is anything not a plain file;
+- a file written whole is written to a fresh temporary name, created with `O_EXCL` after
+  any stale entry of that name is removed (removing a link removes the link, never what
+  it leads to), then renamed into place by descriptor;
+- a rename is made by descriptor, and its result looked at again (`lstat`): anything but
+  a plain single-link file is removed and refused;
+- a folder is removed with `shutil.rmtree(..., dir_fd=)`, which does not follow links
+  where the system has the descriptor functions it needs (`rmtree.avoids_symlink_attacks`).
+
+**Platforms.** The lab supports macOS and Linux, which have all of the above. On
+Windows, which has no `O_NOFOLLOW` and no `dir_fd`, the helpers fall back to paths: an
+entry is looked at with `lstat` (refusing a link or anything but a plain single-link
+file), then opened, then checked again on the open file; a link swapped in between those
+two steps, or a junction in place of `files/<id>`, is followed there. That is the
+protection that remains on Windows; it is not a supported platform.
+"""
+
+import contextlib
+import errno
+import os
+import shutil
+import stat
+from pathlib import Path
+from typing import Self
+
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+_BINARY = getattr(os, "O_BINARY", 0)
+# The descriptor functions every operation needs; without them (Windows) paths are used.
+BY_DESCRIPTOR = bool(_NOFOLLOW) and all(
+    call in os.supports_dir_fd for call in (os.open, os.stat, os.unlink, os.rename, os.mkdir, os.rmdir)
+)
+_MODES = {
+    "rb": os.O_RDONLY,
+    "ab": os.O_WRONLY | os.O_APPEND | os.O_CREAT,
+    "r+b": os.O_RDWR,
+}
+
+
+class UnsafeFile(OSError):
+    """An entry of the downloads folder is a link, a hard-linked file, or not what it
+    should be: it is never followed, read or written."""
+
+
+def _plain_name(name: str) -> str:
+    if not name or name in (".", "..") or "/" in name or "\\" in name or "\0" in name:
+        raise UnsafeFile(f"{name!r} is not a plain name of an entry")
+    return name
+
+
+def _check_file(found: os.stat_result, name: str) -> None:
+    if stat.S_ISLNK(found.st_mode):
+        raise UnsafeFile(f"{name} is a link")
+    if not stat.S_ISREG(found.st_mode):
+        raise UnsafeFile(f"{name} is not a plain file")
+    if found.st_nlink != 1:
+        raise UnsafeFile(f"{name} has another name elsewhere (a hard link)")
+
+
+def _refused_link(error: OSError) -> bool:
+    return error.errno in (errno.ELOOP, errno.EMLINK)
+
+
+class Folder:
+    """One directory of the downloads folder, opened without following a link; every
+    operation names one of its entries. Use as a context manager (it holds a descriptor)."""
+
+    def __init__(self, path: Path, fd: int | None) -> None:
+        self.path = Path(path)
+        self._fd = fd
+
+    @classmethod
+    def at(cls, path: Path, create: bool = False) -> "Folder":
+        """The downloads folder itself, by its path, refusing a link at its last part."""
+        path = Path(path)
+        if create:
+            path.mkdir(parents=True, exist_ok=True)
+        if not BY_DESCRIPTOR:
+            if path.is_symlink() or not path.is_dir():
+                raise UnsafeFile(f"{path.name} is not a folder")
+            return cls(path, None)
+        try:
+            return cls(path, os.open(path, os.O_RDONLY | _DIRECTORY | _NOFOLLOW | _CLOEXEC))
+        except OSError as error:
+            if _refused_link(error) or error.errno == errno.ENOTDIR:
+                raise UnsafeFile(f"{path.name} is not a folder (it is a link, or a file)") from None
+            raise
+
+    def close(self) -> None:
+        if self._fd is not None:
+            os.close(self._fd)
+            self._fd = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def _at(self, name: str) -> dict:
+        return {"dir_fd": self._fd} if self._fd is not None else {}
+
+    def _name(self, name: str) -> str | Path:
+        _plain_name(name)
+        return name if self._fd is not None else self.path / name
+
+    # ------------------------------------------------------------ folders
+
+    def folder(self, name: str, create: bool = False) -> "Folder":
+        """The folder `name` in this one, opened without following a link (made if `create`)."""
+        target = self._name(name)
+        if create:
+            try:
+                os.mkdir(target, 0o755, **self._at(name))
+            except FileExistsError:
+                pass
+        if self._fd is None:
+            if Path(target).is_symlink() or not Path(target).is_dir():
+                raise UnsafeFile(f"{name} is not a folder")
+            return Folder(Path(target), None)
+        try:
+            return Folder(self.path / name, os.open(name, os.O_RDONLY | _DIRECTORY | _NOFOLLOW | _CLOEXEC, dir_fd=self._fd))
+        except OSError as error:
+            if _refused_link(error) or error.errno == errno.ENOTDIR:
+                raise UnsafeFile(f"{name} is not a folder (it is a link, or a file)") from None
+            raise
+
+    def names(self) -> list[str]:
+        """The entries of this folder, sorted."""
+        return sorted(os.listdir(self._fd if self._fd is not None else self.path))
+
+    def remove_folder(self, name: str) -> None:
+        """Remove the folder `name` and all in it, following no link (a link in its place
+        is removed as a link); nothing if it is not there."""
+        found = self.lstat(name)
+        if found is None:
+            return
+        if not stat.S_ISDIR(found.st_mode):
+            self.unlink(name)
+            return
+        if self._fd is not None:
+            shutil.rmtree(name, dir_fd=self._fd)
+        else:
+            shutil.rmtree(self.path / name)
+
+    def remove_folder_if_empty(self, name: str) -> None:
+        with contextlib.suppress(OSError):
+            os.rmdir(self._name(name), **self._at(name))
+
+    def fsync(self) -> None:
+        """Write this folder's entries through to the disk (after a rename), where possible."""
+        if self._fd is None:
+            return
+        with contextlib.suppress(OSError):
+            os.fsync(self._fd)
+
+    # ------------------------------------------------------------ files
+
+    def lstat(self, name: str) -> os.stat_result | None:
+        """The entry `name` as it is (a link as a link), or None if there is none."""
+        try:
+            return os.stat(self._name(name), follow_symlinks=False, **self._at(name))
+        except FileNotFoundError:
+            return None
+
+    def size(self, name: str) -> int | None:
+        """The size of the plain file `name`, or None if there is none; `UnsafeFile` for a
+        link, a hard-linked file or anything else."""
+        found = self.lstat(name)
+        if found is None:
+            return None
+        _check_file(found, name)
+        return found.st_size
+
+    def open(self, name: str, mode: str):
+        """Open the plain file `name`: "rb", "ab" (made if missing), "r+b", or "wb" (made
+        afresh: any entry of that name is removed first and the file created exclusively).
+        Never follows a link; the open file is checked to be a plain single-link file."""
+        target = self._name(name)
+        if mode == "wb":
+            self.unlink(name)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        else:
+            flags = _MODES[mode]
+        if self._fd is None:  # no descriptors (Windows): looked at first, then opened
+            found = self.lstat(name)
+            if found is not None:
+                _check_file(found, name)
+        try:
+            handle = os.open(target, flags | _NOFOLLOW | _CLOEXEC | _BINARY, 0o644, **self._at(name))
+        except OSError as error:
+            if _refused_link(error):
+                raise UnsafeFile(f"{name} is a link") from None
+            raise
+        try:
+            _check_file(os.fstat(handle), name)
+        except UnsafeFile:
+            os.close(handle)
+            raise
+        return os.fdopen(handle, mode)
+
+    def read(self, name: str) -> bytes | None:
+        """The whole of the plain file `name`, or None if there is none."""
+        try:
+            with self.open(name, "rb") as file:
+                return file.read()
+        except FileNotFoundError:
+            return None
+
+    def write(self, name: str, data: bytes, durable: bool = False) -> None:
+        """Replace the file `name` with `data`, whole: written to a fresh temporary name
+        and renamed into place, so a reader sees the old file or the new. `durable` also
+        has the file and the rename reach the disk itself (fsync)."""
+        temporary = f".{_plain_name(name)}.tmp"
+        with self.open(temporary, "wb") as file:
+            file.write(data)
+            if durable:
+                file.flush()
+                os.fsync(file.fileno())
+        self.rename(temporary, name)
+        if durable:
+            self.fsync()
+
+    def append(self, name: str, data: bytes) -> None:
+        """Add `data` to the end of the plain file `name` (made if missing)."""
+        with self.open(name, "ab") as file:
+            file.write(data)
+
+    def unlink(self, name: str) -> None:
+        """Remove the entry `name` (a link is removed as a link); nothing if there is none."""
+        try:
+            os.unlink(self._name(name), **self._at(name))
+        except FileNotFoundError:
+            pass
+
+    def rename(self, source: str, target: str) -> None:
+        """Give the plain file `source` the name `target`, both in this folder, by
+        descriptor; then look at the result, and remove and refuse anything that is not a
+        plain single-link file (something swapped in between the two)."""
+        found = self.lstat(source)
+        if found is None:
+            raise FileNotFoundError(errno.ENOENT, "no such file", source)
+        _check_file(found, source)
+        if self._fd is not None:
+            os.rename(source, _plain_name(target), src_dir_fd=self._fd, dst_dir_fd=self._fd)
+        else:
+            os.replace(self._name(source), self._name(target))
+        try:
+            _check_file(self.lstat(target), target)
+        except (UnsafeFile, TypeError):
+            self.unlink(target)
+            raise UnsafeFile(f"{target} was not a plain file once renamed, so it was removed") from None
+
+    def move_out(self, name: str, target: Path) -> None:
+        """Move the plain file `name` to `target`, a path outside the downloads folder (a
+        dataset's own folder, on the same file system), by descriptor."""
+        found = self.lstat(name)
+        if found is None:
+            raise FileNotFoundError(errno.ENOENT, "no such file", name)
+        _check_file(found, name)
+        if self._fd is not None:
+            os.rename(name, target, src_dir_fd=self._fd)
+        else:
+            os.replace(self._name(name), target)

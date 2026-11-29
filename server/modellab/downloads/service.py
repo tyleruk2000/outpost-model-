@@ -90,8 +90,6 @@ from modellab.downloads.records import (  # noqa: F401 - FOLDER and the states a
     _iso,
     _now,
     _queue_order,
-    _size,
-    _write_json,
     speed_history,
     thin,
 )
@@ -281,7 +279,8 @@ class DownloadService(DownloadRecords):
                 "placed_at": None, "placed": None, "limit_bytes": limit, "attempts_made": 0, "best_bytes": 0,
                 "created_at": now, "order": time.time_ns(), "started_at": None, "finished_at": None, "updated_at": now, "events": [],
             }  # fmt: skip
-            self.folder_of(record).mkdir(parents=True, exist_ok=True)
+            with self._own(record, create=True):
+                pass  # the download's own folder, made now
             self._event(record, "queued", note)
             self._records[download_id] = record
             self._save(record)
@@ -391,29 +390,30 @@ class DownloadService(DownloadRecords):
             if not record.get("placed"):
                 self._remove(record, self.file_path(record))
             self._remove_folder_if_empty(record)
-            self._record_path(download_id).unlink(missing_ok=True)
-            self._samples_path(download_id).unlink(missing_ok=True)
+            with self._root() as root:
+                root.unlink(self._record_name(download_id))
+                root.unlink(self._samples_name(download_id))
             del self._records[download_id]
             self.bus.publish({"type": "download.removed", "download_id": download_id})
 
     def remove_set_aside(self, record_id: str) -> None:
-        """Remove a record set aside at start-up (`set_aside`): its file, its reason, and,
-        for an id of the lab's own form, the download's own folder `files/<id>/` (a link
-        there is removed as a link; nothing it leads to is touched)."""
-        import shutil
-
+        """Remove a record set aside at start-up (`set_aside`): for an id of the lab's own
+        form, first the download's own folder `files/<id>/` (a link there removed as a
+        link; nothing it leads to touched), then the record and its reason. Refused for an
+        id that is not listed, or that a live download has."""
         with self._lock:
-            listed = {entry["id"] for entry in self.set_aside()}
-            if record_id not in listed:
+            if record_id not in {entry["id"] for entry in self.set_aside()}:
                 raise LabError("download_not_found", f"No record set aside is called {record_id!r}.", status=404)
-            (self.root / (record_id + QUARANTINED)).unlink(missing_ok=True)
-            (self.root / (record_id + QUARANTINED + ".reason")).unlink(missing_ok=True)
-            if _ID_FORM.fullmatch(record_id):
-                folder = self.root / FILES / record_id
-                if folder.is_symlink():
-                    folder.unlink()
-                elif folder.is_dir() and folder.resolve().parent == (self.root / FILES).resolve():
-                    shutil.rmtree(folder)  # removes links inside as links, without following them
+            if record_id in self._records:
+                raise _conflict(f"A download in use has the id {record_id!r}; only the record set aside could be removed.",
+                                "Remove that download first, from the history.")  # fmt: skip
+            with self._root() as root:
+                if _ID_FORM.fullmatch(record_id):
+                    # Its folder first: if that fails, the record stays listed, to be tried again.
+                    with root.folder(FILES, create=True) as files:
+                        files.remove_folder(record_id)
+                for name in (record_id + QUARANTINED, record_id + ".json" + QUARANTINED, record_id + QUARANTINED + ".reason"):
+                    root.unlink(name)
             self.bus.publish({"type": "download.removed", "download_id": record_id})
 
     def pause_all(self) -> int:
@@ -435,7 +435,7 @@ class DownloadService(DownloadRecords):
         many run at once (`concurrency`, 1 to 8); returns the settings."""
         with self._lock:
             self.settings = {**self.settings, **changes}
-            _write_json(self.root / SETTINGS_FILE, self.settings)
+            self._write_settings()
             self.limiter.set_limit(self.settings["rate_limit_bytes_per_second"])
             self.bus.publish({"type": "downloads.settings", "settings": dict(self.settings)})
             self._wake.notify_all()
@@ -466,6 +466,10 @@ class DownloadService(DownloadRecords):
                 record = self._get(download_id)
                 dto = self.to_dto(record)
                 if record["state"] == "completed":
+                    # Handed to the reader by its path: looked at once more (a plain single-link file).
+                    if self.own_size(record, self.file_path(record)) is None:
+                        raise LabError("download_missing", f"The downloaded file of {record['title']} is no longer there.",
+                                       "Retry the dataset to download it again.")  # fmt: skip
                     return self.file_path(record)
                 if record["state"] == "cancelled":
                     raise LabError(
@@ -478,6 +482,23 @@ class DownloadService(DownloadRecords):
                 if on_update is not None:
                     on_update(dto)
                 self._wake.wait(0.2)
+
+    def move_into(self, download_id: str, target: Path) -> None:
+        """Move a completed download's file to `target`, a dataset's own folder in the data
+        folder (on the same file system: a rename, by the folder's descriptor), and record it."""
+        with self._lock:
+            record = self._get(download_id)
+            with self._own(record) as own:
+                own.move_out(record["file_name"], target)
+            self.placed(download_id, target, "moved")
+
+    def drop_file(self, download_id: str) -> None:
+        """Remove a completed download's file once the dataset has read it (a Hub Parquet
+        file, whose text is kept), and record it."""
+        with self._lock:
+            record = self._get(download_id)
+            self._remove(record, self.file_path(record))
+            self.placed(download_id, None, "removed")
 
     def placed(self, download_id: str, where: Path | None, how: str) -> None:
         """Record what became of a completed download's file: "moved" into a dataset
@@ -505,19 +526,41 @@ class DownloadService(DownloadRecords):
     def _schedule(self) -> None:
         with self._lock:
             while not self._closed:
-                now = time.time()
-                waits = []
-                free = self.settings["concurrency"] - len(self._workers)
-                # Only what waits is put in order: the history, however long, is passed over.
-                waiting = [r for r in self._records.values() if r["state"] == "queued" and r["id"] not in self._workers]
-                for record in sorted(waiting, key=_queue_order):
-                    due = _epoch(record.get("next_attempt_at")) or 0.0
-                    if due > now:
-                        waits.append(due - now)
-                    elif free > 0:
-                        free -= 1
-                        self._run_worker(record)
-                self._wake.wait(min([1.0, *waits]))
+                waits = [1.0]
+                try:
+                    self._admit(waits)
+                except Exception:  # whatever went wrong, the queue carries on for the others
+                    logger.exception("The download queue met an unexpected error; it carries on")
+                self._wake.wait(min(waits))
+
+    def _admit(self, waits: list[float]) -> None:
+        """Start what is due, in order, up to the slots free; call with the lock held. A
+        record that cannot be ordered or started needs attention, and the rest go on."""
+        now = time.time()
+        free = self.settings["concurrency"] - len(self._workers)
+        # Only what waits is put in order: the history, however long, is passed over.
+        waiting = [r for r in self._records.values() if r["state"] == "queued" and r["id"] not in self._workers]
+        try:
+            waiting.sort(key=_queue_order)
+        except TypeError:
+            logger.exception("Downloads could not be put in order; they are taken as they are")
+        for record in waiting:
+            try:
+                due = _epoch(record.get("next_attempt_at")) or 0.0
+                if due > now:
+                    waits.append(due - now)
+                elif free > 0:
+                    free -= 1
+                    self._run_worker(record)
+            except Exception:
+                logger.exception("Download %s could not be started", record.get("id"))
+                record["error"] = {"code": "record_damaged", "message": "This download's record could not be used to start it.",
+                                   "hint": "Cancel it and make the dataset again."}  # fmt: skip
+                try:
+                    self._set_state(record, "needs_attention", record["error"]["message"])
+                except Exception:
+                    logger.exception("Download %s could not be marked as needing attention", record.get("id"))
+                    record["state"] = "needs_attention"
 
     def _run_worker(self, record: dict) -> None:
         worker = _Worker()
@@ -689,7 +732,8 @@ class DownloadService(DownloadRecords):
             self._sample(record, force=True)
         try:
             part, final = self.part_path(record), self.file_path(record)
-            self.folder_of(record).mkdir(parents=True, exist_ok=True)
+            with self._own(record, create=True):
+                pass  # its own folder, made if it went missing
             if self.own_size(record, final) is not None:  # refuses a link or anything but a plain file
                 # Put in place, but the lab stopped before it said so: checked again where it is.
                 if self.own_size(record, part) is None and self._in_place_and_whole(record, worker, final):

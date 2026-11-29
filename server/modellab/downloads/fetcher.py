@@ -99,24 +99,17 @@ class Transfer:
     remember: Callable[[dict], None]  # validators and where the bytes came from, kept for the next attempt
     note: Callable[[str], None]  # a line for the download's history
     check_disk: Callable[[], None]  # raises `DiskLow` when the disk is nearly full
-    discard: Callable[[], None] = lambda: None  # delete the partial file (the manager's own, checked, deletion)
-    # Open the partial file to append (True) or write afresh, and say its size: the
-    # manager's own, which refuse a link or anything but a plain file in its folder.
-    open_part: Callable[[bool], object] | None = None
-    part_size: Callable[[], int] | None = None
+    # The partial file is only ever touched through the manager, which never follows a
+    # link (`safefs.Folder`): deleted, opened to append (True) or to write afresh, sized.
+    discard: Callable[[], None] = field(default=lambda: None)
+    open_part: Callable[[bool], object] = field(default=lambda append: None)
+    part_size: Callable[[], int] = field(default=lambda: 0)
     limit_generation: Callable[[], int] = lambda: 0  # changes when the speed limit is changed
     etag: str | None = None
     last_modified: str | None = None
     served_by: str | None = None
     served_bytes: int | None = None
     rules: fe.TimeRules = field(default_factory=lambda: DOWNLOAD_RULES)
-
-
-def _size(path: Path) -> int:
-    try:
-        return path.stat().st_size
-    except FileNotFoundError:
-        return 0
 
 
 def parse_content_range(value: str | None) -> tuple[int | None, int | None] | None:
@@ -186,7 +179,7 @@ def _attempt(transfer: Transfer) -> str:
     """One request: "done", or "restart" once a stale partial file has been removed."""
     if transfer.should_stop():
         raise fe.FetchStopped  # paused or cancelled: no request after that
-    have = transfer.part_size() if transfer.part_size else _size(transfer.part)
+    have = transfer.part_size()
     transfer.progress(have, transfer.served_bytes or transfer.expected_bytes)
     headers: dict[str, str] = {}
     if have > 0:
@@ -279,7 +272,7 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
     limit = transfer.max_bytes if stated is None else min(stated, transfer.max_bytes)
     transfer.progress(received, total)
     checked_at = received
-    with (transfer.open_part(append) if transfer.open_part else open(transfer.part, "ab" if append else "wb")) as file:
+    with transfer.open_part(append) as file:
         for chunk in answer.chunks():
             for offset in range(0, len(chunk), THROTTLE_SLICE_BYTES):
                 piece = chunk[offset : offset + THROTTLE_SLICE_BYTES]
@@ -328,7 +321,7 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
                     checked_at = received
                     file.flush()
                     transfer.check_disk()
-    on_disk = transfer.part_size() if transfer.part_size else _size(transfer.part)
+    on_disk = transfer.part_size()
     if total is not None and on_disk > total:
         transfer.discard()
         raise Retry("More data arrived than the server said the file holds. The lab will start this download again.")

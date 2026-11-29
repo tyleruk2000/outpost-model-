@@ -870,3 +870,18 @@ def test_the_confirmed_bytes_stop_the_taking_before_a_file_that_would_pass_them(
     assert info.status == "ready", info.error
     assert info.sources[0]["note"].startswith("Stopped before file 2 of 3: it would pass the")
     assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]
+
+
+def test_a_confirmation_below_the_first_file_says_so_with_both_numbers(lab, site, monkeypatch):
+    first = len(_BYTES[("lab/stories", "train", 0)])
+    monkeypatch.setattr(hub, "FILE_LIMIT", 100)
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=first - 1)["id"])
+    assert info.error["code"] == "download_not_confirmed"
+    assert f"at most {first - 1:,} bytes" in info.error["message"] and f"{first:,} bytes" in info.error["message"]
+
+
+def test_a_confirmation_is_the_most_a_source_may_fetch_even_when_none_was_needed(lab, site):
+    sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sizes[0])["id"])
+    assert info.status == "ready" and info.sources[0]["note"].startswith("Stopped before file 2 of 3")
+    assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]

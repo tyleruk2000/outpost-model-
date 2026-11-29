@@ -10,12 +10,12 @@ and the state transitions are in `service.py`, whose `DownloadService` builds on
 `DownloadRecords`.
 """
 
+import contextlib
 import itertools
 import json
 import logging
 import os
 import re
-import stat
 import threading
 import time
 from collections import deque
@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 from modellab import hardware
 from modellab.datasets.sources import safe_file_name
 from modellab.downloads.plan import QueueItem, forecast_queue
+from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -58,13 +59,25 @@ HISTORY_PAGE = 20
 MIN_RATE_LIMIT = 16_000  # the lowest speed limit, in bytes a second: one slice of a transfer a second
 QUARANTINED = ".quarantined"  # what a record set aside is renamed to end with
 _INT, _OPTIONAL_INT, _OPTIONAL_TEXT = (int,), (int, type(None)), (str, type(None))
-# The fields of a record and the kinds of value the lab writes in them.
+# Every field of a record the lab reads, with the kinds of value it writes there (unknown
+# fields are ignored). A record whose field is of another kind is set aside at load, so
+# nothing later (the queue's ordering, a sum of sizes) meets a value it cannot use.
 _FIELD_TYPES = {
-    "url": (str,), "title": (str,), "created_at": (str,), "received_bytes": _INT, "total_bytes": _OPTIONAL_INT,
-    "expected_bytes": _OPTIONAL_INT, "limit_bytes": _OPTIONAL_INT, "attempts": _INT, "attempts_made": _INT, "best_bytes": _INT,
+    "id": (str,), "state": (str,), "file_name": (str,), "file_path": (str,), "url": (str,), "title": (str,),
+    "created_at": (str,), "updated_at": _OPTIONAL_TEXT, "started_at": _OPTIONAL_TEXT, "finished_at": _OPTIONAL_TEXT,
+    "order": _INT, "received_bytes": _INT, "total_bytes": _OPTIONAL_INT, "expected_bytes": _OPTIONAL_INT,
+    "limit_bytes": _OPTIONAL_INT, "checked_bytes": _INT, "attempts": _INT, "attempts_made": _INT, "best_bytes": _INT,
+    "refetched": (bool,), "resumed_at": _OPTIONAL_INT, "served_bytes": _OPTIONAL_INT,
     "sha256_expected": _OPTIONAL_TEXT, "sha256_actual": _OPTIONAL_TEXT, "etag": _OPTIONAL_TEXT, "last_modified": _OPTIONAL_TEXT,
-    "served_by": _OPTIONAL_TEXT, "served_bytes": _OPTIONAL_INT, "next_attempt_at": _OPTIONAL_TEXT, "events": (list,),
-    "purpose": (dict, type(None)), "placed": _OPTIONAL_TEXT, "placed_at": _OPTIONAL_TEXT,
+    "served_by": _OPTIONAL_TEXT, "final_url": _OPTIONAL_TEXT, "content_type": _OPTIONAL_TEXT, "next_attempt_at": _OPTIONAL_TEXT,
+    "events": (list,), "purpose": (dict, type(None)), "error": (dict, type(None)), "placed": _OPTIONAL_TEXT, "placed_at": _OPTIONAL_TEXT,
+}  # fmt: skip
+# Fields added since the first records were written, and what a record without one means.
+_FIELD_DEFAULTS = {
+    "order": 0, "checked_bytes": 0, "attempts": 0, "attempts_made": 0, "best_bytes": 0, "limit_bytes": None, "refetched": False,
+    "resumed_at": None, "final_url": None, "content_type": None, "served_bytes": None, "updated_at": None, "started_at": None,
+    "finished_at": None, "error": None, "placed": None, "placed_at": None, "purpose": None, "events": [],
+    "etag": None, "last_modified": None, "served_by": None, "sha256_actual": None, "next_attempt_at": None,
 }  # fmt: skip
 HISTORY_KEEP = 200  # finished downloads kept in the history; older ones whose files are gone are let go
 _ID = re.compile(r"[0-9a-f]{12}")  # a download's id, as `service.start` makes them
@@ -82,45 +95,8 @@ def _epoch(iso: str | None) -> float | None:
     return None if iso is None else datetime.fromisoformat(iso).timestamp()
 
 
-def _write_json(path: Path, value: dict, durable: bool = False) -> None:
-    """Through a temporary file renamed into place: a crash leaves the old file or the new.
-    `durable` also has it, and the rename, reach the disk itself (for a change that must
-    survive a power cut, such as a download completing)."""
-    temporary = path.with_name(f".{path.name}.tmp")
-    with open(temporary, "w", encoding="utf-8") as file:
-        file.write(json.dumps(value, indent=2))
-        if durable:
-            file.flush()
-            os.fsync(file.fileno())
-    os.replace(temporary, path)
-    if durable:
-        _fsync_folder(path.parent)
-
-
-class UnsafeFile(OSError):
-    """One of a download's own files is a link, or not a plain file: never read or written."""
-
-
-def _fsync_folder(folder: Path) -> None:
-    """Write a folder's entries through to the disk (after a rename into it), where the
-    system allows it (POSIX; not Windows, which cannot open a folder)."""
-    try:
-        handle = os.open(folder, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-    except OSError:
-        return
-    try:
-        os.fsync(handle)
-    except OSError:
-        pass
-    finally:
-        os.close(handle)
-
-
-def _size(path: Path) -> int | None:
-    try:
-        return path.stat().st_size
-    except FileNotFoundError:
-        return None
+def _json(value: dict) -> bytes:
+    return json.dumps(value, indent=2).encode("utf-8")
 
 
 def _queue_order(record: dict) -> tuple:
@@ -164,7 +140,6 @@ class DownloadRecords:
     def __init__(self, data_dir: Path, bus, attempts: int, reserve_bytes: int, free_bytes) -> None:
         self.data_dir = Path(data_dir)
         self.root = self.data_dir / FOLDER
-        (self.root / FILES).mkdir(parents=True, exist_ok=True)
         self.bus = bus or _Quiet()
         self.attempts = attempts
         self.reserve_bytes = reserve_bytes
@@ -183,19 +158,33 @@ class DownloadRecords:
 
     # ------------------------------------------------------------ records on disk
 
-    def _record_path(self, download_id: str) -> Path:
-        return self.root / f"{download_id}.json"
+    def _record_name(self, download_id: str) -> str:
+        return f"{download_id}.json"
 
-    def _samples_path(self, download_id: str) -> Path:
-        return self.root / f"{download_id}.samples.jsonl"
+    def _samples_name(self, download_id: str) -> str:
+        return f"{download_id}.samples.jsonl"
 
-    # Every path of a download is made from its id and its file name, never read from its
-    # record: a record is a file on disk, and one edited (or made) by hand must not lead
-    # the lab to read, replace or delete a file anywhere else. `_load` refuses a record
-    # whose stored path is not exactly this form.
+    # Every file of a download is named from its id and its file name, never taken from
+    # its record: a record is a file on disk, and one edited (or made) by hand must not
+    # lead the lab to read, replace or delete a file anywhere else. `_load` sets aside a
+    # record whose stored path is not exactly this form. Every read, write, rename and
+    # deletion under the downloads folder goes through `safefs.Folder`, which never
+    # follows a link (`test_downloads.py` checks that nothing here goes round it).
+
+    def _root(self) -> Folder:
+        """The downloads folder (records, samples, settings), opened without following a link."""
+        return Folder.at(self.root, create=True)
+
+    @contextlib.contextmanager
+    def _own(self, record: dict, create: bool = False):
+        """The download's own folder, `downloads/files/<id>/`, each step opened without
+        following a link; made if `create`."""
+        with self._root() as root, root.folder(FILES, create=True) as files, files.folder(record["id"], create=create) as own:
+            yield own
 
     def folder_of(self, record: dict) -> Path:
-        """The download's own folder, `downloads/files/<id>/`."""
+        """The download's own folder, `downloads/files/<id>/` (for messages and for the
+        reader of a finished file; every operation on it goes through `_own`)."""
         return self.root / FILES / record["id"]
 
     def file_path(self, record: dict) -> Path:
@@ -204,37 +193,57 @@ class DownloadRecords:
     def part_path(self, record: dict) -> Path:
         return self.folder_of(record) / (record["file_name"] + PART_SUFFIX)
 
-    def _inside(self, record: dict, path: Path) -> bool:
-        """Whether `path`, links followed, is in the download's own folder (which itself
-        must be where it should be, not a link elsewhere)."""
-        files = (self.root / FILES).resolve()
-        folder = self.folder_of(record)
+    def _name_of(self, record: dict, path: Path) -> str:
+        """The name, in the download's own folder, of one of its files (refused if `path` is not one)."""
+        path = Path(path)
+        if path.parent != self.folder_of(record) or path.name not in (record["file_name"], record["file_name"] + PART_SUFFIX):
+            raise UnsafeFile(f"{path} is not one of download {record['id']}'s own files")
+        return path.name
+
+    def own_size(self, record: dict, path: Path) -> int | None:
+        """The size of one of the download's own files (None if absent): `UnsafeFile` for a
+        link, a hard-linked file or anything but a plain file, or a folder that is a link."""
+        name = self._name_of(record, path)
         try:
-            # The folder is resolved (it must not lead elsewhere), the file itself is not:
-            # a file that is a link is refused by `_unsafe`, never followed to judge it.
-            return folder.resolve() == files / record["id"] and Path(path).parent.resolve() == files / record["id"]
-        except OSError:
-            return False
+            with self._own(record) as own:
+                return own.size(name)
+        except FileNotFoundError:
+            return None  # its folder is not there yet
+
+    def open_own(self, record: dict, path: Path, mode: str):
+        """Open one of the download's own files ("rb", "ab" or "wb"), never following a link
+        and only if it is a plain single-link file (`safefs.Folder.open`)."""
+        name = self._name_of(record, path)
+        with self._own(record, create=mode != "rb") as own:
+            return own.open(name, mode)
+
+    def _remove(self, record: dict, path: Path) -> None:
+        """Delete one of the download's own files (a link there is removed as a link)."""
+        name = self._name_of(record, path)
+        try:
+            with self._own(record) as own:
+                own.unlink(name)
+        except FileNotFoundError:
+            pass  # no folder, so no file
+        except UnsafeFile:
+            logger.error("Not deleting anything of download %s: its folder is a link or not a folder", record["id"])
 
     def _rename_into_place(self, record: dict) -> None:
-        """Give the whole, checked partial file its final name, both checked to be in the
-        download's own folder (and the part a plain file, the final name free) first; the
-        folder is then written through to the disk, so the rename survives a power cut."""
-        part, final = self.part_path(record), self.file_path(record)
-        for path in (part, final):
-            reason = self._unsafe(record, path)
-            if reason is not None:
-                raise UnsafeFile(f"{path.name} {reason}")
-        os.replace(part, final)
-        _fsync_folder(self.folder_of(record))
+        """Give the whole, checked partial file its final name, by the folder's descriptor;
+        the result is looked at again (anything but a plain single-link file is removed and
+        refused) and the folder written through to the disk, so the rename survives a power cut."""
+        with self._own(record) as own:
+            if own.lstat(record["file_name"]) is not None:
+                raise UnsafeFile(f"{record['file_name']} is already there")
+            own.rename(record["file_name"] + PART_SUFFIX, record["file_name"])
+            own.fsync()
 
     def _remove_folder_if_empty(self, record: dict) -> None:
-        folder = self.folder_of(record)
-        if folder.resolve() == (self.root / FILES).resolve() / record["id"]:
-            try:
-                folder.rmdir()
-            except OSError:
-                pass  # not empty, or already gone
+        try:
+            with self._root() as root, root.folder(FILES) as files:
+                files.remove_folder_if_empty(record["id"])
+        except (FileNotFoundError, UnsafeFile):
+            pass
 
     def _durable(self, record: dict, path: Path) -> None:
         """Have one of the download's own files reach the disk itself (fsync), so that a
@@ -243,61 +252,12 @@ class DownloadRecords:
             os.fsync(file.fileno())
 
     def _unsafe(self, record: dict, path: Path) -> str | None:
-        """Why `path` may not be read or written as one of the download's own files, or
-        None: it must be in the download's own folder, and be absent or a plain file
-        (never a link, which could lead anywhere)."""
-        if not self._inside(record, path):
-            return "is not in the download's own folder"
+        """Why one of the download's own files may not be read or written, or None."""
         try:
-            found = os.lstat(path)
-        except FileNotFoundError:
-            return None
-        if stat.S_ISLNK(found.st_mode):
-            return "is a link"
-        if not stat.S_ISREG(found.st_mode):
-            return "is not a plain file"
+            self.own_size(record, path)
+        except UnsafeFile as error:
+            return str(error)
         return None
-
-    def own_size(self, record: dict, path: Path) -> int | None:
-        """The size of one of the download's own files (None if absent), never following a link."""
-        reason = self._unsafe(record, path)
-        if reason is not None:
-            raise UnsafeFile(f"{Path(path).name} {reason}")
-        try:
-            return os.lstat(path).st_size
-        except FileNotFoundError:
-            return None
-
-    def open_own(self, record: dict, path: Path, mode: str):
-        """Open one of the download's own files ("rb", "ab" or "wb"): checked first, then
-        opened without following a link (`O_NOFOLLOW`, relative to the download's folder,
-        itself opened without following one), and checked again on the open file
-        (`fstat`), so a link put in its place meanwhile is refused, not followed."""
-        reason = self._unsafe(record, path)
-        if reason is not None:
-            raise UnsafeFile(f"{Path(path).name} {reason}")
-        flags = {"rb": os.O_RDONLY, "ab": os.O_WRONLY | os.O_CREAT | os.O_APPEND, "wb": os.O_WRONLY | os.O_CREAT | os.O_TRUNC}[mode]
-        nofollow = getattr(os, "O_NOFOLLOW", 0)
-        if nofollow and os.open in os.supports_dir_fd:
-            folder = os.open(self.folder_of(record), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | nofollow)
-            try:
-                handle = os.open(Path(path).name, flags | nofollow | getattr(os, "O_CLOEXEC", 0), 0o644, dir_fd=folder)
-            finally:
-                os.close(folder)
-        else:  # no O_NOFOLLOW here (Windows): the check above is what there is
-            handle = os.open(path, flags | getattr(os, "O_BINARY", 0), 0o644)
-        if not stat.S_ISREG(os.fstat(handle).st_mode):
-            os.close(handle)
-            raise UnsafeFile(f"{Path(path).name} is not a plain file")
-        return os.fdopen(handle, mode)
-
-    def _remove(self, record: dict, path: Path) -> None:
-        """Delete one of the download's own files: the one place a download's file is
-        deleted, checking first that it is in the download's own folder."""
-        if not self._inside(record, path):
-            logger.error("Refusing to delete %s: it is not in download %s's own folder", path, record["id"])
-            return
-        Path(path).unlink(missing_ok=True)
 
     def _problem(self, record: object, stem: str) -> str | None:
         """Why a stored record cannot be used, or None: its id, state and file name must
@@ -316,8 +276,8 @@ class DownloadRecords:
             return "its file name is not one the lab would make"
         if record.get("file_path") != f"{FOLDER}/{FILES}/{download_id}/{name}":
             return "its file path is not in its own folder"
-        for field, default in (("attempts_made", 0), ("best_bytes", 0), ("limit_bytes", None), ("attempts", 0)):
-            record.setdefault(field, default)  # added since the first records were written
+        for field, default in _FIELD_DEFAULTS.items():
+            record.setdefault(field, list(default) if isinstance(default, list) else default)
         # Every field the lab does sums or comparisons with must be of its own type, so a
         # record edited by hand is set aside here, never an error part way through later.
         for field, kinds in _FIELD_TYPES.items():
@@ -328,34 +288,51 @@ class DownloadRecords:
             return "its sizes are negative"
         if record.get("sha256_expected") is not None and not re.fullmatch(r"[0-9a-f]{64}", record["sha256_expected"]):
             return "its checksum is not a SHA-256"
+        error = record["error"]
+        if error is not None and not (isinstance(error.get("code"), str) and isinstance(error.get("message"), str)):
+            return "its error is not of the kind the lab writes"
         return None
 
-    def _quarantine(self, path: Path, reason: str) -> None:
-        """Set aside a record that cannot be used: renamed (in the downloads folder) to
-        `<name>.quarantined` so it is not read again, never acted on, with its reason
-        beside it (`<name>.quarantined.reason`) and in the log; listed by `set_aside`."""
-        logger.warning("Setting aside the download record %s, which %s", path, reason)
+    def _quarantine(self, root: Folder, name: str, reason: str) -> None:
+        """Set aside a record that cannot be used, never acting on it: a plain file is
+        renamed `<id>.quarantined` (a link, or a hard-linked file, is removed as itself,
+        never followed), and its reason is written beside it (`<id>.quarantined.reason`, a
+        fresh file: a link of that name is replaced, not written through) and logged."""
+        stem = name.removesuffix(".json")
+        logger.warning("Setting aside the download record %s, which %s", root.path / name, reason)
         try:
-            os.replace(path, path.with_name(path.stem + QUARANTINED))
-            path.with_name(path.stem + QUARANTINED + ".reason").write_text(reason, encoding="utf-8")
+            try:
+                root.rename(name, stem + QUARANTINED)
+            except UnsafeFile:
+                root.unlink(name)
+            root.write(stem + QUARANTINED + ".reason", reason.encode("utf-8"))
         except OSError:
-            logger.exception("Could not set aside %s", path)
+            logger.exception("Could not set aside %s", root.path / name)
 
     def set_aside(self) -> list[dict]:
         """The records set aside, each `{"id", "reason"}`: listed so the person can see why
-        and remove one (`service.remove_set_aside`)."""
-        found = []
-        for path in sorted(self.root.glob("*" + QUARANTINED)):
-            try:
-                reason = path.with_name(path.name + ".reason").read_text(encoding="utf-8")[:300]
-            except OSError:
-                reason = "the reason was not kept"
-            found.append({"id": path.name.removesuffix(QUARANTINED), "reason": reason})
-        return found
+        and remove one (`service.remove_set_aside`). A reason file that is a link or a hard
+        link is not read. Records set aside by an earlier version (`<id>.json.quarantined`)
+        are listed by their id too."""
+        found: dict[str, str] = {}
+        with self._root() as root:
+            for name in root.names():
+                if name.endswith((QUARANTINED, QUARANTINED + ".reason")):
+                    stem = name.removesuffix(".reason").removesuffix(QUARANTINED).removesuffix(".json")
+                    if stem in found:
+                        continue
+                    try:
+                        kept = root.read(stem + QUARANTINED + ".reason")
+                        reason = kept.decode("utf-8", "replace")[:300] if kept is not None else "the reason was not kept"
+                    except UnsafeFile:
+                        reason = "its reason file is a link or not a plain file, so it was not read"
+                    found[stem] = reason
+        return [{"id": stem, "reason": reason} for stem, reason in sorted(found.items())]
 
     def _read_settings(self) -> dict:
         try:
-            stored = json.loads((self.root / SETTINGS_FILE).read_text(encoding="utf-8"))
+            with self._root() as root:
+                stored = json.loads(root.read(SETTINGS_FILE) or b"{}")
         except (OSError, ValueError):
             stored = {}
         settings = dict(DEFAULT_SETTINGS)
@@ -368,48 +345,57 @@ class DownloadRecords:
                 settings["rate_limit_bytes_per_second"] = max(limit, MIN_RATE_LIMIT)
         return settings
 
+    def _write_settings(self) -> None:
+        with self._root() as root:
+            root.write(SETTINGS_FILE, _json(self.settings))
+
     def _load(self) -> None:
         """Read every record once (the only walk of the folder), lining up the ones the
         last session left mid-transfer with what happens now."""
-        for path in sorted(self.root.glob("*.json")):
-            if path.name == SETTINGS_FILE:
-                continue
-            try:
-                record = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                self._quarantine(path, "cannot be read")
-                continue
-            problem = self._problem(record, path.stem)
-            if problem is None and not self._inside(record, self.file_path(record)):
-                problem = "has a folder that leads outside the downloads folder"
-            if problem is None:
-                for kind, file in (("partial file", self.part_path(record)), ("file", self.file_path(record))):
-                    if problem is None and (reason := self._unsafe(record, file)) is not None:
-                        problem = f"has a {kind} that {reason}"  # never followed, read or written
-            if problem is not None:
-                self._quarantine(path, problem)
-                continue
-            self._records[record["id"]] = record
-            if record["state"] == "cancelled" and not record.get("placed"):
-                # The lab stopped before the cancelled transfer had removed its files.
-                self._remove(record, self.part_path(record))
-                self._remove(record, self.file_path(record))
-            if record["state"] in UNFINISHED:
-                held = self.own_size(record, self.part_path(record)) or 0
-                if held != record["received_bytes"]:
-                    # Trusted by its size: the checksum at the end checks every byte anyway.
-                    self._event(record, record["state"], f"The partial file holds {held:,} bytes where {record['received_bytes']:,} were recorded; it carries on from what it holds.")
-                    record["received_bytes"] = held
-            if record["state"] in ("running", "verifying"):
-                record["state"] = "queued"
-                self._event(record, "queued", "Resuming after the lab restarted.")
-            self._save(record)
-        for stray in self.root.glob(".*.tmp"):
-            stray.unlink(missing_ok=True)
+        with self._root() as root:
+            root.folder(FILES, create=True).close()
+            for name in root.names():
+                if name.startswith(".") and name.endswith(".tmp"):
+                    root.unlink(name)  # left by a write cut short
+                    continue
+                if not name.endswith(".json") or name == SETTINGS_FILE:
+                    continue
+                try:
+                    record = json.loads(root.read(name) or b"")
+                except UnsafeFile as error:
+                    self._quarantine(root, name, f"is not a plain file ({error})")
+                    continue
+                except (OSError, ValueError):
+                    self._quarantine(root, name, "cannot be read")
+                    continue
+                problem = self._problem(record, name.removesuffix(".json"))
+                if problem is None:
+                    for kind, file in (("partial file", self.part_path(record)), ("file", self.file_path(record))):
+                        if problem is None and (reason := self._unsafe(record, file)) is not None:
+                            problem = f"has a {kind} that is not safe to use: {reason}"  # never followed, read or written
+                if problem is not None:
+                    self._quarantine(root, name, problem)
+                    continue
+                self._records[record["id"]] = record
+                if record["state"] == "cancelled" and not record.get("placed"):
+                    # The lab stopped before the cancelled transfer had removed its files.
+                    self._remove(record, self.part_path(record))
+                    self._remove(record, self.file_path(record))
+                if record["state"] in UNFINISHED:
+                    held = self.own_size(record, self.part_path(record)) or 0
+                    if held != record["received_bytes"]:
+                        # Trusted by its size: the checksum at the end checks every byte anyway.
+                        self._event(record, record["state"], f"The partial file holds {held:,} bytes where {record['received_bytes']:,} were recorded; it carries on from what it holds.")
+                        record["received_bytes"] = held
+                if record["state"] in ("running", "verifying"):
+                    record["state"] = "queued"
+                    self._event(record, "queued", "Resuming after the lab restarted.")
+                self._save(record)
 
     def _save(self, record: dict, durable: bool = False) -> None:
         record["updated_at"] = _now()
-        _write_json(self._record_path(record["id"]), record, durable)
+        with self._root() as root:
+            root.write(self._record_name(record["id"]), _json(record), durable)
         self._last_save[record["id"]] = time.monotonic()
 
     def _event(self, record: dict, state: str, detail: str | None = None) -> None:
@@ -436,8 +422,9 @@ class DownloadRecords:
                           key=lambda r: (r.get("finished_at") or r["updated_at"], r["id"]), reverse=True)  # fmt: skip
         for record in finished[HISTORY_KEEP:]:
             if record["state"] == "cancelled" or record.get("placed"):
-                self._record_path(record["id"]).unlink(missing_ok=True)
-                self._samples_path(record["id"]).unlink(missing_ok=True)
+                with self._root() as root:
+                    root.unlink(self._record_name(record["id"]))
+                    root.unlink(self._samples_name(record["id"]))
                 self._remove_folder_if_empty(record)
                 del self._records[record["id"]]
 
@@ -451,28 +438,32 @@ class DownloadRecords:
         if not force and now - self._last_sample.get(download_id, 0.0) < SAMPLE_SECONDS:
             return
         self._last_sample[download_id] = now
-        path = self._samples_path(download_id)
-        with open(path, "a", encoding="utf-8") as file:
-            file.write(json.dumps({"t": round(now, 3), "bytes": record["received_bytes"]}) + "\n")
-        count = self._sample_counts.get(download_id)
-        if count is None:
-            with open(path, encoding="utf-8") as lines:
-                count = sum(1 for _ in lines)
-        count += 1
-        if count > MAX_SAMPLES:
-            # Every other reading kept: the chart covers the whole download at half the detail.
-            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-            kept = lines[::2] if lines[-1] in lines[::2] else [*lines[::2], lines[-1]]
-            temporary = path.with_name(f".{path.name}.tmp")
-            temporary.write_text("".join(kept), encoding="utf-8")
-            os.replace(temporary, path)
-            count = len(kept)
+        name = self._samples_name(download_id)
+        line = json.dumps({"t": round(now, 3), "bytes": record["received_bytes"]}) + "\n"
+        try:
+            with self._root() as root:
+                root.append(name, line.encode("utf-8"))
+                count = self._sample_counts.get(download_id)
+                if count is None:
+                    count = (root.read(name) or b"").count(b"\n")
+                else:
+                    count += 1
+                if count > MAX_SAMPLES:
+                    # Every other reading kept: the chart covers the whole download at half the detail.
+                    lines = (root.read(name) or b"").splitlines(keepends=True)
+                    kept = lines[::2] if lines[-1] in lines[::2] else [*lines[::2], lines[-1]]
+                    root.write(name, b"".join(kept))
+                    count = len(kept)
+        except UnsafeFile:
+            logger.warning("The samples file of download %s is not a plain file; no samples are kept", download_id)
+            return
         self._sample_counts[download_id] = count
 
     def _samples(self, download_id: str) -> list[dict]:
         try:
-            lines = self._samples_path(download_id).read_text(encoding="utf-8").splitlines()
-        except FileNotFoundError:
+            with self._root() as root:
+                lines = (root.read(self._samples_name(download_id)) or b"").decode("utf-8", "replace").splitlines()
+        except UnsafeFile:
             return []
         samples = []
         for line in lines:
