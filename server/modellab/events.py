@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import threading
 from collections.abc import AsyncIterator
 
@@ -9,6 +10,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 HEARTBEAT_SECONDS = 15.0
+
+logger = logging.getLogger(__name__)
 
 
 class Subscription:
@@ -50,7 +53,16 @@ class EventBus:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._subscriptions: list[Subscription] = []
+        self._listeners: list = []
         self._closed = False
+
+    def listen(self, listener) -> None:
+        """Call `listener(event)` with every event published from now on, in the
+        publisher's thread, before the event goes out: for keeping a view in step (the
+        tasks list), so it must be quick and must not publish. Whatever it raises is
+        logged and does not reach the publisher."""
+        with self._lock:
+            self._listeners.append(listener)
 
     def publish(self, event: dict) -> None:
         """Deliver `event` to every current subscriber, each on its own event loop.
@@ -63,6 +75,12 @@ class EventBus:
         text = json.dumps(event, allow_nan=False)
         with self._lock:
             subscriptions = list(self._subscriptions)
+            listeners = list(self._listeners)
+        for listener in listeners:
+            try:
+                listener(event)
+            except Exception:
+                logger.exception("An event listener failed on %s", event.get("type"))
         for subscription in subscriptions:
             try:
                 subscription.loop.call_soon_threadsafe(subscription.queue.put_nowait, text)

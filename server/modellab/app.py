@@ -9,7 +9,7 @@ import torch
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
-from modellab import events, settings
+from modellab import events, settings, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
 from modellab.datasets import encoded
@@ -183,6 +183,9 @@ def create_app(
     mark_interrupted_runs(runs)
     # Every download's record is read now; those cut short carry on once the lab is serving.
     app.state.downloads = downloads.open_service(data_dir, app.state.bus)
+    # The tasks list keeps up with the progress events of the lab's background work.
+    app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker)
+    app.state.bus.listen(app.state.tasks.listen)
     registry.register_builtin()
     # Read the code excerpts now, so a broken region fails here, not on a request.
     excerpts.all_excerpts()
@@ -199,6 +202,7 @@ def create_app(
     app.include_router(source_routes.router)
     app.include_router(settings.router)
     app.include_router(downloads_routes.router)
+    app.include_router(tasks.router)
     # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
     app.include_router(openai_routes.router)
     # Last, so every API route above is matched first.
