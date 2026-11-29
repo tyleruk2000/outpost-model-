@@ -425,6 +425,33 @@ tokeniser types convert faithfully, with the mismatch cases stated. If they cann
 made to match, nothing ships except a written account of exactly why, in the docs, and
 the route that will work (the tuning lab's export of open models).
 
+### P. Context, made visible
+
+The owner asked (2026-11-29) for the lab to teach what "context" is and what is in it.
+Context is everything the model can see when it predicts the next token, and nothing
+else: it has no other memory. In this project that is taught with the lab's own model:
+
+- **A context view in Chat.** The exact script sent to the model, drawn as a bar the
+  length of the model's context, split into labelled segments (earlier turns, the
+  latest message, the cue for the model's reply) with the token count of each, how
+  full the window is, and what no longer fits and has been dropped from the front.
+  As the conversation grows the person watches the oldest turns fall out, and sees
+  that the model then cannot know they were ever said.
+- **A concept guide, "Context"**: what a context window is; why it is measured in
+  tokens; why a model forgets (it never remembered: the conversation is re-sent every
+  time); what fills a real assistant's context (instructions from the application,
+  the conversation, documents that were looked up, the descriptions of tools and the
+  results of using them); what happens when it is full (dropping, summarising); why
+  longer contexts cost more time and memory; and where each of those is shown in this
+  lab now or will be later.
+
+The full version belongs to the later projects, where there is something to put in a
+context besides a conversation: a **context inspector** for any request to any
+connected model (project 2), showing every segment by where it came from with token
+counts and cost; retrieved passages entering the context (project 5); tool
+descriptions and tool results entering it, and the context filling as an agent works
+(project 6).
+
 ## Which views work for other model kinds
 
 The earlier design promised that open models could later use the Explore views. For the
