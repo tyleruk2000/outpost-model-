@@ -62,7 +62,10 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
     const { raw, baseline } = query.data.result.odds;
     const rows = compareOdds(baseline, raw);
     // A token outside a list has at most the probability of the list's last token.
-    const below = (list: typeof raw) => `≤ ${formatProbability(list[list.length - 1]?.prob ?? 0)}`;
+    const below = (list: typeof raw) => {
+      const bound = formatProbability(list[list.length - 1]?.prob ?? 0);
+      return bound.startsWith("<") ? bound : `≤ ${bound}`;
+    };
     content = (
       <div className={query.isPlaceholderData ? "odds odds--stale" : "odds"} aria-busy={query.isPlaceholderData}>
         <p className="odds__said" aria-live="polite">
@@ -116,8 +119,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
       title="Next-token odds"
       lede={
         <>
-          What the model thinks comes after {chosen ? <code>{exactText(chosen.text)}</code> : "the chosen token"}: the 20 likeliest of its {V} tokens, and how temperature
-          and top-k reshape them before one is picked.
+          What the model thinks comes after {chosen ? <code>{exactText(chosen.text)}</code> : "the chosen token"}: the 20 likeliest of its {V} tokens,{" "}
+          {ablation ? "with parts switched off beside the whole model." : "and how temperature and top-k reshape them before one is picked."}
         </>
       }
       topics={["next_token_odds", "temperature", "top_k"]}
