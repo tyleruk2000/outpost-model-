@@ -486,6 +486,25 @@ header shows which machine the lab is running on and that it is in network mode.
 Sending runs to several machines and comparing hardware is a later project (see the
 programme).
 
+### R. Running in Docker
+
+The owner asked (2026-11-29) that the lab can run in Docker, "if possible; if not, no
+issue". It is possible, with one honest limit. One image holds the server and the
+built web app (the "client" is a browser; there is nothing else to containerise), and a
+compose file runs it with the data folder on a volume and, optionally, a folder of
+text mounted read-only for datasets (for example an Outpost checkout's `docs`).
+
+- The published port is bound to the host's loopback address by default, so the
+  container is reachable from that machine only, as an ordinary install is. To reach
+  it from other machines, network mode (section Q) is switched on through the compose
+  file, with its token and allowed folders.
+- **Hardware inside a container**: on Linux with an NVIDIA card and the NVIDIA
+  container toolkit, a second compose file gives the container the GPU. On a Mac,
+  Docker cannot use the Apple GPU at all, so a container there trains on the CPU; the
+  docs say so plainly and recommend the ordinary install on a Mac when speed matters.
+- The image is built from the repository; nothing is published to a registry by this
+  project.
+
 ## Which views work for other model kinds
 
 The earlier design promised that open models could later use the Explore views. For the
