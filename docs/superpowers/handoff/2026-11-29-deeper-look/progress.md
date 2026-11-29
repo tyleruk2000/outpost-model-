@@ -205,3 +205,4 @@ Task 22: implemented, UNREVIEWED — server 9a61da3, initial web 14eb0b2, comple
 Task 34, web half: implemented, UNREVIEWED — 1979f2a (Downloads and tasks page and web report).
 Task 23: implemented, UNREVIEWED — 6cf3c7e (eight runnable examples, NumPy guide, tests and report).
 Task 24: implemented, UNREVIEWED — 69a0982 (twelve exercises, reference adapters, assembled training script, guide and report).
+Task 25: implemented, UNREVIEWED — 4f2b3aa (Map, Settings, Resources, guides, tests and report).
