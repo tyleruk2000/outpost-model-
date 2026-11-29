@@ -9,7 +9,20 @@
  */
 
 import { api, streamPost } from "../../api/client";
-import type { DoneEvent, GenerateEvent, GenerateRequest, GenStep, InspectPart, InspectRequest, InspectResult, Neighbour, Token, VocabPoint } from "../../api/types";
+import type {
+  DoneEvent,
+  GenerateEvent,
+  GenerateRequest,
+  GenStep,
+  InspectPart,
+  InspectRequest,
+  InspectResult,
+  Neighbour,
+  Token,
+  TraceRequest,
+  TraceResult,
+  VocabPoint,
+} from "../../api/types";
 
 type Signal = { signal: AbortSignal };
 
@@ -98,6 +111,23 @@ export function oddsQuery(inputs: PromptInputs, position: number, temperature: n
       temperature,
       topK,
     }),
+    staleTime: Infinity,
+  };
+}
+
+/**
+ * The Walkthrough's trace: every operation of the forward pass for the token at
+ * `position`, with head `head` in attention. Sent as the panels' token ids (already
+ * cut to the context), so exactly one request is made for each checkpoint, prompt,
+ * token and head.
+ */
+export function traceQuery(runId: string, step: number, ids: number[], position: number, head: number) {
+  return {
+    queryKey: ["explore", "trace", runId, step, ids.join(","), position, head] as const,
+    queryFn: ({ signal }: Signal) => {
+      const body: TraceRequest = { run_id: runId, step, ids, position, head };
+      return api.post<TraceResult>("/api/inspect/trace", body, { signal });
+    },
     staleTime: Infinity,
   };
 }

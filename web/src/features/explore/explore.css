@@ -888,10 +888,18 @@ button.pipeline__stage:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-4);
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
+/* A run's long option text must not widen the page at phone width. */
 .compare-pickers__side .field {
-  min-inline-size: 12rem;
+  min-inline-size: min(12rem, 100%);
+  max-inline-size: 100%;
+}
+
+.compare-pickers__side .field__input {
+  max-inline-size: 100%;
 }
 
 .compare {

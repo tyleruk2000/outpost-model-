@@ -18,6 +18,7 @@ const SHOWN: Record<Section, Stage[]> = {
   attention: ["blocks"],
   layers: ["blocks", "unembed"],
   odds: ["probabilities"],
+  walkthrough: ["embeddings", "blocks", "unembed", "probabilities"],
   step: ["pick"],
   compare: [],
 };

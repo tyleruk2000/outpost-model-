@@ -24,13 +24,14 @@ import { Compare } from "./Compare";
 import { EmbeddingsPanel } from "./EmbeddingsPanel";
 import { LayersPanel } from "./LayersPanel";
 import { OddsPanel } from "./OddsPanel";
-import { Panel, sectionId } from "./Panel";
+import { Panel, type StageProps, sectionId } from "./Panel";
 import { Pipeline } from "./Pipeline";
 import { PromptForm } from "./PromptForm";
 import { encodeQuery, type PromptInputs, promptQuery, vocabQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
 import { type Moment, STEP_LEDE, STEP_TOPICS, StepThrough } from "./StepThrough";
 import { TokensPanel } from "./TokensPanel";
+import { Walkthrough } from "./Walkthrough";
 
 export interface ExploreViewProps {
   run: RunInfo;
@@ -84,6 +85,18 @@ function useSectionInView(enabled: boolean, onChange: (section: Section) => void
     for (const element of document.querySelectorAll("[data-section]")) observer.observe(element);
     return () => observer.disconnect();
   }, [enabled]);
+}
+
+/** The Walkthrough, for a model whose build offers it; for one that does not, the reason, in its place. */
+function WalkthroughSection(props: StageProps) {
+  const { arch } = props.result;
+  if (arch.abilities?.includes("walkthrough")) return <Walkthrough {...props} />;
+  const reason = arch.unavailable?.walkthrough;
+  return reason ? (
+    <p className="section__note" data-section="walkthrough" id={sectionId("walkthrough")}>
+      No walkthrough for this model: {reason}
+    </p>
+  ) : null;
 }
 
 export function ExploreView({ run, runs, params }: ExploreViewProps) {
@@ -145,7 +158,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   }, [ready, params.panel]);
 
   const kind = kinds.data?.find((one) => one.id === run.kind);
-  const panels = SECTIONS.filter((section) => kind?.explore_panels.includes(section));
+  // The Walkthrough is an ability a kind offers (the hand-written GPT's), not one of its panels.
+  const panels = SECTIONS.filter((section) => kind?.explore_panels.includes(section) || (section === "walkthrough" && kind?.abilities?.includes("walkthrough")));
   const pickers = (
     <div className="explore-pickers">
       <CheckpointPicker
@@ -226,6 +240,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
             {panels.includes("attention") ? <AttentionPanel {...shared} /> : null}
             {panels.includes("layers") ? <LayersPanel {...shared} /> : null}
             {panels.includes("odds") ? <OddsPanel {...shared} /> : null}
+            {panels.includes("walkthrough") ? <WalkthroughSection {...shared} /> : null}
           </>
         )}
       </>

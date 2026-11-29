@@ -2,10 +2,11 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { InspectRequest, KindInfo, RunInfo, TokeniserInfo } from "../../api/types";
+import type { InspectRequest, KindInfo, RunInfo, TokeniserInfo, TraceRequest } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
+import { fakeTrace } from "./traceFixture";
 
 const NEW = "aaaaaaaaaaaa";
 const OLD = "bbbbbbbbbbbb";
@@ -355,5 +356,54 @@ describe("Explore", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(odds).toHaveTextContent("Temperature 0.8 sharpens the odds");
     expect(odds).not.toHaveTextContent("Temperature 0.5");
+  });
+
+  describe("the walkthrough", () => {
+    const withWalkthrough = { ...kind(ALL_PANELS), abilities: ["walkthrough"] };
+    const traceRoute: FakeRoutes = {
+      "POST /api/inspect/trace": (init) => {
+        const body = JSON.parse(String(init?.body)) as TraceRequest;
+        const tokens = (body.ids ?? []).map((id) => ({ id, text: "Hi!"[id - 1] ?? "?" }));
+        return { body: fakeTrace(tokens, body.position ?? tokens.length - 1, body.head ?? 0) };
+      },
+    };
+
+    it("is absent for a kind without it", async () => {
+      fakeFetch(routes([]));
+      renderAt("/explore");
+      expect(await screen.findByRole("heading", { name: "Attention" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Walkthrough" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/No walkthrough/)).not.toBeInTheDocument();
+    });
+
+    it("follows the chosen token when the model offers it, asking with the prompt's ids", async () => {
+      const traces: TraceRequest[] = [];
+      fakeFetch(
+        routes([], {
+          "/api/kinds": { body: [withWalkthrough] },
+          "POST /api/inspect": inspectRoute([], { arch: { ...ARCH, abilities: ["walkthrough"], unavailable: {}, has_mlp: true } }),
+          "POST /api/inspect/trace": (init) => {
+            traces.push(JSON.parse(String(init?.body)) as TraceRequest);
+            return (traceRoute["POST /api/inspect/trace"] as (init: RequestInit | undefined) => { body: unknown })(init);
+          },
+        }),
+      );
+      renderAt("/explore");
+      expect(await screen.findByRole("heading", { name: "Walkthrough" })).toBeInTheDocument();
+      expect(await screen.findByTestId("walk-current")).toHaveAttribute("data-step", "tok_emb");
+      expect(traces).toEqual([{ run_id: NEW, step: 200, ids: [1, 2, 3], position: 2, head: 0 }]);
+    });
+
+    it("says why, in its place, when the model's build rules it out", async () => {
+      fakeFetch(
+        routes([], {
+          "/api/kinds": { body: [withWalkthrough] },
+          "POST /api/inspect": inspectRoute([], { arch: { ...ARCH, abilities: [], unavailable: { walkthrough: "This model cannot be followed step by step." }, has_mlp: true } }),
+        }),
+      );
+      renderAt("/explore");
+      expect(await screen.findByText("No walkthrough for this model: This model cannot be followed step by step.")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Walkthrough" })).not.toBeInTheDocument();
+    });
   });
 });

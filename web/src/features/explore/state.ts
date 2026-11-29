@@ -16,7 +16,7 @@
 import type { RunInfo } from "../../api/types";
 
 /** The panels, in the order data flows through the model. */
-export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "odds", "step", "compare"] as const;
+export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "odds", "walkthrough", "step", "compare"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export interface ExploreParams {

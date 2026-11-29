@@ -900,3 +900,87 @@ export type ExcerptName =
   | "lr_schedule"
   | "evaluate"
   | "hardware_sample";
+
+/** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
+export interface TraceRequest {
+  run_id: string;
+  step?: number | null;
+  /** The prompt, as text or as token ids (exactly one). */
+  text?: string;
+  ids?: number[];
+  /** None: the last token. */
+  position?: number | null;
+  /** The head the attention steps show. */
+  head?: number;
+}
+
+/** One input or output of a walkthrough step, for the chosen token: `inspect/trace.py` `Value`. */
+export interface StepValue {
+  name: string;
+  /** The whole value's shape, even where `values` holds only part of it. */
+  shape: number[];
+  kind: "vector" | "matrix" | "scalar";
+  /**
+   * A vector's numbers, a matrix's rows (at most 64 around the row in use, and the
+   * first 64 columns), or a scalar as one number. Rounded to 4 places; a score masked
+   * to minus infinity is null.
+   */
+  values: (number | null)[] | (number | null)[][];
+  /** For a matrix, the index among the rows shown of the row in use. */
+  row: number | null;
+  /** What each entry (or, for a matrix, each row shown) is. */
+  labels: string[] | null;
+}
+
+/** The operations of the forward pass, as `inspect/trace.py` names them. */
+export type TraceStepId =
+  | "tok_emb"
+  | "pos_emb"
+  | "add_emb"
+  | "ln1"
+  | "qkv"
+  | "scores"
+  | "mask"
+  | "softmax"
+  | "mix"
+  | "proj"
+  | "add_attn"
+  | "replace_attn"
+  | "ln2"
+  | "mlp_up"
+  | "gelu"
+  | "mlp_down"
+  | "add_mlp"
+  | "replace_mlp"
+  | "ln_f"
+  | "unembed"
+  | "softmax_out";
+
+/** One operation of the forward pass, for the chosen token: `inspect/trace.py` `TraceStep`. */
+export interface TraceStep {
+  id: TraceStepId;
+  title: string;
+  /** In the code's own names. */
+  formula: string;
+  /** The block (0-based), for a step inside one. */
+  layer: number | null;
+  /** The head, for an attention step that is per head. */
+  head: number | null;
+  /** The excerpt holding the line that does it. */
+  excerpt: ExcerptName;
+  /** That line, 1-based in the excerpt's file (as the excerpt's `start_line` is). */
+  line: number;
+  inputs: StepValue[];
+  output: StepValue;
+  /** What just happened, in this prompt's numbers. */
+  note: string;
+}
+
+/** `POST /api/inspect/trace` response: `inspect/trace.py` `walkthrough`. */
+export interface TraceResult {
+  tokens: Token[];
+  position: number;
+  steps: TraceStep[];
+  /** The prompt was longer than the context and was cut to its last tokens. */
+  truncated: boolean;
+}

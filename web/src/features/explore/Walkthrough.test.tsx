@@ -1,0 +1,190 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import type { InspectRequest, InspectResult, TraceRequest } from "../../api/types";
+import { fakeFetch, type Routes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import type { PromptInputs } from "./queries";
+import { type FakeModel, fakeTrace } from "./traceFixture";
+import { Walkthrough } from "./Walkthrough";
+
+const RUN = "aaaaaaaaaaaa";
+const tokens = [..."abcd"].map((text, index) => ({ id: index + 1, text }));
+const inputs: PromptInputs = { runId: RUN, step: 200, text: "abcd" };
+
+function result(model: FakeModel = {}): InspectResult {
+  const layers = model.layers ?? 2;
+  const heads = model.heads ?? 2;
+  return {
+    tokens,
+    arch: { kind: "gpt", n_layer: layers, n_head: heads, n_embd: 4, block_size: 8, vocab_size: 10, parameters: 100, abilities: ["walkthrough"], unavailable: {}, has_mlp: model.mlp ?? true },
+    truncated: false,
+    unknown: [],
+    position: 3,
+  };
+}
+
+/** (L, H, T): head h of layer l puts most of its weight on token h, and a little on the rest. */
+function attentionRow(layers: number, heads: number): number[][][] {
+  return Array.from({ length: layers }, () => Array.from({ length: heads }, (_, head) => [0.7, 0.01, 0.2, 0.09].map((_, j) => (j === head ? 0.7 : j === 3 ? 0.01 : 0.29 / 2))));
+}
+
+const excerpts: Routes = Object.fromEntries(
+  ["embeddings", "attention", "block", "mlp", "unembed", "temperature"].map((name) => [
+    `/api/source/${name}`,
+    { body: { name, file: `server/modellab/model/${name}.py`, start_line: 100, code: Array.from({ length: 400 }, (_, i) => `line_${100 + i} = ${i}`).join("\n") } },
+  ]),
+);
+
+function routes(traces: TraceRequest[], model: FakeModel = {}, extra: Routes = {}): Routes {
+  return {
+    ...excerpts,
+    "POST /api/inspect/trace": (init) => {
+      const body = JSON.parse(String(init?.body)) as TraceRequest;
+      traces.push(body);
+      return { body: fakeTrace(tokens, body.position ?? 3, body.head ?? 0, model) };
+    },
+    "POST /api/inspect": (init) => {
+      const body = JSON.parse(String(init?.body)) as InspectRequest;
+      return { body: { ...result(model), position: body.position, attention_row: attentionRow(model.layers ?? 2, model.heads ?? 2) } };
+    },
+    ...extra,
+  };
+}
+
+function renderWalkthrough(model: FakeModel = {}, onSelectPosition: (position: number) => void = () => undefined) {
+  return renderWithApp(<Walkthrough inputs={inputs} position={3} result={result(model)} onSelectPosition={onSelectPosition} />);
+}
+
+const current = () => screen.getByTestId("walk-current");
+const never = () => new Promise<Response>(() => undefined);
+
+describe("Walkthrough", () => {
+  it("says it is loading", () => {
+    fakeFetch(routes([], {}, { "POST /api/inspect/trace": never }));
+    renderWalkthrough();
+    expect(screen.getByText("Following the token through the model…")).toBeInTheDocument();
+  });
+
+  it("shows the server's error", async () => {
+    fakeFetch(routes([], {}, { "POST /api/inspect/trace": { status: 400, body: { error: { code: "bad_position", message: "There is no token 9.", hint: "Choose a token." } } } }));
+    renderWalkthrough();
+    expect(await screen.findByRole("alert")).toHaveTextContent("There is no token 9.");
+  });
+
+  it("asks once for the prompt's ids, token and head", async () => {
+    const traces: TraceRequest[] = [];
+    fakeFetch(routes(traces));
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    expect(traces).toEqual([{ run_id: RUN, step: 200, ids: [1, 2, 3, 4], position: 3, head: 0 }]);
+  });
+
+  it("steps through every step in order and stops at both ends", async () => {
+    const traces: TraceRequest[] = [];
+    fakeFetch(routes(traces));
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    const ids = fakeTrace(tokens, 3, 0).steps.map((step) => step.id);
+    const previous = screen.getByRole("button", { name: "Previous step" });
+    const next = screen.getByRole("button", { name: "Next step" });
+    expect(previous).toBeDisabled();
+    const seen: string[] = [];
+    for (let index = 0; index < ids.length; index++) {
+      seen.push(current().getAttribute("data-step") ?? "");
+      expect(within(current()).getByText(`Step ${index + 1} of ${ids.length}`)).toBeInTheDocument();
+      if (index < ids.length - 1) await userEvent.click(next);
+    }
+    expect(seen).toEqual(ids);
+    expect(next).toBeDisabled();
+    await userEvent.click(previous);
+    expect(current()).toHaveAttribute("data-step", ids[ids.length - 2]);
+  });
+
+  it("moves with the arrow keys, but not while a control is using them", async () => {
+    fakeFetch(routes([]));
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    const nextButton = screen.getByRole("button", { name: "Next step" });
+    nextButton.focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(current()).toHaveAttribute("data-step", "add_emb");
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(current()).toHaveAttribute("data-step", "pos_emb");
+    // A select uses the arrow keys itself.
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Head" }), { key: "ArrowRight" });
+    expect(current()).toHaveAttribute("data-step", "pos_emb");
+  });
+
+  it("jumps to a block, and re-asks with the head chosen", async () => {
+    const traces: TraceRequest[] = [];
+    fakeFetch(routes(traces));
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Jump to" }), "Block 2");
+    expect(current()).toHaveAttribute("data-step", "ln1");
+    expect(current()).toHaveAttribute("data-layer", "1");
+    await userEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(current()).toHaveAttribute("data-step", "qkv");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Head" }), "Head 2");
+    await waitFor(() => expect(within(current()).getByText("Note for qkv in block 2, head 2.")).toBeInTheDocument());
+    expect(traces.map((request) => request.head)).toEqual([0, 1]);
+    // The same step, for the new head.
+    expect(current()).toHaveAttribute("data-step", "qkv");
+    // Back to the first head: already asked, so not asked again.
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Head" }), "Head 1");
+    await waitFor(() => expect(within(current()).getByText("Note for qkv in block 2, head 1.")).toBeInTheDocument());
+    expect(traces).toHaveLength(2);
+  });
+
+  it("shows the step's excerpt with its line marked", async () => {
+    const requested: string[] = [];
+    const traced = routes([]);
+    const counting: Routes = Object.fromEntries(
+      Object.entries(traced).map(([key, route]) => [key, key.startsWith("/api/source/") ? () => (requested.push(key), route as { body: unknown }) : route]),
+    );
+    fakeFetch(counting);
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    const code = await screen.findByRole("region", { name: /embeddings\.py/ });
+    expect(within(code).getByText("398").closest("[aria-current]")).toHaveAttribute("aria-current", "true");
+    await userEvent.click(screen.getByRole("button", { name: /Block 1 · attention.*Scores/ }));
+    const attention = await screen.findByRole("region", { name: /attention\.py/ });
+    expect(within(attention).getByText("171").closest("[aria-current]")).toHaveAttribute("aria-current", "true");
+    expect(within(attention).getByText("172").closest(".code-excerpt__row")).not.toHaveAttribute("aria-current");
+    expect(requested).toEqual(expect.arrayContaining(["/api/source/embeddings", "/api/source/attention"]));
+  });
+
+  it("gives keyboard users each number of a vector exactly", async () => {
+    fakeFetch(routes([]));
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    const vector = fakeTrace(tokens, 3, 0).steps[0]?.output.values as number[];
+    const strip = within(current()).getByRole("group", { name: /token vector, 4 numbers/ });
+    strip.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(within(current()).getByTestId("vector-readout")).toHaveTextContent(`token vector[1] = ${vector[1]}`);
+    await userEvent.keyboard("{End}");
+    expect(within(current()).getByTestId("vector-readout")).toHaveTextContent(`token vector[3] = ${vector[3]}`);
+  });
+
+  it("copies a vector as a list", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes([]));
+    renderWalkthrough();
+    await screen.findByTestId("walk-current");
+    await user.click(within(current()).getByRole("button", { name: "Copy token vector as a list" }));
+    const vector = fakeTrace(tokens, 3, 0).steps[0]?.output.values as number[];
+    expect(await navigator.clipboard.readText()).toBe(`[${vector.join(", ")}]`);
+  });
+
+  it("follows a model built without MLPs as it was built, and says what was left out", async () => {
+    fakeFetch(routes([], { mlp: false }));
+    renderWalkthrough({ mlp: false });
+    await screen.findByTestId("walk-current");
+    const list = screen.getByRole("navigation", { name: "Steps" });
+    expect(within(list).queryByText(/MLP/)).not.toBeInTheDocument();
+    expect(within(list).getByText("Block 2 · attention")).toBeInTheDocument();
+    expect(screen.getByText("No MLP: each block is attention alone.")).toBeInTheDocument();
+  });
+});

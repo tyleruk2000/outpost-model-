@@ -1,0 +1,547 @@
+/* The Walkthrough, its values and its flow view. Values come from tokens.css only; sizes worked out from the data are inline or SVG attributes. */
+
+.walk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+.walk__removed {
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--space-1) solid var(--status-warn);
+  background: var(--status-warn-wash);
+  color: var(--status-warn-ink);
+  font-size: var(--text-sm);
+}
+
+.walk__removed ul {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-5);
+}
+
+/* The flow view ----------------------------------------------------------------- */
+
+.walk__flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.walk__words summary {
+  cursor: pointer;
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+}
+
+.walk__words ol {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-5);
+  max-inline-size: var(--measure);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.walk__credit {
+  max-inline-size: var(--measure);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.flow__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.flow__keys {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  max-inline-size: var(--measure);
+}
+
+.flow__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.flow__frame-box {
+  min-inline-size: 0;
+  overflow: hidden;
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.flow__svg {
+  display: block;
+  max-inline-size: 100%;
+  cursor: grab;
+  /* Drags pan the diagram; the page still scrolls with the wheel and outside the frame. */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.flow__svg:active {
+  cursor: grabbing;
+}
+
+.flow__readout {
+  min-block-size: calc(2 * var(--leading-normal) * 1em);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.flow__link {
+  fill: none;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.flow__link--attention {
+  stroke: var(--series-1);
+  opacity: 0.55;
+}
+
+.flow__link--stream,
+.flow__link--add,
+.flow__link--embed {
+  stroke: var(--accent);
+}
+
+.flow__link--prob {
+  stroke: var(--series-2);
+}
+
+.flow__link--unweighted {
+  stroke: var(--line-2);
+  stroke-dasharray: 0.01 0.012;
+  opacity: 0.8;
+}
+
+.flow__link--other_stream {
+  opacity: 0.35;
+}
+
+.flow__link--lit {
+  opacity: 1;
+  stroke-dasharray: none;
+}
+
+.flow__link--lit.flow__link--head_out,
+.flow__link--lit.flow__link--read,
+.flow__link--lit.flow__link--other_stream {
+  stroke: var(--ink-2);
+}
+
+.flow__svg--focusing .flow__links {
+  opacity: 0.35;
+}
+
+.flow__dot {
+  fill: var(--ink-3);
+}
+
+.flow__dot--stream {
+  fill: var(--accent);
+}
+
+.flow__node {
+  cursor: pointer;
+  outline: none;
+}
+
+.flow__frame {
+  fill: var(--surface-panel);
+  stroke: var(--line-1);
+  stroke-width: 1;
+}
+
+.flow__frame-label {
+  fill: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.flow__shape {
+  fill: var(--surface-raised);
+  stroke: var(--line-control);
+  stroke-width: 1;
+}
+
+.flow__shape--head {
+  stroke: var(--series-1);
+}
+
+.flow__shape--add {
+  stroke: var(--accent);
+}
+
+.flow__hit {
+  fill: transparent;
+}
+
+.flow__label {
+  fill: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  dominant-baseline: middle;
+}
+
+.flow__label--centre {
+  text-anchor: middle;
+}
+
+.flow__label--token {
+  text-anchor: end;
+}
+
+.flow__label--percent {
+  fill: var(--ink-2);
+}
+
+.flow__bar {
+  fill: var(--series-2);
+}
+
+.flow__node--lit .flow__shape,
+.flow__node--lit .flow__hit,
+.flow__node--lit .flow__frame {
+  stroke: var(--ink-1);
+  stroke-width: 2;
+}
+
+.flow__node--current .flow__shape,
+.flow__node--current .flow__hit {
+  fill: var(--accent-wash);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.flow__node--current.flow__node--block .flow__frame {
+  stroke: var(--accent);
+}
+
+.flow__node:focus-visible .flow__shape,
+.flow__node:focus-visible .flow__hit,
+.flow__node:focus-visible .flow__frame {
+  stroke: var(--focus-ring);
+  stroke-width: 3;
+}
+
+/* Drawn in the order data flows: each part waits its turn (`--order`), then appears. */
+.flow__svg--play .flow__link {
+  stroke-dasharray: 1;
+  animation: flow-draw calc(4 * var(--duration-fast)) ease-out both;
+  animation-delay: calc(var(--order) * var(--duration-fast));
+}
+
+.flow__svg--play .flow__link--unweighted {
+  stroke-dasharray: 0.01 0.012;
+  animation-name: flow-fade;
+}
+
+.flow__svg--play .flow__node,
+.flow__svg--play .flow__dot {
+  animation: flow-fade calc(3 * var(--duration-fast)) ease-out both;
+  animation-delay: calc(var(--order) * var(--duration-fast));
+}
+
+@keyframes flow-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes flow-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow__svg--play .flow__link,
+  .flow__svg--play .flow__node,
+  .flow__svg--play .flow__dot {
+    animation: none;
+  }
+}
+
+/* The step-by-step view ---------------------------------------------------------- */
+
+.walk__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.walk__field {
+  min-inline-size: 8rem;
+}
+
+.walk__keys {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  padding-block-end: var(--space-2);
+}
+
+.walk__body {
+  display: grid;
+  grid-template-columns: minmax(11rem, 14rem) minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 80rem) {
+  .walk__body {
+    grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+  }
+
+  .walk__code {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 48rem) {
+  .walk__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .walk__list {
+    order: 3;
+  }
+}
+
+.walk__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-block-size: 32rem;
+  margin: 0;
+  padding: 0 var(--space-2) 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+@media (max-width: 48rem) {
+  .walk__groups {
+    max-block-size: 16rem;
+  }
+}
+
+.walk__group-title {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.walk__steps {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.walk__step {
+  display: block;
+  inline-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.walk__step:hover {
+  background: var(--surface-hover);
+  color: var(--ink-1);
+}
+
+.walk__step--current {
+  background: var(--surface-selected);
+  color: var(--ink-1);
+  font-weight: var(--weight-medium);
+  box-shadow: inset var(--space-1) 0 0 var(--accent);
+}
+
+.walk__current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.walk__current--updating {
+  opacity: 0.6;
+}
+
+.walk__eyebrow {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.walk__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.walk__count {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.walk__formula {
+  padding: var(--space-2) var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--code-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.walk__note {
+  max-inline-size: var(--measure);
+}
+
+.walk__values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.walk__values-title {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.walk__code {
+  min-inline-size: 0;
+}
+
+/* One value ------------------------------------------------------------------------- */
+
+.trace-value {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.trace-value__name {
+  font-size: var(--text-sm);
+  color: var(--ink-1);
+}
+
+.trace-value__shape {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+}
+
+.trace-value__scalar {
+  font-size: var(--text-lg);
+}
+
+.trace-value__note {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.trace-vector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.trace-vector__plot {
+  position: relative;
+  inline-size: 100%;
+  border: var(--line-width) solid var(--line-1);
+}
+
+.trace-vector__plot:focus-visible {
+  outline-offset: var(--space-1);
+}
+
+.trace-vector__canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+.trace-vector__mark {
+  position: absolute;
+  outline: var(--focus-width) solid var(--ink-1);
+  pointer-events: none;
+}
+
+.trace-vector__readout {
+  min-block-size: calc(2 * var(--leading-normal) * 1em);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.trace-vector__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.trace-vector__copied {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Under a short vector whose entries are tokens, each cell's token. */
+.trace-vector__labels {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.trace-vector__labels li {
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: clip;
+}

@@ -49,7 +49,12 @@ export type ExplainTopic =
   | "break_it"
   | "snapshots"
   | "experiments"
-  | "compare_runs";
+  | "compare_runs"
+  | "walkthrough"
+  | "walk_embeddings"
+  | "walk_attention"
+  | "walk_mlp"
+  | "walk_unembed";
 
 export const explain: Record<ExplainTopic, ExplainEntry> = {
   lab_overview: {
@@ -392,6 +397,50 @@ export const explain: Record<ExplainTopic, ExplainEntry> = {
       "**Only the settings that differ** are listed, so the reason for a difference is in that short table. A setting a run leaves out (one made before the setting existed) counts as its default. Trained again with the same settings and seed (on the CPU, with the same PyTorch and number of threads), a run comes out exactly the same. Between runs that differ in a setting, a difference of a few hundredths may still be chance: at this size, changing the seed alone moves the final validation loss that much.",
       "**What each run trained on** is recorded when it starts: the dataset's fingerprint (a hash of its text, split and cleaned as it was), the tokeniser's file and how windows were drawn. Runs on different data are measured on different validation text, so their losses are not directly comparable. Runs with different tokenisers measure loss per token, and a token is a different amount of text in each: a byte-pair token is often a whole word, a character token one letter. To compare those, the loss per token has to be turned into a loss per character (multiplied by the tokens per character of the validation text), which the lab does not yet work out for a run.",
       "**Samples** are shown at the evaluation of each run nearest the step you choose, so two runs evaluated at different steps can still be read side by side. Every sample is 200 tokens at temperature 0.8 from the same fixed seed, so two runs given the same prompt write differently only because their models differ.",
+    ].join("\n\n"),
+  },
+  walkthrough: {
+    title: "The walkthrough: one token through the whole model",
+    body: [
+      "The model reads every token of the prompt at once, but each token has a path of its own through it: its *residual stream*, a vector of `C` numbers (the model's width). The walkthrough follows the chosen token's stream through every operation of `GPT.forward`, in the order the code does them, with the numbers this prompt really produced at each one and the line of code that does it, marked beside.",
+      "Each step gives its formula in the code's own names, a sentence on what just happened, and what went in and came out, with their shapes. A vector is a strip of cells, in a stronger colour for a larger number, one hue above 0 and another below (see the legend under it); hover over a cell, or focus the strip and use the arrow keys, to read its exact number, and copy the whole vector as a list. A matrix, such as every token's keys, is a grid with the row in use marked. Numbers are rounded to 4 places; a matrix is cut to the 64 rows around the row in use and its first 64 columns, and the `V` scores and probabilities to the 50 highest, but the shape given is always the whole value's.",
+      "The attention steps are for one head at a time: choose it with the head picker. Above the steps, the flow view draws the whole pass at once: the attention of every head from the chosen token, and how long the stream is and how much attention and each MLP add to it. Choosing a part of it opens its step. A model trained with a *Break it* switch on is followed as it was built: a part it was built without has no step, and the panel names what was left out.",
+      "Try the first token of the prompt, which can attend only to itself, and then the last; or the same token at an early checkpoint and a late one, to see the scores sharpen.",
+    ].join("\n\n"),
+  },
+  walk_embeddings: {
+    title: "Embeddings: from a token id to a vector",
+    body: [
+      "The token's id picks one row of the token table `tok_emb`, shape `(V, C)`: `C` learned numbers that stand for that token wherever it appears. Its position picks a row of the position table `pos_emb`, shape `(block_size, C)`, the same for every token at that position. Their sum, `x = tok + pos`, starts the residual stream: `(T, C)` for the whole prompt, `(C,)` for the token followed here.",
+      "Attention on its own cannot tell what order its tokens came in, so the position vector is what tells the model where a token stands. A model built without position embeddings starts the stream from the token vector alone.",
+      "With weight tying (on unless its switch was turned off) the same token table is used again at the very end, to score every possible next token.",
+      "Try a token at the first checkpoint and at the last: every table starts as small random numbers (a spread of 0.02), so early vectors are short and say little.",
+    ].join("\n\n"),
+  },
+  walk_attention: {
+    title: "Attention: gathering from the tokens before",
+    body: [
+      "Each block starts with attention. Layer norm `ln_1` rescales the stream to mean 0 and spread 1 and applies a learned scale and shift; attention reads this normalised copy (pre-norm) and the stream itself is left as it was. One linear layer, `qkv`, makes a query, a key and a value from it, `C` numbers each, split into `H` heads of `D = C / H`.",
+      "For the chosen head, the token's query is compared with every token's key: `scores = q @ kᵀ / √D`, one score per token, shape `(T,)` for this token. The causal mask sets the scores against later tokens to minus infinity, so they get no weight; softmax turns the rest into weights between 0 and 1 that sum to 1.",
+      "The head's output is the weighted sum of the tokens' values, `D` numbers. The `H` heads' outputs side by side make `C` numbers again, mixed by `proj` into the attention output, which is added to the stream: `x = x + attn_out`. In a model built without residual connections it replaces the stream instead.",
+      "Try a head whose weight piles onto one token, and follow that token's value into the head's output; then compare, in the add step, the length of what attention adds with the length of the stream.",
+    ].join("\n\n"),
+  },
+  walk_mlp: {
+    title: "The MLP: each token on its own",
+    body: [
+      "After attention, the MLP works on each token without looking at the others. Layer norm `ln_2` normalises the stream again; `fc` widens its `C` numbers to `4C`; GELU keeps positive numbers almost as they are and squashes negative ones to 0 or just below; `proj` brings the `4C` back to `C`. The result is added to the stream: `x = x + mlp_out`.",
+      "Without a bend like GELU in the middle, two linear layers would be no more powerful than one. Each of the `4C` widened entries is a neuron; the GELU step counts how many are active (above 0) for this token.",
+      "A model built without MLPs has none of these steps: each of its blocks is attention alone.",
+      "Try a common token and a rare one, and compare how many neurons each leaves active and how much each MLP adds to the stream.",
+    ].join("\n\n"),
+  },
+  walk_unembed: {
+    title: "Unembedding: from the stream to next-token odds",
+    body: [
+      "After the last block, the final layer norm `ln_f` normalises the stream once more, and the output projection `head` turns its `C` numbers into one score (a *logit*) for each of the `V` tokens: `logits = head(x)`. With weight tying the projection's matrix is the token table itself, so each score is the dot product of the stream with that token's own embedding.",
+      "Softmax makes the scores probabilities that sum to 1, `probs = softmax(logits / temperature)`, here at temperature 1: the model's own odds, before any temperature or top-k a generation adds. The step shows the 50 highest; the shape `(V,)` is the whole.",
+      "Try a prompt that stops part-way through a common word, where the next token should be clear, and see how much of the probability the top token takes.",
     ].join("\n\n"),
   },
 };

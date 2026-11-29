@@ -58,3 +58,14 @@
   color: var(--ink-2);
   font-style: italic;
 }
+
+/* The line a walkthrough step runs: a band across the code, with a bar at its start. */
+.code-excerpt__row--marked {
+  background: var(--accent-wash);
+  box-shadow: inset var(--space-1) 0 0 var(--accent);
+}
+
+.code-excerpt__row--marked .code-excerpt__number {
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+}
