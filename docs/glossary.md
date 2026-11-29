@@ -130,11 +130,20 @@ in front, or a single whitespace character. Merges never cross a chunk's edge. S
 One version of a dataset on the Hugging Face Hub, such as one language of a
 multilingual corpus; each has its own columns and splits. A Hub source names one.
 
-### Context length (`block_size`, context)
+### Context engineering
+
+A name often given, for large models, to deciding what goes into the model's context
+window, in what order, and what to leave out: instructions, tool descriptions and
+results, documents looked up, earlier turns. A description of practice elsewhere; the
+lab does none of it. See [context](concepts/context.md).
+
+### Context length (`block_size`, context, context window)
 
 *(setting)* The most tokens the model can read at once: there is one position embedding
-per position and no more. Longer text is cut to its last `block_size` tokens. See
-[embeddings](concepts/embeddings.md).
+per position and no more. Longer text is cut to its last `block_size` tokens: in Chat,
+the start of a long conversation is dropped, and the bar above it shows what. The
+context is everything the model can see when it picks the next token, and it has no
+other memory. See [context](concepts/context.md) and [embeddings](concepts/embeddings.md).
 
 ### Cosine similarity
 
@@ -505,6 +514,13 @@ new token. See [loss and gradients](concepts/loss-and-gradients.md).
 How unexpected the model found a token: `−ln p`, in nats, `p` being the probability
 it gave that token before seeing it. The mean surprise over a text is the loss on that
 text. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### System prompt
+
+In a large model's application, instructions from whoever built it, sent at the start
+of the context before the conversation. The lab's own chat has none; its
+OpenAI-compatible API puts any system messages first, as plain lines. See
+[context](concepts/context.md).
 
 ### Temperature
 

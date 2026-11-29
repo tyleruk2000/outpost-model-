@@ -38,6 +38,7 @@ CONCEPTS = [
     "optimiser-and-learning-rate",
     "sampling",
     "kv-cache",
+    "context",
 ]
 
 # Every Markdown file a reader of the repository is pointed to.

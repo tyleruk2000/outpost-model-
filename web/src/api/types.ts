@@ -973,8 +973,35 @@ export interface ChatRequest extends GenerateOptions {
   messages: ChatMessage[];
 }
 
-/** First event of a chat stream: the exact text the model was given. */
-export interface PromptEvent {
+/** Where one part of a chat script comes from: `chat/routes.py` `Segment`. */
+export type ContextSegmentKind = "system" | "you" | "model" | "cue";
+
+/**
+ * One part of the script the model reads, in order: a line of it, as a run of its token
+ * ids. `turn` is the line's place among the messages sent (the cue's is one past the
+ * last: the place the reply takes; a system line's is its place among the system
+ * texts). `start` is its first token as an offset into the prompt's ids.
+ */
+export interface ContextSegment {
+  kind: ContextSegmentKind;
+  turn: number;
+  tokens: number;
+  start: number;
+}
+
+/** What the model reads, as the prompt event gives it (`chat/routes.py` `context`). */
+export interface PromptContext {
+  segments: ContextSegment[];
+  /** The model's context length, `block_size`: the most tokens it reads at once. */
+  window: number;
+  /** How many tokens the script is. */
+  total: number;
+  /** How many at its front the model cannot see as it writes the reply's first token: max(0, total − window). */
+  dropped: number;
+}
+
+/** First event of a chat stream: the exact text the model was given, and how much of it the model reads. */
+export interface PromptEvent extends Partial<PromptContext> {
   prompt: string;
   /** The prompt as the token ids the model read. */
   ids?: number[];
@@ -1134,6 +1161,7 @@ export type ExcerptName =
   | "sample"
   | "kv_cache"
   | "generate_loop"
+  | "chat_context"
   | "get_batch"
   | "optimiser"
   | "training_step"

@@ -67,6 +67,7 @@ export function useConversation(runId: string, checkpoint: number): Conversation
       status: "streaming",
       prompt: null,
       promptIds: null,
+      context: null,
       steps: [],
       text: null,
       ids: null,
@@ -99,7 +100,7 @@ export function useConversation(runId: string, checkpoint: number): Conversation
     chat(
       body,
       {
-        onPrompt: (prompt, promptIds) => patch((current) => ({ ...current, prompt, promptIds })),
+        onPrompt: (prompt, promptIds, context) => patch((current) => ({ ...current, prompt, promptIds, context })),
         onStep: (step) => patch((current) => ({ ...current, steps: [...current.steps, step] })),
       },
       control.signal,

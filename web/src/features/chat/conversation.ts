@@ -7,7 +7,7 @@
  * in the text the model read.
  */
 
-import type { ChatMessage, GenStep } from "../../api/types";
+import type { ChatMessage, GenStep, PromptContext } from "../../api/types";
 
 export type ReplyStatus = "streaming" | "done" | "stopped" | "failed";
 
@@ -17,6 +17,8 @@ export interface Reply {
   prompt: string | null;
   /** The token ids the model read, from the same event; null until it arrives. */
   promptIds: number[] | null;
+  /** How the script divides into parts and how much of it the model reads, from the same event; null until it arrives, or from a server that does not send it. */
+  context: PromptContext | null;
   /** Every step as it arrived, the one that wrote the newline included. */
   steps: GenStep[];
   /** The reply as the server gave it at the end; null until then. */
@@ -72,15 +74,21 @@ export function replyText(reply: Reply): string {
  * model reads it as it wrote it; an unfinished one only as text.
  */
 export function messagesBefore(turns: Turn[], index: number): ChatMessage[] {
-  const messages: ChatMessage[] = [];
-  for (const turn of turns.slice(0, index)) {
-    if (turn.role === "you") messages.push({ role: "you", text: turn.text });
-    else if (inScript(turn.reply)) {
-      const { reply } = turn;
-      messages.push(reply.status === "done" && reply.ids !== null ? { role: "model", text: replyText(reply), ids: reply.ids } : { role: "model", text: replyText(reply) });
-    }
-  }
-  return messages;
+  return sentTurns(turns, index).map((at) => {
+    const turn = turns[at] as Turn;
+    if (turn.role === "you") return { role: "you", text: turn.text };
+    const { reply } = turn;
+    return reply.status === "done" && reply.ids !== null ? { role: "model", text: replyText(reply), ids: reply.ids } : { role: "model", text: replyText(reply) };
+  });
+}
+
+/** Which turns before `index` are sent as messages (`messagesBefore`), by their index in `turns`: message n of the request is turn `sentTurns(…)[n]`. */
+export function sentTurns(turns: Turn[], index: number): number[] {
+  const sent: number[] = [];
+  turns.slice(0, index).forEach((turn, at) => {
+    if (turn.role === "you" || inScript(turn.reply)) sent.push(at);
+  });
+  return sent;
 }
 
 /** How many replies come before turn `before` (all of them if left out). */

@@ -16,6 +16,7 @@ commonly have.
 | 6 | [The optimiser and learning rate](optimiser-and-learning-rate.md) | How a gradient becomes a step, and how big. | Runs; Train | `training/schedule.py`, `training/loop.py` |
 | 7 | [Sampling](sampling.md) | How a trained model writes: temperature, top-k, one random pick. | Explore, Next-token odds and Step through; Chat | `model/sampling.py` |
 | 8 | [The key-value cache](kv-cache.md) | Keeping earlier keys and values so each step runs one token. | Explore, Step through | `model/sampling.py`, `model/gpt.py` |
+| 9 | [Context](context.md) | Everything the model can see, re-sent each time; what does not fit is dropped. | Chat | `chat/routes.py`, `model/sampling.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

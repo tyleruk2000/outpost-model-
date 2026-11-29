@@ -82,10 +82,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   const selectedTurn = selection ? turns[selection.turn] : undefined;
   const latestSent = [...turns].reverse().find((turn) => turn.role === "model" && turn.reply.prompt !== null);
   const promptTurn = selectedTurn?.role === "model" && selectedTurn.reply.prompt !== null ? selectedTurn : latestSent;
-  const promptShown =
-    promptTurn?.role === "model" && promptTurn.reply.prompt !== null
-      ? { text: promptTurn.reply.prompt, replyNumber: replyCount(turns, turns.indexOf(promptTurn)) + 1 }
-      : null;
+  const shown = promptTurn ? turns.indexOf(promptTurn) : null;
 
   const replies = replyCount(turns);
   const seedHelp = `Reply n is drawn with seed + n − 1 (now ${formatCount(settings.seed + replies)} for reply ${formatCount(replies + 1)}), so the same conversation gives the same replies.`;
@@ -109,7 +106,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         </button>
       </div>
 
-      <ContinuationNotice datasetName={dataset.data?.name ?? null} prompt={promptShown} />
+      <ContinuationNotice datasetName={dataset.data?.name ?? null} runId={run.id} checkpoint={step} turns={turns} shown={shown} />
 
       <div className="chat-main">
         <section className="chat-conversation" aria-labelledby={titleId}>

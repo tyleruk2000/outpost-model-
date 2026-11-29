@@ -194,7 +194,8 @@ storage, the training worker, inspection) is ordinary application code; the
   [the residual stream](docs/concepts/residual-stream.md),
   [loss and gradients](docs/concepts/loss-and-gradients.md),
   [the optimiser and learning rate](docs/concepts/optimiser-and-learning-rate.md),
-  [sampling](docs/concepts/sampling.md) and [the key-value cache](docs/concepts/kv-cache.md).
+  [sampling](docs/concepts/sampling.md), [the key-value cache](docs/concepts/kv-cache.md)
+  and [context](docs/concepts/context.md).
   Each has the idea in plain words, the arithmetic with shapes, where to see it in the
   app and where to read it in the code.
 - [The guided experiments, measured](docs/experiments.md): what each experiment shows

@@ -67,7 +67,7 @@ const EXPLORE = [
   "surprise",
   "neurons",
 ] as const;
-const CHAT = ["chat_is_continuation"] as const;
+const CHAT = ["chat_is_continuation", "context"] as const;
 
 export type StartTopic = (typeof START)[number];
 export type TrainingTopic = (typeof TRAINING)[number];

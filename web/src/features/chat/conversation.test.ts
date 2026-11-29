@@ -18,7 +18,7 @@ function step(index: number, text: string, id = index + 1): GenStep {
 }
 
 function reply(overrides: Partial<Reply> = {}): Reply {
-  return { status: "done", prompt: "You: hi\nModel:", promptIds: null, steps: [], text: null, ids: null, seed: 0, maxNewTokens: 100, error: null, ...overrides };
+  return { status: "done", prompt: "You: hi\nModel:", promptIds: null, context: null, steps: [], text: null, ids: null, seed: 0, maxNewTokens: 100, error: null, ...overrides };
 }
 
 describe("the conversation as the server is sent it", () => {

@@ -273,3 +273,231 @@
 .chat-side__link {
   align-self: flex-start;
 }
+
+/* What the model reads: its context ------------------------------------------------- */
+
+.chat-context {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  min-inline-size: 0;
+}
+
+.chat-context__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.context-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.context-bar__caption {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.context-bar__figure {
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+}
+
+/* The line over the bar: where the dropped part is, and the window's two ends. */
+.context-bar__track {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.context-bar__gone,
+.context-bar__window-label {
+  flex-basis: 0;
+  min-inline-size: 0;
+}
+
+.context-bar__gone-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-bar__window-label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.context-bar__row {
+  display: flex;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.context-bar__parts {
+  display: flex;
+  flex-basis: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  block-size: var(--space-7);
+}
+
+/* The window: outlined, its right edge the limit. */
+.context-bar__window {
+  border: var(--line-width) solid var(--line-control);
+  border-inline-end-width: var(--focus-width);
+  border-radius: var(--radius-sm);
+}
+
+.context-bar__part {
+  display: flex;
+  flex-basis: 0;
+  min-inline-size: 0;
+}
+
+.context-bar__part + .context-bar__part {
+  border-inline-start: var(--line-width) solid var(--surface-panel);
+}
+
+.context-bar__box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: var(--space-1);
+  overflow: hidden;
+  border-block-start: var(--space-2) solid var(--series-1);
+  background: var(--token-tint-a);
+  color: var(--ink-1);
+  cursor: default;
+}
+
+.context-bar__part--model .context-bar__box,
+.context-bar__part--cue .context-bar__box {
+  border-block-start-color: var(--series-2);
+  background: var(--token-tint-b);
+}
+
+/* The cue and the reply being written: the same speaker, drawn dashed. */
+.context-bar__part--cue .context-bar__box {
+  border-block-start-style: dashed;
+}
+
+.context-bar__part--system .context-bar__box {
+  border-block-start-color: var(--series-3);
+  background: var(--surface-sunken);
+}
+
+.context-bar__box:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.context-bar__label {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* What no longer fits: greyed and struck through. */
+.context-bar__part--dropped .context-bar__box {
+  border-block-start-color: var(--line-control);
+  border-block-start-style: dotted;
+  background: var(--surface-sunken);
+  color: var(--ink-3);
+}
+
+.context-bar__part--dropped .context-bar__box::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  border-block-start: var(--line-width) solid var(--ink-3);
+  content: "";
+}
+
+.context-bar__room {
+  flex-basis: 0;
+  min-inline-size: 0;
+}
+
+/* Two lines tall whatever it says, so reading a part never moves what is below. */
+.context-bar__readout {
+  min-block-size: calc(2 * var(--leading-normal) * var(--text-sm));
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.context-bar__sentence {
+  max-inline-size: var(--measure);
+  color: var(--ink-1);
+}
+
+.context-bar__table-wrap > summary {
+  inline-size: fit-content;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.context-bar__table {
+  margin-block-start: var(--space-2);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.context-bar__table th,
+.context-bar__table td {
+  padding: var(--space-1) var(--space-3);
+  border-block-end: var(--line-width) solid var(--line-1);
+  text-align: start;
+}
+
+.context-bar__table td {
+  font-family: var(--font-mono);
+}
+
+.context-bar__table th[scope="row"] {
+  font-weight: var(--weight-regular);
+}
+
+.context-bar__table tfoot th,
+.context-bar__table tfoot td {
+  font-weight: var(--weight-bold);
+}
+
+.chat-context-tokens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chat-context-tokens__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.chat-context-tokens__title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.chat-context-tokens__part--gone {
+  color: var(--ink-3);
+}
