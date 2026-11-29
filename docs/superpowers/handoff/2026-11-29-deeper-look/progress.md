@@ -206,3 +206,4 @@ Task 34, web half: implemented, UNREVIEWED — 1979f2a (Downloads and tasks page
 Task 23: implemented, UNREVIEWED — 6cf3c7e (eight runnable examples, NumPy guide, tests and report).
 Task 24: implemented, UNREVIEWED — 69a0982 (twelve exercises, reference adapters, assembled training script, guide and report).
 Task 25: implemented, UNREVIEWED — 4f2b3aa (Map, Settings, Resources, guides, tests and report).
+Task 26: implemented, UNREVIEWED — 2c4670d (storage usage, archive and restore, restart recovery, tests and report).
