@@ -32,7 +32,13 @@ job, and says so.
    a hundred times larger), and Claude through its API with the person's own key. A
    Compare-models view: what each writes for the same prompt, next-token odds where a
    provider exposes them, parameters, training-data scale, speed and cost. Local open
-   models get every Explore view their adapter can support.
+   models get every Explore view their adapter can support. **Thinking models** (the
+   owner's brief, 2026-11-29): a section on models that reason before they answer
+   (open ones through Ollama, and Claude's extended thinking). It shows that the
+   thinking is ordinary tokens written first by the same next-token predictor: the
+   thinking text beside the answer, its token count, time and cost, and its share of
+   the context in the context inspector; the same question asked with thinking on and
+   off; and where thinking helps (multi-step problems) and where it only costs.
 3. **A fleet of machines** (the owner's brief, 2026-11-29: "if we have multiple
    clients I want that also to be a thing so I can manage a fleet"): one lab acting as
    the control point for several machines each running the lab (a Mac, a Linux machine
@@ -58,6 +64,8 @@ job, and says so.
    (`scripts/search-eval`, 95 graded questions, nDCG@5) against the built-in model, so
    that a tuned model replaces the built-in one only if it measurably wins.
 5. **Tuning lab**: fine-tuning small open models (full and low-rank); export for Ollama.
+   Includes how a model is taught to think: fine-tuning on examples that carry the
+   reasoning before the answer, and comparing the tuned model with and without it.
 6. **Knowledge-base lab**: how a company puts a model to work on its own documents,
    with Outpost's guides as the knowledge base: chunking, embeddings, search, answers
    with citations, evaluation against a question set, a strong model generating
