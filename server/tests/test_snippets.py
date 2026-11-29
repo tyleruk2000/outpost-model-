@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 from conftest import TINY_RUN_CONFIG
-from test_runs_api import sample_config, start, wait_for_status
+from test_runs_api import start, wait_for_status
 
 from modellab.inspect import neurons
 from modellab.tokenisers.store import load_tokeniser
@@ -47,10 +47,10 @@ def runs(trained_lab, trained_run, bpe_run) -> dict:
     """`full`: every part, a checkpoint at 30; `bare`: no MLP, no position table and no
     layer norm, checkpoints at 10 and 20 and snapshots at 5 and 15. The full run's
     neuron index is built (from a few windows), for the neuron's raises and lowers."""
-    config = sample_config(
-        trained_lab, steps=20, warmup_steps=2, eval_interval=10, checkpoint_interval=10, snapshot_interval=5,
-        use_mlp=False, use_position=False, use_layer_norm=False,
-    )
+    config = {**TINY_RUN_CONFIG, "dataset_id": trained_run["config"]["dataset_id"],
+              "tokeniser_id": trained_run["config"]["tokeniser_id"], "steps": 20, "warmup_steps": 2,
+              "eval_interval": 10, "checkpoint_interval": 10, "snapshot_interval": 5,
+              "use_mlp": False, "use_position": False, "use_layer_norm": False}
     bare = wait_for_status(trained_lab.client, start(trained_lab, config)["id"], "finished", "failed")
     assert bare["status"] == "finished", bare["error"]
     assert bare["snapshots"] == [5, 15] and bare["checkpoints"] == [10, 20]
@@ -68,6 +68,8 @@ def runs(trained_lab, trained_run, bpe_run) -> dict:
         patch.setattr(loop, "SAMPLE_TEMPERATURE", 0.55)
         small = wait_for_status(trained_lab.client, start(trained_lab, config)["id"], "finished", "failed")
     assert small["status"] == "finished", small["error"]
+    causal = wait_for_status(trained_lab.client, start(trained_lab, {**config, "use_residual": True, "use_causal_mask": True})["id"], "finished", "failed")
+    assert causal["status"] == "finished", causal["error"]
     # An old evaluation with a retained sample but no generation settings or weights.
     store = RunStore(trained_lab.data_dir)
     legacy = store.create("gpt", config)
@@ -83,7 +85,7 @@ def runs(trained_lab, trained_run, bpe_run) -> dict:
             while trained_lab.client.get(f"/api/runs/{run['id']}/neurons/status").json()["state"] == "building":
                 assert time.monotonic() < deadline, "the neuron index did not build"
                 time.sleep(0.05)
-    return {"full": trained_run, "bare": bare, "bpe": bpe_run, "small": small, "legacy": {"id": legacy.id, "steps_available": []}}
+    return {"full": trained_run, "bare": bare, "bpe": bpe_run, "small": small, "causal": causal, "legacy": {"id": legacy.id, "steps_available": []}}
 
 
 def post(lab, path: str, body: dict) -> dict:
@@ -100,6 +102,7 @@ def parse(output: str) -> dict:
     found = {}
     for line in output.splitlines():
         label, _, value = line.partition(": ")
+        assert label not in found, f"Repeated output label: {label}"
         found[label] = eval(value, {"__builtins__": {}, "inf": math.inf})
     return found
 
@@ -118,8 +121,8 @@ def close(got, want, path="value") -> None:
         assert got == want, f"{path}: {got!r} against {want!r}"
 
 
-def pairs(candidates: list[dict], k: int = 5) -> list[tuple]:
-    return [(c["text"], c["prob"]) for c in candidates[:k]]
+def pairs(candidates: list[dict]) -> list[tuple]:
+    return [(c["id"], c["text"], c["prob"]) for c in candidates]
 
 
 def stream(lab, body: dict) -> list[dict]:
@@ -168,21 +171,37 @@ def check_vocab_map(printed, lab, run, body):
     points = lab.client.get(f"/api/runs/{run['id']}/vocab-map", params={"step": step}).json()
     token = shown["tokens"][shown["position"]]["id"]
     close(printed["point"], [points[token]["x"], points[token]["y"]])
-    close(printed["first points"], [[point["x"], point["y"]] for point in points[:3]])
+    close(printed["points"], [(point["id"], point["text"], point["x"], point["y"]) for point in points])
 
 
 def check_attention_row(printed, lab, run, body):
     shown = post(lab, "/api/inspect", {**body, "parts": ["attention_row"]})
     row = shown["attention_row"][body.get("layer", 0)][body.get("head", 0)]
     close(printed["attention"], row)
-    assert printed["strongest"][0] == max(range(len(row)), key=lambda i: (row[i], -i))
+    index = max(range(len(row)), key=lambda i: (row[i], -i))
+    token = shown["tokens"][index]
+    close(printed["strongest"], (index, token["id"], token["text"]))
+    if body.get("ids") == [48, 49]:
+        assert row == [0.5, 0.5]
+
+
+def check_attention_grid(printed, lab, run, body):
+    shown = post(lab, "/api/inspect", {**prompt_of(body), "parts": ["attention_row"]})
+    expected = {f"layer {layer} head {head}": row for layer, heads in enumerate(shown["attention_row"])
+                for head, row in enumerate(heads)}
+    assert list(printed) == list(expected)
+    for label, row in expected.items():
+        close(printed[label], row)
 
 
 def check_logit_lens(printed, lab, run, body):
     shown = post(lab, "/api/inspect", {**body, "parts": ["layers"]})
     layers = shown["layers"]
     for stage, (guesses, trace) in enumerate(zip(layers["lens"], layers["answer"]["trace"], strict=True)):
-        close(printed[f"stage {stage}"], (guesses[0]["text"], guesses[0]["prob"], trace["rank"], trace["prob"]), f"stage {stage}")
+        norms = layers["resid_norm"][stage]
+        close(printed[f"stage {stage} guesses"], pairs(guesses))
+        close(printed[f"stage {stage} answer"], (layers["answer"]["token"]["id"], trace["rank"], trace["prob"]))
+        close(printed[f"stage {stage} size"], (norms[shown["position"]], sum(norms) / len(norms)))
 
 
 def check_odds(printed, lab, run, body):
@@ -210,23 +229,56 @@ def check_attribution(printed, lab, run, body):
             "attn_bias": f"layer {component['layer']} attention bias",
             "mlp": f"layer {component['layer']} MLP",
         }[component["kind"]]
-        close(printed[label], contribution["logit"], label)
+        close(printed[label], contribution[body.get("measure", "logit")], label)
+    if body.get("measure") == "logit_minus_mean":
+        assert len(printed) == len(shown["contributions"])
+        return
     assert len(printed) == len(shown["contributions"]) + 2
     close(printed["bias"], shown["bias"])
     close(printed["logit"], shown["logit"])
 
 
 def check_surprise(printed, lab, run, body):
-    shown = post(lab, "/api/inspect/surprise", {key: body[key] for key in ("run_id", "step", "text", "ids") if key in body})
+    request = {key: body[key] for key in ("run_id", "step", "text", "ids", "run2", "step2") if key in body}
+    shown = post(lab, "/api/inspect/surprise", request)
     close(printed["mean loss"], shown["mean_loss"])
     close(printed["perplexity"], shown["perplexity"])
     close(printed["uniform loss"], shown["uniform_loss"])
     tokens = shown["tokens"]
-    for index, text, loss in printed["most surprising"]:
-        assert tokens[index]["token"]["text"] == text
-        close(loss, tokens[index]["loss"], f"token {index}")
-    worst = max(token["loss"] for token in tokens if token["loss"] is not None)
-    close(printed["most surprising"][0][2], worst)
+    scored = [(i, t) for i, t in enumerate(tokens) if t["loss"] is not None]
+    expected = sorted(scored, key=lambda pair: (-pair[1]["loss"], pair[0]))[:10]  # the panel's ten hardest
+    close(printed["most surprising"], [(i, t["token"]["text"], t["loss"]) for i, t in expected])
+    if "selected" in body:
+        i = body["selected"]
+        for label, rows in (("chosen", tokens), ("second chosen", shown["second"])):
+            if rows is None:
+                continue
+            row = rows[i]
+            got = printed[label]
+            assert got["index"] == i and got["token"] == row["token"]
+            for field in ("context", "rank", "expected"):
+                assert got[field] == row[field]
+            for key in ("loss", "prob"):
+                if row[key] is None:
+                    assert got[key] is None
+                else:
+                    close(got[key], row[key])
+            if i:
+                close(got["bits"], row["loss"] / math.log(2))
+        if i == 3 and body.get("step") == 5:
+            assert i not in [index for index, _ in expected[:5]]
+    for label, rows in (("losses in nats", tokens), ("second losses in nats", shown["second"])):
+        if rows is not None:
+            assert printed[label][0] is None
+            close(printed[label][1:], [t["loss"] for t in rows[1:]])
+    if shown["second"] is not None:
+        sign = -1 if body.get("run2", run["id"]) == run["id"] and body["step2"] < body["step"] else 1
+        close(printed["second mean loss"], shown["second_mean_loss"])
+        close(printed["mean change in nats"], sign * shown["difference_mean"])
+        if body.get("selected"):
+            i = body["selected"]
+            close(printed["chosen change in nats"], sign * (shown["second"][i]["loss"] - tokens[i]["loss"]))
+
 
 
 def check_neuron(printed, lab, run, body):
@@ -247,7 +299,7 @@ def check_trace_step(printed, lab, run, body):
     if op == "qkv":
         close([printed["query"], printed["key"], printed["value"]], output["values"])
     elif op in ("unembed", "softmax_out"):
-        close(printed["top"], list(zip(output["labels"][:5], output["values"][:5], strict=True)))
+        close(printed["top"], list(zip(output["labels"], output["values"], strict=True)))
     else:
         close(printed["out"], output["values"])
 
@@ -284,7 +336,11 @@ def check_loss_curve(printed, lab, run, body):
 
 def check_timeline(printed, lab, run, body):
     shown = post(lab, f"/api/runs/{run['id']}/timeline/attention", {**prompt_of(body, run_id=False),
-                 **{key: body[key] for key in ("layer", "head", "steps")}})
+                 **{key: body[key] for key in ("layer", "head", "steps") if key in body}})
+    assert list(printed) == [f"step {step}" for step in shown["steps"]]
+    visible = shown["position"] + 1 if run["config"].get("use_causal_mask", True) else len(shown["tokens"])
+    assert shown["visible_positions"] == visible
+    close(shown["uniform_entropy"], math.log(visible))
     for step, row, entropy in zip(shown["steps"], shown["rows"], shown["entropy"], strict=True):
         close(printed[f"step {step}"], (row, entropy), f"step {step}")
 
@@ -322,6 +378,26 @@ MEAN_BLOCK = {"components": [{"kind": "block", "layer": 0}], "mode": "mean"}
 BARE_OPERATIONS = ["tok_emb", "qkv", "scores", "mask", "softmax", "mix", "proj", "add_attn", "unembed", "softmax_out"]
 
 CASES = [
+    ("attribution", "full", {"text": PROMPT, "candidate": 2, "measure": "logit_minus_mean"}, check_attribution),
+    *[("surprise", "bare", {"step": first, "step2": other, "selected": chosen, "text": "A good model helps us."}, check_surprise)
+      for first, other, chosen in ((5, 20, 3), (20, 5, 3), (5, 20, 0))],
+    *[("surprise", "bare", {"step": 5, "selected": n-1, "ids": ([1, 2, 3] * ((n+2)//3))[:n]}, check_surprise)
+      for n in (4096, 4097, 20000)],
+    ("generate", "bare", {"step": 5, "ids": ([1, 2, 3] * 1366)[:4097], "new_tokens": 3, "seed": 3}, check_generate),
+    ("surprise", "bare", {"step": 20, "run2": "full", "step2": 30, "selected": 1, "text": "Hi"}, check_surprise),
+    ("loss_curve", "bare", {"step": 10}, check_loss_curve),
+    ("attention_row", "bare", {"ids": [48, 49], "step": 5, "position": 1}, check_attention_row),
+    *[("attention_grid", "bare", {"text": "abcde", "position": 2, "step": step}, check_attention_grid) for step in (5, 20)],
+    *[("logit_lens", "bare", {"text": "abcde", "position": 2, "step": step}, check_logit_lens) for step in (5, 20)],
+    *[("odds", "bare", {"text": "abcde", "position": 2, "step": step}, check_odds) for step in (5, 20)],
+    ("neighbours", "small", {"text": "ab"}, check_neighbours),
+    ("odds", "small", {"text": "ab"}, check_odds),
+    ("ablation", "causal", {"text": "ab", "ablation": MEAN_BLOCK}, check_ablation),
+    *[("trace_step", "small", {"text": "ab", "operation": op}, check_trace_step) for op in ("unembed", "softmax_out")],
+    ("surprise", "bare", {"text": "Hi"}, check_surprise),
+    *[("timeline", "bare", {"text": "abcde", "position": 2, "layer": 0, "head": 0, **options}, check_timeline)
+      for options in ({"steps": [15, 5, 15]}, {"steps": [5]}, {})],
+    ("timeline", "small", {"text": "aba", "position": 0, "layer": 0, "head": 0, "steps": [2]}, check_timeline),
     ("tokens", "full", {"text": PROMPT}, check_tokens),
     ("tokens", "bare", {"ids": IDS, "position": 2, "step": 5}, check_tokens),
     ("tokens", "full", {"text": QUOTED_PROMPT, "position": 4}, check_tokens),
@@ -379,7 +455,8 @@ CASES = [
 
 def case_id(case) -> str:
     name, run, body, _ = case
-    detail = body.get("operation") or ",".join(sorted(key for key in body if key not in ("text", "ids")))
+    detail = ",".join(f"{key}={value}" for key, value in body.items() if key not in ("text", "ids", "ablation"))
+    detail += f"-{len(body.get('text', body.get('ids', [])))}-tokens"
     if len(body.get("text", "")) > len(PROMPT):
         detail += "long"
     if name == "saved_sample":
@@ -414,11 +491,15 @@ json.dump(results, open(sys.argv[2], "w"))
 def executed(trained_lab, runs, tmp_path_factory) -> dict:
     """Every case's program, its request and what it printed, all run in one subprocess."""
     folder = tmp_path_factory.mktemp("snippets")
-    programs, bodies = {}, {}
+    programs, bodies, refused = {}, {}, {}
     for case, (name, run, body, _) in zip(IDS_OF_CASES, CASES, strict=True):
         bodies[case] = {"run_id": runs[run]["id"], **body}
+        if "run2" in body:
+            bodies[case]["run2"] = runs[body["run2"]]["id"]
         response = trained_lab.client.post(f"/api/snippets/{name}", json=bodies[case])
-        assert response.status_code == 200, (case, response.json())
+        if response.status_code != 200:
+            refused[case] = {"out": "", "error": f"{response.status_code}: {response.json()}"}
+            continue
         programs[case] = response.json()
     (folder / "programs.json").write_text(json.dumps({case: answer["code"] for case, answer in programs.items()}))
     (folder / "runner.py").write_text(RUNNER)
@@ -431,7 +512,7 @@ def executed(trained_lab, runs, tmp_path_factory) -> dict:
     )
     assert done.returncode == 0, done.stderr
     results = json.loads((folder / "results.json").read_text())
-    return {"programs": programs, "bodies": bodies, "results": results, "seconds": time.monotonic() - started}
+    return {"programs": programs, "bodies": bodies, "results": results | refused, "seconds": time.monotonic() - started}
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS_OF_CASES)
@@ -439,7 +520,7 @@ def test_the_snippet_prints_what_the_panel_shows(case, executed, trained_lab, ru
     _, run, _, check = case
     key = case_id(case)
     result = executed["results"][key]
-    assert result["error"] is None, f"{key} failed:\n{executed['programs'][key]['code']}\n{result['error']}"
+    assert result["error"] is None, f"{key} failed:\n{executed['programs'].get(key, {}).get('code', '')}\n{result['error']}"
     printed = parse(result["out"])
     check(printed, trained_lab, runs[run], executed["bodies"][key])
 
@@ -504,7 +585,7 @@ def test_a_long_text_is_written_as_ids_and_a_very_long_one_refused(trained_lab, 
     assert repr(long) not in code and len(code.splitlines()) <= 30
     ast.parse(code)
     response = trained_lab.client.post("/api/snippets/surprise", json={"run_id": runs["full"]["id"], "text": long * 30})
-    assert response.status_code == 400 and response.json()["error"]["code"] == "snippet_too_long"
+    assert response.status_code == 400 and response.json()["error"]["code"] == "text_too_long"
 
 
 @pytest.mark.parametrize(
@@ -550,3 +631,36 @@ def test_a_model_without_a_part_has_no_snippet_for_it(trained_lab, runs):
     assert response.json()["error"]["code"] == "bad_operation"
     response = trained_lab.client.post("/api/snippets/one_step", json={"run_id": bare, "step": 5})
     assert response.json()["error"]["code"] == "needs_full_checkpoint"
+
+
+def test_loss_chart_needs_an_evaluation_at_that_step(trained_lab, runs):
+    response = trained_lab.client.post("/api/snippets/loss_curve", json={"run_id": runs["bare"]["id"], "step": 5})
+    assert response.status_code == 404 and response.json()["error"]["code"] == "evaluation_not_found"
+
+
+@pytest.mark.parametrize(("name", "run", "options", "description"), [
+    ("neighbours", "small", {}, "up to 10 other tokens"),
+    ("odds", "small", {}, "up to 20"),
+    ("ablation", "causal", {}, "up to 20"),
+    ("trace_step", "small", {"operation": "unembed"}, "up to 50 next-token scores"),
+    ("trace_step", "small", {"operation": "softmax_out"}, "up to 50 next-token probabilities"),
+    ("surprise", "bare", {"text": "Hi"}, "up to ten scored tokens"),
+    ("timeline_map", "bare", {}, "saved step 5, aligned to step 15"),
+    ("attribution", "full", {"measure": "logit_minus_mean"}, "minus its average push"),
+])
+def test_description_matches_executed_selection(name, run, options, description, executed):
+    case = next(c for c in CASES if c[:2] == (name, run) and all(c[2].get(k) == v for k, v in options.items()))
+    key = case_id(case)
+    result = executed["results"][key]
+    assert result["error"] is None, result["error"]
+    assert description in executed["programs"][key]["expects"].lower()
+    printed = parse(result["out"])
+    if name == "neighbours":
+        assert len(printed["nearest"]) == 2
+    if name in ("odds", "ablation", "trace_step"):
+        for candidates in printed.values():
+            assert len(candidates) == 3
+    if name == "surprise":
+        assert len(printed["most surprising"]) == 1
+    if name == "timeline_map":
+        assert "interpolat" in executed["programs"][key]["expects"].lower()

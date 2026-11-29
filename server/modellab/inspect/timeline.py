@@ -228,12 +228,12 @@ def attention(
 
     The prompt (`text`, or token ids) is read as Explore reads it: cut to the model's
     context, `position` None for its last token. Returns `{"tokens", "position",
-    "truncated", "unknown", "layer", "head", "rows", "entropy", "uniform_entropy",
+    "truncated", "unknown", "layer", "head", "rows", "entropy", "uniform_entropy", "visible_positions",
     "steps", "all_steps", "missing", "unreadable"}`: `rows[k]` is the row (T,) at
-    `steps[k]`, how much the token looks at each token (zero after it, summing to 1);
+    `steps[k]`, how much the token looks at each token (summing to 1);
     `entropy[k]` is that row's entropy in nats, -sum p ln p: 0 for a head that looks
-    at one token alone, and `uniform_entropy`, ln(position + 1), for one that looks at
-    every token up to it evenly.
+    at one token alone. The uniform reference is ln(visible_positions). A causal
+    mask limits it to the prefix. Without that mask the reference covers the prompt.
 
     Raises `bad_steps`, `bad_layer`, `bad_position`, `capture_unavailable`,
     `ability_unavailable`, the prompt's errors (`prompt_ids`), and
@@ -268,6 +268,9 @@ def attention(
     if prompt is None:
         raise _nothing_opened(run_id, skipped)
     prompt_tokens, truncated, at = prompt
+    # Earlier GPT runs predate the switch and always used the causal mask. For other
+    # kinds no mask is declared: show every measured cell and use the full-row reference.
+    visible = at + 1 if run.kind == "gpt" and run.config.get("use_causal_mask", True) else len(prompt_tokens)
     return {
         "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in prompt_tokens],
         "position": at,
@@ -277,7 +280,8 @@ def attention(
         "head": head,
         "rows": rows,
         "entropy": entropies,
-        "uniform_entropy": round(math.log(at + 1), DECIMALS),
+        "uniform_entropy": round(math.log(visible), DECIMALS),
+        "visible_positions": visible,
         "steps": answered,
         "all_steps": covered,
         "missing": skipped.missing,

@@ -292,22 +292,24 @@ describe("Step through", () => {
     await waitFor(() => expect(snippets.at(-1)).toEqual({ ...original, new_tokens: 20 }));
   });
 
-  it("reproduces the odds of each compared checkpoint with its own token ids and position", async () => {
+  it("reproduces each Compare grid, lens and odds for that checkpoint's actual ids and position", async () => {
     const snippets: unknown[] = [];
-    fakeFetch(routes([], [], {
-      "POST /api/snippets/odds": (init) => {
-        snippets.push(JSON.parse(String(init?.body)));
-        return { body: { name: "odds", code: "print(1)", expects: "Prints the odds." } };
+    const names = ["attention_grid", "logit_lens", "odds"];
+    fakeFetch(routes([], [], Object.fromEntries(names.map((name) => [
+      `POST /api/snippets/${name}`, (init?: RequestInit) => {
+        snippets.push({ name, ...JSON.parse(String(init?.body)) });
+        return { body: { name, code: "print(1)", expects: "Prints the displayed values." } };
       },
-    }));
+    ]))));
     renderAt(`/explore?run=${NEW}&run2=${OTHER}&text=xyz&pos=0&pos2=1`);
-    const compare = await screen.findByRole("region", { name: "Compare" });
-    await waitFor(() => expect(within(compare).getAllByRole("button", { name: "Reproduce this in Python" })).toHaveLength(2));
-    const buttons = within(compare).getAllByRole("button", { name: "Reproduce this in Python" });
-    for (const button of buttons) await userEvent.click(button);
+    const compare = within(await screen.findByRole("region", { name: "Compare" }));
+    const buttons = await compare.findAllByRole("button", { name: /Reproduce/ });
+    await waitFor(() => expect(compare.getAllByRole("button", { name: /Reproduce/ })).toHaveLength(6));
+    for (const button of compare.getAllByRole("button", { name: /Reproduce/ })) await userEvent.click(button);
+    expect(buttons[0]).toHaveAccessibleName(/attention/i);
     await waitFor(() => expect(snippets).toEqual([
-      { run_id: NEW, step: 200, ids: [1, 2, 3], position: 0 },
-      { run_id: OTHER, step: 50, ids: [101, 102, 103], position: 1 },
+      ...names.map((name) => ({ name, run_id: NEW, step: 200, ids: [1, 2, 3], position: 0 })),
+      ...names.map((name) => ({ name, run_id: OTHER, step: 50, ids: [101, 102, 103], position: 1 })),
     ]));
   });
 

@@ -200,6 +200,26 @@ describe("Surprise", () => {
     expect(list).toHaveTextContent(/token 13.*12\.00/);
   });
 
+  it("refreshes the open program for a chosen token and comparison, including the first token", async () => {
+    const snippets: Record<string, unknown>[] = [];
+    fakeFetch(routes([], {
+      "POST /api/snippets/surprise": (init) => {
+        snippets.push(JSON.parse(String(init?.body)));
+        return { body: { name: "surprise", code: "print(1)", expects: "Prints the selected token." } };
+      },
+    }));
+    renderAt(`/explore?run=${NEW}`);
+    const view = within(await panel());
+    await strip();
+    await userEvent.click(view.getByRole("button", { name: "Reproduce this in Python" }));
+    await userEvent.selectOptions(view.getByRole("combobox", { name: "Second run" }), NEW);
+    const tokens = within(await strip("Tokens of the text, shaded by the change in surprise")).getAllByRole("option");
+    for (const selected of [3, 0]) {
+      await userEvent.click(tokens[selected] as HTMLElement);
+      await waitFor(() => expect(snippets.at(-1)).toMatchObject({ run_id: NEW, step: 200, run2: NEW, step2: 100, selected }));
+    }
+  });
+
   it("compares with a second checkpoint by sending step2 and shading the change on the diverging scale", async () => {
     const requests: SurpriseRequest[] = [];
     fakeFetch(routes(requests));

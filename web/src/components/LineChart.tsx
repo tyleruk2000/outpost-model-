@@ -60,6 +60,8 @@ export interface LineChartProps {
   height?: number;
   formatX?: (value: number) => string;
   formatY?: (value: number) => string;
+  /** The x value selected by pointer press or keyboard, retained when hovering over another point. */
+  onReadX?: (value: number) => void;
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
@@ -152,6 +154,7 @@ export function LineChart({
   height = 220,
   formatX = defaultFormatX,
   formatY = formatValue,
+  onReadX,
 }: LineChartProps) {
   const [frameRef, width] = useWidth(DEFAULT_WIDTH);
   const [cursor, setCursor] = useState<number | null>(null);
@@ -224,9 +227,11 @@ export function LineChart({
       return index === -1 ? null : (one.points[index] as Point);
     });
 
-  const moveTo = (index: number) => {
+  const moveTo = (index: number, select = true) => {
     if (xs.length === 0) return;
-    setCursor(xs[Math.max(0, Math.min(xs.length - 1, index))] as number);
+    const next = xs[Math.max(0, Math.min(xs.length - 1, index))] as number;
+    setCursor(next);
+    if (select) onReadX?.(next);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -256,7 +261,7 @@ export function LineChart({
       xs.map((value) => ({ x: value })),
       x,
     );
-    if (index !== -1) setCursor(xs[index] as number);
+    if (index !== -1) moveTo(index, event.type === "pointerdown");
   };
 
   let readout = "";

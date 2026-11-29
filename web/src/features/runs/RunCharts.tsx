@@ -33,16 +33,25 @@ export function lossVerdict(evals: RunEvalRow[]): string {
   const where = `At step ${formatCount(last.step)} the validation loss is ${formatLoss(last.val_loss)} and the training loss ${formatLoss(last.train_loss)}`;
   const best = evals.reduce((low, row) => (row.val_loss < low.val_loss ? row : low), last);
   if (last.val_loss - best.val_loss > 0.1) {
-    return `${where}. The validation loss was lowest, ${formatLoss(best.val_loss)}, at step ${formatCount(best.step)} and has risen since: the model is learning its training text by heart (overfitting). The checkpoint nearest step ${formatCount(best.step)} is the one that does best on new text.`;
+    return `${where}. The validation loss was lowest, ${formatLoss(best.val_loss)}, at step ${formatCount(best.step)} and has risen since. This may indicate overfitting: fitting the training text more closely without improving on this held-back text. The lowest measured validation loss is not proof of useful answers or performance on other text.`;
   }
   if (last.val_loss - last.train_loss > 0.15) {
     return `${where}: the model does noticeably better on text it trains on, a sign it may be starting to learn that text by heart.`;
   }
-  return `${where}: close together, so what it has learnt carries over to text it has not seen.`;
+  return `${where}: close together on these samples. This alone does not establish that the model will work well on other text or answer questions correctly.`;
 }
 
 export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId, savedSteps = checkpoints }: LossChartProps) {
   const [logY, setLogY] = useState(false);
+  const [selection, setSelection] = useState<{ run?: string; step: number } | null>(null);
+  const selected = selection?.run === reproduceRunId ? selection?.step : undefined;
+  const latest = reproduceRunId ? latestSavedEvaluation(evals, savedSteps, reproduceRunId) : null;
+  const step = selected ?? latest?.step;
+  const hasEvaluation = step !== undefined && evals.some((row) => row.step === step);
+  const request = reproduceRunId && step !== undefined && hasEvaluation && savedSteps.includes(step) ? { run_id: reproduceRunId, step } : null;
+  const reason = step === undefined ? NOTHING_EVALUATED : hasEvaluation
+    ? `Step ${formatCount(step)} has a recorded evaluation, but its weights are unavailable.`
+    : `Step ${formatCount(step)} has no recorded evaluation.`;
   const series = useMemo(
     () => [
       { name: "Training loss (each step)", points: steps.map((row) => ({ x: row.step, y: row.loss })), colour: 1, faint: true },
@@ -65,18 +74,23 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
           Log scale
         </label>
       </div>
-      <LineChart series={series} xLabel="Step" yLabel="Loss" logY={logY} markers={markers} references={references} height={260} />
+      <p className="run-chart__note">Read left to right for training steps (one weight update each). Height is loss: how much the model was penalised for its next-token guesses; lower is better on the text measured. Training uses text it learns from; validation uses text held back from updates. Neither is a percentage correct.</p>
+      <LineChart series={series} xLabel="Step" yLabel="Loss" logY={logY} markers={markers} references={references} height={260}
+        onReadX={reproduceRunId ? (value) => setSelection({ run: reproduceRunId, step: value }) : undefined} />
       <p className="run-chart__note">
         {baseline !== null ? (
           <>
             The dashed line is <code>ln {vocabSize}</code> = {baseline.toFixed(2)}: the loss of a model that gives each of the {vocabSize} tokens the same
-            chance. A new model starts there; every bit below it is something learnt.{" "}
+            chance. An untrained model is usually near it. Below it means better next-token predictions than uniform guessing on the measured text.{" "}
           </>
         ) : null}
-        {checkpoints.length > 0 ? "Dotted lines mark checkpoints." : null}
+        {checkpoints.length > 0 ? "Dotted lines mark checkpoints: saved model weights and training state. Log scale spaces values by ratios instead of equal differences; it does not change the measurements." : null}
       </p>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}
-      {reproduceRunId ? <ReproduceThis name="loss_curve" request={latestSavedEvaluation(evals, savedSteps, reproduceRunId)} emptyReason={NOTHING_EVALUATED} /> : null}
+      {reproduceRunId ? <>
+        <p className="run-chart__note" aria-live="polite">{request ? `Python uses the recorded evaluation at step ${formatCount(request.step)}. Click a chart point or use the arrow keys on the chart to select another step.` : reason}</p>
+        <ReproduceThis name="loss_curve" request={request} emptyReason={reason} />
+      </> : null}
     </div>
   );
 });
@@ -94,6 +108,7 @@ export const LearningRateChart = memo(function LearningRateChart({ steps }: { st
   return (
     <div className="run-chart">
       <h2 className="section__title">Learning rate</h2>
+      <p className="run-chart__note">The multiplier used when adjusting the model’s weights. This line follows the chosen schedule; it is not an accuracy score.</p>
       <LineChart series={series} xLabel="Step" yLabel="Learning rate" height={180} />
     </div>
   );
@@ -120,7 +135,7 @@ export const SpeedCharts = memo(function SpeedCharts({ steps, gradClip }: SpeedC
         <h2 className="section__title">Gradient norm before clipping</h2>
         <LineChart series={norm} xLabel="Step" yLabel="Gradient norm" logY references={references} height={180} />
         <p className="run-chart__note">
-          The size of all the gradients together. Above the dashed line the gradients are scaled down to it before the optimiser uses them, which keeps a
+          Gradients describe how changes to weights would change loss. This is their combined size, before the clipping limit is applied. Above the dashed line the gradients are scaled down to it before the optimiser uses them, which keeps a
           sudden spike from outweighing the batches around it; it does not shrink the step itself.
         </p>
       </div>

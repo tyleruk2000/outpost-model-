@@ -282,6 +282,37 @@ describe("Run view", () => {
     expect(screen.getByRole("figure", { name: "Loss against step" })).toBeInTheDocument();
   });
 
+  it("uses the loss chart's keyboard and pointer selection, including a step without an evaluation", async () => {
+    const snippets: unknown[] = [];
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ checkpoints: [10, 20], step: 20 }) },
+      [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [step(5), step(10), step(20)], evals: [evalRow(10, "a"), evalRow(20, "b")] } },
+      "POST /api/snippets/loss_curve": (init) => {
+        const body = JSON.parse(String(init?.body));
+        snippets.push(body);
+        return { body: { name: "loss_curve", code: `print(${body.step})`, expects: "Prints the evaluation." } };
+      },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const chart = await screen.findByRole("group", { name: /Loss against step: use/ });
+    const loss = within(chart.closest(".run-chart") as HTMLElement);
+    await userEvent.click(loss.getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(snippets.at(-1)).toEqual({ run_id: RUN_ID, step: 20 }));
+    fireEvent.keyDown(chart, { key: "Home" });
+    await waitFor(() => expect(chart.closest(".run-chart")?.querySelector("[aria-live=polite].run-chart__note")).toHaveTextContent(/step 5.*evaluation/i));
+    fireEvent.keyDown(chart, { key: "ArrowRight" });
+    await waitFor(() => expect(snippets.at(-1)).toEqual({ run_id: RUN_ID, step: 10 }));
+    const overlay = chart.querySelector(".chart__overlay") as SVGElement;
+    // Moving to the disclosure can take the pointer across the chart. Keep the intentional selection.
+    fireEvent(overlay, new MouseEvent("pointermove", { bubbles: true, clientX: 600 }));
+    expect(loss.getByText(/Python uses the recorded evaluation/)).toHaveTextContent("step 10");
+    for (const [x, value] of [[600, 20], [190, 10]] as const) {
+      const event = new MouseEvent("pointerdown", { bubbles: true, clientX: x });
+      fireEvent(overlay, event);
+      await waitFor(() => expect(loss.getByText(`print(${value})`)).toBeInTheDocument());
+    }
+  });
+
   it("shows each evaluation's sample, moved through with the slider, and a new one live", async () => {
     const snippets: unknown[] = [];
     fakeFetch(routes({

@@ -266,6 +266,23 @@ describe("Explore", () => {
     expect(within(panel).queryByText(/Position \d+ embedding/)).toBeNull();
   });
 
+  it("explains the Python limit for the local dummy kind's working token and embedding panels", async () => {
+    const base = run(NEW);
+    const dummy = { ...kind(["tokens", "embeddings"]), id: "dummy" };
+    const fetcher = fakeFetch(routes([], {
+      "/api/runs": { body: [{ ...base, kind: dummy.id }] },
+      "/api/kinds": { body: [dummy] },
+      "POST /api/inspect": inspectRoute([], { arch: { ...ARCH, kind: dummy.id } }),
+    }));
+    renderAt(`/explore?run=${NEW}`);
+    for (const name of ["Tokens", "Embeddings"]) {
+      const region = within(await screen.findByRole("region", { name }));
+      expect(await region.findByText(/Python program.*hand-written GPT/)).toBeInTheDocument();
+      expect(region.queryByRole("button", { name: /Reproduce/ })).toBeNull();
+    }
+    expect(fetcher.mock.calls.some(([path]) => String(path).includes("/api/snippets/"))).toBe(false);
+  });
+
   it("opens one head's whole pattern when its cell is clicked", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests));

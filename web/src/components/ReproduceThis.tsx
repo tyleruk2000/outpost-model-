@@ -23,15 +23,20 @@ export function snippetPrompt(
   return { run_id: inputs.runId, step: inputs.step, ids: tokens.map((token) => token.id), ...extra };
 }
 
+export function PythonForGpt() {
+  return <p className="note">A Python program for this panel is available for the lab’s hand-written GPT.</p>;
+}
+
 export interface ReproduceThisProps {
   name: SnippetName;
+  label?: string;
   /** The panel's current state; null while there is nothing to reproduce yet (said when opened). */
   request: SnippetRequest | null;
   /** Why there is nothing to reproduce, when `request` is null. */
   emptyReason?: string;
 }
 
-export function ReproduceThis({ name, request, emptyReason }: ReproduceThisProps) {
+export function ReproduceThis({ name, request, emptyReason, label = "Reproduce this in Python" }: ReproduceThisProps) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   return (
@@ -40,7 +45,7 @@ export function ReproduceThis({ name, request, emptyReason }: ReproduceThisProps
         <span className="reproduce__marker" aria-hidden="true">
           {open ? "▾" : "▸"}
         </span>
-        Reproduce this in Python
+        {label}
       </button>
       <div id={bodyId} className="reproduce__body" hidden={!open}>
         {open ? (

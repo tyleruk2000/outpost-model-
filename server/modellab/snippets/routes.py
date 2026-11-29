@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, Strict
 
 from modellab.errors import LabError
-from modellab.inspect import timeline
+from modellab.inspect import surprise, timeline
 from modellab.inspect.service import resolve_prompt, switch_off
 from modellab.kinds import registry
 from modellab.kinds.base import require_ability
@@ -90,6 +90,10 @@ class SnippetRequest(BaseModel):
     temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
     top_k: Whole | None = Field(default=None, ge=0)
     candidate: Whole | None = Field(default=None, ge=0)  # None: the likeliest next token
+    measure: Literal["logit", "logit_minus_mean"] = "logit"
+    selected: Whole | None = Field(default=None, ge=0)  # Surprise's token in the whole passage
+    run2: str | None = Field(default=None, pattern=r"^[0-9a-f]{12}$")
+    step2: Whole | None = Field(default=None, ge=0)
     ablation: SwitchedOff | None = None
     seed: Whole | None = Field(default=None, ge=0, le=MAX_SEED)
     operation: Literal[OPERATIONS] | None = None  # the Walkthrough's step
@@ -209,6 +213,8 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
                           "Ask for the reference step shown with the map.")
         values["reference_step"] = body.reference_step
         values["map_tokens"] = len(timeline.shown_ids(vocab)[0])
+    if name == "loss_curve":
+        Lab(data_dir).evaluation(run.id, step)  # only a recorded evaluation is a chart point
     if name in ("loss_curve", "timeline_map"):
         return Filled(**values, text=None, ids=[], whole_ids=[], position=0)
 
@@ -224,7 +230,11 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
     else:
         ids, _, position = resolve_prompt(adapter, body.text, body.ids, body.position)
     written_as_text = body.text is not None and len(body.text) <= MAX_TEXT_CHARS
-    if not written_as_text and len(whole if name in ("surprise", "generate") else ids) > MAX_IDS:
+    if name == "generate" and len(whole) > gpt_config.block_size:
+        # Once the window has slid, every draw recomputes it. Earlier tokens cannot affect a draw.
+        ids = whole[-gpt_config.block_size:]
+        written_as_text = False
+    if name not in ("surprise", "generate") and not written_as_text and len(ids) > MAX_IDS:
         raise _refuse(
             "snippet_too_long",
             f"The text is {len(whole):,} tokens, too long to write out in a snippet (at most {MAX_IDS:,}).",
@@ -238,13 +248,27 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
         _check_range("head", body.head, gpt_config.n_head, "Choose one of the layer's heads.")
     if name == "surprise":
         require_ability(adapter, "surprise")
+        comparing = body.step2 is not None or body.run2 is not None
+        limit = surprise.MAX_TOKENS_COMPARED if comparing else surprise.MAX_TOKENS
+        if len(ids) > limit:
+            raise _refuse("text_too_long", f"This passage has {len(ids):,} tokens. The limit is {limit:,}.",
+                          "Choose a shorter passage.")
+        if body.selected is not None:
+            _check_range("position", body.selected, len(ids), "Choose a token in this passage.", "bad_position")
+        values["selected"] = body.selected
+        if comparing:
+            other = RunStore(data_dir).get(body.run2 or run.id, measure=False)
+            other_step, _ = _saved_step(other, body.step2)
+            other_adapter = require_ability(_gpt(data_dir, other, other_step), "surprise")
+            surprise.compare_tokenisers(config, vocab, other.config, other_adapter.describe()["vocab_size"])
+            values.update(run2=other.id, step2=other_step)
         if len(ids) < 2:
             raise _refuse("bad_prompt", "A text of one token has nothing to score.", "Use a text of two tokens or more.")
     if name == "attribution":
         require_ability(adapter, "components")
         if body.candidate is not None:
             _check_range("token", body.candidate, vocab, "Choose a candidate from the vocabulary.", "bad_token")
-        values["candidate"] = body.candidate
+        values.update(candidate=body.candidate, measure=body.measure)
     if name == "neuron":
         require_ability(adapter, "neurons")
         _check_range("layer", body.layer, gpt_config.n_layer, "Choose one of the model's layers.", "bad_neuron")
@@ -266,7 +290,7 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
         for index, token in body.forced.items():
             _check_range("step", index, body.new_tokens, "Force a token at one of the steps written.", "bad_position")
             _check_range("token", token, vocab, "Choose a token from the vocabulary.", "bad_token")
-        values.update(use_cache=body.use_cache, seed=body.seed or 0, new_tokens=body.new_tokens, forced=dict(body.forced))
+        values.update(whole_ids=ids, use_cache=body.use_cache and len(whole) <= gpt_config.block_size, seed=body.seed or 0, new_tokens=body.new_tokens, forced=dict(body.forced))
     if name == "trace_step":
         values["operation"] = _check_operation(body.operation, gpt_config)
     if name == "timeline":
@@ -302,7 +326,7 @@ def _timeline_steps(run: RunInfo, steps: list[int] | None) -> list[int]:
             raise _refuse("bad_steps", f"The run {run.id} has nothing saved at step {step}.", "Choose the run's saved steps.")
     if not steps:
         raise _refuse("bad_steps", "Say which steps to follow.", "Choose one or more of the run's saved steps.")
-    return steps
+    return sorted(set(steps))
 
 
 def _fill_one_step(data_dir: Path, run: RunInfo, body: SnippetRequest, common: dict) -> Filled:

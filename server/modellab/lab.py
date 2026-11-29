@@ -34,6 +34,7 @@ import torch
 from torch import Tensor
 
 from modellab.config import default_data_dir
+from modellab.datasets.shards import TokenSource
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.kinds.gpt_kind import GPTAdapter
@@ -106,6 +107,17 @@ class Loaded:
                 applied = expanded
         return self.adapter.generate(ids, ablation=applied, **settings)
 
+    def score_tokens(self, ids: list[int]) -> list[dict]:
+        """Score each token with its earliest overlapping context window, as Surprise does.
+
+        Each row holds the actual token, its loss in nats, probability and rank, the expected
+        token and how many earlier tokens the model saw. The first token has no prediction.
+        """
+        from modellab.inspect.surprise import surprise
+        from modellab.kinds.base import require_ability
+
+        return surprise(require_ability(self.adapter, "surprise"), ids)
+
     def embedding_map(self) -> tuple[Tensor, float]:
         """The vocabulary's 2-D points and fraction of spread shown, before timeline alignment."""
         from modellab.inspect.service import pca_points
@@ -170,9 +182,10 @@ class Lab:
         raise LabError("evaluation_not_found", "The run has no saved evaluation at the requested step.",
                        "Choose a step at which the run recorded a sample.", status=404)
 
-    def text(self, run_id: str, split: str = "train") -> Tensor:
+    def text(self, run_id: str, split: str = "train") -> TokenSource:
         """The text `run_id` trained on (`split` "train") or was measured on ("val"), as
-        the token ids (N,) training read: index or slice it like a tensor.
+        a source of token ids. Read a contiguous slice with source[start:stop]. For
+        the first id, use source[:1].item(). Use source.tensor() to read the whole split.
 
         Raises `run_not_found`, and `dataset_not_found` or `tokeniser_not_found` if what
         the run trained on is no longer in the lab.
@@ -232,7 +245,7 @@ class Trainer:
     model: GPT  # a copy of its own, in training mode
     optimiser: torch.optim.AdamW  # as the checkpoint left it
     tokeniser: Tokeniser
-    train_ids: Tensor  # (N,): the training text as token ids
+    train_ids: TokenSource  # the training split, read in contiguous slices
     _batches: torch.Generator
     _epochs: object | None
     _drawn: int = field(default=0)

@@ -73,7 +73,7 @@ export interface AttentionViewProps {
 export const AttentionView = memo(function AttentionView({ snippetRunId, meta, frames, step, missing, onPosition, onStep }: AttentionViewProps) {
   const { tokens, position, uniform_entropy: uniform } = meta;
   const at = frames.find((one) => one.step === step);
-  const upTo = position + 1;
+  const upTo = meta.visible_positions;
   const labels = useMemo(() => tokens.slice(0, upTo).map((token) => visibleText(token.text) || "∅"), [tokens, upTo]);
   const values = useMemo(() => frames.map(({ frame }) => frame.row.slice(0, upTo)), [frames, upTo]);
   const rowLabels = useMemo(() => frames.map((one) => `step ${formatCount(one.step)}`), [frames]);
@@ -81,7 +81,7 @@ export const AttentionView = memo(function AttentionView({ snippetRunId, meta, f
   const series = useMemo(() => [{ name: "Entropy of the row", points: frames.map(({ step: x, frame }) => ({ x, y: frame.entropy })), dots: true }], [frames]);
   const references = useMemo(() => [{ y: uniform, label: "spread evenly" }], [uniform]);
   const markers = useMemo(() => [{ x: step, label: `step ${formatCount(step)}` }], [step]);
-  const shades = useMemo(() => (at ? attentionShades(at.frame.row, position) : undefined), [at, position]);
+  const shades = useMemo(() => (at ? attentionShades(at.frame.row, upTo - 1) : undefined), [at, upTo]);
   const chosen = tokens[position];
   const looks = at
     ? strongest(at.frame.row, 3)

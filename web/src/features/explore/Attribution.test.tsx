@@ -147,7 +147,7 @@ function routes(recorded: Recorded, overrides: FakeRoutes = {}): FakeRoutes {
     "POST /api/inspect": inspectRoute(recorded.inspects),
     "POST /api/inspect/attribution": attributionRoute(recorded.attributions),
     "POST /api/generate": generateRoute(recorded.generates),
-    ...Object.fromEntries(["generate", "ablation"].map((name) => [`POST /api/snippets/${name}`, (init?: RequestInit) => {
+    ...Object.fromEntries(["generate", "ablation", "attribution"].map((name) => [`POST /api/snippets/${name}`, (init?: RequestInit) => {
       recorded.snippets.push(JSON.parse(String(init?.body)));
       return { body: { name, code: "print(1)", expects: "Prints the selection." } };
     }])),
@@ -222,6 +222,18 @@ describe("Attribution and switching off", () => {
     await userEvent.selectOptions(await within(panel).findByRole("combobox", { name: "Candidate" }), "2");
     await within(panel).findByRole("group", { name: /Direct pushes on the score of "b"/ });
     expect(recorded.attributions.at(-1)?.candidate).toBe(2);
+  });
+
+  it("updates the open Python program when its measure changes", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded));
+    renderAt(`/explore?run=${NEW}`);
+    const panel = within(await attributionPanel());
+    await panel.findByRole("group", { name: /Direct pushes/ });
+    await userEvent.click(panel.getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(recorded.snippets.at(-1)).toMatchObject({ measure: "logit" }));
+    await userEvent.click(panel.getByRole("radio", { name: "Push less the average token's" }));
+    await waitFor(() => expect(recorded.snippets.at(-1)).toMatchObject({ measure: "logit_minus_mean" }));
   });
 
   it("sorts the parts by size when asked", async () => {

@@ -79,6 +79,8 @@ function Side({ name, run, inputs, result, position, onSelectPosition, updating 
   const odds = useQuery(oddsQuery(inputs, position, 1, null));
   const chosen = result.tokens[position];
 
+  const reproduce = !updating && result.arch.kind === "gpt";
+  const request = snippetPrompt(inputs, result.tokens, { position });
   let attention;
   if (rows.isPending) attention = <Loading label="Reading the attention" />;
   else if (rows.isError) attention = <ErrorState error={rows.error} retry={() => void rows.refetch()} />;
@@ -124,11 +126,13 @@ function Side({ name, run, inputs, result, position, onSelectPosition, updating 
       <p className="explore-panel__text">Chosen: token {position + 1}{chosen ? <>, <code>{exactText(chosen.text)}</code></> : null}</p>
       <h4 className="compare-side__heading">Attention from the chosen token</h4>
       {attention}
+      {reproduce && rows.data?.attention_row ? <ReproduceThis label="Reproduce this attention grid in Python" name="attention_grid" request={request} /> : null}
       <h4 className="compare-side__heading">The logit lens</h4>
       {lens}
+      {reproduce && layers.data?.layers ? <ReproduceThis label="Reproduce this logit lens in Python" name="logit_lens" request={request} /> : null}
       <h4 className="compare-side__heading">The likeliest next tokens</h4>
       {next}
-      {!updating && odds.isSuccess && result.arch.kind === "gpt" ? <ReproduceThis name="odds" request={snippetPrompt(inputs, result.tokens, { position })} /> : null}
+      {reproduce && odds.data?.result.odds ? <ReproduceThis label="Reproduce these odds in Python" name="odds" request={request} /> : null}
     </section>
   );
 }

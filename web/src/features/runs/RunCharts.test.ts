@@ -11,15 +11,16 @@ describe("lossVerdict", () => {
     expect(lossVerdict([])).toBe("");
   });
 
-  it("calls close losses a model that generalises", () => {
+  it("describes close measured losses without claiming generalisation", () => {
     expect(lossVerdict([evalRow(100, 2.1, 2.15)])).toContain("close together");
   });
 
-  it("calls a validation loss risen from its lowest overfitting, and names where it was lowest", () => {
+  it("describes a rise as possible overfitting and names the measured minimum", () => {
     const verdict = lossVerdict([evalRow(500, 2, 1.9), evalRow(1000, 1, 2.2), evalRow(5000, 0.15, 4.37)]);
     expect(verdict).toContain("At step 5,000 the validation loss is 4.370");
     expect(verdict).toContain("lowest, 1.900, at step 500");
-    expect(verdict).toContain("overfitting");
+    expect(verdict).toContain("may indicate overfitting");
+    expect(verdict).not.toContain("does best on new text");
   });
 });
 

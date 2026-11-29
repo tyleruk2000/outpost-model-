@@ -52,6 +52,8 @@ def _ints(values: list[int]) -> str:
     """Whole numbers as a list; keep a long prompt together on one source line."""
     items = [_int(value) for value in values]
     flat = "[" + ", ".join(items) + "]"
+    if len(values) > 4096 and max(values) <= 255 and min(values) >= 0:
+        return f"list(bytes.fromhex({_str(bytes(values).hex())}))"
     if len(flat) <= SHORT_LIST:
         return flat
     return f"list(map(int, {_str(' '.join(items))}.split()))"
@@ -99,6 +101,10 @@ class Filled:
     temperature: float = 1.0
     top_k: int | None = None
     candidate: int | None = None
+    measure: str = "logit"
+    selected: int | None = None
+    run2: str | None = None
+    step2: int | None = None
     # {"components": [{"kind", "layer", "head"?}], "mode"}, as Explore sends it.
     ablation: dict | None = None
     seed: int | None = None
@@ -161,7 +167,7 @@ def _prompt(f: Filled, *, cut: bool = True, position: bool = True) -> list[str]:
 
 _LIKELIEST = [
     "name = loaded.tokeniser.token_text  # a token id's text",
-    "def likeliest(probs, scores, k=5):  # most likely first, ties by score then id, as the panel lists them",
+    "def likeliest(probs, scores, k=20):  # most likely first, ties by score then id, as the panel lists them",
     "    return sorted(range(len(probs)), key=lambda i: (-probs[i], -scores[i], i))[:k]",
 ]
 
@@ -218,7 +224,7 @@ def neighbours(f: Filled) -> tuple[str, str]:
         "nearest = [int(i) for i in order if i != ids[p]][:10]  # the token itself left out",
         'print("nearest:", [(loaded.tokeniser.token_text(i), round(float(similarity[i]), 4)) for i in nearest])',
     ]
-    return _inspection(f, lines), "Prints the 10 tokens whose embeddings point most nearly the same way as the chosen token's, with their cosine similarity."
+    return _inspection(f, lines), "Prints up to 10 other tokens, ordered by cosine similarity to the chosen embedding."
 
 
 def vocab_map(f: Filled) -> tuple[str, str]:
@@ -228,15 +234,17 @@ def vocab_map(f: Filled) -> tuple[str, str]:
         "table = gpt.tok_emb.weight  # (V, C)",
         "centred = table - table.mean(dim=0, keepdim=True)  # each row less the average row",
         "_, _, directions = torch.linalg.svd(centred, full_matrices=False)  # the directions of widest spread first",
-        "axes = directions[:2].clone()  # (2, C): the map's two axes",
+        "axes = torch.zeros(2, table.shape[1])  # a missing second direction has coordinate zero",
+        "axes[:len(directions[:2])] = directions[:2]",
         "for axis in axes:  # a direction and its opposite are equally good: keep each one's largest entry positive",
         "    if axis[axis.abs().argmax()] < 0:",
         "        axis.neg_()",
         "points = centred @ axes.T  # (V, 2): how far each row lies along each axis",
         'print("point:", [round(v, 4) for v in points[ids[p]].tolist()])  # the chosen token on the map',
-        'print("first points:", [[round(v, 4) for v in point] for point in points[:3].tolist()])  # tokens 0, 1 and 2',
+        "name = loaded.tokeniser.token_text",
+        'print("points:", [(i, name(i), round(x, 4), round(y, 4)) for i, (x, y) in enumerate(points.tolist())])',
     ]
-    return _inspection(f, lines), "Prints where the chosen token lies on the vocabulary map (x, y), and where tokens 0, 1 and 2 lie."
+    return _inspection(f, lines), "Prints the chosen token’s coordinates and every vocabulary point in ID order (id, token text, x, y)."
 
 
 def attention_row(f: Filled) -> tuple[str, str]:
@@ -246,34 +254,49 @@ def attention_row(f: Filled) -> tuple[str, str]:
         f"layer, head = {_int(f.layer)}, {_int(f.head)}  # counted from 0",
         "logits, capture = loaded.forward(ids)  # capture.attn: one (1, H, T, T) pattern per layer",
         "row = capture.attn[layer][0, head, p]  # (T,): token p's weights on every token, summing to 1",
-        'print("attention:", [round(w, 4) for w in row.tolist()])',
-        'print("strongest:", (int(row.argmax()), loaded.tokeniser.token_text(ids[int(row.argmax())])))',
+        "shown = torch.round(row.double(), decimals=4).tolist()  # rank the weights the panel displays",
+        "winner = shown.index(max(shown))  # earliest position in a displayed tie",
+        'print("attention:", shown)',
+        'print("strongest:", (winner, ids[winner], loaded.tokeniser.token_text(ids[winner])))',
         "# capture.attn[layer][0, head] is the head's whole (T, T) pattern, every token's row.",
     ]
     return _inspection(f, lines), (
         f"Prints how much the chosen token looks at each of the prompt's tokens in layer {f.layer + 1}, head "
-        f"{f.head + 1} (layer {f.layer}, head {f.head} counted from 0), and the token it looks at most."
+        f"{f.head + 1} (layer {f.layer}, head {f.head} counted from 0), and the token it looks at most. Ties in the displayed weights go to the earliest position."
     )
+
+
+def attention_grid(f: Filled) -> tuple[str, str]:
+    """Compare shows the chosen position’s row in every head of both checkpoints."""
+    lines = [
+        *_prompt(f),
+        "_, capture = loaded.forward(ids)",
+        "for layer, weights in enumerate(capture.attn):  # (1, heads, positions, positions)",
+        "    for head, row in enumerate(weights[0, :, p, :]):",
+        '        print(f"layer {layer} head {head}:", torch.round(row.double(), decimals=4).tolist())',
+    ]
+    return _inspection(f, lines), "Prints the chosen token’s attention weights in every layer and head, counted from zero."
 
 
 def logit_lens(f: Filled) -> tuple[str, str]:
     """The Layers panel: the logit lens, the model's guess if it stopped after each block."""
     lines = [
         *_prompt(f),
-        _LIKELIEST[0],
-        "logits, capture = loaded.forward(ids)  # capture.resid: the stream after the embeddings, then each block",
-        "answer = int(logits[0, p].argmax())  # the model's own top guess",
+        "name = loaded.tokeniser.token_text",
+        "_, capture = loaded.forward(ids)  # one stream after the embeddings, then after each block",
+        "answer = int(gpt.unembed(capture.resid[-1][0, p]).argmax())",
         "for stage, stream in enumerate(capture.resid):",
-        "    scores = gpt.unembed(stream[0, p])  # (V,): the final norm and output layer, as if it stopped here",
+        "    scores = gpt.unembed(stream[0, p])  # (V,): apply the final norm and output layer here",
         "    probs = torch.softmax(scores, dim=-1)",
-        "    guess = int(scores.argmax())",
-        "    rank = int((probs > probs[answer]).sum()) + 1  # where the final answer comes at this stage",
-        "    shown = (name(guess), round(probs[guess].item(), 4), rank, round(probs[answer].item(), 4))",
-        '    print(f"stage {stage}:", shown)  # top guess, its probability; the answer\'s rank and probability',
+        "    order = torch.argsort(scores, descending=True, stable=True).tolist()  # equal scores in id order",
+        '    print(f"stage {stage} guesses:", [(i, name(i), probs[i].item()) for i in order[:5]])',
+        '    print(f"stage {stage} answer:", (answer, order.index(answer) + 1, probs[answer].item()))',
+        "    sizes = stream[0].norm(dim=-1)  # (T,): the length of each position’s vector",
+        '    print(f"stage {stage} size:", (sizes[p].item(), sizes.mean().item()))',
     ]
     return _inspection(f, lines), (
-        f"Prints, for each of the {f.n_layer + 1} stages (after the embeddings, then after each block), the "
-        "top guess and its probability, then the final answer's rank and probability there."
+        "Prints every stage’s ordered guesses (id, text, probability), the final answer’s id, rank and probability, "
+        "and the residual stream’s size at the chosen token and averaged over the prompt."
     )
 
 
@@ -325,15 +348,15 @@ def odds(f: Filled) -> tuple[str, str]:
     lines += [
         "scores = logits[0, p]  # (V,): one score per token, for the token after p",
         "raw = torch.softmax(scores, dim=-1)",
-        'print("raw:", [(name(i), round(raw[i].item(), 4)) for i in likeliest(raw.tolist(), scores.tolist())])',
+        'print("raw:", [(i, name(i), round(raw[i].item(), 4)) for i in likeliest(raw.tolist(), scores.tolist())])',
         *_adjust_lines(f, "scores", "adjusted"),
-        'print("adjusted:", [(name(i), round(adjusted[i].item(), 4)) for i in likeliest(adjusted.tolist(), scores.tolist())])',
+        'print("adjusted:", [(i, name(i), round(adjusted[i].item(), 4)) for i in likeliest(adjusted.tolist(), scores.tolist())])',
     ]
     said = " with the parts switched off" if f.ablation else ""
     settings = f"temperature {f.temperature:g}" + (f" and top-k {f.top_k}" if f.top_k else "")
     return _inspection(f, lines), (
-        f"Prints the 5 likeliest next tokens{said} with their probabilities: raw, then at {settings}, "
-        "as the Odds panel lists them."
+        f"Prints up to 20 next tokens, most likely first,{said} with their probabilities: raw, then at {settings}, "
+        "as the Odds panel lists them. Compare shows the first ten raw candidates."
     )
 
 
@@ -344,7 +367,7 @@ def ablation(f: Filled) -> tuple[str, str]:
         *_LIKELIEST,
         *_switch_off_lines(f),
         "def top(probs, scores):",
-        "    return [(name(i), round(probs[i].item(), 4)) for i in likeliest(probs.tolist(), scores.tolist())]",
+        "    return [(i, name(i), round(probs[i].item(), 4)) for i in likeliest(probs.tolist(), scores.tolist())]",
         "whole = loaded.forward(ids, capture=False)[0][0, p]",
         'print("whole model:", top(torch.softmax(whole, dim=-1), whole))',
         "scores = loaded.forward(ids, capture=False, edits=edits)[0][0, p]",
@@ -354,7 +377,7 @@ def ablation(f: Filled) -> tuple[str, str]:
     ]
     return _inspection(f, lines), (
         "Prints the whole model's raw odds, then the raw and temperature-adjusted odds with parts switched off, "
-        "including the five likeliest tokens under each setting."
+        "including up to 20 candidates under each setting, most likely first."
     )
 
 
@@ -377,11 +400,18 @@ def attribution(f: Filled) -> tuple[str, str]:
     ]
     if f.use_mlp:
         lines.append('    added[f"layer {layer} MLP"] = parts["mlps"][layer, p]')
+    if f.measure == "logit_minus_mean":
+        lines.append('out = out - parts["unembedding"].mean(dim=0)  # subtract the mean push across the vocabulary')
     lines.append("for label, vector in added.items():")
     if f.use_layer_norm:
         lines.append("    vector = vector - vector.mean()  # the norm takes the mean away, part by part")
+    lines.append('    print(f"{label}:", round(float(vector / scale["std"][p] * scale["weight"] @ out), 4))')
+    if f.measure == "logit_minus_mean":
+        return _inspection(f, lines), (
+            "Prints each part’s push on this token minus its average push across the vocabulary. "
+            "The bars are relative contributions. Their sum leaves out the final bias and the mean score."
+        )
     lines += [
-        '    print(f"{label}:", round(float(vector / scale["std"][p] * scale["weight"] @ out), 4))',
         'print("bias:", round(float(parts["final_bias_logits"][candidate]), 4))  # the norm\'s bias, once',
         'print("logit:", round(float(loaded.forward(ids, capture=False)[0][0, p, candidate]), 4))  # the sum of all the above',
     ]
@@ -396,25 +426,48 @@ def surprise(f: Filled) -> tuple[str, str]:
     """Surprise: how unexpected the model finds each token of a text, read in windows."""
     lines = [
         *_prompt(f, cut=False, position=False),
-        "B = gpt.config.block_size  # the context: a longer text is read in windows that overlap by half",
-        "starts = [*range(0, len(ids) - B, max(1, B // 2)), len(ids) - B] if len(ids) > B else [0]",
-        "losses = {}  # token index -> -ln p(token | the tokens before it in its window)",
-        "for start in starts:",
-        "    window = ids[start : start + B]",
-        "    logits, _ = loaded.forward(window, capture=False)  # (1, T, V)",
-        "    log_probs = torch.log_softmax(logits[0], dim=-1)  # row j predicts token j + 1",
-        "    for j in range(1, len(window)):  # the earliest window that holds a token scores it",
-        "        losses.setdefault(start + j, -log_probs[j - 1, window[j]].item())",
-        "mean = sum(losses.values()) / len(losses)",
-        'print("mean loss:", round(mean, 4))',
-        'print("perplexity:", round(math.exp(mean), 4))',
-        'print("uniform loss:", round(math.log(gpt.config.vocab_size), 4))  # guessing at random',
-        "worst = sorted(losses, key=lambda i: -losses[i])[:5]",
-        'print("most surprising:", [(i, loaded.tokeniser.token_text(ids[i]), round(losses[i], 4)) for i in worst])',
+        "def report(model, prefix):",
+        "    rows = model.score_tokens(ids)  # earliest window containing a prediction for each token",
+        '    losses = [r["loss"] for r in rows]  # minus the natural log of the actual token’s probability',
+        "    scored = [i for i, loss in enumerate(losses) if loss is not None]",
+        "    mean = math.fsum(losses[i] for i in scored) / len(scored)",
+        '    print(prefix + "mean loss:", mean)  # nats per scored token',
+        '    print(prefix + "losses in nats:", [None if v is None else round(v, 4) for v in losses])',
     ]
+    if f.selected is not None:
+        lines += [
+            f"    i = {_int(f.selected)}  # the chosen token, counting from zero",
+            '    bits = losses[i] / math.log(2) if losses[i] is not None else None',
+            '    print(prefix + "chosen:", dict(rows[i], index=i, bits=bits))  # loss in nats, prob as a share of one',
+        ]
+    lines += [
+        '    if prefix == "":',
+        '        print("perplexity:", math.exp(mean))',
+        '        print("uniform loss:", math.log(model.config.vocab_size))',
+        '        worst = sorted(scored, key=lambda i: -round(losses[i], 4))[:10]  # the panel ranks displayed losses',
+        '        print("most surprising:", [(i, rows[i]["token"]["text"], losses[i]) for i in worst])',
+        '    return mean, losses',
+        'mean, losses = report(loaded, "")',
+    ]
+    compared = ""
+    if f.run2 is not None:
+        sign = -1 if f.run2 == f.run_id and f.step2 < f.step else 1
+        direction = "later minus earlier" if f.run2 == f.run_id else "second run minus first run"
+        lines += [
+            f'other = lab.load({_str(f.run2)}, step={_int(f.step2)})',
+            'mean2, losses2 = report(other, "second ")',
+            f'print("mean change in nats:", {sign} * (mean2 - mean))  # {direction}',
+        ]
+        if f.selected:
+            i = _int(f.selected)
+            lines.append(f'print("chosen change in nats:", {sign} * (round(losses2[{i}], 4) - round(losses[{i}], 4)))')
+        compared = f" The change in nats is {direction}."
+    chosen = (" The first token has no preceding prediction." if f.selected == 0 else
+              " The chosen row gives its token, probability, rank, expected token, context and loss in nats and bits."
+              if f.selected is not None else "")
     return _inspection(f, lines, maths=True), (
-        "Prints the mean loss over the text, its perplexity, the loss of guessing at random, and the 5 most "
-        "surprising tokens (index, text, loss): the Surprise panel's figures."
+        "Prints each token’s loss and the mean in nats, perplexity, uniform loss and up to ten scored tokens, "
+        "highest loss first." + chosen + compared
     )
 
 
@@ -544,10 +597,10 @@ def trace_step(f: Filled) -> tuple[str, str]:
         values = "scores" if op == "unembed" else "probs"
         lines += [
             *_LIKELIEST[:1],
-            "top = sorted(range(len(scores)), key=lambda i: (-scores[i].item(), i))[:5]  # the highest first",
+            "top = sorted(range(len(scores)), key=lambda i: (-scores[i].item(), i))[:50]  # the Walkthrough lists up to 50",
             f'print("top:", [(name(i), round({values}[i].item(), 4)) for i in top])',
         ]
-        said = "the 5 highest next-token " + ("scores" if op == "unembed" else "probabilities")
+        said = "up to 50 next-token " + ("scores" if op == "unembed" else "probabilities") + ", highest first"
     else:
         lines.append('print("out:", [round(v, 4) for v in out.tolist()])')
         said = "the step's output for the chosen token (minus infinity where the mask hides a score)"
@@ -641,8 +694,8 @@ def loss_curve(f: Filled) -> tuple[str, str]:
         '    print(f"{split} loss:", round(sum(losses) / len(losses), 4))',
     ]
     return _inspection(f, lines), (
-        f"Prints the training and validation losses an evaluation measures at step {f.step}: the points of "
-        "the loss chart at that step."
+        f"Prints the training and validation losses recomputed on CPU for the recorded evaluation at step {f.step}. "
+        "The chart holds the values recorded during training."
     )
 
 
@@ -682,7 +735,10 @@ def timeline_map(f: Filled) -> tuple[str, str]:
         'print("spread:", round(spread, 4))',
         f'print("points:", [(i, round(x, 4), round(y, 4)) for i, (x, y) in enumerate(points[:{_int(f.map_tokens)}].tolist())])',
     ]
-    return _inspection(f, lines), f"Prints the fit to step {f.reference_step}, the fraction of spread shown and each displayed token's id and coordinates."
+    return _inspection(f, lines), (
+        f"Prints each token’s id and coordinates at saved step {f.step}, aligned to step {f.reference_step}, "
+        "with the fit and fraction of spread shown. During playback the points between saved steps are interpolated."
+    )
 
 
 def saved_sample(data_dir: str, run_id: str, step: int, regenerate: bool) -> tuple[str, str]:
@@ -713,6 +769,7 @@ TEMPLATES: dict[str, Callable[[Filled], tuple[str, str]]] = {
     "neighbours": neighbours,
     "vocab_map": vocab_map,
     "attention_row": attention_row,
+    "attention_grid": attention_grid,
     "logit_lens": logit_lens,
     "odds": odds,
     "ablation": ablation,

@@ -136,9 +136,18 @@ def test_switch_off_matches_explores_switched_off_odds(shared, trained_run):
     assert caught.value.code == "bad_ablation"
 
 
-def test_text_is_the_split_training_read(shared, trained_run):
+def test_text_is_the_split_training_read(shared, trained_run, monkeypatch):
+    from typing import get_type_hints
+    from modellab.datasets.shards import TokenSource
+    from modellab.lab import Lab, Trainer
+
+    assert get_type_hints(Lab.text)["return"] is TokenSource
+    assert get_type_hints(Trainer)["train_ids"] is TokenSource
+    assert "source[:1].item()" in Lab.text.__doc__
+    monkeypatch.setattr(TokenSource, "tensor", lambda self: pytest.fail("reading a slice materialised the split"))
     lab = open_lab(shared.data_dir)
     train, val = lab.text(trained_run["id"], "train"), lab.text(trained_run["id"], "val")
+    assert isinstance(train[:1].item(), int)
     assert len(train) > len(val) > 0
     assert lab.load(trained_run["id"]).decode(train[:20].tolist()) != ""
 

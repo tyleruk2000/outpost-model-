@@ -280,6 +280,8 @@ export interface DatasetInfo {
   created_at: string;
   preview: string;
   sources?: DatasetSourceSummary[];
+  /** Optional preparation history saved by datasets/cleaning.py. */
+  cleaning?: { steps: { name: string; label?: string }[]; passages_in?: number; passages_out?: number } | null;
   stats?: DatasetStats | null;
   private?: boolean;
   format_version?: number;
@@ -933,7 +935,7 @@ export interface StorageInfo {
   transfers: StorageProgress[];
 }
 
-export type LabEvent = StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent;
+export type LabEvent = { type: "lab.reset" } | StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent;
 
 // ---------------------------------------------------------------- inspection
 
@@ -1612,11 +1614,13 @@ export interface TimelineAttention extends TimelineSteps {
   unknown: number[];
   layer: number;
   head: number;
-  /** rows[k] (T,): token `position` looking at each token at `steps[k]`; zero after it, summing to 1. */
+  /** rows[k] (T,): token `position` looking at each token at `steps[k]`; summing to 1. */
   rows: number[][];
   /** Each row's entropy in nats. */
   entropy: number[];
-  /** ln(position + 1): the entropy of a row spread evenly over every token up to it. */
+  /** The number of positions included in the attention reference. */
+  visible_positions: number;
+  /** Natural log of visible_positions. */
   uniform_entropy: number;
 }
 
@@ -1660,6 +1664,7 @@ export type SnippetName =
   | "neighbours"
   | "vocab_map"
   | "attention_row"
+  | "attention_grid"
   | "logit_lens"
   | "odds"
   | "ablation"
@@ -1693,6 +1698,10 @@ export interface SnippetRequest {
   top_k?: number | null;
   /** Attribution's candidate; null for the likeliest. */
   candidate?: number | null;
+  measure?: "logit" | "logit_minus_mean";
+  selected?: number | null;
+  run2?: string;
+  step2?: number | null;
   ablation?: AblationRequest;
   seed?: number | null;
   /** The Walkthrough's step. */

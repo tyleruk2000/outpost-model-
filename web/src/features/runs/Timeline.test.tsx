@@ -101,6 +101,7 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
         if (attentionError && seen.attention.length === 1) return jsonResponse(attentionError.status, { error: { ...attentionError, hint: "Choose another." } });
         const steps = answer((body.steps as number[] | null) ?? null);
         const position = typeof body.position === "number" ? body.position : TOKENS.length - 1;
+        const visible = run.config.use_causal_mask === false ? TOKENS.length : position + 1;
         const reply: TimelineAttention = {
           ...steps,
           tokens: TOKENS,
@@ -109,9 +110,10 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
           unknown: [],
           layer: body.layer as number,
           head: body.head as number,
-          rows: steps.steps.map(() => TOKENS.map((_, index) => (index <= position ? 1 / (position + 1) : 0))),
+          rows: steps.steps.map(() => TOKENS.map((_, index) => (index < visible ? 1 / visible : 0))),
           entropy: steps.steps.map(entropyAt),
-          uniform_entropy: Math.log(position + 1),
+          uniform_entropy: Math.log(visible),
+          visible_positions: visible,
         };
         return jsonResponse(200, reply);
       }
@@ -258,6 +260,26 @@ describe("Timeline", () => {
     act(() => release());
     await waitFor(() => expect(screen.queryByText(/Read \d+ of 15 steps/)).not.toBeInTheDocument());
     expect(shownStep()).toBe("Step 10, 1 of 15");
+  });
+
+  it.each([true, false])("uses the measured weights and uniform reference when the causal mask is %s", async (masked) => {
+    const run = makeRun(STEPS);
+    fakeServer({ run: { ...run, config: { ...run.config, use_causal_mask: masked } } });
+    renderAt();
+    await loaded();
+    const region = within(screen.getByRole("region", { name: "Attention" }));
+    const strip = region.getByRole("listbox", { name: /whose attention to follow/ });
+    await userEvent.click(within(strip).getAllByRole("option")[0] as HTMLElement);
+    const visible = masked ? 1 : TOKENS.length;
+    await waitFor(() => expect(region.getByText(/looks most at/)).toHaveTextContent(`token 1`));
+    expect(region.getByText(/looks most at/)).toHaveTextContent(`spread evenly over all ${visible} is ${Math.log(visible).toFixed(2)}`);
+    const current = region.getByRole("listbox", { name: /whose attention to follow/ });
+    for (const [i, token] of within(current).getAllByRole("option").entries()) {
+      const tip = document.getElementById(token.getAttribute("aria-describedby") ?? "");
+      expect(tip).toHaveTextContent(i < visible ? `${(100 / visible).toFixed(1)}% of the attention` : "cannot look here");
+    }
+    const grid = region.getByRole("group", { name: /Attention from token 1 at every step read/ });
+    expect(grid).toHaveAccessibleName(new RegExp(`by ${visible};`));
   });
 
   it("shows each view's frame for the step on the scrubber", async () => {

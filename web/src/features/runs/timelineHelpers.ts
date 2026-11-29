@@ -265,7 +265,7 @@ export interface AttentionFrame {
   entropy: number;
 }
 
-export type AttentionMeta = Pick<TimelineAttention, "tokens" | "position" | "truncated" | "unknown" | "layer" | "head" | "uniform_entropy">;
+export type AttentionMeta = Pick<TimelineAttention, "tokens" | "position" | "truncated" | "unknown" | "layer" | "head" | "uniform_entropy" | "visible_positions">;
 
 export interface AttentionAsk {
   prompt: TimelineText;
@@ -291,8 +291,8 @@ export function attentionSource(runId: string, ask: AttentionAsk): TimelineSourc
       };
       return api.post<TimelineAttention>(timelinePath(runId, "attention"), body, { signal });
     },
-    split: ({ tokens, position, truncated, unknown, layer, head, uniform_entropy, steps, rows, entropy }) => ({
-      meta: { tokens, position, truncated, unknown, layer, head, uniform_entropy },
+    split: ({ tokens, position, truncated, unknown, layer, head, uniform_entropy, visible_positions, steps, rows, entropy }) => ({
+      meta: { tokens, position, truncated, unknown, layer, head, uniform_entropy, visible_positions },
       frames: steps.map((step, k) => [step, { row: rows[k] ?? [], entropy: entropy[k] ?? 0 }]),
     }),
   };

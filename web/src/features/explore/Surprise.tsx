@@ -362,7 +362,10 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
       {result}
       <ReproduceThis
         name="surprise"
-        request={data && data.tokens.length > 1 ? { run_id: run.id, step, ids: data.tokens.map((one) => one.token.id) } : null}
+        request={data && data.tokens.length > 1 ? {
+          run_id: run.id, step, ids: data.tokens.map((one) => one.token.id), selected: chosen,
+          ...(resolved ? { run2: resolved.runId, step2: resolved.step } : {}),
+        } : null}
         emptyReason="Score a passage of at least two tokens to reproduce its surprise."
       />
       {history.length > 1 ? <History history={history} onScore={score} /> : null}
