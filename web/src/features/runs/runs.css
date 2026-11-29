@@ -935,3 +935,15 @@
   max-inline-size: var(--measure);
   margin: 0;
 }
+
+/* Tensor names are long (blocks.1.mlp.proj.weight): a wider label column, wrapping rather than cut short. */
+.one-step-bars .bar-list__row {
+  grid-template-columns: minmax(0, 26ch) minmax(3rem, 1fr) 8ch;
+}
+
+.one-step-bars .bar-list__label {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}

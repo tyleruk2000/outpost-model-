@@ -208,7 +208,7 @@ function BackwardStage({ result }: { result: OneStepResult }) {
     );
   return (
     <Stage id="backward" topic="one_step_backward" code={<StageCode name="training_step" mark="loss.backward()" caption="Backpropagation: every weight's gradient at once" />}>
-      <div className="one-step-total">
+      <div className="one-step-total one-step-bars">
         <BarList
           label="The total gradient norm against the clipping limit"
           items={[
@@ -223,7 +223,7 @@ function BackwardStage({ result }: { result: OneStepResult }) {
         </p>
       </div>
       <h3 className="one-step-window__title">Each tensor's gradient norm, before clipping, from the output back to the embeddings</h3>
-      <div data-own-arrows="">
+      <div className="one-step-bars" data-own-arrows="">
         <BarList
           label="Gradient norm of each parameter tensor, from the output back to the embeddings"
           items={layers.map((layer) => ({
