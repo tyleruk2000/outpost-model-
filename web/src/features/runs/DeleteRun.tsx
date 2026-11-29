@@ -22,10 +22,13 @@ function plural(count: number, one: string, many: string): string {
   return count === 0 ? `no ${many}` : `${formatCount(count)} ${count === 1 ? one : many}`;
 }
 
-/** Steps in words: "steps 25, 50 and 75"; a long list by its ends. */
-function describeSteps(steps: number[]): string {
+/**
+ * Steps in words: "steps 25, 50 and 75"; a long list by its ends ("between step 10
+ * and step 990"), since checkpoint steps among them are not snapshots.
+ */
+export function describeSteps(steps: number[]): string {
   if (steps.length === 1) return `step ${formatCount(steps[0] as number)}`;
-  if (steps.length > 6) return `steps ${formatCount(steps[0] as number)} to ${formatCount(steps[steps.length - 1] as number)}`;
+  if (steps.length > 12) return `between step ${formatCount(steps[0] as number)} and step ${formatCount(steps[steps.length - 1] as number)}`;
   const words = steps.map(formatCount);
   return `steps ${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }

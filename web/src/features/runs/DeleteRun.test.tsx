@@ -6,7 +6,7 @@ import type { RunInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { A, compareRun, kindList } from "./compareFixtures";
-import { DeleteRun } from "./DeleteRun";
+import { DeleteRun, describeSteps } from "./DeleteRun";
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
@@ -117,5 +117,10 @@ describe("Deleting a run", () => {
     fakeFetch({ "/api/kinds": { body: kindList } });
     renderDelete(compareRun(A, { snapshots: [] }));
     expect(screen.queryByRole("button", { name: "Delete the snapshots" })).not.toBeInTheDocument();
+  });
+
+  it("lists a few snapshot steps in full and a long list by its ends", () => {
+    expect(describeSteps([10, 20, 30, 40, 60, 70, 80, 90])).toBe("steps 10, 20, 30, 40, 60, 70, 80 and 90");
+    expect(describeSteps(Array.from({ length: 13 }, (_, index) => (index + 1) * 10))).toBe("between step 10 and step 130");
   });
 });
