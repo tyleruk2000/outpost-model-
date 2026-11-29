@@ -336,6 +336,7 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
+  overflow: hidden;
   white-space: nowrap;
 }
 
@@ -536,5 +537,10 @@
   .context-bar__part--dropped .context-bar__label,
   .context-bar__wide-only {
     display: none;
+  }
+
+  /* Kept for its width, so the track lines up with the bar; the "+1" box says it. */
+  .context-bar__unread-label {
+    visibility: hidden;
   }
 }

@@ -158,7 +158,10 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
           </div>
         ) : null}
         <div className="context-bar__window-label" style={{ flexGrow: window }}>
-          <span>{dropped > 0 ? "← the window's start" : "the window's start"}</span>
+          <span>
+            {dropped > 0 ? "← " : ""}
+            <span className="context-bar__wide-only">the window's </span>start
+          </span>
           <span>limit: {formatCount(window)}</span>
         </div>
         {unread > 0 ? <div className="context-bar__unread-label">unread</div> : null}
