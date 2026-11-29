@@ -250,6 +250,14 @@ def test_using_an_upload_keeps_it_another_day(lab):
         "http://[fe80::1]/",
         "http://[fd00::1]/",
         "http://224.0.0.1/",
+        "http://[::7f00:1]/",  # IPv4-compatible: 127.0.0.1
+        "http://[::]/",
+        "http://[64:ff9b::c0a8:101]/",  # NAT64 of 192.168.1.1
+        "http://[64:ff9b:1::c0a8:101]/",  # local-use NAT64 of 192.168.1.1
+        "http://[2002:c0a8:101::1]/",  # 6to4 of 192.168.1.1
+        "http://[fec0::1]/",  # site-local
+        "http://[ff02::1]/",  # multicast
+        "http://[100::1]/",  # discard-only
     ],
 )
 def test_addresses_on_this_machine_or_the_home_network_are_refused(url):
@@ -275,6 +283,14 @@ def test_addresses_that_are_not_http_are_refused(url, says):
     with pytest.raises(LabError) as caught:
         check_url(url, resolve=False)
     assert caught.value.code == "fetch_failed" and says in caught.value.message
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["2606:4700:4700::1111", "64:ff9b::808:808", "2002:808:808::1", "::ffff:8.8.8.8", "8.8.8.8"],
+)
+def test_public_addresses_pass_including_ipv6_that_carries_a_public_ipv4(address):
+    assert fetching._is_public(address)
 
 
 def test_a_public_address_passes_the_check_without_a_lookup():
@@ -324,6 +340,19 @@ def _handler(requests: list[str], other_port: int):
             self.end_headers()
             self.wfile.write(body)
 
+        def drip(self, data: bytes) -> None:
+            """Send `data` a byte every 50 ms, for at most SLOW_SECONDS."""
+            deadline = time.monotonic() + SLOW_SECONDS
+            try:
+                for byte in data:
+                    if time.monotonic() > deadline:
+                        return
+                    self.wfile.write(bytes([byte]))
+                    self.wfile.flush()
+                    time.sleep(0.05)
+            except OSError:
+                pass
+
         def do_GET(self) -> None:
             requests.append(self.path)
             path = self.path
@@ -370,6 +399,16 @@ def _handler(requests: list[str], other_port: int):
                         time.sleep(0.05)
                 except OSError:
                     pass
+            elif path == "/header-drip":
+                # The status line and headers, a byte at a time: inside one `getresponse`.
+                self.drip(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n" + b"X-Pad: " + b"a" * 1000)
+            elif path == "/chunked-drip":
+                # One chunk at once, then the next chunk's size line a byte at a time.
+                self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n")
+                self.wfile.write(b"5\r\nhello\r\n")
+                self.drip(b"0" * 1000)
+            elif path == "/to-http":
+                self.send(302, b"", Location="http://example.org/")
             elif path == "/gzip":
                 self.send(200, b"\x1f\x8b", Content_Encoding="gzip")
             else:
@@ -478,13 +517,79 @@ def test_a_length_over_the_limit_is_refused_before_reading(allow_web):
     assert "larger than the limit of 50 MB" in caught.value.message
 
 
-def test_a_slow_server_times_out(allow_web, monkeypatch):
-    monkeypatch.setattr(fetching, "FETCH_TIMEOUT_SECONDS", 0.4)
+def _timed_failure(url: str, **fetch_options) -> tuple[LabError, float]:
     started = time.monotonic()
     with pytest.raises(LabError) as caught:
-        fetch(f"{allow_web.base}/slow")
-    assert "longer than 0.4 seconds" in caught.value.message
-    assert time.monotonic() - started < 1.5
+        fetch(url, **fetch_options)
+    return caught.value, time.monotonic() - started
+
+
+# How far past a time limit a fetch may end: the watchdog looks every 50 ms.
+MARGIN = 0.4
+
+
+def test_headers_sent_a_byte_at_a_time_hit_the_first_byte_limit(allow_web, monkeypatch):
+    monkeypatch.setattr(fetching, "FIRST_BYTE_SECONDS", 0.5)
+    error, took = _timed_failure(f"{allow_web.base}/header-drip")
+    assert "nothing of the file arrived within 0.5 seconds" in error.message and "10 minutes" in error.hint
+    assert 0.5 <= took < 0.5 + MARGIN, took
+
+
+def test_chunk_sizes_sent_a_byte_at_a_time_hit_the_speed_floor(allow_web, monkeypatch):
+    monkeypatch.setattr(fetching, "SPEED_WINDOW_SECONDS", 0.5)
+    error, took = _timed_failure(f"{allow_web.base}/chunked-drip")
+    assert "under 50 kB a second over 0.5 seconds" in error.message
+    assert 0.5 <= took < 0.5 + MARGIN, took
+
+
+def test_a_slow_body_hits_the_speed_floor(allow_web, monkeypatch):
+    monkeypatch.setattr(fetching, "SPEED_WINDOW_SECONDS", 0.5)
+    error, took = _timed_failure(f"{allow_web.base}/slow")  # 20 bytes a second
+    assert "under 50 kB a second" in error.message
+    assert took < 0.5 + MARGIN, took
+
+
+def test_a_download_fast_enough_still_ends_at_the_longest_time(allow_web, monkeypatch):
+    monkeypatch.setattr(fetching, "MIN_BYTES_PER_SECOND", 1)
+    monkeypatch.setattr(fetching, "LONGEST_SECONDS", 0.6)
+    error, took = _timed_failure(f"{allow_web.base}/slow")
+    assert "the most a download may take" in error.message
+    assert 0.6 <= took < 0.6 + MARGIN, took
+
+
+def test_a_stop_during_a_drip_ends_the_fetch_promptly(allow_web):
+    started = time.monotonic()
+    with pytest.raises(fetching.FetchStopped):
+        fetch(f"{allow_web.base}/header-drip", should_stop=lambda: time.monotonic() - started > 0.3)
+    assert time.monotonic() - started < 0.3 + MARGIN
+
+
+def test_a_slow_name_lookup_is_under_the_first_byte_limit(allow_web, monkeypatch):
+    monkeypatch.setattr(fetching, "FIRST_BYTE_SECONDS", 0.3)
+    monkeypatch.setattr(fetching, "_lookup", lambda host, port: time.sleep(3) or ["127.0.0.1"])
+    error, took = _timed_failure(f"http://slow-name.invalid:{allow_web.port}/hello.txt")
+    assert "looking up the name slow-name.invalid took longer than 0.3 seconds" in error.message
+    assert took < 0.3 + MARGIN
+
+
+def test_a_redirect_from_https_down_to_http_is_refused(monkeypatch):
+    # The fixture speaks plain http, so the connection is stood in for: an https address
+    # answering with a redirect to an http one.
+    class Redirect:
+        status, reason = 302, "Found"
+
+        def getheader(self, name, default=None):
+            return "http://example.org/plain" if name == "Location" else default
+
+    class Connection:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(fetching, "_lookup", lambda host, port: ["93.184.215.14"])
+    monkeypatch.setattr(fetching, "_open", lambda target, watchdog: (Connection(), Redirect()))
+    with pytest.raises(LabError) as caught:
+        fetch("https://example.org/")
+    assert "redirected from https to http://example.org/plain" in caught.value.message
 
 
 def test_other_failures_name_the_address_and_the_reason(allow_web):
@@ -548,7 +653,7 @@ def test_a_dataset_from_an_address_builds_in_the_background(lab, allow_web):
 
 
 def test_the_route_answers_at_once_and_lists_the_dataset_as_building(lab, allow_web, monkeypatch):
-    monkeypatch.setattr(fetching, "FETCH_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(fetching, "LONGEST_SECONDS", 1.0)
     started = time.monotonic()
     r = lab.client.post("/api/datasets", json={"name": "slow", "sources": [{"type": "url", "url": f"{allow_web.base}/slow"}]})
     assert r.status_code == 200 and r.json()["status"] == "building"
@@ -601,7 +706,6 @@ def test_the_public_texts_are_listed_without_fetching_anything(lab, web):
 
 
 def test_stopping_the_lab_interrupts_a_download(lab, allow_web, monkeypatch):
-    monkeypatch.setattr(fetching, "FETCH_TIMEOUT_SECONDS", 10.0)
     made = store.create_dataset(lab.data_dir, "slow", sources=[sources.UrlSource(type="url", url=f"{allow_web.base}/slow")])
     time.sleep(0.2)
     started = time.monotonic()

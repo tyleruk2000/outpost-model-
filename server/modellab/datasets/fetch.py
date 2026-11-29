@@ -2,13 +2,24 @@
 
 Fetching happens only because the person asked for that address in a new dataset. It
 is defensive, because a pasted address must not become a way to read this machine or
-the home network: http and https only; the name is looked up and every address it gives
-must be a public one (not loopback, private, link-local or otherwise reserved), and the
-connection goes to the address that was checked, so a second lookup cannot swap in
-another; each redirect (at most 5) is checked the same way; the size limit is counted as
-the bytes arrive, whatever the server says the length is; and the whole fetch, redirects
-included, has 30 seconds. Proxy settings are not used, so the checked address is the one
-connected to.
+the home network:
+
+- http and https only, and never from https down to http on a redirect;
+- the name is looked up and every address it gives must be a public one (not loopback,
+  private, link-local, site-local or otherwise reserved; an IPv6 address must be global
+  unicast, and one that carries an IPv4 address, as NAT64 and 6to4 do, is judged by that
+  IPv4 address), and the connection goes to the address that was checked, so a second
+  lookup cannot swap in another;
+- each redirect (at most 5) is checked the same way;
+- the size limit is counted as the bytes arrive, whatever the server says the length is;
+- time: the first byte of the file must arrive within 30 seconds of starting (the name
+  lookup, connecting, redirects and headers included); after that the download must keep
+  up at least 50 kB a second averaged over any 20 seconds; and the whole fetch may take
+  at most 10 minutes. A watchdog thread enforces these, and a stop, by shutting the
+  connection down, so a server that sends its headers or chunk sizes a byte at a time
+  cannot hold the fetch past them.
+
+Proxy settings are not used, so the checked address is the one connected to.
 """
 
 import http.client
@@ -16,7 +27,9 @@ import ipaddress
 import re
 import socket
 import ssl
+import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -26,9 +39,18 @@ from modellab.datasets.extract import Kind, Unreadable, extract, kind_for_name
 from modellab.datasets.sources import MAX_BYTES
 from modellab.errors import LabError
 
-FETCH_TIMEOUT_SECONDS = 30.0  # for the whole fetch, redirects included
+FIRST_BYTE_SECONDS = 30.0  # from the start to the first byte of the file
+MIN_BYTES_PER_SECOND = 50_000  # the slowest a download may go, averaged over...
+SPEED_WINDOW_SECONDS = 20.0  # ...any this many seconds
+LONGEST_SECONDS = 600.0  # the most a whole fetch may take
 MAX_REDIRECTS = 5
 CHUNK = 64 * 1024  # bytes read from a connection at a time
+_WATCH_SECONDS = 0.05  # how often the watchdog looks
+
+TIME_HINT = (
+    "A download must start within 30 seconds, keep up at least 50 kB a second and finish "
+    "within 10 minutes. Try again later, or download the file yourself and upload it."
+)
 
 # Tests only. The fetch tests serve pages from this machine (127.0.0.1), which the
 # address check refuses; they add their fixture server's (address, port) here. Nothing
@@ -70,12 +92,29 @@ def _fetch_failed(url: str, reason: str, hint: str | None = None) -> LabError:
     )
 
 
+_GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
+_IPV4_COMPATIBLE = ipaddress.ip_network("::/96")
+_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+
+
 def _is_public(address: str) -> bool:
     """True for an address on the public internet; False for loopback, private,
-    link-local, shared, multicast, reserved and unspecified ones."""
+    link-local, site-local, shared, multicast, reserved and unspecified ones.
+
+    An IPv6 address that carries an IPv4 address (IPv4-mapped `::ffff:a.b.c.d`,
+    IPv4-compatible `::a.b.c.d`, NAT64 `64:ff9b::a.b.c.d`, 6to4 `2002:aabb:ccdd::`) is
+    judged by that IPv4 address, since that is where it leads; any other IPv6 address
+    must be global unicast (`2000::/3`).
+    """
     ip = ipaddress.ip_address(address.split("%", 1)[0])  # drop an IPv6 zone ("fe80::1%eth0")
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped  # "::ffff:127.0.0.1" is 127.0.0.1
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return _is_public(str(ip.ipv4_mapped))
+        if ip in _IPV4_COMPATIBLE or any(ip in network for network in _NAT64):
+            return _is_public(str(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)))  # the last 32 bits
+        if ip.sixtofour is not None:
+            return _is_public(str(ip.sixtofour))
+        return ip in _GLOBAL_UNICAST and ip.is_global
     return ip.is_global and not ip.is_multicast
 
 
@@ -90,12 +129,24 @@ class _Target:
     addresses: list[str]  # what `host` resolved to, every one checked
 
 
-def check_url(url: str, asked: str | None = None, resolve: bool = True) -> _Target:
+def _lookup(host: str, port: int) -> list[str]:
+    """Every address `host` has, in the order the system gives them."""
+    found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(entry[4][0] for entry in found))
+
+
+def check_url(
+    url: str,
+    asked: str | None = None,
+    resolve: bool = True,
+    lookup: Callable[[str, int], list[str]] = _lookup,
+) -> _Target:
     """Check that `url` may be fetched, and (with `resolve`) what to connect to.
 
     `asked` is the address the person gave, for messages, when `url` is a redirect.
     Without `resolve` only what the address itself says is checked (its form, and an
     address written as numbers): quick, for refusing a bad address before any work.
+    `lookup` finds a name's addresses (`fetch` passes one that keeps to its deadline).
     """
     asked = asked or url
     via = "" if url == asked else f"it redirected to {url}, and "
@@ -135,23 +186,135 @@ def check_url(url: str, asked: str | None = None, resolve: bool = True) -> _Targ
     if not resolve:
         return _Target(parts.scheme, host, port, path, [])
     try:
-        found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        addresses = lookup(host, port)
     except (socket.gaierror, UnicodeError) as error:
         raise _fetch_failed(asked, f"{via}the name {host} could not be found ({error})") from None
-    addresses = list(dict.fromkeys(entry[4][0] for entry in found))
     # Every address must pass, not just one: the connection could go to any of them.
     for address in addresses:
         check(address)
     return _Target(parts.scheme, host, port, path, addresses)
 
 
+class _Watchdog:
+    """Watches one fetch from its own thread, and ends it when it breaks a time rule or
+    is asked to stop, by shutting its connection down.
+
+    Blocking reads inside `http.client` (a status line, headers, a chunk size) can loop
+    over many small receives in one call, and a socket timeout bounds only each receive,
+    so only something outside the reading thread can hold the fetch to its time.
+    """
+
+    def __init__(self, asked: str, should_stop: Callable[[], bool] | None) -> None:
+        self.asked = asked
+        self.should_stop = should_stop
+        self.started = time.monotonic()
+        self.received = 0  # bytes of the file so far (set by the reader)
+        self.first_byte_at: float | None = None
+        self.samples: deque[tuple[float, int]] = deque()  # (time, received), the last window's worth
+        self.reason: str | None = None  # why it was ended: "stopped", or a time rule broken
+        self.lock = threading.Lock()
+        self.sock: socket.socket | None = None
+        self.done = threading.Event()
+        threading.Thread(target=self._run, name="fetch-watchdog", daemon=True).start()
+
+    def first_byte_left(self) -> float:
+        """Seconds left for the first byte (or for a step before it), at least a little."""
+        return max(0.01, self.started + FIRST_BYTE_SECONDS - time.monotonic())
+
+    def watch(self, sock: socket.socket) -> None:
+        """The connection to shut down if the fetch must end (each redirect has its own)."""
+        with self.lock:
+            self.sock = sock
+            if self.reason is not None:
+                self._shut()
+
+    def arrived(self, received: int) -> None:
+        """The reader has `received` bytes of the file in all."""
+        if self.first_byte_at is None:
+            self.first_byte_at = time.monotonic()
+        self.received = received
+
+    def _verdict(self, now: float) -> str | None:
+        if self.should_stop is not None and self.should_stop():
+            return "stopped"
+        if now - self.started > LONGEST_SECONDS:
+            return f"it took longer than {LONGEST_SECONDS / 60:g} minutes, the most a download may take"
+        if self.first_byte_at is None:
+            if now - self.started > FIRST_BYTE_SECONDS:
+                return f"nothing of the file arrived within {FIRST_BYTE_SECONDS:g} seconds"
+            return None
+        self.samples.append((now, self.received))
+        # Keep the newest sample at least a window old, and every one after it.
+        while len(self.samples) > 1 and self.samples[1][0] <= now - SPEED_WINDOW_SECONDS:
+            self.samples.popleft()
+        then, received_then = self.samples[0]
+        if now - then >= SPEED_WINDOW_SECONDS and now - self.first_byte_at >= SPEED_WINDOW_SECONDS:
+            speed = (self.received - received_then) / (now - then)
+            if speed < MIN_BYTES_PER_SECOND:
+                return (
+                    f"it arrived at under {MIN_BYTES_PER_SECOND // 1000:g} kB a second "
+                    f"over {SPEED_WINDOW_SECONDS:g} seconds"
+                )
+        return None
+
+    def _run(self) -> None:
+        while not self.done.wait(_WATCH_SECONDS):
+            reason = self._verdict(time.monotonic())
+            if reason is not None:
+                with self.lock:
+                    self.reason = reason
+                    self._shut()
+                return
+
+    def _shut(self) -> None:
+        if self.sock is not None:
+            try:
+                self.sock.shutdown(socket.SHUT_RDWR)  # any read blocked on it returns at once
+            except OSError:
+                pass
+
+    def lookup(self, host: str, port: int) -> list[str]:
+        """`_lookup`, given up on once the first byte is due or the fetch must end:
+        the system's name lookup has no timeout of its own."""
+        result: list = []
+
+        def run() -> None:
+            try:
+                result.append(_lookup(host, port))
+            except BaseException as error:  # noqa: BLE001 - raised in the fetching thread
+                result.append(error)
+
+        thread = threading.Thread(target=run, name="fetch-lookup", daemon=True)
+        thread.start()
+        while thread.is_alive() and self.reason is None and time.monotonic() - self.started < FIRST_BYTE_SECONDS:
+            thread.join(_WATCH_SECONDS)
+        if not result:
+            if self.reason == "stopped":
+                raise FetchStopped
+            raise _fetch_failed(self.asked, f"looking up the name {host} took longer than {FIRST_BYTE_SECONDS:g} seconds", TIME_HINT)
+        if isinstance(result[0], BaseException):
+            raise result[0]
+        return result[0]
+
+    def end_if_ended(self) -> None:
+        """Raise what ended the fetch, if the watchdog ended it."""
+        if self.reason == "stopped":
+            raise FetchStopped
+        if self.reason is not None:
+            raise _fetch_failed(self.asked, self.reason, TIME_HINT)
+
+    def close(self) -> None:
+        self.done.set()
+
+
 class _PinnedConnection(http.client.HTTPConnection):
     """An HTTP(S) connection to one checked address, naming the host in its request (and,
     for https, checking the host's certificate), so no second lookup is made."""
 
-    def __init__(self, target: _Target, address: str, timeout: float) -> None:
-        super().__init__(target.host, target.port, timeout=timeout)
+    def __init__(self, target: _Target, address: str, watchdog: _Watchdog) -> None:
+        super().__init__(target.host, target.port, timeout=watchdog.first_byte_left())
         self.address = address
+        self.watchdog = watchdog
         self.tls = ssl.create_default_context() if target.scheme == "https" else None
         self.default_port = 443 if self.tls else 80  # so the Host header leaves out a default port
         # Kept here too: `http.client` lets go of `sock` once a response that ends the
@@ -160,23 +323,19 @@ class _PinnedConnection(http.client.HTTPConnection):
 
     def connect(self) -> None:
         self.sock = socket.create_connection((self.address, self.port), self.timeout)
+        self.watchdog.watch(self.sock)
         if self.tls is not None:
             self.sock = self.tls.wrap_socket(self.sock, server_hostname=self.host)
+            self.watchdog.watch(self.sock)
         self.raw = self.sock
 
 
-def _remaining(deadline: float, asked: str) -> float:
-    left = deadline - time.monotonic()
-    if left <= 0:
-        raise _fetch_failed(asked, f"it took longer than {FETCH_TIMEOUT_SECONDS:g} seconds")
-    return left
-
-
-def _open(target: _Target, deadline: float, asked: str) -> tuple[_PinnedConnection, http.client.HTTPResponse]:
+def _open(target: _Target, watchdog: _Watchdog) -> tuple[_PinnedConnection, http.client.HTTPResponse]:
     """Connect to the first of the target's addresses that answers and send the request."""
     last_error: OSError | None = None
     for address in target.addresses:
-        connection = _PinnedConnection(target, address, _remaining(deadline, asked))
+        watchdog.end_if_ended()
+        connection = _PinnedConnection(target, address, watchdog)
         try:
             connection.request(
                 "GET",
@@ -187,7 +346,7 @@ def _open(target: _Target, deadline: float, asked: str) -> tuple[_PinnedConnecti
                     "Accept-Encoding": "identity",
                 },
             )
-            connection.raw.settimeout(_remaining(deadline, asked))
+            connection.raw.settimeout(watchdog.first_byte_left())
             return connection, connection.getresponse()
         except ssl.SSLCertVerificationError:
             connection.close()
@@ -195,7 +354,7 @@ def _open(target: _Target, deadline: float, asked: str) -> tuple[_PinnedConnecti
         except OSError as error:
             connection.close()
             last_error = error
-            if isinstance(error, TimeoutError):
+            if isinstance(error, TimeoutError) or watchdog.reason is not None:
                 raise
     raise last_error or OSError("no address to connect to")
 
@@ -208,33 +367,58 @@ def fetch(
     """Fetch one page or file, following at most `MAX_REDIRECTS` redirects.
 
     `on_progress(done, total)` is called as bytes arrive (`total` is None when the server
-    does not say). `should_stop()` is asked between chunks; if true, `FetchStopped`.
-    Every failure is `LabError("fetch_failed")` naming the address and the reason.
+    does not say). `should_stop()` is asked about twenty times a second; once it is
+    true the connection is shut and `FetchStopped` raised. Every failure is
+    `LabError("fetch_failed")` naming the address and the reason; the time rules are in
+    this module's docstring.
     """
-    deadline = time.monotonic() + FETCH_TIMEOUT_SECONDS
+    watchdog = _Watchdog(url, should_stop)
+    try:
+        return _fetch(url, watchdog, on_progress)
+    except (LabError, FetchStopped):
+        raise  # already says what happened (each place a read can be cut short asks the watchdog)
+    except Exception:
+        watchdog.end_if_ended()  # a read the watchdog cut short is reported as what it was
+        raise
+    finally:
+        watchdog.close()
+
+
+def _fetch(url: str, watchdog: _Watchdog, on_progress) -> Fetched:
     current = url
     for _ in range(MAX_REDIRECTS + 1):
-        target = check_url(current, asked=url)
+        target = check_url(current, asked=url, lookup=watchdog.lookup)
         try:
-            connection, response = _open(target, deadline, url)
+            connection, response = _open(target, watchdog)
         except LabError:
             raise
         except TimeoutError:
-            raise _fetch_failed(url, f"it took longer than {FETCH_TIMEOUT_SECONDS:g} seconds") from None
+            watchdog.end_if_ended()
+            raise _fetch_failed(url, f"nothing of the file arrived within {FIRST_BYTE_SECONDS:g} seconds", TIME_HINT) from None
         except ssl.SSLCertVerificationError as error:
             raise _fetch_failed(url, f"the server's certificate could not be checked ({error.verify_message})") from None
         except ssl.SSLError as error:
+            watchdog.end_if_ended()
             raise _fetch_failed(url, f"the secure connection failed ({error.reason or error})") from None
         except http.client.HTTPException as error:
+            watchdog.end_if_ended()
             raise _fetch_failed(url, f"the server's answer was not valid HTTP ({type(error).__name__})") from None
         except OSError as error:
+            watchdog.end_if_ended()
             raise _fetch_failed(url, f"could not connect to {target.host} ({error.strerror or error})") from None
         try:
             if response.status in _REDIRECTS:
                 location = response.getheader("Location")
                 if not location:
                     raise _fetch_failed(url, f"the server answered {response.status} but said nowhere to go")
-                current = urljoin(current, location.strip())
+                following = urljoin(current, location.strip())
+                if urlsplit(current).scheme == "https" and urlsplit(following).scheme == "http":
+                    raise _fetch_failed(
+                        url,
+                        f"it redirected from https to {following}, which is not private (http)",
+                        "Give the http address yourself if you mean to fetch it without https.",
+                    )
+                current = following
                 continue
             if response.status != 200:
                 raise _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip())
@@ -243,7 +427,7 @@ def fetch(
                 raise _fetch_failed(url, f"the server sent it compressed ({encoding}), which the lab does not unpack")
             media_type, _, parameters = (response.getheader("Content-Type") or "").partition(";")
             charset = re.search(r"charset\s*=\s*\"?([\w.:-]+)", parameters, re.IGNORECASE)
-            data = _read_capped(connection, response, deadline, url, on_progress, should_stop)
+            data = _read_capped(connection, response, watchdog, url, on_progress)
             return Fetched(
                 url=url,
                 final_url=current,
@@ -253,15 +437,17 @@ def fetch(
                 data=data,
             )
         except TimeoutError:
-            raise _fetch_failed(url, f"it took longer than {FETCH_TIMEOUT_SECONDS:g} seconds") from None
+            watchdog.end_if_ended()
+            raise _fetch_failed(url, "the server stopped sending", TIME_HINT) from None
         except (http.client.HTTPException, OSError) as error:
+            watchdog.end_if_ended()
             raise _fetch_failed(url, f"the connection broke while reading ({type(error).__name__})") from None
         finally:
             connection.close()
     raise _fetch_failed(url, f"it redirected more than {MAX_REDIRECTS} times")
 
 
-def _read_capped(connection, response, deadline: float, asked: str, on_progress, should_stop) -> bytes:
+def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progress) -> bytes:
     """The response body, read a chunk at a time and refused once it passes `MAX_BYTES`.
 
     The server's Content-Length is used to refuse early and to show progress, never to
@@ -273,21 +459,24 @@ def _read_capped(connection, response, deadline: float, asked: str, on_progress,
         raise _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts.")
     received = bytearray()
     while True:
-        if should_stop is not None and should_stop():
-            raise FetchStopped
+        watchdog.end_if_ended()
         if response.isclosed():
-            return bytes(received)  # all of it has arrived (and `http.client` closed the socket)
-        connection.raw.settimeout(_remaining(deadline, asked))
-        # `read1` returns whatever has arrived (up to CHUNK), so a server sending a byte
-        # at a time still lets the deadline and the stop flag be looked at between bytes.
+            break  # all of it has arrived (and `http.client` closed the socket)
+        # A backstop only: the watchdog holds the fetch to its rules.
+        connection.raw.settimeout(LONGEST_SECONDS)
+        # `read1` returns whatever has arrived (up to CHUNK), so progress is told as it comes.
         chunk = response.read1(CHUNK)
         if not chunk:
-            return bytes(received)
+            break
         received += chunk
+        watchdog.arrived(len(received))
         if len(received) > MAX_BYTES:
             raise _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts.")
         if on_progress is not None:
             on_progress(len(received), total)
+    # A connection the watchdog shut looks like the end of the file: it is not.
+    watchdog.end_if_ended()
+    return bytes(received)
 
 
 def fetched_kind(fetched: Fetched) -> Kind:
