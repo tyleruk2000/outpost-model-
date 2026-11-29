@@ -22,7 +22,7 @@ import pyarrow.parquet
 import pytest
 
 from modellab.app import create_app
-from modellab.datasets import builds, hub
+from modellab.datasets import builds, hub, hub_rows
 from modellab.datasets import fetch as fetching
 from modellab.datasets.store import create_dataset, read_dataset
 from test_dataset_builds import Recorder, leftovers
@@ -470,21 +470,21 @@ def test_the_server_does_not_import_pyarrow_until_a_hub_dataset_is_read():
 
 
 def test_what_counts_as_text():
-    assert hub.describe_column(STRING) == ("string", "text")
-    assert hub.describe_column({"dtype": "large_string", "_type": "Value"})[0] == "string"
-    assert hub.describe_column({"_type": "List", "feature": STRING})[0] == "strings"
-    assert hub.describe_column([STRING])[0] == "strings"
-    assert hub.describe_column({"_type": "Sequence", "feature": {"role": STRING, "content": STRING}})[0] == "chat"
-    assert hub.describe_column({"_type": "ClassLabel", "names": ["a"]}) == (None, "not text (a class label)")
-    assert hub.describe_column({"_type": "Audio"}) == (None, "not text (audio)")
-    assert hub.describe_column({"a": STRING}) == (None, "not text (a record of several fields)")
-    assert hub.describe_column([{"dtype": "float32", "_type": "Value"}])[0] is None
+    assert hub_rows.describe_column(STRING) == ("string", "text")
+    assert hub_rows.describe_column({"dtype": "large_string", "_type": "Value"})[0] == "string"
+    assert hub_rows.describe_column({"_type": "List", "feature": STRING})[0] == "strings"
+    assert hub_rows.describe_column([STRING])[0] == "strings"
+    assert hub_rows.describe_column({"_type": "Sequence", "feature": {"role": STRING, "content": STRING}})[0] == "chat"
+    assert hub_rows.describe_column({"_type": "ClassLabel", "names": ["a"]}) == (None, "not text (a class label)")
+    assert hub_rows.describe_column({"_type": "Audio"}) == (None, "not text (audio)")
+    assert hub_rows.describe_column({"a": STRING}) == (None, "not text (a record of several fields)")
+    assert hub_rows.describe_column([{"dtype": "float32", "_type": "Value"}])[0] is None
 
 
 def test_how_cells_are_flattened():
-    assert hub.flatten(None, "string") == "" and hub.flatten("a\x00b", "string") == "ab"
-    assert hub.flatten(["a", None, "", "b"], "strings") == "a\nb"
+    assert hub_rows.flatten(None, "string") == "" and hub_rows.flatten("a\x00b", "string") == "ab"
+    assert hub_rows.flatten(["a", None, "", "b"], "strings") == "a\nb"
     turns = {"role": ["user", "assistant"], "content": ["Hi", "Hello"]}  # stored as a record of lists
-    assert hub.flatten(turns, "chat") == "user: Hi\nassistant: Hello"
-    assert hub.flatten([{"role": "user", "content": None}, {"role": "system", "content": "Be kind"}], "chat") == "system: Be kind"
-    assert hub.passage({"a": "x", "b": "", "c": "z"}, [("a", "string"), ("b", "string"), ("c", "string")]) == "x\nz"
+    assert hub_rows.flatten(turns, "chat") == "user: Hi\nassistant: Hello"
+    assert hub_rows.flatten([{"role": "user", "content": None}, {"role": "system", "content": "Be kind"}], "chat") == "system: Be kind"
+    assert hub_rows.passage({"a": "x", "b": "", "c": "z"}, [("a", "string"), ("b", "string"), ("c", "string")]) == "x\nz"

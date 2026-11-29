@@ -42,7 +42,7 @@ from pydantic import TypeAdapter
 from modellab.datasets import build_process
 from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
-from modellab.datasets import hub
+from modellab.datasets import hub, hub_rows
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
 from modellab.datasets.store import (
@@ -217,7 +217,7 @@ def _download(dataset_id: str, index: int, label: str, url: str, bus, should_sto
 
 
 def _decoder(staging: Path, should_stop, progress_for):
-    """`decode(entry)` for a Hub source: `hub.read_parquet` on one Parquet file, in a
+    """`decode(entry)` for a Hub source: `hub_rows.read_parquet` on one Parquet file, in a
     child process (as reading is), each in a folder of its own under `staging`."""
 
     def decode(entry: dict) -> dict:
@@ -226,8 +226,8 @@ def _decoder(staging: Path, should_stop, progress_for):
         progress = progress_for("decode", entry["label"])
         try:
             if READ_IN_CHILD:
-                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), hub.read_parquet)
-            return hub.read_parquet([entry], out, lambda done, total, _: progress(done, total))
+                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), hub_rows.read_parquet)
+            return hub_rows.read_parquet([entry], out, lambda done, total, _: progress(done, total))
         finally:
             shutil.rmtree(out, ignore_errors=True)
 
