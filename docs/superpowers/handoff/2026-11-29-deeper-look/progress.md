@@ -208,9 +208,11 @@ Task 24: implemented, UNREVIEWED — 69a0982 (twelve exercises, reference adapte
 Task 25: implemented, UNREVIEWED — 4f2b3aa (Map, Settings, Resources, guides, tests and report).
 Task 26: implemented, UNREVIEWED — 2c4670d (storage usage, archive and restore, restart recovery, tests and report).
 
+Repository tooling: dc65228 (pinned skills, licences and upstream versions).
 Server suite timing: f3da4c0, lab-hny.41 closed. Three quiet baselines of 255–263 seconds; 1,323 selected tests pass in 149.502 seconds wall after fixture reuse and two workers.
 Task 25: reviewed by Codex, second pass — 4f2b3aa, 767f117 (Map, Settings, stack guide and resource checks).
-Task 34: reviewed by Codex, second pass — 1979f2a, c03167e.
+Task 34, web half: reviewed by Codex, second pass — 1979f2a, c03167e.
 Task 22: reviewed by Codex, second pass — 0147162, e92247d.
 Task 23: reviewed by Codex, second pass — 6cf3c7e, acb889c.
 Task 24: reviewed by Codex, second pass — 69a0982, 9283cdf.
+Task 26: reviewed by Codex, second pass — 2c4670d, 9ec9d05. Steps 0–2 closed. A separate whole-branch review is still due after Task 28.

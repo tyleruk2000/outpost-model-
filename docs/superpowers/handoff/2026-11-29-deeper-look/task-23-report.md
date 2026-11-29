@@ -1,5 +1,7 @@
 # Task 23 — Python examples and attention in NumPy
 
+Status: reviewed by Codex, second pass.
+
 The second pass over `6cf3c7e` found that the smoke tests could pass on the training log alone, the supported checkpoint settings needed evidence, and the attention example used different indices from Explore. The fix review cleared the findings.
 
 ## What a reader can run
@@ -30,4 +32,4 @@ The re-review found that constructing six unused random models in the rejection 
 
 The isolated commit gate passed. `cd server && uv run pytest` passed 1,347 tests in 170.11 s (176.243 s wall). In `web`, `pnpm test` passed 740 tests in 109.19 s, followed by a passing typecheck and production build without a chunk-size warning (114.968 s combined). `pnpm --dir e2e exec playwright test --trace off` passed 3 tests in 23.8 s.
 
-The checks used local Linux CPU models. Accelerators, third-party checkpoints, physical phones and other browser engines were untested.
+The checks used local Linux CPU models. Accelerators, third-party checkpoints, physical phones and other browser engines were untested. The checks used local execution. Remote model serving was not verified against the live service.

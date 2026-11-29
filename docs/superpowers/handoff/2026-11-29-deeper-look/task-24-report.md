@@ -1,5 +1,7 @@
 # Task 24 — Build a GPT with twelve exercises
 
+Status: reviewed by Codex, second pass.
+
 The second pass over `69a0982` found that the normal server suite failed once a learner solved a starter, the reference answers duplicated several GPT operations, and the assembly check could pass without proof of a parameter update or a continuation. The fix review cleared the findings.
 
 ## Learner and model interfaces
@@ -31,4 +33,4 @@ The changes cover the exercise reference functions, exercise README, tests of th
 
 The isolated commit gate passed. `cd server && uv run pytest` passed 1,348 tests in 169.87 s (176.044 s wall). In `web`, `pnpm test` passed 740 tests in 107.32 s, followed by a passing typecheck and production build without a chunk-size warning (113.262 s combined). `pnpm --dir e2e exec playwright test --trace off` passed 3 tests in 24.4 s.
 
-The checks used local Linux CPU models. The reference functions and the completed-learner fixture were tested. Other learner-written implementations, GPUs and physical phones were untested.
+The checks used local Linux CPU models. The reference functions and the completed-learner fixture were tested. Other learner-written implementations, GPUs and physical phones were untested. The checks used local execution. Remote model serving was not verified against the live service.
