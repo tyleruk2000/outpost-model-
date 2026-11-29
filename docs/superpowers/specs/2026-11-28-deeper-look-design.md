@@ -382,6 +382,14 @@ and a note on what a model can be expected to learn from this much text.
 
 The Outpost guides stay the suggested first dataset.
 
+
+**From the Hugging Face Hub** (the owner's brief, 2026-11-29): any public text dataset
+on huggingface.co/datasets can be searched, opened (configurations, splits, columns,
+licence, a preview of its rows) and brought in as a dataset by choosing a split and
+its text column(s), up to the lab's size cap, with the Hub id, revision and licence
+recorded. Fetched only when the person asks; no code from a dataset is run; gated
+datasets are listed with the reason and wait for access tokens in the next project.
+
 ### L. The stack, explained (a "Map" page and a guide)
 
 A page in the app and a matching guide, drawn afresh (not a copy of any published
