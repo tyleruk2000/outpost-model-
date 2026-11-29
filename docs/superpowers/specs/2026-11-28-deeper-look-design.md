@@ -516,6 +516,29 @@ text mounted read-only for datasets (for example an Outpost checkout's `docs`).
 - The image is built from the repository; nothing is published to a registry by this
   project.
 
+### S. What the hardware is doing
+
+The owner asked (2026-11-29) that GPU, memory and disk use be recorded and shown. While
+a run trains, the lab samples what the machine is doing and keeps it with the run:
+
+- **Processor**: how busy the lab's process is and how many threads PyTorch is using.
+- **Memory**: the lab's own memory and the machine's free memory.
+- **GPU**, where there is one: memory in use by the lab on the device (Apple GPU or
+  NVIDIA), and, on NVIDIA only, how busy the card is and its temperature. Apple's GPU
+  does not report how busy it is to programs like this one; the lab says so and does
+  not invent a number.
+- **Disk**: what the run's folder holds as it grows, and free space on the data disk,
+  with a warning before it runs out.
+- **Speed**: tokens per second (already recorded), shown beside the above so the
+  cause of a slowdown can be seen.
+
+The run page shows these over time on the same step axis as the loss; Compare runs can
+put two runs' speed and memory side by side; a small live meter in the header shows
+the machine's state while anything is training; and the Storage page shows disk. A
+peak-memory figure and average speed are kept with each run as a summary, so runs can
+be compared after the fact and, later, across machines. Sampling must cost almost
+nothing and never slow a training step.
+
 ## Which views work for other model kinds
 
 The earlier design promised that open models could later use the Explore views. For the
