@@ -799,7 +799,8 @@ def test_a_split_with_files_over_the_limit_is_downloaded_once_confirmed(lab, sit
     sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
     unconfirmed = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
     assert unconfirmed.status == "failed" and unconfirmed.error["code"] == "download_not_confirmed"
-    assert f"at least {sum(sizes):,}" in unconfirmed.error["hint"]
+    assert f"{sum(sizes):,} would allow every file" in unconfirmed.error["hint"]
+    assert "a file at a time until the text limit is reached" in unconfirmed.error["message"]
     site.requests.clear()
     info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sum(sizes))["id"])
     assert info.status == "ready", info.error
@@ -849,3 +850,23 @@ def test_a_confirmed_split_that_would_not_fit_on_the_disk_is_refused_before_anyt
         assert "the lab always leaves 1 MB" in r.json()["error"]["message"] and site.requests == []
     finally:
         dl.close_service(lab.data_dir)
+
+
+def test_a_split_far_larger_than_the_cap_gives_a_small_text_a_file_at_a_time(lab, site, monkeypatch):
+    sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
+    monkeypatch.setattr(hub, "FILE_LIMIT", 100)  # its files together need confirming
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", str(sizes[0] + 50))  # the split is far over the cap
+    made = make(lab, id="lab/stories", split="train", column="text", max_bytes=500, confirmed_bytes=sum(sizes) * 10)
+    info = wait_built(lab, made["id"])
+    assert info.status == "ready", info.error
+    assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]  # only what the text needed
+
+
+def test_the_confirmed_bytes_stop_the_taking_before_a_file_that_would_pass_them(lab, site, monkeypatch):
+    sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
+    monkeypatch.setattr(hub, "FILE_LIMIT", 100)
+    made = make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sizes[0] + sizes[1] // 2)
+    info = wait_built(lab, made["id"])
+    assert info.status == "ready", info.error
+    assert info.sources[0]["note"].startswith("Stopped before file 2 of 3: it would pass the")
+    assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]

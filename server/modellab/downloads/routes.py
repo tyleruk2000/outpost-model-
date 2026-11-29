@@ -101,9 +101,20 @@ def check_size(body: SizeCheck, request: Request) -> dict:
         "cap_bytes": cap,
         "over_cap": size is not None and size > cap,
         "free_bytes": free,
-        "reserve_bytes": service.reserve_bytes,
-        "fits": None if size is None or free is None else free - size >= service.reserve_bytes,
+        # As a download and a build will judge it: the reserve now (1 GB, or three
+        # checkpoints of the run ahead) and what the downloads under way still have to write.
+        "reserve_bytes": (reserve := service.reserve()),
+        "pending_bytes": (pending := service.pending_bytes()),
+        "fits": None if size is None or free is None else free - pending - size >= reserve,
     }
+
+
+@router.delete("/api/downloads/set-aside/{record_id}")
+def remove_set_aside(record_id: str, request: Request) -> dict:
+    """Remove a record set aside at start-up (listed in `GET /api/downloads`, `set_aside`),
+    with the download's own `files/<id>/` folder: nothing outside it is touched."""
+    _service(request).remove_set_aside(record_id)
+    return {"ok": True}
 
 
 @router.get("/api/downloads/{download_id}")

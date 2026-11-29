@@ -100,6 +100,10 @@ class Transfer:
     note: Callable[[str], None]  # a line for the download's history
     check_disk: Callable[[], None]  # raises `DiskLow` when the disk is nearly full
     discard: Callable[[], None] = lambda: None  # delete the partial file (the manager's own, checked, deletion)
+    # Open the partial file to append (True) or write afresh, and say its size: the
+    # manager's own, which refuse a link or anything but a plain file in its folder.
+    open_part: Callable[[bool], object] | None = None
+    part_size: Callable[[], int] | None = None
     limit_generation: Callable[[], int] = lambda: 0  # changes when the speed limit is changed
     etag: str | None = None
     last_modified: str | None = None
@@ -182,7 +186,7 @@ def _attempt(transfer: Transfer) -> str:
     """One request: "done", or "restart" once a stale partial file has been removed."""
     if transfer.should_stop():
         raise fe.FetchStopped  # paused or cancelled: no request after that
-    have = _size(transfer.part)
+    have = transfer.part_size() if transfer.part_size else _size(transfer.part)
     transfer.progress(have, transfer.served_bytes or transfer.expected_bytes)
     headers: dict[str, str] = {}
     if have > 0:
@@ -244,6 +248,14 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
             else:
                 transfer.note("The server would not continue from where the download stopped (it sent the whole file), so it started again from the beginning.")
 
+    if total is not None and total > transfer.max_bytes:
+        transfer.discard()
+        raise Attention(
+            "too_large",
+            f"The server says the file is {total:,} bytes, more than the {transfer.max_bytes:,} this download may take. "
+            "None of it was taken.",
+            "Make the dataset from a smaller file, or from fewer sources.",
+        )
     if transfer.expected_bytes is not None and total is not None and total != transfer.expected_bytes:
         transfer.discard()
         raise Attention(
@@ -262,14 +274,25 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
 
     received = have if append else 0
     # What the server says is exact; with no size from either, there is still a ceiling.
-    limit = total if total is not None else (transfer.expected_bytes if transfer.expected_bytes is not None else transfer.max_bytes)
+    stated = total if total is not None else transfer.expected_bytes
+    # Never past this download's limit, whatever the server says: counted as the bytes arrive.
+    limit = transfer.max_bytes if stated is None else min(stated, transfer.max_bytes)
     transfer.progress(received, total)
     checked_at = received
-    with open(transfer.part, "ab" if append else "wb") as file:
+    with (transfer.open_part(append) if transfer.open_part else open(transfer.part, "ab" if append else "wb")) as file:
         for chunk in answer.chunks():
             for offset in range(0, len(chunk), THROTTLE_SLICE_BYTES):
                 piece = chunk[offset : offset + THROTTLE_SLICE_BYTES]
                 if received + len(piece) > limit:
+                    if received + len(piece) > transfer.max_bytes:
+                        file.close()
+                        transfer.discard()
+                        raise Attention(
+                            "too_large",
+                            f"This file has gone past {transfer.max_bytes:,} bytes, the most this download may take. "
+                            "It was stopped and nothing was kept.",
+                            "Make the dataset from a smaller file, or from fewer sources.",
+                        )
                     if total is None and transfer.expected_bytes is not None:
                         file.close()
                         transfer.discard()
@@ -305,7 +328,7 @@ def _receive(transfer: Transfer, answer: fe.Stream, have: int) -> str:
                     checked_at = received
                     file.flush()
                     transfer.check_disk()
-    on_disk = _size(transfer.part)
+    on_disk = transfer.part_size() if transfer.part_size else _size(transfer.part)
     if total is not None and on_disk > total:
         transfer.discard()
         raise Retry("More data arrived than the server said the file holds. The lab will start this download again.")

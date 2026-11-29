@@ -158,9 +158,12 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
     confirmed = 0  # what the sources' confirmed sizes come to together, held to the cap too
     for source in sources:
         size = source.confirmed_bytes if isinstance(getattr(source, "confirmed_bytes", None), int) else None
-        if size is not None:
+        # A Hub source's confirmed bytes are a ceiling, charged a file at a time as each is
+        # fetched (`hub.gather`), so a split larger than the cap can still give a small text.
+        if size is not None and not isinstance(source, src.HubSource):
             confirmed += size
-            _check_cap("Together, the sources", confirmed)
+            if confirmed > size:
+                _check_cap("The sources together", confirmed, plural=True)
         if isinstance(source, src.FolderSource):
             source = source.model_copy(update={"path": str(_check_folder(data_dir, source.path))})
         elif isinstance(source, src.UploadSource):
@@ -174,8 +177,6 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
             fe.check_url(source.url, resolve=False)
             if size is not None:
                 _check_cap(source.url, size)
-        elif isinstance(source, src.HubSource) and size is not None:
-            _check_cap(f"{source.id} ({source.config}, {source.split})", size)
         checked.append(source)
     return checked
 
@@ -200,12 +201,13 @@ def _not_confirmed(what: str, size: int | None) -> LabError:
     )
 
 
-def _check_cap(what: str, size: int) -> None:
+def _check_cap(what: str, size: int, plural: bool = False) -> None:
     cap = max_dataset_bytes()
     if size > cap:
         raise LabError(
             "dataset_too_large",
-            f"{what} is {hardware.gigabytes(size)}, more than the {hardware.gigabytes(cap)} a dataset may take.",
+            f"{what} {'come to' if plural else 'is'} {hardware.gigabytes(size)}, more than the {hardware.gigabytes(cap)} "
+            "a dataset may take.",
             "Choose a smaller source, or start the lab with a larger MODELLAB_MAX_DATASET_BYTES.",
             status=413,
         )
@@ -311,16 +313,17 @@ class _Budget:
         self.used += size
 
 
-def _check_room(data_dir: Path, downloaded: int, written: int, cleaned: int, when: str) -> None:
+def _check_room(data_dir: Path, downloaded: int, written: int, cleaned: int, when: str, except_dataset: str | None = None) -> None:
     """Refuse (`disk_low`, 507), with the numbers, a build whose downloads and writing
     would leave the disk with less than the downloads' reserve free (the larger of 1 GB
     and three checkpoints of the run training now: `DownloadService.reserve`), counting
-    what the other downloads under way still have to write."""
+    what the other downloads under way still have to write (those of `except_dataset`,
+    the dataset itself, are in `downloaded` already)."""
     service = downloads.service_for(data_dir)
     free = hardware._probe(service.free_bytes, service.root)
     if free is None:
         return
-    reserve, pending = service.reserve(), service.pending_bytes()
+    reserve, pending = service.reserve(), service.pending_bytes(except_dataset=except_dataset)
     needed = downloaded + written + cleaned
     if free - pending - needed >= reserve:
         return
@@ -340,15 +343,18 @@ def _check_room(data_dir: Path, downloaded: int, written: int, cleaned: int, whe
     )
 
 
-def _planned(data_dir: Path, sources: list, cleaning: list[dict]) -> tuple[int, int, int]:
+def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: str | None = None) -> tuple[int, int, int]:
     """What a build of `sources` will put on the disk, before any of it is fetched:
     (downloaded, written, cleaned). Written is the text copied in (uploads, pasted text,
     a Hub split's text, files fetched in one go, counted at their 50 MB most) and its
     records (`RECORDS_PER_TEXT_BYTE` of all the text); cleaned is the largest file's
     cleaned copy, written only with cleaning steps. A download of no stated size counts
-    nothing here: it is held to the cap and the disk as it arrives."""
+    nothing here, nor does a Hub split's Parquet files: they are held to the cap and the
+    disk as each arrives or is about to start. A download the dataset already has (made
+    again after a failure) counts only what it still has to write."""
+    service = downloads.service_for(data_dir)
     downloaded = copied = text = largest = 0
-    for source in sources:
+    for index, source in enumerate(sources):
         size = 0
         if isinstance(source, src.FolderSource):
             for _, path, _ in ex.find_files(Path(source.path), source.extensions):
@@ -370,14 +376,18 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict]) -> tuple[int, 
         elif isinstance(source, src.HubSource):
             size = source.max_bytes  # its text, kept in the dataset
             copied += size
-            downloaded += source.confirmed_bytes if isinstance(source.confirmed_bytes, int) else src.MAX_BYTES
         else:  # a web address or a public text
             confirmed = source.confirmed_bytes
             if isinstance(source, src.PublicSource):
                 confirmed = src.public_text(source.id)["bytes"]
             if isinstance(confirmed, int) and confirmed > src.MAX_BYTES:
                 size = confirmed  # downloaded, then moved into the dataset: on the disk once
-                downloaded += size
+                url = src.public_text(source.id)["url"] if isinstance(source, src.PublicSource) else source.url
+                begun = service.find(dataset_id, f"source {index}", url, size) if dataset_id else None
+                if begun is None:
+                    downloaded += size
+                elif begun["state"] != "completed":
+                    downloaded += max(0, size - begun["received_bytes"])
             elif confirmed != "unknown":
                 size = src.MAX_BYTES if not isinstance(confirmed, int) else confirmed
                 copied += size
@@ -504,7 +514,7 @@ def _gather(
             download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
             text, provenance = hub.gather(
                 source, kept, number, should_stop, progress_for, decode, download=download,
-                room=lambda listed: _check_room(data_dir, listed, 0, 0, "now"), take=budget.take,
+                room=lambda size: _check_room(data_dir, size, 0, 0, "now", except_dataset=dataset_id), take=budget.take,
             )  # fmt: skip
             summary.update(provenance)
             add(summary["label"], text, "text")
@@ -731,7 +741,8 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         options = {"cleaning": cleaning} if cleaning else {}
         # Again, now the text is all here: its records, and a cleaned copy of the largest file.
         sizes = [Path(entry["file"]).stat().st_size for entry in manifest if Path(entry["file"]).is_file()]
-        _check_room(data_dir, 0, int(sum(sizes) * RECORDS_PER_TEXT_BYTE), max(sizes, default=0) if cleaning else 0, "now its sources are in")
+        _check_room(data_dir, 0, int(sum(sizes) * RECORDS_PER_TEXT_BYTE), max(sizes, default=0) if cleaning else 0, "now its sources are in",
+                    except_dataset=info.id)  # fmt: skip
         if READ_IN_CHILD:
             result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options, data_dir=data_dir)
         else:
@@ -931,7 +942,7 @@ def create(
     steps = check_cleaning(cleaning)
     checked = check_sources(data_dir, source_dir, sources)
     if needs_background(data_dir, checked):
-        _check_room(data_dir, *_planned(data_dir, checked, steps), "")
+        _check_room(data_dir, *_planned(data_dir, checked, steps, info.id), "", except_dataset=info.id)
         return _in_background(data_dir, info, checked, bus, steps)
 
     # Small: done here. Written into a hidden directory and renamed into place, so a
@@ -980,5 +991,5 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 status=409,
             ) from None
         checked = check_sources(data_dir, None, sources)
-        _check_room(data_dir, *_planned(data_dir, checked, steps), "")
+        _check_room(data_dir, *_planned(data_dir, checked, steps, dataset_id), "", except_dataset=dataset_id)
         return _in_background(data_dir, info, checked, bus or _Publisher(), steps)

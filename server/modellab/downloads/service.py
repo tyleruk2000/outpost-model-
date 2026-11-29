@@ -52,6 +52,7 @@ the queue and the transfers, and moves records between states.
 
 import hashlib
 import logging
+import re
 import threading
 import time
 import uuid
@@ -74,14 +75,17 @@ from modellab.downloads.records import (  # noqa: F401 - FOLDER and the states a
     HASH_BLOCK,
     IN_PROGRESS,
     MAX_CONCURRENCY,
+    MIN_RATE_LIMIT,
     PART_SUFFIX,
     PUBLISH_SECONDS,
+    QUARANTINED,
     SAVE_SECONDS,
     SETTINGS_FILE,
     SPEED_WINDOW_SECONDS,
     STATES,
     UNFINISHED,
     DownloadRecords,
+    UnsafeFile,
     _epoch,
     _iso,
     _now,
@@ -94,6 +98,7 @@ from modellab.downloads.records import (  # noqa: F401 - FOLDER and the states a
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
+_ID_FORM = re.compile(r"[0-9a-f]{12}")
 
 
 class RateLimiter:
@@ -124,16 +129,22 @@ class RateLimiter:
             return max(0.0, self._free_at - now - self.BURST_SECONDS)
 
 
-TOTAL_ATTEMPTS = 50  # attempts in all, progress or not, before a download stops trying by itself
-MIN_RATE_LIMIT = 16_000  # the lowest speed limit, in bytes a second: one slice of a transfer a second
+TOTAL_ATTEMPTS = 50  # failed attempts in all, progress or not, before a download stops trying by itself
+RESERVE_SECONDS = 5.0  # how often a transfer works out again the free disk it must leave
 
 
 @dataclass
 class _Worker:
     stop: threading.Event = field(default_factory=threading.Event)
     wish: str | None = None  # "pause", "cancel" or "shutdown": why it was stopped
-    reserve: int = 0  # the free disk this run leaves, worked out as it starts
+    reserve: int = 0  # the free disk this run leaves, worked out as it starts and every `RESERVE_SECONDS`
+    reserve_at: float = 0.0
     thread: threading.Thread | None = None
+
+
+def _unsafe_error(error: UnsafeFile) -> dict:
+    return {"code": "unsafe_file", "message": f"This download's {error}, so the lab will not read or write it.",
+            "hint": "Cancel the download; the lab writes only plain files in its own folder."}  # fmt: skip
 
 
 def _conflict(message: str, hint: str | None = None) -> LabError:
@@ -199,14 +210,16 @@ class DownloadService(DownloadRecords):
             checkpoint = None
         return max(self.reserve_bytes, hardware.WARN_CHECKPOINTS * checkpoint if checkpoint else 0)
 
-    def pending_bytes(self, except_id: str | None = None) -> int:
-        """What the downloads under way (all unfinished ones but `except_id`) have still to write."""
+    def pending_bytes(self, except_id: str | None = None, except_dataset: str | None = None) -> int:
+        """What the downloads under way have still to write: every unfinished one but
+        `except_id`, and but those made for `except_dataset` (counted by its build)."""
         with self._lock:
             return sum(
                 max(0, r["total_bytes"] - r["received_bytes"])
                 for r in self._records.values()
                 if r["state"] in UNFINISHED and r["id"] != except_id and r.get("total_bytes") is not None
-            )
+                and (except_dataset is None or (r.get("purpose") or {}).get("dataset_id") != except_dataset)
+            )  # fmt: skip
 
     def check_room(self, needed: int, except_id: str | None = None) -> None:
         """Refuse, with the numbers, `needed` more bytes on the disk that, with what the
@@ -265,7 +278,7 @@ class DownloadService(DownloadRecords):
                 "sha256_expected": sha256.lower() if sha256 else None, "sha256_actual": None,
                 "etag": None, "last_modified": None, "served_by": None, "served_bytes": None, "resumed_at": None,
                 "attempts": 0, "next_attempt_at": None, "error": None, "refetched": False,
-                "placed_at": None, "placed": None, "limit_bytes": limit,
+                "placed_at": None, "placed": None, "limit_bytes": limit, "attempts_made": 0, "best_bytes": 0,
                 "created_at": now, "order": time.time_ns(), "started_at": None, "finished_at": None, "updated_at": now, "events": [],
             }  # fmt: skip
             self.folder_of(record).mkdir(parents=True, exist_ok=True)
@@ -354,7 +367,11 @@ class DownloadService(DownloadRecords):
             if record["state"] != "needs_attention":
                 raise _conflict(f"This download is {record['state'].replace('_', ' ')}; only one that needs attention can be retried.")
             if record.get("total_bytes") is not None:
-                self.check_room(max(0, record["total_bytes"] - (_size(self.part_path(record)) or 0)), download_id)
+                try:
+                    held = self.own_size(record, self.part_path(record)) or 0
+                except UnsafeFile as error:
+                    raise LabError("unsafe_file", _unsafe_error(error)["message"], _unsafe_error(error)["hint"], status=409) from None
+                self.check_room(max(0, record["total_bytes"] - held), download_id)
             record.update(attempts=0, attempts_made=0, best_bytes=0, next_attempt_at=None, error=None, refetched=False)
             self._set_state(record, "queued", "Retried.")
             return self.to_dto(record)
@@ -378,6 +395,26 @@ class DownloadService(DownloadRecords):
             self._samples_path(download_id).unlink(missing_ok=True)
             del self._records[download_id]
             self.bus.publish({"type": "download.removed", "download_id": download_id})
+
+    def remove_set_aside(self, record_id: str) -> None:
+        """Remove a record set aside at start-up (`set_aside`): its file, its reason, and,
+        for an id of the lab's own form, the download's own folder `files/<id>/` (a link
+        there is removed as a link; nothing it leads to is touched)."""
+        import shutil
+
+        with self._lock:
+            listed = {entry["id"] for entry in self.set_aside()}
+            if record_id not in listed:
+                raise LabError("download_not_found", f"No record set aside is called {record_id!r}.", status=404)
+            (self.root / (record_id + QUARANTINED)).unlink(missing_ok=True)
+            (self.root / (record_id + QUARANTINED + ".reason")).unlink(missing_ok=True)
+            if _ID_FORM.fullmatch(record_id):
+                folder = self.root / FILES / record_id
+                if folder.is_symlink():
+                    folder.unlink()
+                elif folder.is_dir() and folder.resolve().parent == (self.root / FILES).resolve():
+                    shutil.rmtree(folder)  # removes links inside as links, without following them
+            self.bus.publish({"type": "download.removed", "download_id": record_id})
 
     def pause_all(self) -> int:
         with self._lock:
@@ -504,7 +541,12 @@ class DownloadService(DownloadRecords):
             if now - self._last_publish.get(record["id"], 0.0) >= PUBLISH_SECONDS:
                 self._announce(record)
 
-    def _check_disk(self, reserve: int) -> None:
+    def _check_disk(self, worker: _Worker) -> None:
+        """Every 8 MB written: the free disk against the reserve, which is worked out again
+        every few seconds, so a run queued after the download began is protected too."""
+        if time.monotonic() - worker.reserve_at >= RESERVE_SECONDS:
+            worker.reserve, worker.reserve_at = self.reserve(), time.monotonic()
+        reserve = worker.reserve
         free = hardware._probe(self.free_bytes, self.root)
         if free is not None and free < reserve:
             raise fetcher.DiskLow(
@@ -528,13 +570,16 @@ class DownloadService(DownloadRecords):
             url=record["url"],
             part=self.part_path(record),
             expected_bytes=record.get("expected_bytes"),
-            max_bytes=record.get("limit_bytes") or self.max_bytes,
+            # The download's own limit (0 means nothing may be taken), else the per-dataset cap.
+            max_bytes=self.max_bytes if record.get("limit_bytes") is None else min(record["limit_bytes"], self.max_bytes),
+            open_part=lambda append: self.open_own(record, self.part_path(record), "ab" if append else "wb"),
+            part_size=lambda: self.own_size(record, self.part_path(record)) or 0,
             should_stop=worker.stop.is_set,
             throttle=self.limiter.reserve,
             progress=lambda received, total: self._progress(record, received, total),
             remember=remember,
             note=note,
-            check_disk=lambda: self._check_disk(worker.reserve),
+            check_disk=lambda: self._check_disk(worker),
             discard=lambda: self._remove(record, self.part_path(record)),
             limit_generation=lambda: self.limiter.generation,
             etag=record.get("etag"),
@@ -550,7 +595,7 @@ class DownloadService(DownloadRecords):
         thread keeps its speed; the stop flag is looked at between blocks."""
         digest = hashlib.sha256()
         done = 0
-        with open(path or self.part_path(record), "rb") as file:
+        with self.open_own(record, path or self.part_path(record), "rb") as file:
             while block := file.read(HASH_BLOCK):
                 if worker.stop.is_set():
                     raise fe.FetchStopped
@@ -577,7 +622,7 @@ class DownloadService(DownloadRecords):
         """Whether the file already at its final name is this download, whole: its size
         and checksum (where they are known) are the ones expected."""
         expected = record.get("expected_bytes")
-        if expected is not None and final.stat().st_size != expected:
+        if expected is not None and self.own_size(record, final) != expected:
             return False
         self._advance(record, worker, ("running",), "verifying", "The file was already in place when the lab stopped; it is checked again.")
         sha256 = self._hash(record, worker, final)
@@ -594,7 +639,7 @@ class DownloadService(DownloadRecords):
             with self._lock:
                 record["checked_bytes"] = 0
             self._advance(record, worker, ("running",), "verifying")
-            size = _size(self.part_path(record)) or 0
+            size = self.own_size(record, self.part_path(record)) or 0
             expected = record.get("expected_bytes")
             sha256 = self._hash(record, worker)
             problem = None
@@ -626,7 +671,12 @@ class DownloadService(DownloadRecords):
         outcome: tuple = ("stopped",)
         with self._lock:
             record = self._records[download_id]
-            started_with = _size(self.part_path(record)) or 0
+            try:
+                started_with = self.own_size(record, self.part_path(record)) or 0
+            except UnsafeFile as error:  # made a link since the lab started: never followed
+                self._workers.pop(download_id, None)
+                self._finish(record, worker, ("attention", _unsafe_error(error)), 0)
+                return
             if worker.stop.is_set() or record["state"] != "queued":  # paused or cancelled before it began
                 self._workers.pop(download_id, None)
                 self._finish(record, worker, outcome, started_with)
@@ -634,21 +684,20 @@ class DownloadService(DownloadRecords):
             if record.get("started_at") is None:
                 record["started_at"] = _now()
             record["next_attempt_at"] = None
-            record["attempts_made"] = record.get("attempts_made", 0) + 1
             self._speed[download_id] = deque()
             self._set_state(record, "running")
             self._sample(record, force=True)
         try:
             part, final = self.part_path(record), self.file_path(record)
             self.folder_of(record).mkdir(parents=True, exist_ok=True)
-            if final.exists():
+            if self.own_size(record, final) is not None:  # refuses a link or anything but a plain file
                 # Put in place, but the lab stopped before it said so: checked again where it is.
-                if not part.exists() and self._inside(record, final) and self._in_place_and_whole(record, worker, final):
+                if self.own_size(record, part) is None and self._in_place_and_whole(record, worker, final):
                     outcome = ("completed",)
                     return
                 raise fetcher.Attention("file_exists", f"A file is already at {record['file_path']}; the lab will not overwrite it.")
             total = record.get("total_bytes")
-            needed = max(0, total - (_size(part) or 0)) if total is not None else 0
+            needed = max(0, total - (self.own_size(record, part) or 0)) if total is not None else 0
             reserve = self.reserve()
             free = hardware._probe(self.free_bytes, self.root)
             if free is not None and free - needed - self.pending_bytes(record["id"]) < reserve:
@@ -657,9 +706,9 @@ class DownloadService(DownloadRecords):
                     f"{hardware.gigabytes(self.pending_bytes(record['id']))} for the other downloads under way), and the disk has "
                     f"{hardware.gigabytes(free)} free, of which the lab leaves {hardware.gigabytes(reserve)}."
                 )
-            worker.reserve = reserve
+            worker.reserve, worker.reserve_at = reserve, time.monotonic()
             self._fetch_and_check(record, worker)
-            self._durable(self.part_path(record))  # on the disk itself before it takes its final name
+            self._durable(record, self.part_path(record))  # on the disk itself before it takes its final name
             with self._lock:
                 if worker.stop.is_set() or record["state"] != "verifying":
                     raise fe.FetchStopped
@@ -671,6 +720,8 @@ class DownloadService(DownloadRecords):
             outcome = ("retry", str(error))
         except fetcher.Attention as error:
             outcome = ("attention", {"code": error.code, "message": error.message, "hint": error.hint})
+        except UnsafeFile as error:
+            outcome = ("attention", _unsafe_error(error))
         except OSError as error:
             if fetcher.is_disk_full(error):
                 outcome = ("attention", {"code": "disk_low", "message": "The disk is full, so the download was stopped. The part already downloaded is kept.",
@@ -715,7 +766,11 @@ class DownloadService(DownloadRecords):
             # again, only if the partial file kept is larger than it has ever been: a server
             # that ignores ranges and drops at random points cannot keep it trying for ever,
             # and nor can anything else, past `TOTAL_ATTEMPTS` in all.
-            kept = _size(self.part_path(record)) or 0
+            record["attempts_made"] = record.get("attempts_made", 0) + 1  # failed attempts only: not pauses or restarts
+            try:
+                kept = self.own_size(record, self.part_path(record)) or 0
+            except UnsafeFile:
+                kept = 0
             grew = kept > max(started_with, record.get("best_bytes", 0))
             record["best_bytes"] = max(kept, record.get("best_bytes", 0))
             record["attempts"] = 1 if grew else record.get("attempts", 0) + 1

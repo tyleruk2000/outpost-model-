@@ -642,7 +642,7 @@ def api(lab, monkeypatch):
 
 def test_the_lists_and_the_controls_over_http(site, api):
     lab, service, recorder = api
-    assert lab.client.get("/api/downloads").json() == {"in_progress": [], "needs_attention": [], "history": [], "history_total": 0}
+    assert lab.client.get("/api/downloads").json() == {"in_progress": [], "needs_attention": [], "history": [], "history_total": 0, "set_aside": []}
     site.files["f.bin"] = Served(payload(300_000), rate=300_000)
     started = service.start(site.url("f.bin"), "A file", "f.bin", expected_bytes=300_000)
     until(lambda: service.get(started["id"])["state"] == "running")
@@ -1031,7 +1031,7 @@ def test_a_record_whose_path_leads_outside_is_set_aside_and_never_acted_on(tmp_p
             assert caught.value.code == "download_not_found"
             with pytest.raises(LabError):
                 service.cancel(download_id)
-            assert (data / "downloads" / f"{download_id}.json.quarantined").is_file()
+            assert (data / "downloads" / f"{download_id}.quarantined").is_file()
         service.forget_dataset("d0d0d0d0d0d0")
         time.sleep(0.2)  # the queue has had its chance to act on any of them
         assert victim.read_text(encoding="utf-8") == "keep me"
@@ -1216,9 +1216,15 @@ def test_running_low_on_disk_while_a_dataset_is_read_stops_it_and_removes_what_i
     folder = tmp_path / "texts"
     folder.mkdir()
     (folder / "a.txt").write_text("words " * 2_000_000, encoding="utf-8")  # 12 MB: read in the background
+    real_room = builds._check_room
+
+    def room(*args, **kwargs):
+        real_room(*args, **kwargs)
+        if args[-1] == "now its sources are in":
+            free["bytes"] = 500_000  # from here, while the child reads: something else filled the disk
+
+    monkeypatch.setattr(builds, "_check_room", room)
     dataset_id = lab.client.post("/api/datasets", json={"name": "big", "sources": [{"type": "folder", "path": str(folder)}]}).json()["id"]
-    until(lambda: any(path.name.startswith(".staging-") for path in (lab.data_dir / "datasets").iterdir()))
-    free["bytes"] = 500_000  # something else filled the disk
     info = made(lab, dataset_id, timeout=10)
     assert info.status == "failed" and info.error["code"] == "disk_low" and "what it had written was removed" in info.error["message"]
     assert not any(path.name.startswith(".staging-") for path in (lab.data_dir / "datasets").iterdir())
@@ -1262,3 +1268,160 @@ def test_the_worker_says_how_large_a_checkpoint_of_the_run_ahead_is(lab):
     finally:
         lab.client.post(f"/api/runs/{second['id']}/stop")
         lab.client.post(f"/api/runs/{first['id']}/stop")
+
+
+# ---------------------------------------------------------------- links in place of a download's own files
+
+
+def victim_file(tmp_path, content: bytes = b"theirs!!") -> object:
+    victim = tmp_path / "outside" / "victim.bin"
+    victim.parent.mkdir(exist_ok=True)
+    victim.write_bytes(content)
+    return victim
+
+
+def test_a_running_download_whose_part_is_a_link_is_set_aside_at_start_up(site, manager, tmp_path):
+    import json
+
+    site.files["f.bin"] = Served(payload(30_000))
+    victim = victim_file(tmp_path)
+    first = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = first.start(site.url("f.bin"), "F", "f.bin", expected_bytes=30_000)
+    record_path = first.root / f"{made['id']}.json"
+    record = json.loads(record_path.read_text())
+    record["state"] = "running"  # as the lab left it, mid-transfer
+    record_path.write_text(json.dumps(record))
+    (first.data_dir / (made["file_path"] + ".part")).symlink_to(victim)
+    second = manager()
+    time.sleep(0.3)
+    assert victim.read_bytes() == b"theirs!!" and site.requests == []
+    assert [entry["id"] for entry in second.set_aside()] == [made["id"]] and "partial file" in second.set_aside()[0]["reason"]
+
+
+def test_a_part_made_a_link_while_paused_is_refused_on_resume(site, tmp_path):
+    site.files["f.bin"] = Served(payload(30_000))
+    victim = victim_file(tmp_path)
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=30_000)
+    service.pause(made["id"])
+    service.start_scheduler()
+    try:
+        (service.data_dir / (made["file_path"] + ".part")).symlink_to(victim)
+        service.resume(made["id"])
+        done = settle(service, made["id"])
+        assert done["state"] == "needs_attention" and done["error"]["code"] == "unsafe_file"
+        assert victim.read_bytes() == b"theirs!!" and site.requests == []
+    finally:
+        service.close()
+
+
+def test_a_final_file_that_is_a_link_is_never_hashed_or_taken_as_in_place(site, tmp_path):
+    victim = victim_file(tmp_path, payload(30_000))
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=30_000, sha256=hashlib.sha256(victim.read_bytes()).hexdigest())
+    (service.data_dir / made["file_path"]).symlink_to(victim)  # of the right size and checksum, even
+    hashed = []
+    real = service._hash
+    service._hash = lambda *args, **kwargs: hashed.append(1) or real(*args, **kwargs)
+    service.start_scheduler()
+    try:
+        done = settle(service, made["id"])
+        assert done["state"] == "needs_attention" and done["error"]["code"] == "unsafe_file" and hashed == []
+        assert victim.read_bytes() == payload(30_000)
+    finally:
+        service.close()
+    again = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)  # and at the next start, it is set aside
+    assert [entry["id"] for entry in again.set_aside()] == [made["id"]]
+
+
+def test_a_set_aside_record_can_be_removed_with_its_own_folder_only(tmp_path):
+    victim = victim_file(tmp_path)
+    data = tmp_path / "data"
+    folder = data / "downloads" / "files" / "cccccccccccc"
+    folder.mkdir(parents=True)
+    (folder / "f.bin.part").symlink_to(victim)
+    crafted(data, "cccccccccccc", state="running", file_path="downloads/files/cccccccccccc/f.bin", file_name="f.bin")
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    (entry,) = service.set_aside()
+    assert entry["id"] == "cccccccccccc" and "is a link" in entry["reason"]
+    service.remove_set_aside("cccccccccccc")
+    assert service.set_aside() == [] and not folder.exists() and victim.read_bytes() == b"theirs!!"
+    with pytest.raises(LabError):
+        service.remove_set_aside("../../outside")
+
+
+def test_a_cancelled_download_whose_files_were_left_has_them_removed_at_start_up(site, tmp_path):
+    import json
+
+    service = dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    made = service.start(site.url("f.bin"), "F", "f.bin")
+    part = service.data_dir / (made["file_path"] + ".part")
+    part.write_bytes(b"half")
+    record_path = service.root / f"{made['id']}.json"
+    record = json.loads(record_path.read_text())
+    record["state"] = "cancelled"  # the lab died before the transfer removed its part
+    record_path.write_text(json.dumps(record))
+    dl.DownloadService(tmp_path / "data", **FAST_OPTIONS)
+    assert not part.exists()
+
+
+def test_a_record_with_a_field_of_the_wrong_kind_is_set_aside(tmp_path):
+    data = tmp_path / "data"
+    crafted(data, "dddddddddddd", state="queued", file_path="downloads/files/dddddddddddd/f.bin", file_name="f.bin", total_bytes="lots")
+    service = dl.DownloadService(data, **FAST_OPTIONS)
+    assert service.pending_bytes() == 0 and "total_bytes" in service.set_aside()[0]["reason"]
+
+
+# ---------------------------------------------------------------- a download's own limit
+
+
+def test_a_stated_length_over_the_downloads_limit_is_refused_before_any_of_it(site, manager):
+    site.files["f.bin"] = Served(payload(300_000))
+    service = manager()
+    made = service.start(site.url("f.bin"), "F", "f.bin", limit_bytes=100_000)
+    done = settle(service, made["id"])
+    assert done["state"] == "needs_attention" and done["error"]["code"] == "too_large" and "None of it was taken" in done["error"]["message"]
+    assert not (service.data_dir / (made["file_path"] + ".part")).exists()
+    nothing = settle(service, service.start(site.url("f.bin"), "F", "g.bin", limit_bytes=0)["id"])
+    assert nothing["error"]["code"] == "too_large"
+
+
+def test_retrying_a_dataset_counts_only_what_its_downloads_still_have_to_write(site, api, small_limits):
+    from modellab.datasets import builds, store
+
+    lab, service, _ = api
+    text = story_text(200_000, seed=31)
+    site.files["big.txt"] = Served(text, rate=400_000)
+    source = {"type": "url", "url": site.url("big.txt"), "confirmed_bytes": len(text)}
+    dataset_id = lab.client.post("/api/datasets", json={"name": "big", "sources": [source]}).json()["id"]
+    until(lambda: service.for_dataset(dataset_id) and service.for_dataset(dataset_id)[0]["received_bytes"] > 0)
+    store.stop_building(lab.data_dir)
+    site.files["big.txt"].rate = None
+    settle(service, service.for_dataset(dataset_id)[0]["id"])
+    builds.fail_interrupted_builds(lab.data_dir)
+    # Room for the records (150 kB) but not for the file again as well (350 kB).
+    service.reserve_bytes = 0
+    service.free_bytes = lambda path: 250_000
+    r = lab.client.post(f"/api/datasets/{dataset_id}/retry")
+    assert r.status_code == 200, r.json()
+    assert made(lab, dataset_id).status == "ready"
+
+
+def test_the_sources_together_over_the_cap_are_named_as_several(site, api, small_limits, monkeypatch):
+    lab, _, _ = api
+    monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", "500000")
+    sources = [{"type": "url", "url": site.url(name), "confirmed_bytes": 300_000} for name in ("a.txt", "b.txt")]
+    message = lab.client.post("/api/datasets", json={"name": "two", "sources": sources}).json()["error"]["message"]
+    assert message.startswith("The sources together come to ")
+
+
+def test_a_set_aside_record_is_listed_and_removed_over_http(api):
+    lab, _, _ = api
+    crafted(lab.data_dir, "eeeeeeeeeeee", state="queued", file_path="../x", file_name="x")
+    service = dl.open_service(lab.data_dir, None, **FAST_OPTIONS)
+    lab.app.state.downloads = service
+    (entry,) = lab.client.get("/api/downloads").json()["set_aside"]
+    assert entry["id"] == "eeeeeeeeeeee" and "file path" in entry["reason"]
+    assert lab.client.delete("/api/downloads/set-aside/eeeeeeeeeeee").json() == {"ok": True}
+    assert lab.client.get("/api/downloads").json()["set_aside"] == []
+    assert lab.client.delete("/api/downloads/set-aside/eeeeeeeeeeee").status_code == 404
