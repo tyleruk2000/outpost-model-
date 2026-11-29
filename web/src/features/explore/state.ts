@@ -11,6 +11,11 @@
  * here with the very tokens the model read and wrote, which the text would not always
  * cut back into (`text` comes too, for the prompt box).
  *
+ * Surprise keeps what it scores and what it compares with: `ssrc=training|prompt|own`,
+ * `stext=<text>` for a text of one's own (short enough for an address), and
+ * `scmp=<run>:<step>` for the second checkpoint. Neurons keeps the open one:
+ * `nlayer=<n>&neuron=<n>`, both counted from 0 as the server counts them.
+ *
  * With no `run`, the newest run that has a checkpoint is opened; with no `step`, its
  * latest checkpoint; with no `text`, a short default prompt; with no `pos`, the last
  * token.
@@ -41,6 +46,23 @@ export interface ExploreParams {
   off: string | null;
   /** What replaces them: "mean" for their average; null for zeros, the default. */
   mode: "mean" | null;
+  /** What Surprise scores: the training text's opening, the prompt, or a text of one's own (`stext`); null for the default. */
+  ssrc: SurpriseSource | null;
+  stext: string | null;
+  /** The checkpoint Surprise compares with, as `<run>:<step>`; null for none. */
+  scmp: string | null;
+  /** The layer (from 0) and neuron the Neurons panel has open; null for its defaults. */
+  nlayer: number | null;
+  neuron: number | null;
+}
+
+export const SURPRISE_SOURCES = ["training", "prompt", "own"] as const;
+export type SurpriseSource = (typeof SURPRISE_SOURCES)[number];
+
+/** `run:step` as its parts; null unless it is an id, a colon and a whole number. */
+export function parseCheckpoint(value: string | null): { runId: string; step: number } | null {
+  const match = value?.match(/^([^:]+):(\d+)$/);
+  return match ? { runId: match[1] as string, step: Number(match[2]) } : null;
 }
 
 function whole(value: string | null): number | null {
@@ -69,6 +91,11 @@ export function readParams(search: URLSearchParams): ExploreParams {
     pos2: whole(search.get("pos2")),
     off: search.get("off") || null,
     mode: search.get("mode") === "mean" ? "mean" : null,
+    ssrc: SURPRISE_SOURCES.includes(search.get("ssrc") as SurpriseSource) ? (search.get("ssrc") as SurpriseSource) : null,
+    stext: search.get("stext") || null,
+    scmp: parseCheckpoint(search.get("scmp")) ? search.get("scmp") : null,
+    nlayer: whole(search.get("nlayer")),
+    neuron: whole(search.get("neuron")),
   };
 }
 

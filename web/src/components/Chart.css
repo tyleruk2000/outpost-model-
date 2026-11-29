@@ -39,6 +39,7 @@
 .chart__tick text,
 .chart__label,
 .chart__marker text,
+.chart__reference-aside,
 .chart__reference text {
   fill: var(--ink-3);
   font-family: var(--font-mono);

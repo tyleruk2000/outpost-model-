@@ -1,12 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { InspectRequest, KindInfo, RunInfo, SurpriseRequest, SurpriseToken } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
-import { changeShades, formatChance, hardest, NOTHING_BEFORE, surpriseShades } from "./Surprise";
+import { changeShades, chooseSource, directionOf, formatChance, hardest, NOTHING_BEFORE, PAGE_TOKENS, surpriseShades } from "./Surprise";
 
 const NEW = "aaaaaaaaaaaa";
 const PREVIEW = "To be, or not";
@@ -65,7 +65,8 @@ function surpriseRoute(requests: SurpriseRequest[]) {
     const losses = tokens.flatMap((token) => (token.loss === null ? [] : [token.loss]));
     const mean = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : null;
     const comparing = body.step2 !== undefined;
-    const second = comparing ? scored(text, -0.5) : null;
+    // The second checkpoint (an earlier one, in these tests) is half a nat more surprised everywhere.
+    const second = comparing ? scored(text, 0.5) : null;
     return {
       body: {
         tokens,
@@ -73,16 +74,17 @@ function surpriseRoute(requests: SurpriseRequest[]) {
         mean_loss: mean,
         perplexity: mean === null ? null : Math.exp(mean),
         uniform_loss: LN10,
-        windows: 1,
+        // Context 8, stride 4, as the server windows it.
+        windows: tokens.length <= 8 ? 1 : Math.ceil((tokens.length - 8) / 4) + 1,
         stride: 4,
         truncated: false,
         second,
-        second_mean_loss: comparing && mean !== null ? mean - 0.5 : null,
+        second_mean_loss: comparing && mean !== null ? mean + 0.5 : null,
         second_windows: comparing ? 1 : null,
         second_stride: comparing ? 4 : null,
         second_compared_by: comparing ? "tokeniser" : null,
         same_windows: comparing ? true : null,
-        difference_mean: comparing ? -0.5 : null,
+        difference_mean: comparing ? 0.5 : null,
       },
     };
   };
@@ -100,14 +102,29 @@ function routes(requests: SurpriseRequest[], overrides: FakeRoutes = {}): FakeRo
   };
 }
 
+function Address() {
+  const location = useLocation();
+  return <output data-testid="address">{location.search}</output>;
+}
+
 function renderAt(path: string) {
   return renderWithApp(
     <Routes>
-      <Route path="/explore/*" element={<ExploreScreen />} />
+      <Route
+        path="/explore/*"
+        element={
+          <>
+            <ExploreScreen />
+            <Address />
+          </>
+        }
+      />
     </Routes>,
     { path },
   );
 }
+
+const address = () => new URLSearchParams(screen.getByTestId("address").textContent ?? "");
 
 async function panel() {
   return screen.findByRole("region", { name: "Surprise" });
@@ -137,8 +154,8 @@ describe("Surprise", () => {
     expect(tokens[12]).toHaveAccessibleDescription(/surprise 12\.00 nats, probability 1 in 162,755, rank 12/);
     const view = await panel();
     expect(view).toHaveTextContent("Mean surprise: this is the loss6.50 nats = 9.38 bits");
-    expect(view).toHaveTextContent("Uniform guess, ln V2.30 nats");
-    expect(view).toHaveTextContent("read in one go");
+    expect(view).toHaveTextContent("Uniform guess, ln Vln 10 = 2.30 nats");
+    expect(view).toHaveTextContent("read in 3 windows of 8 tokens starting every 4");
   });
 
   it("posts text typed into the box and shades its tokens by surprise", async () => {
@@ -194,15 +211,20 @@ describe("Surprise", () => {
     await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 200, text: PREVIEW, step2: 100 }));
     const changed = await strip("Tokens of the text, shaded by the change in surprise");
     const tokens = within(changed).getAllByRole("option");
-    // Every token is half a nat less surprising: the bottom of a scale of ±0.5.
+    // Counted later less earlier: training made every token half a nat less surprising, the bottom of a scale of ±0.5.
     expect(tokens[2]).toHaveClass("token--div-0");
-    expect(tokens[2]).toHaveAccessibleDescription(/change −0\.50 nats \(2\.00 here, 1\.50 at the second checkpoint\)/);
-    expect(within(view).getByRole("img", { name: /Colour scale from −0\.50 to \+0\.50, change in surprise/ })).toBeInTheDocument();
-    expect(view).toHaveTextContent("Change in the mean−0.50 nats");
+    expect(tokens[2]).toHaveAccessibleDescription(/change −0\.50 nats \(2\.50 at step 100, 2\.00 at step 200\)/);
+    expect(
+      within(view).getByRole("img", { name: /Colour scale from −0\.50 to \+0\.50, change in surprise, in nats: step 200's less step 100's; below 0, training made the token less surprising/ }),
+    ).toBeInTheDocument();
+    expect(view).toHaveTextContent("Change in the mean, step 200 less step 100−0.50 nats");
+    // The comparison is in the address.
+    expect(address().get("scmp")).toBe(`${NEW}:100`);
     await userEvent.selectOptions(within(view).getByRole("combobox", { name: "Second checkpoint" }), "200");
     await waitFor(() => expect(requests.at(-1)?.step2).toBe(200));
     await userEvent.click(within(view).getByRole("button", { name: "Stop comparing" }));
     await strip();
+    expect(address().get("scmp")).toBeNull();
   });
 
   it("sends another run as run2", async () => {
@@ -213,6 +235,50 @@ describe("Surprise", () => {
     await strip();
     await userEvent.selectOptions(within(await panel()).getByRole("combobox", { name: "Second run" }), OTHER);
     await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 200, text: PREVIEW, step2: 200, run2: OTHER }));
+  });
+
+  it("scores the prompt as the panels' own token ids when Explore holds them", async () => {
+    const requests: SurpriseRequest[] = [];
+    fakeFetch(routes(requests, { "POST /api/inspect": inspectRoute() }));
+    renderAt(`/explore?run=${NEW}&ids=4,5,6&text=Hi!`);
+    await strip();
+    await userEvent.click(within(await panel()).getByRole("button", { name: "Use the prompt" }));
+    await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 200, ids: [4, 5, 6] }));
+    expect(address().get("ssrc")).toBe("prompt");
+    expect(await panel()).toHaveTextContent("The prompt is scored as the token ids the panels above read.");
+  });
+
+  it("keeps a text of one's own in the address, and the scored texts when the checkpoint changes", async () => {
+    const requests: SurpriseRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt(`/explore?run=${NEW}&ssrc=own&stext=Hello`);
+    await waitFor(() => expect(requests[0]).toEqual({ run_id: NEW, step: 200, text: "Hello" }));
+    await strip();
+    await userEvent.click(within(await panel()).getByRole("button", { name: "Use the training text's opening" }));
+    await waitFor(() => expect(requests.at(-1)?.text).toBe(PREVIEW));
+    expect(address().get("ssrc")).toBe("training");
+    expect(address().get("stext")).toBeNull();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checkpoint" }), "100");
+    await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 100, text: PREVIEW }));
+    const scoredTexts = await within(await panel()).findByRole("table", { name: /Texts scored here/ });
+    await waitFor(() => expect(within(scoredTexts).getAllByRole("row")).toHaveLength(4));
+    expect(scoredTexts).toHaveTextContent("step 100");
+    expect(scoredTexts).toHaveTextContent("step 200");
+    expect(await panel()).toHaveTextContent("not a measure of memorising on its own");
+  });
+
+  it("says how a long text was windowed, and shows it a page at a time", async () => {
+    const long = "abcdefghij".repeat(150);
+    fakeFetch(routes([]));
+    renderAt(`/explore?run=${NEW}&ssrc=own&stext=${long}`);
+    const tokens = within(await strip()).getAllByRole("option");
+    expect(tokens).toHaveLength(PAGE_TOKENS);
+    const view = await panel();
+    expect(view).toHaveTextContent("so it was read in 374 windows of 8 tokens starting every 4");
+    expect(view).toHaveTextContent("Tokens 1–1,000 of 1,500");
+    await userEvent.click(within(view).getByRole("button", { name: "Next tokens" }));
+    expect(view).toHaveTextContent("Tokens 1,001–1,500 of 1,500");
+    expect(within(await strip()).getAllByRole("option")).toHaveLength(500);
   });
 
   it("shows the limit when the text is too long", async () => {
@@ -250,7 +316,13 @@ describe("Surprise's arithmetic", () => {
     const tokens = scored("abcd");
     expect(surpriseShades(tokens, 3).map((shade) => shade.step)).toEqual([null, 3, 6, 8]);
     const second = scored("abcd", 1);
-    expect(changeShades(tokens, second, 1).map((shade) => shade.step)).toEqual([null, 8, 8, 8]);
+    const later = { sign: 1 as const, from: "step 100", to: "step 200", sameRun: true };
+    expect(changeShades(tokens, second, 1, later).map((shade) => shade.step)).toEqual([null, 8, 8, 8]);
+    expect(changeShades(tokens, second, 1, { ...later, sign: -1 }).map((shade) => shade.step)).toEqual([null, 0, 0, 0]);
+    expect(directionOf("r", 200, { runId: "r", step: 100 }, "x")).toMatchObject({ sign: -1, from: "step 100", to: "step 200" });
+    expect(directionOf("r", 100, { runId: "r", step: 200 }, "x")).toMatchObject({ sign: 1, from: "step 100", to: "step 200" });
+    expect(chooseSource("own", null, "p")).toBe("training");
+    expect(chooseSource("training", null, null)).toBe("prompt");
     expect(hardest(tokens)).toEqual([3, 2, 1]);
     expect(formatChance(0.123)).toBe("12.3%");
     expect(formatChance(0.00001)).toBe("1 in 100,000");

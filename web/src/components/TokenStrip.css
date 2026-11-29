@@ -126,7 +126,8 @@
   z-index: 3;
   display: none;
   inline-size: max-content;
-  max-inline-size: 40ch;
+  /* At most half the window: it opens towards the side with more room (placeTip), so it never runs off it. */
+  max-inline-size: min(40ch, calc(50vw - var(--space-3)));
   padding: var(--space-1) var(--space-3);
   background: var(--surface-raised);
   border: var(--line-width) solid var(--line-2);

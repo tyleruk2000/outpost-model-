@@ -20,6 +20,11 @@ describe("readParams", () => {
       pos2: 2,
       off: "h0.1,m2",
       mode: "mean",
+      ssrc: null,
+      stext: null,
+      scmp: null,
+      nlayer: null,
+      neuron: null,
     });
   });
 
@@ -36,7 +41,18 @@ describe("readParams", () => {
       pos2: null,
       off: null,
       mode: null,
+      ssrc: null,
+      stext: null,
+      scmp: null,
+      nlayer: null,
+      neuron: null,
     });
+  });
+
+  it("reads Surprise's and Neurons' state", () => {
+    const read = readParams(new URLSearchParams("ssrc=own&stext=Hello&scmp=abc:200&nlayer=1&neuron=42"));
+    expect(read).toMatchObject({ ssrc: "own", stext: "Hello", scmp: "abc:200", nlayer: 1, neuron: 42 });
+    expect(readParams(new URLSearchParams("ssrc=other&scmp=abc&nlayer=-1"))).toMatchObject({ ssrc: null, scmp: null, nlayer: null });
   });
 });
 

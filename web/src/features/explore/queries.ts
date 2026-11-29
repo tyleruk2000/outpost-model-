@@ -240,16 +240,20 @@ export interface SecondCheckpoint {
   step: number | null;
 }
 
+/** What Surprise scores: a text, or token ids (the prompt as the panels hold it). */
+export type SurpriseInput = { text: string } | { ids: number[] };
+
 /**
- * How surprised the model is by each token of `text` (`POST /api/inspect/surprise`),
+ * How surprised the model is by each token of `input` (`POST /api/inspect/surprise`),
  * and with `second`, another checkpoint's surprise on the same tokens: `step2`, and
  * `run2` only for another run.
  */
-export function surpriseQuery(runId: string, step: number, text: string, second: SecondCheckpoint | null) {
+export function surpriseQuery(runId: string, step: number, input: SurpriseInput, second: SecondCheckpoint | null) {
+  const key = "ids" in input ? `ids:${input.ids.join(",")}` : `text:${input.text}`;
   return {
-    queryKey: ["explore", "surprise", runId, step, text, second?.runId ?? null, second?.step ?? null] as const,
+    queryKey: ["explore", "surprise", runId, step, key, second?.runId ?? null, second?.step ?? null] as const,
     queryFn: ({ signal }: Signal) => {
-      const body: SurpriseRequest = { run_id: runId, step, text };
+      const body: SurpriseRequest = { run_id: runId, step, ...input };
       if (second) {
         body.step2 = second.step;
         if (second.runId !== runId) body.run2 = second.runId;

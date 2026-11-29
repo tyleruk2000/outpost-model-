@@ -71,6 +71,29 @@ describe("LineChart", () => {
     expect(screen.getByText("ln 96 = 4.56")).toBeInTheDocument();
   });
 
+  it("can write the reference labels beside the plot, clear of the data, moved apart where they would overlap", () => {
+    const { container } = render(
+      <LineChart
+        series={[training]}
+        xLabel="Step"
+        yLabel="Loss"
+        references={[
+          { y: 4.56, label: "uniform" },
+          { y: 4.55, label: "mean" },
+        ]}
+        referenceLabelsAside
+      />,
+    );
+    expect(container.querySelectorAll(".chart__reference text")).toHaveLength(0);
+    const aside = [...container.querySelectorAll(".chart__reference-aside")];
+    expect(aside.map((label) => label.textContent)).toEqual(["uniform", "mean"]);
+    const overlay = container.querySelector(".chart__overlay");
+    const plotWidth = Number(overlay?.getAttribute("width"));
+    for (const label of aside) expect(Number(label.getAttribute("x"))).toBeGreaterThan(plotWidth);
+    const [a, b] = aside.map((label) => Number(label.getAttribute("y")));
+    expect(Math.abs((a ?? 0) - (b ?? 0))).toBeGreaterThanOrEqual(12);
+  });
+
   it("puts ticks at powers of ten on a log scale", () => {
     const wide = { name: "Learning rate", points: [{ x: 1, y: 0.0001 }, { x: 2, y: 0.1 }] };
     const { container } = render(<LineChart series={[wide]} xLabel="Step" yLabel="Learning rate" logY />);

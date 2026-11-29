@@ -18,7 +18,7 @@
  *   surprise less this one's) on the diverging scale.
  */
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import type { RunInfo, SurpriseResult, SurpriseToken } from "../../api/types";
 import { BarList } from "../../components/BarList";
@@ -32,8 +32,9 @@ import { exactText, type TokenMark, type TokenShade, TokenStrip } from "../../co
 import { datasetQuery } from "../datasets/queries";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { Panel } from "./Panel";
-import { type SecondCheckpoint, surpriseQuery } from "./queries";
-import { chooseStep } from "./state";
+import { shortId } from "../runs/queries";
+import { type SecondCheckpoint, type SurpriseInput, surpriseQuery } from "./queries";
+import { chooseStep, type ExploreParams, parseCheckpoint, type SurpriseSource } from "./state";
 import "./surprise.css";
 
 /** How many tokens the strip shows at once: a 20,000-token text would be too many boxes to draw. */
@@ -95,16 +96,38 @@ export function changeSize(first: SurpriseToken[], second: SurpriseToken[]): num
   return size > 0 ? size : 1;
 }
 
-/** Each token's shade by the change in surprise (the second's less the first's), on the diverging scale. */
-export function changeShades(first: SurpriseToken[], second: SurpriseToken[], size: number): TokenShade[] {
+/**
+ * Which way a change is counted: later less earlier for two checkpoints of one run,
+ * so a token training made easier reads below 0; the other run less this one for two
+ * runs. `sign` turns the server's second-less-first into that.
+ */
+export interface Direction {
+  sign: 1 | -1;
+  /** The checkpoint counted from, and the one counted to, by name. */
+  from: string;
+  to: string;
+  sameRun: boolean;
+}
+
+/** The direction for comparing this checkpoint (`step` of `runId`) with `second`. */
+export function directionOf(runId: string, step: number, second: { runId: string; step: number }, otherName: string): Direction {
+  if (second.runId !== runId) return { sign: 1, from: `this run at step ${formatCount(step)}`, to: otherName, sameRun: false };
+  const earlier = second.step < step;
+  const [from, to] = earlier ? [second.step, step] : [step, second.step];
+  return { sign: earlier ? -1 : 1, from: `step ${formatCount(from)}`, to: `step ${formatCount(to)}`, sameRun: true };
+}
+
+/** Each token's shade by the change in surprise, counted as `direction` says, on the diverging scale. */
+export function changeShades(first: SurpriseToken[], second: SurpriseToken[], size: number, direction: Direction): TokenShade[] {
   return first.map((token, index) => {
     const other = second[index];
     if (token.loss === null || other?.loss == null) return { step: null, note: NOTHING_BEFORE };
-    const change = other.loss - token.loss;
+    const [from, to] = direction.sign === 1 ? [token.loss, other.loss] : [other.loss, token.loss];
+    const change = to - from;
     return {
       step: stepOf(change, [-size, size]),
       scale: "diverging",
-      note: `change ${formatChange(change)} nats (${formatNats(token.loss)} here, ${formatNats(other.loss)} at the second checkpoint)`,
+      note: `change ${formatChange(change)} nats (${formatNats(from)} at ${direction.from}, ${formatNats(to)} at ${direction.to})`,
     };
   });
 }
@@ -122,16 +145,30 @@ export function hardest(tokens: SurpriseToken[], count = HARDEST): number[] {
 function checkpointName(runs: RunInfo[], runId: string, firstRun: string, step: number): string {
   if (runId === firstRun) return `step ${formatCount(step)}`;
   const run = runs.find((one) => one.id === runId);
-  return `run ${run ? run.id.slice(0, 6) : runId} at step ${formatCount(step)}`;
+  return `run ${run ? shortId(run.id) : runId} at step ${formatCount(step)}`;
 }
 
-/** Where a text came from, for the list of those scored. */
-type Source = "training" | "prompt" | "own";
-const SOURCE_NAMES: Record<Source, string> = { training: "Training text", prompt: "The prompt", own: "Your own" };
+/** What is scored: the address's choice where it can be met, else the training text's opening, else the prompt. */
+export function chooseSource(asked: SurpriseSource | null, own: string | null, preview: string | null): SurpriseSource {
+  if (asked === "own" && own !== null) return "own";
+  if (asked === "prompt") return "prompt";
+  return preview ? "training" : "prompt";
+}
+
+const SOURCE_NAMES: Record<SurpriseSource, string> = { training: "Training text", prompt: "The prompt", own: "Your own" };
+/** The longest text of one's own kept in the address; a longer one is kept only while the page is open. */
+export const ADDRESS_CHARS = 2000;
+
+interface Kept {
+  longOwn: string | null;
+  history: Scored[];
+}
 
 interface Scored {
+  key: string;
   text: string;
-  source: Source;
+  source: SurpriseSource;
+  step: number;
   tokens: number;
   mean: number | null;
 }
@@ -140,31 +177,23 @@ export interface SurpriseProps {
   run: RunInfo;
   runs: RunInfo[];
   step: number;
-  /** The prompt the other panels show: the text box's default when the dataset is gone. */
+  /** The prompt the other panels show, and its token ids when Explore holds it as ids. */
   promptText: string;
+  promptIds: number[] | null;
   vocabSize: number;
   blockSize: number;
+  /** The address's state (`ssrc`, `stext`, `scmp`) and how to change it. */
+  params: ExploreParams;
+  update: (changes: Partial<ExploreParams>, replace?: boolean) => void;
 }
 
-export function Surprise({ run, runs, step, promptText, vocabSize, blockSize }: SurpriseProps) {
-  const datasetId = typeof run.config.dataset_id === "string" ? run.config.dataset_id : null;
+export function Surprise(props: SurpriseProps) {
+  const datasetId = typeof props.run.config.dataset_id === "string" ? props.run.config.dataset_id : null;
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null, retry: false });
   const preview = dataset.data?.preview?.trim() ? dataset.data.preview : null;
-
-  let content;
-  if (datasetId !== null && dataset.isPending) content = <Loading label="Finding a passage of the training text" />;
-  else
-    content = (
-      <SurpriseBody key={`${run.id}:${step}`} run={run} runs={runs} step={step} promptText={promptText} preview={preview} vocabSize={vocabSize} blockSize={blockSize} />
-    );
   return (
-    <Panel
-      section="surprise"
-      title="Surprise"
-      lede="How unexpected the model found each token of a text: the loss, token by token."
-      topics={["surprise"]}
-    >
-      {content}
+    <Panel section="surprise" title="Surprise" lede="How unexpected the model found each token of a text: the loss, token by token." topics={["surprise"]}>
+      {datasetId !== null && dataset.isPending ? <Loading label="Finding a passage of the training text" /> : <SurpriseBody {...props} preview={preview} />}
     </Panel>
   );
 }
@@ -173,42 +202,67 @@ interface BodyProps extends SurpriseProps {
   preview: string | null;
 }
 
-function SurpriseBody({ run, runs, step, promptText, preview, vocabSize, blockSize }: BodyProps) {
+function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSize, blockSize, params, update }: BodyProps) {
   const noteId = useId();
-  const initial: { text: string; source: Source } = preview ? { text: preview, source: "training" } : { text: promptText, source: "prompt" };
-  const [draft, setDraft] = useState(initial.text);
-  const [submitted, setSubmitted] = useState(initial);
-  const [second, setSecond] = useState<SecondCheckpoint | null>(null);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [page, setPage] = useState(0);
-  const [history, setHistory] = useState<Scored[]>([]);
+  // Kept in the query cache rather than in this component, so they outlive the panels
+  // being redrawn when the checkpoint changes: a text of one's own too long for the
+  // address, and the texts scored so far.
+  const client = useQueryClient();
+  const keptKey = ["explore", "surprise", "kept", run.id] as const;
+  const kept = useQuery({ queryKey: keptKey, queryFn: (): Kept => ({ longOwn: null, history: [] }), staleTime: Infinity, gcTime: Infinity }).data;
+  const longOwn = kept?.longOwn ?? null;
+  const history = kept?.history ?? [];
+  const keep = (change: (old: Kept) => Kept) => client.setQueryData<Kept>(keptKey, (old) => change(old ?? { longOwn: null, history: [] }));
+  const setLongOwn = (value: string | null) => keep((old) => ({ ...old, longOwn: value }));
+  const own = params.stext ?? longOwn;
+  const source = chooseSource(params.ssrc, own, preview);
+  const text = source === "own" ? (own as string) : source === "training" ? (preview as string) : promptText;
+  // The prompt goes as the panels' own ids where Explore holds them, so the same tokens are scored.
+  const input: SurpriseInput = source === "prompt" && promptIds ? { ids: promptIds } : { text };
+  const inputKey = "ids" in input ? `ids:${input.ids.join(",")}` : `text:${input.text}`;
 
-  const run2 = second ? runs.find((one) => one.id === second.runId) : undefined;
-  const step2 = run2 && second ? chooseStep(run2, second.step) : null;
-  const resolved: SecondCheckpoint | null = second && step2 !== null ? { runId: second.runId, step: step2 } : null;
-  const query = useQuery({ ...surpriseQuery(run.id, step, submitted.text, resolved), placeholderData: keepPreviousData });
+  const [draft, setDraft] = useState({ for: inputKey, value: text });
+  const shownDraft = draft.for === inputKey ? draft.value : text;
+  const [chosenAt, setChosen] = useState<{ key: string; index: number } | null>(null);
+  const chosen = chosenAt?.key === inputKey ? chosenAt.index : null;
+  const [pageAt, setPage] = useState<{ key: string; page: number } | null>(null);
+  const page = pageAt?.key === inputKey ? pageAt.page : 0;
 
-  // Each new text scored joins the list, so a training passage and one's own can be set side by side.
+  const wanted = parseCheckpoint(params.scmp);
+  const run2 = wanted ? runs.find((one) => one.id === wanted.runId) : undefined;
+  const resolved: SecondCheckpoint | null = wanted && run2 ? wanted : null;
+  const query = useQuery({ ...surpriseQuery(run.id, step, input, resolved), placeholderData: keepPreviousData });
+  const direction = resolved ? directionOf(run.id, step, { runId: resolved.runId, step: resolved.step ?? 0 }, checkpointName(runs, resolved.runId, run.id, resolved.step ?? 0)) : null;
+
+  // Each text scored joins the list, with the checkpoint it was scored at, so texts can be set side by side.
   const data = query.isPlaceholderData ? undefined : query.data;
   useEffect(() => {
     if (!data) return;
-    setHistory((list) => {
-      if (list.some((entry) => entry.text === submitted.text)) return list;
-      return [{ text: submitted.text, source: submitted.source, tokens: data.tokens.length, mean: data.mean_loss }, ...list].slice(0, HISTORY);
+    const key = `${step}\u0000${inputKey}`;
+    client.setQueryData<Kept>(keptKey, (old) => {
+      const list = old?.history ?? [];
+      if (list.some((entry) => entry.key === key)) return old;
+      const entry: Scored = { key, text: data.tokens.map((one) => one.token.text).join(""), source, step, tokens: data.tokens.length, mean: data.mean_loss };
+      return { longOwn: old?.longOwn ?? null, history: [entry, ...list].slice(0, HISTORY) };
     });
-  }, [data, submitted]);
+    // `keptKey` is fixed by the run, which the inputs already change with.
+  }, [data, inputKey, source, step, client]);
 
-  const score = (text: string, source: Source) => {
-    if (text === "") return;
-    setDraft(text);
-    setSubmitted({ text, source });
-    setChosen(null);
-    setPage(0);
+  const score = (next: string, nextSource: SurpriseSource) => {
+    if (next === "") return;
+    if (nextSource === "own") {
+      const fits = next.length <= ADDRESS_CHARS;
+      setLongOwn(fits ? null : next);
+      update({ ssrc: "own", stext: fits ? next : null }, true);
+    } else {
+      update({ ssrc: nextSource, stext: null }, true);
+    }
   };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const source: Source = draft === preview ? "training" : draft === promptText ? "prompt" : "own";
-    score(draft, source);
+    const value = shownDraft;
+    if (value === text && source !== "own") score(value, source);
+    else score(value, value === preview ? "training" : value === promptText ? "prompt" : "own");
   };
 
   const form = (
@@ -217,15 +271,15 @@ function SurpriseBody({ run, runs, step, promptText, preview, vocabSize, blockSi
         <span className="field__label">Text to score</span>
         <textarea
           className="field__input field__input--mono surprise-form__box"
-          value={draft}
+          value={shownDraft}
           rows={4}
           spellCheck={false}
           aria-describedby={noteId}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => setDraft({ for: inputKey, value: event.target.value })}
         />
       </label>
       <div className="surprise-form__actions">
-        <button type="submit" className="button button--primary" disabled={draft === ""}>
+        <button type="submit" className="button button--primary" disabled={shownDraft === ""}>
           Score this text
         </button>
         {preview ? (
@@ -233,15 +287,17 @@ function SurpriseBody({ run, runs, step, promptText, preview, vocabSize, blockSi
             Use the training text's opening
           </button>
         ) : null}
-        <button type="button" className="button" onClick={() => score(promptText, "prompt")} disabled={promptText === ""}>
+        <button type="button" className="button" onClick={() => score(promptText, "prompt")} disabled={promptText === "" && !promptIds}>
           Use the prompt
         </button>
       </div>
       <p className="explore-panel__note" id={noteId}>
         {preview
-          ? "It starts with the first 500 characters of the run's dataset, which are part of its training text (only the last tenth of each file is held back for validation). Paste text of your own to set against it."
+          ? "It starts with the first 500 characters of the run's dataset, almost all of which is training text (the last tenth of each file is held back for validation, so a dataset of short files can have some validation text here). Paste text of your own to set against it."
           : "The run's dataset is not in the lab any more, so it starts with the prompt. Paste any text to score it."}{" "}
         Up to 20,000 tokens at once; 10,000 when comparing two checkpoints.
+        {source === "prompt" && promptIds ? " The prompt is scored as the token ids the panels above read." : ""}
+        {source === "own" && params.stext === null ? ` A text longer than ${formatCount(ADDRESS_CHARS)} characters is not kept in the page's address.` : ""}
       </p>
     </form>
   );
@@ -253,20 +309,21 @@ function SurpriseBody({ run, runs, step, promptText, preview, vocabSize, blockSi
         <CheckpointPicker
           runs={runs}
           run={run2}
-          step={step2}
+          step={resolved?.step ?? null}
           runLabel="Second run"
           stepLabel="Second checkpoint"
           placeholder="No comparison"
           onChange={(id, at) => {
-            if (id === "") return;
-            // The same run: its earliest checkpoint, so the first comparison is the whole of training.
             const other = runs.find((one) => one.id === id);
-            const start = at ?? (id === run.id ? (other?.checkpoints[0] ?? null) : null);
-            setSecond({ runId: id, step: start });
+            if (!other) return;
+            // The same run: its earliest checkpoint, so the first comparison is the whole of training; another run: its latest.
+            const chosenStep = at ?? (id === run.id ? other.checkpoints[0] : chooseStep(other, null));
+            if (chosenStep === undefined || chosenStep === null) return;
+            update({ scmp: `${id}:${chosenStep}` }, true);
           }}
         />
-        {second ? (
-          <button type="button" className="button button--small" onClick={() => setSecond(null)}>
+        {resolved ? (
+          <button type="button" className="button button--small" onClick={() => update({ scmp: null }, true)}>
             Stop comparing
           </button>
         ) : null}
@@ -286,13 +343,14 @@ function SurpriseBody({ run, runs, step, promptText, preview, vocabSize, blockSi
         blockSize={blockSize}
         chosen={chosen}
         onChoose={(index) => {
-          setChosen(index);
-          setPage(Math.floor(index / PAGE_TOKENS));
+          setChosen({ key: inputKey, index });
+          setPage({ key: inputKey, page: Math.floor(index / PAGE_TOKENS) });
         }}
         page={page}
-        onPage={setPage}
+        onPage={(next) => setPage({ key: inputKey, page: next })}
         firstName={checkpointName(runs, run.id, run.id, step)}
         secondName={resolved ? checkpointName(runs, resolved.runId, run.id, resolved.step ?? 0) : null}
+        direction={direction}
       />
     );
 
@@ -306,10 +364,14 @@ function SurpriseBody({ run, runs, step, promptText, preview, vocabSize, blockSi
   );
 }
 
-function History({ history, onScore }: { history: Scored[]; onScore: (text: string, source: Source) => void }) {
+function History({ history, onScore }: { history: Scored[]; onScore: (text: string, source: SurpriseSource) => void }) {
   return (
     <section className="surprise__history">
       <h3 className="explore-panel__subtitle">Texts scored here</h3>
+      <p className="explore-panel__note">
+        A gap between two texts is not a measure of memorising on its own: texts that differ in style, topic or length score differently too. The fair test is text
+        held back from the same files (the validation split), which this panel cannot fetch yet.
+      </p>
       <TableScroll label="Texts scored here, with their mean surprise">
         <table className="data-table">
           <caption className="visually-hidden">Texts scored here, newest first, with their mean surprise</caption>
@@ -317,6 +379,9 @@ function History({ history, onScore }: { history: Scored[]; onScore: (text: stri
             <tr>
               <th scope="col">Text</th>
               <th scope="col">From</th>
+              <th scope="col" className="data-table__num">
+                Checkpoint
+              </th>
               <th scope="col" className="data-table__num">
                 Tokens
               </th>
@@ -330,9 +395,10 @@ function History({ history, onScore }: { history: Scored[]; onScore: (text: stri
           </thead>
           <tbody>
             {history.map((entry) => (
-              <tr key={entry.text}>
+              <tr key={entry.key}>
                 <td className="data-table__mono surprise__history-text">{entry.text.slice(0, 60)}</td>
                 <td>{SOURCE_NAMES[entry.source]}</td>
+                <td className="data-table__num">step {formatCount(entry.step)}</td>
                 <td className="data-table__num">{formatCount(entry.tokens)}</td>
                 <td className="data-table__num">{entry.mean === null ? "–" : `${formatNats(entry.mean)} nats`}</td>
                 <td>
@@ -360,15 +426,17 @@ interface ResultProps {
   onPage: (page: number) => void;
   firstName: string;
   secondName: string | null;
+  direction: Direction | null;
 }
 
-function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onChoose, page, onPage, firstName, secondName }: ResultProps) {
+function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onChoose, page, onPage, firstName, secondName, direction }: ResultProps) {
   const { tokens, second } = result;
   const n = tokens.length;
   const comparing = second !== null;
   const top = surpriseTop(tokens, result.uniform_loss);
   const size = second ? changeSize(tokens, second) : 1;
-  const shades = second ? changeShades(tokens, second, size) : surpriseShades(tokens, top);
+  const shades = second && direction ? changeShades(tokens, second, size, direction) : surpriseShades(tokens, top);
+  const meanChange = result.difference_mean === null || !direction ? null : direction.sign * result.difference_mean;
   const pages = Math.max(1, Math.ceil(n / PAGE_TOKENS));
   const shownPage = Math.min(page, pages - 1);
   const start = shownPage * PAGE_TOKENS;
@@ -384,9 +452,10 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
   if (second && secondName) {
     series.push({ name: secondName, points: second.flatMap((token, index) => (token.loss === null ? [] : [{ x: index + 1, y: token.loss }])) });
   }
-  const references = [{ y: result.uniform_loss, label: `uniform guess, ln ${formatCount(vocabSize)} = ${formatNats(result.uniform_loss)}` }];
-  if (mean !== null) references.push({ y: mean, label: `mean, ${formatNats(mean)}` });
-  if (comparing && result.second_mean_loss !== null) references.push({ y: result.second_mean_loss, label: `second's mean, ${formatNats(result.second_mean_loss)}` });
+  // Short labels, written beside the plot where the data cannot hide them; the facts above give them in full.
+  const references = [{ y: result.uniform_loss, label: `uniform ${formatNats(result.uniform_loss)}` }];
+  if (mean !== null) references.push({ y: mean, label: `mean ${formatNats(mean)}` });
+  if (comparing && result.second_mean_loss !== null) references.push({ y: result.second_mean_loss, label: `2nd mean ${formatNats(result.second_mean_loss)}` });
 
   const hard = hardest(tokens);
 
@@ -403,7 +472,9 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
         </div>
         <div>
           <dt>Uniform guess, ln V</dt>
-          <dd className="num">{formatNats(result.uniform_loss)} nats</dd>
+          <dd className="num">
+            ln {formatCount(vocabSize)} = {formatNats(result.uniform_loss)} nats
+          </dd>
         </div>
         <div>
           <dt>Tokens scored</dt>
@@ -418,8 +489,8 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
               <dd className="num">{result.second_mean_loss === null ? "–" : `${formatNats(result.second_mean_loss)} nats`}</dd>
             </div>
             <div>
-              <dt>Change in the mean</dt>
-              <dd className="num">{result.difference_mean === null ? "–" : `${formatChange(result.difference_mean)} nats`}</dd>
+              <dt>Change in the mean, {direction ? `${direction.to} less ${direction.from}` : ""}</dt>
+              <dd className="num">{meanChange === null ? "–" : `${formatChange(meanChange)} nats`}</dd>
             </div>
           </>
         ) : null}
@@ -464,7 +535,11 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
             domain={[-size, size]}
             scale="diverging"
             format={formatChange}
-            caption={`change in surprise, in nats: the second checkpoint's less this one's; below 0, the second found the token less surprising`}
+            caption={
+              direction?.sameRun
+                ? `change in surprise, in nats: ${direction.to}'s less ${direction.from}'s; below 0, training made the token less surprising`
+                : `change in surprise, in nats: ${direction?.to ?? "the second checkpoint"}'s less ${direction?.from ?? "this one"}'s; below 0, ${direction?.to ?? "the second"} found the token less surprising`
+            }
           />
         ) : (
           <HeatLegend
@@ -501,14 +576,14 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
         label={comparing ? "Tokens of the text, shaded by the change in surprise" : "Tokens of the text, shaded by surprise"}
       />
 
-      {chosen !== null && tokens[chosen] ? <Chosen index={chosen} token={tokens[chosen]} other={second?.[chosen] ?? null} /> : (
+      {chosen !== null && tokens[chosen] ? <Chosen index={chosen} token={tokens[chosen]} other={second?.[chosen] ?? null} otherName={secondName} direction={direction} /> : (
         <p className="explore-panel__note">Choose a token to see the probability the model gave it, its rank and what it expected instead.</p>
       )}
 
       <div className="surprise__views">
         <section className="surprise__chart">
           <h3 className="explore-panel__subtitle">Surprise at every token</h3>
-          <LineChart series={series} xLabel="Token" yLabel="Surprise (nats)" references={references} height={200} formatY={formatNats} />
+          <LineChart series={series} xLabel="Token" yLabel="Surprise (nats)" references={references} referenceLabelsAside height={200} formatY={formatNats} />
         </section>
         <section className="surprise__hardest">
           <h3 className="explore-panel__subtitle">The most surprising tokens, in nats</h3>
@@ -537,7 +612,15 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
   );
 }
 
-function Chosen({ index, token, other }: { index: number; token: SurpriseToken; other: SurpriseToken | null }) {
+interface ChosenProps {
+  index: number;
+  token: SurpriseToken;
+  other: SurpriseToken | null;
+  otherName: string | null;
+  direction: Direction | null;
+}
+
+function Chosen({ index, token, other, otherName, direction }: ChosenProps) {
   const name = exactText(token.token.text);
   if (token.loss === null || token.prob === null) {
     return (
@@ -565,8 +648,9 @@ function Chosen({ index, token, other }: { index: number; token: SurpriseToken; 
       </p>
       {other && other.loss !== null && other.prob !== null ? (
         <p>
-          At the second checkpoint: <span className="num">{formatChance(other.prob)}</span>, a surprise of <span className="num">{formatNats(other.loss)}</span> nats
-          (a change of {formatChange(other.loss - token.loss)}), rank <span className="num">{formatCount(other.rank ?? 0)}</span>
+          At {otherName ?? "the second checkpoint"}: <span className="num">{formatChance(other.prob)}</span>, a surprise of{" "}
+          <span className="num">{formatNats(other.loss)}</span> nats (a change of {formatChange((direction?.sign ?? 1) * (other.loss - token.loss))}
+          {direction ? `, ${direction.to} less ${direction.from}` : ""}), rank <span className="num">{formatCount(other.rank ?? 0)}</span>
           {other.expected && other.rank !== 1 ? (
             <>
               , expecting <code>{exactText(other.expected.text)}</code>

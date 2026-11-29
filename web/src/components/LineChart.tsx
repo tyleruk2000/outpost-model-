@@ -50,12 +50,35 @@ export interface LineChartProps {
   labelMarkers?: boolean;
   /** Horizontal dashed lines at these y values, labelled (a baseline, a limit). */
   references?: ChartReference[];
+  /**
+   * Write the references' labels in a gutter to the right of the plot, beside the end
+   * of each line, instead of on the plot: for a dense series that would hide them.
+   * Keep the labels short; labels that would overlap are moved apart.
+   */
+  referenceLabelsAside?: boolean;
   height?: number;
   formatX?: (value: number) => string;
   formatY?: (value: number) => string;
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
+/** The gutter added on the right for reference labels written beside the plot, in pixels. */
+const ASIDE_GUTTER = 96;
+/** The least vertical distance between two labels in the gutter, in pixels. */
+const ASIDE_SPACING = 12;
+
+/** The y of each label in the gutter: at its line, moved down where it would overlap the one above. */
+export function asideLabelYs(ys: number[]): number[] {
+  const order = ys.map((y, index) => ({ y, index })).sort((a, b) => a.y - b.y);
+  const placed = new Array<number>(ys.length);
+  let last = Number.NEGATIVE_INFINITY;
+  for (const { y, index } of order) {
+    const at = Math.max(y, last + ASIDE_SPACING);
+    placed[index] = at;
+    last = at;
+  }
+  return placed;
+}
 const DEFAULT_WIDTH = 640;
 /** Marker labels are drawn only when there are this few; otherwise the readout names them. */
 const MAX_MARKER_LABELS = 6;
@@ -123,6 +146,7 @@ export function LineChart({
   markers = [],
   labelMarkers = true,
   references = [],
+  referenceLabelsAside = false,
   height = 220,
   formatX = defaultFormatX,
   formatY = formatValue,
@@ -130,7 +154,8 @@ export function LineChart({
   const [frameRef, width] = useWidth(DEFAULT_WIDTH);
   const [cursor, setCursor] = useState<number | null>(null);
   const titleId = useId();
-  const plotWidth = Math.max(40, width - MARGIN.left - MARGIN.right);
+  const right = MARGIN.right + (referenceLabelsAside && references.length > 0 ? ASIDE_GUTTER : 0);
+  const plotWidth = Math.max(40, width - MARGIN.left - right);
   const plotHeight = Math.max(40, height - MARGIN.top - MARGIN.bottom);
   const name = `${yLabel} against ${xLabel.toLowerCase()}`;
 
@@ -304,9 +329,11 @@ export function LineChart({
                 <g key={`r${reference.y}`} className="chart__reference" transform={`translate(0,${toY(reference.y).toFixed(1)})`}>
                   <line x1={0} x2={plotWidth} />
                   {/* At the left, under the line: marker labels run along the top. */}
-                  <text x={4} y={12}>
-                    {reference.label}
-                  </text>
+                  {referenceLabelsAside ? null : (
+                    <text x={4} y={12}>
+                      {reference.label}
+                    </text>
+                  )}
                 </g>
               ))}
             {drawn.map((one, index) => (
@@ -332,6 +359,17 @@ export function LineChart({
                   : null}
               </g>
             ))}
+            {referenceLabelsAside
+              ? (() => {
+                  const kept = references.filter((reference) => !logY || reference.y > 0);
+                  const ys = asideLabelYs(kept.map((reference) => toY(reference.y)));
+                  return kept.map((reference, index) => (
+                    <text key={`a${reference.y}`} className="chart__reference-aside" x={plotWidth + 6} y={(ys[index] ?? 0).toFixed(1)} dominantBaseline="middle">
+                      {reference.label}
+                    </text>
+                  ));
+                })()
+              : null}
             {cursor !== null ? (
               <g className="chart__cursor">
                 <line x1={toX(cursor)} x2={toX(cursor)} y1={0} y2={plotHeight} />

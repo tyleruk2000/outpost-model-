@@ -356,8 +356,9 @@ cosine similarity. See [embeddings](concepts/embeddings.md).
 ### Neuron
 
 One of the `4C` numbers in a block's feed-forward layer, after GELU: its activation for
-a token says how strongly it fires there. When it fires it adds its activation times
-its own column of the layer's output weights to the residual stream. See [the residual stream](concepts/residual-stream.md).
+a token says how strongly it fires there. At every token it adds its activation times
+its own column of the layer's output weights to the residual stream: a small negative
+multiple where it does not fire. See [the residual stream](concepts/residual-stream.md).
 
 ### Neuron index (index)
 

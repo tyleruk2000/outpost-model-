@@ -283,6 +283,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
                 {...shared}
                 run={run}
                 arch={result.arch}
+                params={params}
+                update={update}
                 onOpenWalkthrough={
                   result.arch.abilities.includes("walkthrough")
                     ? (layer) => {
@@ -322,7 +324,17 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
                 ))
               : null}
             {result.arch.abilities?.includes("surprise") ? (
-              <Surprise run={run} runs={runs} step={step} promptText={text} vocabSize={result.arch.vocab_size} blockSize={result.arch.block_size} />
+              <Surprise
+                run={run}
+                runs={runs}
+                step={step}
+                promptText={text}
+                promptIds={givenIds}
+                vocabSize={result.arch.vocab_size}
+                blockSize={result.arch.block_size}
+                params={params}
+                update={update}
+              />
             ) : (
               <p className="section__note" data-section="surprise" id={sectionId("surprise")}>
                 No surprise panel for this model: {result.arch.unavailable?.surprise ?? NO_SURPRISE}

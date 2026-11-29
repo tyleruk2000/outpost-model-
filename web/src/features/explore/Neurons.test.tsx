@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ActiveNeuronsRequest, InspectRequest, KindInfo, NeuronResult, NeuronsStatus, RunInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
@@ -121,14 +121,29 @@ function routes(recorded: Recorded, status: () => NeuronsStatus, overrides: Fake
   };
 }
 
+function Address() {
+  const location = useLocation();
+  return <output data-testid="address">{location.search}</output>;
+}
+
 function renderAt(path: string) {
   return renderWithApp(
     <Routes>
-      <Route path="/explore/*" element={<ExploreScreen />} />
+      <Route
+        path="/explore/*"
+        element={
+          <>
+            <ExploreScreen />
+            <Address />
+          </>
+        }
+      />
     </Routes>,
     { path },
   );
 }
+
+const address = () => new URLSearchParams(screen.getByTestId("address").textContent ?? "");
 
 const recorder = (): Recorded => ({ builds: [], active: [], neurons: [] });
 
@@ -204,6 +219,91 @@ describe("Neurons", () => {
     const silent = await within(view).findByRole("region", { name: "Layer 2, neuron 8" });
     expect(await within(silent).findByText(/never fired in the 10 passages read/)).toBeInTheDocument();
     expect(recorded.neurons).toContain("1:8");
+  });
+
+  it("asks for the status again when a build fails, and listens only to its own dataset, tokeniser and split", async () => {
+    const recorded = recorder();
+    let status: NeuronsStatus = PREPARING;
+    let asked = 0;
+    fakeFetch(
+      routes(recorded, () => status, {
+        [`/api/runs/${NEW}/neurons/status?step=200`]: () => {
+          asked += 1;
+          return { body: status };
+        },
+      }),
+    );
+    renderAt(`/explore?run=${NEW}`);
+    const view = await panel();
+    await within(view).findByText(/step 1 of 2/);
+    act(() => {
+      eventSources.at(-1)?.open();
+      eventSources.at(-1)?.emit({ type: "encoding.progress", dataset_id: DATASET, tokeniser_id: "other", split: "train", done: 7, total: 9 });
+      eventSources.at(-1)?.emit({ type: "encoding.progress", dataset_id: DATASET, tokeniser_id: TOKENISER, split: "validation", done: 8, total: 9 });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(view).toHaveTextContent("starting…");
+    expect(view).not.toHaveTextContent("of 9 characters");
+    const before = asked;
+    status = {
+      ...NONE,
+      error: { code: "neurons_failed", message: "Building the neuron index failed (RuntimeError).", hint: "Try building it again." },
+    };
+    act(() => {
+      eventSources.at(-1)?.emit({ type: "neurons.failed", run_id: NEW, step: 200, error: status.error });
+    });
+    expect(await within(view).findByText("Building the neuron index failed (RuntimeError).")).toBeInTheDocument();
+    expect(asked).toBeGreaterThan(before);
+  });
+
+  it("announces only the phase while building, not every count", async () => {
+    fakeFetch(routes(recorder(), () => ({ ...PREPARING, done: 10, total: 100 })));
+    renderAt(`/explore?run=${NEW}`);
+    const view = await panel();
+    const live = await within(view).findByRole("status");
+    expect(live).toHaveTextContent("step 1 of 2");
+    expect(live).not.toHaveTextContent("10 of 100");
+  });
+
+  it("says when the passages read were shorter than the model's context", async () => {
+    const note = "The model reads up to 512 tokens, but each passage here is 256.";
+    fakeFetch(routes(recorder(), () => ({ ...READY, window_tokens: 256, context: 512, window_note: note })));
+    renderAt(`/explore?run=${NEW}`);
+    expect(await within(await panel()).findByText(new RegExp(note))).toBeInTheDocument();
+  });
+
+  it("shows a checkpoint that is gone", async () => {
+    fakeFetch(
+      routes(recorder(), () => NONE, {
+        [`/api/runs/${NEW}/neurons/status?step=200`]: {
+          status: 404,
+          body: { error: { code: "checkpoint_not_found", message: "The run has no checkpoint or snapshot at step 200.", hint: "Choose one of the run's saved checkpoints." } },
+        },
+      }),
+    );
+    renderAt(`/explore?run=${NEW}`);
+    const alert = await within(await panel()).findByRole("alert");
+    expect(alert).toHaveTextContent("The run has no checkpoint or snapshot at step 200.");
+    expect(alert).toHaveTextContent("checkpoint_not_found");
+  });
+
+  it("keeps the open neuron in the address, and bounds the number by the layer's width", async () => {
+    const recorded = recorder();
+    fakeFetch(routes(recorded, () => READY));
+    renderAt(`/explore?run=${NEW}&nlayer=1&neuron=7`);
+    const view = await panel();
+    expect(await within(view).findByRole("region", { name: "Layer 2, neuron 7" })).toBeInTheDocument();
+    expect(recorded.neurons).toEqual(["1:7"]);
+    // Width 4: 16 neurons a layer, numbered 0 to 15.
+    expect(view).toHaveTextContent("Each layer's 16 neurons are numbered 0 to 15");
+    const box = within(view).getByRole("textbox", { name: "Neuron number" });
+    await userEvent.type(box, "16");
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(within(view).getByRole("button", { name: "Open" })).toBeDisabled();
+    await userEvent.click(within(view).getByRole("button", { name: "Neuron 5" }));
+    await within(view).findByRole("region", { name: "Layer 2, neuron 5" });
+    expect(address().get("neuron")).toBe("5");
+    expect(address().get("nlayer")).toBe("1");
   });
 
   it("says why the last build failed and offers to build again", async () => {

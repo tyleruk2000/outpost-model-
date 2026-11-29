@@ -26,6 +26,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { exactText, type TokenShade, TokenStrip } from "../../components/TokenStrip";
 import { Panel, type StageProps } from "./Panel";
+import type { ExploreParams } from "./state";
 import { activeNeuronsQuery, buildNeurons, neuronQuery, neuronsStatusQuery } from "./queries";
 import "./neurons.css";
 
@@ -64,6 +65,18 @@ export interface NeuronsProps extends StageProps {
   arch: ArchInfo;
   /** Opens the walkthrough at the MLP of a block (0-based), when the model has one. */
   onOpenWalkthrough?: (layer: number) => void;
+  /** The address's state (`nlayer`, `neuron`) and how to change it. */
+  params: ExploreParams;
+  update: (changes: Partial<ExploreParams>, replace?: boolean) => void;
+}
+
+/**
+ * How many neurons each layer has, where the model's own code fixes it: the GPT's MLP
+ * widens to exactly `4 * n_embd` (`model/gpt.py`, `MLP`). Null for another kind, whose
+ * width the lab is not told; the server then refuses a number past the end.
+ */
+export function neuronsPerLayer(arch: ArchInfo): number | null {
+  return arch.kind === "gpt" && arch.has_mlp ? 4 * arch.n_embd : null;
 }
 
 const LEDE = "What makes one MLP neuron fire: the passages of the training text that excite it most, and what it adds to the scores.";
@@ -145,15 +158,16 @@ function Building({ status }: { status: NeuronsStatus }) {
   const what = preparing ? "Cutting the training text into the run's tokens" : "Reading passages of the training text";
   const unit = preparing ? "characters" : "passages";
   return (
-    <div className="neurons__building" role="status" aria-live="polite">
-      <p className="explore-panel__subtitle">
+    <div className="neurons__building">
+      {/* Only the phase is announced: the counts change many times a second, and the bar carries them. */}
+      <p className="explore-panel__subtitle" role="status" aria-live="polite">
         Building the index: step {preparing ? 1 : 2} of 2, {what.charAt(0).toLowerCase() + what.slice(1)}
       </p>
       <span className="progress">
         <span className="progress__bar" role="progressbar" aria-label={what} aria-valuemin={0} aria-valuemax={known ? total : undefined} aria-valuenow={known ? done : undefined}>
           <span className="progress__fill" style={{ inlineSize: `${known ? Math.min(100, (done / total) * 100) : 0}%` }} />
         </span>
-        <span className="progress__text">{known ? `${formatCount(done)} of ${formatCount(total)} ${unit}` : "starting…"}</span>
+        <span className="progress__text" aria-hidden="true">{known ? `${formatCount(done)} of ${formatCount(total)} ${unit}` : "starting…"}</span>
       </span>
       <p className="explore-panel__note">
         {preparing
@@ -170,23 +184,27 @@ interface Chosen {
   neuron: number;
 }
 
-function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, status }: NeuronsProps & { status: NeuronsStatus }) {
+function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, status, params, update }: NeuronsProps & { status: NeuronsStatus }) {
   const layerId = useId();
   const numberId = useId();
-  const [layer, setLayer] = useState(0);
-  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const numberHelpId = useId();
+  const width = neuronsPerLayer(arch);
   const [typed, setTyped] = useState("");
-  const shownLayer = Math.min(layer, Math.max(0, arch.n_layer - 1));
+  const shownLayer = Math.min(params.nlayer ?? 0, Math.max(0, arch.n_layer - 1));
+  // The neuron in the address, if this layer has it.
+  const chosen = params.neuron !== null && (width === null || params.neuron < width) ? { layer: shownLayer, neuron: params.neuron } : null;
+  const choose = (neuron: number) => update({ nlayer: shownLayer, neuron }, true);
   const active = useQuery(activeNeuronsQuery(inputs, position, shownLayer, true));
-  // A neuron chosen in another layer gives way to the one most active here.
+  // With none chosen, the one most active here.
   const top = active.data?.neurons[0]?.neuron;
-  const open: Chosen | null = chosen && chosen.layer === shownLayer ? chosen : top !== undefined ? { layer: shownLayer, neuron: top } : null;
+  const open: Chosen | null = chosen ?? (top !== undefined ? { layer: shownLayer, neuron: top } : null);
   const token = result.tokens[position];
+  const typedValue = Number(typed);
+  const typedValid = typed.trim() !== "" && Number.isInteger(typedValue) && typedValue >= 0 && (width === null || typedValue < width);
 
   const jump = (event: FormEvent) => {
     event.preventDefault();
-    const value = Number(typed);
-    if (typed.trim() !== "" && Number.isInteger(value) && value >= 0) setChosen({ layer: shownLayer, neuron: value });
+    if (typedValid) choose(typedValue);
   };
 
   return (
@@ -202,10 +220,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
             id={layerId}
             className="field__input"
             value={shownLayer}
-            onChange={(event) => {
-              setLayer(Number(event.target.value));
-              setChosen(null);
-            }}
+            onChange={(event) => update({ nlayer: Number(event.target.value), neuron: null }, true)}
           >
             {Array.from({ length: arch.n_layer }, (_, index) => (
               <option key={index} value={index}>
@@ -222,23 +237,30 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
               className="field__input field__input--mono field__input--short"
               inputMode="numeric"
               value={typed}
+              aria-describedby={numberHelpId}
+              aria-invalid={typed.trim() !== "" && !typedValid}
               onChange={(event) => setTyped(event.target.value)}
               placeholder={open ? String(open.neuron) : "0"}
             />
           </label>
-          <button type="submit" className="button">
+          <button type="submit" className="button" disabled={!typedValid}>
             Open
           </button>
           {open ? (
             <>
-              <button type="button" className="button button--small" disabled={open.neuron === 0} onClick={() => setChosen({ ...open, neuron: open.neuron - 1 })}>
+              <button type="button" className="button button--small" disabled={open.neuron === 0} onClick={() => choose(open.neuron - 1)}>
                 Previous neuron
               </button>
-              <button type="button" className="button button--small" onClick={() => setChosen({ ...open, neuron: open.neuron + 1 })}>
+              <button type="button" className="button button--small" disabled={width !== null && open.neuron >= width - 1} onClick={() => choose(open.neuron + 1)}>
                 Next neuron
               </button>
             </>
           ) : null}
+          <span className="field__help neurons__help" id={numberHelpId}>
+            {width === null
+              ? "Neurons are numbered from 0, as the server counts them; layers are shown from 1."
+              : `Each layer's ${formatCount(width)} neurons are numbered 0 to ${formatCount(width - 1)}, as the server counts them; layers are shown from 1.`}
+          </span>
         </form>
       </div>
 
@@ -281,7 +303,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
                             type="button"
                             className="button button--small neurons__pick"
                             aria-pressed={here}
-                            onClick={() => setChosen({ layer: shownLayer, neuron: one.neuron })}
+                            onClick={() => choose(one.neuron)}
                           >
                             Neuron {one.neuron}
                           </button>
