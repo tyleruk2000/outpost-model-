@@ -33,11 +33,19 @@ job, and says so.
    Compare-models view: what each writes for the same prompt, next-token odds where a
    provider exposes them, parameters, training-data scale, speed and cost. Local open
    models get every Explore view their adapter can support.
-3. **Several machines, compared** (the owner's idea, 2026-11-29): one lab sending the
-   same training run to different machines (a Mac's GPU, a Linux machine with an
-   NVIDIA card, a Raspberry Pi) and comparing them: tokens per second, time to reach a
-   given loss, memory, where the bottleneck is. Builds on network mode (this design,
-   section Q). Teaches the hardware side: why accelerators matter and when they do not.
+3. **A fleet of machines** (the owner's brief, 2026-11-29: "if we have multiple
+   clients I want that also to be a thing so I can manage a fleet"): one lab acting as
+   the control point for several machines each running the lab (a Mac, a Linux machine
+   with an NVIDIA card, a Raspberry Pi, a container). Add a machine by its address and
+   access token; see every machine's state at a glance (reachable or not, hardware,
+   lab version, what it is training, its queue, free disk); send a run or a guided
+   experiment to a chosen machine or to whichever is free; follow all of them live;
+   bring a run's results back to compare across machines (tokens per second, time to
+   reach a given loss, memory, where the bottleneck is); and see when machines run
+   different versions. Builds on network mode (this design, section Q), whose token
+   and system report are shaped with this in mind. Teaches the hardware and operations
+   side: why accelerators matter and when they do not, and what scheduling work across
+   machines involves.
 4. **Embedding model lab** (the owner's brief, 2026-11-28): Outpost's search by meaning
    uses all-MiniLM-L6-v2, a small sentence-embedding model from the Sentence
    Transformers project (384 dimensions, 256 tokens, mean pooling), shipped as an ONNX
@@ -483,8 +491,11 @@ say what that means (anyone on that network could read the traffic, token includ
 and that a tunnel or a private network tool is the answer where that matters. The
 header shows which machine the lab is running on and that it is in network mode.
 
-Sending runs to several machines and comparing hardware is a later project (see the
-programme).
+Managing several machines as a fleet, sending runs to them and comparing hardware, is a
+later project (see the programme). So that it can build on this, `GET /api/system`
+reports what a control point will need to know about a machine: its name, the lab's
+version, the devices PyTorch can use, CPU count, memory, PyTorch's version and thread
+count, free disk in the data folder, and whether a run is active or queued.
 
 ### R. Running in Docker
 
