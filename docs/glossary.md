@@ -31,6 +31,12 @@ The step in each block where every token gathers information from itself and the
 before it, by comparing its query with their keys and averaging their values. See
 [attention](concepts/attention.md).
 
+### Attention bias
+
+The bias of attention's output projection `proj`: a vector it adds to every token's
+stream, whatever the heads say. Explore's attribution counts it as a part of its own in
+each block, and switching a whole block off takes it away with the heads. See [the residual stream](concepts/residual-stream.md).
+
 ### Attention heads (`n_head`, head)
 
 *(setting)* How many independent attention computations each block runs side by side,
@@ -48,11 +54,22 @@ each token (column); each row sums to 1 and everything above the diagonal is 0. 
 The windows of text one training step learns from at once, inputs of shape `(B, T)`.
 See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Batch seed (the run's own next batch)
+
+In One step, which batches the step is taken on. Left empty, it is the run's own next
+batch, the one its training would have drawn next from that checkpoint; a number draws
+other batches with that seed. See [loss and gradients](concepts/loss-and-gradients.md).
+
 ### Batch size (`batch_size`)
 
 *(setting)* How many windows of text each step learns from. A bigger batch gives a
 steadier direction and a slower step. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### Bit (bits)
+
+A unit of information: the answer to one yes-or-no question. Surprise is measured in
+nats; one nat is about 1.443 bits. See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Block (transformer block)
 
@@ -144,11 +161,30 @@ The page that describes a dataset on the Hugging Face Hub: what the data is, whe
 came from and its licence. The lab shows its first paragraphs and its licence before
 fetching anything.
 
+### Dead neuron (dead)
+
+A neuron whose input is below 0 for every token it is shown, so it never fires.
+Training can push a neuron there; in a neuron index it shows as one that never fired,
+though what makes it fire may only be missing from the sample. See [the residual stream](concepts/residual-stream.md).
+
+### Decoupled weight decay (decoupled)
+
+AdamW's way of applying weight decay: each weight is shrunk directly, by `1 − lr · λ`,
+rather than having the decay added to its gradient, so the decay is not rescaled by the
+optimiser's running averages. See [the optimiser](concepts/optimiser-and-learning-rate.md).
+
 ### Device (`device`)
 
 *(setting)* Where the arithmetic is done: `cpu`, `mps` (a Mac's graphics processor) or
 `cuda` (an NVIDIA card); `auto` picks the best available. Explore and Chat always run on
 the CPU. See [the architecture](architecture.md).
+
+### Direct effect (direct, direct contribution)
+
+What one part of the model (a head, an MLP, the embeddings) adds to a score straight
+through the final norm and the unembedding, leaving out what later layers do with what
+it wrote. Explore's attribution bars and a neuron's raises and lowers are direct effects.
+Compare [total effect](#total-effect). See [the residual stream](concepts/residual-stream.md).
 
 ### Dropout (`dropout`)
 
@@ -185,6 +221,11 @@ to `C`, working on each token on its own. The
 [break-it switch](#break-it-switches-break-it) No MLP builds blocks with attention
 only. See
 [the residual stream](concepts/residual-stream.md).
+
+### Firing rate (fires)
+
+How often a neuron fires: the share of every position read for its index where its
+activation is above 0. A neuron fires when its input to GELU is positive. See [the residual stream](concepts/residual-stream.md).
 
 ### Forced token
 
@@ -247,6 +288,11 @@ contain?". See [attention](concepts/attention.md).
 The keys and values attention made for earlier tokens, kept between generation steps so
 each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
 
+### Largest gradient (the weight with the largest gradient)
+
+In One step, the weight whose update is written out unless you choose another: of
+every weight in the model, the one whose gradient is largest in size. See [loss and gradients](concepts/loss-and-gradients.md).
+
 ### Layer norm (No layer norm, `use_layer_norm`)
 
 Rescaling each token's vector to mean 0 and spread 1, then applying a learned scale and
@@ -297,10 +343,28 @@ token with id `256 + i`. See [tokens](concepts/tokens.md).
 One sort of model the lab can train, with its own settings, training loop and loader;
 the hand-written GPT is the first. See [adding a model kind](adding-a-model-kind.md).
 
+### Nat (nats)
+
+The unit of surprise and of the loss, since both use the natural logarithm: a token
+given probability `p` costs `−ln p` nats. One nat is about 1.443 bits. See [loss and gradients](concepts/loss-and-gradients.md).
+
 ### Nearest neighbours
 
 The tokens whose embedding rows point most nearly the same way as a chosen token's, by
 cosine similarity. See [embeddings](concepts/embeddings.md).
+
+### Neuron
+
+One of the `4C` numbers in a block's feed-forward layer, after GELU: its activation for
+a token says how strongly it fires there. When it fires it adds its activation times
+its own column of the layer's output weights to the residual stream. See [the residual stream](concepts/residual-stream.md).
+
+### Neuron index (index)
+
+What Explore builds, on request, to show what each neuron responds to: a fixed sample
+of the run's training text read through one checkpoint, keeping for every neuron the
+passages that made it fire most and its firing rate. Kept beside the checkpoint. See
+[the residual stream](concepts/residual-stream.md).
 
 ### Norm
 
@@ -323,6 +387,16 @@ used loosely for any of them. See [loss and gradients](concepts/loss-and-gradien
 paused run go on from there. Neither saves or reloads anything. See
 [the architecture](architecture.md).
 
+### Perplexity
+
+`e` to the mean loss: a perplexity of 5 means the model was, on average, as unsure as
+if choosing evenly among 5 tokens. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Polysemantic
+
+Said of a neuron that fires for several unrelated things. Most neurons in a small
+model are, so a neuron's top passages rarely add up to one tidy meaning. See [the residual stream](concepts/residual-stream.md).
+
 ### Position embedding (`pos_emb`, No position embeddings, `use_position`)
 
 A learned table with one row per position, added to the token embedding so the model
@@ -338,6 +412,12 @@ field can still be changed. See [the optimiser](concepts/optimiser-and-learning-
 
 The vector a token uses to look for matches among the keys in attention: "what am I
 looking for?". See [attention](concepts/attention.md).
+
+### Raises and lowers (raises, lowers)
+
+The tokens whose scores a neuron pushes up most and down most when it fires, per unit
+of activation: its direct effect, read from its output weights through the final norm
+and the unembedding. See [the residual stream](concepts/residual-stream.md).
 
 ### Residual stream (residual connections, No residual connections, `use_residual`)
 
@@ -405,6 +485,12 @@ splits, which it cuts from every dataset's text.
 One turn of a loop: in training, one batch and one optimiser update; in generation, one
 new token. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Surprise
+
+How unexpected the model found a token: `−ln p`, in nats, `p` being the probability
+it gave that token before seeing it. The mean surprise over a text is the loss on that
+text. See [loss and gradients](concepts/loss-and-gradients.md).
+
 ### Temperature
 
 The number scores are divided by before softmax: below 1 sharpens the probabilities,
@@ -435,6 +521,12 @@ text. See [tokens](concepts/tokens.md).
 Keeping only the `k` likeliest tokens before the pick; every other token's probability
 becomes 0. A `k` of 0 keeps them all. See [sampling](concepts/sampling.md).
 
+### Total effect
+
+How much the output changes when a part of the model is switched off: everything after
+it reacts to its absence too, so it can be far larger or smaller than the part's
+[direct effect](#direct-effect-direct-direct-contribution). See [the residual stream](concepts/residual-stream.md).
+
 ### Training split (training)
 
 The first 90% of each file of a dataset: the text the model trains on, and the tokeniser
@@ -450,6 +542,11 @@ is trained on. See [loss and gradients](concepts/loss-and-gradients.md).
 The last step of the model: the final layer norm, then a projection from `C` numbers to
 one score per token, sharing its weights with the token embedding. See
 [the residual stream](concepts/residual-stream.md).
+
+### Uniform level
+
+The loss of a guess spread evenly over the whole vocabulary: `ln V` at every token. A
+model whose loss is above it does worse than knowing nothing. See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Unknown token
 
