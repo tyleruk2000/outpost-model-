@@ -49,11 +49,11 @@ const losses = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximu
 const significant = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });
 const tenths = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-function measureName(metric: string): string {
+export function measureName(metric: string): string {
   return MEASURES[metric] ?? metric.replace(/_/g, " ");
 }
 
-function capitalised(text: string): string {
+export function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -63,7 +63,7 @@ function capitalised(text: string): string {
  * token, or per character where the measure says so) to three decimals. A gradient
  * stored as 0 was below 0.000005: the catalogue keeps five decimals.
  */
-function formatMeasure(metric: string, value: number): string {
+export function formatMeasure(metric: string, value: number): string {
   if (SHARES.has(metric)) return `${Math.round(value * 100)}%`;
   if (metric === "seconds") return tenths.format(value);
   if (GRADIENTS.has(metric)) return value === 0 ? "<0.00001" : significant.format(value);
@@ -113,7 +113,7 @@ function describeChanges(changes: RunConfig, fields: SettingField[]): string {
   return parts.length > 0 ? `${parts.join(", ")}.` : "the Tiny preset as it is.";
 }
 
-function spread(metric: string, [mean, lowest, highest]: [number, number, number]): string {
+export function spread(metric: string, [mean, lowest, highest]: [number, number, number]): string {
   return `${formatMeasure(metric, mean)} (${formatMeasure(metric, lowest)} to ${formatMeasure(metric, highest)})`;
 }
 

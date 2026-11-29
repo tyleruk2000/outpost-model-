@@ -152,6 +152,24 @@ describe("Layout", () => {
     await waitFor(() => expect(indicator).toHaveTextContent("121 / 500"));
   });
 
+  it("names the run training, not a newer one queued behind it", async () => {
+    const training = run({ id: "0123456789ab", status: "running", step: 120, total_steps: 500 });
+    const waiting = run({ id: "fedcba987654", status: "queued", step: 0, queue_position: 1 });
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [waiting, training] } });
+    renderLayout();
+    const indicator = await screen.findByRole("link", { name: /Run 012345/ });
+    expect(indicator).toHaveTextContent("Running");
+    expect(screen.queryByRole("link", { name: /Run fedcba/ })).not.toBeInTheDocument();
+  });
+
+  it("names the next queued run, as queued, while none trains", async () => {
+    const second = run({ id: "fedcba987654", status: "queued", step: 0, queue_position: 2 });
+    const first = run({ id: "0123456789ab", status: "queued", step: 0, queue_position: 1 });
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [second, first] } });
+    renderLayout();
+    expect(await screen.findByRole("link", { name: /Run 012345/ })).toHaveTextContent("Queued");
+  });
+
   it("opens one event stream however many components listen", async () => {
     fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
     renderLayout();

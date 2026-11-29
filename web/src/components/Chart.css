@@ -142,6 +142,17 @@
   border-radius: var(--radius-sm);
 }
 
+/* A dashed series' swatch: a short stretch of its line, dashes and all. */
+.chart__swatch--dashed {
+  inline-size: var(--space-6);
+  block-size: var(--space-2);
+  border-radius: 0;
+}
+
+.chart__swatch--dashed line {
+  stroke-width: 2px;
+}
+
 .chart__empty {
   padding: var(--space-6) 0;
   color: var(--ink-3);

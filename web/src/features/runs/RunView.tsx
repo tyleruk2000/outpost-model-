@@ -1,8 +1,8 @@
 /**
  * One run, live (`/runs/<id>`): its status and controls, then the loss, the learning
  * rate, the speed and gradient norm, the samples, the weights and gradients layer by
- * layer, what the hardware was doing, and the checkpoints. A failed run shows what went wrong above the metrics it
- * kept. Each part links down to the teaching text that explains it, gathered at the end
+ * layer, what the hardware was doing, the checkpoints, and deleting the run or its
+ * snapshots. A failed run shows what went wrong above the metrics it kept. Each part links down to the teaching text that explains it, gathered at the end
  * so the charts stay together while the run trains.
  */
 
@@ -17,6 +17,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { CheckpointList } from "./CheckpointList";
+import { DeleteRun } from "./DeleteRun";
 import { Hardware } from "./Hardware";
 import { LayerStats } from "./LayerStats";
 import { useRunMetrics } from "./metrics";
@@ -153,6 +154,10 @@ export function RunView() {
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
         <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} />
+      </RunSection>
+      <RunSection title="Delete">
+        <h2 className="section__title">Delete</h2>
+        <DeleteRun run={info} />
       </RunSection>
       <RunExplanations />
     </Page>

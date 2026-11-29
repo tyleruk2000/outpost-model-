@@ -390,3 +390,167 @@
 .hardware-figures .num {
   font-family: var(--font-mono);
 }
+
+/* The runs list: choosing runs to compare, the queue, the experiment ------------- */
+
+.compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3) var(--space-4);
+}
+
+.compare-bar__note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-row__pick {
+  inline-size: var(--space-6);
+}
+
+.run-row__queue {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.run-row__experiment {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* Deleting a run or its snapshots: asked first, in a panel under the buttons. */
+
+.delete-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.delete-run__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Danger is said by the words; the colour only underlines it. */
+.button--danger {
+  border-color: var(--status-danger);
+  color: var(--status-danger-ink);
+}
+
+.button--danger:hover {
+  background: var(--status-danger-wash);
+}
+
+.delete-run__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-inline-size: var(--measure);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--focus-width) solid var(--status-danger);
+  background: var(--status-danger-wash);
+  border-radius: var(--radius-sm);
+}
+
+.delete-run__confirm code {
+  overflow-wrap: anywhere;
+}
+
+.delete-run__title {
+  font-weight: var(--weight-bold);
+}
+
+.delete-run__done {
+  color: var(--ink-2);
+}
+
+/* Compare runs ---------------------------------------------------------------- */
+
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.compare-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  scroll-margin-block-start: calc(var(--header-height) + var(--space-4));
+}
+
+.compare-caption {
+  padding-block-end: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+.compare-axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-sm);
+}
+
+.compare-axis__legend {
+  float: inline-start;
+  margin-inline-end: var(--space-2);
+  color: var(--ink-3);
+}
+
+.compare-axis label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.compare-warnings ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-5);
+}
+
+.compare-warnings__title {
+  font-weight: var(--weight-bold);
+}
+
+.compare-samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+
+.compare-samples__one {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.compare-samples__caption {
+  font-size: var(--text-sm);
+}
+
+/* A guided experiment's page ----------------------------------------------------- */
+
+.experiment-question {
+  max-inline-size: var(--measure);
+  font-size: var(--text-lg);
+  color: var(--ink-1);
+}
+
+.experiment-checks {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  max-inline-size: var(--measure);
+}

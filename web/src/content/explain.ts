@@ -48,7 +48,8 @@ export type ExplainTopic =
   | "hardware"
   | "break_it"
   | "snapshots"
-  | "experiments";
+  | "experiments"
+  | "compare_runs";
 
 export const explain: Record<ExplainTopic, ExplainEntry> = {
   lab_overview: {
@@ -381,6 +382,16 @@ export const explain: Record<ExplainTopic, ExplainEntry> = {
       "Each entry keeps two things apart. **What to look for** is the difference to compare. **What happened when this was run** is the record: both runs as set here, on the built-in sample with the character tokeniser (57 characters), for seeds 0, 1 and 2. The numbers are the mean over the three seeds, with the lowest and highest in brackets; the line under them is the difference that held in all three. On another dataset or tokeniser the numbers will differ.",
       "Where the textbook effect did not appear at this size, the entry says what did instead: without layer norm the model learned more slowly but did not break down; a context of 8 tokens, with as many tokens a step, ended about the same as a context of 64, slightly lower (1.86 against 1.89); untying the weights made no more difference than the seed. An explanation the runs did not test is marked as such.",
       "The full story of each experiment, and how to run the measurements again, is in `docs/experiments.md`.",
+    ].join("\n\n"),
+  },
+  compare_runs: {
+    title: "Comparing runs",
+    body: [
+      "Each run's losses are drawn on one chart, from its evaluations: the **validation loss** on text it never trains on, and the **training loss** on its own training text, each the average over 20 random batches of the run's own size, the same windows at every evaluation. A run whose validation loss ends lower predicts unseen text better. A gap that opens between a run's two lines is it learning its training text by heart.",
+      "**By step or by tokens seen.** A step learns from one batch: batch size × context length tokens (32 × 64 = 2,048 in the Tiny preset). Two runs with different batches take steps of different sizes, so lining them up by step is unfair to the one with the smaller batch; by tokens seen, each point is placed by how much text the run had read.",
+      "**Only the settings that differ** are listed, so the reason for a difference is in that short table. A setting a run leaves out (one made before the setting existed) counts as its default. Trained again with the same settings and seed (on the CPU, with the same PyTorch and number of threads), a run comes out exactly the same. Between runs that differ in a setting, a difference of a few hundredths may still be chance: at this size, changing the seed alone moves the final validation loss that much.",
+      "**What each run trained on** is recorded when it starts: the dataset's fingerprint (a hash of its text, split and cleaned as it was), the tokeniser's file and how windows were drawn. Runs on different data are measured on different validation text, so their losses are not directly comparable. Runs with different tokenisers measure loss per token, and a token is a different amount of text in each: a byte-pair token is often a whole word, a character token one letter. To compare those, the loss per token has to be turned into a loss per character (multiplied by the tokens per character of the validation text), which the lab does not yet work out for a run.",
+      "**Samples** are shown at the evaluation of each run nearest the step you choose, so two runs evaluated at different steps can still be read side by side. Every sample is 200 tokens at temperature 0.8 from the same fixed seed, so two runs given the same prompt write differently only because their models differ.",
     ].join("\n\n"),
   },
 };

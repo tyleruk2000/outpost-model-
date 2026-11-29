@@ -319,13 +319,13 @@ describe("Train", () => {
     const estimate = await screen.findByTestId("estimate");
     // Tiny: 2 checkpoints of 110,336 × 12 bytes and no snapshots.
     await waitFor(() => expect(estimate).toHaveTextContent("110,336 parameters"));
-    expect(estimate).toHaveTextContent(/2 checkpoints, 3 MB/);
+    expect(estimate).toHaveTextContent(/2 checkpoints, 2.6 MB/);
     expect(estimate).toHaveTextContent(/no snapshots/);
     await user.click(screen.getByRole("checkbox", { name: "No causal mask" }));
     const snapshots = screen.getByLabelText("Snapshot every");
     await user.clear(snapshots);
     await user.type(snapshots, "50");
-    await waitFor(() => expect(estimate).toHaveTextContent(/8 snapshots, 4 MB/));
+    await waitFor(() => expect(estimate).toHaveTextContent(/8 snapshots, 3.5 MB/));
     const last = seen[seen.length - 1];
     expect(last).toMatchObject({ dataset_id: dataset.id, tokeniser_id: "cccccccccccc", n_layer: 2, steps: 500, snapshot_interval: 50, use_causal_mask: false });
   });

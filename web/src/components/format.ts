@@ -38,12 +38,21 @@ const wholeSizes = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
 /**
  * Bytes as a person reads them, in decimal units (a gigabyte is a thousand million
- * bytes, as disks and macOS count): "512 MB", "1.2 GB". Under a megabyte, "0.4 MB".
+ * bytes, as disks and macOS count): "1.2 GB", "512 MB", one decimal under 10 MB
+ * ("4.2 MB", so small runs are told apart), kilobytes under a megabyte ("431 kB",
+ * "4.2 kB" under 10 kB), and bytes under a kilobyte.
+ *
+ * The unit is chosen by the value as it will be written, so 999,999 bytes, which
+ * rounds to 1,000 kB, is written "1.0 MB".
  */
 export function formatBytes(bytes: number): string {
+  const scaled = (divisor: number) => (bytes / divisor >= 10 ? Math.round(bytes / divisor) : Math.round((bytes / divisor) * 10) / 10);
   if (bytes >= 1e9) return `${sizes.format(bytes / 1e9)} GB`;
-  if (bytes >= 1e6) return `${wholeSizes.format(bytes / 1e6)} MB`;
-  return `${sizes.format(bytes / 1e6)} MB`;
+  if (scaled(1e6) >= 10) return `${wholeSizes.format(bytes / 1e6)} MB`;
+  if (bytes >= 1e6 || scaled(1e3) >= 1000) return `${sizes.format(bytes / 1e6)} MB`;
+  if (bytes >= 1e4 || scaled(1e3) >= 10) return `${wholeSizes.format(bytes / 1e3)} kB`;
+  if (bytes >= 1e3) return `${sizes.format(bytes / 1e3)} kB`;
+  return `${wholeSizes.format(bytes)} ${bytes === 1 ? "byte" : "bytes"}`;
 }
 
 /** The unit to draw a chart of byte counts up to `largest` in: GB from a gigabyte, MB below. */

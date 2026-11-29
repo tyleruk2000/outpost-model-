@@ -33,6 +33,12 @@ export const appRoutes: RouteObject[] = [
             lazy: async () => ({ Component: (await import("../features/runs/RunsScreen")).RunsScreen }),
             HydrateFallback: () => <Loading label="Loading Runs" />,
           },
+          // A guided experiment's page; the runs feature draws it, with its comparison.
+          {
+            path: "experiments/:id",
+            lazy: async () => ({ Component: (await import("../features/runs/ExperimentPage")).ExperimentPage }),
+            HydrateFallback: () => <Loading label="Loading the experiment" />,
+          },
           {
             path: "explore/*",
             lazy: async () => ({ Component: (await import("../features/explore/ExploreScreen")).ExploreScreen }),

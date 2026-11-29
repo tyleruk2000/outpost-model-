@@ -20,7 +20,14 @@ export const runsQuery = {
   queryFn: ({ signal }: Signal) => api.get<RunInfo[]>("/api/runs", { signal }),
 };
 
-/** The run training now (or paused part-way), if any: only one trains at a time. */
+/**
+ * The run training now (or paused part-way), if any: only one trains at a time. With
+ * none, the next in the queue. The list is newest first, so a run queued behind the
+ * one training comes before it; the training one is still the one named.
+ */
 export function activeRun(runs: RunInfo[] | undefined): RunInfo | undefined {
-  return runs?.find((run) => run.status === "running" || run.status === "paused" || run.status === "queued");
+  return (
+    runs?.find((run) => run.status === "running" || run.status === "paused") ??
+    runs?.filter((run) => run.status === "queued").sort((a, b) => (a.queue_position ?? Infinity) - (b.queue_position ?? Infinity))[0]
+  );
 }

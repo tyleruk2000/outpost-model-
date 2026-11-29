@@ -1,0 +1,212 @@
+import { describe, expect, it } from "vitest";
+import type { RunInfo, RunLosses, TrainedOn } from "../../api/types";
+import { checkHolds, lossSeries, measureOf, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
+
+function run(id: string, config: Record<string, unknown>, extra: Partial<RunInfo> = {}): RunInfo {
+  return {
+    id,
+    kind: "gpt",
+    config,
+    status: "finished",
+    step: 500,
+    total_steps: 500,
+    error: null,
+    created_at: "2026-11-28T12:00:00+00:00",
+    checkpoints: [500],
+    last_train_loss: 1.8,
+    last_val_loss: 1.9,
+    ...extra,
+  };
+}
+
+const losses = (overrides: Partial<RunLosses> = {}): RunLosses => ({
+  steps: [
+    { step: 1, loss: 4 },
+    { step: 2, loss: 3 },
+    { step: 3, loss: 3.5 },
+    { step: 4, loss: 2 },
+  ],
+  evals: [
+    { step: 2, train_loss: 3.1, val_loss: 3.2, sample: "ab" },
+    { step: 4, train_loss: 2.1, val_loss: 2.4, sample: "cd" },
+  ],
+  tokens_per_step: 2048,
+  ...overrides,
+});
+
+const trainedOn = (overrides: Partial<TrainedOn> = {}): TrainedOn => ({
+  dataset_id: "dddddddddddd",
+  dataset_name: "Built-in sample",
+  format_version: 2,
+  dataset_fingerprint: "f".repeat(64),
+  text_sha256: { train: "a".repeat(64), val: "b".repeat(64) },
+  cleaning: [],
+  tokeniser_id: "cccccccccccc",
+  tokeniser_sha256: "c".repeat(64),
+  sampling: "random",
+  recorded_at: "2026-11-28T12:00:00+00:00",
+  ...overrides,
+});
+
+describe("settingsDiff", () => {
+  it("returns only the settings that differ, with each run's value", () => {
+    const rows = settingsDiff([
+      run("a", { n_layer: 2, learning_rate: 0.003, seed: 0 }),
+      run("b", { n_layer: 2, learning_rate: 0.05, seed: 0 }),
+      run("c", { n_layer: 6, learning_rate: 0.003, seed: 0 }),
+    ]);
+    expect(rows).toEqual([
+      { name: "n_layer", values: [2, 2, 6] },
+      { name: "learning_rate", values: [0.003, 0.05, 0.003] },
+    ]);
+  });
+
+  it("is empty for identical settings", () => {
+    const config = { n_layer: 2, sample_prompt: "\n", use_mlp: true };
+    expect(settingsDiff([run("a", config), run("b", { ...config })])).toEqual([]);
+  });
+
+  it("fills a setting a run leaves out from the defaults, so an old run matches a new one", () => {
+    const rows = settingsDiff([run("a", { n_layer: 2 }), run("b", { n_layer: 2, use_mlp: true }), run("c", { n_layer: 2, use_mlp: false })], { use_mlp: true });
+    expect(rows).toEqual([{ name: "use_mlp", values: [true, true, false] }]);
+  });
+
+  it("keeps a setting one run lacks with no default as undefined", () => {
+    expect(settingsDiff([run("a", { n_layer: 2 }), run("b", { n_layer: 2, snapshot_interval: 25 })])).toEqual([
+      { name: "snapshot_interval", values: [undefined, 25] },
+    ]);
+  });
+
+  it("leaves out the record of what each run trained on (trainedOnDiff covers it)", () => {
+    expect(settingsDiff([run("a", { trained_on: trainedOn() }), run("b", { trained_on: trainedOn({ sampling: "epochs" }) })])).toEqual([]);
+  });
+});
+
+describe("lossSeries", () => {
+  const entries = [
+    { label: "aaaaaa", losses: losses() },
+    { label: "bbbbbb", losses: losses({ tokens_per_step: 1024 }) },
+  ];
+
+  it("gives one training and one validation series per run", () => {
+    const series = lossSeries(entries, "step");
+    expect(series.map((one) => one.name)).toEqual(["aaaaaa training", "aaaaaa validation", "bbbbbb training", "bbbbbb validation"]);
+    expect(series[0]?.points).toEqual([
+      { x: 2, y: 3.1 },
+      { x: 4, y: 2.1 },
+    ]);
+    expect(series[1]?.points).toEqual([
+      { x: 2, y: 3.2 },
+      { x: 4, y: 2.4 },
+    ]);
+  });
+
+  it("tells the runs apart by colour and by dash pattern, and training from validation by weight and dots", () => {
+    const [aTrain, aVal, bTrain, bVal] = lossSeries(entries, "step");
+    expect(aTrain?.colour).toBe(aVal?.colour);
+    expect(bTrain?.colour).not.toBe(aTrain?.colour);
+    expect(aTrain?.dash).toBe(aVal?.dash);
+    expect(bTrain?.dash).not.toBe(aTrain?.dash);
+    expect(aTrain?.faint).toBe(true);
+    expect(aVal?.dots).toBe(true);
+    expect(bVal?.faint).toBeFalsy();
+  });
+
+  it("puts x in tokens seen by multiplying steps by each run's tokens_per_step", () => {
+    const series = lossSeries(entries, "tokens");
+    expect(series[1]?.points.map((point) => point.x)).toEqual([2 * 2048, 4 * 2048]);
+    expect(series[3]?.points.map((point) => point.x)).toEqual([2 * 1024, 4 * 1024]);
+  });
+});
+
+describe("nearestEval", () => {
+  const evals = losses().evals;
+  it("finds the evaluation nearest a step", () => {
+    expect(nearestEval(evals, 1)?.step).toBe(2);
+    expect(nearestEval(evals, 3.9)?.step).toBe(4);
+    expect(nearestEval(evals, 100)?.step).toBe(4);
+  });
+  it("finds none in a run with no evaluations", () => {
+    expect(nearestEval([], 3)).toBeUndefined();
+  });
+});
+
+describe("trainedOnDiff", () => {
+  it("is quiet when both runs trained on the same data and tokeniser", () => {
+    const result = trainedOnDiff([run("a", { trained_on: trainedOn() }), run("b", { trained_on: trainedOn() })]);
+    expect(result).toEqual({ rows: [], warnings: [] });
+  });
+
+  it("warns when the data differs, and lists what differs", () => {
+    const result = trainedOnDiff([
+      run("aaaaaaaaaaaa", { trained_on: trainedOn() }),
+      run("bbbbbbbbbbbb", { trained_on: trainedOn({ dataset_fingerprint: "e".repeat(64), cleaning: [{ name: "normalise_whitespace", options: {} }] }) }),
+    ]);
+    expect(result.rows.map((row) => row.label)).toEqual(["Dataset fingerprint", "Cleaning steps"]);
+    expect(result.rows[0]?.values).toEqual(["ffffffffffff", "eeeeeeeeeeee"]);
+    expect(result.rows[1]?.values).toEqual(["none", "normalise_whitespace"]);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(/trained on different data/);
+    expect(result.warnings[0]).toMatch(/not directly comparable/);
+  });
+
+  it("warns that losses per token differ in scale when the tokenisers differ", () => {
+    const result = trainedOnDiff([run("a", { trained_on: trainedOn() }), run("b", { trained_on: trainedOn({ tokeniser_sha256: "d".repeat(64) }) })]);
+    expect(result.rows.map((row) => row.label)).toEqual(["Tokeniser file"]);
+    expect(result.warnings.join(" ")).toMatch(/different tokenisers/);
+    expect(result.warnings.join(" ")).toMatch(/per character/);
+  });
+
+  it("lists a different sampling mode without calling the data different", () => {
+    const result = trainedOnDiff([run("a", { trained_on: trainedOn() }), run("b", { trained_on: trainedOn({ sampling: "epochs" }) })]);
+    expect(result.rows).toEqual([{ label: "Sampling", values: ["random", "epochs"] }]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("says when a run did not record what it trained on", () => {
+    const result = trainedOnDiff([run("aaaaaaaaaaaa", {}), run("bbbbbbbbbbbb", { trained_on: trainedOn() })]);
+    expect(result.rows[0]?.values[0]).toBe("not recorded");
+    expect(result.warnings.join(" ")).toMatch(/aaaaaa was made before runs recorded/);
+  });
+});
+
+describe("measureOf", () => {
+  it("works out the numbers the experiments were measured by, from the losses", () => {
+    const l = losses();
+    expect(measureOf("val_loss", l)).toBe(2.4);
+    expect(measureOf("train_loss", l)).toBe(2.1);
+    expect(measureOf("first_val_loss", l)).toBe(3.2);
+    expect(measureOf("best_val_loss", l)).toBe(2.4);
+    expect(measureOf("val_rise_from_best", l)).toBeCloseTo(0);
+    // 4, 3, 3.5, 2: the largest rise above the lowest before it is 3.5 - 3.
+    expect(measureOf("largest_rise", l)).toBeCloseTo(0.5);
+    expect(measureOf("early_rise", l)).toBeCloseTo(0.5);
+  });
+
+  it("gives null for a number the losses cannot give", () => {
+    expect(measureOf("word_share", losses())).toBeNull();
+    expect(measureOf("val_loss", losses({ evals: [] }))).toBeNull();
+  });
+});
+
+describe("checkHolds", () => {
+  const b = { val_loss: 1.9 };
+  const v = { val_loss: 2.3 };
+  const of = (values: Record<string, number>) => (metric: string) => values[metric] ?? null;
+  it("checks a measured difference on this pair", () => {
+    expect(checkHolds({ metric: "val_loss", op: "diff_above", value: 0.2 }, of(b), of(v))).toBe(true);
+    expect(checkHolds({ metric: "val_loss", op: "diff_above", value: 0.5 }, of(b), of(v))).toBe(false);
+    expect(checkHolds({ metric: "val_loss", op: "close", value: 0.1 }, of(b), of(v))).toBe(false);
+    expect(checkHolds([{ metric: "val_loss", op: "ratio_above", value: 1.1 }, { metric: "val_loss", op: "baseline_above", value: 1 }], of(b), of(v))).toBe(true);
+  });
+  it("cannot check a number the losses do not give", () => {
+    expect(checkHolds({ metric: "word_share", op: "diff_below", value: -0.2 }, of(b), of(v))).toBeNull();
+  });
+});
+
+describe("runLabel", () => {
+  it("is the short id, with the run's part in an experiment", () => {
+    expect(runLabel(run("123456789abc", {}))).toBe("123456");
+    expect(runLabel(run("123456789abc", {}, { experiment: { id: "e", name: "No MLP", role: "variant" } }))).toBe("123456 (variant)");
+  });
+});

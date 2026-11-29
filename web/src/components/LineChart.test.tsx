@@ -88,4 +88,14 @@ describe("LineChart", () => {
     await user.keyboard("{End}{ArrowLeft}");
     expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 4,999:");
   });
+
+  it("dashes a series given a dash pattern, in its line and its legend swatch, so it is told apart without colour", () => {
+    const { container } = render(<LineChart series={[training, { ...validation, dash: "6 3" }]} xLabel="Step" yLabel="Loss" />);
+    const lines = container.querySelectorAll("path.chart__line");
+    expect(lines[0]?.getAttribute("stroke-dasharray")).toBeNull();
+    expect(lines[1]).toHaveAttribute("stroke-dasharray", "6 3");
+    const swatches = container.querySelectorAll(".chart__legend .chart__swatch");
+    expect(swatches[0]?.querySelector("line")).toBeNull();
+    expect(swatches[1]?.querySelector("line")).toHaveAttribute("stroke-dasharray", "6 3");
+  });
 });

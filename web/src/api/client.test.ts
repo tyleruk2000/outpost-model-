@@ -59,6 +59,21 @@ describe("api.post", () => {
   });
 });
 
+describe("api.delete", () => {
+  it("sends a DELETE and returns the answer", async () => {
+    const fetch = fakeFetch({ "DELETE /api/runs/r1": { body: { id: "r1", deleted: true } } });
+    await expect(api.delete("/api/runs/r1")).resolves.toEqual({ id: "r1", deleted: true });
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(init?.method).toBe("DELETE");
+    expect(init?.body).toBeUndefined();
+  });
+
+  it("throws the server's refusal, hint and all", async () => {
+    fakeFetch({ "DELETE /api/runs/r1": { status: 409, body: { error: { code: "run_queued", message: "The run r1 is waiting in the queue.", hint: "Stop it first." } } } });
+    await expect(api.delete("/api/runs/r1")).rejects.toMatchObject({ status: 409, code: "run_queued", hint: "Stop it first." });
+  });
+});
+
 describe("streamPost", () => {
   const step = (index: number) => ({ index, token: { id: index, text: "a" }, candidates: [], ms: 1, cache_used: true, computed_positions: 1, reused_positions: index });
 

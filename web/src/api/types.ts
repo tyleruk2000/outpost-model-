@@ -578,6 +578,50 @@ export interface RunMetrics {
   evals: RunEvalRow[];
 }
 
+/** One evaluation's losses and sample, without the layer statistics: `training/routes.py` `losses`. */
+export interface RunLossEval {
+  step: number;
+  train_loss: number;
+  val_loss: number;
+  sample: string;
+}
+
+/** `GET /api/runs/{id}/losses`: the run's losses alone, for comparing runs. */
+export interface RunLosses {
+  steps: { step: number; loss: number }[];
+  evals: RunLossEval[];
+  /** Batch size times context length, to put runs on a tokens-seen axis; null for a kind without them. */
+  tokens_per_step: number | null;
+}
+
+/**
+ * What a run trained on, exactly: `datasets/provenance.py` `trained_on`, kept in a new
+ * run's config as `trained_on` (runs made before it was recorded have none).
+ */
+export interface TrainedOn {
+  dataset_id: string;
+  dataset_name: string;
+  format_version: number;
+  /** The hash over the dataset's content: the same text, split and cleaned the same way, gives the same one. */
+  dataset_fingerprint: string;
+  /** The SHA-256 of each split's text. */
+  text_sha256: Record<string, string>;
+  /** The cleaning steps the dataset was made with, in order. */
+  cleaning: { name: string; options: Record<string, unknown> }[];
+  tokeniser_id: string;
+  /** The SHA-256 of the tokeniser's `tokeniser.json`. */
+  tokeniser_sha256: string;
+  /** How training windows are drawn: "random" or "epochs". */
+  sampling: string;
+  recorded_at: string;
+}
+
+/** `DELETE /api/runs/{id}`. */
+export interface RunDeleted {
+  id: string;
+  deleted: true;
+}
+
 // ---------------------------------------------------------------- live events (GET /api/events)
 
 export interface RunCheckpointEvent {

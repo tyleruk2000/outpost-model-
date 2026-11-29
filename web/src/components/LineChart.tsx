@@ -7,7 +7,9 @@
  *   Page Up and Page Down for big jumps), reads out the exact values at one x.
  * - Under it, each series' latest value in words: the chart's text alternative.
  * - Series take the categorical colours in order (`--series-1`, `--series-2` …);
- *   `colour` picks a slot instead, so related lines can share one.
+ *   `colour` picks a slot instead, so related lines can share one. `dash` draws a
+ *   series dashed, in its line and its legend swatch, so many series can be told
+ *   apart without relying on colour alone.
  */
 
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -23,6 +25,8 @@ export interface ChartSeries {
   colour?: number;
   /** A thinner, fainter line, for a noisy series drawn under a steadier one. */
   faint?: boolean;
+  /** An SVG `stroke-dasharray` ("6 3"), to tell series apart by more than colour. */
+  dash?: string;
 }
 
 export interface ChartMarker {
@@ -311,6 +315,7 @@ export function LineChart({
                   className={`chart__line${one.faint ? " chart__line--faint" : ""}`}
                   data-series={one.name}
                   d={path(one.points)}
+                  strokeDasharray={one.dash}
                   style={{ stroke: colourOf(one, index) }}
                 />
                 {one.dots
@@ -363,7 +368,13 @@ export function LineChart({
             const last = one.points[one.points.length - 1];
             return (
               <li key={one.name} className="chart__legend-item">
-                <span className="chart__swatch" aria-hidden="true" style={{ background: colourOf(one, index) }} />
+                {one.dash ? (
+                  <svg className="chart__swatch chart__swatch--dashed" aria-hidden="true">
+                    <line x1="0" x2="100%" y1="50%" y2="50%" strokeDasharray={one.dash} style={{ stroke: colourOf(one, index) }} />
+                  </svg>
+                ) : (
+                  <span className="chart__swatch" aria-hidden="true" style={{ background: colourOf(one, index) }} />
+                )}
                 {last ? (
                   <>
                     {one.name} <span className="num">{formatY(last.y)}</span> at {xLabel.toLowerCase()} {formatX(last.x)}

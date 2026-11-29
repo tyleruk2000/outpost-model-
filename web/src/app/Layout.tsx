@@ -90,7 +90,7 @@ function DeviceBadge() {
   );
 }
 
-const STATUS_LABELS: Record<string, string> = { running: "Running", paused: "Paused", queued: "Starting" };
+const STATUS_LABELS: Record<string, string> = { running: "Running", paused: "Paused", queued: "Queued" };
 
 function ActiveRun() {
   const runs = useQuery(runsQuery);

@@ -5,7 +5,7 @@
  */
 
 import { api } from "../../api/client";
-import type { RunInfo } from "../../api/types";
+import type { ExperimentRecord, RunDeleted, RunInfo, RunLosses } from "../../api/types";
 
 type Signal = { signal: AbortSignal };
 
@@ -13,11 +13,45 @@ export function runPath(id: string): string {
   return `/api/runs/${encodeURIComponent(id)}`;
 }
 
+/** The Compare view of these runs, in this order. */
+export function comparePath(ids: string[]): string {
+  return `/runs/compare?ids=${ids.map(encodeURIComponent).join(",")}`;
+}
+
 export function runQuery(id: string) {
   return {
     queryKey: ["runs", id] as const,
     queryFn: ({ signal }: Signal) => api.get<RunInfo>(runPath(id), { signal }),
   };
+}
+
+/**
+ * The run's losses alone (`/losses`, never the much larger `/metrics`), for comparing
+ * runs. Live rows are appended by the compare view; a change of status refetches it.
+ */
+export function lossesQuery(id: string) {
+  return {
+    queryKey: ["runs", id, "losses"] as const,
+    queryFn: ({ signal }: Signal) => api.get<RunLosses>(`${runPath(id)}/losses`, { signal }),
+  };
+}
+
+/** A guided experiment's record and the runs of it that still exist. Under `["runs"]`, so a run's change of status refreshes it. */
+export function experimentQuery(id: string) {
+  return {
+    queryKey: ["runs", "experiments", id] as const,
+    queryFn: ({ signal }: Signal) => api.get<ExperimentRecord>(`/api/experiments/${encodeURIComponent(id)}`, { signal }),
+  };
+}
+
+/** Delete the run's folder; refused (409) while it trains or waits in the queue. */
+export function deleteRun(id: string): Promise<RunDeleted> {
+  return api.delete<RunDeleted>(runPath(id));
+}
+
+/** Delete the run's snapshots and keep its checkpoints; answers with the run as it now is. */
+export function deleteSnapshots(id: string): Promise<RunInfo> {
+  return api.delete<RunInfo>(`${runPath(id)}/snapshots`);
 }
 
 export type RunAction = "pause" | "resume" | "stop" | "continue";
@@ -36,7 +70,7 @@ export function isActive(run: RunInfo): boolean {
 }
 
 export const RUN_STATUS_LABELS: Record<string, string> = {
-  queued: "Starting",
+  queued: "Queued",
   running: "Running",
   paused: "Paused",
   stopped: "Stopped",
