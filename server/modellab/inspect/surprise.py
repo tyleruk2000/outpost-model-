@@ -35,9 +35,11 @@ from modellab.tokenisers.base import Token
 from modellab.tokenisers.prompt import prompt_ids
 from modellab.training.runs import RunStore
 
-# The longest text one request may score. A request must answer in about 3 seconds:
-# 20,000 tokens on a Medium model (context 256) take about 2 seconds on a 4-core CPU,
-# and comparing with a second checkpoint reads the text twice, so half as many then.
+# The longest text one request may score. A request must answer in about 3 seconds.
+# Measured on a 4-thread CPU, 20,000 tokens on a Medium model (context 256) take about
+# 2 seconds with a character vocabulary, and up to nearly 4 at the largest byte-pair
+# vocabulary (8,192 tokens). Comparing with a second checkpoint reads the text twice,
+# so half as many then.
 MAX_TOKENS = 20_000
 MAX_TOKENS_COMPARED = 10_000
 # How many windows go through the model in one call: enough for the matrix products to
@@ -113,7 +115,7 @@ def surprise(adapter: ModelAdapter, ids: list[int]) -> list[dict]:
     gave the actual token; `rank` is where that token came among its guesses (1 for
     its top guess) and `expected` is its top guess; `context` is how many tokens
     before this one it saw. The first token has `context` 0 and None for the rest.
-    Floats are not rounded. Raises the adapter's `bad_prompt` for no tokens.
+    Floats are not rounded. No tokens give an empty list.
     """
     tokeniser = adapter.tokeniser
     block_size = adapter.describe()["block_size"]
@@ -191,17 +193,30 @@ def compare_tokenisers(config: dict, vocab_size: int, config2: dict, vocab_size2
     return "vocab_size"
 
 
+PROB_FIGURES = 6  # significant figures kept for a probability
+
+
 def _rounded(scored: list[dict]) -> list[dict]:
-    def r(value: float | None) -> float | None:
+    """`scored` ready for JSON: losses to `DECIMALS` places, probabilities to
+    `PROB_FIGURES` significant figures, so a surprising token's tiny probability
+    (0.000003) stays non-zero instead of rounding to 0."""
+
+    def loss(value: float | None) -> float | None:
         return None if value is None else round(value, DECIMALS)
 
-    return [{**token, "loss": r(token["loss"]), "prob": r(token["prob"])} for token in scored]
+    def prob(value: float | None) -> float | None:
+        return None if value is None else float(f"{value:.{PROB_FIGURES}g}")
+
+    return [{**token, "loss": loss(token["loss"]), "prob": prob(token["prob"])} for token in scored]
 
 
-def _loaded(data_dir: Path, run_id: str, step: int | None) -> tuple[ModelAdapter, dict]:
-    """The adapter for `run_id` at `step`, if it offers surprise, and its run's config."""
+def _loaded(data_dir: Path, run_id: str, step: int | None) -> tuple[ModelAdapter, dict, int]:
+    """The adapter for `run_id` at `step`, if it offers surprise, its run's config, and
+    the step it is (the latest, for `step` None)."""
     adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "surprise")
-    return adapter, RunStore(data_dir).get(run_id, measure=False).config
+    run = RunStore(data_dir).get(run_id, measure=False)
+    # `load_adapter` has refused a run with nothing saved, so there is a latest step.
+    return adapter, run.config, run.steps_available[-1] if step is None else step
 
 
 def score_text(
@@ -220,18 +235,26 @@ def score_text(
     The second checkpoint is `run2` (the same run if None) at `step2` (its latest if
     None). Returns `{"tokens", "unknown", "mean_loss", "perplexity", "uniform_loss",
     "windows", "stride", "truncated", "second", "second_mean_loss", "second_windows",
-    "second_stride", "second_compared_by", "difference_mean"}`: `tokens` as `surprise`
-    gives them, `unknown` the indexes of the tokeniser's unknown token, `perplexity`
-    exp of the mean loss, `uniform_loss` ln V, `difference_mean` the second's mean loss
-    less the first's. The whole text is read (in windows), so `truncated` is always
-    False.
+    "second_stride", "second_compared_by", "same_windows", "difference_mean"}`: `tokens`
+    as `surprise` gives them, `unknown` the indexes of the tokeniser's unknown token,
+    `perplexity` exp of the mean loss, `uniform_loss` ln V, `difference_mean` the
+    second's mean loss less the first's. The whole text is read (in windows), so
+    `truncated` is always False.
+
+    Each model reads the text in windows of its own context, so when the two have
+    different context lengths (`same_windows` False) a token may be predicted from
+    more tokens by one than by the other: the difference is then partly one of
+    context, not only of what was learnt. The per-token lists stay aligned either way,
+    and each token's `context` says how much each model saw. Every check on the second
+    checkpoint is made before anything is scored; a second checkpoint that is the
+    first one again is not scored twice.
 
     Raises `text_too_long` past `MAX_TOKENS` tokens (`MAX_TOKENS_COMPARED` with a
     second checkpoint), `ability_unavailable` for a model
     that cannot offer surprise, `tokeniser_mismatch` for a second checkpoint that reads
     other tokens, and the errors of `prompt_ids` and `load_adapter`.
     """
-    adapter, config = _loaded(data_dir, run_id, step)
+    adapter, config, step = _loaded(data_dir, run_id, step)
     arch = adapter.describe()
     ids = prompt_ids(adapter.tokeniser, arch["vocab_size"], text, ids)
     comparing = step2 is not None or run2 is not None
@@ -243,6 +266,16 @@ def score_text(
             + (" when comparing two checkpoints, since it reads the text once for each." if comparing else "."),
             "Paste a shorter passage.",
         )
+    # The second checkpoint is loaded and checked before the first is scored, so a
+    # refusal for it comes at once rather than after a long forward pass.
+    second = None
+    if comparing:
+        run2 = run2 or run_id
+        adapter2, config2, step2 = _loaded(data_dir, run2, step2)
+        arch2 = adapter2.describe()
+        compared_by = compare_tokenisers(config, arch["vocab_size"], config2, arch2["vocab_size"])
+        second = (adapter2, arch2, compared_by, (run2, step2) == (run_id, step))
+
     scored = surprise(adapter, ids)
     mean = mean_loss(scored)
     unknown_id = adapter.tokeniser.unknown_id
@@ -260,22 +293,22 @@ def score_text(
         "second_windows": None,
         "second_stride": None,
         "second_compared_by": None,
+        "same_windows": None,
         "difference_mean": None,
     }
-    if not comparing:
+    if second is None:
         return result
 
-    adapter2, config2 = _loaded(data_dir, run2 or run_id, step2)
-    arch2 = adapter2.describe()
-    compared_by = compare_tokenisers(config, arch["vocab_size"], config2, arch2["vocab_size"])
-    scored2 = surprise(adapter2, ids)
+    adapter2, arch2, compared_by, same_checkpoint = second
+    scored2 = scored if same_checkpoint else surprise(adapter2, ids)
     mean2 = mean_loss(scored2)
     result.update({
-        "second": _rounded(scored2),
+        "second": result["tokens"] if same_checkpoint else _rounded(scored2),
         "second_mean_loss": None if mean2 is None else round(mean2, DECIMALS),
         "second_windows": len(windows(len(ids), arch2["block_size"])),
         "second_stride": max(1, arch2["block_size"] // 2),
         "second_compared_by": compared_by,
+        "same_windows": arch2["block_size"] == arch["block_size"],
         "difference_mean": None if mean is None or mean2 is None else round(mean2 - mean, DECIMALS),
     })
     return result

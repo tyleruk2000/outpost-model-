@@ -50,6 +50,32 @@ def earlier_run(trained_lab, trained_run) -> dict:
     return finished
 
 
+@pytest.fixture(scope="module")
+def short_context_run(trained_lab, trained_run) -> dict:
+    """A run with the same tokeniser and half the context (32), with a snapshot (a
+    weights-only save) at step 2 and its final checkpoint at step 4."""
+    config = {**trained_run["config"], "block_size": 32, "steps": 4, "warmup_steps": 1, "eval_interval": 4,
+              "snapshot_interval": 2}
+    finished = wait_for_status(trained_lab.client, start(trained_lab, config)["id"], "finished", "failed")
+    assert finished["status"] == "finished", finished["error"]
+    assert finished["snapshots"] == [2] and finished["checkpoints"] == [4]
+    return finished
+
+
+@pytest.fixture
+def scoring_calls(monkeypatch) -> list[int]:
+    """How many tokens each call of `surprise.surprise` scored, in order."""
+    calls: list[int] = []
+    real = scoring.surprise
+
+    def counted(adapter, ids):
+        calls.append(len(ids))
+        return real(adapter, ids)
+
+    monkeypatch.setattr(scoring, "surprise", counted)
+    return calls
+
+
 # The windows
 
 
@@ -278,3 +304,55 @@ def test_the_batched_path_scores_as_one_window_at_a_time_does(trained_lab, train
     for a, b in zip(batched[1:], single[1:], strict=True):
         assert a["loss"] == pytest.approx(b["loss"], abs=1e-4)
 
+
+
+def test_a_refused_second_checkpoint_is_refused_before_anything_is_scored(
+    trained_lab, trained_run, bpe_run, scoring_calls
+):
+    body = {"text": "To be, or not to be"}
+    mismatch = score(trained_lab, trained_run, **body, run2=bpe_run["id"], step2=bpe_run["steps_available"][-1])
+    assert error(mismatch)["code"] == "tokeniser_mismatch"
+    assert error(score(trained_lab, trained_run, **body, step2=999_999), 404)["code"] == "checkpoint_not_found"
+    assert scoring_calls == []
+
+
+def test_the_first_checkpoint_again_is_scored_once(trained_lab, trained_run, scoring_calls):
+    result = ok(score(trained_lab, trained_run, text="To be, or not", step2=trained_run["steps_available"][-1]))
+    assert len(scoring_calls) == 1
+    assert result["second"] == result["tokens"] and result["difference_mean"] == 0
+    assert result["same_windows"] is True
+
+
+def test_a_second_run_with_another_context_stays_aligned_and_says_its_windows_differ(
+    trained_lab, trained_run, short_context_run
+):
+    text = val_text(trained_lab, trained_run, 120)
+    result = ok(score(trained_lab, trained_run, text=text, run2=short_context_run["id"], step2=4))
+    first, second = result["tokens"], result["second"]
+    assert [t["token"] for t in second] == [t["token"] for t in first]
+    assert result["same_windows"] is False
+    assert result["windows"] == len(scoring.windows(120, 64))
+    assert result["second_windows"] == len(scoring.windows(120, 32)) and result["second_stride"] == 16
+    assert all(t["context"] < 32 for t in second) and max(t["context"] for t in first) == 63
+    assert math.isfinite(result["difference_mean"])
+
+
+def test_the_second_checkpoint_can_be_a_snapshot_of_the_same_run(trained_lab, short_context_run):
+    result = ok(score(trained_lab, short_context_run, text="To be, or not to be", step=4, step2=2))
+    assert result["second"] is not None and result["same_windows"] is True
+    assert all(math.isfinite(t["loss"]) for t in result["second"][1:])
+    assert result["second"] != result["tokens"]
+
+
+def test_a_tiny_probability_is_reported_without_rounding_to_zero():
+    token = {"token": {"id": 0, "text": "a"}, "loss": -math.log(3.21987654e-6), "prob": 3.21987654e-6,
+             "rank": 40, "expected": {"id": 1, "text": "b"}, "context": 5}
+    assert scoring._rounded([token])[0]["prob"] == 3.21988e-6
+
+
+def test_every_scored_probability_is_above_zero(trained_lab, trained_run):
+    text = "zzzz qqqq " + val_text(trained_lab, trained_run, 60)
+    tokens = ok(score(trained_lab, trained_run, text=text))["tokens"]
+    for token in tokens[1:]:
+        assert token["prob"] > 0
+        assert token["prob"] == pytest.approx(math.exp(-token["loss"]), rel=1e-3)
