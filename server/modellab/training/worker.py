@@ -209,12 +209,21 @@ class TrainingWorker:
         # The thread that made that claim, so only it gives the claim up (see
         # `_hand_over_safely`).
         self._starting_thread: int | None = None
+        # Whether the active run draws dropout from PyTorch's shared CPU generator (see
+        # `shares_cpu_generator`).
+        self._run_uses_cpu_dropout = False
 
     @property
     def active_run_id(self) -> str | None:
         """The run being trained (or paused) now, or None."""
         with self._changed:
             return self._run_id
+
+    def shares_cpu_generator(self) -> bool:
+        """Whether a run is training (or paused) on the CPU with dropout now, and so
+        draws from PyTorch's global CPU generator between its steps."""
+        with self._changed:
+            return self._run_id is not None and self._run_uses_cpu_dropout
 
     def _busy(self) -> bool:
         """Whether a new run must wait its turn: one is training or about to, or others
@@ -427,7 +436,10 @@ class TrainingWorker:
             if self._run_id is not None or self._starting is not None or self._closing:
                 return None
             for run_id in self.store.queue():
-                queued_at = self.store.queued_since(run_id)
+                try:
+                    queued_at = self.store.queued_since(run_id)
+                except (LabError, OSError, ValueError, KeyError, TypeError):
+                    continue  # its files went or are damaged; `queue` leaves such a run out too
                 if queued_at is None:
                     continue  # it left the queue since the queue was read
                 self._starting = run_id
@@ -559,6 +571,8 @@ class TrainingWorker:
         # worker does not know about. The thread cannot finish (and clear it) before
         # this returns, because recording the end takes `_changed`, which is held here.
         self._run_id = run_id
+        dropout = run.config.get("dropout")
+        self._run_uses_cpu_dropout = device == "cpu" and isinstance(dropout, int | float) and dropout > 0
         self._paused = False
         self._stop_requested = False
         self._stop_seen = False

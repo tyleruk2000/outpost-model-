@@ -3,11 +3,15 @@ numbers add up."""
 
 import math
 import shutil
+import threading
+import time
 
 import pytest
 import torch
 from conftest import TINY_RUN_CONFIG
 from test_kinds import dummy_kind  # noqa: F401 (a fixture)
+from test_queue import gate  # noqa: F401 (a fixture)
+from test_runs_api import wait_for
 
 from modellab.datasets.store import create_dataset
 from modellab.kinds.base import TrainContext
@@ -136,7 +140,7 @@ def test_new_value_is_the_adamw_update_from_the_reported_numbers(trained_lab, ru
         step_size = lr * m_hat / (math.sqrt(v_hat) + eps)
         assert update["step_size"] == pytest.approx(step_size, rel=1e-4, abs=1e-12)
         decay_term = update["value"] * lr * decay
-        assert update["new_value"] == pytest.approx(update["value"] - step_size - decay_term, abs=1e-6)
+        assert update["value"] - update["new_value"] == pytest.approx(step_size + decay_term, rel=1e-4, abs=1e-9)
 
         # The arithmetic is written out with those numbers in it.
         lines = update["arithmetic"]
@@ -149,6 +153,38 @@ def test_new_value_is_the_adamw_update_from_the_reported_numbers(trained_lab, ru
         assert by_label["new value"]["value"] == update["new_value"]
         assert one_step.number(beta1) in by_label["first moment"]["expression"]
         assert one_step.number(update["m_before"]) in by_label["first moment"]["expression"]
+
+
+def test_the_weight_decay_term_is_in_the_new_value(trained_lab, run):
+    # The matrix weight furthest from zero, where the decay term is largest.
+    table = saved_weights(run, 2)["tok_emb.weight"]
+    index = [int(i) for i in torch.unravel_index(table.abs().argmax(), table.shape)]
+    update = ok(trained_lab, run["id"], step=2, steps=1, weight={"parameter": "tok_emb.weight", "index": index})["update"]
+    decay_term = update["value"] * update["lr"] * update["weight_decay"]
+    assert abs(decay_term) > 0.005 * abs(update["step_size"])
+
+    moved = update["value"] - update["new_value"]
+    assert moved == pytest.approx(update["step_size"] + decay_term, rel=1e-5)
+    assert moved != pytest.approx(update["step_size"], rel=1e-5)  # the decay term shows
+
+
+def test_the_whole_model_and_optimiser_after_the_steps_are_the_loops(trained_lab, run):
+    ok(trained_lab, run["id"], step=2, steps=1)
+    model = one_step._session.model.state_dict()
+    snapshot = saved_weights(run, 3)
+    assert model.keys() == snapshot.keys()
+    for name, tensor in snapshot.items():
+        assert torch.allclose(model[name], tensor, rtol=0, atol=1e-6), name
+
+    ok(trained_lab, run["id"], step=2, steps=2)
+    saved = torch.load(run["store"].checkpoint_path(run["id"], 4), map_location="cpu", weights_only=True)
+    model = one_step._session.model.state_dict()
+    for name, tensor in saved["model"].items():
+        assert torch.allclose(model[name], tensor, rtol=0, atol=1e-6), name
+    optimiser = one_step._session.optimiser.state_dict()
+    for number, state in saved["optimiser"]["state"].items():
+        for part in ("exp_avg", "exp_avg_sq", "step"):
+            assert torch.allclose(optimiser["state"][number][part], state[part], rtol=0, atol=1e-7), (number, part)
 
 
 def test_the_largest_weight_has_the_largest_gradient_before_clipping(trained_lab, run):
@@ -240,7 +276,9 @@ def test_with_dropout_the_step_is_still_the_loops_and_repeats_exactly(trained_la
     # never interrupted has drawn more random numbers by then, for its earlier dropout.)
     trained = train_by_hand(trained_lab, dropout=0.2, steps=2, checkpoint_interval=1, snapshot_interval=0)
     body = {"step": 1, "steps": 1, "weight": {"parameter": "blocks.0.mlp.fc.weight", "index": [1, 1]}}
-    first, again = ok(trained_lab, trained["id"], **body), ok(trained_lab, trained["id"], **body)
+    first = ok(trained_lab, trained["id"], **body)
+    one_step.forget_session()  # so the second is worked out afresh
+    again = ok(trained_lab, trained["id"], **body)
     trained = train_by_hand(trained_lab, resume=(trained, 1))
 
     assert first == again and first["dropout"] == 0.2
@@ -254,7 +292,9 @@ def test_with_dropout_the_step_is_still_the_loops_and_repeats_exactly(trained_la
 
 def test_several_steps_give_a_history_and_repeat_exactly(trained_lab, run):
     body = {"step": None, "steps": 3, "seed": 7}
-    first, again = ok(trained_lab, run["id"], **body), ok(trained_lab, run["id"], **body)
+    first = ok(trained_lab, run["id"], **body)
+    one_step.forget_session()
+    again = ok(trained_lab, run["id"], **body)
 
     assert len(first["history"]) == 3 and first["step"] == 3
     assert first["history"][-1] == first["after"]
@@ -360,3 +400,252 @@ def test_one_step_leaves_the_global_random_state_as_it_was(trained_lab, run):
     torch.manual_seed(123)
     ok(trained_lab, run["id"], step=None, steps=1)
     assert torch.equal(torch.rand(3), expected)
+
+
+# The stepped model is kept between requests
+
+
+@pytest.fixture(scope="module")
+def dropout_run(trained_lab) -> dict:
+    """A run with dropout on, with full checkpoints at steps 1 and 2."""
+    return train_by_hand(trained_lab, dropout=0.2, steps=2, checkpoint_interval=1, snapshot_interval=0)
+
+
+@pytest.fixture
+def count_steps(monkeypatch) -> list[int]:
+    """Counts the training steps One step takes (one entry per forward and backward)."""
+    calls: list[int] = []
+    real = one_step.compute_gradients
+
+    def counting(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(one_step, "compute_gradients", counting)
+    return calls
+
+
+@pytest.mark.parametrize("which", ["run", "dropout_run"])
+def test_a_continued_session_answers_as_a_cold_start_would(trained_lab, request, which, count_steps):
+    trained = request.getfixturevalue(which)
+    one_step.forget_session()
+    for steps in (1, 2, 3):
+        continued = ok(trained_lab, trained["id"], step=1 if which == "dropout_run" else 2, steps=steps, seed=None)
+    assert len(count_steps) == 3  # one more step each time
+
+    one_step.forget_session()
+    cold = ok(trained_lab, trained["id"], step=1 if which == "dropout_run" else 2, steps=3, seed=None)
+    assert len(count_steps) == 6
+    assert continued == cold
+
+
+def test_another_weight_at_the_same_step_takes_no_step(trained_lab, run, count_steps):
+    one_step.forget_session()
+    ok(trained_lab, run["id"], step=2, steps=2)
+    weight = {"parameter": "blocks.1.attn.proj.weight", "index": [2, 5]}
+    reused = ok(trained_lab, run["id"], step=2, steps=2, weight=weight)
+    assert len(count_steps) == 2
+
+    one_step.forget_session()
+    assert reused == ok(trained_lab, run["id"], step=2, steps=2, weight=weight)
+
+
+def test_fewer_steps_or_another_view_starts_afresh(trained_lab, run, count_steps):
+    one_step.forget_session()
+    ok(trained_lab, run["id"], step=2, steps=3)
+    ok(trained_lab, run["id"], step=2, steps=2)  # fewer: afresh
+    assert len(count_steps) == 5
+    ok(trained_lab, run["id"], step=2, steps=3, seed=4)  # another seed: afresh
+    ok(trained_lab, run["id"], step=None, steps=1)  # another starting point: afresh
+    assert len(count_steps) == 9
+
+
+def test_many_steps_of_a_big_model_at_once_are_refused(lab):
+    from test_runs_api import sample_config
+
+    config = sample_config(lab, n_layer=4, n_embd=256, n_head=4)
+    stored = RunStore(lab.data_dir).create("gpt", config)
+    RunStore(lab.data_dir).set_status(stored.id, "stopped")
+
+    response = take(lab, stored.id, step=None, steps=one_step.BIG_MODEL_STEPS + 1)
+
+    error = response.json()["error"]
+    assert error["code"] == "too_many_steps" and "one at a time" in error["hint"]
+    assert one_step._session is None
+
+
+def test_the_session_is_forgotten_when_its_run_is_continued_or_deleted(lab, ctx_factory):
+    from test_kinds import trained_run
+    from test_runs_api import wait_for_status
+
+    stored = trained_run(lab, ctx_factory, steps=2, checkpoint_interval=1)
+    ok(lab, stored.id, step=1, steps=1)
+    assert one_step._session is not None
+    # Carried on: steps after its checkpoint are taken again, and rewritten.
+    RunStore(lab.data_dir).set_status(stored.id, "stopped")
+    assert lab.client.post(f"/api/runs/{stored.id}/continue").status_code == 200
+    assert one_step._session is None
+    wait_for_status(lab.client, stored.id, "finished", "failed")
+
+    ok(lab, stored.id, step=1, steps=1)
+    assert lab.client.delete(f"/api/runs/{stored.id}").status_code == 200
+    assert one_step._session is None
+
+
+def test_the_session_is_forgotten_when_a_run_is_rewound(trained_lab, run):
+    ok(trained_lab, run["id"], step=2, steps=1)
+    from modellab.kinds import registry
+
+    registry.forget_adapters("0123456789ab")  # another run's: kept
+    assert one_step._session is not None
+    registry.forget_adapters(run["id"])
+    assert one_step._session is None
+
+
+def test_the_session_is_forgotten_when_the_lab_shuts_down(tmp_path):
+    from conftest import TEST_HOSTS
+    from fastapi.testclient import TestClient
+    from test_runs_api import sample_config
+
+    from modellab.app import create_app
+
+    with TestClient(create_app(tmp_path / "data", allowed_hosts=TEST_HOSTS)) as client:
+
+        class Lab:
+            pass
+
+        here = Lab()
+        here.client, here.data_dir = client, tmp_path / "data"
+        stored = RunStore(here.data_dir).create("gpt", sample_config(here))
+        RunStore(here.data_dir).set_status(stored.id, "stopped")
+        ok(here, stored.id, step=None, steps=1)
+        assert one_step._session is not None
+    assert one_step._session is None
+
+
+# PyTorch's shared random generator
+
+
+class Held:
+    """Holds One step inside its window on the shared generator (at its first
+    training step) until released."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.inside = threading.Event()
+        self.release = threading.Event()
+        real = one_step._take_step
+
+        def held(*args, **kwargs):
+            self.inside.set()
+            assert self.release.wait(30)
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(one_step, "_take_step", held)
+
+    def run(self, data_dir, run_id: str, **body) -> tuple[threading.Thread, dict]:
+        """Start a cold One step request on its own thread; returns it and where its answer goes."""
+        one_step.forget_session()
+        answer: dict = {}
+
+        def request() -> None:
+            answer.update(one_step.one_step(data_dir, run_id, body.get("step"), None, 1, "largest"))
+
+        thread = threading.Thread(target=request)
+        thread.start()
+        assert self.inside.wait(30)
+        return thread, answer
+
+
+def test_a_run_started_during_one_step_gets_its_own_first_weights_and_loss(trained_lab, run, monkeypatch):
+    alone = train_by_hand(trained_lab, dropout=0.1, steps=1, checkpoint_interval=1, snapshot_interval=0)
+
+    # Hold the run after it is built and before its first batch, so it would draw its
+    # first dropout after One step puts the generator back.
+    from modellab.training import loop
+
+    first_batch = threading.Event()
+    real_batch = loop.get_batch
+
+    def held_batch(*args, **kwargs):
+        if threading.current_thread().name == "trainer":
+            assert first_batch.wait(30)
+        return real_batch(*args, **kwargs)
+
+    monkeypatch.setattr(loop, "get_batch", held_batch)
+    held = Held(monkeypatch)
+    sandbox, _ = held.run(trained_lab.data_dir, run["id"], step=2)
+    result: dict = {}
+    trainer = threading.Thread(
+        target=lambda: result.update(
+            train_by_hand(trained_lab, dropout=0.1, steps=1, checkpoint_interval=1, snapshot_interval=0)
+        ),
+        name="trainer",
+    )
+    trainer.start()
+    time.sleep(0.3)  # the run, unfenced, would seed and build now
+    held.release.set()
+    sandbox.join(30)
+    first_batch.set()
+    trainer.join(30)
+
+    assert result["losses"][1] == alone["losses"][1]
+    for name, tensor in saved_weights(alone, 1).items():
+        assert torch.equal(saved_weights(result, 1)[name], tensor), name
+
+
+def test_loading_a_model_during_one_step_does_not_change_its_answer(trained_lab, run, dropout_run, monkeypatch):
+    from modellab.kinds import registry
+
+    one_step.forget_session()
+    expected = one_step.one_step(trained_lab.data_dir, dropout_run["id"], None, None, 1, "largest")
+    registry.forget_adapters(run["id"])
+
+    held = Held(monkeypatch)
+    sandbox, answer = held.run(trained_lab.data_dir, dropout_run["id"], step=None)
+    loader = threading.Thread(target=lambda: registry.load_adapter(trained_lab.data_dir, run["id"], 2))
+    loader.start()
+    time.sleep(0.3)  # the load, unfenced, would build its model (drawing numbers) now
+    held.release.set()
+    sandbox.join(30)
+    loader.join(30)
+
+    assert answer == expected
+
+
+def test_one_step_says_when_a_training_runs_dropout_may_have_disturbed_it(trained_lab, run, dropout_run):
+    def body(run_id):
+        one_step.forget_session()
+        return one_step.one_step(trained_lab.data_dir, run_id, None, None, 1, "largest", lambda: True)
+
+    disturbed = body(dropout_run["id"])
+    assert disturbed["deterministic"] is False and "random generator" in disturbed["note"]
+    # Without dropout of its own, nothing it does depends on the generator once built.
+    assert body(run["id"])["deterministic"] is True
+    quiet = ok(trained_lab, dropout_run["id"], step=None)
+    assert (quiet["deterministic"], quiet["note"]) == (True, None)
+
+
+def test_the_worker_says_when_a_run_trains_on_the_cpu_with_dropout(lab, gate):  # noqa: F811
+    worker = lab.app.state.worker
+    plain = lab.client.post("/api/runs", json={"kind": "gate", "config": {"steps": 3, "device": "cpu"}}).json()
+    assert worker.shares_cpu_generator() is False
+    gate.open(plain["id"])
+    wait_for(lambda: worker.active_run_id is None)
+    dropping = lab.client.post(
+        "/api/runs", json={"kind": "gate", "config": {"steps": 3, "device": "cpu", "dropout": 0.1}}
+    ).json()
+    assert worker.shares_cpu_generator() is True
+    gate.open(dropping["id"])
+    wait_for(lambda: worker.active_run_id is None)
+    assert worker.shares_cpu_generator() is False
+
+
+def test_with_clipping_off_the_arithmetic_says_so(lab):
+    from test_runs_api import sample_config
+
+    stored = RunStore(lab.data_dir).create("gpt", sample_config(lab, grad_clip=0.0, batch_size=4))
+    RunStore(lab.data_dir).set_status(stored.id, "stopped")
+    result = ok(lab, stored.id, step=None)
+    assert result["backward"]["clipped"] is False
+    line = result["update"]["arithmetic"][0]
+    assert "switched off" in line["expression"] and "within" not in line["expression"]

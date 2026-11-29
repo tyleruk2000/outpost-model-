@@ -175,9 +175,19 @@ def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
     """Take `steps` training steps in memory from a full checkpoint (or fresh weights)
     and report the last one stage by stage: the batch, the forward pass, the gradients,
     one weight's AdamW update written out, and the loss after. Nothing is written to
-    the run. A snapshot step is refused with `needs_full_checkpoint`."""
+    the run. A snapshot step is refused with `needs_full_checkpoint`.
+
+    The stepped model is kept in memory, so asking for one more step takes only that one."""
     weight = body.weight if isinstance(body.weight, str) else body.weight.model_dump()
-    return one_step.one_step(request.app.state.data_dir, run_id, body.step, body.seed, body.steps, weight)
+    return one_step.one_step(
+        request.app.state.data_dir,
+        run_id,
+        body.step,
+        body.seed,
+        body.steps,
+        weight,
+        training_shares_generator=_worker(request).shares_cpu_generator,
+    )
 
 
 @router.delete("/api/runs/{run_id}")

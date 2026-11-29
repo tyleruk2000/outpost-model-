@@ -28,7 +28,7 @@ from modellab.model.gpt import GPT, PRESETS, Capture
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser
-from modellab.training.loop import model_config, read_checkpoint, train_gpt
+from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, train_gpt
 from modellab.training.runs import RunInfo
 
 # The step size suits the model's size: a bigger model is knocked off course by a
@@ -752,7 +752,10 @@ class GPTKind:
         saved = read_checkpoint(checkpoint)
         try:
             config = saved["config"]
-            model = GPT(model_config(config, config["vocab_size"]))
+            # Building draws starting weights (overwritten below) from the shared
+            # generator, so it waits for anyone seeding it (see GLOBAL_RNG_LOCK).
+            with GLOBAL_RNG_LOCK:
+                model = GPT(model_config(config, config["vocab_size"]))
             model.load_state_dict(saved["model"])
         except (KeyError, TypeError, ValueError, RuntimeError) as error:
             # Readable, but its settings or weights do not make a model (edited, or from

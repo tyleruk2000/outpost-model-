@@ -582,6 +582,7 @@ export type ExcerptName =
   | "kv_cache"
   | "generate_loop"
   | "get_batch"
+  | "optimiser"
   | "training_step"
   | "lr_schedule"
   | "evaluate";

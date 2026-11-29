@@ -6,6 +6,7 @@ the routes, the training worker and Explore find it by the `kind` stored with ea
 
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 
 from modellab.config import pick_device
@@ -59,12 +60,26 @@ def register_builtin() -> None:
     register(GPTKind())
 
 
+# Others that keep something in memory from a run's checkpoints (One step's stepped
+# model) and must forget it with the adapters; see `on_forget`.
+_forget_hooks: list[Callable[[str], None]] = []
+
+
+def on_forget(hook: Callable[[str], None]) -> None:
+    """Call `hook(run_id)` whenever `forget_adapters(run_id)` is."""
+    if hook not in _forget_hooks:
+        _forget_hooks.append(hook)
+
+
 def forget_adapters(run_id: str) -> None:
-    """Drop every adapter kept in memory for `run_id`, for when its files are deleted or
-    rewritten, so a step that is gone (or saved again) is never answered from memory."""
+    """Drop every adapter kept in memory for `run_id`, and anything else kept from its
+    checkpoints (see `on_forget`), for when its files are deleted or rewritten, so a
+    step that is gone (or saved again) is never answered from memory."""
     with _adapters_lock:
         for key in [key for key in _adapters if key[0] == run_id]:
             del _adapters[key]
+    for hook in _forget_hooks:
+        hook(run_id)
 
 
 def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu") -> ModelAdapter:

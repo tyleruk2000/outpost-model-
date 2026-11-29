@@ -538,3 +538,23 @@ def test_a_failed_hand_over_clears_only_its_own_claim(lab, gate, monkeypatch):
     worker._hand_over_safely()
     assert worker._starting is None
     store.set_status(first.id, "stopped")
+
+
+def test_a_queued_run_whose_status_cannot_be_read_is_passed_over(lab, gate, monkeypatch):
+    worker = lab.app.state.worker
+    store = worker.store
+    broken = store.create("gate", {"steps": 3, "label": "broken"})
+    after = store.create("gate", {"steps": 3, "label": "after"})
+    real = store.queued_since
+
+    def unreadable(run_id):
+        if run_id == broken.id:
+            raise OSError("the status file went")
+        return real(run_id)
+
+    monkeypatch.setattr(store, "queued_since", unreadable)
+    assert worker._claim_next() == (after.id, real(after.id))
+    with worker._changed:
+        worker._release_claim()
+    for run in (broken, after):
+        store.set_status(run.id, "stopped")

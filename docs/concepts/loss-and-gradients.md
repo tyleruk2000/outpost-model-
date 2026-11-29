@@ -70,10 +70,11 @@ One training step, `training_step`, in its two halves, `compute_gradients` and
 `update_weights`:
 
 ```
+# first half: compute_gradients
 optimiser.zero_grad(set_to_none=True)   forget last step's gradients (backward adds to them)
 logits, loss = model(inputs, targets)   forward
 loss.backward()                         every parameter's .grad now holds its gradient
----
+# second half: update_weights
 grad_norm = clip_gradients(model, grad_clip)
 optimiser.step()                        AdamW moves every weight, at this step's learning rate
 ```

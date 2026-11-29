@@ -23,6 +23,7 @@ window length (`block_size`), V the vocabulary size.
 """
 
 import math
+import threading
 import time
 from pathlib import Path
 
@@ -45,6 +46,14 @@ SAMPLE_TEMPERATURE = 0.8
 SAMPLE_SEED = 0
 # How many buckets each weight and gradient histogram has.
 HIST_BUCKETS = 30
+
+# PyTorch's global random generator (on the CPU) is shared by every thread: building a
+# model draws its starting weights from it, and `torch.manual_seed` resets it. Whoever
+# seeds it or builds a model holds this lock (a run starting, a checkpoint loading, the
+# "One step" view), so each gets the weights its seed promises and nobody else's
+# stream is disturbed. Dropout while training draws from it too, and cannot be held
+# off this way; `one_step.py` says when that may have happened.
+GLOBAL_RNG_LOCK = threading.RLock()
 
 
 # [excerpt: get_batch]
@@ -91,6 +100,7 @@ def model_config(config: dict, vocab_size: int) -> GPTConfig:
     )
 
 
+# [excerpt: optimiser]
 def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) -> torch.optim.AdamW:
     """AdamW, with weight decay on the matrices (and embedding tables) only.
 
@@ -108,6 +118,9 @@ def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) 
         {"params": not_decayed, "weight_decay": 0.0},
     ]
     return torch.optim.AdamW(groups, lr=learning_rate)
+
+
+# [/excerpt]
 
 
 def clip_gradients(model: nn.Module, max_norm: float) -> float:
@@ -416,9 +429,10 @@ def train_gpt(ctx: TrainContext) -> None:
 
     # The seed fixes the starting weights and the order of the batches, so the same
     # settings always train the same model.
-    torch.manual_seed(config["seed"])
-    model = GPT(model_config(config, ctx.tokeniser.vocab_size)).to(ctx.device)
-    optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
+    with GLOBAL_RNG_LOCK:  # the shared generator: see GLOBAL_RNG_LOCK
+        torch.manual_seed(config["seed"])
+        model = GPT(model_config(config, ctx.tokeniser.vocab_size)).to(ctx.device)
+        optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
     # The batches are drawn on the CPU whatever the device, so a seed means the same
     # batches everywhere.
     generator = torch.Generator().manual_seed(config["seed"])

@@ -18,7 +18,11 @@ It is the loop's own step, not a copy of it: the batch comes from `get_batch`, t
 model and optimiser are built and restored with the loop's functions, and the step
 is `training_step`'s two halves, `compute_gradients` and `update_weights`, with a
 look at the gradients and the optimiser in between. A test checks that one step from
-checkpoint N is the step N + 1 the loop took. Nothing is written to the run.
+checkpoint N is the step N + 1 the loop took. Nothing is written to the run: the
+stepped model is kept in memory only, one session at a time, so "Step again" takes one
+more step rather than all of them again, and it is forgotten when its run's files
+change or the lab shuts down. While it steps it holds PyTorch's shared generator
+(`GLOBAL_RNG_LOCK`), and puts it back as it found it afterwards.
 
 The model runs on the CPU, in training mode as the loop's does, so dropout (if the
 run has any) is on during the step; the response says how much (`dropout`), since
@@ -31,6 +35,8 @@ little.
 
 import math
 import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -47,6 +53,7 @@ from modellab.model.gpt import GPT
 from modellab.tokenisers.base import Token, Tokeniser
 from modellab.tokenisers.store import get_tokeniser
 from modellab.training.loop import (
+    GLOBAL_RNG_LOCK,
     check_finite,
     compute_gradients,
     get_batch,
@@ -61,6 +68,10 @@ from modellab.training.worker import TrainInputs, prepare_inputs
 
 MAX_STEPS = 20  # the most steps one request may take
 WINDOWS_SHOWN = 4  # how many of the batch's windows the report shows
+# A model this big takes seconds a step on a laptop's CPU, so one request may take at
+# most this many steps of it; stepping up one at a time continues the kept session.
+BIG_MODEL = 2_000_000  # parameters
+BIG_MODEL_STEPS = 5
 
 # Encoding a large dataset takes seconds, and a person stepping through one run asks
 # again and again: the inputs prepared most recently are kept (one entry, keyed by the
@@ -68,9 +79,14 @@ WINDOWS_SHOWN = 4  # how many of the batch's windows the report shows
 _inputs_lock = threading.Lock()
 _kept_inputs: tuple[tuple[str, str, str], TrainInputs] | None = None
 
-# One sandbox step at a time: each seeds PyTorch's global random generator for a
-# while (see `one_step`), and two at once would disturb each other's dropout.
+# One request at a time: each works on the one kept session (below) and holds
+# PyTorch's shared generator while it steps.
 _step_lock = threading.Lock()
+
+NOT_REPEATABLE = (
+    "A training run with dropout is using the same random generator on the CPU, so this "
+    "step's dropout may not repeat exactly."
+)
 
 
 class Line(TypedDict):
@@ -110,7 +126,8 @@ def largest_gradient(model: nn.Module) -> tuple[str, list[int]]:
 
 
 def _check_weight(model: GPT, weight: WeightChoice) -> None:
-    """Raise `bad_weight` unless `weight` is "largest" or names one of the model's weights."""
+    """Raise `bad_weight` unless `weight` is "largest" or names one of the weights of
+    `model` (which may be a shapes-only model on the "meta" device)."""
     if weight == "largest":
         return
     parameters = dict(model.named_parameters())
@@ -230,8 +247,10 @@ def _arithmetic(update: dict, total_norm: float, clip_at: float, clipped: bool) 
         # `clip_gradients` also adds 1e-6 to the total, so it never divides by zero;
         # that does not show at four figures, so it is left out of the sum.
         clipping = f"{n(g)} × {n(clip_at)} / {n(total_norm)}"
+    elif clip_at <= 0:
+        clipping = f"{n(g)} (clipping is switched off, so the gradient is used as it is)"
     else:
-        clipping = f"{n(g)} (the total, {n(total_norm)}, is within {n(clip_at)})"
+        clipping = f"{n(g)} (the total, {n(total_norm)}, is within the limit of {n(clip_at)})"
     decay_term = w * lr * decay
     lines = [
         ("gradient after clipping", clipping, clipped_g),
@@ -251,44 +270,111 @@ def _bracketed(value: float) -> str:
     return f"({number(value)})" if value < 0 else number(value)
 
 
+@dataclass
+class _Taken:
+    """What one step left behind that its report needs: everything about the step, and
+    copies of what the update then changed (the weights, their gradients before
+    clipping and AdamW's averages before the step), so any weight's update can be
+    written out afterwards without taking the step again."""
+
+    number: int  # the step's number in the run: the checkpoint's step plus one, and so on
+    lr: float
+    inputs: Tensor  # (≤4, T): the windows shown
+    targets: Tensor  # (≤4, T)
+    loss: float
+    per_position: Tensor  # (≤4, T)
+    layers: list[dict]
+    total_norm: float
+    clipped: bool
+    largest: tuple[str, list[int]]
+    values: dict[str, Tensor]  # each parameter before the update
+    grads: dict[str, Tensor]  # each gradient before clipping
+    m_before: dict[str, Tensor | None]  # AdamW's first average before the step (None before its first)
+    v_before: dict[str, Tensor | None]  # and its second
+
+
+@dataclass
+class _Session:
+    """The model being stepped in memory, kept between requests so "Step again" takes
+    one more step instead of all of them again. Never written anywhere."""
+
+    key: tuple[str, str, int | None, int | None]  # (data folder, run id, from step, seed)
+    model: GPT
+    optimiser: torch.optim.AdamW
+    groups: dict[int, dict]  # each parameter's optimiser group, by the parameter's id
+    tokeniser: Tokeniser
+    train_ids: Tensor  # (N_train,)
+    batches: torch.Generator  # the run's own batch generator, for `seed` None
+    rng_state: Tensor  # the global generator's state where this session left it
+    completed: int  # the checkpoint's step (0 from fresh weights)
+    taken: int = 0  # how many steps the session has taken
+    history: list[dict] = field(default_factory=list)
+    last: _Taken | None = None
+    deterministic: bool = True  # False once a training run may have drawn from its stream
+
+
+# The one session kept, and how many times sessions have been forgotten (a request
+# that started before a forget does not keep its session afterwards).
+_session_lock = threading.Lock()
+_session: _Session | None = None
+_forgets = 0
+
+
+def forget_session(run_id: str | None = None) -> None:
+    """Drop the kept session if it is `run_id`'s (any run's if None): for when the
+    run's files are deleted or rewritten, and when the lab shuts down."""
+    global _session, _forgets
+    with _session_lock:
+        _forgets += 1
+        if _session is not None and (run_id is None or _session.key[1] == run_id):
+            _session = None
+
+
+# Forgotten wherever the run's loaded models are (deleted, carried on or rewound).
+registry.on_forget(forget_session)
+
+
 def _take_step(
-    model: GPT,
-    optimiser: torch.optim.AdamW,
-    tokeniser: Tokeniser,
-    inputs: Tensor,
-    targets: Tensor,
-    lr: float,
-    grad_clip: float,
-    weight: WeightChoice,
-    number_of_step: int,
-) -> dict:
-    """One real training step on `inputs` (B, T) and `targets` (B, T), taken apart."""
-    groups = {id(parameter): group for group in optimiser.param_groups for parameter in group["params"]}
-    parameters = dict(model.named_parameters())
+    session: _Session, inputs: Tensor, targets: Tensor, lr: float, grad_clip: float, number_of_step: int, keep: bool
+) -> None:
+    """One real training step on `inputs` (B, T) and `targets` (B, T); appends its
+    losses to the session's history and, with `keep`, keeps it as the session's `last`."""
+    model, optimiser = session.model, session.optimiser
 
     # The first half of `training_step`: forward and backward.
     logits, loss = compute_gradients(model, optimiser, inputs, targets)  # (B, T, V), a single number
-    B, T, V = logits.shape
-    # The loss at each position: the same cross-entropy, not yet averaged.
-    per_position = F.cross_entropy(
-        logits.detach().view(B * T, V), targets.view(B * T), reduction="none"
-    ).view(B, T)  # (B, T)
 
-    # Before the update: the gradients as backpropagation left them, and the weight.
-    layers = [
-        {"name": name, "grad_norm": parameter.grad.norm().item() if parameter.grad is not None else None, "note": note}
-        for name, parameter, note in _backward_order(model)
-    ]
-    if weight == "largest":
-        name, index = largest_gradient(model)
-    else:
-        name, index = weight["parameter"], list(weight["index"])
-    parameter, at = parameters[name], tuple(index)
-    state = optimiser.state.get(parameter, {})  # empty until the optimiser's first step
-    value = parameter[at].item()
-    grad = parameter.grad[at].item()
-    m_before = state["exp_avg"][at].item() if state else 0.0
-    v_before = state["exp_avg_sq"][at].item() if state else 0.0
+    taken = None
+    if keep:
+        B, T, V = logits.shape
+        # The loss at each position: the same cross-entropy, not yet averaged.
+        per_position = F.cross_entropy(
+            logits.detach().view(B * T, V), targets.view(B * T), reduction="none"
+        ).view(B, T)  # (B, T)
+        # Before the update: the gradients as backpropagation left them, and copies of
+        # what the update is about to change.
+        layers = [
+            {"name": name, "grad_norm": p.grad.norm().item() if p.grad is not None else None, "note": note}
+            for name, p, note in _backward_order(model)
+        ]
+        named = list(model.named_parameters())
+        states = {name: optimiser.state.get(p) for name, p in named}  # None until AdamW's first step
+        taken = _Taken(
+            number=number_of_step,
+            lr=lr,
+            inputs=inputs[:WINDOWS_SHOWN].clone(),
+            targets=targets[:WINDOWS_SHOWN].clone(),
+            loss=loss.item(),
+            per_position=per_position[:WINDOWS_SHOWN],
+            layers=layers,
+            total_norm=0.0,
+            clipped=False,
+            largest=largest_gradient(model),
+            values={name: p.detach().clone() for name, p in named},
+            grads={name: p.grad.detach().clone() for name, p in named if p.grad is not None},
+            m_before={name: state["exp_avg"].clone() if state else None for name, state in states.items()},
+            v_before={name: state["exp_avg_sq"].clone() if state else None for name, state in states.items()},
+        )
     # Dropout makes the step's own loss depend on which numbers it dropped. With dropout
     # on, the loss before the update is measured again with it off, so the fall shown
     # is the update's doing, not a different set of dropped numbers.
@@ -301,24 +387,38 @@ def _take_step(
     total_norm = update_weights(model, optimiser, lr, grad_clip)
     check_finite(loss.item(), total_norm, number_of_step)
 
-    # After: AdamW's state for the weight, read from the optimiser itself.
-    state = optimiser.state[parameter]  # made by the first step, if this was it
-    group = groups[id(parameter)]
+    session.history.append({"loss_before": loss_before, "loss_after": _measure_loss(model, inputs, targets)})
+    session.taken += 1
+    if taken is not None:
+        taken.total_norm = total_norm
+        taken.clipped = grad_clip > 0 and total_norm > grad_clip
+        session.last = taken
+
+
+def _update(session: _Session, taken: _Taken, name: str, index: list[int], grad_clip: float) -> dict:
+    """AdamW's update of the weight `name`[`index`] at the session's last step, from
+    the copies taken before it and the optimiser's own state after it."""
+    parameter = dict(session.model.named_parameters())[name]
+    at = tuple(index)
+    state = session.optimiser.state[parameter]
+    group = session.groups[id(parameter)]
     beta1, beta2 = group["betas"]
-    eps, decay = group["eps"], group["weight_decay"]
-    t = int(state["step"])  # how many updates this weight has had, this one included
+    eps, decay, lr = group["eps"], group["weight_decay"], taken.lr
+    t = int(state["step"])  # how many updates this weight has had, the last one included
     m, v = state["exp_avg"][at].item(), state["exp_avg_sq"][at].item()
     # Early on the averages start from zero and are too small; dividing by 1 − β^t
     # undoes that (the bias correction), and matters less as t grows.
     m_hat, v_hat = m / (1 - beta1**t), v / (1 - beta2**t)
+    m_before, v_before = taken.m_before[name], taken.v_before[name]
     update = {
         "parameter": name,
         "index": index,
-        "value": value,
-        "grad": grad,
+        "value": taken.values[name][at].item(),
+        "grad": taken.grads[name][at].item(),
+        # The step's `.grad`, untouched since `update_weights` clipped it.
         "grad_after_clip": parameter.grad[at].item(),
-        "m_before": m_before,
-        "v_before": v_before,
+        "m_before": m_before[at].item() if m_before is not None else 0.0,
+        "v_before": v_before[at].item() if v_before is not None else 0.0,
         "m": m,
         "v": v,
         "m_hat": m_hat,
@@ -335,24 +435,68 @@ def _take_step(
         "step_size": lr * m_hat / (math.sqrt(v_hat) + eps),
         "new_value": parameter[at].item(),
     }
-    clipped = grad_clip > 0 and total_norm > grad_clip
-    update["arithmetic"] = _arithmetic(update, total_norm, grad_clip, clipped)
+    update["arithmetic"] = _arithmetic(update, taken.total_norm, grad_clip, taken.clipped)
+    return update
 
-    after = {"loss_before": loss_before, "loss_after": _measure_loss(model, inputs, targets)}
-    return {
-        "batch": [
-            {"inputs": _window(tokeniser, inputs[row]), "targets": _window(tokeniser, targets[row])}
-            for row in range(min(B, WINDOWS_SHOWN))
-        ],
-        "forward": {"loss": loss.item(), "per_position": per_position[:WINDOWS_SHOWN].tolist()},
-        "backward": {"layers": layers, "total_norm": total_norm, "clip_at": grad_clip, "clipped": clipped},
-        "update": update,
-        "after": after,
-    }
+
+def _new_session(key: tuple, run: RunInfo, store: RunStore, inputs: TrainInputs, step: int | None) -> _Session:
+    """Build the model, optimiser and batch generator as `train_gpt` builds a run it
+    carries on from `step` (or a new run, for None). Call with `GLOBAL_RNG_LOCK` held."""
+    config = run.config
+    # Seeded as `train_gpt` seeds a run, so fresh weights are the run's own first
+    # weights and dropout repeats exactly. Only the CPU's generator: the model is made
+    # on the CPU, and a run training on a GPU keeps its own generator undisturbed.
+    torch.default_generator.manual_seed(config["seed"])
+    model = GPT(model_config(config, inputs.tokeniser.vocab_size))
+    optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
+    batches = torch.Generator().manual_seed(config["seed"])
+    completed = 0
+    if step is not None:
+        try:
+            completed = restore_checkpoint(store.checkpoint_path(run.id, step), model, optimiser, batches)
+        except FileNotFoundError as error:
+            raise LabError(
+                "checkpoint_not_found",
+                f"The checkpoint of run {run.id} at step {step} was removed while it was being opened.",
+                "Choose one of the run's saved checkpoints.",
+                status=404,
+            ) from error
+    require_ability(GPTAdapter(model, inputs.tokeniser), "one_step")
+    model.train()  # dropout on, as in the loop
+    return _Session(
+        key=key,
+        model=model,
+        optimiser=optimiser,
+        groups={id(p): group for group in optimiser.param_groups for p in group["params"]},
+        tokeniser=inputs.tokeniser,
+        train_ids=inputs.train_ids,
+        batches=batches,
+        rng_state=torch.get_rng_state(),
+        completed=completed,
+    )
+
+
+def _check_size(model: GPT, steps: int) -> None:
+    """Raise `too_many_steps` if taking `steps` steps of `model` in one request would
+    take too long."""
+    parameters = model.parameter_count()
+    if parameters > BIG_MODEL and steps > BIG_MODEL_STEPS:
+        raise LabError(
+            "too_many_steps",
+            f"Taking {steps} steps of a model with {parameters:,} parameters in one go would take too "
+            f"long; a request takes at most {BIG_MODEL_STEPS} steps of a model this size.",
+            "Step up one at a time: each step again continues from where the last one stopped.",
+        )
 
 
 def one_step(
-    data_dir: Path, run_id: str, step: int | None, seed: int | None, steps: int, weight: WeightChoice
+    data_dir: Path,
+    run_id: str,
+    step: int | None,
+    seed: int | None,
+    steps: int,
+    weight: WeightChoice,
+    training_shares_generator: Callable[[], bool] = lambda: False,
 ) -> dict:
     """Take `steps` training steps in memory from `run_id`'s full checkpoint at `step`
     (None: the fresh weights a new run of it starts from) and report the last in full.
@@ -364,14 +508,22 @@ def one_step(
     `weight` is "largest" (the weight whose gradient before clipping is largest) or
     `{"parameter", "index"}`.
 
+    The stepped model is kept in memory, one session at a time, keyed by the run, the
+    starting step and the seed: asking for more steps of the same session takes only
+    the new ones, and asking about another weight at the step it is at takes none. The
+    answer is the same as starting afresh would give. `training_shares_generator` says
+    whether a training run is drawing dropout from the CPU's shared generator; if so,
+    and this model has dropout too, the answer carries `"deterministic": false`.
+
     Returns `{"run_id", "from_step", "step", "seed", "steps", "dropout",
-    "batch_size", "parameters", "batch", "forward", "backward", "update", "after",
-    "history"}`; see `_take_step` for the stages, `parameters` is every tensor's
+    "deterministic", "note", "batch_size", "parameters", "batch", "forward",
+    "backward", "update", "after", "history"}`: `parameters` is every tensor's
     `{"name", "shape", "decayed"}` and `history` each step's `after`. Nothing is
     written to the run. Raises `run_not_found`, `ability_unavailable`,
-    `needs_full_checkpoint`, `checkpoint_not_found`, `bad_weight`, `dataset_not_found`,
-    `tokeniser_not_found` or `loss_not_finite`.
+    `needs_full_checkpoint`, `checkpoint_not_found`, `bad_weight`, `too_many_steps`,
+    `dataset_not_found`, `tokeniser_not_found` or `loss_not_finite`.
     """
+    global _session
     store = RunStore(data_dir)
     run = store.get(run_id, measure=False)
     _ability(run)
@@ -380,61 +532,87 @@ def one_step(
     inputs = _inputs(data_dir, run)
     config = run.config
     batch_size, block_size = config["batch_size"], config["block_size"]
+    # The model's shapes alone (no numbers, no random draws), to check the request first.
+    with torch.device("meta"):
+        shapes = GPT(model_config(config, inputs.tokeniser.vocab_size))
+    _check_weight(shapes, weight)
 
-    with _step_lock, torch.random.fork_rng(devices=[]):
-        # Built as `train_gpt` builds a run: seeded, so fresh weights are the run's own
-        # first weights (and dropout repeats exactly). The CPU's generator alone is
-        # seeded, inside `fork_rng`, which puts it back afterwards; the model is made
-        # on the CPU, so nothing else is needed.
-        torch.default_generator.manual_seed(config["seed"])
-        model = GPT(model_config(config, inputs.tokeniser.vocab_size))
-        optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
-        generator = torch.Generator().manual_seed(config["seed"])
-        completed = 0
-        if step is not None:
+    key = (str(data_dir), run_id, step, seed)
+    with _step_lock:
+        with _session_lock:
+            session, forgets_seen = _session, _forgets
+            if session is not None and (session.key != key or session.taken > steps):
+                session = None  # another view, or fewer steps: start afresh
+            _session = None  # out while it changes; put back once it has
+        _check_size(shapes, steps - (session.taken if session else 0))
+        with GLOBAL_RNG_LOCK:
+            shared = training_shares_generator()
+            outer = torch.get_rng_state()
             try:
-                completed = restore_checkpoint(store.checkpoint_path(run_id, step), model, optimiser, generator)
-            except FileNotFoundError as error:
-                raise LabError(
-                    "checkpoint_not_found",
-                    f"The checkpoint of run {run_id} at step {step} was removed while it was being opened.",
-                    "Choose one of the run's saved checkpoints.",
-                    status=404,
-                ) from error
-        require_ability(GPTAdapter(model, inputs.tokeniser), "one_step")
-        _check_weight(model, weight)
+                if session is None:
+                    session = _new_session(key, run, store, inputs, step)
+                else:
+                    torch.set_rng_state(session.rng_state)
+                for k in range(session.taken, steps):
+                    batches = session.batches if seed is None else torch.Generator().manual_seed(seed + k)
+                    batch_inputs, batch_targets = get_batch(
+                        session.train_ids, batch_size, block_size, batches
+                    )  # (B, T) each
+                    number_of_step = session.completed + k + 1
+                    lr = lr_at(
+                        number_of_step,
+                        base_lr=config["learning_rate"],
+                        warmup_steps=config["warmup_steps"],
+                        total_steps=config["steps"],
+                    )
+                    last = k == steps - 1  # only the last step is reported in full
+                    _take_step(session, batch_inputs, batch_targets, lr, config["grad_clip"], number_of_step, last)
+                session.rng_state = torch.get_rng_state()
+            finally:
+                # The generator goes back to where it was, for everyone else.
+                torch.set_rng_state(outer)
+            shared = shared or training_shares_generator()
+        if shared and config["dropout"] > 0:
+            session.deterministic = False
+        with _session_lock:
+            if _forgets == forgets_seen:
+                _session = session
+        return _report(session, run_id, step, seed, weight, config)
 
-        model.train()  # dropout on, as in the loop
-        history, report = [], {}
-        for k in range(steps):
-            batches = generator if seed is None else torch.Generator().manual_seed(seed + k)
-            batch_inputs, batch_targets = get_batch(inputs.train_ids, batch_size, block_size, batches)  # (B, T) each
-            number_of_step = completed + k + 1
-            lr = lr_at(
-                number_of_step,
-                base_lr=config["learning_rate"],
-                warmup_steps=config["warmup_steps"],
-                total_steps=config["steps"],
-            )
-            report = _take_step(
-                model, optimiser, inputs.tokeniser, batch_inputs, batch_targets, lr,
-                config["grad_clip"], weight, number_of_step,
-            )
-            history.append(report["after"])
 
-    groups = {id(parameter): group for group in optimiser.param_groups for parameter in group["params"]}
+def _report(
+    session: _Session, run_id: str, step: int | None, seed: int | None, weight: WeightChoice, config: dict
+) -> dict:
+    """The answer for the session's last step, about `weight`."""
+    taken = session.last
+    assert taken is not None and taken.number == session.completed + session.taken
+    name, index = taken.largest if weight == "largest" else (weight["parameter"], list(weight["index"]))
     return {
         "run_id": run_id,
         "from_step": step,
-        "step": completed + steps,
+        "step": taken.number,
         "seed": seed,
-        "steps": steps,
+        "steps": session.taken,
         "dropout": config["dropout"],
-        "batch_size": batch_size,
+        "deterministic": session.deterministic,
+        "note": None if session.deterministic else NOT_REPEATABLE,
+        "batch_size": config["batch_size"],
         "parameters": [
-            {"name": name, "shape": list(parameter.shape), "decayed": groups[id(parameter)]["weight_decay"] > 0}
-            for name, parameter in model.named_parameters()
+            {"name": name, "shape": list(p.shape), "decayed": session.groups[id(p)]["weight_decay"] > 0}
+            for name, p in session.model.named_parameters()
         ],
-        **report,
-        "history": history,
+        "batch": [
+            {"inputs": _window(session.tokeniser, inputs), "targets": _window(session.tokeniser, targets)}
+            for inputs, targets in zip(taken.inputs, taken.targets, strict=True)
+        ],
+        "forward": {"loss": taken.loss, "per_position": taken.per_position.tolist()},
+        "backward": {
+            "layers": taken.layers,
+            "total_norm": taken.total_norm,
+            "clip_at": config["grad_clip"],
+            "clipped": taken.clipped,
+        },
+        "update": _update(session, taken, name, index, config["grad_clip"]),
+        "after": session.history[-1],
+        "history": list(session.history),
     }

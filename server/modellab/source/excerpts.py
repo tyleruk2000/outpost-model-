@@ -48,6 +48,7 @@ TITLES: dict[str, str] = {
     "kv_cache": "The key-value cache",
     "generate_loop": "The generation loop",
     "get_batch": "Drawing a training batch",
+    "optimiser": "The optimiser, AdamW",
     "training_step": "One training step",
     "lr_schedule": "The learning-rate schedule",
     "evaluate": "Measuring the validation loss",

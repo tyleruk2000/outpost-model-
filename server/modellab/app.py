@@ -23,6 +23,7 @@ from modellab.source import excerpts
 from modellab.source import routes as source_routes
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training, stop_training
+from modellab.training import one_step
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
 from modellab.training.worker import TrainingWorker, mark_interrupted_runs
@@ -141,6 +142,8 @@ def create_app(
         await asyncio.to_thread(app.state.worker.shutdown, STOP_RUN_SECONDS)
         # A byte-pair tokeniser still training is ended; it can be made again.
         await asyncio.to_thread(stop_training, data_dir)
+        # The model One step keeps in memory goes; it was never saved anywhere.
+        one_step.forget_session()
 
     # FastAPI's /docs and /redoc pages load their scripts from a CDN, and the lab
     # makes no outbound request, so they are off (with the schema they read).
