@@ -35,6 +35,7 @@ does not know. An answer of the wrong shape is `hub_unexpected`. A dataset the H
 by a newer name is asked about by that name (`renamed_from` records the old one).
 """
 
+import email.utils
 import json
 import re
 from collections.abc import Callable
@@ -149,15 +150,38 @@ def _is_busy(status: int) -> bool:
 
 def _busy(answer: _Answer, what: str) -> LabError:
     said = f" It said: {answer.said}" if answer.said else ""
-    wait = ""
-    if answer.retry_after and answer.retry_after.strip().isdecimal():
-        wait = f" The Hub asks for {int(answer.retry_after)} seconds' wait."
+    wait = _wait(answer.retry_after)
     return LabError(
         "hub_busy",
         f"The Hugging Face Hub is busy or limiting requests (it answered {answer.status} to {what}).{said}",
         f"The Hub is busy or limiting requests; wait a minute and try again.{wait}",
         status=503,
     )
+
+
+_LONGEST_WAIT = 24 * 60 * 60  # a wait asked for beyond this is "later"
+
+
+def _wait(retry_after: str | None) -> str:
+    """The Hub's Retry-After (seconds, or an HTTP date) as words for a hint, or ""."""
+    value = (retry_after or "").strip()
+    if not value:
+        return ""
+    if value.isdecimal():
+        # At most six digits: a longer number is no sensible wait (and a very long digit
+        # string is more than Python will turn into an int).
+        seconds = int(value) if len(value) <= 6 else _LONGEST_WAIT + 1
+    else:
+        try:
+            when = email.utils.parsedate_to_datetime(value)
+        except (TypeError, ValueError, IndexError):
+            return ""
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        seconds = max(0, int((when - datetime.now(UTC)).total_seconds()))
+    if seconds > _LONGEST_WAIT:
+        return " The Hub asks to be tried again later."
+    return f" The Hub asks for {seconds} seconds' wait."
 
 
 def _dict(value: object, what: str) -> dict:
@@ -366,14 +390,16 @@ def _splits(dataset_id: str, script: bool, should_stop=None) -> dict[str, list[s
     return found
 
 
-def _check_choice(dataset_id: str, splits: dict[str, list[str]], config: str | None, split: str | None) -> None:
-    """Refuse, by name, a configuration or split the dataset does not have."""
+def _check_choice(dataset_id: str, splits: dict[str, list[str]], config: str | None, split: str | None) -> str:
+    """Refuse, by name, a configuration or split the dataset does not have; returns the
+    configuration to use (`config`, or by default the first in the dataset's own list,
+    the one place the default is decided)."""
     if config is not None and config not in splits:
         raise _not_found("configuration", config, dataset_id, list(splits))
-    if split is not None:
-        names = splits[config] if config is not None else next(iter(splits.values()))
-        if split not in names:
-            raise _not_found("split", split, dataset_id, names)
+    config = config if config is not None else next(iter(splits))
+    if split is not None and split not in splits[config]:
+        raise _not_found("split", split, dataset_id, splits[config])
+    return config
 
 
 def _viewer_info(dataset_id: str, script: bool, should_stop=None, config: str | None = None) -> dict:
@@ -425,13 +451,33 @@ def _parquet_listing(dataset_id: str, script: bool, should_stop=None, config: st
     return files, bool(answer.get("partial"))
 
 
-def _conversion_revision(dataset_id: str, should_stop=None) -> str | None:
-    """The commit of the Hub's Parquet conversion (the `refs/convert/parquet` branch)."""
-    answer = _get(f"{HUB_URL}/api/datasets/{_id_path(dataset_id)}/revision/{quote('refs/convert/parquet', safe='')}", should_stop)
+_CONVERSION_BRANCH = "refs/convert/parquet"
+_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def _conversion_revision(dataset_id: str, should_stop=None) -> str:
+    """The commit the Hub's Parquet conversion (the `refs/convert/parquet` branch) is at
+    now; a `LabError` if the Hub will not say (busy, or an answer of the wrong shape)."""
+    what = f"a question about {dataset_id}'s Parquet conversion"
+    answer = _get(f"{HUB_URL}/api/datasets/{_id_path(dataset_id)}/revision/{quote(_CONVERSION_BRANCH, safe='')}", should_stop)
     if _is_busy(answer.status):
-        raise _busy(answer, f"a question about {dataset_id}'s Parquet conversion")
-    sha = answer.value.get("sha") if answer.status == 200 and isinstance(answer.value, dict) else None
-    return sha if isinstance(sha, str) else None
+        raise _busy(answer, what)
+    if answer.status != 200:
+        raise _unexpected(what, f"was {answer.status}")
+    sha = _dict(answer.value, what).get("sha")
+    if not (isinstance(sha, str) and _SHA.fullmatch(sha)):
+        raise _unexpected(what)
+    return sha
+
+
+def _at_revision(url: str, dataset_id: str, sha: str) -> str:
+    """A listed file's address with the conversion branch's name replaced by the commit
+    `sha`, so the file read is the one recorded even if the branch moves meanwhile."""
+    prefix = page_url(dataset_id) + "/resolve/"
+    revision, slash, rest = url.removeprefix(prefix).partition("/")
+    if not slash or unquote(revision) != _CONVERSION_BRANCH:
+        return url  # not under the branch: left as listed
+    return f"{prefix}{sha}/{rest}"
 
 
 # ---------------------------------------------------------------- one dataset, in detail
@@ -474,7 +520,7 @@ def dataset_detail(dataset_id: str, config: str | None = None, split: str | None
         return detail  # its files are not fetched, nor its rows previewed
     try:
         splits = _splits(dataset_id, script)
-        _check_choice(dataset_id, splits, config, split)
+        config = _check_choice(dataset_id, splits, config, split)
         configs = _viewer_info(dataset_id, script)
         files, partial = _parquet_listing(dataset_id, script)
     except LabError as error:
@@ -524,14 +570,13 @@ def _split_detail(name: str, numbers: object, files: list[dict]) -> dict:
     }
 
 
-def _choose(configs: list[dict], config: str | None, split: str | None) -> tuple[str, str, list[dict]]:
-    """The configuration and split to preview, and the configuration's columns."""
-    if not configs:
-        raise LabError("hub_config_not_found", "The dataset has no configurations.", status=404)
+def _choose(configs: list[dict], config: str, split: str | None) -> tuple[str, str, list[dict]]:
+    """The split to preview (`split`, or the configuration's first) and the columns of
+    `config`, the configuration `_check_choice` chose."""
     by_name = {entry["name"]: entry for entry in configs}
-    if config is not None and config not in by_name:
+    if config not in by_name:
         raise _not_found("configuration", config, "The dataset", list(by_name))
-    entry = by_name[config] if config is not None else configs[0]
+    entry = by_name[config]
     names = [item["name"] for item in entry["splits"]]
     if split is not None and split not in names:
         raise _not_found("split", split, f"The configuration {entry['name']}", names)
@@ -640,11 +685,21 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
     numbers = entry["splits"][source.split]
     rows_total = _number(numbers.get("num_examples")) if isinstance(numbers, dict) else None
     columns = _chosen_columns(source, dataset_id, entry["features"])
+    # The conversion's commit first, and the files fetched at it, so the commit recorded
+    # is the one read. It is provenance only: if the Hub will not say, the files are
+    # fetched by the branch's name and the dataset says the commit is not known.
+    notes = []
+    try:
+        conversion: str | None = _conversion_revision(dataset_id, should_stop)
+    except LabError as error:
+        conversion = None
+        notes.append(f"The commit of the Hub's Parquet conversion could not be found ({error.message.rstrip('.')}), so it is not recorded.")
     listing, partial = _parquet_listing(dataset_id, script, should_stop, config=source.config)
     files = [file for file in listing if file.get("config") == source.config and file.get("split") == source.split]
     if not files:
         raise LabError("hub_no_parquet", _no_conversion(dataset_id, script), "Choose another dataset.", status=409)
-    conversion = _conversion_revision(dataset_id, should_stop)
+    if conversion is not None:
+        files = [{**file, "url": _at_revision(file["url"], dataset_id, conversion)} for file in files]
 
     name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}", "hub")
     text_path = resolve_inside(kept, f"{number}-{name}.txt")
@@ -686,13 +741,12 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
     complete = rows_total is not None and rows == rows_total
     of = f" of {rows_total:,}" if rows_total is not None else ""
     if full:
-        note = f"Stopped at the limit of {source.max_bytes:,} bytes of text."
+        notes.insert(0, f"Stopped at the limit of {source.max_bytes:,} bytes of text.")
     elif stopped is not None:
-        note = stopped
+        notes.insert(0, stopped)
     elif partial and not complete:
-        note = "The Hub converted only the start of this split to Parquet files."
-    else:
-        note = None
+        notes.insert(0, "The Hub converted only the start of this split to Parquet files.")
+    note = " ".join(notes) or None
     summary = {
         "hub_id": dataset_id,
         "renamed_from": source.id if dataset_id != source.id else None,

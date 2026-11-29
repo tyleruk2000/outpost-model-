@@ -49,6 +49,8 @@ STORIES = {
                "score": list(range(start, start + 100))} for start in (0, 100, 200)],
     "validation": [{"text": [f"Valid {i}." for i in range(20)], "title": [f"V{i}" for i in range(20)], "score": list(range(20))}],
 }  # fmt: skip
+# A "conversation" column whose cells are records of numbers, not lists.
+ODD_CHAT = {"train": [{"messages": [{"role": i, "content": i * 2} for i in range(5)]}]}
 CHAT = {
     "train": [{
         "messages": [[{"role": "user", "content": f"Hi {i}"}, {"role": "assistant", "content": f"Hello {i}"}] for i in range(10)],
@@ -86,6 +88,14 @@ DATASETS: dict[str, dict] = {
     "lab/mixed": {"info": _info("lab/mixed"), "features": {"text": STRING}, "files": STORIES, "claimed": {1: 60_000_000}},
     "lab/slow": {"info": _info("lab/slow"), "features": {"text": STRING}, "files": STORIES, "slow": True},
     "lab/pictures": {"info": _info("lab/pictures", tags=["modality:image"])},
+    "lab/odd-chat": {"info": _info("lab/odd-chat"), "features": {"messages": [{"content": STRING, "role": STRING}]}, "files": ODD_CHAT},
+    # The commit of the conversion cannot be had: busy, or an answer that is not JSON.
+    "lab/norev-busy": {"info": _info("lab/norev-busy"), "features": {"text": STRING}, "files": STORIES, "revision": "busy"},
+    "lab/norev-json": {"info": _info("lab/norev-json"), "features": {"text": STRING}, "files": STORIES, "revision": "not json"},
+    # Two configurations, listed in one order by /splits and the other by /info.
+    "lab/two-configs": {"info": _info("lab/two-configs"), "features": {"text": STRING},
+                        "files": {"test": STORIES["validation"], "train": STORIES["validation"]},
+                        "config_of": {"test": "b", "train": "a"}, "info_order": ["a", "b"]},
     # Answers of the wrong shape, one place at a time.
     "lab/liar-api": {"info": ["not", "a", "record"]},
     "lab/liar-splits": {"info": _info("lab/liar-splits"), "features": {"text": STRING}, "files": STORIES, "lie": ("/splits", {"splits": "x"})},
@@ -148,6 +158,11 @@ def _handler(requests: list[str], release: threading.Event, other_port: int):
             if path.startswith("/api/datasets/"):
                 rest = path.removeprefix("/api/datasets/")
                 if "/revision/" in rest:  # the commit of a branch, here refs/convert/parquet
+                    entry = DATASETS.get(unquote(rest.split("/revision/")[0]), {})
+                    if entry.get("revision") == "busy":
+                        return self.json(BUSIER, 503)
+                    if entry.get("revision") == "not json":
+                        return self.send(200, b"<html>not json</html>", "text/html")
                     return self.json({"id": unquote(rest.split("/revision/")[0]), "sha": CONVERSION})
                 name = unquote(rest)
                 if name == "lab/old-name":  # as the Hub does for a renamed dataset
@@ -196,25 +211,32 @@ def _handler(requests: list[str], release: threading.Event, other_port: int):
                 return self.json({"error": "Not found."}, 404)
             if "features" not in entry:
                 return self.json({"error": "The dataset viewer doesn't support this dataset because it runs arbitrary Python code."}, 501)
+            config_of = {split: entry.get("config_of", {}).get(split, "default") for split in entry["files"]}
             # The live viewer answers 503, not 404, for a configuration or split it does not know.
-            if query.get("config", "default") != "default" or query.get("split", "train") not in entry["files"]:
+            asked_split = query.get("split")
+            if ("config" in query and query["config"] not in config_of.values()) or (
+                asked_split is not None and config_of.get(asked_split) != query.get("config")
+            ):
                 return self.json(BUSIER, 503, **{"Retry-After": "10"})
             lie = entry.get("lie")
             if lie and lie[0] == path:
                 return self.json(lie[1])
             base = f"http://127.0.0.1:{self.server.server_address[1]}"
             if path == "/splits":
-                return self.json({"splits": [{"dataset": dataset_id, "config": "default", "split": split} for split in entry["files"]]})
-            splits = {split: {"name": split, "num_examples": sum(len(next(iter(t.values()))) for t in tables), "num_bytes": 1000}
-                      for split, tables in entry["files"].items()}  # fmt: skip
-            config = {"features": entry["features"], "splits": splits}
+                return self.json({"splits": [{"dataset": dataset_id, "config": config_of[split], "split": split} for split in entry["files"]]})
+            configs = {}
+            for name in entry.get("info_order") or list(dict.fromkeys(config_of.values())):
+                splits = {split: {"name": split, "num_examples": sum(len(next(iter(t.values()))) for t in tables), "num_bytes": 1000}
+                          for split, tables in entry["files"].items() if config_of[split] == name}  # fmt: skip
+                configs[name] = {"features": entry["features"], "splits": splits}
             if path == "/info":
-                return self.json({"dataset_info": config if "config" in query else {"default": config}, "partial": False})
+                return self.json({"dataset_info": configs[query["config"]] if "config" in query else configs, "partial": False})
             if path == "/parquet":
-                files = [{"dataset": dataset_id, "config": "default", "split": split, "filename": f"{index:04d}.parquet",
-                          "url": f"{base}/datasets/{dataset_id}/resolve/refs%2Fconvert%2Fparquet/default/{split}/{index:04d}.parquet",
+                files = [{"dataset": dataset_id, "config": config_of[split], "split": split, "filename": f"{index:04d}.parquet",
+                          "url": f"{base}/datasets/{dataset_id}/resolve/refs%2Fconvert%2Fparquet/{config_of[split]}/{split}/{index:04d}.parquet",
                           "size": _size(dataset_id, split, index)}
-                         for split, tables in entry["files"].items() for index in range(len(tables))]  # fmt: skip
+                         for split, tables in entry["files"].items() for index in range(len(tables))
+                         if config_of[split] == query.get("config", config_of[split])]  # fmt: skip
                 # Not this dataset's files: ignored.
                 files += [{"config": "default", "split": "train", "filename": "9999.parquet", "url": url, "size": 10} for url in (
                     "https://elsewhere.example/evil.parquet",
@@ -455,7 +477,8 @@ def test_a_build_records_provenance_and_licence(lab, site):
     }  # fmt: skip
     assert summary["taken"] == "all 20 rows" and summary["complete"] is True and summary["fetched_at"]
     assert summary["parquet_revision"] == CONVERSION and summary["note"] is None and summary["renamed_from"] is None
-    assert summary["parquet_files"] == [{"url": f"{site.base}/datasets/lab/stories/resolve/refs%2Fconvert%2Fparquet/default/validation/0000.parquet",
+    # Fetched at the conversion's commit, not by the branch's name.
+    assert summary["parquet_files"] == [{"url": f"{site.base}/datasets/lab/stories/resolve/{CONVERSION}/default/validation/0000.parquet",
                                          "bytes": len(_BYTES[("lab/stories", "validation", 0)])}]  # fmt: skip
     kept = sorted(path.name for path in (lab.data_dir / "datasets" / info.id / "sources").iterdir())
     assert kept == ["1-lab-stories-default-validation.txt"]  # the text taken, not the Parquet file
@@ -659,3 +682,74 @@ def test_how_cells_are_flattened():
     assert hub_rows.flatten(turns, "chat") == "user: Hi\nassistant: Hello"
     assert hub_rows.flatten([{"role": "user", "content": None}, {"role": "system", "content": "Be kind"}], "chat") == "system: Be kind"
     assert hub_rows.passage({"a": "x", "b": "", "c": "z"}, [("a", "string"), ("b", "string"), ("c", "string")]) == "x\nz"
+
+
+# ---------------------------------------------------------------- fix round 2
+
+
+def test_files_are_fetched_at_the_conversions_commit(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    assert info.sources[0]["parquet_revision"] == CONVERSION
+    resolved = [path for path in site.requests if "/resolve/" in path]
+    assert resolved == [f"/datasets/lab/stories/resolve/{CONVERSION}/default/validation/0000.parquet"]
+
+
+@pytest.mark.parametrize("dataset_id", ["lab/norev-busy", "lab/norev-json"])
+def test_a_conversion_commit_the_hub_will_not_give_does_not_fail_the_build(lab, site, dataset_id):
+    info = wait_built(lab, make(lab, id=dataset_id, split="validation", column="text")["id"])
+    assert info.status == "ready", info.error
+    (summary,) = info.sources
+    assert summary["parquet_revision"] is None and "could not be found" in summary["note"]
+    assert summary["parquet_files"][0]["url"].endswith("/resolve/refs%2Fconvert%2Fparquet/default/validation/0000.parquet")
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "words"),
+    [(None, ""), ("30", " The Hub asks for 30 seconds' wait."), ("86401", " The Hub asks to be tried again later."),
+     ("9" * 7000, " The Hub asks to be tried again later."), ("soon", ""), ("Wed, 01 Jan 2020 00:00:00 GMT", " The Hub asks for 0 seconds' wait.")],
+)  # fmt: skip
+def test_retry_after_becomes_words_whatever_it_holds(retry_after, words):
+    assert hub._wait(retry_after) == words
+
+
+def test_retry_after_as_a_date_counts_down_to_it():
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    when = format_datetime(datetime.now(UTC) + timedelta(seconds=120), usegmt=True)
+    assert hub._wait(when) in (" The Hub asks for 119 seconds' wait.", " The Hub asks for 120 seconds' wait.")
+
+
+def test_a_conversation_column_of_records_that_are_not_lists_is_not_text(lab, site):
+    detail = lab.client.get("/api/hub/datasets/lab/odd-chat").json()
+    assert detail["preview"]["rows"][0] == {"messages": ""}
+    info = wait_built(lab, make(lab, id="lab/odd-chat", split="train", column="messages")["id"])
+    assert info.status == "failed" and info.error["code"] == "hub_no_text", info.error
+    assert hub_rows.flatten({"role": 1, "content": 2}, "chat") == ""
+    assert hub_rows.flatten({"role": ["a"], "content": ["x", "y"]}, "chat") == ""
+
+
+def test_the_default_configuration_is_the_same_for_checking_and_previewing(lab, site):
+    # /splits lists b (split test) first; /info lists a (split train) first.
+    r = lab.client.get("/api/hub/datasets/lab/two-configs", params={"split": "test"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["preview"]["config"], r.json()["preview"]["split"]) == ("b", "test")
+    preview = lab.client.get("/api/hub/datasets/lab/two-configs").json()["preview"]
+    assert (preview["config"], preview["split"]) == ("b", "test")
+
+
+def test_chunks_are_matched_to_top_level_columns_by_the_schema():
+    schema = pyarrow.schema([
+        ("a", pyarrow.struct([("b", pyarrow.string()), ("c", pyarrow.int64())])),
+        ("a.b", pyarrow.string()),
+        ("m", pyarrow.list_(pyarrow.struct([("role", pyarrow.string()), ("content", pyarrow.string())]))),
+        ("z", pyarrow.string()),
+    ])  # fmt: skip
+    assert hub_rows.chosen_chunks(schema, {"a.b"}, 6) == {2}
+    assert hub_rows.chosen_chunks(schema, {"a"}, 6) == {0, 1}
+    assert hub_rows.chosen_chunks(schema, {"m", "z"}, 6) == {3, 4, 5}
+    assert hub_rows.chosen_chunks(schema, {"z"}, 7) is None  # counts that do not fit: check every chunk
+    buffer = io.BytesIO()
+    pyarrow.parquet.write_table(pyarrow.table({"a.b": ["x"], "a": [{"b": "y", "c": 1}]}), buffer)
+    metadata = pyarrow.parquet.ParquetFile(io.BytesIO(buffer.getvalue())).metadata
+    assert [metadata.row_group(0).column(i).path_in_schema for i in range(3)] == ["a.b", "a.b", "a.c"]  # why paths cannot tell

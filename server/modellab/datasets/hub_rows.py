@@ -72,7 +72,10 @@ def flatten(value: object, rule: Rule) -> str:
     else:  # "chat"
         turns = value
         if isinstance(value, dict):  # stored as a record of lists: {"role": [...], "content": [...]}
-            turns = [dict(zip(value, items, strict=False)) for items in zip(*value.values(), strict=False)]
+            lists = list(value.values())
+            if not lists or not all(isinstance(item, list) and len(item) == len(lists[0]) for item in lists):
+                return ""  # some other record: not a conversation
+            turns = [dict(zip(value, items, strict=True)) for items in zip(*lists, strict=True)]
         lines = []
         for turn in turns if isinstance(turns, list) else []:
             if isinstance(turn, dict) and isinstance(turn.get("content"), str) and turn["content"]:
@@ -116,7 +119,7 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
                 f"The dataset's Parquet file has no column {missing[0]!r}.",
                 "Choose a column from the dataset's list.",
             )
-        _check_parts(parquet.metadata, {name for name, _ in columns})
+        _check_parts(parquet.metadata, chosen_chunks(parquet.schema_arrow, {name for name, _ in columns}, parquet.metadata.num_columns))
         last = 0.0
         with open(entry["text"], "a", encoding="utf-8", newline="") as text:
             for batch in parquet.iter_batches(batch_size=_BATCH_ROWS, columns=[name for name, _ in columns]):
@@ -150,17 +153,47 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
     return result
 
 
-def _check_parts(metadata, chosen: set[str]) -> None:
+def _leaves(kind) -> int:
+    """How many column chunks (leaf columns) an Arrow type is stored as in Parquet."""
+    import pyarrow.types as types
+
+    if types.is_struct(kind):
+        return sum(_leaves(kind.field(index).type) for index in range(kind.num_fields))
+    if types.is_map(kind):
+        return _leaves(kind.key_type) + _leaves(kind.item_type)
+    if types.is_list(kind) or types.is_large_list(kind) or types.is_fixed_size_list(kind):
+        return _leaves(kind.value_type)
+    return 1
+
+
+def chosen_chunks(schema, chosen: set[str], num_columns: int) -> set[int] | None:
+    """The indexes of the column chunks, within each row group, that hold the top-level
+    columns `chosen`. Counted from the schema, field by field, rather than matched by
+    dotted path, so a column whose own name holds a "." ("a.b") is not mistaken for a
+    field inside another ("a"). None if the count does not come to the file's
+    `num_columns` (then every chunk is checked)."""
+    found, start = set(), 0
+    for field in schema:
+        count = _leaves(field.type)
+        if field.name in chosen:
+            found.update(range(start, start + count))
+        start += count
+    return found if start == num_columns else None
+
+
+def _check_parts(metadata, chunks: set[int] | None) -> None:
     """Refuse a file whose row groups, or chosen columns within one, say they unpack to
-    more than `LARGEST_PART` (read whole, they could use up the machine's memory)."""
+    more than `LARGEST_PART` (read whole, they could use up the machine's memory).
+
+    This reads what the file's own metadata says. It does not bound a file whose
+    metadata lies about its sizes: that is left to the child's limits (memory, CPU time
+    and wall clock on Linux; on macOS, which ignores the memory limit, only CPU time and
+    wall clock).
+    """
     for group in range(metadata.num_row_groups):
         row_group = metadata.row_group(group)
-        sizes = [row_group.total_byte_size]
-        for index in range(row_group.num_columns):
-            chunk = row_group.column(index)
-            # A nested column's chunks are named by path ("messages.list.element.role").
-            if chunk.path_in_schema.split(".", 1)[0] in chosen:
-                sizes.append(chunk.total_uncompressed_size)
+        checked = range(row_group.num_columns) if chunks is None else chunks
+        sizes = [row_group.total_byte_size] + [row_group.column(index).total_uncompressed_size for index in checked]
         if max(sizes) > LARGEST_PART:
             raise LabError(
                 "hub_part_too_large",
