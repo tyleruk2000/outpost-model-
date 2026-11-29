@@ -44,11 +44,13 @@ room for what is left of it with `reserve_bytes` (1 GB) to spare; a download tha
 not fit is refused, naming the numbers. While it writes, the free disk is looked at
 every 8 MB: below the reserve, or on "no space left", it stops as needing attention with
 its partial file kept, so a download never fills the disk.
+
+The records, their persistence and the views of them (`to_dto`, the lists, `detail`,
+`plan`, the samples) are in `records.py`; this module starts and controls downloads, runs
+the queue and the transfers, and moves records between states.
 """
 
 import hashlib
-import itertools
-import json
 import logging
 import os
 import threading
@@ -56,80 +58,43 @@ import time
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from modellab import hardware
 from modellab.datasets import fetch as fe
 from modellab.datasets.sources import max_dataset_bytes, safe_file_name
 from modellab.downloads import fetcher
-from modellab.downloads.plan import QueueItem, forecast_queue
+from modellab.downloads.records import (  # noqa: F401 - FOLDER and the states are this module's API too
+    ATTEMPTS,
+    BACKOFF_FIRST_SECONDS,
+    BACKOFF_LONGEST_SECONDS,
+    DISK_RESERVE_BYTES,
+    FILES,
+    FINISHED,
+    FOLDER,
+    HASH_BLOCK,
+    IN_PROGRESS,
+    MAX_CONCURRENCY,
+    PART_SUFFIX,
+    PUBLISH_SECONDS,
+    SAVE_SECONDS,
+    SETTINGS_FILE,
+    SPEED_WINDOW_SECONDS,
+    STATES,
+    UNFINISHED,
+    DownloadRecords,
+    _epoch,
+    _iso,
+    _now,
+    _queue_order,
+    _size,
+    _write_json,
+    speed_history,
+    thin,
+)
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
-
-FOLDER = "downloads"  # under the data folder
-FILES = "files"
-SETTINGS_FILE = "settings.json"
-PART_SUFFIX = ".part"
-
-STATES = ("queued", "running", "verifying", "paused", "needs_attention", "completed", "cancelled")
-UNFINISHED = ("queued", "running", "verifying", "paused", "needs_attention")
-IN_PROGRESS = ("queued", "running", "verifying", "paused")
-FINISHED = ("completed", "cancelled")  # what the Downloads page calls history
-
-DEFAULT_SETTINGS = {"concurrency": 2, "rate_limit_bytes_per_second": None}
-MAX_CONCURRENCY = 8
-ATTEMPTS = 8  # failed attempts in a row before a download stops trying by itself
-BACKOFF_FIRST_SECONDS = 2.0  # the wait after the first failure, doubled after each
-BACKOFF_LONGEST_SECONDS = 300.0
-DISK_RESERVE_BYTES = 1_000_000_000  # the free disk a download always leaves
-EVENT_LIMIT = 100  # lines of history kept on a record
-SAVE_SECONDS = 1.0  # a running download's record is written at most this often
-PUBLISH_SECONDS = 0.5  # and published at most this often
-SAMPLE_SECONDS = 1.0  # a sample of the bytes on disk, for the chart, about this often
-SPEED_WINDOW_SECONDS = 5.0  # speed is averaged over this long
-MAX_SAMPLES = 4000  # beyond this the samples file keeps every other one
-CHART_POINTS = 600  # the most points the speed chart is given
-HASH_BLOCK = 4 * 1024**2  # read this much at a time to check a checksum
-HISTORY_PAGE = 20
-
-
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
-
-
-def _iso(seconds: float) -> str:
-    return datetime.fromtimestamp(seconds, UTC).isoformat(timespec="seconds")
-
-
-def _epoch(iso: str | None) -> float | None:
-    return None if iso is None else datetime.fromisoformat(iso).timestamp()
-
-
-def _write_json(path: Path, value: dict) -> None:
-    """Through a temporary file renamed into place: a crash leaves the old file or the new."""
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
-    os.replace(temporary, path)
-
-
-def _size(path: Path) -> int | None:
-    try:
-        return path.stat().st_size
-    except FileNotFoundError:
-        return None
-
-
-def _queue_order(record: dict) -> tuple:
-    """Downloads run in the order they were started (`order`, nanoseconds; `created_at` is to the second)."""
-    return (record.get("order", 0), record["created_at"], record["id"])
-
-
-class _Quiet:
-    def publish(self, event: dict) -> None:
-        pass
 
 
 class RateLimiter:
@@ -169,8 +134,10 @@ def _conflict(message: str, hint: str | None = None) -> LabError:
     return LabError("download_conflict", message, hint, status=409)
 
 
-class DownloadService:
-    """Every download of one data folder: their records, their transfers and the queue.
+
+class DownloadService(DownloadRecords):
+    """Every download of one data folder: their records (`DownloadRecords`), their
+    transfers and the queue.
 
     `rules` are the transfers' time rules, `backoff_first`/`backoff_longest` the waits
     between attempts, `free_bytes(path)` the free disk probe and `reserve_bytes` the room
@@ -191,348 +158,22 @@ class DownloadService:
         free_bytes=None,
         max_bytes: int | None = None,
     ) -> None:
-        self.data_dir = Path(data_dir)
-        self.root = self.data_dir / FOLDER
-        (self.root / FILES).mkdir(parents=True, exist_ok=True)
-        self.bus = bus or _Quiet()
         # Each left out is this module's value when the service is made (tests change them).
         self.rules = rules or fetcher.DOWNLOAD_RULES
-        self.attempts = attempts or ATTEMPTS
         self.backoff_first = BACKOFF_FIRST_SECONDS if backoff_first is None else backoff_first
         self.backoff_longest = BACKOFF_LONGEST_SECONDS if backoff_longest is None else backoff_longest
-        self.reserve_bytes = DISK_RESERVE_BYTES if reserve_bytes is None else reserve_bytes
-        self.free_bytes = free_bytes or hardware._disk_free
         self.max_bytes = max_bytes if max_bytes is not None else max_dataset_bytes()
-        self._lock = threading.RLock()
-        self._wake = threading.Condition(self._lock)
-        self._records: dict[str, dict] = {}
-        self._workers: dict[str, _Worker] = {}
+        super().__init__(
+            data_dir,
+            bus,
+            attempts or ATTEMPTS,
+            DISK_RESERVE_BYTES if reserve_bytes is None else reserve_bytes,
+            free_bytes or hardware._disk_free,
+        )
         self._claims: dict[str, int] = {}
-        self._speed: dict[str, deque] = {}
-        self._last_save: dict[str, float] = {}
-        self._last_publish: dict[str, float] = {}
-        self._last_sample: dict[str, float] = {}
-        self._sample_counts: dict[str, int] = {}
         self._closed = False
         self._thread: threading.Thread | None = None
-        self.settings = self._read_settings()
         self.limiter = RateLimiter(self.settings["rate_limit_bytes_per_second"])
-        self._load()
-
-    # ------------------------------------------------------------ records on disk
-
-    def _record_path(self, download_id: str) -> Path:
-        return self.root / f"{download_id}.json"
-
-    def _samples_path(self, download_id: str) -> Path:
-        return self.root / f"{download_id}.samples.jsonl"
-
-    def part_path(self, record: dict) -> Path:
-        return self.data_dir / (record["file_path"] + PART_SUFFIX)
-
-    def file_path(self, record: dict) -> Path:
-        return self.data_dir / record["file_path"]
-
-    def _read_settings(self) -> dict:
-        try:
-            stored = json.loads((self.root / SETTINGS_FILE).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            stored = {}
-        settings = dict(DEFAULT_SETTINGS)
-        if isinstance(stored, dict):
-            concurrency = stored.get("concurrency")
-            if isinstance(concurrency, int) and not isinstance(concurrency, bool) and 1 <= concurrency <= MAX_CONCURRENCY:
-                settings["concurrency"] = concurrency
-            limit = stored.get("rate_limit_bytes_per_second")
-            if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0:
-                settings["rate_limit_bytes_per_second"] = limit
-        return settings
-
-    def _load(self) -> None:
-        """Read every record once (the only walk of the folder), lining up the ones the
-        last session left mid-transfer with what happens now."""
-        for path in sorted(self.root.glob("*.json")):
-            if path.name == SETTINGS_FILE:
-                continue
-            try:
-                record = json.loads(path.read_text(encoding="utf-8"))
-                if record["state"] not in STATES or record["id"] != path.stem:
-                    raise ValueError(record["state"])
-            except (OSError, ValueError, KeyError, TypeError):
-                logger.warning("Skipping the download record %s, which cannot be read", path)
-                continue
-            self._records[record["id"]] = record
-            if record["state"] in UNFINISHED:
-                held = _size(self.part_path(record)) or 0
-                if held != record["received_bytes"]:
-                    # Trusted by its size: the checksum at the end checks every byte anyway.
-                    self._event(record, record["state"], f"The partial file holds {held:,} bytes where {record['received_bytes']:,} were recorded; it carries on from what it holds.")
-                    record["received_bytes"] = held
-            if record["state"] in ("running", "verifying"):
-                record["state"] = "queued"
-                self._event(record, "queued", "Resuming after the lab restarted.")
-            self._save(record)
-        for stray in self.root.glob(".*.tmp"):
-            stray.unlink(missing_ok=True)
-
-    def _save(self, record: dict) -> None:
-        record["updated_at"] = _now()
-        _write_json(self._record_path(record["id"]), record)
-        self._last_save[record["id"]] = time.monotonic()
-
-    def _event(self, record: dict, state: str, detail: str | None = None) -> None:
-        line = {"at": _now(), "state": state}
-        if detail:
-            line["detail"] = detail
-        record["events"] = [*record.get("events", []), line][-EVENT_LIMIT:]
-
-    def _set_state(self, record: dict, state: str, detail: str | None = None) -> None:
-        """Move `record` to `state` (with a line of history), save and announce it; call with the lock held."""
-        if record["state"] != state or detail:
-            self._event(record, state, detail)
-        record["state"] = state
-        if state in FINISHED:
-            record["finished_at"] = _now()
-        self._save(record)
-        self._announce(record)
-        self._wake.notify_all()
-
-    def _announce(self, record: dict) -> None:
-        self._last_publish[record["id"]] = time.monotonic()
-        self.bus.publish({"type": "download.updated", "download_id": record["id"], "download": self.to_dto(record)})
-
-    def _sample(self, record: dict, force: bool = False) -> None:
-        now = time.time()
-        download_id = record["id"]
-        if not force and now - self._last_sample.get(download_id, 0.0) < SAMPLE_SECONDS:
-            return
-        self._last_sample[download_id] = now
-        path = self._samples_path(download_id)
-        with open(path, "a", encoding="utf-8") as file:
-            file.write(json.dumps({"t": round(now, 3), "bytes": record["received_bytes"]}) + "\n")
-        count = self._sample_counts.get(download_id)
-        if count is None:
-            with open(path, encoding="utf-8") as lines:
-                count = sum(1 for _ in lines)
-        count += 1
-        if count > MAX_SAMPLES:
-            # Every other reading kept: the chart covers the whole download at half the detail.
-            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-            kept = lines[::2] if lines[-1] in lines[::2] else [*lines[::2], lines[-1]]
-            temporary = path.with_name(f".{path.name}.tmp")
-            temporary.write_text("".join(kept), encoding="utf-8")
-            os.replace(temporary, path)
-            count = len(kept)
-        self._sample_counts[download_id] = count
-
-    def _samples(self, download_id: str) -> list[dict]:
-        try:
-            lines = self._samples_path(download_id).read_text(encoding="utf-8").splitlines()
-        except FileNotFoundError:
-            return []
-        samples = []
-        for line in lines:
-            try:
-                sample = json.loads(line)
-                samples.append({"t": float(sample["t"]), "bytes": int(sample["bytes"])})
-            except (ValueError, KeyError, TypeError):
-                continue  # a line cut short by a crash
-        return samples
-
-    # ------------------------------------------------------------ what the API shows
-
-    def _bytes_per_second(self, download_id: str) -> int | None:
-        readings = self._speed.get(download_id)
-        if not readings or len(readings) < 2:
-            return None
-        (first_at, first), (last_at, last) = readings[0], readings[-1]
-        if last_at - first_at < 0.5:
-            return None
-        rate = (last - first) / (last_at - first_at)
-        return round(rate) if rate > 0 else None
-
-    def _message(self, record: dict) -> str | None:
-        state = record["state"]
-        if state == "verifying":
-            checked = record.get("checked_bytes") or 0
-            total = record.get("total_bytes") or 0
-            return f"Checking the file ({checked * 100 // total}%)" if total else "Checking the file"
-        if state == "queued":
-            due = _epoch(record.get("next_attempt_at"))
-            error = record.get("error")
-            if due is not None and due > time.time():
-                reason = f": {error['message']}" if error else ""
-                return f"Waiting to try again in {max(1, round(due - time.time()))} s (attempt {record['attempts'] + 1} of {self.attempts}){reason}"
-            return "Waiting for a free slot" if self._workers.keys() else "Starting"
-        return None
-
-    def to_dto(self, record: dict) -> dict:
-        """A download as the API gives it: its record's fields, with live speed, time left and a message."""
-        speed = self._bytes_per_second(record["id"]) if record["state"] == "running" else None
-        total, received = record.get("total_bytes"), record["received_bytes"]
-        return {
-            "id": record["id"],
-            "title": record["title"],
-            "url": record["url"],
-            "host": urlsplit(record["url"]).hostname,
-            "state": record["state"],
-            "received_bytes": received,
-            "total_bytes": total,
-            "bytes_per_second": speed,
-            "eta_seconds": -(-(total - received) // speed) if speed and total is not None and total >= received else None,
-            "message": self._message(record),
-            "error": record.get("error"),
-            "attempts": record.get("attempts", 0),
-            "attempts_allowed": self.attempts,
-            "next_attempt_at": record.get("next_attempt_at"),
-            "purpose": record.get("purpose"),
-            "content_type": record.get("content_type"),
-            "file_path": record["file_path"],
-            "placed_at": record.get("placed_at"),
-            "placed": record.get("placed"),
-            "created_at": record["created_at"],
-            "started_at": record.get("started_at"),
-            "finished_at": record.get("finished_at"),
-            "updated_at": record.get("updated_at"),
-        }
-
-    def _get(self, download_id: str) -> dict:
-        record = self._records.get(download_id)
-        if record is None:
-            raise LabError("download_not_found", f"There is no download with the id {download_id!r}.", "It may have been removed from the history.", status=404)
-        return record
-
-    def get(self, download_id: str) -> dict:
-        with self._lock:
-            return self.to_dto(self._get(download_id))
-
-    def lists(self, history_limit: int = HISTORY_PAGE) -> dict:
-        """The Downloads page's lists: in progress (in queue order), needing attention
-        (newest first) and the first page of history (most recently finished first)."""
-        with self._lock:
-            records = sorted(self._records.values(), key=_queue_order)
-            in_progress = [self.to_dto(r) for r in records if r["state"] in IN_PROGRESS]
-            attention = [self.to_dto(r) for r in reversed(records) if r["state"] == "needs_attention"]
-            history = self.history(0, history_limit)
-        return {"in_progress": in_progress, "needs_attention": attention, "history": history["downloads"], "history_total": history["total"]}
-
-    def history(self, offset: int, limit: int) -> dict:
-        with self._lock:
-            finished = [r for r in self._records.values() if r["state"] in FINISHED]
-            finished.sort(key=lambda r: (r.get("finished_at") or r["updated_at"], r["id"]), reverse=True)
-            return {"downloads": [self.to_dto(r) for r in finished[offset : offset + limit]], "total": len(finished), "offset": offset}
-
-    def detail(self, download_id: str) -> dict:
-        """Everything known about one download: where it comes from, its checks, where it
-        was put, its speed over time and every change of state."""
-        with self._lock:
-            record = self._get(download_id)
-            dto = self.to_dto(record)
-            record = json.loads(json.dumps(record))
-        speeds = speed_history(self._samples(download_id))
-        moving = [point["bytes_per_second"] for point in speeds if point["bytes_per_second"] > 0]
-        expected, actual = record.get("sha256_expected"), record.get("sha256_actual")
-        size_ok = None
-        if record["state"] == "completed" and record.get("expected_bytes") is not None:
-            size_ok = record.get("total_bytes") == record["expected_bytes"]
-        return {
-            "download": dto,
-            "source": {
-                "url": record["url"],
-                "host": dto["host"],
-                "served_by": record.get("served_by"),
-                "final_url": record.get("final_url"),
-                "content_type": record.get("content_type"),
-                "etag": record.get("etag"),
-                "last_modified": record.get("last_modified"),
-                "resumed_at": record.get("resumed_at"),
-            },
-            "integrity": {
-                "expected_bytes": record.get("expected_bytes"),
-                "size_ok": size_ok,
-                "sha256_expected": expected,
-                "sha256_actual": actual,
-                "verified": None if not expected or not actual else expected == actual,
-            },
-            "destination": {
-                "file_path": record["file_path"],
-                "part_path": record["file_path"] + PART_SUFFIX,
-                "placed_at": record.get("placed_at"),
-                "placed": record.get("placed"),
-                "data_dir": str(self.data_dir),
-                "free_bytes": hardware._probe(self.free_bytes, self.root),
-                "reserve_bytes": self.reserve_bytes,
-            },
-            "timing": {
-                "created_at": record["created_at"],
-                "started_at": record.get("started_at"),
-                "finished_at": record.get("finished_at"),
-                "average_bytes_per_second": round(sum(moving) / len(moving)) if moving else None,
-                "peak_bytes_per_second": max(moving) if moving else None,
-            },
-            "speed_history": thin(speeds, CHART_POINTS),
-            "events": record.get("events", []),
-            "attempts": {"made": record.get("attempts", 0), "allowed": self.attempts, "next_attempt_at": record.get("next_attempt_at")},
-            "rate_limit_bytes_per_second": self.limiter.limit,
-        }
-
-    def plan(self) -> dict:
-        """A forecast of the queue (`plan.forecast_queue`): how much is left, the speed and
-        when each download should start and finish, and the disk it will leave."""
-        with self._lock:
-            records = sorted((r for r in self._records.values() if r["state"] in UNFINISHED), key=_queue_order)
-            dtos = [self.to_dto(r) for r in records]
-        phases = {"running": "active", "verifying": "active", "queued": "waiting", "paused": "paused", "needs_attention": "attention"}
-        measured = sum(dto["bytes_per_second"] or 0 for dto in dtos)
-        limit = self.limiter.limit
-        assumed = measured if measured > 0 else limit
-
-        def remaining(dto: dict) -> int | None:
-            if dto["state"] == "verifying":
-                return 0  # no longer uses the network
-            return None if dto["total_bytes"] is None else max(0, dto["total_bytes"] - dto["received_bytes"])
-
-        forecast = {
-            item.id: item
-            for item in forecast_queue(
-                [QueueItem(dto["id"], phases[dto["state"]], remaining(dto)) for dto in dtos if phases[dto["state"]] in ("active", "waiting")],
-                self.settings["concurrency"],
-                assumed,
-            )
-        }
-        queue = []
-        for dto in dtos:
-            ahead = forecast.get(dto["id"])
-            queue.append({
-                "id": dto["id"], "title": dto["title"], "state": dto["state"], "phase": phases[dto["state"]],
-                "received_bytes": dto["received_bytes"], "total_bytes": dto["total_bytes"], "remaining_bytes": remaining(dto),
-                "bytes_per_second": dto["bytes_per_second"],
-                "starts_in_seconds": ahead.starts_in_seconds if ahead else None,
-                "finishes_in_seconds": ahead.finishes_in_seconds if ahead else None,
-            })  # fmt: skip
-        counted = [item for item in queue if item["phase"] in ("active", "waiting")]
-        finishes = [item["finishes_in_seconds"] for item in counted]
-        pending = sum(item["remaining_bytes"] or 0 for item in queue if item["phase"] != "attention")
-        free = hardware._probe(self.free_bytes, self.root)
-        return {
-            "concurrency": self.settings["concurrency"],
-            "rate_limit_bytes_per_second": limit,
-            "bytes_per_second": measured or None,
-            "assumed_bytes_per_second": assumed or None,
-            "basis": "measured" if measured > 0 else ("limit" if limit else None),
-            "remaining_bytes": sum(item["remaining_bytes"] or 0 for item in counted),
-            "unknown_sizes": sum(1 for item in counted if item["remaining_bytes"] is None),
-            "finishes_in_seconds": max(finishes) if finishes and all(value is not None for value in finishes) else None,
-            "counts": {phase: sum(1 for item in queue if item["phase"] == phase) for phase in ("active", "waiting", "paused", "attention")},
-            "queue": queue,
-            "disk": {
-                "free_bytes": free,
-                "reserve_bytes": self.reserve_bytes,
-                "pending_bytes": pending,
-                "free_after_bytes": None if free is None else free - pending,
-                "enough": free is None or free - pending >= self.reserve_bytes,
-            },
-        }
 
     # ------------------------------------------------------------ starting and controlling
 
@@ -1050,25 +691,6 @@ class DownloadService:
                 worker.thread.join(max(0.0, deadline - time.monotonic()))
         if self._thread is not None:
             self._thread.join(max(0.0, deadline - time.monotonic()))
-
-
-def speed_history(samples: list[dict]) -> list[dict]:
-    """Speeds between consecutive samples: [{"t", "bytes_per_second"}]. A drop in bytes
-    (a file started again) reads as 0, not as a negative speed."""
-    points = []
-    for before, after in itertools.pairwise(samples):
-        seconds = after["t"] - before["t"]
-        if seconds > 0:
-            points.append({"t": after["t"], "bytes_per_second": max(0, round((after["bytes"] - before["bytes"]) / seconds))})
-    return points
-
-
-def thin(points: list[dict], limit: int) -> list[dict]:
-    """At most `limit` points, evenly spaced, the first and last always among them."""
-    if len(points) <= limit:
-        return points
-    step = (len(points) - 1) / (limit - 1)
-    return [points[round(index * step)] for index in range(limit)]
 
 
 # ---------------------------------------------------------------- one service per data folder
