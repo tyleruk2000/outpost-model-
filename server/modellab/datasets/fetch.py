@@ -20,8 +20,18 @@ the home network:
   cannot hold the fetch past them.
 
 Proxy settings are not used, so the checked address is the one connected to.
+
+A download (`modellab.downloads`) reads through the same checks with `open_stream`: the
+answer's status and headers, then its body a chunk at a time for the caller to write to
+a file, with request headers of its own (`Range`, `If-Range`). Every attempt, and every
+resumed range, starts from the address the person gave: the name is looked up and
+checked again, and each redirect is checked again, as for any fetch. Its time rules are
+its own (`TimeRules`): a download may take as long as it needs, a stall is ended (for
+the download to try again) rather than failed, and time a download spends held back by
+its speed limit (`Stream.held`) does not count against the slowest speed allowed.
 """
 
+import contextlib
 import http.client
 import ipaddress
 import re
@@ -46,6 +56,23 @@ LONGEST_SECONDS = 600.0  # the most a whole fetch may take
 MAX_REDIRECTS = 5
 CHUNK = 64 * 1024  # bytes read from a connection at a time
 _WATCH_SECONDS = 0.05  # how often the watchdog looks
+
+@dataclass(frozen=True)
+class TimeRules:
+    """How long a fetch may take: the first byte within `first_byte_seconds` of starting;
+    then at least `min_bytes_per_second`, averaged over any `speed_window_seconds`; and
+    all of it within `longest_seconds` (None: no limit, for a download)."""
+
+    first_byte_seconds: float
+    min_bytes_per_second: float
+    speed_window_seconds: float
+    longest_seconds: float | None
+
+
+def fetch_rules() -> TimeRules:
+    """The rules for a fetch, read from this module's constants when asked (tests change them)."""
+    return TimeRules(FIRST_BYTE_SECONDS, MIN_BYTES_PER_SECOND, SPEED_WINDOW_SECONDS, LONGEST_SECONDS)
+
 
 TIME_HINT = (
     "A download must start within 30 seconds, keep up at least 50 kB a second and finish "
@@ -95,17 +122,34 @@ class ServerAnswered(LabError):
         self.answered = answered
         self.body = body
         self.retry_after = retry_after
+        self.retryable = False
+
+
+class TooLarge(LabError):
+    """`fetch_failed` for a file larger than a fetch may hold; `size` is what the server
+    said it is (None when it did not say, and the count of bytes passed the limit)."""
+
+    def __init__(self, size: int | None, error: LabError) -> None:
+        super().__init__(error.code, error.message, error.hint, error.status)
+        self.size = size
+        self.retryable = False
 
 
 _REDIRECTS = {301, 302, 303, 307, 308}
 
 
-def _fetch_failed(url: str, reason: str, hint: str | None = None) -> LabError:
-    return LabError(
+def _fetch_failed(url: str, reason: str, hint: str | None = None, retryable: bool = False) -> LabError:
+    """`fetch_failed` naming the address and the reason. `retryable` marks a failure that
+    trying again later may cure (no connection, a stall, a dropped connection), as a
+    download does by itself; a refusal (an address that is not public, a redirect from
+    https to http, a certificate that does not check) is not."""
+    error = LabError(
         "fetch_failed",
         f"Could not fetch {url}: {reason}.",
         hint or "Check the address in a browser; if it works there, try again later.",
     )
+    error.retryable = retryable
+    return error
 
 
 _GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
@@ -210,7 +254,7 @@ def check_url(
     try:
         addresses = lookup(host, port)
     except (socket.gaierror, UnicodeError) as error:
-        raise _fetch_failed(asked, f"{via}the name {host} could not be found ({error})") from None
+        raise _fetch_failed(asked, f"{via}the name {host} could not be found ({error})", retryable=True) from None
     # Every address must pass, not just one: the connection could go to any of them.
     for address in addresses:
         check(address)
@@ -218,20 +262,27 @@ def check_url(
 
 
 class _Watchdog:
-    """Watches one fetch from its own thread, and ends it when it breaks a time rule or
-    is asked to stop, by shutting its connection down.
+    """Watches one fetch from its own thread, and ends it when it breaks a time rule
+    (`rules`, by default the fetch's) or is asked to stop, by shutting its connection down.
 
     Blocking reads inside `http.client` (a status line, headers, a chunk size) can loop
     over many small receives in one call, and a socket timeout bounds only each receive,
     so only something outside the reading thread can hold the fetch to its time.
+
+    While the reader is `held` (waiting on a speed limit, by choice) the slowest-speed
+    rule is not applied, and its window starts afresh once the wait is over: slowness the
+    lab asked for is not a stalled server.
     """
 
-    def __init__(self, asked: str, should_stop: Callable[[], bool] | None) -> None:
+    def __init__(self, asked: str, should_stop: Callable[[], bool] | None, rules: TimeRules | None = None) -> None:
         self.asked = asked
         self.should_stop = should_stop
+        self.rules = rules or fetch_rules()
         self.started = time.monotonic()
         self.received = 0  # bytes of the file so far (set by the reader)
         self.first_byte_at: float | None = None
+        self.floor_from: float | None = None  # since when the slowest-speed rule has been measured
+        self.holding = False
         self.samples: deque[tuple[float, int]] = deque()  # (time, received), the last window's worth
         self.reason: str | None = None  # why it was ended: "stopped", or a time rule broken
         self.lock = threading.Lock()
@@ -241,7 +292,7 @@ class _Watchdog:
 
     def first_byte_left(self) -> float:
         """Seconds left for the first byte (or for a step before it), at least a little."""
-        return max(0.01, self.started + FIRST_BYTE_SECONDS - time.monotonic())
+        return max(0.01, self.started + self.rules.first_byte_seconds - time.monotonic())
 
     def watch(self, sock: socket.socket) -> None:
         """The connection to shut down if the fetch must end (each redirect has its own)."""
@@ -253,29 +304,42 @@ class _Watchdog:
     def arrived(self, received: int) -> None:
         """The reader has `received` bytes of the file in all."""
         if self.first_byte_at is None:
-            self.first_byte_at = time.monotonic()
+            self.first_byte_at = self.floor_from = time.monotonic()
         self.received = received
 
+    def hold(self, holding: bool) -> None:
+        """The reader is waiting by choice (True), or reading again (False)."""
+        with self.lock:
+            self.holding = holding
+            if not holding:
+                self.samples.clear()
+                self.floor_from = time.monotonic()
+
     def _verdict(self, now: float) -> str | None:
+        rules = self.rules
         if self.should_stop is not None and self.should_stop():
             return "stopped"
-        if now - self.started > LONGEST_SECONDS:
-            return f"it took longer than {LONGEST_SECONDS / 60:g} minutes, the most a download may take"
+        if rules.longest_seconds is not None and now - self.started > rules.longest_seconds:
+            return f"it took longer than {rules.longest_seconds / 60:g} minutes, the most a download may take"
         if self.first_byte_at is None:
-            if now - self.started > FIRST_BYTE_SECONDS:
-                return f"nothing of the file arrived within {FIRST_BYTE_SECONDS:g} seconds"
+            if now - self.started > rules.first_byte_seconds:
+                return f"nothing of the file arrived within {rules.first_byte_seconds:g} seconds"
             return None
-        self.samples.append((now, self.received))
-        # Keep the newest sample at least a window old, and every one after it.
-        while len(self.samples) > 1 and self.samples[1][0] <= now - SPEED_WINDOW_SECONDS:
-            self.samples.popleft()
-        then, received_then = self.samples[0]
-        if now - then >= SPEED_WINDOW_SECONDS and now - self.first_byte_at >= SPEED_WINDOW_SECONDS:
+        with self.lock:
+            if self.holding:
+                return None
+            self.samples.append((now, self.received))
+            # Keep the newest sample at least a window old, and every one after it.
+            while len(self.samples) > 1 and self.samples[1][0] <= now - rules.speed_window_seconds:
+                self.samples.popleft()
+            then, received_then = self.samples[0]
+            floor_from = self.floor_from or self.first_byte_at
+        if now - then >= rules.speed_window_seconds and now - floor_from >= rules.speed_window_seconds:
             speed = (self.received - received_then) / (now - then)
-            if speed < MIN_BYTES_PER_SECOND:
+            if speed < rules.min_bytes_per_second:
                 return (
-                    f"it arrived at under {MIN_BYTES_PER_SECOND // 1000:g} kB a second "
-                    f"over {SPEED_WINDOW_SECONDS:g} seconds"
+                    f"it arrived at under {_speed_words(rules.min_bytes_per_second)} a second "
+                    f"over {rules.speed_window_seconds:g} seconds"
                 )
         return None
 
@@ -308,12 +372,17 @@ class _Watchdog:
 
         thread = threading.Thread(target=run, name="fetch-lookup", daemon=True)
         thread.start()
-        while thread.is_alive() and self.reason is None and time.monotonic() - self.started < FIRST_BYTE_SECONDS:
+        while thread.is_alive() and self.reason is None and time.monotonic() - self.started < self.rules.first_byte_seconds:
             thread.join(_WATCH_SECONDS)
         if not result:
             if self.reason == "stopped":
                 raise FetchStopped
-            raise _fetch_failed(self.asked, f"looking up the name {host} took longer than {FIRST_BYTE_SECONDS:g} seconds", TIME_HINT)
+            raise _fetch_failed(
+                self.asked,
+                f"looking up the name {host} took longer than {self.rules.first_byte_seconds:g} seconds",
+                TIME_HINT,
+                retryable=True,
+            )
         if isinstance(result[0], BaseException):
             raise result[0]
         return result[0]
@@ -323,10 +392,17 @@ class _Watchdog:
         if self.reason == "stopped":
             raise FetchStopped
         if self.reason is not None:
-            raise _fetch_failed(self.asked, self.reason, TIME_HINT)
+            raise _fetch_failed(self.asked, self.reason, TIME_HINT, retryable=True)
 
     def close(self) -> None:
         self.done.set()
+
+
+def _speed_words(bytes_per_second: float) -> str:
+    """A speed as the time rules name it: "50 kB", or "800 bytes" below a kilobyte."""
+    if bytes_per_second >= 1000:
+        return f"{bytes_per_second / 1000:g} kB"
+    return f"{bytes_per_second:g} bytes"
 
 
 class _PinnedConnection(http.client.HTTPConnection):
@@ -356,22 +432,24 @@ class _PinnedConnection(http.client.HTTPConnection):
         self.raw = self.sock
 
 
-def _open(target: _Target, watchdog: _Watchdog) -> tuple[_PinnedConnection, http.client.HTTPResponse]:
-    """Connect to the first of the target's addresses that answers and send the request."""
+_FETCH_HEADERS = {
+    "User-Agent": "Model lab (a local teaching tool)",
+    "Accept": "text/html, text/plain, text/markdown, application/pdf, text/*;q=0.9, */*;q=0.5",
+    "Accept-Encoding": "identity",
+}
+
+
+def _open(
+    target: _Target, watchdog: _Watchdog, headers: dict[str, str] | None = None
+) -> tuple[_PinnedConnection, http.client.HTTPResponse]:
+    """Connect to the first of the target's addresses that answers and send the request
+    (with `headers`, by default a fetch's)."""
     last_error: OSError | None = None
     for address in target.addresses:
         watchdog.end_if_ended()
         connection = _PinnedConnection(target, address, watchdog)
         try:
-            connection.request(
-                "GET",
-                target.path,
-                headers={
-                    "User-Agent": "Model lab (a local teaching tool)",
-                    "Accept": "text/html, text/plain, text/markdown, application/pdf, text/*;q=0.9, */*;q=0.5",
-                    "Accept-Encoding": "identity",
-                },
-            )
+            connection.request("GET", target.path, headers=headers or _FETCH_HEADERS)
             connection.raw.settimeout(watchdog.first_byte_left())
             return connection, connection.getresponse()
         except ssl.SSLCertVerificationError:
@@ -412,72 +490,183 @@ def fetch(
         watchdog.close()
 
 
-def _fetch(url: str, watchdog: _Watchdog, on_progress, max_bytes: int) -> Fetched:
+def _connect(url: str, watchdog: _Watchdog, headers: dict[str, str] | None = None):
+    """Request `url`, following at most `MAX_REDIRECTS` redirects, each checked as the
+    first address was; returns (connection, the answer that is not a redirect, the
+    address it came from). The caller closes the connection."""
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         target = check_url(current, asked=url, lookup=watchdog.lookup)
         try:
-            connection, response = _open(target, watchdog)
+            # Called without headers when there are none, as tests replace `_open` with a two-argument stand-in.
+            connection, response = _open(target, watchdog) if headers is None else _open(target, watchdog, headers)
         except LabError:
             raise
         except TimeoutError:
             watchdog.end_if_ended()
-            raise _fetch_failed(url, f"nothing of the file arrived within {FIRST_BYTE_SECONDS:g} seconds", TIME_HINT) from None
+            raise _fetch_failed(
+                url, f"nothing of the file arrived within {watchdog.rules.first_byte_seconds:g} seconds", TIME_HINT, retryable=True
+            ) from None
         except ssl.SSLCertVerificationError as error:
             raise _fetch_failed(url, f"the server's certificate could not be checked ({error.verify_message})") from None
         except ssl.SSLError as error:
             watchdog.end_if_ended()
-            raise _fetch_failed(url, f"the secure connection failed ({error.reason or error})") from None
+            raise _fetch_failed(url, f"the secure connection failed ({error.reason or error})", retryable=True) from None
         except http.client.HTTPException as error:
             watchdog.end_if_ended()
-            raise _fetch_failed(url, f"the server's answer was not valid HTTP ({type(error).__name__})") from None
+            raise _fetch_failed(url, f"the server's answer was not valid HTTP ({type(error).__name__})", retryable=True) from None
         except OSError as error:
             watchdog.end_if_ended()
-            raise _fetch_failed(url, f"could not connect to {target.host} ({error.strerror or error})") from None
+            raise _fetch_failed(url, f"could not connect to {target.host} ({error.strerror or error})", retryable=True) from None
+        if response.status not in _REDIRECTS:
+            return connection, response, current
         try:
-            if response.status in _REDIRECTS:
-                location = response.getheader("Location")
-                if not location:
-                    raise _fetch_failed(url, f"the server answered {response.status} but said nowhere to go")
-                following = urljoin(current, location.strip())
-                if urlsplit(current).scheme == "https" and urlsplit(following).scheme == "http":
-                    raise _fetch_failed(
-                        url,
-                        f"it redirected from https to {following}, which is not private (http)",
-                        "Give the http address yourself if you mean to fetch it without https.",
-                    )
-                current = following
-                continue
-            if response.status != 200:
-                raise ServerAnswered(
-                    response.status,
-                    _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip()),
-                    _read_some(connection, response, watchdog),
-                    response.getheader("Retry-After"),
+            location = response.getheader("Location")
+            if not location:
+                raise _fetch_failed(url, f"the server answered {response.status} but said nowhere to go")
+            following = urljoin(current, location.strip())
+            if urlsplit(current).scheme == "https" and urlsplit(following).scheme == "http":
+                raise _fetch_failed(
+                    url,
+                    f"it redirected from https to {following}, which is not private (http)",
+                    "Give the http address yourself if you mean to fetch it without https.",
                 )
-            encoding = (response.getheader("Content-Encoding") or "identity").strip().lower()
-            if encoding != "identity":
-                raise _fetch_failed(url, f"the server sent it compressed ({encoding}), which the lab does not unpack")
-            media_type, _, parameters = (response.getheader("Content-Type") or "").partition(";")
-            charset = re.search(r"charset\s*=\s*\"?([\w.:-]+)", parameters, re.IGNORECASE)
-            data = _read_capped(connection, response, watchdog, url, on_progress, max_bytes)
-            return Fetched(
-                url=url,
-                final_url=current,
-                fetched_at=_now(),
-                content_type=media_type.strip().lower(),
-                charset=charset.group(1).lower() if charset else None,
-                data=data,
-            )
-        except TimeoutError:
-            watchdog.end_if_ended()
-            raise _fetch_failed(url, "the server stopped sending", TIME_HINT) from None
-        except (http.client.HTTPException, OSError) as error:
-            watchdog.end_if_ended()
-            raise _fetch_failed(url, f"the connection broke while reading ({type(error).__name__})") from None
         finally:
             connection.close()
+        current = following
     raise _fetch_failed(url, f"it redirected more than {MAX_REDIRECTS} times")
+
+
+def _fetch(url: str, watchdog: _Watchdog, on_progress, max_bytes: int) -> Fetched:
+    connection, response, current = _connect(url, watchdog)
+    try:
+        if response.status != 200:
+            raise ServerAnswered(
+                response.status,
+                _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip()),
+                _read_some(connection, response, watchdog),
+                response.getheader("Retry-After"),
+            )
+        encoding = (response.getheader("Content-Encoding") or "identity").strip().lower()
+        if encoding != "identity":
+            raise _fetch_failed(url, f"the server sent it compressed ({encoding}), which the lab does not unpack")
+        media_type, _, parameters = (response.getheader("Content-Type") or "").partition(";")
+        charset = re.search(r"charset\s*=\s*\"?([\w.:-]+)", parameters, re.IGNORECASE)
+        data = _read_capped(connection, response, watchdog, url, on_progress, max_bytes)
+        return Fetched(
+            url=url,
+            final_url=current,
+            fetched_at=_now(),
+            content_type=media_type.strip().lower(),
+            charset=charset.group(1).lower() if charset else None,
+            data=data,
+        )
+    except TimeoutError:
+        watchdog.end_if_ended()
+        raise _fetch_failed(url, "the server stopped sending", TIME_HINT, retryable=True) from None
+    except (http.client.HTTPException, OSError) as error:
+        watchdog.end_if_ended()
+        raise _fetch_failed(url, f"the connection broke while reading ({type(error).__name__})", retryable=True) from None
+    finally:
+        connection.close()
+
+
+# ---------------------------------------------------------------- streaming, for a download
+
+_STREAM_HEADERS = {
+    "User-Agent": "Model lab (a local teaching tool)",
+    "Accept": "*/*",
+    # Sizes and ranges are about the stored bytes, so they are asked for as they are.
+    "Accept-Encoding": "identity",
+    # One file per connection: a connection held back by a speed limit is not reused.
+    "Connection": "close",
+}
+
+
+class Stream:
+    """One answer being read for a download: its `status`, `headers` (names in lower
+    case), the address it came from after redirects (`final_url`), and its body a chunk
+    at a time (`chunks`), under the watchdog's rules."""
+
+    def __init__(self, url: str, final_url: str, connection, response, watchdog: _Watchdog) -> None:
+        self.url = url
+        self.final_url = final_url
+        self.status = response.status
+        self.reason = response.reason
+        self.headers = {name.lower(): value for name, value in response.getheaders()}
+        self._connection = connection
+        self._response = response
+        self._watchdog = watchdog
+
+    def body_start(self) -> bytes:
+        """The start of a non-2xx answer's body (at most `ERROR_BODY_BYTES`), for its reason."""
+        return _read_some(self._connection, self._response, self._watchdog)
+
+    def chunks(self):
+        """The body, as it arrives (`CHUNK` bytes at most at a time). A stall, a broken
+        connection and a time rule broken raise `fetch_failed` (retryable); a stop raises
+        `FetchStopped`."""
+        received = 0
+        try:
+            while True:
+                self._watchdog.end_if_ended()
+                if self._response.isclosed():
+                    break
+                # A backstop only: the watchdog holds the read to its rules.
+                self._connection.raw.settimeout(max(60.0, 3 * self._watchdog.rules.speed_window_seconds))
+                chunk = self._response.read1(CHUNK)
+                if not chunk:
+                    break
+                received += len(chunk)
+                self._watchdog.arrived(received)
+                yield chunk
+            # A connection the watchdog shut looks like the end of the file: it is not.
+            self._watchdog.end_if_ended()
+        except TimeoutError:
+            self._watchdog.end_if_ended()
+            raise _fetch_failed(self.url, "the server stopped sending", TIME_HINT, retryable=True) from None
+        except (http.client.HTTPException, OSError) as error:
+            self._watchdog.end_if_ended()
+            raise _fetch_failed(self.url, f"the connection broke while reading ({type(error).__name__})", retryable=True) from None
+
+    @contextlib.contextmanager
+    def held(self):
+        """Around a wait the lab chose (a speed limit): the slowest-speed rule pauses."""
+        self._watchdog.hold(True)
+        try:
+            yield
+        finally:
+            self._watchdog.hold(False)
+
+
+@contextlib.contextmanager
+def open_stream(
+    url: str,
+    headers: dict[str, str] | None = None,
+    rules: TimeRules | None = None,
+    should_stop: Callable[[], bool] | None = None,
+):
+    """Request `url` for a download, with every check a fetch makes (the address and
+    each redirect looked up and checked, the connection pinned to the checked address,
+    never from https down to http), adding `headers` (`Range`, `If-Range`) to the
+    request; yields the `Stream` of the answer that is not a redirect, whatever its
+    status, and closes it after. `rules` are its time rules (by default a fetch's).
+    """
+    watchdog = _Watchdog(url, should_stop, rules)
+    try:
+        connection, response, final_url = _connect(url, watchdog, {**_STREAM_HEADERS, **(headers or {})})
+        try:
+            yield Stream(url, final_url, connection, response, watchdog)
+        finally:
+            connection.close()
+    except (LabError, FetchStopped):
+        raise
+    except (http.client.HTTPException, ConnectionError, TimeoutError):
+        # A read the watchdog cut short is reported as what it was.
+        watchdog.end_if_ended()
+        raise
+    finally:
+        watchdog.close()
 
 
 def _read_some(connection, response, watchdog: _Watchdog) -> bytes:
@@ -505,7 +694,7 @@ def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progr
     total = response.length  # None when the server does not say
     too_large = f"it is larger than the limit of {max_bytes / 1_000_000:g} MB"
     if total is not None and total > max_bytes:
-        raise _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts.")
+        raise TooLarge(total, _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts."))
     received = bytearray()
     while True:
         watchdog.end_if_ended()
@@ -520,7 +709,7 @@ def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progr
         received += chunk
         watchdog.arrived(len(received))
         if len(received) > max_bytes:
-            raise _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts.")
+            raise TooLarge(None, _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts."))
         if on_progress is not None:
             on_progress(len(received), total)
     # A connection the watchdog shut looks like the end of the file: it is not.
