@@ -501,3 +501,40 @@
 .chat-context-tokens__part--gone {
   color: var(--ink-3);
 }
+
+/* The token the latest step wrote, which no step has read: outside the window, dashed. */
+.context-bar__unread {
+  flex: none;
+  inline-size: var(--space-8);
+}
+
+.context-bar__unread-label {
+  flex: none;
+  inline-size: var(--space-8);
+  text-align: center;
+}
+
+.context-bar__part--unread {
+  flex: 1;
+}
+
+.context-bar__part--unread .context-bar__box {
+  justify-content: center;
+  border: var(--line-width) dashed var(--line-control);
+  border-block-start: var(--space-2) dashed var(--series-2);
+  background: var(--surface-panel);
+}
+
+/* On a narrow screen: room in the readout for a long description, so reading a part
+   never moves the sentence below; no labels on the dropped parts, which would only be
+   clipped; and the dropped count without its note (the readout and table say it). */
+@media (max-width: 40rem) {
+  .context-bar__readout {
+    min-block-size: calc(5 * var(--leading-normal) * var(--text-sm));
+  }
+
+  .context-bar__part--dropped .context-bar__label,
+  .context-bar__wide-only {
+    display: none;
+  }
+}

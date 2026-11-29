@@ -201,6 +201,17 @@ def test_prompt_tokens_are_what_lab_chats_prompt_event_says_the_model_reads(lab,
         assert result["usage"]["prompt_tokens"] == prompt["total"] - prompt["dropped"] == min(prompt["total"], 64)
 
 
+def test_a_multi_line_system_preamble_on_a_byte_pair_model_counts_as_encoded_whole(lab, bpe_run):
+    from modellab.kinds.registry import load_adapter
+
+    system = ["The quick brown fox.", "jumps over\nthe lazy dog,"]
+    messages = [{"role": "system", "content": system[0]}, {"role": "system", "content": system[1]}, *HELLO]
+    result = completion(lab, bpe_run, messages, max_tokens=1)
+    tokeniser = load_adapter(lab.data_dir, bpe_run["id"], None, "cpu").tokeniser
+    expected = tokeniser.encode("The quick brown fox.\njumps over the lazy dog,\n") + tokeniser.encode("You: Hello\nModel:")
+    assert result["usage"]["prompt_tokens"] == min(len(expected), bpe_run["config"]["block_size"])
+
+
 def test_max_tokens_is_honoured(lab, run):
     for field in ("max_tokens", "max_completion_tokens"):
         result = completion(lab, run, **{field: 2})

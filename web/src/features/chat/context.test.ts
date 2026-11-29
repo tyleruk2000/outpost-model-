@@ -7,8 +7,9 @@ function seg(kind: ContextSegment["kind"], turn: number, start: number, tokens: 
   return { kind, turn, start, tokens };
 }
 
-function step(index: number, text = "a"): GenStep {
-  return { index, token: { id: index, text }, candidates: [], ms: 1, cache_used: true, computed_positions: 1, reused_positions: 0 };
+/** Step `index`, which read `read` positions (as the server counts them: computed plus reused). */
+function step(index: number, read: number, text = "a"): GenStep {
+  return { index, token: { id: index, text }, candidates: [], ms: 1, cache_used: true, computed_positions: 1, reused_positions: read - 1 };
 }
 
 function reply(overrides: Partial<Reply> = {}): Reply {
@@ -58,13 +59,37 @@ describe("contextOf", () => {
     expect(contextOf(reply({ context: null }))).toBeNull();
   });
 
-  it("grows with each token written, and can push more off the front", () => {
+  it("is what the latest step read: the script and every token written before it, the one it wrote unread", () => {
     const context = { segments: [seg("you", 0, 0, 58), seg("cue", 1, 58, 6)], window: 64, total: 64, dropped: 0 };
-    const writing = reply({ status: "streaming", context, steps: [step(0), step(1), step(2)] });
+    // Step 0 read the 64 of the script; steps 1 and 2 read 65 and 66, so 64 of each.
+    const writing = reply({ status: "streaming", context, steps: [step(0, 64), step(1, 64), step(2, 64)] });
     const found = contextOf(writing);
-    expect(found?.total).toBe(67);
-    expect(found?.layout.dropped).toEqual([seg("you", 0, 0, 3)]);
-    expect(found?.layout.visible.at(-1)).toEqual(seg("cue", 1, 58, 9));
+    expect(found).toMatchObject({ total: 66, seen: 64, dropped: 2, readWritten: 2, unread: 1, scriptTotal: 64 });
+    expect(found?.layout.dropped).toEqual([seg("you", 0, 0, 2)]);
+    expect(found?.layout.visible.at(-1)).toEqual(seg("cue", 1, 58, 8));
+    expect(found?.layout.fill).toBe(1);
+  });
+
+  it("before any token is written, is what the first step will read", () => {
+    const context = { segments: [seg("you", 0, 0, 10), seg("cue", 1, 10, 6)], window: 64, total: 16, dropped: 0 };
+    expect(contextOf(reply({ status: "streaming", context, steps: [] }))).toMatchObject({ total: 16, seen: 16, dropped: 0, readWritten: 0, unread: 0 });
+  });
+
+  it("reports nothing dropped for a reply that ends exactly at the limit", () => {
+    // 14 tokens of script in a window of 16: the third step read 14 + 2 = 16; the token it wrote was never read.
+    const context = { segments: [seg("you", 0, 0, 8), seg("cue", 1, 8, 6)], window: 16, total: 14, dropped: 0 };
+    const done = reply({ status: "done", context, steps: [step(0, 14), step(1, 15), step(2, 16, "\n")] });
+    const found = contextOf(done);
+    expect(found).toMatchObject({ total: 16, seen: 16, dropped: 0, unread: 1 });
+    expect(found?.layout.dropped).toEqual([]);
+  });
+
+  it("takes how many the step saw from the step's own count", () => {
+    const context = { segments: [seg("you", 0, 0, 10), seg("cue", 1, 10, 6)], window: 64, total: 16, dropped: 0 };
+    // A step that says it read 12 positions: the first 4 were out of its sight.
+    const found = contextOf(reply({ context, steps: [step(0, 12)] }));
+    expect(found).toMatchObject({ total: 16, seen: 12, dropped: 4 });
+    expect(found?.layout.dropped).toEqual([seg("you", 0, 0, 4)]);
   });
 });
 
@@ -115,6 +140,13 @@ describe("contextSentence", () => {
     expect(contextSentence(layout(segments, 6, 41), segments, names, 6, 41)).toBe(
       "The model can see 6 tokens. This conversation is 41, so the first 35, all of turns 1 to 3, are no longer visible to it. It cannot know they were ever said.",
     );
+  });
+
+  it("says when the latest token written has not been read", () => {
+    expect(contextSentence(layout(segments, 64, 41), segments, names, 64, 41, { count: 1, streaming: true })).toBe(
+      "The model can see 64 tokens. This conversation is 41, so all of it is visible to it, with room for 23 more. That counts what its latest step read; the token that step wrote is not read yet, and the next step reads it.",
+    );
+    expect(contextSentence(layout(segments, 64, 41), segments, names, 64, 41, { count: 1, streaming: false })).toMatch(/the token that step wrote, the reply's last, was written but never read\.$/);
   });
 
   it("speaks of a single token in the singular", () => {

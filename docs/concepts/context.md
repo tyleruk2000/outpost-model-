@@ -44,8 +44,10 @@ is made by tokens, not by lines, so it can fall in the middle of a message, even
 writes can depend on what was dropped.
 
 **The reply joins the context as it is written.** Each token the model picks is added
-to the end of the sequence, and the next step reads it too. Once the text is longer
-than the window, every new token pushes one more off the front: the window slides along
+to the end of the sequence, and the next step reads it. So the token just written has
+not been read yet, and a finished reply's last token is never read at all; Chat's bar
+shows it apart, to the right of the window. Once the text is longer than the window,
+every new token, as it is read, pushes one more off the front: the window slides along
 as the reply is written.
 
 ## The arithmetic
@@ -85,9 +87,9 @@ dropped`, the tokens the model reads.
 This section describes the assistants you may have used. The lab does none of it; it is
 here so that what you see in the lab can be carried over.
 
-The idea is the same at a vastly larger scale. A large model's window holds hundreds of
-thousands of tokens or more, and everything an application sends shares that one
-window:
+The idea is the same at a vastly larger scale. A large model's window holds from
+thousands to hundreds of thousands of tokens or more, depending on the model, and
+everything an application sends shares that one window:
 
 - a **system prompt**: instructions from whoever built the application, sent before the
   conversation;
@@ -98,19 +100,28 @@ window:
 The model still sees only what is in the window. A feature that seems to remember works
 by storing text somewhere and putting it back into the window later.
 
-**A longer context costs more.** Every token sent is read at every step: the work of
-attention grows with each token in the window, and so does the memory the cache of keys
-and values takes. Replies over long contexts come more slowly, and hosted services
-usually charge by the token, for what is sent as well as what is written.
+**A longer context costs more.** In a plain transformer, reading a whole prompt takes
+attention work that grows with the square of its length, since every token is compared
+with every token before it. With a key-value cache, each new token then takes work that
+grows in proportion to the context, and the cache's memory grows with every token too.
+(Some models use other kinds of attention to cut these costs.) Replies over long
+contexts come more slowly, and hosted services usually charge by the token, for what is
+sent as well as what is written.
 
-**When a conversation outgrows the window**, an application has to choose what to
-leave out. The simplest choice is this lab's: drop the oldest turns. Another is to
-replace older turns with a summary, which keeps the gist and loses the detail. Either
-way, something the person said is no longer there for the model to read.
+**When a conversation outgrows the window**, something has to be left out. This lab
+simply cuts the oldest tokens, wherever that falls, mid-message or inside "You:".
+Applications usually do better: they drop whole turns, oldest first, while keeping the
+system prompt, or replace older turns with a summary, which keeps the gist and loses
+the detail. Hosted model services typically refuse a request that is too long rather
+than cut it silently, leaving the choice to the application. Either way, something the
+person said is no longer there for the model to read.
 
-**Context engineering** is the name now often given to deciding what goes into the
-window, in what order, and what to leave out, since that decides what the model can
-possibly take into account.
+In this lab, and in its OpenAI-compatible API, system lines sit at the front of the
+script, so they are the first to be cut; real applications protect the system prompt.
+
+Deciding what goes into the window, in what order, and what to leave out is often
+called **context engineering**, since that decides what the model can possibly take
+into account.
 
 **Later in this project.** A later part of this project is planned to add a context
 inspector: the same kind of view as Chat's bar, for a request to another model, with
@@ -130,7 +141,8 @@ context**:
 - Whatever no longer fits, struck through to the left of the window with its token
   count, and a sentence saying which turns were lost.
 - The bar growing as a reply streams, and, once the window is full, more falling off
-  the front.
+  the front. The bar shows what the latest step read; the token that step wrote sits
+  apart, to the right of the window, marked written but not read.
 - **Show the tokens the model read**: the exact tokens, with their ids, the dropped ones
   shown apart.
 

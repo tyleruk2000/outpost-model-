@@ -132,10 +132,10 @@ multilingual corpus; each has its own columns and splits. A Hub source names one
 
 ### Context engineering
 
-A name often given, for large models, to deciding what goes into the model's context
-window, in what order, and what to leave out: instructions, tool descriptions and
-results, documents looked up, earlier turns. A description of practice elsewhere; the
-lab does none of it. See [context](concepts/context.md).
+For large models, deciding what goes into the model's context window, in what order,
+and what to leave out (instructions, tool descriptions and results, documents looked
+up, earlier turns) is often called context engineering. A description of practice
+elsewhere; the lab does none of it. See [context](concepts/context.md).
 
 ### Context length (`block_size`, context, context window)
 

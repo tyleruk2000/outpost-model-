@@ -66,7 +66,7 @@ export function ContinuationNotice({ datasetName, runId, checkpoint, turns, show
       <div className="chat-context">
         <h3 className="chat-context__title">What the model reads: its context</h3>
         {reply && context && shown !== null ? (
-          <ContextBar context={context} names={partNames(turns, shown, context.segments)} replyNumber={replyNumber} written={reply.steps.length} streaming={reply.status === "streaming"} />
+          <ContextBar context={context} names={partNames(turns, shown, context.segments)} replyNumber={replyNumber} streaming={reply.status === "streaming"} />
         ) : reply ? (
           <p className="chat-notice__text">This server did not say how the script divides into parts or how much of it the model reads; the exact text and tokens are below.</p>
         ) : (
@@ -97,7 +97,7 @@ export function ContinuationNotice({ datasetName, runId, checkpoint, turns, show
       </div>
       <div id={tokensId} hidden={!showTokens}>
         {showTokens && reply ? (
-          <ContextTokens runId={runId} checkpoint={checkpoint} reply={reply} replyNumber={replyNumber} window={context?.window ?? null} />
+          <ContextTokens runId={runId} checkpoint={checkpoint} reply={reply} replyNumber={replyNumber} context={context} />
         ) : showTokens ? (
           <p className="chat-notice__text">Nothing has been sent yet. Send a message and the tokens the model read appear here.</p>
         ) : null}

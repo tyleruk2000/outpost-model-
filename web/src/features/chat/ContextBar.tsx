@@ -1,13 +1,16 @@
 /**
  * The context of one reply, drawn: a bar the length of the model's window, with each
- * part of the script it reads (a line of the conversation, then the cue "Model:" and
- * the reply as it is written) to scale and labelled by turn and who; to its left,
- * struck through, whatever no longer fits; and one sentence saying what that means.
+ * part of what its latest step read (a line of the conversation, then the cue
+ * "Model:" and the reply as it is read) to scale and labelled by turn and who; to its
+ * left, struck through, whatever no longer fits; to its right, the token that step
+ * wrote, which no step has read yet (`contextOf`); and one sentence saying what that
+ * means.
  *
  * Every part is reachable by keyboard: the bar is one Tab stop and the arrow keys,
- * Home and End move between its parts (a roving tabindex, as `TokenStrip` does), each
- * described in full on focus, as on hover, in a readout line under the bar that keeps
- * its height. The table under it lists each part with its tokens, as text.
+ * Home and End move between its parts (a roving tabindex, as `TokenStrip` does). Each
+ * is an image named by its full description, which a readout line under the bar also
+ * shows on hover and focus, keeping its height. The table under it lists each part
+ * with its tokens, as text.
  */
 
 import { type KeyboardEvent, useId, useRef, useState } from "react";
@@ -21,8 +24,6 @@ export interface ContextBarProps {
   names: PartName[];
   /** Which reply this is the context of (1 for the first). */
   replyNumber: number;
-  /** How many tokens the reply has written so far (they are at the end of the last part). */
-  written: number;
   /** The reply is being written, so the bar grows. */
   streaming: boolean;
 }
@@ -36,6 +37,8 @@ interface Piece {
   /** The whole segment it is (or is part of), and its index. */
   index: number;
   dropped: boolean;
+  /** The token the latest step wrote, which no step has read. */
+  unread?: boolean;
 }
 
 /** Which piece a key moves focus to from `index`, or null for a key the bar does not handle. */
@@ -47,35 +50,36 @@ function moveTo(key: string, index: number, count: number): number | null {
   return null;
 }
 
-export function ContextBar({ context, names, replyNumber, written, streaming }: ContextBarProps) {
-  const { segments, window, total, layout } = context;
+export function ContextBar({ context, names, replyNumber, streaming }: ContextBarProps) {
+  const { segments, window, total, layout, seen, dropped, unread, readWritten } = context;
   const titleId = useId();
   const [active, setActive] = useState<number | null>(null);
   const [focus, setFocus] = useState(0);
   const boxes = useRef<(HTMLElement | null)[]>([]);
 
-  const dropped = Math.max(0, total - window);
   const cut = dropped;
-  const seen = Math.min(total, window);
   const percent = Math.round(layout.fill * 100);
+  const cueIndex = segments.length - 1;
   const pieces: Piece[] = [
     ...layout.dropped.map((part, index) => ({ part, index, dropped: true })),
     ...layout.visible.map((part) => ({ part, index: segments.findIndex((whole) => whole.start <= part.start && part.start < whole.start + whole.tokens), dropped: false })),
+    ...(unread > 0 ? [{ part: { kind: "cue" as const, turn: segments[cueIndex]?.turn ?? 0, tokens: unread, start: total }, index: cueIndex, dropped: false, unread: true }] : []),
   ];
   const stop = Math.min(focus, pieces.length - 1);
   // The dropped part is drawn at most half the window's length, so the window stays
   // the main thing however much has gone; past that it is drawn shorter than to scale.
   const droppedDrawn = Math.min(dropped, window / 2);
   const shortened = dropped > droppedDrawn;
-  const cueIndex = segments.length - 1;
-  const cueTokens = (segments[cueIndex]?.tokens ?? 0) - written;
+  const cueTokens = (segments[cueIndex]?.tokens ?? 0) - readWritten;
+  const unreadWhy = streaming ? "not read yet: the next step reads it" : "never read: the reply ended with it";
 
   const describe = (piece: Piece): string => {
     const whole = segments[piece.index];
     const name = names[piece.index];
     if (!whole || !name) return "";
     const head = name.label === name.name ? name.label : `${name.label}, ${name.name}`;
-    const writing = piece.index === cueIndex && written > 0 ? ` It holds "Model:" (${tokens(cueTokens)}) and the ${tokens(written)} written so far.` : "";
+    if (piece.unread) return `${head}: the latest token written, ${unreadWhy}.`;
+    const writing = piece.index === cueIndex && readWritten > 0 ? ` It holds "Model:" (${tokens(cueTokens)}) and the ${tokens(readWritten)} of the reply read so far.` : "";
     if (piece.dropped) {
       const what = piece.part.tokens === whole.tokens ? `all ${tokens(whole.tokens)}` : `the first ${formatCount(piece.part.tokens)} of its ${tokens(whole.tokens)}`;
       return `${head}: ${what}, dropped from the front. The model cannot see them.${writing}`;
@@ -86,7 +90,7 @@ export function ContextBar({ context, names, replyNumber, written, streaming }: 
     return `${head}: ${what}, at ${formatCount(from)} to ${formatCount(to)} of the ${formatCount(window)} the model reads.${writing}`;
   };
 
-  const summary = `${tokens(seen)} of ${formatCount(window)} in the window, ${percent}% full${dropped > 0 ? `; ${formatCount(dropped)} dropped` : ""}. Point at a part, or focus the bar and use the arrow keys, to read it.`;
+  const summary = `${tokens(seen)} of ${formatCount(window)} in the window, ${percent}% full${dropped > 0 ? `; ${formatCount(dropped)} dropped` : ""}${unread > 0 ? `; ${formatCount(unread)} written, not read` : ""}. Point at a part, or focus the bar and use the arrow keys, to read it.`;
   const readout = active !== null && pieces[active] ? describe(pieces[active]) : summary;
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, index: number) => {
@@ -100,10 +104,13 @@ export function ContextBar({ context, names, replyNumber, written, streaming }: 
   const box = (piece: Piece, at: number) => {
     const name = names[piece.index];
     const kind = segments[piece.index]?.kind ?? "you";
+    const state = piece.dropped ? " context-bar__part--dropped" : piece.unread ? " context-bar__part--unread" : "";
     return (
-      <li key={`${piece.dropped ? "d" : "v"}${piece.index}`} className={`context-bar__part context-bar__part--${kind}${piece.dropped ? " context-bar__part--dropped" : ""}`} style={{ flexGrow: piece.part.tokens }}>
+      <li key={`${piece.dropped ? "d" : piece.unread ? "u" : "v"}${piece.index}`} className={`context-bar__part context-bar__part--${kind}${state}`} style={piece.unread ? undefined : { flexGrow: piece.part.tokens }}>
         <span
           className="context-bar__box"
+          role="img"
+          aria-label={describe(piece)}
           ref={(element) => {
             boxes.current[at] = element;
           }}
@@ -118,9 +125,8 @@ export function ContextBar({ context, names, replyNumber, written, streaming }: 
           onKeyDown={(event) => onKeyDown(event, at)}
         >
           <span className="context-bar__label" aria-hidden="true">
-            {name?.label}
+            {piece.unread ? `+${formatCount(piece.part.tokens)}` : name?.label}
           </span>
-          <span className="visually-hidden">{describe(piece)}</span>
         </span>
       </li>
     );
@@ -136,13 +142,18 @@ export function ContextBar({ context, names, replyNumber, written, streaming }: 
             , <span className="context-bar__figure">{formatCount(dropped)}</span> dropped
           </>
         ) : null}
+        {unread > 0 ? (
+          <>
+            ; <span className="context-bar__figure">{formatCount(unread)}</span> written, not read
+          </>
+        ) : null}
         {streaming ? ". It grows as the reply is written" : ""}.
       </figcaption>
       <div className="context-bar__track">
         {dropped > 0 ? (
           <div className="context-bar__gone" style={{ flexGrow: droppedDrawn }}>
             <span className="context-bar__gone-label">
-              {formatCount(dropped)} dropped{shortened ? " (drawn shorter)" : ""}
+              {formatCount(dropped)} dropped{shortened ? <span className="context-bar__wide-only"> (drawn shorter)</span> : null}
             </span>
           </div>
         ) : null}
@@ -150,6 +161,7 @@ export function ContextBar({ context, names, replyNumber, written, streaming }: 
           <span>{dropped > 0 ? "← the window's start" : "the window's start"}</span>
           <span>limit: {formatCount(window)}</span>
         </div>
+        {unread > 0 ? <div className="context-bar__unread-label">unread</div> : null}
       </div>
       <div className="context-bar__row">
         {dropped > 0 ? (
@@ -158,18 +170,23 @@ export function ContextBar({ context, names, replyNumber, written, streaming }: 
           </ol>
         ) : null}
         <ol className="context-bar__parts context-bar__window" style={{ flexGrow: window }} aria-label={`In the window: ${tokens(seen)} of ${formatCount(window)}`}>
-          {pieces.map((piece, at) => (piece.dropped ? null : box(piece, at)))}
+          {pieces.map((piece, at) => (piece.dropped || piece.unread ? null : box(piece, at)))}
           {window > seen ? (
             <li className="context-bar__room" style={{ flexGrow: window - seen }}>
               <span className="visually-hidden">Room for {tokens(window - seen)} more</span>
             </li>
           ) : null}
         </ol>
+        {unread > 0 ? (
+          <ol className="context-bar__parts context-bar__unread" aria-label={`Written, not read: ${tokens(unread)}`}>
+            {pieces.map((piece, at) => (piece.unread ? box(piece, at) : null))}
+          </ol>
+        ) : null}
       </div>
       <p className="context-bar__readout" aria-hidden="true">
         {readout}
       </p>
-      <p className="context-bar__sentence">{contextSentence(layout, segments, names, window, total)}</p>
+      <p className="context-bar__sentence">{contextSentence(layout, segments, names, window, total, { count: unread, streaming })}</p>
       <details className="context-bar__table-wrap">
         <summary>Every part, with its tokens</summary>
         <table className="context-bar__table">
@@ -203,6 +220,13 @@ export function ContextBar({ context, names, replyNumber, written, streaming }: 
                 {formatCount(seen)} of a window of {formatCount(window)}
               </td>
             </tr>
+            {unread > 0 ? (
+              <tr>
+                <th scope="row">Written, not read: the reply's latest token</th>
+                <td>{formatCount(unread)}</td>
+                <td>{streaming ? "none yet" : "none, ever"}</td>
+              </tr>
+            ) : null}
           </tfoot>
         </table>
       </details>

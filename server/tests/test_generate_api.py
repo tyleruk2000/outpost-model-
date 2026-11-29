@@ -378,3 +378,27 @@ def test_system_lines_come_first_as_segments_of_their_own(lab, run):
     assert [s["start"] for s in segments] == [0, 10, 19, 27]
     found = context(segments, adapter.describe()["block_size"])
     assert found == {"segments": segments, "window": 64, "total": len(ids), "dropped": 0}
+
+
+def test_system_lines_encoded_one_at_a_time_are_the_preamble_encoded_whole(lab, bpe_run):
+    # Byte-pair merges are learned within chunks, and a newline is always a chunk of its
+    # own (`tokenisers/bpe.py` CHUNK_PATTERN), so no merge can cross a line's end.
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(data_dir=lab.data_dir)))
+    options = GenerateOptions(run_id=bpe_run["id"])
+    system = ["The quick brown fox.", "jumps over\nthe lazy dog,", "and then: the end"]
+    adapter, prompt, ids, segments = prepare_chat(request, options, [Message(role="you", text="Hi")], system)
+    preamble = "The quick brown fox.\njumps over the lazy dog,\nand then: the end\n"
+    expected = adapter.tokeniser.encode(preamble) + adapter.tokeniser.encode("You: Hi\nModel:")
+    assert prompt == preamble + "You: Hi\nModel:" and ids == expected
+    assert sum(s["tokens"] for s in segments) == len(ids)
+
+
+def test_a_snapshot_step_reports_its_context_too(lab):
+    from test_one_step import train_by_hand
+
+    trained = train_by_hand(lab, steps=2, checkpoint_interval=2, snapshot_interval=1)
+    assert 1 not in RunStore(lab.data_dir).get(trained["id"], measure=False).checkpoints
+    stream = events(chat(lab, {"id": trained["id"]}, [{"role": "you", "text": "Hello"}], step=1, max_new_tokens=1))
+    prompt = stream[0]
+    assert prompt["window"] == trained["config"]["block_size"]
+    assert prompt["total"] == len(prompt["ids"]) and prompt["dropped"] == 0

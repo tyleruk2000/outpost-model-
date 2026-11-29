@@ -5,10 +5,12 @@
  *
  * Pure functions, checked against the server: `model/sampling.py` `_next_logits`
  * reads only the last `block_size` tokens of the sequence, so a longer script loses
- * its front. Each token the model writes is appended to that sequence before the next
- * step reads it, so as a reply streams the last part (the cue "Model:" that the reply
- * follows) grows, and once the window is full each new token pushes one more off the
- * front.
+ * its front. Step n of a reply (from 0) reads the script and the n tokens written
+ * before it, then picks a token and appends it, so the token a step picks is read only
+ * by the next step: the latest token written has not been read (and a finished reply's
+ * last token never is). As a reply streams, the last part (the cue "Model:" that the
+ * reply follows) grows by each token once it is read, and once the window is full each
+ * one pushes one more off the front.
  */
 
 import type { ContextSegment } from "../../api/types";
@@ -53,28 +55,54 @@ export function withWritten(segments: ContextSegment[], written: number): Contex
 }
 
 export interface ReplyContext {
-  /** Every part, the last grown by the tokens written so far. */
+  /** Every part, the last grown by the reply's tokens that were read. */
   segments: ContextSegment[];
   window: number;
-  /** The script's tokens and every token written so far. */
+  /** The tokens of the sequence the latest step read: the script, then every token written before that step. (Before any step: what the first will read.) */
   total: number;
+  /** How many of them were in the window, which the model saw. */
+  seen: number;
+  /** How many at the front it could not see: `total − seen`. */
+  dropped: number;
   /** How many tokens the script itself is, before the reply. */
   scriptTotal: number;
+  /** How many of the reply's tokens were read: all but the latest. */
+  readWritten: number;
+  /** Tokens written but not read: the latest one (0 before any is written). */
+  unread: number;
   layout: ContextLayout;
 }
 
 /**
- * What `reply` has in its context now: the script it was given, then every token it
- * has written, against the window. Null before the prompt event arrives, or when the
- * server did not say how the script divides (a server from before it did).
+ * What the latest step of `reply` read: the script it was given, then every token
+ * written before that step, against the window; the token that step picked is
+ * `unread`. Before any step, what the first will read. The number seen is the step's
+ * own count where it gives one (`computed_positions + reused_positions` is exactly how
+ * many positions it read), else `min(total, window)`. Null before the prompt event
+ * arrives, or when the server did not say how the script divides (an older server).
  */
 export function contextOf(reply: Reply): ReplyContext | null {
   const { context } = reply;
   if (context === null) return null;
   const written = reply.steps.length;
-  const segments = withWritten(context.segments, written);
-  const total = context.total + written;
-  return { segments, window: context.window, total, scriptTotal: context.total, layout: layout(segments, context.window, total) };
+  const readWritten = Math.max(0, written - 1);
+  const segments = withWritten(context.segments, readWritten);
+  const total = context.total + readWritten;
+  const last = reply.steps.at(-1);
+  const counted = last ? last.computed_positions + last.reused_positions : null;
+  const seen = counted !== null && counted > 0 && counted <= total ? counted : Math.min(total, context.window);
+  const found = layout(segments, seen, total);
+  return {
+    segments,
+    window: context.window,
+    total,
+    seen,
+    dropped: total - seen,
+    scriptTotal: context.total,
+    readWritten,
+    unread: written - readWritten,
+    layout: { ...found, fill: context.window > 0 ? seen / context.window : 0 },
+  };
 }
 
 export interface PartName {
@@ -158,14 +186,28 @@ function lostParts(found: ContextLayout, segments: ContextSegment[], names: Part
  * window, how long the conversation is, and what no longer fits (`segments` are the
  * parts as laid out, `names` theirs).
  */
-export function contextSentence(found: ContextLayout, segments: ContextSegment[], names: PartName[], window: number, total: number): string {
+export function contextSentence(
+  found: ContextLayout,
+  segments: ContextSegment[],
+  names: PartName[],
+  window: number,
+  total: number,
+  unread: { count: number; streaming: boolean } = { count: 0, streaming: false },
+): string {
   const opening = `The model can see ${tokens(window)}. This conversation is ${formatCount(total)}, so`;
-  const dropped = Math.max(0, total - window);
+  const dropped = found.dropped.reduce((sum, part) => sum + part.tokens, 0);
+  let said: string;
   if (dropped === 0) {
-    return total === window ? `${opening} it fills the window exactly.` : `${opening} all of it is visible to it, with room for ${formatCount(window - total)} more.`;
+    said = total === window ? `${opening} it fills the window exactly.` : `${opening} all of it is visible to it, with room for ${formatCount(window - total)} more.`;
+  } else {
+    const lost = lostParts(found, segments, names);
+    said =
+      dropped === 1
+        ? `${opening} the first token, ${lost}, is no longer visible to it. It cannot know it was ever said.`
+        : `${opening} the first ${formatCount(dropped)}, ${lost}, are no longer visible to it. It cannot know they were ever said.`;
   }
-  const lost = lostParts(found, segments, names);
-  return dropped === 1
-    ? `${opening} the first token, ${lost}, is no longer visible to it. It cannot know it was ever said.`
-    : `${opening} the first ${formatCount(dropped)}, ${lost}, are no longer visible to it. It cannot know they were ever said.`;
+  if (unread.count === 0) return said;
+  return unread.streaming
+    ? `${said} That counts what its latest step read; the token that step wrote is not read yet, and the next step reads it.`
+    : `${said} That counts what its last step read; the token that step wrote, the reply's last, was written but never read.`;
 }
