@@ -42,7 +42,7 @@ function switchable(component: AttributedComponent): SwitchedOff | null {
 
 /** A contribution's name within its layer ("Head 2"), or in full ("Layer 1, head 2"). */
 function contributionName(component: AttributedComponent, full: boolean): string {
-  if (component.kind === "embed") return "Embeddings";
+  if (component.kind === "embed") return full ? "Embeddings" : "Token and position";
   const layer = component.layer ?? 0;
   if (component.kind === "head") return full ? partName({ kind: "head", layer, head: component.head ?? 0 }) : `Head ${(component.head ?? 0) + 1}`;
   if (component.kind === "mlp") return full ? partName({ kind: "mlp", layer }) : "MLP";
