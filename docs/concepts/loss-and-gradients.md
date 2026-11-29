@@ -54,12 +54,12 @@ inputs  = stack(ids[s     : s + T]     for s in starts)    (B, T)
 targets = stack(ids[s + 1 : s + 1 + T] for s in starts)    (B, T)
 ```
 
-The loss, at the end of `GPT.forward`:
+At the end of `GPT.forward`, `next_token_loss` scores the batch.
 
 ```
 logits                                  (B, T, V)
-flat_logits  = logits.view(B * T, V)    (B*T, V)
-flat_targets = targets.view(B * T)      (B*T,)
+flat_logits  = logits.flatten(0, 1)     (B*T, V)
+flat_targets = targets.flatten()        (B*T,)
 loss = cross_entropy(flat_logits, flat_targets)     one number
      = mean over the B*T rows of  -log softmax(row)[target]
 ```

@@ -105,7 +105,53 @@ def _keep(tensor: Tensor) -> Tensor:
     return tensor.detach().cpu()
 
 
+# [excerpt: embeddings]
+def embed_tokens(
+    idx: Tensor, tok_emb: nn.Embedding, pos_emb: nn.Embedding | None, start: int = 0,
+) -> tuple[Tensor, Tensor, Tensor | None]:
+    """Return the stream (B, T, C), token vectors (B, T, C) and position vectors (T, C),
+    or None for the position vectors when that table is switched off.
+    """
+    tok = tok_emb(idx)  # (B, T, C) [step: tok_emb]
+    # A model built without positions starts with the token vectors alone.
+    if pos_emb is None:
+        return tok, tok, None
+    # Position vectors distinguish occurrences of the same token at different places.
+    # A cached prompt already holds the positions before start.
+    positions = torch.arange(start, start + idx.shape[1], device=idx.device)  # (T,)
+    pos = pos_emb(positions)  # (T, C) [step: pos_emb]
+    # Broadcast the same position vectors over every sequence in the batch.
+    x = tok + pos  # (B, T, C) [step: add_emb]
+    return x, tok, pos
+
+
+# [/excerpt]
+
+
 # [excerpt: attention]
+def attention_scores(q: Tensor, k: Tensor) -> Tensor:
+    """Compare queries (..., T, D) with keys (..., T_total, D) in each head."""
+    # Dividing by sqrt(D) keeps wider heads from producing huge scores that
+    # put nearly all the attention on one token after softmax.
+    D = q.shape[-1]
+    scores = q @ k.transpose(-2, -1) / math.sqrt(D)  # (..., T, T_total) [step: scores]
+    return scores
+
+
+def causal_mask(scores: Tensor) -> Tensor:
+    """Hide later keys in scores (..., T, T_total), including when earlier keys are cached."""
+    T, T_total = scores.shape[-2:]
+    # Query row i follows all cached keys, so it can see columns 0 to T_total - T + i.
+    # Comparing positions also works on GPU backends without a boolean tril operation.
+    offset = T_total - T
+    rows = torch.arange(T, device=scores.device).unsqueeze(1)  # (T, 1)
+    cols = torch.arange(T_total, device=scores.device).unsqueeze(0)  # (1, T_total)
+    allowed = cols <= rows + offset  # (T, T_total)
+    # Minus infinity becomes exactly zero under softmax.
+    scores = scores.masked_fill(~allowed, float("-inf"))  # (..., T, T_total) [step: mask]
+    return scores
+
+
 class CausalSelfAttention(nn.Module):
     """Lets each token gather information from itself and the tokens before it.
 
@@ -162,30 +208,14 @@ class CausalSelfAttention(nn.Module):
             past_k, past_v = past
             k = torch.cat([past_k, k], dim=2)  # (B, H, T_total, D)
             v = torch.cat([past_v, v], dim=2)  # (B, H, T_total, D)
-        T_total = k.shape[2]
 
-        # How well each query matches each key: one dot product per pair of tokens.
-        # Dividing by sqrt(D) keeps the scores at a sensible size however wide the
-        # heads are; without it, wide heads give huge scores and softmax would put
-        # nearly all the weight on one token, which makes learning slow.
-        scores = q @ k.transpose(-2, -1) / math.sqrt(D)  # (B, H, T, T_total) [step: scores]
+        scores = attention_scores(q, k)  # (B, H, T, T_total)
 
-        # The causal mask: a token may not look at tokens after it, or predicting the
-        # next token would be as easy as reading it. Query row i is the token at
-        # position (T_total - T + i), so it may see columns 0 to T_total - T + i.
-        # Setting the forbidden scores to minus infinity makes their weight exactly 0.
-        # Built by comparing positions, which every device supports (`tril` on a
-        # true/false matrix is not implemented on every GPU backend).
-        # Break it: without the mask every token sees every other, later ones too.
-        # Training like that shows why the mask is there: the model learns to copy
-        # the next token instead of predicting it, and has nothing to copy when it
-        # writes text of its own.
+        # Break it: without the mask every token can see the tokens after it.
+        # The model can learn to read the next token straight from the training text,
+        # but has no such token to read when generating a continuation.
         if self.causal:
-            offset = T_total - T
-            rows = torch.arange(T, device=x.device).unsqueeze(1)  # (T, 1): query row i
-            cols = torch.arange(T_total, device=x.device).unsqueeze(0)  # (1, T_total): key column j
-            allowed = cols <= rows + offset  # (T, T_total)
-            scores = scores.masked_fill(~allowed, float("-inf"))  # (B, H, T, T_total) [step: mask]
+            scores = causal_mask(scores)  # (B, H, T, T_total)
 
         # Softmax turns each row of scores into weights between 0 and 1 that sum to 1.
         pattern = F.softmax(scores, dim=-1)  # (B, H, T, T_total) [step: softmax]
@@ -299,6 +329,21 @@ class Block(nn.Module):
 # [/excerpt]
 
 
+# [excerpt: loss]
+def next_token_loss(logits: Tensor, targets: Tensor) -> Tensor:
+    """Return the average negative log probability of the correct token at each position."""
+    # The loss is zero for a model that is always certain and correct.
+    # Cross-entropy scores a uniform guess over V tokens at ln(V), about 4.6 for
+    # a vocabulary of 100. Training pushes it down by raising the target probabilities.
+    # Give cross_entropy one row of raw scores per guess. It applies log-softmax itself.
+    flat_logits = logits.flatten(0, 1)  # (B*T, V)
+    flat_targets = targets.flatten()  # (B*T,)
+    return F.cross_entropy(flat_logits, flat_targets)  # a single number
+
+
+# [/excerpt]
+
+
 class GPT(nn.Module):
     """The whole model: embeddings, a stack of blocks, and the unembedding."""
 
@@ -374,7 +419,7 @@ class GPT(nn.Module):
 
         Returns the logits (B, T, V) and the loss, or None without `targets`.
         """
-        B, T = idx.shape
+        T = idx.shape[1]
         # Without the mask a token's keys and values depend on the tokens after it,
         # so the ones kept from an earlier step go out of date: a cache would be wrong.
         if cache is not None and not self.config.use_causal_mask:
@@ -389,22 +434,8 @@ class GPT(nn.Module):
                 f"{self.config.block_size}."
             )
 
-        # [excerpt: embeddings]
-        # Look up each token's vector, and the vector for each position. Attention on
-        # its own cannot tell order ("dog bites man" and "man bites dog" contain the
-        # same tokens), so the position vector is what tells the model where each
-        # token is.
-        positions = torch.arange(past_length, past_length + T, device=idx.device)  # (T,)
-        tok = self.tok_emb(idx)  # (B, T, C) [step: tok_emb]
-        x = tok  # (B, T, C)
-        pos = None
-        if self.pos_emb is not None:  # None when built without positions (see __init__)
-            pos = self.pos_emb(positions)  # (T, C) [step: pos_emb]
-            # Adding them gives the start of the residual stream. The (T, C) position
-            # vectors are added to every sequence in the batch.
-            x = tok + pos  # (B, T, C) [step: add_emb]
+        x, tok, pos = embed_tokens(idx, self.tok_emb, self.pos_emb, past_length)
         x = self.dropout(x)  # (B, T, C)
-        # [/excerpt]
 
         if capture is not None:
             capture.tok_emb = _keep(tok)
@@ -430,21 +461,7 @@ class GPT(nn.Module):
 
         loss = None
         if targets is not None:
-            # [excerpt: loss]
-            # Cross-entropy is the average, over every position, of minus the log of
-            # the probability the model gave to the token that really came next. It
-            # is 0 for a model that is always certain and always right. A model that
-            # knows nothing spreads its probability evenly, 1 / V per token, and
-            # scores ln(V): about 4.6 for a vocabulary of 100. Training pushes it down.
-            #
-            # `F.cross_entropy` wants one row of scores per guess, so the batch and
-            # time dimensions are flattened together: B * T guesses in all.
-            V = logits.shape[-1]
-            flat_logits = logits.view(B * T, V)  # (B*T, V)
-            flat_targets = targets.view(B * T)  # (B*T,)
-            # It applies the softmax itself, so it is given the raw logits.
-            loss = F.cross_entropy(flat_logits, flat_targets)  # a single number
-            # [/excerpt]
+            loss = next_token_loss(logits, targets)
 
         return logits, loss
 

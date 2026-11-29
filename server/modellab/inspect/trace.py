@@ -241,7 +241,7 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
         tok = model.tok_emb(idx)  # (1, T, C)
         token_vector = _vector("token vector", tok[0, p])
         tracer.add(
-            "tok_emb", "Token embedding", "tok = self.tok_emb(idx)", [_scalar("token id", ids[p])], token_vector,
+            "tok_emb", "Token embedding", "tok = tok_emb(idx)", [_scalar("token id", ids[p])], token_vector,
             f"Token {p}, {_quoted(labels[p])}, has id {ids[p]}, so its vector is row {ids[p]} of the "
             f"{config.vocab_size}-row table: {C} numbers, of length {_length(token_vector['values']):.2f}.",
         )
@@ -250,7 +250,7 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
             pos = model.pos_emb(positions)  # (T, C)
             position_vector = _vector("position vector", pos[p])
             tracer.add(
-                "pos_emb", "Position embedding", "pos = self.pos_emb(positions)", [_scalar("position", p)],
+                "pos_emb", "Position embedding", "pos = pos_emb(positions)", [_scalar("position", p)],
                 position_vector,
                 f"Position {p} has its own row in the position table: {C} numbers, of length "
                 f"{_length(position_vector['values']):.2f}.",

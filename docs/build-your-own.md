@@ -43,6 +43,17 @@ EXERCISE_SOLUTIONS=lab uv run pytest ../exercises/04_one_attention_head
 | [11. Training step](../exercises/11_training_step/exercise.py) | Clear the previous gradients, compute new ones and let the optimiser update the weights. | Runs → One step | [Optimiser and learning rate](concepts/optimiser-and-learning-rate.md) |
 | [12. Sampling](../exercises/12_sampling/exercise.py) | Adjust the scores for temperature and top-k, then pick an ID from the resulting probabilities. | Explore → Step through | [Sampling](concepts/sampling.md) |
 
+## How the reference answers work
+
+The lab answers use the character tokeniser, BPE pair operations, embedding lookups,
+attention scores, causal mask, MLP, loss, gradient calculation and sampler from the running lab. Four
+exercises let you plug a function you wrote into the next piece. The reference for
+one head accepts your mask, multi-head attention calls your head, a block calls your
+two branches, and the full model calls your embeddings, blocks and readout. The GPT
+processes all heads together and also handles the model’s architectural switches
+and cached keys. The exercise tests compare the assembled model’s scores, loss and
+gradients with the GPT using identical weights. [Reference answers](../exercises/solutions.py)
+
 ## Train with your answers
 
 From `server/`, run the whole exercise suite and the training script.

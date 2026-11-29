@@ -2,11 +2,13 @@
 
 from collections import Counter
 from functools import wraps
+from inspect import Parameter, getfile, signature
 import math
 import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 from xml.etree import ElementTree
@@ -23,15 +25,50 @@ LESSONS = (
 )
 
 
+def call_signature(fn):
+    """Compare how arguments are passed independently of optional type annotations."""
+    contract = signature(fn)
+    parameters = [arg.replace(annotation=Parameter.empty) for arg in contract.parameters.values()]
+    return contract.replace(parameters=parameters, return_annotation=contract.empty)
+
+
 @pytest.mark.parametrize("mode", ["learner", "lab"])
-def test_exercise_suite(mode, tmp_path):
+def test_exercise_suite(mode, tmp_path, monkeypatch):
     env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
     env.pop("EXERCISE_SOLUTIONS", None)
+    exercise_tree = EXERCISES
     if mode == "lab":
         env["EXERCISE_SOLUTIONS"] = "lab"
+    else:
+        monkeypatch.syspath_prepend(str(EXERCISES))
+        monkeypatch.delenv("EXERCISE_SOLUTIONS", raising=False)
+        import solutions
+
+        check_distribution = os.environ.get("EXERCISE_CHECK_STARTERS") == "1"
+        if check_distribution:
+            # A release check runs directly on untouched files, including source archives.
+            assert {path.parent.name for path in EXERCISES.glob("*/exercise.py")} == set(LESSONS)
+        else:
+            # The normal server gate must also work during edits to the learner's files.
+            exercise_tree = shutil.copytree(
+                EXERCISES, tmp_path / "exercises",
+                ignore=shutil.ignore_patterns("exercise.py", "__pycache__", ".pytest_cache"),
+            )
+        for folder in LESSONS:
+            name = solutions.FUNCTIONS[folder]
+            contract = call_signature(getattr(solutions, name))
+            if check_distribution:
+                starter = solutions.load_answer(folder)
+                assert Path(getfile(starter)).resolve() == EXERCISES / folder / "exercise.py"
+                assert starter.__name__ == name, folder
+                assert call_signature(starter) == contract, folder
+            else:
+                (exercise_tree / folder / "exercise.py").write_text(
+                    f"def {name}{contract}:\n    raise NotImplementedError('{folder}')\n", encoding="utf-8",
+                )
     report = tmp_path / "exercises.xml"
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "../exercises", "-q", "--tb=no",
+        [sys.executable, "-m", "pytest", str(exercise_tree), "-q", "--tb=no",
          f"--basetemp={tmp_path / 'pytest'}", f"--junitxml={report}"],
         cwd=SERVER, env=env, capture_output=True, text=True, timeout=60,
     )
@@ -44,7 +81,7 @@ def test_exercise_suite(mode, tmp_path):
         assert case.find("error") is None and case.find("skipped") is None
         if mode == "learner":
             failure = case.find("failure")
-            assert failure is not None
+            assert failure is not None, f"{folder}/{case.get('name')} passed with the unfinished answers"
             message = failure.get("message", "")
             assert message.startswith("NotImplementedError:")
             assert stub_messages.setdefault(folder, message) == message
@@ -107,6 +144,18 @@ def test_assembly_trains_twenty_steps_and_uses_every_answer(monkeypatch, capsys)
 
     for name in solutions.FUNCTIONS.values():
         monkeypatch.setattr(solutions, name, tracked(getattr(solutions, name)))
+    real_step = solutions.training_step
+    updated = []
+
+    def measure_update(model, *args):
+        # Follow a set of learned weights in the actual model the script is about to sample.
+        weight = model.weights.blocks[0].attn.qkv.weight
+        before = weight.detach().clone()
+        loss = real_step(model, *args)
+        updated.append(not torch.equal(before, weight))
+        return loss
+
+    monkeypatch.setattr(solutions, "training_step", measure_update)
     threads = torch.get_num_threads()
     try:
         with torch.random.fork_rng(devices=[]):
@@ -117,6 +166,9 @@ def test_assembly_trains_twenty_steps_and_uses_every_answer(monkeypatch, capsys)
     steps = re.findall(r"^step (\d+)  loss ([^\n]+)$", output, re.MULTILINE)
     assert [int(step) for step, _ in steps] == list(range(1, 21))
     assert all(math.isfinite(float(loss)) for _, loss in steps)
-    assert "Sample:" in output
+    assert updated == [True] * 20
+    sample = output.split("Sample: ", 1)[1].removesuffix("\n")
+    assert sample.startswith("# Bein") and len(sample) >= 6 + 32
+    assert calls["sample_token"] == 32
     assert set(calls) == set(solutions.FUNCTIONS.values())
     assert calls["training_step"] == calls["loss"] == 20

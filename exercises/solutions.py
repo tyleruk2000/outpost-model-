@@ -2,15 +2,13 @@
 
 from collections.abc import Callable, Iterable
 from importlib import import_module
-import math
 import os
 from types import SimpleNamespace
 
 import torch
 from torch import Tensor, nn
-from torch.nn import functional as F
 
-from modellab.model.gpt import MLP
+from modellab.model.gpt import MLP, attention_scores, causal_mask, embed_tokens, next_token_loss
 from modellab.model.sampling import adjust, sample
 from modellab.tokenisers.bpe import BPETokeniser
 from modellab.tokenisers.char import CharTokeniser
@@ -61,27 +59,20 @@ def merge_step(ids: list[int], new_id: int) -> tuple[tuple[int, int] | None, lis
 
 
 def embeddings(ids: Tensor, token_table: nn.Embedding, position_table: nn.Embedding) -> Tensor:
-    """Apply the two lookups from GPT.forward starting at position zero."""
-    positions = torch.arange(ids.shape[1], device=ids.device)  # (T,)
-    return token_table(ids) + position_table(positions)  # (B, T, C)
+    """Use the same token and position tables as a GPT reading from position zero."""
+    stream, _, _ = embed_tokens(ids, token_table, position_table)
+    return stream
 
 
 def attention_head(
     q: Tensor, k: Tensor, v: Tensor, mask: Callable[[Tensor], Tensor] | None = None
 ) -> tuple[Tensor, Tensor]:
     """Apply the score, softmax and mixing steps from CausalSelfAttention.forward to one head."""
-    scores = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])  # (B, T, T)
+    scores = attention_scores(q, k)  # (B, T, T)
     if mask is not None:
         scores = mask(scores)
     weights = torch.softmax(scores, dim=-1)  # (B, T, T), one row per query
     return weights @ v, weights  # (B, T, D), (B, T, T)
-
-
-def causal_mask(scores: Tensor) -> Tensor:
-    """Use the lab's position comparison for a window with no cached keys."""
-    positions = torch.arange(scores.shape[-1], device=scores.device)
-    allowed = positions.unsqueeze(0) <= positions.unsqueeze(1)  # (T, T)
-    return scores.masked_fill(~allowed, float("-inf"))
 
 
 def multi_head_attention(
@@ -131,7 +122,7 @@ def full_model(
 
 def loss(logits: Tensor, targets: Tensor) -> Tensor:
     """Apply GPT.forward's cross-entropy to one row per token."""
-    return F.cross_entropy(logits.flatten(0, 1), targets.flatten())
+    return next_token_loss(logits, targets)
 
 
 def training_step(

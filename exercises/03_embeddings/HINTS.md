@@ -6,4 +6,4 @@
 
 In **Explore → Embeddings**, put the same token at two positions and compare the token vector, position vector and sum. [Explore walkthrough](../../docs/walkthrough.md#5-explore-inside-one-checkpoint) · [Concept guide on embeddings](../../docs/concepts/embeddings.md)
 
-For the lab's answer, find the `embeddings` excerpt in `GPT.forward`. [GPT source](../../server/modellab/model/gpt.py)
+For the lab's answer, read `embed_tokens`, which `GPT.forward` calls before applying dropout. [GPT source](../../server/modellab/model/gpt.py)

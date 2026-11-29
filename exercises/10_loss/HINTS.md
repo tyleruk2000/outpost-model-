@@ -6,4 +6,4 @@
 
 On **Runs**, open **One step** from a GPT checkpoint. Under **Forward**, compare the losses at individual positions with the loss over the batch. [Runs screen](../../docs/walkthrough.md#4-runs-watching-it-learn) · [Concept guide on loss and gradients](../../docs/concepts/loss-and-gradients.md)
 
-Read the `loss` excerpt near the end of `GPT.forward`. [GPT source](../../server/modellab/model/gpt.py)
+Read `next_token_loss`, called at the end of `GPT.forward`. [GPT source](../../server/modellab/model/gpt.py)

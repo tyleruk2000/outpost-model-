@@ -53,6 +53,19 @@ def test_causal_mask_holds():
     assert not torch.allclose(before[:, 7:], after[:, 7:], atol=1e-6)
 
 
+def test_attention_scores_scale_by_width_across_heads_and_cached_keys():
+    from modellab.model.gpt import attention_scores
+
+    # Head width is 4. The one new query scores all three key positions.
+    q = torch.tensor([[[2., 0., 0., 0.]]])
+    k = torch.tensor([[[1., 0., 0., 0.], [3., 0., 0., 0.], [-2., 0., 0., 0.]]])
+    expected = torch.tensor([[[1., 3., -2.]]])
+    torch.testing.assert_close(attention_scores(q, k), expected)
+    # The second head has the opposite query and the same keys.
+    heads = torch.stack([q, -q], dim=1)
+    torch.testing.assert_close(attention_scores(heads, k.unsqueeze(1)), torch.stack([expected, -expected], dim=1))
+
+
 def test_attention_rows_sum_to_one():
     model = tiny_model()
     capture = Capture()

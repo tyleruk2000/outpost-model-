@@ -28,3 +28,14 @@ check them together and train on the bundled text, still from `server/`.
 uv run pytest ../exercises
 uv run python ../exercises/train_model.py
 ```
+
+## Check the distributed starters
+
+To check a fresh checkout or unpacked source archive before distributing it, run
+this from `server/`. It verifies all twelve supplied function names and signatures
+against the lab answers, then checks that every learner test reaches its own
+unfinished function.
+
+```bash
+EXERCISE_CHECK_STARTERS=1 uv run pytest 'tests/test_exercises.py::test_exercise_suite[learner]'
+```

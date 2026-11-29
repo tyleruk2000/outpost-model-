@@ -27,7 +27,7 @@ read a token in and to recognise it as the answer.
 
 ## The arithmetic
 
-In `GPT.forward`, with `B` sequences of `T` tokens:
+`GPT.forward` calls `embed_tokens` and then applies dropout. For `B` sequences of `T` tokens the shapes are
 
 ```
 idx                                         (B, T)       token ids
