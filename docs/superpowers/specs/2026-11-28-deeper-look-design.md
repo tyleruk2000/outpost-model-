@@ -51,6 +51,31 @@ job, and says so.
    each model it lists, and one non-language model (SAM 3 if the person has been
    granted access, else an open segmentation model) can be run on an image to show
    that "a model" is not always a chat model. Needs the person's Hub access token.
+   **Using a model from the Hub** (the owner's brief, 2026-11-29, on SAM 3's page: "I
+   have no idea how to use that... bunch of python examples and I just don't
+   understand so can we somehow fold that into this"). Large enough to be designed as
+   its own part of this project, or split off as its own project when this one is
+   designed. For any model on the Hub the lab should take a person from its page to a
+   result they can see:
+   - **Read the model card with them**: what kind of model it is (the task tag), what
+     goes in and what comes out, its size and what hardware that needs, its licence,
+     whether it is gated and how to get access, and which library runs it.
+   - **The page's Python, explained**: the example code shown beside a line-by-line
+     explanation in plain words (install; the processor that turns an image or text
+     into numbers; loading the weights; choosing the device and number format;
+     calling the model; turning its output back into something a person can use),
+     each term linked to where the lab already teaches it on its own small model.
+   - **Run it here**: the same steps run by the lab with the person's own input and
+     the result drawn (for SAM 3: an image and a phrase in, the masks and boxes drawn
+     over the image out), with the shapes and sizes of what passed between the steps,
+     how long each took and the memory used, and the exact script to run it without
+     the lab ("Reproduce this").
+   - **A tour of the main kinds of model**, one small open model each, all through the
+     same three steps: text generation, embeddings, classification, translation or
+     summarising, speech to text, image classification, image segmentation, and
+     image generation where the machine can manage it.
+   - Honest limits: a model too large for the machine says so before downloading
+     (using the downloads page), and a gated one says what to do.
 3. **A fleet of machines** (the owner's brief, 2026-11-29: "if we have multiple
    clients I want that also to be a thing so I can manage a fleet"): one lab acting as
    the control point for several machines each running the lab (a Mac, a Linux machine
