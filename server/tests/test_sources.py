@@ -105,6 +105,21 @@ def test_binary_and_non_utf8_text_are_refused_with_reasons():
     assert extract(b"caf\xe9", "text", "iso-8859-1") == "café"
 
 
+def test_utf16_and_utf32_text_is_read_by_its_byte_order_mark():
+    for codec in ["utf-16", "utf-16-le", "utf-16-be", "utf-32"]:
+        data = "Grüße, text".encode(codec)
+        if codec.endswith(("-le", "-be")):  # these write no mark of their own
+            data = ("\ufeff" + "Grüße, text").encode(codec)
+        assert extract(data, "text") == "Grüße, text"
+    page = "<p>Wide page</p>".encode("utf-16")
+    assert extract(page, "html") == "Wide page"
+    assert extract("Named".encode("utf-16-le"), "text", "utf-16-le") == "Named"
+    with pytest.raises(extraction.Unreadable, match="binary"):
+        extract("a\x00b".encode("utf-16"), "text")
+    with pytest.raises(extraction.Unreadable, match="not an encoding the lab knows"):
+        extract(b"x", "text", "no-such-encoding")
+
+
 def test_text_is_kept_exactly_as_written():
     assert extract("a\r\nbé ".encode(), "text") == "a\r\nbé "
 
@@ -122,7 +137,12 @@ def test_text_is_kept_exactly_as_written():
         (".hidden", "hidden"),
         ("a<b>:c?.md", "a_b__c_.md"),
         ("notes été.txt", "notes été.txt"),
-        ("x" * 300 + ".txt", "x" * 100),
+        ("x" * 300 + ".txt", "x" * 96 + ".txt"),
+        ("x" * 300, "x" * 100),
+        ("CON", "_CON"),
+        ("nul.txt", "_nul.txt"),
+        ("com1.tar.gz", "_com1.tar.gz"),
+        ("console.txt", "console.txt"),
     ],
 )
 def test_safe_file_names(name, safe):
@@ -754,3 +774,12 @@ def test_an_https_certificate_that_cannot_be_checked_is_refused(allow_web, tmp_p
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_pasted_text_is_limited_by_its_bytes_not_its_characters(monkeypatch):
+    from pydantic import ValidationError
+
+    monkeypatch.setattr(sources, "MAX_BYTES", 10)
+    sources.TextSource(type="text", title="t", text="é" * 5)  # 10 bytes
+    with pytest.raises(ValidationError, match="larger than the limit"):
+        sources.TextSource(type="text", title="t", text="é" * 6)  # 6 characters, 12 bytes

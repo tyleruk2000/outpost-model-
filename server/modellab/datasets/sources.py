@@ -63,6 +63,14 @@ class TextSource(_Source):
     title: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=MAX_BYTES)
 
+    @field_validator("text")
+    @classmethod
+    def _at_most_the_limit(cls, text: str) -> str:
+        # Counted as stored (UTF-8): a character can take up to four bytes.
+        if len(text.encode("utf-8")) > MAX_BYTES:
+            raise ValueError("the pasted text is larger than the limit of 50 MB")
+        return text
+
 
 class SampleSource(_Source):
     """The built-in sample text."""
@@ -113,12 +121,27 @@ def resolve_inside(root: Path, relative: str) -> Path:
     return path
 
 
+# Names Windows keeps for devices, with or without an extension: a file named so cannot
+# be made there, and copying the dataset folder to Windows would fail.
+_RESERVED_NAME = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?", re.IGNORECASE)
+_LONGEST_NAME = 100
+
+
 def safe_file_name(name: str, fallback: str = "upload") -> str:
     """A file name that is safe to store: the last part of `name` with no folders, no
-    control characters, no leading dots and at most 100 characters."""
+    control characters, no leading dots, not a name Windows reserves (those get a `_` in
+    front) and at most 100 characters (a long name loses the end of its stem, not its
+    extension)."""
     last = re.split(r"[\\/]", name)[-1]
     cleaned = re.sub(r"[^\w.\- ]", "_", last, flags=re.UNICODE).strip(" .")
-    cleaned = cleaned[:100].strip(" .")
+    if len(cleaned) > _LONGEST_NAME:
+        stem, dot, suffix = cleaned.rpartition(".")
+        if dot and stem and len(suffix) <= 16:
+            cleaned = stem[: _LONGEST_NAME - len(suffix) - 1].rstrip(" .") + "." + suffix
+        else:
+            cleaned = cleaned[:_LONGEST_NAME].rstrip(" .")
+    if _RESERVED_NAME.fullmatch(cleaned):
+        cleaned = "_" + cleaned
     return cleaned or fallback
 
 

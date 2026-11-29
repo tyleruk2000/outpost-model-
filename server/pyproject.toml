@@ -10,9 +10,9 @@ dependencies = [
     # torch uses NumPy for tensor conversion and warns on import without it.
     "numpy",
     # The text layer of PDF dataset sources.
-    "pypdf",
+    "pypdf>=6",
     # Uploads, parsed as they arrive so a large one is never held in memory.
-    "python-multipart",
+    "python-multipart>=0.0.18",
 ]
 
 [dependency-groups]

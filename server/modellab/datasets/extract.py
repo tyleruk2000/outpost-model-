@@ -7,6 +7,7 @@ that reason. Anything that is not text is refused with a reason (`Unreadable`), 
 the dataset lists as the reason the file was skipped.
 """
 
+import codecs
 import html.parser
 import re
 from io import BytesIO
@@ -43,15 +44,43 @@ def kind_for_name(name: str, extra_extensions: set[str] | None = None) -> Kind |
     return None
 
 
+# Byte-order marks, longest first (a UTF-32 mark begins with the UTF-16 one).
+_BOMS = [
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF8, "utf-8"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+]
+
+
 def decode_text(data: bytes, encoding: str = "utf-8") -> str:
-    """`data` as text, exactly as written; `Unreadable` if it is not text."""
-    # A NUL byte is valid UTF-8 but never appears in text: this is a binary file.
-    if b"\x00" in data:
-        raise Unreadable("Looks like binary data, not text (it holds NUL bytes).")
+    """`data` as text, exactly as written; `Unreadable` if it is not text.
+
+    The encoding is the one a byte-order mark shows, else `encoding` (UTF-8 unless a web
+    server named another). A UTF-8 mark is kept as written; a UTF-16 or UTF-32 one is
+    how those are read.
+    """
+    for mark, marked in _BOMS:
+        if data.startswith(mark):
+            encoding = marked
+            break
     try:
-        return data.decode(encoding)
-    except (UnicodeDecodeError, LookupError):
-        raise Unreadable("Not UTF-8 text." if encoding == "utf-8" else f"Not text in {encoding}, as it claims.") from None
+        codec = codecs.lookup(encoding).name
+    except LookupError:
+        raise Unreadable(f"It claims to be in {encoding}, which is not an encoding the lab knows.") from None
+    binary = Unreadable("Looks like binary data, not text (it holds NUL bytes).")
+    # A NUL byte is valid UTF-8 (and most other one-byte encodings) but never appears in
+    # text; in UTF-16 and UTF-32 it is part of nearly every character.
+    if not codec.startswith(("utf-16", "utf-32")) and b"\x00" in data:
+        raise binary
+    try:
+        text = data.decode(codec)
+    except UnicodeDecodeError:
+        raise Unreadable("Not UTF-8 text." if codec == "utf-8" else f"Not text in {encoding}, as it claims.") from None
+    if "\x00" in text:
+        raise binary
+    return text
 
 
 # Elements whose content is not text a reader sees.

@@ -289,8 +289,8 @@ dev = [
 requires-dist = [
     { name = "fastapi" },
     { name = "numpy" },
-    { name = "pypdf" },
-    { name = "python-multipart" },
+    { name = "pypdf", specifier = ">=6" },
+    { name = "python-multipart", specifier = ">=0.0.18" },
     { name = "torch", marker = "sys_platform != 'linux'" },
     { name = "torch", marker = "sys_platform == 'linux'", index = "https://download.pytorch.org/whl/cpu" },
     { name = "uvicorn" },
