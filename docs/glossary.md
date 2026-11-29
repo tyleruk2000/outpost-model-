@@ -230,6 +230,10 @@ One pass over the training text, every sequence used once. Large language models
 pretrained for about one epoch over far more text than a small model sees; fine-tuning
 usually runs a few. See [sampling](#sampling-sampling-random-windows-epochs).
 
+### Error function (erf)
+
+A smooth mathematical function used in the exact GELU calculation. For an input `z`, the factor `(1 + erf(z / √2)) / 2` is the fraction of a standard normal distribution below `z`. GELU multiplies `z` by that factor. See [attention in plain NumPy](concepts/attention-in-numpy.md).
+
 ### Evaluate every (`eval_interval`)
 
 *(setting)* How many steps between evaluations. See
@@ -619,6 +623,10 @@ the model learned carries over. See [loss and gradients](concepts/loss-and-gradi
 
 The vector a token passes on when another token attends to it: "what do I pass on?".
 See [attention](concepts/attention.md).
+
+### Variance
+
+A measure of how spread out a set of numbers is. Layer norm subtracts the mean of a token's features and takes the mean of their squared differences from that mean. See [attention in plain NumPy](concepts/attention-in-numpy.md).
 
 ### Version tag (ETag)
 
