@@ -1,14 +1,15 @@
 """HTTP routes for Explore: inspect a prompt (with parts switched off, if asked),
 split an answer into what each part added, score a text's surprise token by token,
 build and read the index of what each MLP neuron responds to, map the vocabulary,
-find a token's neighbours."""
+find a token's neighbours, and follow a head, the map and a passage's surprise across
+a run's saved steps (the timeline)."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
-from modellab.inspect import attribution, neurons, service, surprise, trace
+from modellab.inspect import attribution, neurons, service, surprise, timeline, trace
 from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
@@ -122,6 +123,25 @@ class NeighboursRequest(BaseModel):
     k: int = Field(default=service.DEFAULT_NEIGHBOURS, ge=1)  # more than 50 is cut to 50
 
 
+class TimelineAttentionRequest(BaseModel):
+    """A prompt, a token in it and a head, to follow across a run's saved steps."""
+
+    text: str | None = None  # the prompt, as text or as token ids (exactly one)
+    ids: list[int] | None = None
+    position: int | None = None  # None: the last token
+    layer: int = 0
+    head: int = 0
+    steps: list[int] | None = None  # None: the timeline's first steps (see `timeline`)
+
+
+class TimelineSurpriseRequest(BaseModel):
+    """A passage to score at each of a run's saved steps."""
+
+    text: str | None = None  # the passage, as text or as token ids (exactly one)
+    ids: list[int] | None = None
+    steps: list[int] | None = None  # None: the timeline's first steps (see `timeline`)
+
+
 @router.post("/api/inspect")
 def inspect(body: InspectRequest, request: Request) -> dict:
     """Tokens, shape and the parts asked for, for one prompt on one checkpoint."""
@@ -225,3 +245,26 @@ def vocab_map(run_id: str, request: Request, step: int | None = None) -> list[di
 def neighbours(run_id: str, body: NeighboursRequest, request: Request) -> list[dict]:
     """The tokens whose embeddings are most like `token_id`'s, most similar first."""
     return service.neighbours(request.app.state.data_dir, run_id, body.step, body.token_id, body.k)
+
+
+@router.post("/api/runs/{run_id}/timeline/attention")
+def timeline_attention(run_id: str, body: TimelineAttentionRequest, request: Request) -> dict:
+    """`{tokens, position, rows, entropy, uniform_entropy, steps, all_steps, missing, ...}`:
+    one head's attention row for one token, at each step asked for."""
+    return timeline.attention(
+        request.app.state.data_dir, run_id, body.text, body.ids, body.position, body.layer, body.head, body.steps
+    )
+
+
+@router.get("/api/runs/{run_id}/timeline/vocab-map")
+def timeline_vocab_map(run_id: str, request: Request, steps: Annotated[list[int] | None, Query()] = None) -> dict:
+    """`{steps, frames, explained, tokens, shown, of, chosen_by, reference_step, all_steps,
+    missing}`: the vocabulary map at each step asked for, turned to match the last step's."""
+    return timeline.vocab_map(request.app.state.data_dir, run_id, steps)
+
+
+@router.post("/api/runs/{run_id}/timeline/surprise")
+def timeline_surprise(run_id: str, body: TimelineSurpriseRequest, request: Request) -> dict:
+    """`{tokens, unknown, uniform_loss, mean_loss, losses, steps, all_steps, missing}`:
+    each token's surprise at each step asked for."""
+    return timeline.surprise(request.app.state.data_dir, run_id, body.text, body.ids, body.steps)

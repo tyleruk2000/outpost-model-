@@ -1,0 +1,296 @@
+"""The timeline: one run's saved steps played in order, to watch the model learn.
+
+Three routes sweep a run's checkpoints and snapshots (at most `timeline.MAX_STEPS`,
+thinned evenly, and `timeline.STEPS_PER_REQUEST` loaded per request): one attention
+head's row on a fixed prompt, the vocabulary map turned to match the last step's, and the
+surprise of a fixed passage.
+"""
+
+import math
+import shutil
+from itertools import pairwise
+
+import pytest
+import torch
+from test_kinds import trained_run as train_by_hand
+from test_runs_api import sample_config, start, wait_for_status
+
+from modellab.inspect import timeline
+from modellab.kinds import gpt_kind, registry
+from modellab.kinds.gpt_kind import GPTKind
+from modellab.training.runs import RunStore
+
+PROMPT = "To be, or not to be"
+PASSAGE = "Learn the frequencies of your local stations now and write them inside the lid of the radio."
+
+
+def ok(response) -> dict:
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def error(response, status: int = 400) -> dict:
+    assert response.status_code == status, response.json()
+    return response.json()["error"]
+
+
+@pytest.fixture(scope="module")
+def run(trained_lab) -> dict:
+    """A tiny GPT trained for 30 steps with a snapshot every 5: steps 5 to 25 are
+    snapshots and step 30 is the final checkpoint."""
+    config = sample_config(trained_lab, steps=30, warmup_steps=5, eval_interval=30, snapshot_interval=5)
+    finished = wait_for_status(trained_lab.client, start(trained_lab, config)["id"], "finished", "failed")
+    assert finished["status"] == "finished", finished["error"]
+    assert (finished["snapshots"], finished["checkpoints"]) == ([5, 10, 15, 20, 25], [30])
+    return finished
+
+
+def copied_run(lab, run: dict, steps: list[int], folder: str = "snapshots") -> str:
+    """A new run with `run`'s config whose `folder` holds `run`'s step-5 snapshot copied
+    to each of `steps`: many saved steps for the price of one file."""
+    store = RunStore(lab.data_dir)
+    new = store.create("gpt", run["config"])
+    store.set_status(new.id, "finished")
+    source = store.snapshot_path(run["id"], 5)
+    target = store.root / new.id / folder
+    target.mkdir(exist_ok=True)
+    for step in steps:
+        shutil.copyfile(source, target / f"step_{step}.pt")
+    return new.id
+
+
+def attention(lab, run_id: str, **body):
+    return lab.client.post(f"/api/runs/{run_id}/timeline/attention", json=body)
+
+
+def vocab_map(lab, run_id: str, steps: list[int] | None = None):
+    return lab.client.get(f"/api/runs/{run_id}/timeline/vocab-map", params={"steps": steps} if steps else None)
+
+
+def surprise(lab, run_id: str, **body):
+    return lab.client.post(f"/api/runs/{run_id}/timeline/surprise", json=body)
+
+
+# Which steps
+
+
+def test_thinning_keeps_the_first_and_last_and_spreads_the_rest_by_index():
+    steps = list(range(10, 1010, 10))  # 100 steps
+    thinned = timeline.thin(steps)
+    assert len(thinned) == timeline.MAX_STEPS == 60
+    assert (thinned[0], thinned[-1]) == (10, 1000)
+    assert thinned == sorted(set(thinned))
+    gaps = {b - a for a, b in pairwise(thinned)}
+    assert gaps <= {10, 20}  # evenly by index: each gap skips at most one step
+    assert timeline.thin(steps) == thinned  # the same every time
+    assert timeline.thin([4, 8]) == [4, 8]
+
+
+def test_more_than_sixty_steps_are_thinned_to_sixty_with_the_first_and_last(trained_lab, run):
+    run_id = copied_run(trained_lab, run, list(range(1, 71)))
+    found = ok(vocab_map(trained_lab, run_id))
+    assert len(found["all_steps"]) == 60
+    assert (found["all_steps"][0], found["all_steps"][-1]) == (1, 70)
+    # Without steps asked for, the first piece of the thinned list.
+    assert found["steps"] == found["all_steps"][: timeline.STEPS_PER_REQUEST]
+    assert len(found["frames"]) == timeline.STEPS_PER_REQUEST
+
+    asked = ok(attention(trained_lab, run_id, text=PROMPT, steps=found["all_steps"][-3:]))
+    assert asked["steps"] == found["all_steps"][-3:] and asked["all_steps"] == found["all_steps"]
+
+    refused = error(attention(trained_lab, run_id, text=PROMPT, steps=found["all_steps"][:13]))
+    assert refused["code"] == "bad_steps" and "12" in refused["message"]
+    assert error(surprise(trained_lab, run_id, text=PROMPT, steps=[]))["code"] == "bad_steps"
+
+
+def test_a_run_with_one_checkpoint_gives_one_frame(trained_lab, run):
+    run_id = copied_run(trained_lab, run, [7], folder="checkpoints")
+    assert len(ok(vocab_map(trained_lab, run_id))["frames"]) == 1
+    found = ok(attention(trained_lab, run_id, text=PROMPT))
+    assert (found["steps"], found["all_steps"], len(found["rows"])) == ([7], [7], 1)
+    assert len(ok(surprise(trained_lab, run_id, text=PASSAGE))["mean_loss"]) == 1
+
+
+def test_a_run_with_nothing_saved_is_refused(trained_lab, run):
+    store = RunStore(trained_lab.data_dir)
+    empty = store.create("gpt", run["config"])
+    store.set_status(empty.id, "finished")
+    assert error(vocab_map(trained_lab, empty.id), 404)["code"] == "checkpoint_not_found"
+
+
+def test_a_step_that_cannot_be_opened_is_listed_as_missing(trained_lab, run, monkeypatch):
+    real = GPTKind.load
+
+    def load(self, info, checkpoint, data_dir, device):
+        if checkpoint.name == "step_10.pt":
+            raise FileNotFoundError(checkpoint)  # removed while the request was reading
+        return real(self, info, checkpoint, data_dir, device)
+
+    monkeypatch.setattr(GPTKind, "load", load)
+    found = ok(attention(trained_lab, run["id"], text=PROMPT))
+    assert found["steps"] == [5, 15, 20, 25, 30] and found["missing"] == [10]
+    assert len(found["rows"]) == 5
+    # A step asked for that the run does not have is missing too.
+    assert ok(surprise(trained_lab, run["id"], text=PASSAGE, steps=[5, 6]))["missing"] == [6]
+
+
+def test_the_timeline_needs_the_ability(trained_lab, run, monkeypatch):
+    monkeypatch.setattr(gpt_kind, "GPT_ABILITIES", [a for a in gpt_kind.GPT_ABILITIES if a != "timeline"])
+    for response in (vocab_map(trained_lab, run["id"]), attention(trained_lab, run["id"], text=PROMPT),
+                     surprise(trained_lab, run["id"], text=PASSAGE)):
+        assert error(response)["code"] == "ability_unavailable"
+
+
+def test_the_sweep_leaves_explores_adapters_alone(trained_lab, run):
+    explored = registry.load_adapter(trained_lab.data_dir, run["id"], 30)
+    kept = list(registry._adapters)
+    ok(attention(trained_lab, run["id"], text=PROMPT))
+    ok(vocab_map(trained_lab, run["id"]))
+    assert list(registry._adapters) == kept
+    assert registry.load_adapter(trained_lab.data_dir, run["id"], 30) is explored
+
+
+# Attention
+
+
+def test_attention_rows_are_one_heads_row_at_every_step_and_sum_to_one(trained_lab, run):
+    found = ok(attention(trained_lab, run["id"], text=PROMPT, position=5, layer=1, head=1))
+    assert found["steps"] == found["all_steps"] == [5, 10, 15, 20, 25, 30]
+    assert (found["position"], found["layer"], found["head"], found["missing"]) == (5, 1, 1, [])
+    assert len(found["tokens"]) == len(PROMPT)  # a character tokeniser
+    assert found["uniform_entropy"] == pytest.approx(math.log(6), abs=1e-4)
+    for row, entropy in zip(found["rows"], found["entropy"], strict=True):
+        assert len(row) == len(PROMPT)
+        assert sum(row) == pytest.approx(1, abs=1e-3)
+        assert all(p == 0 for p in row[6:])  # a token cannot look ahead
+        assert entropy == pytest.approx(-sum(p * math.log(p) for p in row if p > 0), abs=1e-3)
+        assert 0 <= entropy <= found["uniform_entropy"] + 1e-4
+    # The final step's row is what Explore shows for that head.
+    explored = ok(trained_lab.client.post("/api/inspect", json={
+        "run_id": run["id"], "step": 30, "text": PROMPT, "position": 5, "parts": ["attention_row"]}))
+    assert found["rows"][-1] == explored["attention_row"][1][1]
+    # The rows change as the model learns.
+    assert found["rows"][0] != found["rows"][-1]
+
+
+def test_attention_takes_ids_and_checks_the_head(trained_lab, run):
+    ids = ok(trained_lab.client.post(f"/api/runs/{run['id']}/encode", json={"text": PROMPT}))["tokens"]
+    by_ids = ok(attention(trained_lab, run["id"], ids=[token["id"] for token in ids], steps=[5]))
+    assert by_ids["rows"] == ok(attention(trained_lab, run["id"], text=PROMPT, steps=[5]))["rows"]
+    assert error(attention(trained_lab, run["id"], text=PROMPT, head=2))["code"] == "bad_layer"
+    assert error(attention(trained_lab, run["id"], text=PROMPT, position=99))["code"] == "bad_position"
+
+
+# The vocabulary map
+
+
+def movement(frames: list[list[dict]]) -> list[float]:
+    """How far the points move on average from each frame to the next."""
+    def points(frame):
+        return torch.tensor([[point["x"], point["y"]] for point in frame], dtype=torch.float64)
+
+    return [float((points(b) - points(a)).norm(dim=1).mean()) for a, b in pairwise(frames)]
+
+
+def unaligned(lab, run_id: str, steps: list[int]) -> list[list[dict]]:
+    """Each step's map as Explore draws it alone: its own axes, not turned to match."""
+    return [ok(lab.client.get(f"/api/runs/{run_id}/vocab-map", params={"step": step})) for step in steps]
+
+
+def test_the_vocab_map_has_a_frame_for_every_step_ending_at_explores_map(trained_lab, run):
+    found = ok(vocab_map(trained_lab, run["id"]))
+    vocab = ok(trained_lab.client.get(f"/api/runs/{run['id']}/vocab"))
+    assert found["steps"] == [5, 10, 15, 20, 25, 30] and found["reference_step"] == 30
+    assert (found["shown"], found["of"], found["chosen_by"]) == (len(vocab), len(vocab), "all")
+    assert found["tokens"] == vocab
+    assert len(found["frames"]) == len(found["explained"]) == 6
+    assert all(0 < explained <= 1 for explained in found["explained"])
+    # Every frame is turned to match the last, which is therefore Explore's own map.
+    final = unaligned(trained_lab, run["id"], [30])[0]
+    assert found["frames"][-1] == [{"id": point["id"], "x": point["x"], "y": point["y"]} for point in final]
+
+
+def test_fetching_the_map_in_pieces_gives_the_same_coordinates(trained_lab, run):
+    together = ok(vocab_map(trained_lab, run["id"]))
+    first = ok(vocab_map(trained_lab, run["id"], [5, 10]))
+    rest = ok(vocab_map(trained_lab, run["id"], [15, 20, 25, 30]))
+    assert first["frames"] + rest["frames"] == together["frames"]
+    assert first["explained"] + rest["explained"] == together["explained"]
+
+
+def test_the_aligned_map_moves_no_more_than_the_unaligned_one(trained_lab, run):
+    found = ok(vocab_map(trained_lab, run["id"]))
+    plain = unaligned(trained_lab, run["id"], found["steps"])
+    assert sum(movement(found["frames"])) <= sum(movement(plain)) + 1e-3
+
+
+def test_a_mirrored_frame_is_turned_back(lab, ctx_factory):
+    info = train_by_hand(lab, ctx_factory, steps=4, snapshot_interval=1)
+    store = RunStore(lab.data_dir)
+    assert store.get(info.id).steps_available == [1, 2, 3, 4]
+    before = ok(vocab_map(lab, info.id))
+    plain_before = unaligned(lab, info.id, [2])[0]
+    # Reflect step 2's embedding table in the hyperplane across its second principal
+    # direction: the map's y axis flips, and its fixed axis sign cannot undo that.
+    path = store.snapshot_path(info.id, 2)
+    saved = torch.load(path, map_location="cpu", weights_only=True)
+    table = saved["model"]["tok_emb.weight"]
+    _, _, directions = torch.linalg.svd(table - table.mean(dim=0), full_matrices=False)
+    second = directions[1]
+    mirrored = table - 2 * torch.outer(table @ second, second)
+    saved["model"]["tok_emb.weight"] = mirrored
+    saved["model"]["head.weight"] = mirrored  # tied: the same table
+    torch.save(saved, path)
+    registry.forget_adapters(info.id)  # Explore's map of step 2 must be read again
+
+    found = ok(vocab_map(lab, info.id))
+    plain = unaligned(lab, info.id, found["steps"])
+    # Drawn alone, step 2 is now upside down...
+    for point, earlier in zip(plain[1], plain_before, strict=True):
+        assert (point["x"], point["y"]) == pytest.approx((earlier["x"], -earlier["y"]), abs=1e-3)
+    # ...and turned to match the last step, it is where it was.
+    for point, earlier in zip(found["frames"][1], before["frames"][1], strict=True):
+        assert (point["x"], point["y"]) == pytest.approx((earlier["x"], earlier["y"]), abs=1e-3)
+    aligned_moves, plain_moves = movement(found["frames"]), movement(plain)
+    # Into and out of the mirrored frame, the unaligned points jump across the map.
+    assert aligned_moves[0] < plain_moves[0] and aligned_moves[1] < plain_moves[1]
+    assert sum(aligned_moves) < sum(plain_moves)
+
+
+def test_alignment_turns_and_reflects_points_onto_the_reference():
+    generator = torch.Generator().manual_seed(0)
+    reference = torch.randn(50, 2, generator=generator, dtype=torch.float64)
+    angle = 0.7
+    turn = torch.tensor([[math.cos(angle), -math.sin(angle)], [math.sin(angle), math.cos(angle)]], dtype=torch.float64)
+    mirror = torch.tensor([[1.0, 0.0], [0.0, -1.0]], dtype=torch.float64)
+    moved = reference @ mirror @ turn
+    assert torch.allclose(timeline.align(moved, reference), reference)
+    assert torch.allclose(timeline.align(reference, reference), reference)
+
+
+def test_a_large_vocabulary_shows_its_first_two_thousand_tokens():
+    assert timeline.shown_ids(300) == (list(range(300)), "all")
+    assert timeline.shown_ids(8192) == (list(range(2000)), "first")
+
+
+# Surprise
+
+
+def test_mean_surprise_falls_from_the_first_snapshot_to_the_last(trained_lab, run):
+    found = ok(surprise(trained_lab, run["id"], text=PASSAGE))
+    assert found["steps"] == [5, 10, 15, 20, 25, 30] and found["missing"] == []
+    assert len(found["tokens"]) == len(PASSAGE)
+    assert found["mean_loss"][0] > found["mean_loss"][-1]
+    for losses, mean in zip(found["losses"], found["mean_loss"], strict=True):
+        assert len(losses) == len(PASSAGE) and losses[0] is None
+        assert mean == pytest.approx(sum(losses[1:]) / (len(losses) - 1), abs=1e-3)
+    # The last step's losses are Explore's surprise for that checkpoint.
+    explored = ok(trained_lab.client.post("/api/inspect/surprise", json={"run_id": run["id"], "step": 30, "text": PASSAGE}))
+    assert found["losses"][-1] == [token["loss"] for token in explored["tokens"]]
+    assert found["uniform_loss"] == explored["uniform_loss"]
+
+
+def test_surprise_takes_at_most_512_tokens(trained_lab, run):
+    refused = error(surprise(trained_lab, run["id"], text="a" * 513))
+    assert refused["code"] == "text_too_long" and "512" in refused["message"]
+    assert len(ok(surprise(trained_lab, run["id"], text="a" * 512, steps=[5]))["losses"][0]) == 512

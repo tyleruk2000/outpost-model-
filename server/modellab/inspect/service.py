@@ -381,10 +381,21 @@ def vocab_map(data_dir: Path, run_id: str, step: int | None) -> list[dict]:
     along each of them. Tokens the model treats alike land close together.
     """
     adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
-    table = adapter.embedding_table().float()  # (V, C)
+    points = _rounded(pca_points(adapter.embedding_table())[0])  # (V, 2)
+    tokeniser = adapter.tokeniser
+    return [{"id": id, "text": tokeniser.token_text(id), "x": x, "y": y} for id, (x, y) in enumerate(points)]
+
+
+def pca_points(table: Tensor) -> tuple[Tensor, float]:
+    """Each row of an embedding table (V, C) as a point in 2-D, as `vocab_map` draws
+    it: `(points (V, 2), explained)`, `explained` being the fraction of the rows'
+    spread (their variance about the average row) the two axes hold together.
+    """
+    table = table.float()  # (V, C)
     centred = table - table.mean(dim=0, keepdim=True)  # (V, C)
-    # The rows of `directions` are the directions of greatest spread, widest first.
-    _, _, directions = torch.linalg.svd(centred, full_matrices=False)  # (min(V, C), C)
+    # The rows of `directions` are the directions of greatest spread, widest first;
+    # each singular value squared is the spread along its direction.
+    _, spreads, directions = torch.linalg.svd(centred, full_matrices=False)  # (min(V, C),), (min(V, C), C)
     axes = torch.zeros(2, table.shape[1])  # (2, C)
     found = min(2, directions.shape[0])
     axes[:found] = directions[:found]
@@ -394,9 +405,10 @@ def vocab_map(data_dir: Path, run_id: str, step: int | None) -> list[dict]:
     for axis in axes:
         if axis[axis.abs().argmax()] < 0:
             axis.neg_()
-    points = _rounded(centred @ axes.T)  # (V, 2)
-    tokeniser = adapter.tokeniser
-    return [{"id": id, "text": tokeniser.token_text(id), "x": x, "y": y} for id, (x, y) in enumerate(points)]
+    variance = spreads.double().square()  # (min(V, C),)
+    total = float(variance.sum())
+    explained = float(variance[:found].sum()) / total if total > 0 else 1.0
+    return centred @ axes.T, explained  # (V, 2)
 
 
 def neighbours(data_dir: Path, run_id: str, step: int | None, token_id: int, k: int = DEFAULT_NEIGHBOURS) -> list[dict]:
