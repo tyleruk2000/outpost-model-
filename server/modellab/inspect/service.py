@@ -97,6 +97,37 @@ def _check_layer_and_head(adapter: ModelAdapter, layer: int, head: int) -> None:
         )
 
 
+def resolve_prompt(
+    adapter: ModelAdapter, text: str | None, ids: list[int] | None, position: int | None
+) -> tuple[list[int], bool, int]:
+    """The prompt's token ids as the model reads them, whether they were cut, and the
+    chosen token's index: `(ids, truncated, position)`.
+
+    The model reads at most `block_size` tokens, so a longer prompt is cut to its last
+    ones: what comes next depends on the end of the text. `position` None is the last
+    token. Raises `bad_prompt`, `bad_token`, `empty_prompt` or `bad_position`.
+    """
+    arch = adapter.describe()
+    ids = prompt_ids(adapter.tokeniser, arch["vocab_size"], text, ids)
+    truncated = len(ids) > arch["block_size"]
+    ids = ids[-arch["block_size"] :]
+    T = len(ids)
+    if position is None:
+        position = T - 1
+    if not 0 <= position < T:
+        raise LabError(
+            "bad_position",
+            f"There is no token {position}; the prompt's tokens are numbered 0 to {T - 1}.",
+            "Choose one of the prompt's tokens.",
+        )
+    return ids, truncated, position
+
+
+def check_head(adapter: ModelAdapter, head: int) -> None:
+    """Raise `bad_layer` (as for a layer) if the model has no attention head `head`."""
+    _check_layer_and_head(adapter, 0, head)
+
+
 def inspect(
     data_dir: Path,
     run_id: str,
@@ -125,21 +156,8 @@ def inspect(
     arch = adapter.describe()
     tokeniser = adapter.tokeniser
 
-    # 1. Tokens. The model reads at most `block_size` tokens, so a longer prompt is
-    # cut to its last ones: what comes next depends on the end of the text.
-    ids = prompt_ids(tokeniser, arch["vocab_size"], text, ids)
-    truncated = len(ids) > arch["block_size"]
-    ids = ids[-arch["block_size"] :]
-    T = len(ids)
-
-    if position is None:
-        position = T - 1
-    if not 0 <= position < T:
-        raise LabError(
-            "bad_position",
-            f"There is no token {position}; the prompt's tokens are numbered 0 to {T - 1}.",
-            "Choose one of the prompt's tokens.",
-        )
+    # 1. Tokens.
+    ids, truncated, position = resolve_prompt(adapter, text, ids, position)
     # Checked before the forward pass, so a request that cannot be answered costs nothing.
     if "attention_layer" in parts:
         _check_layer_and_head(adapter, layer, head)

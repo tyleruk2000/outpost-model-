@@ -144,7 +144,7 @@ class CausalSelfAttention(nn.Module):
         B, T, C = x.shape
         H, D = self.n_head, self.head_size
 
-        q, k, v = self.qkv(x).split(C, dim=-1)  # each (B, T, C)
+        q, k, v = self.qkv(x).split(C, dim=-1)  # each (B, T, C) [step: qkv]
         # Split the C numbers of each token into H heads of D numbers, and move the
         # head dimension forward so each head is a separate (T, D) matrix.
         q = q.view(B, T, H, D).transpose(1, 2)  # (B, H, T, D)
@@ -163,7 +163,7 @@ class CausalSelfAttention(nn.Module):
         # Dividing by sqrt(D) keeps the scores at a sensible size however wide the
         # heads are; without it, wide heads give huge scores and softmax would put
         # nearly all the weight on one token, which makes learning slow.
-        scores = q @ k.transpose(-2, -1) / math.sqrt(D)  # (B, H, T, T_total)
+        scores = q @ k.transpose(-2, -1) / math.sqrt(D)  # (B, H, T, T_total) [step: scores]
 
         # The causal mask: a token may not look at tokens after it, or predicting the
         # next token would be as easy as reading it. Query row i is the token at
@@ -180,20 +180,20 @@ class CausalSelfAttention(nn.Module):
             rows = torch.arange(T, device=x.device).unsqueeze(1)  # (T, 1): query row i
             cols = torch.arange(T_total, device=x.device).unsqueeze(0)  # (1, T_total): key column j
             allowed = cols <= rows + offset  # (T, T_total)
-            scores = scores.masked_fill(~allowed, float("-inf"))  # (B, H, T, T_total)
+            scores = scores.masked_fill(~allowed, float("-inf"))  # (B, H, T, T_total) [step: mask]
 
         # Softmax turns each row of scores into weights between 0 and 1 that sum to 1.
-        pattern = F.softmax(scores, dim=-1)  # (B, H, T, T_total)
+        pattern = F.softmax(scores, dim=-1)  # (B, H, T, T_total) [step: softmax]
 
         # Each token's output is its weighted average of the values. Dropout here
         # randomly ignores some links between tokens while training, so the model
         # cannot come to rely on any single one.
-        out = self.attn_dropout(pattern) @ v  # (B, H, T, D)
+        out = self.attn_dropout(pattern) @ v  # (B, H, T, D) [step: mix]
         out = edits.edit_heads(out)  # (B, H, T, D): unchanged unless an edit names a head (edits.py)
 
         # Put the heads side by side again, then mix them.
         out = out.transpose(1, 2).contiguous().view(B, T, C)  # (B, T, C)
-        out = self.proj(out)  # (B, T, C)
+        out = self.proj(out)  # (B, T, C) [step: proj]
         # Unchanged, unless an edit takes this layer's bias back out (edits.py).
         out = edits.edit_attn_bias(out, self.proj.bias)  # (B, T, C)
         return out, pattern, (k, v)
@@ -222,19 +222,18 @@ class MLP(nn.Module):
 
     def forward(self, x: Tensor) -> Tensor:
         """Transform each token's vector in `x` (B, T, C) independently."""
-        x = self.fc(x)  # (B, T, 4C)
+        x = self.fc(x)  # (B, T, 4C) [step: mlp_up]
         # GELU is a smooth version of "keep positive numbers, zero negative ones".
         # Without a bend like this, two linear layers would be no more powerful
         # than one.
-        x = F.gelu(x)  # (B, T, 4C)
-        x = self.proj(x)  # (B, T, C)
+        x = F.gelu(x)  # (B, T, 4C) [step: gelu]
+        x = self.proj(x)  # (B, T, C) [step: mlp_down]
         return x
 
 
 # [/excerpt]
 
 
-# [excerpt: block]
 def _layer_norm(config: GPTConfig) -> nn.Module:
     """A layer norm of the stream's width, or, with the switch off, a layer that passes
     its input on unchanged."""
@@ -245,6 +244,7 @@ def _layer_norm(config: GPTConfig) -> nn.Module:
     return nn.LayerNorm(config.n_embd)
 
 
+# [excerpt: block]
 class Block(nn.Module):
     """One transformer block: attention, then the MLP, each added to the residual stream.
 
@@ -257,9 +257,9 @@ class Block(nn.Module):
     def __init__(self, config: GPTConfig):
         """Make the block's two layer norms, its attention and its MLP."""
         super().__init__()
-        self.ln_1 = _layer_norm(config)
+        self.ln_1 = _layer_norm(config)  # a LayerNorm over C, or a pass-through with use_layer_norm off
         self.attn = CausalSelfAttention(config)
-        self.ln_2 = _layer_norm(config)
+        self.ln_2 = _layer_norm(config)  # a LayerNorm over C, or a pass-through with use_layer_norm off
         # Break it: a block can be built with attention only, to see what the MLP adds.
         self.mlp = MLP(config) if config.use_mlp else None
         self.dropout = nn.Dropout(config.dropout)
@@ -277,17 +277,17 @@ class Block(nn.Module):
         # Layer norm rescales each token's vector to mean 0 and spread 1 before the
         # layer reads it ("pre-norm"), so every layer sees inputs of a steady size
         # however much earlier blocks have added to the stream.
-        attn_out, pattern, kv = self.attn(self.ln_1(x), past, edits)  # (B, T, C)
+        attn_out, pattern, kv = self.attn(self.ln_1(x), past, edits)  # (B, T, C) [step: ln1]
         attn_out = self.dropout(attn_out)  # (B, T, C)
         # Break it: without the residual connection each output replaces the stream
         # instead of being added to it. Training like that shows why the connection is
         # there: everything from the embeddings must pass through every layer, and the
         # gradient has no short path back to the first ones.
-        x = x + attn_out if self.residual else attn_out  # (B, T, C)
+        x = (x + attn_out) if self.residual else attn_out  # (B, T, C) [step: add_attn, replace_attn]
         if self.mlp is not None:  # Break it: None in an attention-only block
             # `edit_mlp` passes the output on unchanged unless an edit names this MLP (edits.py).
-            mlp_out = edits.edit_mlp(self.dropout(self.mlp(self.ln_2(x))))  # (B, T, C)
-            x = x + mlp_out if self.residual else mlp_out  # (B, T, C)
+            mlp_out = edits.edit_mlp(self.dropout(self.mlp(self.ln_2(x))))  # (B, T, C) [step: ln2]
+            x = (x + mlp_out) if self.residual else mlp_out  # (B, T, C) [step: add_mlp, replace_mlp]
         return x, pattern, kv
 
 
@@ -316,7 +316,7 @@ class GPT(nn.Module):
             self.pos_emb = nn.Embedding(config.block_size, config.n_embd)  # (block_size, C)
         self.dropout = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList(Block(config) for _ in range(config.n_layer))
-        self.ln_f = _layer_norm(config)
+        self.ln_f = _layer_norm(config)  # a LayerNorm over C, or a pass-through with use_layer_norm off
         # The output projection turns a C-wide vector into one score per token.
         self.head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
         # Weight tying: the output projection uses the token embedding table itself.
@@ -390,14 +390,14 @@ class GPT(nn.Module):
         # same tokens), so the position vector is what tells the model where each
         # token is.
         positions = torch.arange(past_length, past_length + T, device=idx.device)  # (T,)
-        tok = self.tok_emb(idx)  # (B, T, C)
+        tok = self.tok_emb(idx)  # (B, T, C) [step: tok_emb]
         x = tok  # (B, T, C)
         pos = None
         if self.pos_emb is not None:  # None when built without positions (see __init__)
-            pos = self.pos_emb(positions)  # (T, C)
+            pos = self.pos_emb(positions)  # (T, C) [step: pos_emb]
             # Adding them gives the start of the residual stream. The (T, C) position
             # vectors are added to every sequence in the batch.
-            x = tok + pos  # (B, T, C)
+            x = tok + pos  # (B, T, C) [step: add_emb]
         x = self.dropout(x)  # (B, T, C)
         # [/excerpt]
 
@@ -453,10 +453,10 @@ class GPT(nn.Module):
         """
         # The final layer norm puts the stream back to a steady size, like the
         # layer norms inside each block.
-        x = self.ln_f(resid)  # (B, T, C)
+        x = self.ln_f(resid)  # (B, T, C) [step: ln_f]
         # Each score is the dot product of the vector with one token's embedding
         # (when the weights are tied): the more alike they are, the likelier that token.
-        logits = self.head(x)  # (B, T, V)
+        logits = self.head(x)  # (B, T, V) [step: unembed]
         return logits
 
     # [/excerpt]

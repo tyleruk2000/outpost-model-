@@ -26,6 +26,8 @@ def test_every_required_name_resolves_to_code(lab):
         first = excerpt["code"].splitlines()[0]
         assert lines[excerpt["start_line"] - 1].strip() == first.strip()
         assert "[excerpt" not in excerpt["code"] and "[/excerpt" not in excerpt["code"]
+        # Step markers anchor the walkthrough to lines; learners do not see them.
+        assert "[step" not in excerpt["code"]
 
 
 def test_excerpts_are_dedented_and_files_are_relative(lab):
@@ -73,6 +75,29 @@ def test_regions_nest_and_overlap(tmp_path):
     assert found["inner"].code == "b = 2\nc = 3"
     assert found["inner"].start_line == 5
     assert found["outer"].title == "Outer"
+
+
+def test_step_markers_are_stripped_and_resolve_to_their_line(tmp_path):
+    write(tmp_path, "a.py", "\n".join([
+        "# [excerpt: outer]",
+        "a = 1  # [step: first]",
+        "b = a + 1  # (1,) [step: second, other]",
+        "# [/excerpt]",
+        "",
+    ]))
+    found = excerpts.scan(tmp_path, tmp_path / "pkg", TITLES)
+    assert found["outer"].code == "a = 1\nb = a + 1  # (1,)"
+    assert dict(found["outer"].steps) == {"first": 2, "second": 3, "other": 3}
+
+
+@pytest.mark.parametrize("text", [
+    "a = 1  # [step: loose]\n",  # outside any excerpt
+    "# [excerpt: outer]\na = 1  # [step: twice]\nb = 1  # [step: twice]\n# [/excerpt]\n",
+])
+def test_a_misplaced_or_repeated_step_is_an_error(tmp_path, text):
+    write(tmp_path, "a.py", text)
+    with pytest.raises(ValueError):
+        excerpts.scan(tmp_path, tmp_path / "pkg", TITLES)
 
 
 def test_a_region_without_a_title_is_an_error(tmp_path):

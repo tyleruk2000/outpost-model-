@@ -178,3 +178,15 @@ def test_an_mlp_edit_is_refused_for_a_model_without_mlps():
     config = model(use_mlp=False).config
     with pytest.raises(ValueError, match="MLP"):
         Edits({"components": [{"kind": "mlp", "layer": 0, "head": None}], "mode": "zero"}, config)
+
+
+def test_the_shared_no_edits_cannot_be_changed():
+    # Every layer without edits shares this one object, so a caller that changed it
+    # would switch heads off in every model in the process.
+    import dataclasses
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        NO_EDITS.heads = (0,)
+    assert isinstance(NO_EDITS.heads, tuple) and not hasattr(NO_EDITS.heads, "append")
+    layer = edits(model(), ("head", 0, 1), ("head", 0, 0), ("head", 0, 1)).layer(0)
+    assert layer.heads == (0, 1)

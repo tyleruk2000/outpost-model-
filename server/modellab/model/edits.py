@@ -26,6 +26,7 @@ away exactly by naming all its heads, its MLP and its attention bias.
 Shapes in the comments use the letters from `gpt.py`.
 """
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, TypedDict
 
 import torch
@@ -63,16 +64,19 @@ def _replace(output: Tensor, mode: str) -> Tensor:
     return output.mean(dim=1, keepdim=True).expand_as(output)  # (B, T, N)
 
 
+@dataclass(frozen=True)
 class LayerEdits:
     """The edits for one block: which of its heads, and whether its MLP and its
-    attention bias, are switched off."""
+    attention bias, are switched off.
 
-    def __init__(self, heads: list[int], mlp: bool, mode: str, attn_bias: bool = False):
-        """Hold the heads to edit, whether to edit the MLP and the attention bias, and the mode."""
-        self.heads = heads
-        self.mlp = mlp
-        self.mode = mode
-        self.attn_bias = attn_bias
+    Frozen, with the heads in a tuple, because one of these (`NO_EDITS`) is shared
+    by every layer of every model: nothing may change it.
+    """
+
+    heads: tuple[int, ...]  # the heads to replace, in order
+    mlp: bool  # whether to replace the MLP's output
+    mode: str  # "zero" or "mean" (see `MODES`)
+    attn_bias: bool = False  # whether to take the attention's projection bias out
 
     def edit_heads(self, out: Tensor) -> Tensor:
         """The per-head outputs `out` (B, H, T, D) with the named heads replaced."""
@@ -99,10 +103,11 @@ class LayerEdits:
             return out
         return out - bias  # (B, T, C): the (C,) bias taken from every token
 
+
 # The edits of a layer where nothing is switched off: every output passes through
 # unchanged. It is what the model's layers use when no edits are asked for, so the
 # edit points in `gpt.py` are plain lines rather than checks for "no edits".
-NO_EDITS = LayerEdits(heads=[], mlp=False, mode="zero")
+NO_EDITS = LayerEdits(heads=(), mlp=False, mode="zero")
 
 
 def _whole_number(component: dict, key: str) -> int | None:
@@ -160,7 +165,7 @@ class Edits:
                 raise ValueError(f"A component is a head, an MLP or an attention bias, not {kind!r}.")
         self.mode = mode
         self._layers = {
-            layer: LayerEdits(sorted(set(heads.get(layer, []))), layer in mlps, mode, layer in biases)
+            layer: LayerEdits(tuple(sorted(set(heads.get(layer, [])))), layer in mlps, mode, layer in biases)
             for layer in sorted(set(heads) | mlps | biases)
         }
 

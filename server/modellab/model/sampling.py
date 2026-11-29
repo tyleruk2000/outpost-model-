@@ -108,7 +108,7 @@ def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
         probs = torch.zeros_like(logits)  # (V,)
         probs[torch.argmax(logits)] = 1.0
         return probs
-    probs = F.softmax(logits / temperature, dim=-1)  # (V,), sums to 1
+    probs = F.softmax(logits / temperature, dim=-1)  # (V,), sums to 1 [step: softmax_out]
     # [/excerpt]
     return probs
 

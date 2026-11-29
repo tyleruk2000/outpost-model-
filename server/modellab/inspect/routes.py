@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from modellab.inspect import service
+from modellab.inspect import service, trace
 from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
@@ -29,6 +29,17 @@ class InspectRequest(BaseModel):
     # Finite and at most MAX_TEMPERATURE: far beyond it every token is equally likely.
     temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
     top_k: int | None = Field(default=None, ge=0)
+
+
+class TraceRequest(BaseModel):
+    """A prompt to follow through one checkpoint's forward pass, for one token and head."""
+
+    run_id: str
+    step: int | None = None  # None: the latest checkpoint
+    text: str | None = None  # the prompt, as text or as token ids (exactly one)
+    ids: list[int] | None = None
+    position: int | None = None  # None: the last token
+    head: int = 0  # the head the attention steps show
 
 
 class EncodeRequest(BaseModel):
@@ -61,6 +72,15 @@ def inspect(body: InspectRequest, request: Request) -> dict:
         head=body.head,
         temperature=body.temperature,
         top_k=body.top_k,
+    )
+
+
+@router.post("/api/inspect/trace")
+def inspect_trace(body: TraceRequest, request: Request) -> dict:
+    """`{tokens, position, steps, truncated}`: every operation of the forward pass for
+    one token, with its numbers and its line of code (the Walkthrough)."""
+    return trace.walkthrough(
+        request.app.state.data_dir, body.run_id, body.step, body.text, body.ids, body.position, body.head
     )
 
 
