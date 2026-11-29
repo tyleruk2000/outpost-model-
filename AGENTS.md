@@ -18,6 +18,35 @@ A large piece of work, "Deeper look", is part-way through on branch
 Tickets are in beads (`bd`, prefix `lab`). A ticket is only a pointer; the detail is
 in the task's brief and the plan.
 
+## Using repository skills
+
+Codex Cloud and CLI agents should automatically select the relevant skills in
+`.agents/skills/` for each task. Read the selected skill's `SKILL.md` and follow
+its linked references as needed. If the client does not list repository skills,
+open the files directly. In existing plans, `superpowers:<name>` means the
+`<name>` skill in this directory.
+
+- For new features, use `brainstorming` to settle the design and
+  `writing-plans` to turn it into verifiable steps. When an approved plan
+  exists, use `executing-plans` and `test-driven-development` to implement it.
+  Use `subagent-driven-development` for authorised delegated work.
+- For a new web interface, use `frontend-app-builder`. Apply
+  `react-best-practices` to relevant React work and
+  `frontend-testing-debugging` to verify keyboard behaviour, layout and real
+  interactions. Use the existing design tokens and the project's local browser
+  tests. Image generation and browser tools depend on the current session.
+- For an unexpected result or failing test, use `systematic-debugging`. Use
+  `verification-before-completion` to check the result through its normal entry
+  point and run the repository gates below.
+
+The owner's scope, branch instructions and current handoff govern these workflows.
+For Deeper look, resume from the tracked `progress.md` in the handoff above.
+It records which tasks are already implemented and which still need review.
+Skill instructions and helper scripts do not grant permission to publish work,
+change branches or contact external services. For offline work, use local tools.
+The optional Superpowers visual companion supports `SUPERPOWERS_DISABLE_TELEMETRY=1`.
+The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.agents/skills/UPSTREAM.md).
+
 ## Rules that are easy to miss
 
 - Work on the branch above. Do not open a pull request unless the owner asks.
