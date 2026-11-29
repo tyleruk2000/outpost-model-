@@ -62,7 +62,8 @@ from pathlib import Path
 import torch
 from torch import Tensor
 
-from modellab.datasets.store import get_dataset, load_split
+from modellab.datasets.encoded import EncodeStopped, encoded_split
+from modellab.datasets.store import get_dataset
 from modellab.errors import LabError
 from modellab.inspect.service import DECIMALS, DEVICE, resolve_prompt
 from modellab.kinds.base import ComponentAdapter, ModelAdapter, require_ability
@@ -91,7 +92,7 @@ ACTIVE_SHOWN = 20  # the neurons listed as most active at one token
 # on a batch, few enough that each batch is quick to stop between and holds little.
 BATCH = 8
 SEED = 0  # which windows are drawn: fixed, so an index can be built again the same
-INDEX_VERSION = 1  # raised when what an index holds changes, so older ones are rebuilt
+INDEX_VERSION = 2  # raised when what an index holds changes, so older ones are rebuilt
 # The pause between batches, which lets a training run and requests have the CPU.
 PAUSE_SECONDS = 0.005
 
@@ -157,7 +158,8 @@ def scan(
 
     `on_batch(done)` is called after each batch with how many windows are done;
     `should_stop()` is asked before each, and raises `BuildStopped` when it is true.
-    Raises `ability_unavailable` for a model without neurons to show.
+    Raises `ability_unavailable` for a model without neurons to show and
+    `model_not_finite` for activations that are not all finite.
     """
     adapter = require_ability(adapter, "neurons")
     W, T = windows.shape
@@ -175,6 +177,8 @@ def scan(
         chunk = windows[first : first + batch]  # (B, T)
         B = chunk.shape[0]
         acts = _activations(adapter, chunk).float()  # (B, L, T, M)
+        if not bool(torch.isfinite(acts).all()):
+            raise _not_finite()  # a diverged model: NaN would win no comparison and break the file
         if values is None:
             M = acts.shape[-1]
             values = torch.full((L, M, K), float("-inf"))  # empty places lose to anything
@@ -229,9 +233,17 @@ class _Build:
     data_dir: Path
     run_id: str
     step: int
+    # The checkpoint or snapshot file the model was loaded from, as (path, inode,
+    # modification time): a step deleted and saved again meanwhile is another file.
+    identity: tuple | None = None
     stop: threading.Event = field(default_factory=threading.Event)
-    done: int = 0  # windows read so far
-    total: int = 0  # windows to read, once the text has been sampled
+    # "preparing" while the training text is made into token ids (`done` and `total` in
+    # characters), then "scanning" (in windows).
+    phase: str = "preparing"
+    done: int = 0
+    total: int = 0
+    windows: int = 0  # windows to read, once the text has been sampled
+    context: int = 0  # the model's context length
     thread: threading.Thread | None = None
 
     def is_for(self, data_dir: Path, run_id: str, step: int) -> bool:
@@ -286,23 +298,53 @@ def _read_index(store: RunStore, run_id: str, step: int) -> dict | None:
     return index
 
 
+def _window_fields(header: dict | None) -> dict:
+    """What the index read of each passage: `window_tokens`, the model's `context`, and
+    `window_note`, a sentence when the windows were shorter than the context."""
+    if header is None:
+        return {"window_tokens": None, "context": None, "window_note": None}
+    T, context = header["block_size"], header["context"]
+    note = None
+    if T < context:
+        note = (
+            f"The model reads up to {context:,} tokens, but each passage here is {T:,}: positions "
+            f"beyond the first {T:,} of a window were not read, so what a neuron does with a longer "
+            "context is not shown."
+        )
+    return {"window_tokens": T, "context": context, "window_note": note}
+
+
 def status(data_dir: Path, run_id: str, step: int | None) -> dict:
     """Where the index of `run_id` at `step` (None for the latest) has got to:
-    `{"state": "none" | "building" | "ready", "done", "total", "windows", "error"}`,
-    `done` and `total` counting windows of the training text, `windows` how many the
-    index reads (fewer than `MAX_WINDOWS` for a short text), `error` why the last
-    build of it failed, if it did. Raises `run_not_found` or `checkpoint_not_found`."""
+    `{"state": "none" | "building" | "ready", "phase", "done", "total", "windows",
+    "error", "window_tokens", "context", "window_note"}`.
+
+    While building, `phase` is "preparing" (the training text being made into token
+    ids; `done` and `total` count characters) or "scanning" (`done` and `total` count
+    windows); otherwise None. `windows` is how many the index reads (fewer than
+    `MAX_WINDOWS` for a short text or a big model), `error` why the last build of it
+    failed, if it did; the window fields are those of `_window_fields` once it is
+    ready. Raises `run_not_found` or `checkpoint_not_found`."""
     store = RunStore(data_dir)
     _, step = _resolve(store, run_id, step)
     with _lock:
         job = _current if _current is not None and _current.is_for(data_dir, run_id, step) else None
         if job is not None:
-            return {"state": "building", "done": job.done, "total": job.total, "windows": job.total, "error": None}
+            return {
+                "state": "building", "phase": job.phase, "done": job.done, "total": job.total,
+                "windows": job.windows, "error": None, **_window_fields(None),
+            }
     index = _read_index(store, run_id, step)
     if index is not None:
         windows = index["header"]["windows"]
-        return {"state": "ready", "done": windows, "total": windows, "windows": windows, "error": None}
-    return {"state": "none", "done": 0, "total": 0, "windows": 0, "error": _failures.get((Path(data_dir), run_id, step))}
+        return {
+            "state": "ready", "phase": None, "done": windows, "total": windows, "windows": windows,
+            "error": None, **_window_fields(index["header"]),
+        }
+    return {
+        "state": "none", "phase": None, "done": 0, "total": 0, "windows": 0,
+        "error": _failures.get((Path(data_dir), run_id, step)), **_window_fields(None),
+    }
 
 
 def _text_missing(message: str) -> LabError:
@@ -363,7 +405,8 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
     (`{"run_id", "step", "done", "total"}`), then `neurons.ready` or `neurons.failed`
     (with `error`). Raises `neurons_building` while another index is being built,
     `training_text_missing` for a run whose dataset or tokeniser is gone,
-    `ability_unavailable` for a model without MLPs, and the errors of `load_adapter`.
+    `ability_unavailable` for a model without MLPs, `model_not_finite` for one whose
+    weights are not all finite (a run that diverged), and the errors of `load_adapter`.
     """
     global _current
     data_dir = Path(data_dir)
@@ -377,29 +420,68 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
     if job is not None or _read_index(store, run_id, step) is not None:
         return status(data_dir, run_id, step)
     dataset_id = _check_training_text(data_dir, run)
+    # Before the model is loaded: if the file changes after this, the build notices.
+    identity = _file_identity(store, run_id, step)
     adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "neurons")
+    _check_finite(adapter)
     with _lock:
-        # Checked again: another request may have started a build while this one loaded.
+        # Checked again: another request may have started a build while this one
+        # loaded, or finished one.
         if _current is not None:
             if not _current.is_for(data_dir, run_id, step):
                 raise _refuse_busy(_current)
-            job = None
-        else:
-            job = _current = _Build(data_dir=data_dir, run_id=run_id, step=step)
+        elif _read_index(store, run_id, step) is None:
+            job = _current = _Build(data_dir=data_dir, run_id=run_id, step=step, identity=identity)
             _failures.pop((data_dir, run_id, step), None)
             job.thread = threading.Thread(
-                target=_run, args=(job, adapter, bus, dataset_id), name=f"neurons-{run_id}-{step}", daemon=True
+                target=_run,
+                args=(job, adapter, bus, dataset_id, run.config["tokeniser_id"]),
+                name=f"neurons-{run_id}-{step}",
+                daemon=True,
             )
             job.thread.start()
     return status(data_dir, run_id, step)
 
 
-def _step_exists(store: RunStore, job: _Build) -> bool:
-    """Whether the run still has the step being built (not deleted meanwhile)."""
+def _check_finite(adapter: ComponentAdapter) -> None:
+    """Refuse a model whose weights hold infinities or NaNs (training diverged): every
+    activation and score would be one too."""
+    n_layer = adapter.describe()["n_layer"]
+    readouts = [adapter.neuron_readout(layer) for layer in range(n_layer)]
+    weights = [tensor for readout in readouts for tensor in readout.values() if isinstance(tensor, Tensor)]
+    # One token through the model reaches every weight the activations depend on.
+    weights.append(adapter.mlp_activations([0]))
+    if not all(bool(torch.isfinite(tensor).all()) for tensor in weights):
+        raise _not_finite()
+
+
+def _not_finite() -> LabError:
+    return LabError(
+        "model_not_finite",
+        "This checkpoint holds numbers that are not finite (infinite, or not a number): its "
+        "training went wrong before it was saved, so its neurons have nothing to show.",
+        "Open an earlier checkpoint of the run, from before its loss went wrong.",
+        status=409,
+    )
+
+
+def _file_identity(store: RunStore, run_id: str, step: int) -> tuple | None:
+    """The checkpoint or snapshot file of `step` as (path, inode, modification time),
+    or None if the run or the file is gone."""
     try:
-        return job.step in store.get(job.run_id, measure=False).steps_available
-    except LabError:
-        return False
+        run = store.get(run_id, measure=False)
+        path = store.checkpoint_path(run_id, step) if step in run.checkpoints else store.snapshot_path(run_id, step)
+        stat = path.stat()
+    except (LabError, OSError):
+        return None
+    return (str(path), stat.st_ino, stat.st_mtime_ns)
+
+
+def _step_exists(store: RunStore, job: _Build) -> bool:
+    """Whether the run still has the step being built, as the same file the model was
+    loaded from (not deleted, nor deleted and saved again with new weights, meanwhile)."""
+    current = _file_identity(store, job.run_id, job.step)
+    return current is not None and current == job.identity
 
 
 def _gone(job: _Build) -> LabError:
@@ -427,10 +509,14 @@ def window_cap(arch: dict) -> int:
 
 
 def _save(store: RunStore, job: _Build, windows: Tensor, index: dict) -> None:
-    """Write the index under a temporary name, then rename it into place."""
-    path = store.neurons_path(job.run_id, job.step)  # raises run_not_found if it went
-    # Not `parents=True`: a run folder deleted meanwhile must not be made again.
-    path.parent.mkdir(exist_ok=True)
+    """Write the index under a temporary name, then rename it into place. Raises
+    `_gone` if the run's folder went meanwhile (deleting a run moves it aside first)."""
+    try:
+        path = store.neurons_path(job.run_id, job.step)
+        # Not `parents=True`: a run folder deleted meanwhile must not be made again.
+        path.parent.mkdir(exist_ok=True)
+    except (LabError, FileNotFoundError) as error:
+        raise _gone(job) from error
     temporary = path.with_name(f".{path.name}.tmp")
     W, T = windows.shape
     header = {
@@ -440,7 +526,8 @@ def _save(store: RunStore, job: _Build, windows: Tensor, index: dict) -> None:
         "seed": SEED,
         "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "version": INDEX_VERSION,
-        "block_size": T,
+        "block_size": T,  # each window's length
+        "context": job.context,  # the model's own context, which may be longer
         "top": index["values"].shape[-1],
     }
     try:
@@ -457,6 +544,8 @@ def _save(store: RunStore, job: _Build, windows: Tensor, index: dict) -> None:
             temporary,
         )
         os.replace(temporary, path)
+    except FileNotFoundError as error:
+        raise _gone(job) from error
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -465,25 +554,37 @@ def _error_info(error: LabError) -> dict:
     return {"code": error.code, "message": error.message, "hint": error.hint}
 
 
-def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str) -> None:
+def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str, tokeniser_id: str) -> None:
     """Build `job`'s index: runs on its own thread. However it ends, the build is over
     afterwards, and a failure is kept for the status to say (a stop is not a failure)."""
     global _current
     store = RunStore(job.data_dir)
     event = {"run_id": job.run_id, "step": job.step}
     try:
-        text = load_split(job.data_dir, dataset_id, "train")
-        ids = torch.tensor(adapter.tokeniser.encode(text), dtype=torch.long)  # (N,)
+
+        def preparing(done: int, total: int) -> None:
+            job.done, job.total = done, total
+
+        # The token ids are kept per dataset and tokeniser, and made (if not yet) away
+        # from this thread: a byte-pair encode in a child process (`datasets/encoded.py`).
+        try:
+            ids = encoded_split(
+                job.data_dir, dataset_id, tokeniser_id, "train",
+                should_stop=job.stop.is_set, on_progress=preparing,
+            )  # (N,)
+        except EncodeStopped as stopped:
+            raise BuildStopped from stopped
         if len(ids) == 0:
             raise _text_missing(f"The training text of run {job.run_id} is empty.")
         arch = adapter.describe()
+        job.context = arch["block_size"]
         windows = sample_windows(ids, window_length(arch), window_cap(arch), SEED)  # (W, T)
-        job.total = len(windows)
-        bus.publish({"type": "neurons.progress", **event, "done": 0, "total": job.total})
+        job.phase, job.done, job.total, job.windows = "scanning", 0, len(windows), len(windows)
+        bus.publish({"type": "neurons.progress", **event, "phase": "scanning", "done": 0, "total": job.total})
 
         def on_batch(done: int) -> None:
             job.done = done
-            bus.publish({"type": "neurons.progress", **event, "done": done, "total": job.total})
+            bus.publish({"type": "neurons.progress", **event, "phase": "scanning", "done": done, "total": job.total})
             time.sleep(PAUSE_SECONDS)  # let a training run and requests have the CPU
 
         def should_stop() -> bool:
@@ -595,11 +696,16 @@ def _effects(adapter: ComponentAdapter, layer: int, neuron: int) -> tuple[list[d
 def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: int) -> dict:
     """What neuron `neuron` of layer `layer` responds to, from the index of `run_id` at
     `step` (None for the latest): `{"layer", "neuron", "step", "firing_rate",
-    "windows", "examples", "raises", "lowers", "effect_note"}`.
+    "never_fired", "windows", "window_tokens", "context", "window_note", "precision",
+    "examples", "raises", "lowers", "effect_note"}`.
 
     Each example is `{"tokens": [Token], "position", "activation", "activations"}`: a
     window of the training text, the position where the neuron fired most in it, that
-    activation, and its activation at every position of the window; best first.
+    activation, and its activation at every position of the window (kept in half
+    precision, `precision`, except at `position`); best first, and only windows where it
+    fired. A neuron that never fired in the sample has `never_fired` true and no
+    examples. `window_tokens`, `context` and `window_note` say what was read of each
+    passage (see `status`).
     `raises` and `lowers` are the tokens whose scores it raises and lowers most, with
     `logit` the change per unit of activation (see the module docstring).
 
@@ -623,17 +729,26 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
 
     tokeniser = adapter.tokeniser
     examples = []
-    for k in range(index["values"].shape[-1]):
+    # A neuron above 0 nowhere in the sample has no passage that makes it fire: its
+    # "best" would be the least negative, which says nothing, so none are shown.
+    never_fired = int(index["fires"][layer, neuron]) == 0
+    for k in range(0 if never_fired else index["values"].shape[-1]):
         window = int(index["window"][layer, neuron, k])
-        if window < 0:
-            break  # fewer windows than examples: the rest are empty
+        peak = float(index["values"][layer, neuron, k])
+        if window < 0 or peak <= 0:
+            break  # fewer windows than examples, or the rest are windows where it did not fire
         ids = index["window_ids"][window].tolist()
+        position = int(index["position"][layer, neuron, k])
+        # Rows are kept in half precision, the peak in full: the peak goes back into its
+        # row, so the row shows at its position exactly the activation given.
+        row = index["rows"][layer, neuron, k].double()  # (T,)
+        row[position] = peak
         examples.append({
             "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in ids],
-            "position": int(index["position"][layer, neuron, k]),
-            "activation": _round(index["values"][layer, neuron, k]),
-            # In double precision first, so the rounding gives short numbers.
-            "activations": torch.round(index["rows"][layer, neuron, k].double(), decimals=DECIMALS).tolist(),
+            "position": position,
+            "activation": _round(peak),
+            # Rounded in double precision, so the numbers come out short.
+            "activations": torch.round(row, decimals=DECIMALS).tolist(),
         })
     raises, lowers = _effects(adapter, layer, neuron)
     header = index["header"]
@@ -642,7 +757,10 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
         "neuron": neuron,
         "step": step,
         "firing_rate": _round(int(index["fires"][layer, neuron]) / header["tokens"]),
+        "never_fired": never_fired,
         "windows": header["windows"],
+        **_window_fields(header),
+        "precision": "half",  # the activations along a passage; `activation` is exact
         "examples": examples,
         "raises": raises,
         "lowers": lowers,

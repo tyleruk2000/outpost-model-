@@ -1,0 +1,156 @@
+"""Encoded splits: a dataset split as token ids, made once per tokeniser and kept.
+
+Training, One step and the neuron index read the same kept ids; a byte-pair encode runs
+in a child process, so the server's other threads keep their speed meanwhile. Most
+tests use the character tokeniser (encoded here, no child), so the file stays quick.
+"""
+
+import threading
+import time
+
+import pytest
+import torch
+from test_runs_api import record_events, sample_config, start, wait_for, wait_for_status
+
+from modellab.datasets import encoded
+from modellab.datasets.store import create_dataset, load_split
+from modellab.inspect import neurons
+from modellab.tokenisers.bpe import BPETokeniser
+from modellab.tokenisers.store import (
+    _new_info,
+    _save_trained,
+    create_tokeniser,
+    load_tokeniser,
+)
+
+
+def char_split(lab):
+    dataset = create_dataset(lab.data_dir, "Sample", None)
+    tokeniser = create_tokeniser(lab.data_dir, lab.app.state.bus, dataset.id, "char", None)
+    return dataset.id, tokeniser.id
+
+
+def test_a_split_is_encoded_once_and_kept(lab):
+    dataset_id, tokeniser_id = char_split(lab)
+    events = record_events(lab.app.state.bus)
+    before = encoded.encodes
+
+    ids = encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "train")
+    again = encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "train")
+
+    expected = load_tokeniser(lab.data_dir, tokeniser_id).encode(load_split(lab.data_dir, dataset_id, "train"))
+    assert ids.dtype == torch.long and ids.tolist() == expected
+    assert torch.equal(ids, again) and encoded.encodes == before + 1
+    assert encoded.cache_path(lab.data_dir, dataset_id, tokeniser_id, "train").is_file()
+    progress = [e for e in events if e["type"] == "encoding.progress"]
+    assert progress and progress[-1] == {
+        "type": "encoding.progress", "dataset_id": dataset_id, "tokeniser_id": tokeniser_id,
+        "split": "train", "done": len(expected), "total": len(expected),
+    }
+
+
+def test_two_callers_at_once_share_one_encode(lab, monkeypatch):
+    dataset_id, tokeniser_id = char_split(lab)
+    real = encoded._encode_here
+
+    def slow(job, tokeniser, text):
+        time.sleep(0.3)  # long enough for the second caller to arrive meanwhile
+        return real(job, tokeniser, text)
+
+    monkeypatch.setattr(encoded, "_encode_here", slow)
+    before = encoded.encodes
+    results: list[torch.Tensor] = []
+    callers = [
+        threading.Thread(target=lambda: results.append(encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "train")))
+        for _ in range(2)
+    ]
+    for caller in callers:
+        caller.start()
+    for caller in callers:
+        caller.join()
+    assert encoded.encodes == before + 1
+    assert len(results) == 2 and torch.equal(results[0], results[1])
+
+
+def test_a_changed_text_is_encoded_again(lab):
+    dataset_id, tokeniser_id = char_split(lab)
+    first = encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "val")
+    source = lab.data_dir / "datasets" / dataset_id / "val.txt"
+    source.write_bytes(source.read_bytes() + b" more")
+    before = encoded.encodes
+    second = encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "val")
+    assert encoded.encodes == before + 1 and len(second) == len(first) + 5
+
+
+def test_a_waiter_that_stops_ends_an_encode_nobody_else_wants(lab, monkeypatch):
+    dataset_id, tokeniser_id = char_split(lab)
+    cancelled = threading.Event()
+
+    def endless(job, tokeniser, text):
+        while not job.cancel.is_set():
+            time.sleep(0.01)
+        cancelled.set()
+        raise encoded.EncodeStopped
+
+    monkeypatch.setattr(encoded, "_encode_here", endless)
+    asked = time.monotonic()
+    with pytest.raises(encoded.EncodeStopped):
+        encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "train", should_stop=lambda: time.monotonic() - asked > 0.2)
+    assert cancelled.wait(2) and wait_for(lambda: not encoded._jobs)
+    assert not encoded.cache_path(lab.data_dir, dataset_id, tokeniser_id, "train").exists()
+
+
+def test_a_run_start_one_step_and_a_neuron_index_share_the_kept_ids(lab, monkeypatch):
+    monkeypatch.setattr(neurons, "MAX_WINDOWS", 40)
+    before = encoded.encodes
+    run = start(lab, sample_config(lab, steps=2, warmup_steps=1, eval_interval=2, checkpoint_interval=2))
+    assert wait_for_status(lab.client, run["id"], "finished", "failed")["status"] == "finished"
+    assert encoded.encodes == before + 2  # the two splits, once each
+    response = lab.client.post(f"/api/runs/{run['id']}/one-step", json={"step": 2})
+    assert response.status_code == 200, response.json()
+    assert lab.client.post(f"/api/runs/{run['id']}/neurons/build", json={}).status_code == 200
+    assert wait_for(lambda: lab.client.get(f"/api/runs/{run['id']}/neurons/status").json()["state"] == "ready")
+    assert encoded.encodes == before + 2
+
+
+def test_temporary_files_are_cleared_at_start(tmp_path):
+    folder = tmp_path / "datasets" / "0123456789ab" / "encoded"
+    folder.mkdir(parents=True)
+    left = folder / ".x.train.pt.tmp"
+    left.write_bytes(b"half")
+    assert encoded.clear_temporary_files(tmp_path) == [left]
+
+
+def test_a_byte_pair_encode_in_a_child_leaves_other_threads_their_speed(lab, tmp_path):
+    """The child process has its own interpreter: a loop of small PyTorch operations (as
+    a training step is) on a thread here runs about as fast as with nothing else going on.
+    Encoding on a thread of the server instead made the same loop about 165 times slower."""
+    text = load_split(lab.data_dir, create_dataset(lab.data_dir, "Sample", None).id, "train")
+    folder = tmp_path / "big"
+    folder.mkdir()
+    (folder / "big.txt").write_text(text * 40, encoding="utf-8")  # about 700 kB: ~1 s of encoding
+    dataset = create_dataset(lab.data_dir, "Big", str(folder))
+    tokeniser = BPETokeniser.train(text[:3000], 300)
+    info = _save_trained(lab.data_dir, lab.app.state.bus, _new_info("bpe", dataset.id, 300), tokeniser)
+
+    a, b = torch.randn(32, 32), torch.randn(32, 32)
+
+    def small_ops() -> float:
+        started = time.monotonic()
+        for _ in range(300):
+            a @ b + a
+        return time.monotonic() - started
+
+    alone = min(small_ops() for _ in range(3))
+    result: list[torch.Tensor] = []
+    encoding = threading.Thread(
+        target=lambda: result.append(encoded.encoded_split(lab.data_dir, dataset.id, info.id, "train"))
+    )
+    encoding.start()
+    # Timed once the child has begun reporting, so it is encoding, not starting up.
+    wait_for(lambda: any(job.child_started for job in encoded._jobs.values()) or result, timeout=30)
+    assert not result, "the encode finished before it could be timed"
+    during = min(small_ops() for _ in range(3))
+    encoding.join(60)
+    assert result and result[0].tolist() == tokeniser.encode(load_split(lab.data_dir, dataset.id, "train"))
+    assert during < 5 * alone + 0.05, (alone, during)

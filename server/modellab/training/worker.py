@@ -24,7 +24,7 @@ import torch
 from torch import Tensor
 
 from modellab.config import pick_device
-from modellab.datasets.store import load_split
+from modellab.datasets.encoded import encoded_split
 from modellab.errors import LabError
 from modellab.events import EventBus
 from modellab.kinds import registry
@@ -65,19 +65,20 @@ class TrainInputs:
 
 
 def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
-    """Load the tokeniser named in `config` and encode both splits of its dataset.
+    """Load the tokeniser named in `config` and both splits of its dataset as token ids.
 
+    The ids are encoded once per dataset and tokeniser and kept (`datasets/encoded.py`),
+    a byte-pair encode in a child process, so a run starting does not slow one training.
     A config without both a `dataset_id` and a `tokeniser_id` belongs to a kind that
     brings its own tokeniser and data, and gets Nones. Raises `tokeniser_not_found`,
-    `tokeniser_not_ready` or `dataset_not_found`.
+    `tokeniser_not_ready`, `dataset_not_found` or `encoding_failed`.
     """
     if "dataset_id" not in config or "tokeniser_id" not in config:
         return TrainInputs(tokeniser=None, train_ids=None, val_ids=None)
     tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
 
     def encode(split) -> Tensor:
-        text = load_split(data_dir, config["dataset_id"], split)
-        return torch.tensor(tokeniser.encode(text), dtype=torch.long)  # (N,)
+        return encoded_split(data_dir, config["dataset_id"], config["tokeniser_id"], split)  # (N,)
 
     return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
 

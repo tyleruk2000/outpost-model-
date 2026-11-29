@@ -73,7 +73,9 @@ data/
 ├── datasets/<id>/
 │   ├── info.json          name, source folder, files read and skipped, split sizes, preview
 │   ├── train.txt          the first 90% of every file, joined with blank lines
-│   └── val.txt            the last 10% of every file, joined the same way
+│   ├── val.txt            the last 10% of every file, joined the same way
+│   └── encoded/
+│       └── <tokeniser>.<split>.pt  that split as token ids, made once (a byte-pair encode in a child process)
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
 │   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}

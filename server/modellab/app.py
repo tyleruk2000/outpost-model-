@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from modellab import events
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
+from modellab.datasets import encoded
 from modellab.datasets import routes as datasets_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
@@ -162,6 +163,9 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed=allowed_hosts)
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
+    # Encoded splits are announced on this app's bus; one cut short left a temporary file.
+    encoded.publish_to(data_dir, app.state.bus)
+    encoded.clear_temporary_files(data_dir)
     mark_interrupted_runs(runs)
     registry.register_builtin()
     # Read the code excerpts now, so a broken region fails here, not on a request.

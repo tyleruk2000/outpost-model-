@@ -160,6 +160,10 @@ def test_each_example_is_what_a_fresh_forward_pass_gives(built, trained_lab, tra
             assert example["activations"] == pytest.approx(fresh.tolist(), abs=5e-3)
             assert example["activation"] == pytest.approx(float(fresh.max()), abs=1e-4)
             assert int(fresh.argmax()) == example["position"]
+            # The half-precision row shows the exact peak at its position.
+            assert example["activations"][example["position"]] == example["activation"] > 0
+        assert result["precision"] == "half" and result["never_fired"] is False
+        assert (result["window_tokens"], result["context"], result["window_note"]) == (64, 64, None)
 
 
 def test_examples_are_sorted_and_distinct_and_from_the_training_text(built, trained_lab, trained_run):
@@ -214,7 +218,10 @@ def test_bad_layers_and_neurons_are_refused(built, trained_lab, trained_run):
 
 def test_asking_before_building_is_not_built(lab, ctx_factory):
     run = train_by_hand(lab, ctx_factory)
-    assert status(lab, run.id) == {"state": "none", "done": 0, "total": 0, "windows": 0, "error": None}
+    assert status(lab, run.id) == {
+        "state": "none", "phase": None, "done": 0, "total": 0, "windows": 0, "error": None,
+        "window_tokens": None, "context": None, "window_note": None,
+    }
     refused = error(neuron(lab, run.id, 0, 0), 404)
     assert refused["code"] == "neurons_not_built" and "build" in refused["hint"].lower()
 
@@ -374,3 +381,124 @@ def test_bigger_models_read_fewer_and_shorter_windows(monkeypatch):
     assert neurons.window_length(wide) == neurons.PASSAGE_TOKENS
     assert neurons.window_cap(wide) == neurons.WORK_BUDGET // (256 * 40_000_000) < 2_000
     assert neurons.window_cap({"block_size": 1024, "parameters": 300_000_000}) == neurons.MIN_WINDOWS
+
+
+def test_passages_shorter_than_the_context_are_said_to_be():
+    fields = neurons._window_fields({"block_size": 256, "context": 512})
+    assert (fields["window_tokens"], fields["context"]) == (256, 512)
+    assert "512" in fields["window_note"] and "not read" in fields["window_note"]
+
+
+def test_a_neuron_that_never_fired_has_no_examples(lab, ctx_factory):
+    run = train_by_hand(lab, ctx_factory)
+    assert build_and_wait(lab, run.id)["state"] == "ready"
+    path = RunStore(lab.data_dir).neurons_path(run.id, 4)
+    index = torch.load(path, weights_only=True)
+    index["fires"][0, 7] = 0
+    torch.save(index, path)
+    result = ok(neuron(lab, run.id, 0, 7))
+    assert result["never_fired"] is True and result["examples"] == [] and result["firing_rate"] == 0
+    assert ok(neuron(lab, run.id, 0, 8))["never_fired"] is False
+
+
+def test_a_model_with_non_finite_weights_is_refused(lab, ctx_factory):
+    from modellab.kinds import registry
+
+    run = train_by_hand(lab, ctx_factory)
+    path = RunStore(lab.data_dir).checkpoint_path(run.id, 4)
+    saved = torch.load(path, weights_only=False)
+    saved["model"]["blocks.0.mlp.fc.weight"][0, 0] = float("nan")
+    torch.save(saved, path)
+    registry.forget_adapters(run.id)
+    refused = error(build(lab, run.id), 409)
+    assert refused["code"] == "model_not_finite"
+
+
+def test_a_build_can_be_stopped_while_its_text_is_prepared(lab, ctx_factory, monkeypatch):
+    from modellab.datasets import encoded
+
+    run = train_by_hand(lab, ctx_factory)  # trained by hand: its split is not encoded yet
+    cancelled = threading.Event()
+
+    def endless(job, tokeniser, text):
+        job.total = len(text)
+        while not job.cancel.is_set():
+            time.sleep(0.01)
+        cancelled.set()
+        raise encoded.EncodeStopped
+
+    monkeypatch.setattr(encoded, "_encode_here", endless)
+    assert ok(build(lab, run.id))["phase"] == "preparing"
+    wait_for(lambda: status(lab, run.id)["total"] > 0)
+    started = time.monotonic()
+    neurons.stop_building(lab.data_dir)
+    assert time.monotonic() - started < 1 and not neurons.building()
+    assert cancelled.wait(2) and status(lab, run.id)["state"] == "none"
+
+
+def held_build(lab, monkeypatch, run_id: str, step: int | None = None) -> threading.Event:
+    """Start a build whose scan waits for the event returned before it reads anything."""
+    release = threading.Event()
+    real_scan = neurons.scan
+
+    def held_scan(*args, **kwargs):
+        release.wait(10)
+        return real_scan(*args, **kwargs)
+
+    monkeypatch.setattr(neurons, "scan", held_scan)
+    assert ok(build(lab, run_id, step))["state"] == "building"
+    wait_for(lambda: status(lab, run_id, step)["phase"] == "scanning")
+    return release
+
+
+def failure_of(events: list[dict]) -> dict:
+    wait_for(lambda: not neurons.building())
+    failed = [e for e in events if e["type"] == "neurons.failed"]
+    assert len(failed) == 1
+    return failed[0]["error"]
+
+
+def test_deleting_the_run_during_a_build_ends_it_as_gone(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory)
+    events = record_events(lab.app.state.bus)
+    release = held_build(lab, monkeypatch, run.id)
+    ok(lab.client.delete(f"/api/runs/{run.id}"))
+    release.set()
+    assert failure_of(events)["code"] == "checkpoint_not_found"
+    assert not (lab.data_dir / "runs" / run.id).exists()
+
+
+def test_a_run_deleted_as_the_index_is_written_is_gone_not_a_failure(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory)
+    events = record_events(lab.app.state.bus)
+    monkeypatch.setattr(neurons, "_step_exists", lambda store, job: True)  # noticed only by the save
+    release = held_build(lab, monkeypatch, run.id)
+    ok(lab.client.delete(f"/api/runs/{run.id}"))
+    release.set()
+    assert failure_of(events)["code"] == "checkpoint_not_found"
+
+
+def test_deleting_the_snapshot_during_its_build_ends_it_as_gone(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory, steps=4, checkpoint_interval=4, snapshot_interval=2)
+    events = record_events(lab.app.state.bus)
+    release = held_build(lab, monkeypatch, run.id, 2)
+    ok(lab.client.delete(f"/api/runs/{run.id}/snapshots"))
+    release.set()
+    assert failure_of(events)["code"] == "checkpoint_not_found"
+    assert not list((lab.data_dir / "runs" / run.id).glob("neurons/*.pt"))
+
+
+def test_a_step_saved_again_during_its_build_is_not_indexed_from_the_old_weights(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory, steps=4, checkpoint_interval=4, snapshot_interval=2)
+    events = record_events(lab.app.state.bus)
+    release = held_build(lab, monkeypatch, run.id, 2)
+    # As a rewind and a carried-on run would: the snapshot deleted, then saved again.
+    path = RunStore(lab.data_dir).snapshot_path(run.id, 2)
+    saved = path.read_bytes()
+    path.unlink()
+    replacement = path.with_name(".again.tmp")
+    replacement.write_bytes(saved)
+    replacement.replace(path)
+    release.set()
+    assert failure_of(events)["code"] == "checkpoint_not_found"
+    assert not list((lab.data_dir / "runs" / run.id).glob("neurons/*.pt"))
