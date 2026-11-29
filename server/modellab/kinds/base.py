@@ -45,8 +45,10 @@ class TrainContext:
     """Everything a kind's `train` needs, built by the training worker for one run.
 
     `tokeniser`, `train_ids` and `val_ids` are the lab tokeniser and dataset splits
-    named in the run's config. They are None for a kind that brings its own
-    tokeniser and data, which it finds from `run.config` and `data_dir` itself.
+    named in the run's config, each split's ids a `datasets.shards.TokenSource`
+    reading them from their shards (or, in tests, a tensor: both slice the same way).
+    They are None for a kind that brings its own tokeniser and data, which it finds
+    from `run.config` and `data_dir` itself.
     """
 
     run: RunInfo

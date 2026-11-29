@@ -12,9 +12,10 @@ child process of its own, as byte-pair training does (`tokenisers/bpe_process.py
   app or PyTorch;
 - given a list of files to read (`manifest`): the person's folders are read where they
   are; uploads, pasted text and downloads were copied into the dataset's folder first;
-- writing `train.txt`, `val.txt` and `result.json` into a folder the parent names, a
-  file at a time (nothing large goes through the pipe), and sending its progress, then
-  one last message, through a queue;
+- cleaning each file's text with the steps the person chose (`pipeline.py`; none unless
+  asked) and writing its records, Parquet files of passages (`records.py`), and
+  `result.json` into a folder the parent names, a file at a time (nothing large goes
+  through the pipe), and sending its progress, then one last message, through a queue;
 - limited, where the system allows it, to `MEMORY_LIMIT_BYTES` of address space, and
   ended by the parent if it runs longer than its time limit or the build is cancelled.
 
@@ -29,7 +30,10 @@ from multiprocessing.context import SpawnProcess
 from pathlib import Path
 from queue import Queue
 
+from modellab.datasets import records
 from modellab.datasets.extract import Unreadable, extract
+from modellab.datasets.pipeline import CleaningStep, Cleaner
+from modellab.datasets.records import SEPARATOR
 from modellab.datasets.sources import TextStats
 from modellab.errors import LabError
 
@@ -48,64 +52,74 @@ Entry = dict  # {"source", "path", "file", "kind", "encoding"}, and for a downlo
 Progress = Callable[[int, int, str], None]  # (files done, files in all, the path just read)
 
 
-def read_files(manifest: list[Entry], out: Path, progress: Progress | None = None) -> dict:
-    """Read every file of `manifest` in order into `out/train.txt` and `out/val.txt`
-    (the last tenth of each file to validation, files joined by a blank line, as
-    `store.split_texts` does) and return what was read; the same is written to
+def read_files(manifest: list[Entry], out: Path, progress: Progress | None = None, cleaning: list[dict] | None = None) -> dict:
+    """Read every file of `manifest` in order, clean it with the steps `cleaning` names
+    (`pipeline.CleaningStep`s as dicts; none by default), and write its records into
+    `out/data/` (`records.py`): the last tenth of each file to validation, as
+    `store.split_texts` does. Returns what was read; the same is written to
     `out/result.json`.
 
     The result: `files` [{path, chars, source}], `skipped` [{path, reason, source}],
-    `train_chars`, `val_chars`, `preview` and `stats` (`TextStats`). Raises
-    `fetch_failed` for a download that gives no text.
+    `train_chars`, `val_chars`, `preview`, `stats` (`TextStats`), `cleaning` (the
+    funnel), and the records' manifest (`records.describe`). Raises `fetch_failed` for
+    a download that gives no text.
     """
     # Here, not at the top: `store` starts this module's children.
-    from modellab.datasets.store import SEPARATOR, split_texts
+    from modellab.datasets.store import split_texts
 
     out = Path(out)
     files, skipped = [], []
     stats = TextStats()
     preview = ""
-    train_chars = val_chars = 0
-    with open(out / "train.txt", "w", encoding="utf-8", newline="") as train, open(
-        out / "val.txt", "w", encoding="utf-8", newline=""
-    ) as val:
-        for done, entry in enumerate(manifest, start=1):
-            try:
-                text = extract(Path(entry["file"]).read_bytes(), entry["kind"], entry.get("encoding") or "utf-8")
-            except Unreadable as error:
-                if entry.get("url"):
-                    called = f" (the server called it {entry['content_type']})" if entry.get("content_type") else ""
-                    raise LabError(
-                        "fetch_failed",
-                        f"Could not fetch {entry['url']}: what came back{called} gave no text: {str(error).rstrip('.')}.",
-                        "The lab reads plain text, Markdown, HTML and PDF. Check the address leads to one of those.",
-                    ) from None
-                skipped.append({"path": entry["path"], "reason": str(error), "source": entry["source"]})
+    cleaner = Cleaner([CleaningStep(**step) for step in cleaning or []])
+    data = out / records.DATA_FOLDER
+    data.mkdir(parents=True, exist_ok=True)
+    train, val = records.SplitWriter(data, "train"), records.SplitWriter(data, "val")
+    for done, entry in enumerate(manifest, start=1):
+        try:
+            text = extract(Path(entry["file"]).read_bytes(), entry["kind"], entry.get("encoding") or "utf-8")
+        except Unreadable as error:
+            if entry.get("url"):
+                called = f" (the server called it {entry['content_type']})" if entry.get("content_type") else ""
+                raise LabError(
+                    "fetch_failed",
+                    f"Could not fetch {entry['url']}: what came back{called} gave no text: {str(error).rstrip('.')}.",
+                    "The lab reads plain text, Markdown, HTML and PDF. Check the address leads to one of those.",
+                ) from None
+            skipped.append({"path": entry["path"], "reason": str(error), "source": entry["source"]})
+            text = None
+        except OSError as error:
+            skipped.append({"path": entry["path"], "reason": f"Could not be read ({error.strerror}).", "source": entry["source"]})
+            text = None
+        if text is not None:
+            cleaned = cleaner.clean(text)
+            if not cleaned and text and cleaner.steps:
+                skipped.append({"path": entry["path"], "reason": "Cleaning removed every passage of it.", "source": entry["source"]})
                 text = None
-            except OSError as error:
-                skipped.append({"path": entry["path"], "reason": f"Could not be read ({error.strerror}).", "source": entry["source"]})
-                text = None
-            if text is not None:
-                # One file at a time, by the same rule as a whole dataset.
-                train_part, val_part = split_texts([text])
-                joiner = SEPARATOR if files else ""
-                train.write(joiner + train_part)
-                val.write(joiner + val_part)
-                train_chars += len(joiner) + len(train_part)
-                val_chars += len(joiner) + len(val_part)
-                if len(preview) < PREVIEW_CHARS:
-                    preview = (preview + joiner + text)[:PREVIEW_CHARS]
-                stats.add(text)
-                files.append({"path": entry["path"], "chars": len(text), "source": entry["source"]})
-            if progress is not None:
-                progress(done, len(manifest), entry["path"])
+            else:
+                text = cleaned
+        if text is not None:
+            # One file at a time, by the same rule as a whole dataset.
+            train_part, val_part = split_texts([text])
+            doc = len(files)
+            train.add(doc, entry["source"], entry["path"], 0, train_part)
+            val.add(doc, entry["source"], entry["path"], len(train_part), val_part)
+            if len(preview) < PREVIEW_CHARS:
+                preview = (preview + (SEPARATOR if files else "") + text)[:PREVIEW_CHARS]
+            stats.add(text)
+            files.append({"path": entry["path"], "chars": len(text), "source": entry["source"]})
+        if progress is not None:
+            progress(done, len(manifest), entry["path"])
+    train_result, val_result = train.close(), val.close()
     result = {
         "files": files,
         "skipped": skipped,
-        "train_chars": train_chars,
-        "val_chars": val_chars,
+        "train_chars": train_result["chars"],
+        "val_chars": val_result["chars"],
         "preview": preview,
         "stats": stats.result(),
+        "cleaning": cleaner.funnel(),
+        **records.describe(train_result, val_result),
     }
     (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
     return result
@@ -132,15 +146,15 @@ def _limit_resources() -> None:
             pass
 
 
-def read_in_child(read: Callable, manifest: list[Entry], out: str, queue: Queue) -> None:
-    """The child's whole job: `read(manifest, out, progress)`, with messages on `queue`.
+def read_in_child(read: Callable, manifest: list[Entry], out: str, queue: Queue, options: dict | None = None) -> None:
+    """The child's whole job: `read(manifest, out, progress, **options)`, with messages on `queue`.
 
     Messages: `("progress", done, total, path)` after each file; then exactly one of
     `("ready",)`, `("lab_error", code, message, hint)` or `("error", description)`.
     """
     _limit_resources()
     try:
-        read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)))
+        read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)), **(options or {}))
         queue.put(("ready",))
     except LabError as error:
         queue.put(("lab_error", error.code, error.message, error.hint))
@@ -150,14 +164,15 @@ def read_in_child(read: Callable, manifest: list[Entry], out: str, queue: Queue)
         queue.put(("error", f"{type(error).__name__}: {error}"))
 
 
-def start(manifest: list[Entry], out: Path, read: Callable = read_files) -> tuple[SpawnProcess, Queue]:
+def start(manifest: list[Entry], out: Path, read: Callable = read_files, options: dict | None = None) -> tuple[SpawnProcess, Queue]:
     """Start a child reading `manifest` into `out`; returns it and its queue. `read` is
-    `read_files` unless a test supplies another (a module-level function)."""
+    `read_files` unless a test supplies another (a module-level function); `options`
+    are passed to it as keywords (the cleaning steps, for `read_files`)."""
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
     # A daemon: if the server itself dies, the child goes with it.
     process = context.Process(
-        target=read_in_child, args=(read, manifest, str(out), queue), name="modellab-dataset", daemon=True
+        target=read_in_child, args=(read, manifest, str(out), queue, options), name="modellab-dataset", daemon=True
     )
     process.start()
     return process, queue

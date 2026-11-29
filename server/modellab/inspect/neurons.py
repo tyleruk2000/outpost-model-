@@ -62,7 +62,8 @@ from pathlib import Path
 import torch
 from torch import Tensor
 
-from modellab.datasets.encoded import EncodeStopped, encoded_split
+from modellab.datasets.encoded import EncodeStopped, token_source
+from modellab.datasets.shards import TokenSource
 from modellab.datasets.store import get_dataset
 from modellab.errors import LabError
 from modellab.inspect.service import DECIMALS, DEVICE, resolve_prompt
@@ -111,9 +112,10 @@ class BuildStopped(Exception):
 # The scan
 
 
-def sample_windows(ids: Tensor, block_size: int, cap: int, seed: int) -> Tensor:
+def sample_windows(ids: Tensor | TokenSource, block_size: int, cap: int, seed: int) -> Tensor:
     """Up to `cap` windows of the token ids `ids` (N,), each `block_size` long (or the
-    whole text, if it is shorter): (W, T).
+    whole text, if it is shorter): (W, T). `ids` may be a tensor or the `TokenSource`
+    reading them from their shards; only the windows chosen are read.
 
     The text is cut into windows that do not overlap (a last part shorter than a window
     is left out), and `cap` of them are drawn at random with `seed`, then put back in
@@ -124,7 +126,9 @@ def sample_windows(ids: Tensor, block_size: int, cap: int, seed: int) -> Tensor:
     generator = torch.Generator().manual_seed(seed)
     chosen = torch.randperm(count, generator=generator)[:cap].sort().values  # (W,)
     starts = chosen * T  # (W,)
-    return ids[starts[:, None] + torch.arange(T)]  # (W, T)
+    if not len(starts):
+        return torch.zeros(0, T, dtype=torch.long)  # (0, T)
+    return torch.stack([ids[start : start + T] for start in starts.tolist()])  # (W, T)
 
 
 def _activations(adapter: ComponentAdapter, batch: Tensor) -> Tensor:
@@ -568,7 +572,7 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
         # The token ids are kept per dataset and tokeniser, and made (if not yet) away
         # from this thread: a byte-pair encode in a child process (`datasets/encoded.py`).
         try:
-            ids = encoded_split(
+            ids = token_source(
                 job.data_dir, dataset_id, tokeniser_id, "train",
                 should_stop=job.stop.is_set, on_progress=preparing,
             )  # (N,)

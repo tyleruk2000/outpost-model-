@@ -24,7 +24,7 @@ import pytest
 from modellab.app import create_app
 from modellab.datasets import builds, hub, hub_rows
 from modellab.datasets import fetch as fetching
-from modellab.datasets.store import create_dataset, read_dataset
+from modellab.datasets.store import create_dataset, load_split, read_dataset
 from test_dataset_builds import Recorder, leftovers
 from test_datasets import wait_built
 
@@ -293,8 +293,7 @@ def make(lab, **source) -> dict:
 
 
 def text_of(lab, dataset_id: str) -> str:
-    folder = lab.data_dir / "datasets" / dataset_id
-    return (folder / "train.txt").read_text(encoding="utf-8") + "|" + (folder / "val.txt").read_text(encoding="utf-8")
+    return load_split(lab.data_dir, dataset_id, "train") + "|" + load_split(lab.data_dir, dataset_id, "val")
 
 
 # ---------------------------------------------------------------- search and detail

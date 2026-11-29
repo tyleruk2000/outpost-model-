@@ -30,6 +30,7 @@ from pathlib import Path
 import torch
 from torch import Tensor, nn
 
+from modellab.datasets.shards import EpochOrder, TokenSource
 from modellab.errors import LabError
 from modellab.kinds.base import TrainContext
 from modellab.model.gpt import GPT, GPTConfig
@@ -58,18 +59,25 @@ GLOBAL_RNG_LOCK = threading.RLock()
 
 # [excerpt: get_batch]
 def get_batch(
-    ids: Tensor, batch_size: int, block_size: int, generator: torch.Generator
+    ids: Tensor | TokenSource,
+    batch_size: int,
+    block_size: int,
+    generator: torch.Generator,
+    starts: Tensor | None = None,
 ) -> tuple[Tensor, Tensor]:
     """Cut `batch_size` random windows of `block_size` tokens out of `ids` (N,).
 
-    Returns the inputs (B, T) and the targets (B, T): each target is the token one
-    place after its input, so the model learns to predict what comes next at every
-    position of every window at once.
+    `ids` is the split's token ids: a tensor, or the `TokenSource` that reads them from
+    their shards on disk (`datasets/shards.py`), which slices the same way. Returns the
+    inputs (B, T) and the targets (B, T): each target is the token one place after its
+    input, so the model learns to predict what comes next at every position of every
+    window at once. `starts` (B,), if given, says where the windows start instead.
     """
     # A window starts anywhere that leaves room for its T inputs and one more token
     # for the last target. Random starts mean the model sees the text in a different
     # order every time, rather than memorising one fixed sequence of batches.
-    starts = torch.randint(0, len(ids) - block_size, (batch_size,), generator=generator)  # (B,)
+    if starts is None:
+        starts = torch.randint(0, len(ids) - block_size, (batch_size,), generator=generator)  # (B,)
     inputs = torch.stack([ids[start : start + block_size] for start in starts])  # (B, T)
     targets = torch.stack([ids[start + 1 : start + 1 + block_size] for start in starts])  # (B, T)
     return inputs, targets
@@ -208,7 +216,7 @@ def update_weights(model: GPT, optimiser: torch.optim.Optimizer, lr: float, grad
 
 # [excerpt: evaluate]
 def estimate_loss(
-    model: GPT, ids: Tensor, batch_size: int, block_size: int, seed: int, device: str
+    model: GPT, ids: Tensor | TokenSource, batch_size: int, block_size: int, seed: int, device: str
 ) -> float:
     """The model's average loss over `EVAL_BATCHES` random batches of `ids`, without learning."""
     # Its own generator, seeded the same at every evaluation: every evaluation
@@ -436,6 +444,13 @@ def train_gpt(ctx: TrainContext) -> None:
     # The batches are drawn on the CPU whatever the device, so a seed means the same
     # batches everywhere.
     generator = torch.Generator().manual_seed(config["seed"])
+    # Random windows, the lab's default, unless the run samples in epochs: then every
+    # window start comes once per pass, in a shuffled order, as most real training
+    # reads its data (see `EpochOrder`). Left out, a window can come twice before
+    # another comes once; over many steps both see the text about equally often.
+    epochs = None
+    if config.get("sampling") == "epochs":
+        epochs = EpochOrder(len(ctx.train_ids) - block_size, batch_size, config["seed"])
 
     completed = 0  # how many optimiser updates have been made
     if ctx.resume_step is not None:
@@ -456,7 +471,8 @@ def train_gpt(ctx: TrainContext) -> None:
 
         step = completed + 1
         started = time.perf_counter()
-        inputs, targets = get_batch(ctx.train_ids, batch_size, block_size, generator)  # (B, T) each
+        starts = None if epochs is None else epochs.starts(step)  # (B,), or None for random ones
+        inputs, targets = get_batch(ctx.train_ids, batch_size, block_size, generator, starts)  # (B, T) each
         # The learning rate for this step: still warming up, or decaying. The warm-up
         # reaches the full rate at step `warmup_steps`, and step 1 already moves a little.
         lr = lr_at(step, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"], total_steps=steps)
@@ -468,17 +484,18 @@ def train_gpt(ctx: TrainContext) -> None:
         check_finite(loss, grad_norm, step)
         completed = step
 
-        ctx.report(
-            {
-                "type": "run.step",
-                "run_id": ctx.run.id,
-                "step": step,
-                "loss": loss,
-                "lr": lr,
-                "grad_norm": grad_norm,
-                "tokens_per_s": batch_size * block_size / seconds,
-            }
-        )
+        row = {
+            "type": "run.step",
+            "run_id": ctx.run.id,
+            "step": step,
+            "loss": loss,
+            "lr": lr,
+            "grad_norm": grad_norm,
+            "tokens_per_s": batch_size * block_size / seconds,
+        }
+        if epochs is not None:
+            row["epoch"] = epochs.epoch(step)  # which pass over the windows, from 1
+        ctx.report(row)
         is_last = step == steps
         if step % config["eval_interval"] == 0 or is_last:
             ctx.report(evaluate(ctx, model, step))

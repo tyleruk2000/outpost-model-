@@ -40,7 +40,8 @@ from torch import Tensor
 
 from modellab import hardware
 from modellab.config import pick_device
-from modellab.datasets.encoded import encoded_split
+from modellab.datasets.encoded import token_source
+from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.errors import LabError
 from modellab.events import EventBus
 from modellab.kinds import registry
@@ -70,8 +71,8 @@ class TrainInputs:
     brings its own."""
 
     tokeniser: Tokeniser | None
-    train_ids: Tensor | None  # (N_train,): the training split, as token ids
-    val_ids: Tensor | None  # (N_val,): the validation split, as token ids
+    train_ids: Tensor | TokenSource | None  # (N_train,): the training split, as token ids
+    val_ids: Tensor | TokenSource | None  # (N_val,): the validation split, as token ids
 
     def sizes(self) -> tuple[int, int]:
         """How many tokens each split has, 0 when the kind brings its own data."""
@@ -83,18 +84,20 @@ class TrainInputs:
 def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
     """Load the tokeniser named in `config` and both splits of its dataset as token ids.
 
-    The ids are encoded once per dataset and tokeniser and kept (`datasets/encoded.py`),
-    a byte-pair encode in a child process, so a run starting does not slow one training.
+    The ids are encoded once per dataset and tokeniser and kept as shards
+    (`datasets/encoded.py`), a byte-pair encode in a child process, so a run starting
+    does not slow one training; each split is a `TokenSource` reading them.
     A config without both a `dataset_id` and a `tokeniser_id` belongs to a kind that
     brings its own tokeniser and data, and gets Nones. Raises `tokeniser_not_found`,
-    `tokeniser_not_ready`, `dataset_not_found` or `encoding_failed`.
+    `tokeniser_not_ready`, `dataset_not_found`, `encoding_failed` or `bad_sampling`.
     """
     if "dataset_id" not in config or "tokeniser_id" not in config:
         return TrainInputs(tokeniser=None, train_ids=None, val_ids=None)
+    check_sampling(config)
     tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
 
-    def encode(split) -> Tensor:
-        return encoded_split(data_dir, config["dataset_id"], config["tokeniser_id"], split)  # (N,)
+    def encode(split) -> TokenSource:
+        return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split)  # (N,)
 
     return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
 

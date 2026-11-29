@@ -1,23 +1,31 @@
 """Datasets kept under `<data>/datasets/<id>/`: reading, listing and deleting them.
 
-Each dataset directory holds `info.json` (a `DatasetInfo`), `train.txt` and `val.txt`,
+Each dataset directory holds `info.json` (a `DatasetInfo`: the dataset's manifest),
+`data/` with its records, Parquet files of passages for each split (`records.py`),
 `sources/` with a copy of each uploaded, pasted or downloaded file it was made from
-(see `sources.py` for the kinds of source), and `encoded/`, its splits as token ids
-(`encoded.py`). Source folders are only ever read. How a dataset is made, in the
-request or in the background, is in `builds.py`; only a "ready" dataset can be used
-(`get_dataset`).
+(see `sources.py` for the kinds of source), and `encoded/`, its splits as token ids in
+binary shards (`encoded.py`, `shards.py`). Source folders are only ever read. How a
+dataset is made, in the request or in the background, is in `builds.py`; only a
+"ready" dataset can be used (`get_dataset`).
+
+A dataset made before records existed (`format_version` 1) keeps its splits as
+`train.txt` and `val.txt`, and is read from them as before; it is converted to
+records only when the person asks (`convert_dataset`), and its text files are kept
+until they remove them (`remove_old_files`).
 """
 
+import hashlib
 import json
 import os
 import re
 import shutil
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from modellab.datasets import records
 from modellab.errors import LabError
 
 SAMPLE_PATH = Path(__file__).with_name("sample.txt")
@@ -55,6 +63,18 @@ class DatasetInfo:
     stats: dict | None = None  # `sources.TextStats` of the text read
     status: Status = "ready"
     error: dict | None = None  # {"code", "message", "hint"} when the status is "failed"
+    # The manifest of its records (`records.describe`); a dataset kept as text files
+    # (format 1) has none of these. `data_files`: [{"path", "split", "rows", "bytes",
+    # "sha256"}]; `splits`: {"train"/"validation": {"rows", "chars", "text_sha256"}};
+    # `cleaning`: the funnel (`pipeline.Cleaner.funnel`); `converted`: {"at",
+    # "old_files": [...], "old_files_kept"} for one converted from text files.
+    format_version: int = 1
+    data_files: list[dict] = field(default_factory=list)
+    splits: dict | None = None
+    split_rule: dict | None = None
+    cleaning: dict | None = None
+    fingerprint: str | None = None
+    converted: dict | None = None
 
 
 def _datasets_dir(data_dir: Path) -> Path:
@@ -108,6 +128,7 @@ def create_dataset(
     source_dir: str | None = None,
     sources: list | None = None,
     bus=None,
+    cleaning: list | None = None,
 ) -> DatasetInfo:
     """Make a dataset from `sources` (see `sources.Source`), or, without them, from the
     text files under `source_dir` (the built-in sample if that is None too).
@@ -117,7 +138,8 @@ def create_dataset(
     announced on `bus`. Raises at once for a source that cannot be used
     (`source_not_found`, `source_contains_data`, `upload_not_found`,
     `public_text_not_found`, `fetch_failed` for an address that is not allowed) and,
-    for a dataset made here, `source_empty`.
+    for a dataset made here, `source_empty`. `cleaning` names the cleaning steps to
+    apply (`pipeline.CleaningStep`s or their dicts), none by default.
     """
     from modellab.datasets import builds  # here: `builds` imports this module
 
@@ -131,8 +153,9 @@ def create_dataset(
         val_chars=0,
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         preview="",
+        format_version=records.FORMAT_VERSION,
     )
-    return builds.create(data_dir, info, source_dir, sources, bus)
+    return builds.create(data_dir, info, source_dir, sources, bus, cleaning)
 
 
 def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
@@ -212,12 +235,29 @@ def list_datasets(data_dir: Path) -> list[DatasetInfo]:
     return sorted(found, key=lambda info: info.created_at, reverse=True)
 
 
-def load_split(data_dir: Path, dataset_id: str, split: Literal["train", "val"]) -> str:
-    """The training or validation text of a ready dataset, exactly as stored."""
+def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val"]) -> dict:
+    """Where a ready dataset's split is kept, in a form a child process can be given:
+    `{"kind": "records", "files": [paths]}` or, for a dataset kept as text files,
+    `{"kind": "text", "path": path}`."""
     if split not in ("train", "val"):
         raise ValueError(f"split must be 'train' or 'val', not {split!r}")
-    get_dataset(data_dir, dataset_id)  # raises dataset_not_ready
-    return (_dataset_dir(data_dir, dataset_id) / f"{split}.txt").read_bytes().decode("utf-8")
+    directory = _dataset_dir(data_dir, info.id)
+    if info.format_version >= 2:
+        return {"kind": "records", "files": [str(path) for path in records.split_files(directory, info.data_files, split)]}
+    return {"kind": "text", "path": str(directory / f"{split}.txt")}
+
+
+def read_source(source: dict) -> str:
+    """The text a `split_source` describes (records rebuilt into the split's text)."""
+    if source["kind"] == "records":
+        return records.read_split_text([Path(path) for path in source["files"]])
+    return Path(source["path"]).read_bytes().decode("utf-8")
+
+
+def load_split(data_dir: Path, dataset_id: str, split: Literal["train", "val"]) -> str:
+    """The training or validation text of a ready dataset, exactly as it was made."""
+    info = get_dataset(data_dir, dataset_id)  # raises dataset_not_ready
+    return read_source(split_source(data_dir, info, split))
 
 
 def _users(data_dir: Path, dataset_id: str) -> list[str]:
@@ -275,3 +315,103 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
                 status=500,
             ) from error
     _remove_folder(staged, f"the dataset {dataset_id}")
+
+
+def convert_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
+    """Convert a dataset kept as `train.txt` and `val.txt` (format 1) to records
+    (`records.py`), only when the person asks. Its text files are kept, untouched,
+    until they remove them (`remove_old_files`); its runs, tokenisers and everything
+    else stay as they are.
+
+    The documents are found again from the lengths in its `files` list (each split's
+    part of a file is known from the file's length), so the records say which file each
+    passage came from; if the lengths do not add up, each split is kept as one
+    document. The records' text is checked against the text files before anything is
+    changed. Raises `dataset_already_records` (409) for a dataset that has them.
+    """
+    from modellab.datasets import builds
+
+    info = get_dataset(data_dir, dataset_id)
+    if info.format_version >= 2:
+        raise LabError(
+            "dataset_already_records",
+            f"The dataset {info.name!r} is already kept as records, so there is nothing to convert.",
+            "Only a dataset made before records existed can be converted.",
+            status=409,
+        )
+    directory = _dataset_dir(data_dir, dataset_id)
+    staging = directory / f".data-converting-{uuid.uuid4().hex[:8]}"
+    staging.mkdir()
+    try:
+        results, old_hashes = {}, {}
+        for split in ("train", "val"):
+            data = (directory / f"{split}.txt").read_bytes()
+            old_hashes[records.FILE_SPLITS[split]] = hashlib.sha256(data).hexdigest()
+            text = data.decode("utf-8")
+            writer = records.SplitWriter(staging, split)
+            parts = records.old_parts(info.files, text, VALIDATION_FRACTION, held_back=split == "val")
+            if parts is None:
+                writer.add(0, 0, f"{split}.txt", 0, text)
+            else:
+                for doc_index, offset, part in parts:
+                    entry = info.files[doc_index]
+                    writer.add(doc_index, entry.get("source", 0), entry["path"], offset, part)
+            results[split] = writer.close()
+        manifest = records.describe(results["train"], results["val"])
+        if {name: split["text_sha256"] for name, split in manifest["splits"].items()} != old_hashes:
+            raise LabError(
+                "conversion_failed",
+                f"The records made from the dataset {info.name!r} do not give back its text, so it was not converted.",
+                "Nothing was changed. Keep using it as it is.",
+                status=500,
+            )
+        with builds._builds_lock:  # so it cannot be deleted half-way through
+            current = get_dataset(data_dir, dataset_id)
+            if current.format_version >= 2:
+                raise LabError("dataset_already_records", f"The dataset {info.name!r} was converted meanwhile.",
+                               "Nothing more to do.", status=409)  # fmt: skip
+            os.rename(staging, directory / records.DATA_FOLDER)
+            converted = replace(
+                current,
+                **manifest,
+                converted={
+                    "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    "old_files": ["train.txt", "val.txt"],
+                    "old_files_kept": True,
+                },
+            )
+            _write_json(directory / "info.json", asdict(converted))
+        return converted
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def remove_old_files(data_dir: Path, dataset_id: str) -> DatasetInfo:
+    """Delete the `train.txt` and `val.txt` a converted dataset kept, once its records
+    are checked against its manifest. Raises `no_old_files` (409) for a dataset with none
+    to remove and `records_damaged` (409) if a record file does not match."""
+    from modellab.datasets import builds
+
+    with builds._builds_lock:
+        info = get_dataset(data_dir, dataset_id)
+        if info.format_version < 2 or not (info.converted or {}).get("old_files_kept"):
+            raise LabError(
+                "no_old_files",
+                f"The dataset {info.name!r} has no old text files to remove.",
+                "Only a dataset converted to records keeps its old text files.",
+                status=409,
+            )
+        directory = _dataset_dir(data_dir, dataset_id)
+        problems = records.check_files(directory, info.data_files)
+        if problems:
+            raise LabError(
+                "records_damaged",
+                f"The old text files were kept because the records do not match the manifest: {'; '.join(problems)}.",
+                "Keep the text files; delete the dataset and make it again to have new records.",
+                status=409,
+            )
+        for name in info.converted["old_files"]:
+            (directory / name).unlink(missing_ok=True)
+        info = replace(info, converted={**info.converted, "old_files_kept": False})
+        _write_json(directory / "info.json", asdict(info))
+        return info

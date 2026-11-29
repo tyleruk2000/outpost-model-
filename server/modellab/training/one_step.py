@@ -44,6 +44,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+from modellab.datasets.shards import EpochOrder, TokenSource
 from modellab.datasets.store import get_dataset
 from modellab.errors import LabError
 from modellab.kinds import registry
@@ -303,8 +304,9 @@ class _Session:
     optimiser: torch.optim.AdamW
     groups: dict[int, dict]  # each parameter's optimiser group, by the parameter's id
     tokeniser: Tokeniser
-    train_ids: Tensor  # (N_train,)
+    train_ids: Tensor | TokenSource  # (N_train,)
     batches: torch.Generator  # the run's own batch generator, for `seed` None
+    epochs: EpochOrder | None  # the run's order of windows, for `seed` None, if it samples in epochs
     rng_state: Tensor  # the global generator's state where this session left it
     completed: int  # the checkpoint's step (0 from fresh weights)
     taken: int = 0  # how many steps the session has taken
@@ -471,6 +473,11 @@ def _new_session(key: tuple, run: RunInfo, store: RunStore, inputs: TrainInputs,
         tokeniser=inputs.tokeniser,
         train_ids=inputs.train_ids,
         batches=batches,
+        epochs=(
+            EpochOrder(len(inputs.train_ids) - config["block_size"], config["batch_size"], config["seed"])
+            if config.get("sampling") == "epochs"
+            else None
+        ),
         rng_state=torch.get_rng_state(),
         completed=completed,
     )
@@ -555,10 +562,12 @@ def one_step(
                     torch.set_rng_state(session.rng_state)
                 for k in range(session.taken, steps):
                     batches = session.batches if seed is None else torch.Generator().manual_seed(seed + k)
-                    batch_inputs, batch_targets = get_batch(
-                        session.train_ids, batch_size, block_size, batches
-                    )  # (B, T) each
                     number_of_step = session.completed + k + 1
+                    # A run sampling in epochs draws its next windows from its own order.
+                    starts = session.epochs.starts(number_of_step) if seed is None and session.epochs else None
+                    batch_inputs, batch_targets = get_batch(
+                        session.train_ids, batch_size, block_size, batches, starts
+                    )  # (B, T) each
                     lr = lr_at(
                         number_of_step,
                         base_lr=config["learning_rate"],

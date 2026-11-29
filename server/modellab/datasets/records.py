@@ -1,0 +1,274 @@
+"""A dataset's text as records: Parquet files of passages, with fixed splits and a manifest.
+
+This is the form real training data is kept in between "raw sources" and "token ids":
+one row per passage of cleaned text, in a columnar file format (Apache Parquet), the
+training and validation splits fixed in separate files, and a manifest saying what is
+in each file and how it was made. Under `datasets/<id>/`:
+
+- `data/train-0000N-of-0000M.parquet` and `data/validation-0000N-of-0000M.parquet`,
+  each about `PIECE_BYTES` of text at most, the Hugging Face Hub's own naming;
+- `info.json`, the manifest (`store.DatasetInfo`): the files with their sizes, row
+  counts and SHA-256 hashes, the sources and their provenance, the cleaning steps
+  applied (`pipeline.py`), the split rule, and the dataset's fingerprint.
+
+Each row holds `text` (the passage), `source` (the index of the source it came from),
+`doc` (the file, page or Hub split it came from, as listed in `files`), `doc_index`
+(that document's place in `files`), `position` (where the passage starts in the
+document, in characters) and `chars` (its length).
+
+The text a model trains on is exactly what the lab has always made (`store.split_texts`):
+each document's part of a split, documents joined by a blank line. A passage keeps the
+blank line that ended it, so a document's rows put end to end are its part again, and
+a part that is empty (a very short document has no validation text) is one empty row,
+so the joins between documents come back too. `read_split_text` rebuilds the text this
+way; the split's `text_sha256` in the manifest is the hash of that text, the same as
+the hash of the `train.txt` or `val.txt` an older dataset kept.
+
+Writing needs `pyarrow`, imported only inside the functions that use it, so neither
+the server's start-up nor a request that does not read records loads it (about 70 ms
+the first time it is imported).
+"""
+
+import hashlib
+import os
+import re
+from collections.abc import Iterator
+from pathlib import Path
+
+FORMAT_VERSION = 2  # the manifest's format: 1 is a dataset kept as train.txt and val.txt
+DATA_FOLDER = "data"
+# How a split is named in a file name (as on the Hub) and in the lab's API.
+FILE_SPLITS = {"train": "train", "val": "validation"}
+PIECE_BYTES = 64 * 1024**2  # a file is closed once it holds about this much text
+PASSAGE_CHARS = 100_000  # the longest passage kept in one row; a longer one is cut
+ROW_GROUP_CHARS = 1_000_000  # text buffered before it is written out as a row group
+SEPARATOR = "\n\n"  # between two documents of a split (as `store.SEPARATOR`)
+
+# A passage ends after a blank line (two or more line breaks, either kind).
+_BREAK = re.compile(r"(?:\r?\n){2,}")
+
+SPLIT_RULE = {
+    "rule": "The last 10% of each document, by characters, is held back for validation.",
+    "validation_fraction": 0.1,
+    "unit": "document",
+    "seed": None,  # the rule takes nothing at random, so there is no seed
+}
+
+
+def passages(text: str, start: int = 0) -> Iterator[tuple[int, str]]:
+    """Cut `text` into passages: (where each starts, plus `start`; its text).
+
+    A passage ends after a blank line, which it keeps, and is at most `PASSAGE_CHARS`
+    long; put end to end the passages are `text` exactly. Empty text gives nothing.
+    """
+    begin = 0
+    ends = [match.end() for match in _BREAK.finditer(text)]
+    if not ends or ends[-1] != len(text):
+        ends.append(len(text))
+    for end in ends:
+        while end - begin > PASSAGE_CHARS:
+            yield start + begin, text[begin : begin + PASSAGE_CHARS]
+            begin += PASSAGE_CHARS
+        if end > begin:
+            yield start + begin, text[begin:end]
+            begin = end
+
+
+def file_sha256(path: Path) -> str:
+    """The SHA-256 of a file's bytes, read a megabyte at a time."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        while block := file.read(1024 * 1024):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def fingerprint(files: list[dict]) -> str:
+    """The dataset's fingerprint: a SHA-256 over its files' names and hashes, so it
+    changes when any byte of any file does, and only then."""
+    lines = sorted(f"{entry['path']} {entry['sha256']}" for entry in files)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def _schema():
+    import pyarrow
+
+    return pyarrow.schema([
+        ("text", pyarrow.string()),
+        ("source", pyarrow.int32()),
+        ("doc", pyarrow.string()),
+        ("doc_index", pyarrow.int32()),
+        ("position", pyarrow.int64()),
+        ("chars", pyarrow.int64()),
+    ])  # fmt: skip
+
+
+class SplitWriter:
+    """Writes one split's records into `folder`, a document's part at a time.
+
+    Files are written under temporary names and given their final names
+    (`train-00001-of-00002.parquet`) by `close`, once it is known how many there are.
+    """
+
+    def __init__(self, folder: Path, split: str) -> None:
+        self.folder = Path(folder)
+        self.name = FILE_SPLITS[split]
+        self.rows = 0
+        self.chars = 0  # of the split's text, joins between documents included
+        self._text_hash = hashlib.sha256()
+        self._docs = 0
+        self._columns: dict[str, list] = {name: [] for name in ("text", "source", "doc", "doc_index", "position", "chars")}
+        self._buffered = 0
+        self._writer = None
+        self._file_text = 0  # characters of text in the file being written
+        self._temporary: list[Path] = []
+
+    def add(self, doc_index: int, source: int, doc: str, offset: int, part: str) -> None:
+        """Add one document's part of this split (`part`, which starts at `offset` in the document)."""
+        joiner = SEPARATOR if self._docs else ""
+        self._docs += 1
+        self._text_hash.update((joiner + part).encode("utf-8"))
+        self.chars += len(joiner) + len(part)
+        pieces = list(passages(part, offset)) or [(offset, "")]  # an empty part is still a row
+        for position, text in pieces:
+            for name, value in (("text", text), ("source", source), ("doc", doc), ("doc_index", doc_index),
+                                ("position", position), ("chars", len(text))):  # fmt: skip
+                self._columns[name].append(value)
+            self._buffered += len(text)
+            self.rows += 1
+            if self._buffered >= ROW_GROUP_CHARS:
+                self._flush()
+
+    def _flush(self) -> None:
+        import pyarrow
+        import pyarrow.parquet
+
+        if not self._columns["text"]:
+            return
+        if self._writer is None:
+            path = self.folder / f".{self.name}-{len(self._temporary):05d}.parquet.tmp"
+            self._temporary.append(path)
+            self._writer = pyarrow.parquet.ParquetWriter(path, _schema())
+        table = pyarrow.table(self._columns, schema=_schema())
+        self._writer.write_table(table)
+        self._file_text += self._buffered
+        self._columns = {name: [] for name in self._columns}
+        self._buffered = 0
+        if self._file_text >= PIECE_BYTES:
+            self._writer.close()
+            self._writer, self._file_text = None, 0
+
+    def close(self) -> dict:
+        """Finish the split's files; returns `{"files", "rows", "chars", "text_sha256"}`,
+        each file as `{"path" (from the dataset's folder), "split", "rows", "bytes", "sha256"}`."""
+        import pyarrow.parquet
+
+        self._flush()
+        if self._writer is not None:
+            self._writer.close()
+            self._writer = None
+        files = []
+        count = len(self._temporary)
+        for index, temporary in enumerate(self._temporary):
+            final = self.folder / f"{self.name}-{index:05d}-of-{count:05d}.parquet"
+            os.replace(temporary, final)
+            files.append({
+                "path": f"{DATA_FOLDER}/{final.name}",
+                "split": self.name,
+                "rows": pyarrow.parquet.ParquetFile(final).metadata.num_rows,
+                "bytes": final.stat().st_size,
+                "sha256": file_sha256(final),
+            })  # fmt: skip
+        return {"files": files, "rows": self.rows, "chars": self.chars, "text_sha256": self._text_hash.hexdigest()}
+
+
+def describe(train: dict, val: dict) -> dict:
+    """The manifest's part about the records, from the two `SplitWriter.close` results:
+    `format_version`, `data_files`, `splits`, `split_rule` and `fingerprint`."""
+    files = train["files"] + val["files"]
+    return {
+        "format_version": FORMAT_VERSION,
+        "data_files": files,
+        "splits": {
+            FILE_SPLITS[split]: {"rows": result["rows"], "chars": result["chars"], "text_sha256": result["text_sha256"]}
+            for split, result in (("train", train), ("val", val))
+        },
+        "split_rule": dict(SPLIT_RULE),
+        "fingerprint": fingerprint(files),
+    }
+
+
+def split_files(directory: Path, data_files: list[dict], split: str) -> list[Path]:
+    """The Parquet files of one split ("train" or "val"), in order."""
+    name = FILE_SPLITS[split]
+    return [Path(directory) / entry["path"] for entry in data_files if entry["split"] == name]
+
+
+def iter_rows(paths: list[Path], columns: list[str] | None = None, batch_rows: int = 4096) -> Iterator[dict]:
+    """Every row of the files at `paths`, in order, as a dict of the `columns` asked for."""
+    import pyarrow.parquet
+
+    for path in paths:
+        for batch in pyarrow.parquet.ParquetFile(path).iter_batches(batch_size=batch_rows, columns=columns):
+            yield from batch.to_pylist()
+
+
+def read_split_text(paths: list[Path]) -> str:
+    """The split's text, rebuilt from its records exactly as it was made: each
+    document's rows put end to end, documents joined by a blank line."""
+    import pyarrow.parquet
+
+    pieces: list[str] = []
+    last_doc = None
+    for path in paths:
+        for batch in pyarrow.parquet.ParquetFile(path).iter_batches(batch_size=65_536, columns=["text", "doc_index"]):
+            texts = batch.column("text").to_pylist()
+            docs = batch.column("doc_index").to_pylist()
+            for text, doc in zip(texts, docs, strict=True):
+                if last_doc is not None and doc != last_doc:
+                    pieces.append(SEPARATOR)
+                pieces.append(text)
+                last_doc = doc
+    return "".join(pieces)
+
+
+def first_rows(path: Path, count: int) -> list[dict]:
+    """The first `count` rows of one Parquet file (for showing what a record looks like)."""
+    import pyarrow.parquet
+
+    for batch in pyarrow.parquet.ParquetFile(path).iter_batches(batch_size=count):
+        return batch.to_pylist()
+    return []
+
+
+def check_files(directory: Path, data_files: list[dict]) -> list[str]:
+    """What does not match the manifest: for each file missing, of another size or hash, a line."""
+    problems = []
+    for entry in data_files:
+        path = Path(directory) / entry["path"]
+        if not path.is_file():
+            problems.append(f"{entry['path']} is missing")
+        elif path.stat().st_size != entry["bytes"] or file_sha256(path) != entry["sha256"]:
+            problems.append(f"{entry['path']} has changed since it was made")
+    return problems
+
+
+def old_parts(files: list[dict], text: str, fraction: float, held_back: bool) -> list[tuple[int, int, str]] | None:
+    """An old dataset's split text cut back into its documents' parts, from the lengths
+    in its `files` list: [(doc_index, offset in the document, part)], or None if the
+    lengths do not add up to `text` (then it is kept as one document).
+
+    `held_back` is True for the validation split (the last `fraction` of each file).
+    """
+    parts, at = [], 0
+    for index, entry in enumerate(files):
+        chars = entry["chars"]
+        cut = chars - int(chars * fraction)
+        offset, length = (cut, chars - cut) if held_back else (0, cut)
+        if index:
+            if text[at : at + len(SEPARATOR)] != SEPARATOR:
+                return None
+            at += len(SEPARATOR)
+        parts.append((index, offset, text[at : at + length]))
+        at += length
+    return parts if at == len(text) else None

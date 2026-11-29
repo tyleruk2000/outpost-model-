@@ -1,0 +1,203 @@
+"""Token ids in flat binary shards, and the loader that draws training windows from them.
+
+Real training does not tokenise text as it trains: the whole dataset is encoded once
+into token ids and kept as flat binary files ("shards"), which the training loop's
+data loader then reads from, usually by mapping them into memory. The lab does the
+same. Under `datasets/<id>/encoded/<tokeniser_id>/`:
+
+- `train-00000.bin`, `train-00001.bin`, ... and `validation-00000.bin`, ...: each a run of
+  token ids, nothing else, as unsigned little-endian integers of 16 bits when the
+  vocabulary fits (at most 65,536 tokens) and 32 bits otherwise; about `SHARD_BYTES`
+  each. A shard's ids follow on from the one before: the split is one long sequence.
+- `manifest.json`: the dtype, the tokeniser (id, vocabulary size and the SHA-256 of its
+  `tokeniser.json`), and for each split its token count, its shards (file, tokens,
+  SHA-256, where in the text it ends) and what it was made from (the dataset's
+  fingerprint and the sizes and times of its files), so a stale encode is never used.
+
+`encoded.py` makes them (a byte-pair encode in a child process, shard by shard,
+resumable). This module reads them:
+
+- `TokenSource` is one split's ids as one sequence. A small split is read into memory
+  whole; a larger one is mapped (`numpy.memmap`), so only the windows asked for are
+  read from disk. Slicing it gives int64 tensors, as slicing a tensor of the ids does,
+  so the training loop's `get_batch` draws exactly the same windows from it as from
+  the ids in memory, for the same seed.
+- `EpochOrder` is the second way of choosing windows: every window start once per pass
+  over the data ("epoch"), in a shuffled order, instead of the lab's default of
+  independent random starts.
+
+Sharing and deleting: a `TokenSource` never changes once made, so any number of threads
+may read it at once. Shards are never written in place: a new encode writes new files
+and renames them over the old names, so a reader's map keeps the file it opened. When
+a dataset is deleted while a reader still holds a map, the files disappear from the
+folder but, on Linux and macOS, the mapped data stays readable until the reader lets it
+go; on Windows the folder cannot be removed while a file in it is mapped, and the
+delete fails (`delete_failed`) instead.
+"""
+
+import bisect
+import json
+from pathlib import Path
+
+import numpy
+import torch
+from torch import Tensor
+
+from modellab.errors import LabError
+
+SHARD_BYTES = 64 * 1024**2  # about this many bytes of ids per shard
+MAP_ABOVE_BYTES = 16 * 1024**2  # a split larger than this is mapped, not read into memory
+MANIFEST = "manifest.json"
+SAMPLING_MODES = ("random", "epochs")
+
+_NUMPY_TYPES = {"uint16": numpy.dtype("<u2"), "uint32": numpy.dtype("<u4")}
+
+
+def dtype_for(vocab_size: int) -> str:
+    """The narrowest unsigned type every id of a `vocab_size` vocabulary fits in."""
+    return "uint16" if vocab_size <= 2**16 else "uint32"
+
+
+def shard_tokens(dtype: str) -> int:
+    """How many ids a shard of `dtype` holds at most."""
+    return SHARD_BYTES // _NUMPY_TYPES[dtype].itemsize
+
+
+def read_manifest(folder: Path) -> dict | None:
+    """The shards' manifest in `folder`, or None if there is none or it cannot be read."""
+    try:
+        manifest = json.loads((Path(folder) / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
+class TokenSource:
+    """One split's token ids, read from its shards: `len(source)` ids, and
+    `source[start:stop]` an int64 tensor of the ids from `start` up to `stop`, which may
+    run across shards.
+
+    Immutable once made, so it is safe to share between threads for reading.
+    """
+
+    def __init__(self, arrays: list[numpy.ndarray]) -> None:
+        self._arrays = [array for array in arrays if len(array)]
+        self._offsets = [0]  # where each array starts in the sequence, and where the last ends
+        for array in self._arrays:
+            self._offsets.append(self._offsets[-1] + len(array))
+
+    @classmethod
+    def open(cls, folder: Path, shards: list[dict], dtype: str, map_above: int | None = None) -> "TokenSource":
+        """The ids of `shards` (manifest entries: `file`, `tokens`) in `folder`, read
+        into memory if they come to at most `map_above` bytes (`MAP_ABOVE_BYTES`), else mapped."""
+        kind = _NUMPY_TYPES[dtype]
+        limit = MAP_ABOVE_BYTES if map_above is None else map_above
+        whole = sum(shard["tokens"] for shard in shards) * kind.itemsize <= limit
+        arrays = []
+        for shard in shards:
+            if shard["tokens"] == 0:
+                continue  # an empty file cannot be mapped; it holds nothing anyway
+            path = Path(folder) / shard["file"]
+            if whole:
+                arrays.append(numpy.fromfile(path, dtype=kind, count=shard["tokens"]))
+            else:
+                arrays.append(numpy.memmap(path, dtype=kind, mode="r", shape=(shard["tokens"],)))
+        return cls(arrays)
+
+    @classmethod
+    def from_ids(cls, ids: Tensor | list[int], vocab_size: int) -> "TokenSource":
+        """The ids given, held in memory in the type a shard would hold them (for tests and small texts)."""
+        values = ids.tolist() if isinstance(ids, Tensor) else list(ids)
+        return cls([numpy.array(values, dtype=_NUMPY_TYPES[dtype_for(vocab_size)])])
+
+    def __len__(self) -> int:
+        return self._offsets[-1]
+
+    @property
+    def mapped(self) -> bool:
+        """Whether any of the ids are read from a mapped file rather than held in memory."""
+        return any(isinstance(array, numpy.memmap) for array in self._arrays)
+
+    def read(self, start: int, stop: int) -> numpy.ndarray:
+        """The ids from `start` up to `stop` (0 <= start <= stop <= len), in their stored type."""
+        if start >= stop:
+            return numpy.zeros(0, dtype=self._arrays[0].dtype if self._arrays else numpy.uint16)
+        first = bisect.bisect_right(self._offsets, start) - 1  # the array `start` falls in
+        parts = []
+        while start < stop:
+            begin, end = self._offsets[first], self._offsets[first + 1]
+            parts.append(self._arrays[first][start - begin : min(stop, end) - begin])
+            start = min(stop, end)
+            first += 1
+        return parts[0] if len(parts) == 1 else numpy.concatenate(parts)
+
+    def __getitem__(self, key: slice) -> Tensor:
+        if not isinstance(key, slice) or key.step not in (None, 1):
+            raise TypeError("a TokenSource is read by a slice without a step, as ids[start:stop]")
+        # `get_batch` slices with 0-d tensors, as it does a tensor; `int` takes them.
+        start = None if key.start is None else int(key.start)
+        stop = None if key.stop is None else int(key.stop)
+        start, stop, _ = slice(start, stop).indices(len(self))
+        # int64, as the model's embedding expects and as a tensor of the ids would give.
+        return torch.from_numpy(self.read(start, max(start, stop)).astype(numpy.int64))  # (stop - start,)
+
+    def tensor(self) -> Tensor:
+        """Every id, in memory, as one int64 tensor (N,)."""
+        return self[0 : len(self)]
+
+
+def check_sampling(config: dict) -> str:
+    """The run's sampling mode ("random" unless it says "epochs"); `bad_sampling` if it names another."""
+    mode = config.get("sampling", "random")
+    if mode not in SAMPLING_MODES:
+        raise LabError(
+            "bad_sampling",
+            f"There is no sampling mode {mode!r}.",
+            "Choose random windows (\"random\") or every window once per pass (\"epochs\").",
+        )
+    return mode
+
+
+class EpochOrder:
+    """Window starts for sampling in epochs: every start in `range(starts)` once per
+    pass, in an order shuffled afresh for each pass, `batch_size` starts a step.
+
+    Real training mostly reads its data this way, without replacement: every example
+    is seen once per epoch (and large language models are often trained for about one
+    epoch over a huge dataset), so none is seen twice before all have been seen once.
+    The lab's default, independent random starts, may draw a window twice before
+    another once; over many steps the two see the text about equally often.
+
+    The order of pass `e` comes from a generator seeded with the run's seed and `e`, so
+    the starts of any step can be worked out again from the step alone: a run carried on
+    from a checkpoint continues the same order. Each pass's order is one int32 per
+    start, made when the pass is first reached.
+    """
+
+    def __init__(self, starts: int, batch_size: int, seed: int) -> None:
+        if starts <= 0:
+            raise ValueError("there must be at least one window start")
+        self.count, self.batch_size, self.seed = starts, batch_size, seed
+        self._orders: dict[int, Tensor] = {}
+
+    def _order(self, epoch: int) -> Tensor:
+        """The shuffled starts (count,) of pass `epoch` (from 0); the latest two are kept."""
+        if epoch not in self._orders:
+            generator = torch.Generator().manual_seed(self.seed * 1_000_003 + epoch)
+            self._orders[epoch] = torch.randperm(self.count, generator=generator, dtype=torch.int32)
+            for old in [key for key in self._orders if key < epoch - 1]:
+                del self._orders[old]
+        return self._orders[epoch]
+
+    def starts(self, step: int) -> Tensor:
+        """The window starts (B,) of training step `step` (from 1), int64."""
+        first = (step - 1) * self.batch_size
+        picked = []
+        for position in range(first, first + self.batch_size):
+            epoch, index = divmod(position, self.count)
+            picked.append(int(self._order(epoch)[index]))
+        return torch.tensor(picked, dtype=torch.long)  # (B,)
+
+    def epoch(self, step: int) -> int:
+        """Which pass (from 1) the last window of step `step` belongs to."""
+        return (step * self.batch_size - 1) // self.count + 1

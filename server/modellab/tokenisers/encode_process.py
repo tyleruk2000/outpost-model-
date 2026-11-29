@@ -6,15 +6,28 @@ encoding Outpost's guides (about 1 MB) took about a second during which a traini
 on another thread crawled about 165 times slower; a 50 MB text would take about a
 minute. In a process of its own it has an interpreter and a CPU core of its own.
 
-As in `bpe_process.py`, the child is started with "spawn" and imports only this module
-and the tokeniser code, never the web app or PyTorch. It reads the text from its file,
-encodes it chunk by chunk exactly as `BPETokeniser.encode` does, sends its progress
-through a queue, and writes the ids to a file as 32-bit integers, which the parent reads
-into a tensor (`datasets/encoded.py`).
+As in `bpe_process.py`, the child is started with "spawn" and imports only this module,
+the tokeniser code and the code that reads a dataset's records, never the web app or
+PyTorch. It reads the split's text (rebuilt from its Parquet records, or from the text
+file an older dataset kept), encodes it chunk by chunk exactly as `BPETokeniser.encode`
+does, sends its progress through a queue, and writes the ids into flat binary shards
+(`ShardWriter`), which the parent maps (`datasets/shards.py`).
+
+The shards are written one at a time, each under a temporary name and renamed into
+place, and after each one the child records how far it has got
+(`.<split>.progress.json`). An encode that is stopped (the person stopped waiting, or
+the lab closed) therefore resumes from the last finished shard next time, as long as
+the text and the tokeniser are what they were. `ShardWriter` is used the same way for a
+character tokeniser, which is encoded on a thread of the server (`datasets/encoded.py`).
 """
 
+import hashlib
+import json
 import multiprocessing
+import os
+import sys
 from array import array
+from collections.abc import Iterator
 from multiprocessing.context import SpawnProcess
 from pathlib import Path
 from queue import Queue
@@ -25,43 +38,126 @@ from modellab.tokenisers.bpe import CHUNK_PATTERN, BPETokeniser
 # text, a handful for a small one.
 PROGRESS_CHARS = 200_000
 
+# How each dtype a shard may hold is written: unsigned, 2 or 4 bytes, little-endian.
+TYPECODES = {"uint16": "H", "uint32": "I" if array("I").itemsize == 4 else "L"}
+ITEM_BYTES = {"uint16": 2, "uint32": 4}
 
-def encode_in_child(tokeniser_json: dict, source: str, out: str, queue: Queue) -> None:
-    """The child's whole job: encode the UTF-8 text at `source` and write its ids to
-    `out` as 32-bit integers, putting messages on `queue` as it goes.
+
+def shard_name(split_name: str, index: int) -> str:
+    """The file name of a split's shard number `index` (from 0): `train-00000.bin`."""
+    return f"{split_name}-{index:05d}.bin"
+
+
+def progress_path(folder: Path, split_name: str) -> Path:
+    """Where an unfinished encode records the shards it has written."""
+    return Path(folder) / f".{split_name}.progress.json"
+
+
+class ShardWriter:
+    """Writes a split's token ids into numbered shards of at most `shard_tokens` ids each
+    (a piece larger than that on its own gets a shard of its own), recording after each
+    shard how far into the text it reached, so an encode cut short can resume.
+
+    `made_from` describes the text and tokeniser; a progress record made from anything
+    else is ignored and the split is encoded from the start.
+    """
+
+    def __init__(self, folder: Path, split_name: str, dtype: str, shard_tokens: int, made_from: dict) -> None:
+        self.folder, self.split_name, self.dtype = Path(folder), split_name, dtype
+        self.shard_tokens, self.made_from = shard_tokens, made_from
+        self.shards: list[dict] = []  # {"file", "tokens", "end_char", "sha256"}
+        self.resume_char = 0  # where in the text to carry on from
+        try:
+            kept = json.loads(progress_path(folder, split_name).read_text(encoding="utf-8"))
+            if kept["made_from"] == made_from and all(self._intact(shard) for shard in kept["shards"]):
+                self.shards = kept["shards"]
+                self.resume_char = self.shards[-1]["end_char"] if self.shards else 0
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            pass  # nothing to resume
+        self._buffer = array(TYPECODES[dtype])
+        self._end_char = self.resume_char
+
+    def _intact(self, shard: dict) -> bool:
+        path = self.folder / shard["file"]
+        return path.is_file() and path.stat().st_size == shard["tokens"] * ITEM_BYTES[self.dtype]
+
+    def add(self, end_char: int, ids: list[int]) -> None:
+        """Add the ids of the text up to `end_char`; a full shard is written first."""
+        if self._buffer and len(self._buffer) + len(ids) > self.shard_tokens:
+            self._write()
+        self._buffer.extend(ids)
+        self._end_char = end_char
+
+    def _write(self) -> None:
+        name = shard_name(self.split_name, len(self.shards))
+        temporary = self.folder / f".{name}.tmp"
+        data = self._buffer if sys.byteorder == "little" else array(self._buffer.typecode, self._buffer)
+        if sys.byteorder != "little":
+            data.byteswap()
+        payload = data.tobytes()
+        temporary.write_bytes(payload)
+        os.replace(temporary, self.folder / name)  # a new file: a reader's map of an old one stays valid
+        self.shards.append({"file": name, "tokens": len(self._buffer), "end_char": self._end_char,
+                            "sha256": hashlib.sha256(payload).hexdigest()})  # fmt: skip
+        self._buffer = array(self._buffer.typecode)
+        record = progress_path(self.folder, self.split_name)
+        temporary = record.with_name(record.name + ".tmp")
+        temporary.write_text(json.dumps({"made_from": self.made_from, "shards": self.shards}), encoding="utf-8")
+        os.replace(temporary, record)
+
+    def close(self) -> list[dict]:
+        """Write the last shard; returns every shard of the split, in order."""
+        if self._buffer:
+            self._write()
+        return self.shards
+
+
+def bpe_pieces(tokeniser: BPETokeniser, text: str, start: int) -> Iterator[tuple[int, list[int]]]:
+    """(end of chunk, its ids) for each chunk of `text` from `start`, which must be where
+    an earlier chunk ended (or 0): chunks are found exactly as `encode` finds them, and
+    the pattern looks at nothing before where it starts, so this gives the same ids."""
+    for match in CHUNK_PATTERN.finditer(text, start):
+        yield match.end(), tokeniser._encode_chunk(match.group().encode("utf-8"))
+
+
+def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue) -> None:
+    """The child's whole job: encode the split `source` describes (`store.split_source`)
+    into shards, as `job` says (`folder`, `split_name`, `dtype`, `shard_tokens`,
+    `made_from`), putting messages on `queue` as it goes.
 
     Messages: `("progress", done, total)` in characters, then exactly one of
-    `("ready", count)` or `("error", description)`.
+    `("ready", count)` or `("error", description)`. The shards and their progress
+    record are on disk; the parent writes the manifest.
     """
     try:
+        from modellab.datasets.store import read_source  # here: only the child needs it
+
         tokeniser = BPETokeniser.from_json(tokeniser_json)
-        text = Path(source).read_bytes().decode("utf-8")
+        text = read_source(source)
         total = len(text)
-        ids = array("i")
-        reported = 0
-        queue.put(("progress", 0, total))  # loaded: encoding starts now
-        # The same chunks `encode` cuts, one at a time, so progress can be told.
-        for match in CHUNK_PATTERN.finditer(text):
-            ids.extend(tokeniser._encode_chunk(match.group().encode("utf-8")))
-            if match.end() - reported >= PROGRESS_CHARS:
-                reported = match.end()
+        writer = ShardWriter(Path(job["folder"]), job["split_name"], job["dtype"], job["shard_tokens"], job["made_from"])
+        reported = writer.resume_char
+        queue.put(("progress", reported, total))  # loaded: encoding starts now
+        for end, ids in bpe_pieces(tokeniser, text, writer.resume_char):
+            writer.add(end, ids)
+            if end - reported >= PROGRESS_CHARS:
+                reported = end
                 queue.put(("progress", reported, total))
-        with open(out, "wb") as file:
-            ids.tofile(file)
+        shards = writer.close()
         queue.put(("progress", total, total))
-        queue.put(("ready", len(ids)))
+        queue.put(("ready", sum(shard["tokens"] for shard in shards)))
     except Exception as error:  # noqa: BLE001 - passed on as text for the parent to raise
         queue.put(("error", f"{type(error).__name__}: {error}"))
 
 
-def start(tokeniser_json: dict, source: Path, out: Path) -> tuple[SpawnProcess, Queue]:
-    """Start a child encoding the text at `source` into `out`; returns it and its queue."""
+def start(tokeniser_json: dict, source: dict, job: dict) -> tuple[SpawnProcess, Queue]:
+    """Start a child encoding the split `source` describes as `job` says; returns it and its queue."""
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
     # A daemon: if the server itself dies, the child goes with it.
     process = context.Process(
         target=encode_in_child,
-        args=(tokeniser_json, str(source), str(out), queue),
+        args=(tokeniser_json, source, job, queue),
         name="modellab-encode",
         daemon=True,
     )

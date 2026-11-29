@@ -1,4 +1,4 @@
-"""Encoded splits: a dataset split as token ids, made once per tokeniser and kept.
+"""Encoded splits: a dataset split as token ids, made once per tokeniser and kept as shards.
 
 Training, One step and the neuron index read the same kept ids; a byte-pair encode runs
 in a child process, so the server's other threads keep their speed meanwhile. Most
@@ -8,11 +8,13 @@ tests use the character tokeniser (encoded here, no child), so the file stays qu
 import threading
 import time
 
+import pyarrow
+import pyarrow.parquet
 import pytest
 import torch
 from test_runs_api import record_events, sample_config, start, wait_for, wait_for_status
 
-from modellab.datasets import encoded
+from modellab.datasets import encoded, shards
 from modellab.datasets.store import create_dataset, load_split
 from modellab.inspect import neurons
 from modellab.tokenisers.bpe import BPETokeniser
@@ -41,7 +43,8 @@ def test_a_split_is_encoded_once_and_kept(lab):
     expected = load_tokeniser(lab.data_dir, tokeniser_id).encode(load_split(lab.data_dir, dataset_id, "train"))
     assert ids.dtype == torch.long and ids.tolist() == expected
     assert torch.equal(ids, again) and encoded.encodes == before + 1
-    assert encoded.cache_path(lab.data_dir, dataset_id, tokeniser_id, "train").is_file()
+    folder = encoded.shard_folder(lab.data_dir, dataset_id, tokeniser_id)
+    assert (folder / "manifest.json").is_file() and (folder / "train-00000.bin").is_file()
     progress = [e for e in events if e["type"] == "encoding.progress"]
     assert progress and progress[-1] == {
         "type": "encoding.progress", "dataset_id": dataset_id, "tokeniser_id": tokeniser_id,
@@ -75,8 +78,11 @@ def test_two_callers_at_once_share_one_encode(lab, monkeypatch):
 def test_a_changed_text_is_encoded_again(lab):
     dataset_id, tokeniser_id = char_split(lab)
     first = encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "val")
-    source = lab.data_dir / "datasets" / dataset_id / "val.txt"
-    source.write_bytes(source.read_bytes() + b" more")
+    [source] = (lab.data_dir / "datasets" / dataset_id / "data").glob("validation-*.parquet")
+    table = pyarrow.parquet.read_table(source)
+    texts = table.column("text").to_pylist()
+    texts[-1] += " more"  # edited by hand: the file's size and time change
+    pyarrow.parquet.write_table(table.set_column(0, "text", pyarrow.array(texts)), source)
     before = encoded.encodes
     second = encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "val")
     assert encoded.encodes == before + 1 and len(second) == len(first) + 5
@@ -97,7 +103,8 @@ def test_a_waiter_that_stops_ends_an_encode_nobody_else_wants(lab, monkeypatch):
     with pytest.raises(encoded.EncodeStopped):
         encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, "train", should_stop=lambda: time.monotonic() - asked > 0.2)
     assert cancelled.wait(2) and wait_for(lambda: not encoded._jobs)
-    assert not encoded.cache_path(lab.data_dir, dataset_id, tokeniser_id, "train").exists()
+    manifest = shards.read_manifest(encoded.shard_folder(lab.data_dir, dataset_id, tokeniser_id))
+    assert manifest is None or "train" not in manifest["splits"]
 
 
 def test_a_run_start_one_step_and_a_neuron_index_share_the_kept_ids(lab, monkeypatch):

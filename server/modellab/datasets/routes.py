@@ -8,10 +8,18 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError
 
 from modellab.config import REPO_ROOT
-from modellab.datasets import hub
+from modellab.datasets import hub, pipeline
 from modellab.datasets.builds import cancel_dataset, retry_dataset
+from modellab.datasets.pipeline import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
-from modellab.datasets.store import create_dataset, delete_dataset, list_datasets, read_dataset
+from modellab.datasets.store import (
+    convert_dataset,
+    create_dataset,
+    delete_dataset,
+    list_datasets,
+    read_dataset,
+    remove_old_files,
+)
 from modellab.datasets.uploads import receive_upload
 from modellab.errors import LabError
 
@@ -27,6 +35,8 @@ class NewDataset(BaseModel):
     name: str = Field(min_length=1)
     sources: list[Source] | None = Field(default=None, min_length=1)
     source_dir: str | None = None
+    # The cleaning steps to apply, in order (`pipeline.py`); none unless asked for.
+    cleaning: list[CleaningStep] | None = Field(default=None, max_length=len(LABELS))
 
 
 @router.get("/api/datasets")
@@ -80,7 +90,9 @@ async def new_dataset(request: Request) -> dict:
         raise RequestValidationError([{**problem, "loc": ("body", *problem["loc"])} for problem in error.errors()]) from None
     state = request.app.state
     # A small dataset is made in the request: plain Python, so off the event loop.
-    made = await run_in_threadpool(create_dataset, state.data_dir, parsed.name, parsed.source_dir, parsed.sources, state.bus)
+    made = await run_in_threadpool(
+        create_dataset, state.data_dir, parsed.name, parsed.source_dir, parsed.sources, state.bus, parsed.cleaning
+    )
     return asdict(made)
 
 
@@ -130,6 +142,25 @@ def retry(dataset_id: str, request: Request) -> dict:
     """Make a failed, cancelled or interrupted dataset again, from what it was asked for."""
     state = request.app.state
     return asdict(retry_dataset(state.data_dir, dataset_id, state.bus))
+
+
+@router.get("/api/datasets/{dataset_id}/pipeline")
+def dataset_pipeline(dataset_id: str, request: Request) -> dict:
+    """The dataset's pipeline stage by stage: sources, cleaning, records, token shards
+    and the loader, with its own counts and an example from each file format."""
+    return pipeline.describe(request.app.state.data_dir, dataset_id)
+
+
+@router.post("/api/datasets/{dataset_id}/convert")
+def convert(dataset_id: str, request: Request) -> dict:
+    """Convert a dataset kept as text files to records; its text files are kept."""
+    return asdict(convert_dataset(request.app.state.data_dir, dataset_id))
+
+
+@router.delete("/api/datasets/{dataset_id}/old-files")
+def old_files(dataset_id: str, request: Request) -> dict:
+    """Remove the text files a converted dataset kept, once its records are checked."""
+    return asdict(remove_old_files(request.app.state.data_dir, dataset_id))
 
 
 # ---------------------------------------------------------------- the Hugging Face Hub

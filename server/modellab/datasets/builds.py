@@ -9,8 +9,9 @@ A build has two halves:
    A Hugging Face Hub source (`hub.py`) fetches its split's Parquet files one at a
    time, each decoded in a child process of its own (`stage: "decode"`) into one text
    file kept in `sources/`, until its `max_bytes` is reached (`stage: "rows"`).
-2. **Reading** (`build_process.read_files`): extracting the text of each file, splitting
-   it and counting it. This is the CPU-heavy half.
+2. **Reading** (`build_process.read_files`): extracting the text of each file, cleaning
+   it with the steps the person chose (`pipeline.py`, none by default), splitting it,
+   counting it and writing it as records (`records.py`). This is the CPU-heavy half.
 
 A build whose sources hold no PDF, download nothing and come to at most
 `IN_REQUEST_BYTES` is done in the request, both halves, and the reply is the finished
@@ -42,9 +43,10 @@ from pydantic import TypeAdapter
 from modellab.datasets import build_process
 from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
-from modellab.datasets import hub, hub_rows
+from modellab.datasets import hub, hub_rows, records
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
+from modellab.datasets.pipeline import CleaningStep
 from modellab.datasets.store import (
     _ID_PATTERN,
     SAMPLE_PATH,
@@ -311,10 +313,11 @@ def _gather(data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, 
 # ---------------------------------------------------------------- reading, and the result
 
 
-def _read_in_child(manifest: list, out: Path, should_stop, progress, read=None) -> dict:
-    """`read` (`READ`, unless given) in a child process writing into `out`, ended if the
-    build stops or takes too long; returns the `result.json` it writes."""
-    process, queue = build_process.start(manifest, out, read or READ)
+def _read_in_child(manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None) -> dict:
+    """`read` (`READ`, unless given) in a child process writing into `out`, with
+    `options` as its keywords, ended if the build stops or takes too long; returns the
+    `result.json` it writes."""
+    process, queue = build_process.start(manifest, out, read or READ, options)
     deadline = time.monotonic() + BUILD_SECONDS
     try:
         while True:
@@ -392,6 +395,12 @@ def _finished(info: DatasetInfo, sources: list, summaries: list[dict], result: d
         stats=result["stats"],
         status="ready",
         error=None,
+        format_version=result["format_version"],
+        data_files=result["data_files"],
+        splits=result["splits"],
+        split_rule=result["split_rule"],
+        cleaning=result["cleaning"],
+        fingerprint=result["fingerprint"],
     )
 
 
@@ -425,7 +434,7 @@ def _cancelled() -> dict:
     return {"code": "dataset_cancelled", "message": "Making the dataset was cancelled.", "hint": "Retry it, or delete it."}
 
 
-def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build) -> None:
+def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, cleaning: list[dict]) -> None:
     """Build a "building" dataset to "ready" or "failed"; runs on its own thread."""
     directory = _datasets_dir(data_dir) / info.id
     # A name of its own: a cancelled build's thread may still be ending when a retry starts.
@@ -438,16 +447,17 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build) -
     try:
         staging.mkdir(parents=True)
         manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set)
+        options = {"cleaning": cleaning} if cleaning else {}
         if READ_IN_CHILD:
-            result = _read_in_child(manifest, staging, build.stop.is_set, progress)
+            result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options)
         else:
-            result = READ(manifest, staging, progress)
+            result = READ(manifest, staging, progress, **options)
         finished = _finished(info, sources, summaries, result)
         with _builds_lock:
             if build.stop.is_set() or _builds.get(info.id) is not build:
                 raise _Stopped
             del _builds[info.id]
-            for name in ("train.txt", "val.txt", "sources"):
+            for name in (records.DATA_FOLDER, "sources"):
                 (staging / name).replace(directory / name)
             _write_json(directory / "info.json", asdict(finished))  # last: "ready" only once complete
             (directory / REQUEST_FILE).unlink(missing_ok=True)
@@ -482,10 +492,10 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build) -
         bus.publish({"type": "dataset.failed", "dataset_id": info.id})
 
 
-def _start(data_dir: Path, info: DatasetInfo, sources: list, bus) -> None:
+def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict]) -> None:
     build = _Build(Path(data_dir))
     build.thread = threading.Thread(
-        target=_run, args=(Path(data_dir), info, sources, bus, build), name=f"dataset-{info.id}", daemon=True
+        target=_run, args=(Path(data_dir), info, sources, bus, build, cleaning), name=f"dataset-{info.id}", daemon=True
     )
     with _builds_lock:
         _builds[info.id] = build
@@ -541,7 +551,8 @@ def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
 def fail_interrupted_builds(data_dir: Path) -> None:
     """For when the lab starts: mark as interrupted every dataset still "building" (no
     build survives a restart; it can be retried), and clear half-made and half-deleted
-    folders (the lab's own, named after an id)."""
+    folders (the lab's own, named after an id) and records left half-written by a
+    conversion (`store.convert_dataset`)."""
     datasets = _datasets_dir(data_dir)
     if not datasets.is_dir():
         return
@@ -555,6 +566,8 @@ def fail_interrupted_builds(data_dir: Path) -> None:
                 info = read_dataset(data_dir, path.name)
             except LabError:
                 continue
+            for half_converted in path.glob(".data-converting-*"):  # a conversion cut short
+                shutil.rmtree(half_converted, ignore_errors=True)
             if info.status == "building":
                 _write_json(path / "info.json", asdict(replace(info, status="failed", error=_interrupted())))
 
@@ -562,7 +575,7 @@ def fail_interrupted_builds(data_dir: Path) -> None:
 # ---------------------------------------------------------------- making and retrying
 
 
-def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus) -> DatasetInfo:
+def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict]) -> DatasetInfo:
     """List `info` as building, keep what was asked for, and start building it."""
     info = replace(
         info,
@@ -572,19 +585,33 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus) -> Dat
     )
     directory = _datasets_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
-    request = {"name": info.name, "sources": [source.model_dump() for source in sources]}
+    request = {"name": info.name, "sources": [source.model_dump() for source in sources], "cleaning": cleaning}
     _write_json(directory / REQUEST_FILE, request)
     _write_json(directory / "info.json", asdict(info))
-    _start(data_dir, info, sources, bus)
+    _start(data_dir, info, sources, bus, cleaning)
     return info
 
 
-def create(data_dir: Path, info: DatasetInfo, source_dir: str | None, sources: list | None, bus) -> DatasetInfo:
+def check_cleaning(cleaning: list | None) -> list[dict]:
+    """The cleaning steps asked for (`pipeline.CleaningStep`s, or their dicts), as dicts
+    in the order given; `cleaning_step_twice` if one is named twice."""
+    steps = [CleaningStep.model_validate(step) for step in cleaning or []]
+    names = [step.name for step in steps]
+    for name in names:
+        if names.count(name) > 1:
+            raise LabError("cleaning_step_twice", f"The cleaning step {name!r} is asked for twice.", "Ask for each step once.")
+    return [step.model_dump() for step in steps]
+
+
+def create(
+    data_dir: Path, info: DatasetInfo, source_dir: str | None, sources: list | None, bus, cleaning: list | None = None
+) -> DatasetInfo:
     """Make the dataset `info` names (see `store.create_dataset`)."""
     bus = bus or _Publisher()
+    steps = check_cleaning(cleaning)
     checked = check_sources(data_dir, source_dir, sources)
     if needs_background(data_dir, checked):
-        return _in_background(data_dir, info, checked, bus)
+        return _in_background(data_dir, info, checked, bus, steps)
 
     # Small: done here. Written into a hidden directory and renamed into place, so a
     # half-written dataset is never listed.
@@ -593,7 +620,7 @@ def create(data_dir: Path, info: DatasetInfo, source_dir: str | None, sources: l
     staging.mkdir(parents=True)
     try:
         manifest, summaries = _gather(data_dir, info.id, checked, staging, bus, lambda: False)
-        info = _finished(info, checked, summaries, build_process.read_files(manifest, staging))
+        info = _finished(info, checked, summaries, build_process.read_files(manifest, staging, cleaning=steps))
         (staging / "result.json").unlink()
         (staging / "info.json").write_text(json.dumps(asdict(info), indent=2), encoding="utf-8")
         if not any((staging / "sources").iterdir()):
@@ -622,7 +649,8 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
         try:
             request = json.loads((_datasets_dir(data_dir) / dataset_id / REQUEST_FILE).read_text(encoding="utf-8"))
             sources = _SOURCES.validate_python(request["sources"])
-        except (OSError, ValueError, KeyError, TypeError):
+            steps = check_cleaning(request.get("cleaning"))  # a request kept before cleaning existed has none
+        except (OSError, ValueError, KeyError, TypeError, LabError):
             raise LabError(
                 "dataset_not_retryable",
                 f"What the dataset {info.name!r} was made from was not kept, so it cannot be retried.",
@@ -630,4 +658,4 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 status=409,
             ) from None
         checked = check_sources(data_dir, None, sources)
-        return _in_background(data_dir, info, checked, bus or _Publisher())
+        return _in_background(data_dir, info, checked, bus or _Publisher(), steps)
