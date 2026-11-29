@@ -5,7 +5,8 @@
 lets the model write its next line. Both run on the CPU, like inspection, and both
 answer with a `text/event-stream`: one JSON object per `data:` line, as
 `/api/events` frames them. Each step of generation is one event, then a final
-`{"done": true, "text", "total_ms"}`.
+`{"done": true, "text", "total_ms"}`; generation's also says `"ablated"`, whether parts
+of the model were switched off for it (an `ablation`, as Explore takes one).
 
 Everything that can be wrong with a request is checked before the stream starts, so
 it is refused as an ordinary error. Something that goes wrong while the model is
@@ -22,8 +23,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from modellab.errors import LabError
-from modellab.kinds.base import GeneratingAdapter, require_generating
+from modellab.inspect.routes import AblationRequest
+from modellab.inspect.service import switch_off
+from modellab.kinds.base import GeneratingAdapter, require_ability, require_generating
 from modellab.kinds.registry import load_adapter
+from modellab.model.edits import Ablation
 from modellab.model.sampling import MAX_TEMPERATURE, GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
@@ -63,6 +67,9 @@ class GenerateRequest(GenerateOptions):
 
     text: str | None = None
     ids: list[int] | None = None
+    # Parts of the model to switch off while it writes; None: the whole model. It then
+    # writes without the key-value cache, and each step says so.
+    ablation: AblationRequest | None = None
 
 
 class Message(BaseModel):
@@ -120,9 +127,15 @@ def _prepare(
     return adapter, ids
 
 
-def _steps(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions) -> Iterator[GenStep]:
+def _steps(
+    adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, ablation: Ablation | None = None
+) -> Iterator[GenStep]:
+    # Only an adapter that can switch parts off takes an ablation (`require_ability`
+    # has checked it is one).
+    extra = {} if ablation is None else {"ablation": ablation}
     return adapter.generate(
         ids,
+        **extra,
         max_new_tokens=options.max_new_tokens,
         temperature=options.temperature,
         top_k=options.top_k,
@@ -170,12 +183,17 @@ def _stream(events: Iterator[str]) -> StreamingResponse:
 def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
     """Continue `text` (or `ids`): one event per new token, then the whole text."""
     adapter, ids = _prepare(request, body, body.text, body.ids)
+    ablation = None
+    if body.ablation is not None:
+        # Checked before the stream, like everything else.
+        adapter = require_ability(adapter, "components")
+        ablation, _ = switch_off(adapter, body.ablation.requested())
 
     def events() -> Iterator[str]:
         try:
             new_ids: list[int] = []
             total_ms = 0.0
-            for step in _steps(adapter, ids, body):
+            for step in _steps(adapter, ids, body, ablation):
                 new_ids.append(step["token"]["id"])
                 total_ms += step["ms"]
                 yield _event(_rounded(step))
@@ -186,7 +204,8 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
                 text = body.text + adapter.tokeniser.decode(new_ids)
             else:
                 text = adapter.tokeniser.decode(ids + new_ids)
-            yield _event({"done": True, "text": text, "total_ms": round(total_ms, 3)})
+            done = {"done": True, "text": text, "total_ms": round(total_ms, 3), "ablated": ablation is not None}
+            yield _event(done)
         except Exception as error:
             yield _error_event(error)
 

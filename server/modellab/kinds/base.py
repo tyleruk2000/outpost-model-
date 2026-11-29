@@ -165,8 +165,8 @@ class ComponentAdapter(GeneratingAdapter, Protocol):
         """Each component's own addition to the residual stream for `ids`, so that
         `embed + heads.sum((0, 1)) + attn_bias.sum(0) + mlps.sum(0)` is the final stream:
         `"embed"` (T, C), `"heads"` (L, H, T, C), `"attn_bias"` (L, T, C), `"mlps"`
-        (L, T, C), `"final_scale"` and `"final_bias_logits"` (V,). See the GPT's for
-        the final scale."""
+        (L, T, C), `"final_scale"`, `"final_bias_logits"` (V,) and `"unembedding"`
+        (V, C), the output projection's weight. See the GPT's for the final scale."""
         ...
 
     def mlp_activations(self, ids: list[int]) -> Tensor:

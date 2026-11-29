@@ -70,7 +70,8 @@ def test_stream_yields_each_step_then_done(lab, run):
     assert [step["index"] for step in steps] == list(range(6))
     assert all(set(step) == STEP_KEYS for step in steps)
     assert len(steps[0]["candidates"]) == 20
-    assert set(done) == {"done", "text", "total_ms"} and done["done"] is True
+    assert set(done) == {"done", "text", "total_ms", "ablated"} and done["done"] is True
+    assert done["ablated"] is False
     # The prompt and every token picked, in order.
     assert done["text"] == PROMPT + "".join(step["token"]["text"] for step in steps)
     assert done["total_ms"] == pytest.approx(sum(step["ms"] for step in steps), abs=0.01)

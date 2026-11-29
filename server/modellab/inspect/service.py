@@ -15,6 +15,11 @@ Explore shows the stages of a forward pass in the order data flows through them:
 5. **Odds**: the likeliest next tokens at the chosen position, before and after
    temperature and top-k reshape them.
 
+Any of these can be seen with parts of the model switched off (an *ablation*): heads,
+MLPs or whole blocks, replaced by zeros or by their average over the prompt. Every
+part then shows the edited model, and the odds also show the unedited model's, to
+compare. `inspect/attribution.py` says how much each part added to one answer.
+
 Everything runs on the CPU: it is one forward pass, and keeping it off the
 accelerator leaves that to a training run that may be using it.
 
@@ -29,8 +34,9 @@ import torch.nn.functional as F
 from torch import Tensor
 
 from modellab.errors import LabError
-from modellab.kinds.base import ModelAdapter, require_generating
+from modellab.kinds.base import ComponentAdapter, ModelAdapter, require_ability, require_generating
 from modellab.kinds.registry import load_adapter
+from modellab.model.edits import Ablation, Component
 from modellab.model.sampling import Candidate, adjust, candidates
 from modellab.tokenisers.base import Token
 from modellab.tokenisers.prompt import prompt_ids
@@ -54,6 +60,8 @@ ODDS_SHOWN = 20  # how many candidates the odds panel shows
 DECIMALS = 4  # every float in a response is rounded to this many places
 DEFAULT_NEIGHBOURS = 10
 MAX_NEIGHBOURS = 50
+
+MAX_SWITCHED_OFF = 200  # the most components one request may switch off, before blocks are expanded
 
 DEVICE = "cpu"
 
@@ -123,6 +131,67 @@ def resolve_prompt(
     return ids, truncated, position
 
 
+def _bad_ablation(message: str) -> LabError:
+    return LabError("bad_ablation", message, "Choose heads, MLPs and blocks this model has.")
+
+
+def switch_off(adapter: ComponentAdapter, requested: dict) -> tuple[Ablation, dict]:
+    """The adapter's `Ablation` for what a person asked to switch off, and that
+    ablation as understood, to show back: `{"mode", "components", "count"}`.
+
+    `requested` is `{"components": [...], "mode": "zero" | "mean"}`, each component
+    `{"kind": "head", "layer", "head"}`, `{"kind": "mlp", "layer"}` or
+    `{"kind": "block", "layer"}`. A block becomes all its heads, its attention bias and
+    its MLP: zeroing the heads alone would leave the output projection's bias, which
+    the projection adds whatever the heads say, so the block would not be quite gone.
+    A component named twice (a head, and the block it is in) is switched off once.
+
+    Raises `bad_ablation` for a layer or head the model does not have, a head missing
+    from a head or given for an MLP or a block, or an MLP in a model without them.
+    """
+    arch = adapter.describe()
+    n_layer, n_head = arch["n_layer"], arch["n_head"]
+    # A model whose own build rules out showing its MLP neurons is one built without
+    # MLPs (the GPT says so), so a block of it is only its heads and attention bias.
+    has_mlps = "neurons" not in arch["unavailable"]
+    expanded: list[Component] = []
+    for component in requested["components"]:
+        kind, layer, head = component["kind"], component["layer"], component.get("head")
+        if not 0 <= layer < n_layer:
+            raise _bad_ablation(f"There is no layer {layer}; this model's layers are numbered 0 to {n_layer - 1}.")
+        if kind == "head":
+            if head is None:
+                raise _bad_ablation(f"Say which head of layer {layer} to switch off.")
+            if not 0 <= head < n_head:
+                raise _bad_ablation(f"There is no head {head}; each layer's heads are numbered 0 to {n_head - 1}.")
+            expanded.append(Component(kind="head", layer=layer, head=head))
+            continue
+        if head is not None:
+            raise _bad_ablation(
+                f"An MLP has no heads, but head {head} was given."
+                if kind == "mlp"
+                else f"A whole block is switched off at once, so it takes no head, but head {head} was given."
+            )
+        if kind == "mlp" and not has_mlps:
+            raise _bad_ablation("This model was built without MLP layers, so it has no MLP to switch off.")
+        if kind == "block":
+            expanded += [Component(kind="head", layer=layer, head=h) for h in range(n_head)]
+            expanded.append(Component(kind="attn_bias", layer=layer, head=None))
+        if has_mlps:
+            expanded.append(Component(kind="mlp", layer=layer, head=None))
+
+    # Each component once, in the order first named.
+    seen: set[tuple] = set()
+    unique: list[Component] = []
+    for component in expanded:
+        key = (component["kind"], component["layer"], component["head"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(component)
+    ablation = Ablation(components=unique, mode=requested["mode"])
+    return ablation, {"mode": requested["mode"], "components": unique, "count": len(unique)}
+
+
 def check_head(adapter: ModelAdapter, head: int) -> None:
     """Raise `bad_layer` (as for a layer) if the model has no attention head `head`."""
     _check_layer_and_head(adapter, 0, head)
@@ -140,15 +209,20 @@ def inspect(
     temperature: float = 1.0,
     top_k: int | None = None,
     ids: list[int] | None = None,
+    ablation: dict | None = None,
 ) -> dict:
     """Run `text` through `run_id`'s checkpoint at `step` (None for the latest) and
     return the `parts` asked for, at token `position` (None for the last token).
     Instead of `text`, `ids` gives the prompt as token ids, used as they are.
 
+    With an `ablation` (as `switch_off` takes it), every part comes from the model with
+    those components switched off; the result then has `ablation`, what was switched
+    off as understood, and `odds` also has `baseline`, the raw odds without it.
+
     Always returns `tokens`, `arch`, `truncated`, `unknown` (the indexes of tokens the
     tokeniser could not represent) and `position`. Raises `bad_prompt`, `bad_token`, `empty_prompt`,
-    `bad_position`, `bad_layer`, `not_a_generator` or `capture_unavailable`, besides
-    the errors of `load_adapter`.
+    `bad_position`, `bad_layer`, `not_a_generator`, `capture_unavailable`,
+    `ability_unavailable` or `bad_ablation`, besides the errors of `load_adapter`.
     """
     if text == "" and ids is None:
         raise LabError("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
@@ -163,8 +237,14 @@ def inspect(
         _check_layer_and_head(adapter, layer, head)
     generating = require_generating(adapter) if _GENERATING_PARTS & set(parts) else None
 
+    # Switching parts off needs a model that can be split into them.
+    edited, understood = None, None
+    if ablation is not None:
+        edited = require_ability(adapter, "components")
+        edited_ablation, understood = switch_off(edited, ablation)
+
     want = set().union(*(_PART_NEEDS[part] for part in parts))
-    captured = adapter.forward(ids, want)
+    captured = adapter.forward(ids, want) if edited is None else edited.forward(ids, want, edited_ablation)
     # A kind need not capture everything the GPT can; say so rather than fail later.
     # A position table is optional: a model may have none (one that encodes position
     # another way), and the embeddings part then shows the token vectors alone.
@@ -186,6 +266,8 @@ def inspect(
         "unknown": [index for index, id in enumerate(ids) if id == tokeniser.unknown_id],
         "position": position,
     }
+    if understood is not None:
+        result["ablation"] = understood
 
     # 2. Embeddings: what each token is, where it is, and what goes into the first block.
     if "embeddings" in parts:
@@ -241,6 +323,12 @@ def inspect(
                 candidates(logits, adjust(logits, temperature, top_k), tokeniser, ODDS_SHOWN)
             ),
         }
+        if edited is not None:
+            # The whole model's own odds, to set beside the edited model's.
+            whole = adapter.forward(ids, set())["logits"][position].float()  # (V,)
+            result["odds"]["baseline"] = _rounded_candidates(
+                candidates(whole, F.softmax(whole, dim=-1), tokeniser, ODDS_SHOWN)
+            )
     return result
 
 

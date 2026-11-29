@@ -1,16 +1,37 @@
-"""HTTP routes for Explore: inspect a prompt, map the vocabulary, find a token's neighbours."""
+"""HTTP routes for Explore: inspect a prompt (with parts switched off, if asked),
+split an answer into what each part added, map the vocabulary, find a token's neighbours."""
 
 from typing import Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from modellab.inspect import service, trace
+from modellab.inspect import attribution, service, trace
 from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
 
 Part = Literal["embeddings", "attention_row", "attention_layer", "layers", "odds"]
+
+
+class SwitchedOff(BaseModel):
+    """One part to switch off: a head of a layer, a layer's MLP, or a whole block
+    (its heads, its attention bias and its MLP)."""
+
+    kind: Literal["head", "mlp", "block"]
+    layer: int
+    head: int | None = None  # which head, for kind "head" only
+
+
+class AblationRequest(BaseModel):
+    """The parts to switch off, and what replaces each: zeros, or its average over the prompt."""
+
+    components: list[SwitchedOff] = Field(max_length=service.MAX_SWITCHED_OFF)
+    mode: Literal["zero", "mean"]
+
+    def requested(self) -> dict:
+        """As `service.switch_off` takes it."""
+        return self.model_dump()
 
 
 class InspectRequest(BaseModel):
@@ -29,6 +50,19 @@ class InspectRequest(BaseModel):
     # Finite and at most MAX_TEMPERATURE: far beyond it every token is equally likely.
     temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
     top_k: int | None = Field(default=None, ge=0)
+    ablation: AblationRequest | None = None  # None: the whole model
+
+
+class AttributionRequest(BaseModel):
+    """A prompt, a token in it and a candidate next token, to split the candidate's score by part."""
+
+    run_id: str
+    step: int | None = None  # None: the latest checkpoint
+    text: str | None = None  # the prompt, as text or as token ids (exactly one)
+    ids: list[int] | None = None
+    position: int | None = None  # None: the last token
+    candidate: int | None = None  # None: the model's likeliest next token
+    compare: bool = False  # also split the runner-up's score
 
 
 class TraceRequest(BaseModel):
@@ -72,6 +106,23 @@ def inspect(body: InspectRequest, request: Request) -> dict:
         head=body.head,
         temperature=body.temperature,
         top_k=body.top_k,
+        ablation=body.ablation.requested() if body.ablation is not None else None,
+    )
+
+
+@router.post("/api/inspect/attribution")
+def inspect_attribution(body: AttributionRequest, request: Request) -> dict:
+    """`{candidate, logit, prob, sum, bias, contributions, runner_up, approximation, ...}`:
+    how much each part of the model pushed one candidate's score up or down."""
+    return attribution.attribute(
+        request.app.state.data_dir,
+        body.run_id,
+        body.step,
+        body.text,
+        body.ids,
+        body.position,
+        body.candidate,
+        body.compare,
     )
 
 

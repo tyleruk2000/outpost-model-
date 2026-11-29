@@ -161,6 +161,7 @@ def test_components_have_the_documented_shapes():
     assert parts["attn_bias"].shape == (L, T, C)
     assert parts["mlps"].shape == (L, T, C)
     assert parts["final_bias_logits"].shape == (TOKENISER.vocab_size,)
+    assert torch.equal(parts["unembedding"], gpt.model.head.weight.detach())
     scale = parts["final_scale"]
     assert scale["mean_removed"] is True
     assert scale["std"].shape == (T, 1)
@@ -192,7 +193,7 @@ def test_contributions_through_the_fixed_final_scale_sum_to_the_logits(changes):
     gpt = adapter(**changes)
     parts = gpt.components(ids())
     scale = parts["final_scale"]
-    W = gpt.model.head.weight.detach()  # (V, C)
+    W = parts["unembedding"]  # (V, C)
 
     def through_norm(x: torch.Tensor) -> torch.Tensor:  # (..., T, C) -> (..., T, C)
         if scale["mean_removed"]:

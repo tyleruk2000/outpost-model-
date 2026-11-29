@@ -167,8 +167,8 @@ A kind whose `capabilities` include `"generate"` must return one.
 A kind that offers `components` or `neurons` returns a `ComponentAdapter`, which adds
 `components(ids)` (each part's own addition to the residual stream: `embed` (T, C),
 `heads` (L, H, T, C), `attn_bias` (L, T, C) and `mlps` (L, T, C), summing to the final
-stream, with `final_scale` and `final_bias_logits` to score one part through the final
-norm; see `GPTAdapter.components`), `mlp_activations(ids)` (L, T, 4C), and an `ablation`
+stream, with `final_scale`, `final_bias_logits` and `unembedding` (V, C) to score one
+part through the final norm and the output projection; see `GPTAdapter.components`), `mlp_activations(ids)` (L, T, 4C), and an `ablation`
 argument to `forward` and `generate` (`model/edits.py`; a bad one is `bad_ablation`).
 A view checks the ability with `require_ability(adapter, name)`, which raises
 `ability_unavailable` when the model does not list it.
@@ -184,6 +184,7 @@ A view checks the ability with `require_ability(adapter, name)`, which raises
 | Layers | `forward` with `resid`, and `unembed` |
 | Next-token odds | `logits`, and a generating adapter |
 | Step through, Compare, Chat | a generating adapter |
+| Attribution, and any panel or generation with parts switched off | the `components` ability: a `ComponentAdapter` |
 
 If a panel asks for something the adapter does not return, the server answers
 `capture_unavailable`; if it needs a generating adapter and gets another, `not_a_generator`

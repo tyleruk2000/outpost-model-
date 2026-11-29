@@ -549,9 +549,10 @@ class GPTAdapter:
           identity: `mean_removed` False, std 1, weight 1, bias 0.
         - `"final_bias_logits"` (V,): that bias through the output projection,
           head.weight @ bias.
+        - `"unembedding"` (V, C): the output projection's weight, head.weight.
 
         The logits (T, V) are then exactly
-        sum over parts p of ((p - mean(p)) / std * weight) @ head.weight.T
+        sum over parts p of ((p - mean(p)) / std * weight) @ unembedding.T
         plus `final_bias_logits` (subtract the mean only when `mean_removed`).
 
         Raises `ability_unavailable` for a model built without residual connections:
@@ -610,6 +611,7 @@ class GPTAdapter:
             "mlps": torch.stack(mlp_outputs),  # (L, T, C)
             "final_scale": scale,
             "final_bias_logits": head_weight @ scale["bias"],  # (V,)
+            "unembedding": head_weight,  # (V, C)
         }
 
     def mlp_activations(self, ids: list[int]) -> Tensor:
