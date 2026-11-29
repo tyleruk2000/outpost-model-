@@ -5,13 +5,17 @@ what they have changed. Today there is one:
 
 - `openai_api` (default off): whether the OpenAI-compatible chat API under `/v1`
   answers (see `modellab.openai.routes`). Off by default, since it lets any program on
-  this machine use the lab's models without the person opening the lab.
+  this machine use the lab's models without the person opening the lab. It records
+  what the person wants; it is not a security boundary. Any program on this machine
+  could switch it on with the same request the Settings page sends; what keeps other
+  machines and web pages out is the loopback Host and Origin check (`modellab.hosts`).
 
 `GET /api/settings` gives every setting; `PUT /api/settings` changes the ones it names.
 """
 
 import json
 import os
+import tempfile
 import threading
 from pathlib import Path
 
@@ -54,9 +58,15 @@ def update_settings(data_dir: Path, changes: dict) -> dict:
     with _lock:
         settings = {**read_settings(data_dir), **changes}
         path = Path(data_dir) / SETTINGS_FILE
-        temporary = path.with_name(f".{path.name}.tmp")
-        temporary.write_text(json.dumps(settings, indent=2), encoding="utf-8")
-        os.replace(temporary, path)
+        # In the same folder, so the rename cannot cross file systems.
+        handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as file:
+                file.write(json.dumps(settings, indent=2))
+            os.replace(temporary, path)
+        except BaseException:
+            Path(temporary).unlink(missing_ok=True)
+            raise
         return settings
 
 

@@ -43,6 +43,13 @@ The loopback Host and Origin checks (`modellab.hosts`) cover these routes like a
 other, so a web page cannot use them; a program with no `Origin` header passes. No
 CORS headers are sent. Those checks answer before any route, in the lab's error shape,
 which has the same `message` and `code`.
+
+There is no queue and no lock. Requests run side by side, sharing the processor with
+each other and with any training run, so each is slower while the others go on. A
+model is opened with `load_adapter`, which keeps the two most recently used in memory
+(a later request may get the same one rather than loading its checkpoint again), but
+nothing a request does stays with the model: each writes with its own key-value
+cache and its own random generator, so no state passes from one request to the next.
 """
 
 import asyncio
@@ -90,7 +97,7 @@ ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 
 SWITCHED_OFF = (
     "The lab's OpenAI-compatible chat API is switched off. Turn it on in the lab's Settings "
-    "(the page at /settings), or with PUT /api/settings {\"openai_api\": true}."
+    "(the page at /settings), then try again."
 )
 
 # The `type` OpenAI's API gives an error, by its status.
@@ -370,7 +377,8 @@ def reply_pieces(
     """The reply to the script `ids`, piece by piece as the model writes it, then `Finished`.
 
     The pieces joined are exactly the reply `/api/chat` gives for the same script and
-    options, cut before the first of `stops`. The reason is "stop" when the reply ended
+    options, cut before the first of `stops`; should the decoded text ever change
+    under what was already sent, the rest is not sent (and a warning is logged). The reason is "stop" when the reply ended
     at a newline or a stop sequence, "length" when the model reached
     `options.max_new_tokens` first. Lazy: once nothing asks for the next piece, the
     model stops writing.
@@ -379,6 +387,10 @@ def reply_pieces(
     sent = ""
     reply = ""
     reason: Literal["stop", "length"] = "length"
+    # Set if the reply as decoded now no longer begins with what was sent. A piece once
+    # sent cannot be taken back, so nothing more is sent: the client keeps a reply that
+    # is shorter than the model's, rather than one that contradicts itself.
+    diverged = False
     for step in reply_steps(adapter, ids, options):
         new_ids.append(step["token"]["id"])
         reply, _ = reply_of(adapter.tokeniser, new_ids)
@@ -386,14 +398,24 @@ def reply_pieces(
         if cut is not None:
             reply, reason = reply[:cut], "stop"
             break
+        if diverged:
+            continue  # still written to the end, so the finish reason and usage are right
+        if not reply.startswith(sent):
+            diverged = True
+            logger.warning("A reply's text changed after part of it was sent; the rest of it is not sent.")
+            continue
         ready = _ready(reply, stops)
-        # Only ever more of the same text: a piece once sent cannot be taken back.
-        if len(ready) > len(sent) and ready.startswith(sent):
+        if len(ready) > len(sent):
             yield ready[len(sent) :]
             sent = ready
     if new_ids and "\n" in adapter.tokeniser.decode(new_ids[-1:]):
         reason = "stop"  # the model ended its line
-    if len(reply) > len(sent):
+    if not diverged and not reply.startswith(sent):
+        # Only the stop cut above can get here: the final text no longer begins with
+        # what was sent.
+        diverged = True
+        logger.warning("A reply's text changed after part of it was sent; the rest of it is not sent.")
+    if not diverged and len(reply) > len(sent):
         yield reply[len(sent) :]
     yield Finished(reason, len(new_ids))
 
@@ -423,7 +445,7 @@ def _options(body: CompletionRequest, run_id: str) -> GenerateOptions:
 GONE = {"run_not_found", "checkpoint_not_found", "kind_not_found", "not_a_generator"}
 
 
-def _prepare(request: Request, body: CompletionRequest) -> tuple[GeneratingAdapter, list[int], GenerateOptions]:
+def _prepare_completion(request: Request, body: CompletionRequest) -> tuple[GeneratingAdapter, list[int], GenerateOptions]:
     """Everything that can be wrong with the request, checked before anything is written."""
     _refuse_what_cannot_be_done(body)
     run = find_model(request.app.state.data_dir, body.model)
@@ -460,7 +482,7 @@ def _sse(payload: dict) -> str:
 async def chat_completions(body: CompletionRequest, request: Request) -> Response:
     """The model's reply to `messages`, whole or (with `stream`) as it is written."""
     # Loading a model reads files and can take a moment: off the event loop.
-    adapter, ids, options = await asyncio.to_thread(_prepare, request, body)
+    adapter, ids, options = await asyncio.to_thread(_prepare_completion, request, body)
     stops = _stops(body.stop)
     completion_id = f"chatcmpl-{secrets.token_hex(12)}"
     created = int(time.time())

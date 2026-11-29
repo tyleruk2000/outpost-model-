@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 
 import pytest
 import torch
@@ -11,7 +12,9 @@ from conftest import TEST_HOSTS
 from modellab.app import create_app
 from modellab.kinds import registry
 from modellab.kinds.gpt_kind import GPTAdapter
-from modellab.openai.routes import CompletionRequest, _options
+from modellab.chat.routes import GenerateOptions
+from modellab.openai import routes as openai_routes
+from modellab.openai.routes import CompletionRequest, Finished, _options, reply_pieces
 from modellab.training.runs import RunStore
 from test_generate_api import chat, encode, events
 from test_kinds import DummyKind
@@ -53,7 +56,14 @@ def chunks(response) -> list:
     """Each `data:` line of a stream: a parsed object, or the text "[DONE]"."""
     assert response.status_code == 200, response.text
     assert response.headers["content-type"].startswith("text/event-stream")
-    lines = [line[len("data: ") :] for line in response.text.splitlines() if line.startswith("data: ")]
+    # Framed as server-sent events: blocks of one `data: ...` line, each ended by a blank line.
+    raw = response.text
+    assert raw.endswith("\n\n")
+    blocks = raw[: -len("\n\n")].split("\n\n")
+    assert all(block.startswith("data: ") and "\n" not in block for block in blocks), raw
+    lines = [block[len("data: ") :] for block in blocks]
+    # Nothing comes after [DONE].
+    assert "[DONE]" not in lines[:-1]
     return [line if line == "[DONE]" else json.loads(line) for line in lines]
 
 
@@ -89,7 +99,7 @@ def test_every_route_is_refused_while_the_api_is_off(lab, run):
         ):
             error = openai_error(response, 403)
             assert error["type"] == "permission_error" and error["code"] == "api_switched_off"
-            assert "Settings" in error["message"] and "openai_api" in error["message"]
+            assert "Settings" in error["message"] and "PUT" not in error["message"]
     finally:
         lab.client.put("/api/settings", json={"openai_api": True})
 
@@ -324,7 +334,8 @@ def call_and_leave(lab, body: dict, made: list[int]) -> None:
 def test_generation_stops_when_the_client_goes(lab, run, monkeypatch, stream):
     made = endless_steps(monkeypatch)
     call_and_leave(lab, {"model": model_of(run), "messages": HELLO, "max_tokens": 500, "stream": stream}, made)
-    assert 1 <= len(made) < 500
+    # At most a step or two after the client left, of the 500 it asked for.
+    assert 1 <= len(made) <= 3
 
 
 # --- What is honoured, ignored and refused --------------------------------------------
@@ -413,3 +424,70 @@ def test_no_v1_path_is_answered_by_the_web_app(tmp_path):
                 assert "the web app" not in response.text
                 if on:
                     assert error["code"] == "not_found" and path in error["message"]
+
+
+@pytest.mark.parametrize("stream", [True, False])
+def test_a_reply_cut_at_max_tokens_ends_with_length(lab, run, monkeypatch, stream):
+    endless_steps(monkeypatch)
+    body = {"max_tokens": 3, "stream": stream, "stream_options": {"include_usage": True}}
+    response = complete(lab, run, **body)
+    if stream:
+        streamed = chunks(response)
+        reason, usage = streamed[-3]["choices"][0]["finish_reason"], streamed[-2]["usage"]
+    else:
+        result = response.json()
+        reason, usage = result["choices"][0]["finish_reason"], result["usage"]
+    assert reason == "length" and usage["completion_tokens"] == 3
+
+
+def test_max_tokens_above_the_limit_ends_with_length_at_the_limit(lab, run, monkeypatch):
+    # A limit of 4 stands in for the lab's 500, which would be slow to reach.
+    monkeypatch.setattr(openai_routes, "MAX_NEW_TOKENS", 4)
+    endless_steps(monkeypatch)
+    result = completion(lab, run, max_tokens=100)
+    assert result["choices"][0]["finish_reason"] == "length"
+    assert result["usage"]["completion_tokens"] == 4
+    assert result["choices"][0]["message"]["content"] == "aaaa"
+
+
+def test_an_authorization_header_is_accepted_and_ignored(lab, run):
+    plain = text_of(lab, run, max_tokens=20)
+    response = lab.client.post(
+        "/v1/chat/completions",
+        json={"model": model_of(run), "messages": HELLO, "seed": 1, "max_tokens": 20},
+        headers={"Authorization": "Bearer anything"},
+    )
+    assert response.status_code == 200 and response.json()["choices"][0]["message"]["content"] == plain
+    assert lab.client.get("/v1/models", headers={"Authorization": "Bearer anything"}).status_code == 200
+
+
+def test_temperature_zero_always_writes_the_same(lab, run):
+    first = text_of(lab, run, max_tokens=20, temperature=0, seed=1)
+    assert text_of(lab, run, max_tokens=20, temperature=0, seed=2) == first
+    assert text_of(lab, run, max_tokens=20, temperature=0) == first
+
+
+class ChangingTokeniser:
+    """A decode double whose text for more tokens does not begin with its text for fewer,
+    as no real tokeniser's should."""
+
+    texts = {(1,): " ab", (1, 2): " xy", (1, 2, 3): " xyz"}
+
+    def decode(self, ids: list[int]) -> str:
+        return self.texts.get(tuple(ids), "")
+
+
+class ChangingAdapter:
+    tokeniser = ChangingTokeniser()
+
+    def generate(self, ids, **options):
+        for index in range(options["max_new_tokens"]):
+            yield {"index": index, "token": {"id": index + 1, "text": "t"}, "ms": 0.0}
+
+
+def test_a_reply_whose_text_changes_under_what_was_sent_sends_no_more(caplog):
+    options = GenerateOptions(run_id="r", max_new_tokens=3)
+    with caplog.at_level(logging.WARNING, logger="modellab"):
+        pieces = list(reply_pieces(ChangingAdapter(), [0], options, []))
+    assert pieces == ["ab", Finished("length", 3)]
+    assert len([record for record in caplog.records if "changed after part of it was sent" in record.message]) == 1
