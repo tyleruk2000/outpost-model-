@@ -118,12 +118,9 @@ def stream_passages(pieces: Iterable[str], start: int = 0) -> Iterator[tuple[int
 
 
 def file_sha256(path: Path) -> str:
-    """The SHA-256 of a file's bytes, read a megabyte at a time."""
-    digest = hashlib.sha256()
+    """The SHA-256 of a file's bytes, read through a reusable buffer."""
     with open(path, "rb") as file:
-        while block := file.read(1024 * 1024):
-            digest.update(block)
-    return digest.hexdigest()
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def fingerprint(text_hashes: dict[str, str], cleaning: list[dict], split_rule: dict) -> str:
@@ -171,7 +168,7 @@ class SplitWriter:
         self._buffered = 0
         self._writer = None
         self._file_text = 0  # characters of text in the file being written
-        self._temporary: list[Path] = []
+        self._file_rows: list[int] = []
 
     def add(self, doc_index: int, source: int, doc: str, offset: int, part: str) -> None:
         """Add one document's part of this split (`part`, which starts at `offset` in the document)."""
@@ -245,11 +242,17 @@ class SplitWriter:
         if not self._columns["text"]:
             return
         if self._writer is None:
-            path = self.folder / f".{self.name}-{len(self._temporary):05d}.parquet.tmp"
-            self._temporary.append(path)
-            self._writer = pyarrow.parquet.ParquetWriter(path, _schema())
+            path = self.folder / f".{self.name}-{len(self._file_rows):05d}.parquet.tmp"
+            self._file_rows.append(0)
+            # Dictionaries suit repeated source labels. A dictionary and min/max
+            # strings for passage text duplicate the longest passages in memory.
+            self._writer = pyarrow.parquet.ParquetWriter(
+                path, _schema(), use_dictionary=["source", "doc", "doc_index"],
+                write_statistics=["source", "doc", "doc_index", "position", "chars"],
+            )
         table = pyarrow.table(self._columns, schema=_schema())
         self._writer.write_table(table)
+        self._file_rows[-1] += table.num_rows
         self._file_text += self._buffered
         self._columns = {name: [] for name in self._columns}
         self._buffered = 0
@@ -260,21 +263,20 @@ class SplitWriter:
     def close(self) -> dict:
         """Finish the split's files; returns `{"files", "rows", "chars", "text_sha256"}`,
         each file as `{"path" (from the dataset's folder), "split", "rows", "bytes", "sha256"}`."""
-        import pyarrow.parquet
-
         self._flush()
         if self._writer is not None:
             self._writer.close()
             self._writer = None
         files = []
-        count = len(self._temporary)
-        for index, temporary in enumerate(self._temporary):
+        count = len(self._file_rows)
+        for index, rows in enumerate(self._file_rows):
+            temporary = self.folder / f".{self.name}-{index:05d}.parquet.tmp"
             final = self.folder / f"{self.name}-{index:05d}-of-{count:05d}.parquet"
             os.replace(temporary, final)
             files.append({
                 "path": f"{DATA_FOLDER}/{final.name}",
                 "split": self.name,
-                "rows": pyarrow.parquet.ParquetFile(final).metadata.num_rows,
+                "rows": rows,
                 "bytes": final.stat().st_size,
                 "sha256": file_sha256(final),
             })  # fmt: skip
@@ -331,7 +333,7 @@ def iter_split_text(paths: list[Path], piece_chars: int = 4_000_000) -> Iterator
     size = 0
     last_doc = None
     for path in paths:
-        file = pyarrow.parquet.ParquetFile(path)
+        file = pyarrow.parquet.ParquetFile(path, buffer_size=64 * 1024)
         # A row group at a time, on this thread: left to itself, pyarrow reads ahead
         # across row groups on threads of its own, holding several times as much.
         batches = (

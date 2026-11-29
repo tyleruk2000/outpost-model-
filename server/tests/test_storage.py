@@ -341,6 +341,34 @@ def test_final_cleanup_keeps_the_directory_substituted_after_the_receipt_check(l
     assert (root / "personal-folder" / "personal").is_file()
 
 
+@pytest.mark.parametrize("which", ["item", "staging"])
+def test_renaming_an_open_directory_does_not_prove_its_removal(lab, monkeypatch, which):
+    from modellab import staged_delete
+    from modellab.errors import LabError
+
+    item = upload(lab)
+    root = lab.data_dir / "uploads"
+    pending = staged_delete.stage_delete(root / item["id"])
+    original = pending / "item" if which == "item" else pending
+    moved = root / "moved"
+    rmdir = staged_delete.Folder.rmdir
+
+    def move_instead(parent, name):
+        if parent.path / name == original:
+            original.rename(moved)
+        else:
+            rmdir(parent, name)
+
+    with monkeypatch.context() as hook:
+        hook.setattr(staged_delete.Folder, "rmdir", move_instead)
+        with pytest.raises(LabError):
+            staged_delete.finish_delete(pending)
+    assert moved.is_dir() and pending.with_suffix(".json").is_file()
+    moved.rename(original)
+    assert staged_delete.recover_deletes(root) == [pending]
+    assert not pending.with_suffix(".json").exists()
+
+
 def test_recovery_waits_for_the_receipt_and_rename_to_finish(lab, monkeypatch):
     from modellab import staged_delete
 

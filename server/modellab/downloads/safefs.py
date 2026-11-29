@@ -43,6 +43,7 @@ import ctypes
 import errno
 import hashlib
 import os
+import select
 import shutil
 import stat
 import sys
@@ -260,6 +261,24 @@ class Folder:
     def rmdir(self, name: str) -> None:
         """Remove an empty directory, reporting failures."""
         os.rmdir(self._name(name), **self._at(name))
+
+    def rmdir_opened(self, name: str, opened: "Folder") -> bool:
+        """Remove an empty entry and verify that the open directory itself was unlinked."""
+        if opened._fd is None or self._fd is None:
+            raise OSError(errno.ENOTSUP, "Verifying removal requires directory descriptors")
+        if sys.platform != "darwin":
+            self.rmdir(name)
+            return opened.stat().st_nlink == 0
+        # APFS can report two links even after rmdir. Watch this vnode before
+        # removing the name. A rename alone cannot produce a deletion notification.
+        with contextlib.closing(select.kqueue()) as queue:
+            watch = select.kevent(opened._fd, filter=select.KQ_FILTER_VNODE,
+                                  flags=select.KQ_EV_ADD, fflags=select.KQ_NOTE_DELETE)
+            queue.control([watch], 0, 0)
+            self.rmdir(name)
+            events = queue.control([], 1, 0)
+            return any(event.fflags & select.KQ_NOTE_DELETE and not event.flags & select.KQ_EV_ERROR
+                       for event in events)
 
     def rename_into_private(self, name: str, destination: "Folder", target: str) -> None:
         """Rename into a fresh private directory held by the caller, relative to both descriptors."""

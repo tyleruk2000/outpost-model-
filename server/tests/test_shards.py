@@ -3,6 +3,7 @@ ids as the tokeniser gives, the same batches and losses as the ids in memory, ep
 resuming an encode, sharing a source between threads, deleting under a reader, and
 what a run records of the data it trained on."""
 
+import hashlib
 import json
 import shutil
 import threading
@@ -431,6 +432,28 @@ def test_a_finished_shard_whose_bytes_changed_is_not_resumed_from(tmp_path):
     shard = tmp_path / "train-00000.bin"
     shard.write_bytes(b"\x09\x00" + shard.read_bytes()[2:])  # the same size, other ids
     assert encode_process.ShardWriter(tmp_path, "train", "uint16", 4, {"text": 1}).resume_char == 0
+
+
+@pytest.mark.parametrize("dtype,width", [("uint16", 2), ("uint32", 4)])
+def test_resume_discards_spilled_bytes_after_the_last_complete_shard(tmp_path, monkeypatch, dtype, width):
+    monkeypatch.setattr(encode_process, "WRITE_BYTES", width)
+    options = (tmp_path, "train", dtype, 2, {"text": 1})
+    with encode_process.ShardWriter(*options) as first:
+        first.add(2, [1, 256])
+        first.add(3, [99])  # publishes the first shard and starts an unfinished one
+    first_file = tmp_path / "train-00000.bin"
+    expected = (1).to_bytes(width, "little") + (256).to_bytes(width, "little")
+    assert first_file.read_bytes() == expected
+    assert not (tmp_path / "train-00001.bin").exists()
+    with encode_process.ShardWriter(*options) as resumed:
+        assert resumed.resume_char == 2
+        resumed.add(3, [42])
+        complete = resumed.close()
+    last_bytes = (42).to_bytes(width, "little")
+    assert (tmp_path / "train-00001.bin").read_bytes() == last_bytes
+    assert [(item["end_char"], item["tokens"], item["sha256"]) for item in complete] == [
+        (2, 2, hashlib.sha256(expected).hexdigest()), (3, 1, hashlib.sha256(last_bytes).hexdigest()),
+    ]
 
 
 def test_sampling_is_a_setting_an_experiment_may_change(lab):

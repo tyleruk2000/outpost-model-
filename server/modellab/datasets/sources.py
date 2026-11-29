@@ -523,9 +523,10 @@ class TextStats:
         self._finish_line(unfinished)
 
     def _words(self, piece: str) -> None:
-        found = _WORD.findall(piece.casefold())
-        self.word_count += len(found)
-        self.words.update(found)
+        # A list of every occurrence can occupy several times the size of the text.
+        for match in _WORD.finditer(piece.casefold()):
+            self.words[match[0]] += 1
+            self.word_count += 1
         if len(self.words) > MAX_DISTINCT_WORDS:
             self.words = Counter(dict(self.words.most_common(MAX_DISTINCT_WORDS // 2)))
             self.words_approximate = True

@@ -338,17 +338,17 @@ def _slices(pieces, step: int, skip: int):
 def _encode_here(job: _Job, tokeniser, pieces) -> list[dict]:
     """A character tokeniser's ids for the text `pieces` make, into shards, in slices,
     looking at `job.cancel` between them; returns the split's shards."""
-    writer = job.writer()
-    job.done = writer.resume_char
-    # Characters are encoded one by one, so slices join up exactly, wherever they start.
-    step = min(CHAR_SLICE, sh.shard_tokens(job.tokeniser["dtype"]))
-    for end, text in _slices(pieces, step, writer.resume_char):
-        if job.cancel.is_set():
-            raise EncodeStopped
-        writer.add(end, tokeniser.encode(text))
-        job.done = end
-        _publish(job)
-    return writer.close()
+    with job.writer() as writer:
+        job.done = writer.resume_char
+        # Characters are encoded one by one, so slices join up exactly, wherever they start.
+        step = min(CHAR_SLICE, sh.shard_tokens(job.tokeniser["dtype"]))
+        for end, text in _slices(pieces, step, writer.resume_char):
+            if job.cancel.is_set():
+                raise EncodeStopped
+            writer.add(end, tokeniser.encode(text))
+            job.done = end
+            _publish(job)
+        return writer.close()
 
 
 def _encode_in_child(job: _Job, tokeniser, source: dict) -> list[dict]:

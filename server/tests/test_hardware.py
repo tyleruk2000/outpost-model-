@@ -1,7 +1,7 @@
 """Hardware metrics: what the machine is doing while a run trains, recorded and served.
 
 Every probe is tested on the CPU with doubles standing in for Apple's GPU, NVIDIA's
-GPU and `nvidia-smi`: this machine has neither GPU.
+GPU and `nvidia-smi`.
 """
 
 import errno
@@ -444,7 +444,7 @@ def gate():
 
 
 def post_gate(lab, label: str = "run", **config) -> dict:
-    response = lab.client.post("/api/runs", json={"kind": "gate", "config": {"steps": 3, "label": label, **config}})
+    response = lab.client.post("/api/runs", json={"kind": "gate", "config": {"steps": 3, "device": "cpu", "label": label, **config}})
     assert response.status_code == 200, response.json()
     return response.json()
 

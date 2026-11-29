@@ -124,6 +124,9 @@ def test_a_large_split_is_written_in_several_files_and_reads_back_whole(lab, tmp
     assert [entry["path"] for entry in train_files][:2] == [
         f"data/train-00000-of-{len(train_files):05d}.parquet", f"data/train-00001-of-{len(train_files):05d}.parquet",
     ]  # fmt: skip
+    folder = lab.data_dir / "datasets" / made.id
+    for entry in made.data_files:
+        assert entry["rows"] == pyarrow.parquet.read_metadata(folder / entry["path"]).num_rows
     assert load_split(lab.data_dir, made.id, "train") == split_texts([text])[0]
 
 

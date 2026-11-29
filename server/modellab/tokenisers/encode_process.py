@@ -41,6 +41,7 @@ PROGRESS_CHARS = 200_000
 # How each dtype a shard may hold is written: unsigned, 2 or 4 bytes, little-endian.
 TYPECODES = {"uint16": "H", "uint32": "I" if array("I").itemsize == 4 else "L"}
 ITEM_BYTES = {"uint16": 2, "uint32": 4}
+WRITE_BYTES = 64 * 1024  # coalesce short BPE chunks before a write
 
 
 def shard_name(split_name: str, index: int) -> str:
@@ -76,33 +77,59 @@ class ShardWriter:
             pass  # nothing to resume
         self._buffer = array(TYPECODES[dtype])
         self._end_char = self.resume_char
+        self._tokens = 0
+        self._digest = hashlib.sha256()
+        self._partial = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        # An interrupted encode resumes from its last published shard. The next
+        # attempt truncates any unfinished temporary file before writing its bytes.
+        if self._partial is not None:
+            self._partial.close()
 
     def _intact(self, shard: dict) -> bool:
         """Whether a shard recorded as finished is there, whole and unchanged (its size and SHA-256)."""
         path = self.folder / shard["file"]
         if not path.is_file() or path.stat().st_size != shard["tokens"] * ITEM_BYTES[self.dtype]:
             return False
-        return hashlib.sha256(path.read_bytes()).hexdigest() == shard["sha256"]
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest() == shard["sha256"]
 
     def add(self, end_char: int, ids: list[int]) -> None:
         """Add the ids of the text up to `end_char`; a full shard is written first."""
-        if self._buffer and len(self._buffer) + len(ids) > self.shard_tokens:
+        if self._tokens and self._tokens + len(ids) > self.shard_tokens:
             self._write()
-        self._buffer.extend(ids)
+        self._buffer.fromlist(ids)
+        self._tokens += len(ids)
         self._end_char = end_char
+        if len(self._buffer) * self._buffer.itemsize >= WRITE_BYTES:
+            self._flush()
+
+    def _flush(self) -> None:
+        """Append packed ids to the unpublished shard, hashing those same bytes."""
+        name = shard_name(self.split_name, len(self.shards))
+        if self._partial is None:
+            self._partial = (self.folder / f".{name}.tmp").open("wb")
+        if sys.byteorder != "little":
+            self._buffer.byteswap()
+        self._partial.write(self._buffer)
+        self._digest.update(self._buffer)
+        self._buffer = array(self._buffer.typecode)
 
     def _write(self) -> None:
         name = shard_name(self.split_name, len(self.shards))
-        temporary = self.folder / f".{name}.tmp"
-        data = self._buffer if sys.byteorder == "little" else array(self._buffer.typecode, self._buffer)
-        if sys.byteorder != "little":
-            data.byteswap()
-        payload = data.tobytes()
-        temporary.write_bytes(payload)
+        self._flush()
+        temporary = Path(self._partial.name)
+        self._partial.close()
+        self._partial = None
         os.replace(temporary, self.folder / name)  # a new file: a reader's map of an old one stays valid
-        self.shards.append({"file": name, "tokens": len(self._buffer), "end_char": self._end_char,
-                            "sha256": hashlib.sha256(payload).hexdigest()})  # fmt: skip
-        self._buffer = array(self._buffer.typecode)
+        self.shards.append({"file": name, "tokens": self._tokens, "end_char": self._end_char,
+                            "sha256": self._digest.hexdigest()})  # fmt: skip
+        self._tokens = 0
+        self._digest = hashlib.sha256()
         record = progress_path(self.folder, self.split_name)
         temporary = record.with_name(record.name + ".tmp")
         temporary.write_text(json.dumps({"made_from": self.made_from, "shards": self.shards}), encoding="utf-8")
@@ -110,7 +137,7 @@ class ShardWriter:
 
     def close(self) -> list[dict]:
         """Write the last shard; returns every shard of the split, in order."""
-        if self._buffer:
+        if self._tokens:
             self._write()
         return self.shards
 
@@ -164,15 +191,15 @@ def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue)
         tokeniser = BPETokeniser.from_json(tokeniser_json)
         # Read a piece at a time, so a large split is never held whole.
         total = source["chars"]
-        writer = ShardWriter(Path(job["folder"]), job["split_name"], job["dtype"], job["shard_tokens"], job["made_from"])
-        reported = writer.resume_char
-        queue.put(("progress", reported, total))  # loaded: encoding starts now
-        for end, ids in bpe_stream(tokeniser, iter_source(source), writer.resume_char):
-            writer.add(end, ids)
-            if end - reported >= PROGRESS_CHARS:
-                reported = end
-                queue.put(("progress", reported, total))
-        shards = writer.close()
+        with ShardWriter(Path(job["folder"]), job["split_name"], job["dtype"], job["shard_tokens"], job["made_from"]) as writer:
+            reported = writer.resume_char
+            queue.put(("progress", reported, total))  # loaded: encoding starts now
+            for end, ids in bpe_stream(tokeniser, iter_source(source), writer.resume_char):
+                writer.add(end, ids)
+                if end - reported >= PROGRESS_CHARS:
+                    reported = end
+                    queue.put(("progress", reported, total))
+            shards = writer.close()
         queue.put(("progress", total, total))
         queue.put(("ready", sum(shard["tokens"] for shard in shards)))
     except Exception as error:  # noqa: BLE001 - passed on as text for the parent to raise

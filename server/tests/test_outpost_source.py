@@ -103,10 +103,12 @@ def zim(tmp_path, monkeypatch):
     archive.write_bytes(b"local fixture")
     executable = tmp_path / "zimdump"
     executable.write_text("""#!/usr/bin/python3
-import pathlib, sys
+import os, pathlib, sys
 command, option, separator, archive = sys.argv[1:]
 assert separator == '--'
-assert pathlib.Path(archive).read_bytes() == b'local fixture'
+# Opening /dev/fd/N shares the file offset on macOS. Exercise that on Linux too.
+with os.fdopen(os.dup(int(pathlib.Path(archive).name)), 'rb') as source:
+    assert source.read() == b'local fixture'
 items = [(1, 'Picture', 'image/png', b'bad'), (2, 'Alpha', 'text/html', b'<p>First</p>'),
          (3, 'Beta', 'text/plain', b'Second'), (4, 'Alphabet', 'text/html', b'<p>Third</p>')]
 if command == 'list' and option == '--details':
@@ -143,6 +145,16 @@ def test_zim_choice_and_resource_bounds(zim):
         list(outpost.read_zim(zim, article_count=2, byte_limit=4))
     with pytest.raises(LabError):
         list(outpost.read_zim(zim, titles=["No such page"]))
+
+
+def test_article_reader_requires_the_archive_held_by_the_listing(tmp_path):
+    for name in ("selected.zim", "other.zim"):
+        (tmp_path / name).write_bytes(b"same bytes")
+    with (outpost._selected_directory(tmp_path) as parent,
+          outpost._file(parent, "selected.zim") as (selected, _)):
+        with pytest.raises(LabError, match="selected archive changed"):
+            with outpost._file(parent, "other.zim", same_as=selected):
+                pytest.fail("A different archive was handed to the article reader")
 
 
 def test_missing_zim_tool_explains_install_without_connecting(zim, monkeypatch):

@@ -156,15 +156,13 @@ def _finish(root: Folder, name: str) -> bool:
                         _bound(root, name, wrapper)
                         if not empty:
                             _mark_empty(handle)
-                        private.rmdir("item")
-                        if payload.stat().st_nlink:
+                        if not private.rmdir_opened("item", payload):
                             raise _failure(path, "the item changed while its empty directory was removed")
                 elif not empty:
                     _mark_empty(handle)
                 private.fsync(strict=True)
                 _bound(root, name, wrapper)
-                root.rmdir(name)
-                if private.stat().st_nlink:
+                if not root.rmdir_opened(name, private):
                     raise _failure(path, "the staging directory changed while it was removed")
         root.fsync(strict=True)
         _bound(root, receipt, os.fstat(handle.fileno()))

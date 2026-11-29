@@ -107,12 +107,14 @@ def _selected_directory(path):
 
 
 @contextmanager
-def _file(parent, name):
+def _file(parent, name, *, same_as=None):
     fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent)
     with os.fdopen(fd, "rb") as file:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise _invalid("The selected library file must be a regular file with a single link.")
+        if same_as is not None and not os.path.samestat(info, os.fstat(same_as.fileno())):
+            raise _invalid("The selected archive changed while its articles were being read.")
         yield file, info.st_size
 
 
@@ -458,7 +460,10 @@ def read_zim(path: Path, *, article_count: int | None = None, title_prefix: str 
                         continue
                     if found >= MAX_ARTICLES or size > budget.allowance():
                         raise _limit()
-                    with _zimdump(binary, file, "show", f"--idx={index}") as article:
+                    # On macOS /dev/fd shares the passed file's offset. Each
+                    # reader needs its own open description of the pinned archive.
+                    with (_file(parent, path.name, same_as=file) as (article_file, _),
+                          _zimdump(binary, article_file, "show", f"--idx={index}") as article):
                         data = budget.read(article.stdout, size)
                         _success(article)
                     if len(data) != size:

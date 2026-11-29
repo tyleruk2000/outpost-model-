@@ -1,0 +1,43 @@
+# macOS baseline verification, 2026-11-29
+
+Full server gate after beginner/reset changes: 33 failed, 1581 passed, 4 skipped in 130.37 seconds. The initial launch before these changes had 33 failed, 1552 passed, 4 skipped in 130.23 seconds. The new 29 reset tests pass in the full suite. Python 3.15.2, PyTorch 2.15.0, macOS arm64; uv selected the available interpreter because the project permits >=3.13. The documented preferred interpreter is 3.13.
+
+A private temporary base directory was used. Web suite/build overlapped briefly; rerun the server gate in isolation before final completion and record timing. Failures must be resolved or explicitly handed off, not hidden by changing tests.
+
+## Current failing tests
+
+```text
+FAILED tests/test_hardware.py::test_the_sampler_stops_when_a_run_finishes_is_stopped_or_fails
+FAILED tests/test_hardware.py::test_the_live_sample_names_the_active_run_and_its_device
+FAILED tests/test_one_step.py::test_the_session_is_forgotten_when_its_run_is_continued_or_deleted
+FAILED tests/test_openai_api.py::test_a_run_without_a_checkpoint_or_that_cannot_write_is_not_a_model
+FAILED tests/test_archive_engine.py::test_startup_clears_a_delete_cut_off_after_local_rename
+FAILED tests/test_neurons.py::test_deleting_the_run_removes_the_index - Asser...
+FAILED tests/test_snapshots.py::test_deleting_a_run_removes_its_folder_and_its_adapter
+FAILED tests/test_snapshots.py::test_a_failed_delete_leaves_no_run_listed_and_says_what_could_not_be_removed
+FAILED tests/test_neurons.py::test_deleting_the_run_during_a_build_ends_it_as_gone
+FAILED tests/test_neurons.py::test_a_run_deleted_as_the_index_is_written_is_gone_not_a_failure
+FAILED tests/test_neurons.py::test_deleting_the_snapshot_during_its_build_ends_it_as_gone
+FAILED tests/test_neurons.py::test_a_step_saved_again_during_its_build_is_not_indexed_from_the_old_weights
+FAILED tests/test_outpost_source.py::test_local_zim_selects_by_actual_title_and_reads_article_bytes_only[selection0-expected0]
+FAILED tests/test_outpost_source.py::test_local_zim_selects_by_actual_title_and_reads_article_bytes_only[selection1-expected1]
+FAILED tests/test_outpost_source.py::test_local_zim_selects_by_actual_title_and_reads_article_bytes_only[selection2-expected2]
+FAILED tests/test_outpost_source.py::test_distinct_zim_paths_with_the_same_title_keep_their_provenance
+FAILED tests/test_runs_api.py::test_the_active_run_and_its_snapshots_cannot_be_deleted
+FAILED tests/test_storage.py::test_deleting_a_tokeniser_checks_its_training_and_run_references
+FAILED tests/test_storage.py::test_upload_in_use_stays_until_the_dataset_has_its_own_copy[False]
+FAILED tests/test_storage.py::test_upload_in_use_stays_until_the_dataset_has_its_own_copy[True]
+FAILED tests/test_storage.py::test_restart_verifies_deletion_evidence_before_touching_files[unpublished rename]
+FAILED tests/test_storage.py::test_final_cleanup_keeps_the_directory_substituted_after_the_receipt_check
+FAILED tests/test_storage.py::test_recovery_waits_for_the_receipt_and_rename_to_finish
+FAILED tests/test_storage.py::test_a_late_completion_cannot_consume_the_next_deletion_receipt
+FAILED tests/test_storage.py::test_local_deletion_does_not_need_exclusive_rename
+FAILED tests/test_storage.py::test_missing_payload_without_empty_proof_keeps_its_receipt[wrapper]
+FAILED tests/test_storage.py::test_missing_payload_without_empty_proof_keeps_its_receipt[item]
+FAILED tests/test_storage.py::test_recovery_completes_when_only_the_final_empty_proof_is_left
+FAILED tests/test_queue.py::test_a_queued_run_cannot_be_deleted_until_it_leaves_the_queue
+FAILED tests/test_storage_runs.py::test_an_offline_archive_is_listed_but_cannot_be_opened_or_deleted_even_with_a_warm_cache
+FAILED tests/test_storage_runs.py::test_tokeniser_deleted_after_inputs_prepared_prevents_creating_a_run[False]
+FAILED tests/test_storage_runs.py::test_tokeniser_deleted_after_inputs_prepared_prevents_creating_a_run[True]
+FAILED tests/test_large_datasets.py::test_a_large_build_stays_under_a_memory_ceiling_far_below_reading_it_whole
+```
