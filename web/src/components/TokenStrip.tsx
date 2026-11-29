@@ -38,10 +38,19 @@ export interface TokenStripProps {
   label?: string;
   /**
    * A value per token to shade it by: `step` is its colour step on the heat scale
-   * (0 to 8, from `components/Heatmap.tsx` `stepOf`), `note` the value in words, added
+   * (0 to 8, from `components/Heatmap.tsx` `stepOf`), or on the diverging scale with
+   * `scale: "diverging"` (0 to 8, 4 being zero); `note` the value in words, added
    * to the token's description and tooltip so it can be read on focus as well as seen.
+   * A `step` of null draws a token that has no value (Surprise's first token, which
+   * nothing came before to predict), with its note saying why.
    */
-  shades?: ({ step: number; note: string } | null)[];
+  shades?: (TokenShade | null)[];
+}
+
+export interface TokenShade {
+  step: number | null;
+  note: string;
+  scale?: "sequential" | "diverging";
 }
 
 const MARK_LABELS: Record<TokenMark, string> = {
@@ -157,6 +166,13 @@ function moveTo(key: string, index: number, count: number): number | null {
   return null;
 }
 
+/** The classes that colour a shaded token. */
+function shadeClass(shade: TokenShade): string {
+  if (shade.step === null) return "token--heat token--unscored";
+  if (shade.scale === "diverging") return `token--heat token--div-${shade.step}`;
+  return `token--heat token--heat-${shade.step}`;
+}
+
 /** Opens a token's tooltip towards the side with more room, so it never runs off the window. */
 function placeTip(element: HTMLElement): void {
   const box = element.getBoundingClientRect();
@@ -237,7 +253,7 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
       mark ? `token--${mark}` : "",
       partial ? "token--partial" : "",
       selected === index ? "token--selected" : "",
-      shade ? `token--heat token--heat-${shade.step}` : "",
+      shade ? shadeClass(shade) : "",
     ]
       .filter(Boolean)
       .join(" ");

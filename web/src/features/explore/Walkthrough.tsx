@@ -22,7 +22,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { TraceStep } from "../../api/types";
-import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -77,9 +77,11 @@ function WidthKey({ replaced }: { replaced: boolean }) {
 export interface WalkthroughProps extends StageProps {
   /** The model was built with weight tying off (`tie_weights` false in its run's settings). */
   untied?: boolean;
+  /** Open a block's GELU step (its neurons), when another panel asks: a new `nonce` each time. */
+  openMlp?: { layer: number; nonce: number } | null;
 }
 
-export function Walkthrough({ inputs, position, result, onSelectPosition, untied = false }: WalkthroughProps) {
+export function Walkthrough({ inputs, position, result, onSelectPosition, untied = false, openMlp = null }: WalkthroughProps) {
   const { tokens, arch } = result;
   const ids = useMemo(() => tokens.map((token) => token.id), [tokens]);
   const [chosenHead, setHead] = useState(0);
@@ -104,6 +106,15 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
     () => (trace.data ? layoutFlow({ tokens: trace.data.tokens, position: trace.data.position, steps: trace.data.steps, attention, nHead: arch.n_head }) : null),
     [trace.data, attention, arch.n_head],
   );
+
+  // Asked to open a block's neurons (from the Neurons panel): its GELU step, once the steps are here.
+  const openedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openMlp || openedFor.current === openMlp.nonce || steps.length === 0) return;
+    openedFor.current = openMlp.nonce;
+    const gelu = steps.findIndex((one) => one.id === "gelu" && one.layer === openMlp.layer);
+    setIndex(gelu >= 0 ? gelu : Math.max(0, firstStepOfBlock(steps, openMlp.layer)));
+  }, [openMlp, steps]);
 
   // Keep the current step in view inside the list (not the page).
   useLayoutEffect(() => {

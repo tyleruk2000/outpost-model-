@@ -25,6 +25,7 @@ import { CheckpointPicker } from "./CheckpointPicker";
 import { Compare } from "./Compare";
 import { EmbeddingsPanel } from "./EmbeddingsPanel";
 import { LayersPanel } from "./LayersPanel";
+import { Neurons } from "./Neurons";
 import { OddsPanel } from "./OddsPanel";
 import { Panel, type StageProps, sectionId } from "./Panel";
 import { Pipeline } from "./Pipeline";
@@ -32,6 +33,7 @@ import { PromptForm } from "./PromptForm";
 import { encodeQuery, type PromptInputs, promptQuery, vocabQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
 import { type Moment, STEP_LEDE, STEP_TOPICS, StepThrough } from "./StepThrough";
+import { Surprise } from "./Surprise";
 import { DamagedBanner } from "./SwitchOff";
 import { TokensPanel } from "./TokensPanel";
 import { Walkthrough } from "./Walkthrough";
@@ -95,15 +97,19 @@ export const NO_WALKTHROUGH =
   "the walkthrough follows the hand-written GPT's own code line by line, and this kind of model does not offer it.";
 
 /** The Walkthrough, for a model whose build offers it; for one that does not, the reason, in its place. */
-function WalkthroughSection({ untied, ...props }: StageProps & { untied: boolean }) {
+function WalkthroughSection({ untied, openMlp, ...props }: StageProps & { untied: boolean; openMlp: { layer: number; nonce: number } | null }) {
   const { arch } = props.result;
-  if (arch.abilities?.includes("walkthrough")) return <Walkthrough {...props} untied={untied} />;
+  if (arch.abilities?.includes("walkthrough")) return <Walkthrough {...props} untied={untied} openMlp={openMlp} />;
   return (
     <p className="section__note" data-section="walkthrough" id={sectionId("walkthrough")}>
       No walkthrough for this model: {arch.unavailable?.walkthrough ?? NO_WALKTHROUGH}
     </p>
   );
 }
+
+/** Why a model has no surprise or neurons panel when it gives no reason of its own. */
+export const NO_SURPRISE = "this kind of model does not offer to score a text token by token.";
+export const NO_NEURONS = "this kind of model does not offer to show what its neurons respond to.";
 
 /** Why a model cannot be split into parts when it gives no reason of its own. */
 export const NO_COMPONENTS = "this kind of model does not offer to split its answer into parts or to switch parts off.";
@@ -185,7 +191,11 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   // The Walkthrough is an ability (the hand-written GPT's), not one of a kind's panels:
   // its place is always there, holding either the panel or the reason a model has none.
   // Attribution is an ability too: its place holds the panel or the reason a model has none.
-  const panels = SECTIONS.filter((section) => section === "walkthrough" || section === "attribution" || kind?.explore_panels.includes(section));
+  // So are Surprise and Neurons.
+  const abilityPanels: Section[] = ["walkthrough", "attribution", "surprise", "neurons"];
+  const panels = SECTIONS.filter((section) => abilityPanels.includes(section) || kind?.explore_panels.includes(section));
+  // The Neurons panel opening a block's MLP in the walkthrough: a new nonce each time it asks.
+  const [openMlp, setOpenMlp] = useState<{ layer: number; nonce: number } | null>(null);
   const pickers = (
     <div className="explore-pickers">
       <CheckpointPicker
@@ -268,6 +278,25 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
             {panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null}
             {panels.includes("attention") ? <AttentionPanel {...shared} /> : null}
             {panels.includes("layers") ? <LayersPanel {...shared} /> : null}
+            {result.arch.abilities?.includes("neurons") ? (
+              <Neurons
+                {...shared}
+                run={run}
+                arch={result.arch}
+                onOpenWalkthrough={
+                  result.arch.abilities.includes("walkthrough")
+                    ? (layer) => {
+                        setOpenMlp((last) => ({ layer, nonce: (last?.nonce ?? 0) + 1 }));
+                        go("walkthrough");
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <p className="section__note" data-section="neurons" id={sectionId("neurons")}>
+                No neurons panel for this model: {result.arch.unavailable?.neurons ?? NO_NEURONS}
+              </p>
+            )}
             {panels.includes("odds") ? <OddsPanel {...shared} ablation={ablation} /> : null}
             {switching ? (
               <Attribution
@@ -292,7 +321,14 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
                   </p>
                 ))
               : null}
-            {panels.includes("walkthrough") ? <WalkthroughSection {...shared} untied={run.config.tie_weights === false} /> : null}
+            {result.arch.abilities?.includes("surprise") ? (
+              <Surprise run={run} runs={runs} step={step} promptText={text} vocabSize={result.arch.vocab_size} blockSize={result.arch.block_size} />
+            ) : (
+              <p className="section__note" data-section="surprise" id={sectionId("surprise")}>
+                No surprise panel for this model: {result.arch.unavailable?.surprise ?? NO_SURPRISE}
+              </p>
+            )}
+            {panels.includes("walkthrough") ? <WalkthroughSection {...shared} untied={run.config.tie_weights === false} openMlp={openMlp} /> : null}
           </>
         )}
       </>

@@ -11,6 +11,8 @@
 import { api, streamPost } from "../../api/client";
 import type {
   AblationRequest,
+  ActiveNeurons,
+  ActiveNeuronsRequest,
   AttributionRequest,
   AttributionResult,
   DoneEvent,
@@ -21,6 +23,10 @@ import type {
   InspectRequest,
   InspectResult,
   Neighbour,
+  NeuronResult,
+  NeuronsStatus,
+  SurpriseRequest,
+  SurpriseResult,
   Token,
   TraceRequest,
   TraceResult,
@@ -224,6 +230,70 @@ export function vocabQuery(runId: string, step: number) {
   return {
     queryKey: ["explore", "vocab", runId, step] as const,
     queryFn: ({ signal }: Signal) => api.get<Token[]>(`${runPath(runId)}/vocab?step=${step}`, { signal }),
+    staleTime: Infinity,
+  };
+}
+
+/** The checkpoint Surprise compares with: a run (the same as the first, or another) and its step (null for its latest). */
+export interface SecondCheckpoint {
+  runId: string;
+  step: number | null;
+}
+
+/**
+ * How surprised the model is by each token of `text` (`POST /api/inspect/surprise`),
+ * and with `second`, another checkpoint's surprise on the same tokens: `step2`, and
+ * `run2` only for another run.
+ */
+export function surpriseQuery(runId: string, step: number, text: string, second: SecondCheckpoint | null) {
+  return {
+    queryKey: ["explore", "surprise", runId, step, text, second?.runId ?? null, second?.step ?? null] as const,
+    queryFn: ({ signal }: Signal) => {
+      const body: SurpriseRequest = { run_id: runId, step, text };
+      if (second) {
+        body.step2 = second.step;
+        if (second.runId !== runId) body.run2 = second.runId;
+      }
+      return api.post<SurpriseResult>("/api/inspect/surprise", body, { signal });
+    },
+    staleTime: Infinity,
+  };
+}
+
+/** Where the neuron index of one checkpoint has got to. Not kept fresh by itself: the panel follows the build's events and asks again. */
+export function neuronsStatusQuery(runId: string, step: number) {
+  return {
+    queryKey: ["explore", "neurons", "status", runId, step] as const,
+    queryFn: ({ signal }: Signal) => api.get<NeuronsStatus>(`${runPath(runId)}/neurons/status?step=${step}`, { signal }),
+  };
+}
+
+/** Start building the neuron index of one checkpoint; answers with its status. */
+export function buildNeurons(runId: string, step: number): Promise<NeuronsStatus> {
+  return api.post<NeuronsStatus>(`${runPath(runId)}/neurons/build`, { step });
+}
+
+/** What one neuron responds to, from the index (which never changes once built). */
+export function neuronQuery(runId: string, step: number, layer: number, neuron: number) {
+  return {
+    queryKey: ["explore", "neurons", "neuron", runId, step, layer, neuron] as const,
+    queryFn: ({ signal }: Signal) => api.get<NeuronResult>(`${runPath(runId)}/neurons?step=${step}&layer=${layer}&neuron=${neuron}`, { signal }),
+    staleTime: Infinity,
+  };
+}
+
+/**
+ * The neurons of `layer` most active at the chosen token of the panels' prompt. With
+ * `built`, part of the key: the firing rates arrive once the index is built.
+ */
+export function activeNeuronsQuery(inputs: PromptInputs, position: number, layer: number, built: boolean) {
+  const prompt = inputs.ids ? `ids:${inputs.ids.join(",")}` : inputs.text;
+  return {
+    queryKey: ["explore", "neurons", "active", inputs.runId, inputs.step, prompt, position, layer, built] as const,
+    queryFn: ({ signal }: Signal) => {
+      const body: ActiveNeuronsRequest = { step: inputs.step, ...(inputs.ids ? { ids: inputs.ids } : { text: inputs.text }), position, layer };
+      return api.post<ActiveNeurons>(`${runPath(inputs.runId)}/neurons/active`, body, { signal });
+    },
     staleTime: Infinity,
   };
 }

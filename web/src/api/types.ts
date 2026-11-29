@@ -77,7 +77,15 @@ export type ErrorCode =
   | "experiment_not_found"
   | "experiment_unreadable"
   | "bad_weight"
-  | "too_many_steps";
+  | "too_many_steps"
+  | "text_too_long"
+  | "tokeniser_mismatch"
+  | "neurons_building"
+  | "neurons_not_built"
+  | "neurons_failed"
+  | "training_text_missing"
+  | "model_not_finite"
+  | "bad_neuron";
 
 // ---------------------------------------------------------------- shared
 
@@ -712,7 +720,33 @@ export interface EncodingProgressEvent {
 
 export type RunEvent = RunStepRow | RunEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
 export type TokeniserEvent = TokeniserProgressEvent | TokeniserReadyEvent | TokeniserFailedEvent;
-export type LabEvent = RunEvent | TokeniserEvent | EncodingProgressEvent;
+/** Published by `inspect/neurons.py` while a neuron index is scanned (counted in windows). */
+export interface NeuronsProgressEvent {
+  type: "neurons.progress";
+  run_id: string;
+  step: number;
+  phase: "scanning";
+  done: number;
+  total: number;
+}
+
+export interface NeuronsReadyEvent {
+  type: "neurons.ready";
+  run_id: string;
+  step: number;
+  windows: number;
+}
+
+export interface NeuronsFailedEvent {
+  type: "neurons.failed";
+  run_id: string;
+  step: number;
+  error: ErrorInfo;
+}
+
+export type NeuronsEvent = NeuronsProgressEvent | NeuronsReadyEvent | NeuronsFailedEvent;
+
+export type LabEvent = RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent;
 
 // ---------------------------------------------------------------- inspection
 
@@ -1187,4 +1221,138 @@ export interface TraceResult {
   steps: TraceStep[];
   /** The prompt was longer than the context and was cut to its last tokens. */
   truncated: boolean;
+}
+
+// ---------------------------------------------------------------- surprise
+
+/** `POST /api/inspect/surprise` body: `inspect/routes.py` `SurpriseRequest`. */
+export interface SurpriseRequest {
+  run_id: string;
+  step?: number | null;
+  /** The text, as text or as token ids (exactly one). */
+  text?: string;
+  ids?: number[];
+  /** The checkpoint to compare with: `run2` (left out for the same run) at `step2` (left out for its latest). */
+  step2?: number | null;
+  run2?: string | null;
+}
+
+/** One token's surprise: `inspect/surprise.py` `surprise`. The first token has nothing to predict it from, so null for all but `token` and `context`. */
+export interface SurpriseToken {
+  token: Token;
+  /** −ln of `prob`, in nats, to 4 places. */
+  loss: number | null;
+  /** The probability the model gave this token, to 6 significant figures. */
+  prob: number | null;
+  /** Where this token came in the model's list of guesses (1 for its top guess). */
+  rank: number | null;
+  /** The model's top guess. */
+  expected: Token | null;
+  /** How many tokens before this one the model saw. */
+  context: number;
+}
+
+/** `POST /api/inspect/surprise` response: `inspect/surprise.py` `score_text`. */
+export interface SurpriseResult {
+  tokens: SurpriseToken[];
+  /** The indexes of the tokeniser's unknown token. */
+  unknown: number[];
+  mean_loss: number | null;
+  /** e to the mean loss. */
+  perplexity: number | null;
+  /** ln V: the loss of a guess spread evenly over the vocabulary. */
+  uniform_loss: number;
+  /** How many windows of the context the text was read in. */
+  windows: number;
+  stride: number;
+  /** Always false: the whole text is read, in windows. */
+  truncated: boolean;
+  /** The second checkpoint's surprise on the same tokens, or null with no comparison. */
+  second: SurpriseToken[] | null;
+  second_mean_loss: number | null;
+  second_windows: number | null;
+  second_stride: number | null;
+  /** How the two were checked to read the same tokens: by tokeniser, or only by vocabulary size. */
+  second_compared_by: "tokeniser" | "vocab_size" | null;
+  /** Whether the two models have the same context, so read the text in the same windows. */
+  same_windows: boolean | null;
+  /** The second's mean loss less the first's. */
+  difference_mean: number | null;
+}
+
+// ---------------------------------------------------------------- neurons
+
+/** `GET /api/runs/{id}/neurons/status`, and the answer to a build: `inspect/neurons.py` `status`. */
+export interface NeuronsStatus {
+  state: "none" | "building" | "ready";
+  /** While building: making the training text into token ids (`done`/`total` in characters), then reading windows. */
+  phase: "preparing" | "scanning" | null;
+  done: number;
+  total: number;
+  /** How many windows the index reads (known once the text is sampled). */
+  windows: number;
+  /** Why the last build of this step failed, if it did. */
+  error: ErrorInfo | null;
+  /** Once ready: each passage's length, the model's context, and a sentence when the passages are shorter. */
+  window_tokens: number | null;
+  context: number | null;
+  window_note: string | null;
+}
+
+/** One token a neuron raises or lowers directly, per unit of activation. */
+export interface NeuronEffect {
+  id: number;
+  text: string;
+  logit: number;
+}
+
+/** One passage that makes a neuron fire: a window of the training text. */
+export interface NeuronExample {
+  tokens: Token[];
+  /** Where in the window it fired most. */
+  position: number;
+  /** That activation, exactly. */
+  activation: number;
+  /** Its activation at every position of the window (stored at half precision, except at `position`). */
+  activations: number[];
+}
+
+/** `GET /api/runs/{id}/neurons`: `inspect/neurons.py` `neuron`. */
+export interface NeuronResult {
+  layer: number;
+  neuron: number;
+  step: number;
+  /** The fraction of every position read where its activation was above 0. */
+  firing_rate: number;
+  never_fired: boolean;
+  windows: number;
+  window_tokens: number | null;
+  context: number | null;
+  window_note: string | null;
+  precision: "half";
+  examples: NeuronExample[];
+  raises: NeuronEffect[];
+  lowers: NeuronEffect[];
+  effect_note: string;
+}
+
+/** `POST /api/runs/{id}/neurons/active` body: `inspect/routes.py` `ActiveNeuronsRequest`. */
+export interface ActiveNeuronsRequest {
+  step?: number | null;
+  text?: string;
+  ids?: number[];
+  position?: number | null;
+  layer: number;
+}
+
+/** `POST /api/runs/{id}/neurons/active` response: `inspect/neurons.py` `active`. */
+export interface ActiveNeurons {
+  tokens: Token[];
+  position: number;
+  layer: number;
+  step: number;
+  /** Whether the index is built (else no firing rates). */
+  built: boolean;
+  /** Most active first. */
+  neurons: { neuron: number; activation: number; firing_rate: number | null }[];
 }

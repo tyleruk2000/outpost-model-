@@ -200,6 +200,65 @@
   color: var(--heat-ink-8);
 }
 
+/* Shaded on the diverging scale (signed values: a change), its ink from tokens.css. */
+.token.token--div-0 {
+  background: var(--diverge-neg-4);
+  color: var(--diverge-ink-neg-4);
+}
+
+.token.token--div-1 {
+  background: var(--diverge-neg-3);
+  color: var(--diverge-ink-neg-3);
+}
+
+.token.token--div-2 {
+  background: var(--diverge-neg-2);
+  color: var(--diverge-ink-neg-2);
+}
+
+.token.token--div-3 {
+  background: var(--diverge-neg-1);
+  color: var(--diverge-ink-neg-1);
+}
+
+.token.token--div-4 {
+  background: var(--diverge-mid);
+  color: var(--diverge-ink-mid);
+}
+
+.token.token--div-5 {
+  background: var(--diverge-pos-1);
+  color: var(--diverge-ink-pos-1);
+}
+
+.token.token--div-6 {
+  background: var(--diverge-pos-2);
+  color: var(--diverge-ink-pos-2);
+}
+
+.token.token--div-7 {
+  background: var(--diverge-pos-3);
+  color: var(--diverge-ink-pos-3);
+}
+
+.token.token--div-8 {
+  background: var(--diverge-pos-4);
+  color: var(--diverge-ink-pos-4);
+}
+
+/* A token with no value to shade it by: a hole in the scale, unlike any step. */
+.token.token--unscored {
+  background: var(--surface-sunken);
+  border-style: dashed;
+  border-color: var(--ink-3);
+  color: var(--ink-2);
+}
+
+/* A shaded token keeps its colour when chosen: a ring in ink says it is the one. */
+.token.token--heat.token--selected {
+  box-shadow: 0 0 0 var(--focus-width) var(--ink-1);
+}
+
 .token--heat .token__id,
 .token--heat .token__drawn {
   color: inherit;

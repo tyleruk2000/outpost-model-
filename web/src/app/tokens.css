@@ -144,6 +144,16 @@
   --diverge-pos-2: #f39a97;
   --diverge-pos-3: #ec4647;
   --diverge-pos-4: #b3261e;
+  /* Text drawn on each diverging step (at least 4.5:1 on it). */
+  --diverge-ink-neg-4: #ffffff;
+  --diverge-ink-neg-3: #1b1b19;
+  --diverge-ink-neg-2: #1b1b19;
+  --diverge-ink-neg-1: #1b1b19;
+  --diverge-ink-mid: #1b1b19;
+  --diverge-ink-pos-1: #1b1b19;
+  --diverge-ink-pos-2: #1b1b19;
+  --diverge-ink-pos-3: #1b1b19;
+  --diverge-ink-pos-4: #ffffff;
 
   /*
    * Categorical series, in fixed order: series 1 is always the first line, never
@@ -247,6 +257,15 @@
     --diverge-pos-2: #a83636;
     --diverge-pos-3: #eb6263;
     --diverge-pos-4: #f6a9a8;
+    --diverge-ink-neg-4: #111214;
+    --diverge-ink-neg-3: #111214;
+    --diverge-ink-neg-2: #e8e6e1;
+    --diverge-ink-neg-1: #e8e6e1;
+    --diverge-ink-mid: #e8e6e1;
+    --diverge-ink-pos-1: #e8e6e1;
+    --diverge-ink-pos-2: #e8e6e1;
+    --diverge-ink-pos-3: #111214;
+    --diverge-ink-pos-4: #111214;
 
     --series-1: #338ced;
     --series-2: #e76624;
@@ -342,6 +361,15 @@
   --diverge-pos-2: #a83636;
   --diverge-pos-3: #eb6263;
   --diverge-pos-4: #f6a9a8;
+  --diverge-ink-neg-4: #111214;
+  --diverge-ink-neg-3: #111214;
+  --diverge-ink-neg-2: #e8e6e1;
+  --diverge-ink-neg-1: #e8e6e1;
+  --diverge-ink-mid: #e8e6e1;
+  --diverge-ink-pos-1: #e8e6e1;
+  --diverge-ink-pos-2: #e8e6e1;
+  --diverge-ink-pos-3: #111214;
+  --diverge-ink-pos-4: #111214;
 
   --series-1: #338ced;
   --series-2: #e76624;

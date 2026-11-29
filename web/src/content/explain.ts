@@ -62,6 +62,8 @@ const EXPLORE = [
   "walk_unembed",
   "attribution",
   "ablation",
+  "surprise",
+  "neurons",
 ] as const;
 const CHAT = ["chat_is_continuation"] as const;
 
