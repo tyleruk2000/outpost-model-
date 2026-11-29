@@ -17,14 +17,12 @@ from io import BytesIO
 import pytest
 
 from modellab.app import create_app
-from modellab.datasets import sources, store
+from modellab.datasets import extract as extraction
+from modellab.datasets import fetch as fetching
+from modellab.datasets import sources, store, uploads
+from modellab.datasets.extract import extract, html_to_text
+from modellab.datasets.fetch import check_url, fetch, fetched_text
 from modellab.datasets.sources import (
-    check_url,
-    clear_stale_uploads,
-    extract,
-    fetch,
-    fetched_text,
-    html_to_text,
     resolve_inside,
     safe_file_name,
     text_stats,
@@ -89,20 +87,20 @@ def test_an_unclosed_head_ends_at_the_body():
 
 def test_pdf_text_is_read_and_a_scan_is_refused_with_the_reason():
     assert extract(make_pdf("Hello from a PDF"), "pdf") == "Hello from a PDF"
-    with pytest.raises(sources.Unreadable, match="No text layer; this looks like a scan"):
+    with pytest.raises(extraction.Unreadable, match="No text layer; this looks like a scan"):
         extract(make_pdf(None), "pdf")
-    with pytest.raises(sources.Unreadable, match="Could not be read as a PDF"):
+    with pytest.raises(extraction.Unreadable, match="Could not be read as a PDF"):
         extract(b"%PDF-1.4 not really", "pdf")
 
 
 def test_binary_and_non_utf8_text_are_refused_with_reasons():
-    with pytest.raises(sources.Unreadable, match="binary"):
+    with pytest.raises(extraction.Unreadable, match="binary"):
         extract(b"\x00\x01\x02text", "text")
-    with pytest.raises(sources.Unreadable, match="Not UTF-8"):
+    with pytest.raises(extraction.Unreadable, match="Not UTF-8"):
         extract(b"caf\xe9", "text")
-    with pytest.raises(sources.Unreadable, match="empty"):
+    with pytest.raises(extraction.Unreadable, match="empty"):
         extract(b"", "text")
-    with pytest.raises(sources.Unreadable, match="markup"):
+    with pytest.raises(extraction.Unreadable, match="markup"):
         extract(b"<html><script>x</script></html>", "html")
     assert extract(b"caf\xe9", "text", "iso-8859-1") == "café"
 
@@ -182,7 +180,7 @@ def test_an_upload_cannot_overwrite_its_own_description(lab):
         body = upload(lab.client, name, b"the person's own text").json()
         folder = lab.data_dir / "uploads" / body["id"]
         assert (folder / body["name"]).read_bytes() == b"the person's own text"
-        assert sources.get_upload(lab.data_dir, body["id"]).name == body["name"]
+        assert uploads.get_upload(lab.data_dir, body["id"]).name == body["name"]
 
 
 def test_a_body_cut_off_mid_file_is_not_kept(lab):
@@ -229,8 +227,8 @@ def test_using_an_upload_keeps_it_another_day(lab):
     r = lab.client.post("/api/datasets", json={"name": "d", "sources": [{"type": "upload", "id": uploaded}]})
     assert r.status_code == 200, r.text
     # Unused, it would go 4 hours from now; used just now, it stays a day.
-    assert clear_stale_uploads(lab.data_dir, now=now + timedelta(hours=10)) == []
-    assert clear_stale_uploads(lab.data_dir, now=now + timedelta(hours=25)) == [uploaded]
+    assert uploads.clear_stale_uploads(lab.data_dir, now=now + timedelta(hours=10)) == []
+    assert uploads.clear_stale_uploads(lab.data_dir, now=now + timedelta(hours=25)) == [uploaded]
 
 
 # ---------------------------------------------------------------- the address check
@@ -398,7 +396,7 @@ def web():
 
 @pytest.fixture
 def allow_web(web, monkeypatch):
-    monkeypatch.setattr(sources, "ALLOWED_PRIVATE_ENDPOINTS", {("127.0.0.1", web.port), ("::1", web.port)})
+    monkeypatch.setattr(fetching, "ALLOWED_PRIVATE_ENDPOINTS", {("127.0.0.1", web.port), ("::1", web.port)})
     return web
 
 
@@ -435,7 +433,7 @@ def test_fetched_html_pdf_and_declared_charsets_become_text(allow_web):
 
 def test_a_page_naming_its_encoding_only_in_a_meta_tag_is_read_in_it():
     page = '<html><head><meta charset="windows-1252"></head><body><p>caf\xe9</p></body></html>'.encode("latin-1")
-    fetched = sources.Fetched("https://example.org/", "https://example.org/", "", "text/html", None, page)
+    fetched = fetching.Fetched("https://example.org/", "https://example.org/", "", "text/html", None, page)
     assert fetched_text(fetched) == "café"
 
 
@@ -466,11 +464,11 @@ def test_each_redirect_is_checked_again(allow_web):
 
 
 def test_the_size_limit_is_counted_as_bytes_arrive(allow_web, monkeypatch):
-    monkeypatch.setattr(sources, "MAX_BYTES", 50_000)
+    monkeypatch.setattr(fetching, "MAX_BYTES", 50_000)
     with pytest.raises(LabError) as caught:
         fetch(f"{allow_web.base}/big")  # 100,000 bytes, no length given
     assert "larger than the limit" in caught.value.message
-    monkeypatch.setattr(sources, "MAX_BYTES", 100_000)
+    monkeypatch.setattr(fetching, "MAX_BYTES", 100_000)
     assert len(fetch(f"{allow_web.base}/big").data) == 100_000
 
 
@@ -481,7 +479,7 @@ def test_a_length_over_the_limit_is_refused_before_reading(allow_web):
 
 
 def test_a_slow_server_times_out(allow_web, monkeypatch):
-    monkeypatch.setattr(sources, "FETCH_TIMEOUT_SECONDS", 0.4)
+    monkeypatch.setattr(fetching, "FETCH_TIMEOUT_SECONDS", 0.4)
     started = time.monotonic()
     with pytest.raises(LabError) as caught:
         fetch(f"{allow_web.base}/slow")
@@ -498,7 +496,7 @@ def test_other_failures_name_the_address_and_the_reason(allow_web):
     closed = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _handler([], 0))
     port = closed.server_address[1]
     closed.server_close()  # nothing listens there now
-    sources.ALLOWED_PRIVATE_ENDPOINTS.add(("127.0.0.1", port))
+    fetching.ALLOWED_PRIVATE_ENDPOINTS.add(("127.0.0.1", port))
     with pytest.raises(LabError) as caught:
         fetch(f"http://127.0.0.1:{port}/")
     assert "could not connect to 127.0.0.1" in caught.value.message
@@ -550,7 +548,7 @@ def test_a_dataset_from_an_address_builds_in_the_background(lab, allow_web):
 
 
 def test_the_route_answers_at_once_and_lists_the_dataset_as_building(lab, allow_web, monkeypatch):
-    monkeypatch.setattr(sources, "FETCH_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(fetching, "FETCH_TIMEOUT_SECONDS", 1.0)
     started = time.monotonic()
     r = lab.client.post("/api/datasets", json={"name": "slow", "sources": [{"type": "url", "url": f"{allow_web.base}/slow"}]})
     assert r.status_code == 200 and r.json()["status"] == "building"
@@ -603,7 +601,7 @@ def test_the_public_texts_are_listed_without_fetching_anything(lab, web):
 
 
 def test_stopping_the_lab_interrupts_a_download(lab, allow_web, monkeypatch):
-    monkeypatch.setattr(sources, "FETCH_TIMEOUT_SECONDS", 10.0)
+    monkeypatch.setattr(fetching, "FETCH_TIMEOUT_SECONDS", 10.0)
     made = store.create_dataset(lab.data_dir, "slow", sources=[sources.UrlSource(type="url", url=f"{allow_web.base}/slow")])
     time.sleep(0.2)
     started = time.monotonic()
@@ -644,7 +642,7 @@ def test_an_https_certificate_that_cannot_be_checked_is_refused(allow_web, tmp_p
     server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_address[1]
-    sources.ALLOWED_PRIVATE_ENDPOINTS.add(("127.0.0.1", port))
+    fetching.ALLOWED_PRIVATE_ENDPOINTS.add(("127.0.0.1", port))
     try:
         with pytest.raises(LabError) as caught:
             fetch(f"https://127.0.0.1:{port}/hello.txt")

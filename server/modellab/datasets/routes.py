@@ -6,7 +6,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from modellab.config import REPO_ROOT
-from modellab.datasets.sources import PUBLIC_TEXTS, Source, receive_upload
+from modellab.datasets.sources import PUBLIC_TEXTS, Source
+from modellab.datasets.uploads import receive_upload
 from modellab.datasets.store import create_dataset, list_datasets, read_dataset
 
 router = APIRouter()

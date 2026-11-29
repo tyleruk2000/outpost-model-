@@ -24,7 +24,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from modellab.datasets import extract as ex
+from modellab.datasets import fetch as fe
 from modellab.datasets import sources as src
+from modellab.datasets import uploads as up
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -146,11 +149,11 @@ def _check_sources(data_dir: Path, source_dir: str | None, sources: list | None)
         if isinstance(source, src.FolderSource):
             source = source.model_copy(update={"path": str(_check_folder(data_dir, source.path))})
         elif isinstance(source, src.UploadSource):
-            src.get_upload(data_dir, source.id)
+            up.get_upload(data_dir, source.id)
         elif isinstance(source, src.PublicSource):
             src.public_text(source.id)
         elif isinstance(source, src.UrlSource):
-            src.check_url(source.url, resolve=False)
+            fe.check_url(source.url, resolve=False)
         checked.append(source)
     return checked
 
@@ -160,7 +163,7 @@ def _label(data_dir: Path, source) -> str:
     if isinstance(source, src.FolderSource):
         return source.path
     if isinstance(source, src.UploadSource):
-        return src.get_upload(data_dir, source.id).name
+        return up.get_upload(data_dir, source.id).name
     if isinstance(source, src.TextSource):
         return source.title
     if isinstance(source, src.PublicSource):
@@ -183,12 +186,12 @@ class _Read:
     originals: list[tuple[str, bytes]] = field(default_factory=list)  # (name under sources/, bytes)
 
 
-def _read_one(read: _Read, index: int, path: str, data_or_reader, kind: src.Kind) -> None:
+def _read_one(read: _Read, index: int, path: str, data_or_reader, kind: ex.Kind) -> None:
     """Add one file's text (its bytes, or a function that reads them), or its skip reason."""
     try:
         data = data_or_reader() if callable(data_or_reader) else data_or_reader
-        text = src.extract(data, kind)
-    except src.Unreadable as error:
+        text = ex.extract(data, kind)
+    except ex.Unreadable as error:
         read.skipped.append({"path": path, "reason": str(error), "source": index})
         return
     except OSError as error:
@@ -197,7 +200,7 @@ def _read_one(read: _Read, index: int, path: str, data_or_reader, kind: src.Kind
     read.documents.append((path, text, index))
 
 
-def _download(dataset_id: str, index: int, label: str, url: str, bus, should_stop) -> src.Fetched:
+def _download(dataset_id: str, index: int, label: str, url: str, bus, should_stop) -> fe.Fetched:
     """Fetch `url`, publishing `dataset.progress` events at most every `_PROGRESS_SECONDS`."""
     last = 0.0
 
@@ -208,7 +211,7 @@ def _download(dataset_id: str, index: int, label: str, url: str, bus, should_sto
             last = now
             bus.publish({"type": "dataset.progress", "dataset_id": dataset_id, "source": index, "label": label, "done": done, "total": total})
 
-    return src.fetch(url, on_progress=progress, should_stop=should_stop)
+    return fe.fetch(url, on_progress=progress, should_stop=should_stop)
 
 
 def _read_sources(data_dir: Path, dataset_id: str, sources: list, bus, should_stop) -> _Read:
@@ -221,12 +224,12 @@ def _read_sources(data_dir: Path, dataset_id: str, sources: list, bus, should_st
         if isinstance(source, src.FolderSource):
             folder = Path(source.path)
             summary.update(label=str(folder), path=str(folder), extensions=source.extensions)
-            for relative, path, kind in src.find_files(folder, source.extensions):
+            for relative, path, kind in ex.find_files(folder, source.extensions):
                 _read_one(read, index, relative, path.read_bytes, kind)
         elif isinstance(source, src.UploadSource):
-            info, data = src.use_upload(data_dir, source.id)
+            info, data = up.use_upload(data_dir, source.id)
             summary.update(label=info.name, upload_id=info.id, bytes=info.bytes)
-            _read_one(read, index, info.name, data, src.kind_for_name(info.name) or "text")
+            _read_one(read, index, info.name, data, ex.kind_for_name(info.name) or "text")
             read.originals.append((f"{number}-{info.name}", data))
         elif isinstance(source, src.TextSource):
             summary.update(label=source.title)
@@ -244,7 +247,7 @@ def _read_sources(data_dir: Path, dataset_id: str, sources: list, bus, should_st
             else:
                 url = label = source.url
             fetched = _download(dataset_id, index, label, url, bus, should_stop)
-            read.documents.append((label, src.fetched_text(fetched), index))
+            read.documents.append((label, fe.fetched_text(fetched), index))
             summary.update(
                 label=label,
                 url=fetched.url,
@@ -336,7 +339,7 @@ def _build_in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, 
         return
     except LabError as failure:
         error = {"code": failure.code, "message": failure.message, "hint": failure.hint}
-    except src.FetchStopped:
+    except fe.FetchStopped:
         error = _interrupted()
     except Exception as unexpected:
         logger.exception("Making dataset %s failed", info.id)
