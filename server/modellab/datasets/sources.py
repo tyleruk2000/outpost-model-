@@ -235,33 +235,48 @@ def _slices(text: str):
         start = end
 
 
-def text_stats(texts: list[str]) -> dict:
-    """Counts over the texts a dataset was made from (not its blank-line joins).
+class TextStats:
+    """Counts over texts added one at a time (a dataset's files, as they are read).
 
     A word is a run of letters, digits or underscores (with an apostrophe inside, as in
     "don't"), counted without regard to case; a line is what a line break ends (the
     last line need not end in one).
     """
-    characters: Counter[str] = Counter()
-    words: Counter[str] = Counter()
-    total_chars = total_words = total_lines = 0
-    for text in texts:
-        total_chars += len(text)
+
+    def __init__(self) -> None:
+        self.characters: Counter[str] = Counter()
+        self.words: Counter[str] = Counter()
+        self.chars = self.word_count = self.lines = 0
+
+    def add(self, text: str) -> None:
+        """Count one more text."""
+        self.chars += len(text)
         if text:
-            total_lines += text.count("\n") + (0 if text.endswith("\n") else 1)
+            self.lines += text.count("\n") + (0 if text.endswith("\n") else 1)
         for piece in _slices(text):
-            characters.update(piece)
+            self.characters.update(piece)
             found = _WORD.findall(piece.casefold())
-            total_words += len(found)
-            words.update(found)
-    return {
-        "chars": total_chars,
-        "words": total_words,
-        "lines": total_lines,
-        "top_chars": [[char, count] for char, count in characters.most_common(TOP)],
-        "top_words": [[word, count] for word, count in words.most_common(TOP)],
-        "distinct_chars": len(characters),
-    }
+            self.word_count += len(found)
+            self.words.update(found)
+
+    def result(self) -> dict:
+        """The counts, in the shape `DatasetInfo.stats` holds."""
+        return {
+            "chars": self.chars,
+            "words": self.word_count,
+            "lines": self.lines,
+            "top_chars": [[char, count] for char, count in self.characters.most_common(TOP)],
+            "top_words": [[word, count] for word, count in self.words.most_common(TOP)],
+            "distinct_chars": len(self.characters),
+        }
+
+
+def text_stats(texts: list[str]) -> dict:
+    """`TextStats` over the texts a dataset was made from (not its blank-line joins)."""
+    stats = TextStats()
+    for text in texts:
+        stats.add(text)
+    return stats.result()
 
 
 def clear_stale_uploads(data_dir: Path) -> list[str]:

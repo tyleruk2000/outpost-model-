@@ -3,12 +3,16 @@
 from dataclasses import asdict
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, Field
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from modellab.config import REPO_ROOT
-from modellab.datasets.sources import PUBLIC_TEXTS, Source
+from modellab.datasets.builds import cancel_dataset, retry_dataset
+from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
+from modellab.datasets.store import create_dataset, delete_dataset, list_datasets, read_dataset
 from modellab.datasets.uploads import receive_upload
-from modellab.datasets.store import create_dataset, list_datasets, read_dataset
+from modellab.errors import LabError
 
 router = APIRouter()
 
@@ -30,12 +34,44 @@ def datasets(request: Request) -> list[dict]:
     return [asdict(info) for info in list_datasets(request.app.state.data_dir)]
 
 
+# The most a request to make a dataset may hold: pasted text up to its limit, and room
+# for the rest of the request around it.
+BODY_LIMIT = MAX_BYTES + 1_000_000
+
+
+def _too_large() -> LabError:
+    return LabError(
+        "request_too_large",
+        f"The request is larger than the limit of {BODY_LIMIT // 1_000_000} MB.",
+        "Paste less text, or upload it as a file.",
+        status=413,
+    )
+
+
 @router.post("/api/datasets")
-def new_dataset(body: NewDataset, request: Request) -> dict:
-    """Make a dataset; one that downloads something comes back "building" and finishes
-    in the background (`dataset.progress`, then `dataset.ready` or `dataset.failed`)."""
+async def new_dataset(request: Request) -> dict:
+    """Make a dataset; a small one comes back "ready", any other "building", finishing in
+    the background (`dataset.progress`, then `dataset.ready` or `dataset.failed`).
+
+    The body is read here, not by FastAPI, so its size is limited as it arrives.
+    """
+    length = request.headers.get("content-length", "")
+    if length.isdecimal() and int(length) > BODY_LIMIT:
+        raise _too_large()
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > BODY_LIMIT:
+            raise _too_large()
+    try:
+        parsed = NewDataset.model_validate_json(bytes(body))
+    except ValidationError as error:
+        # The same 422 FastAPI gives for a body it reads itself.
+        raise RequestValidationError([{**problem, "loc": ("body", *problem["loc"])} for problem in error.errors()]) from None
     state = request.app.state
-    return asdict(create_dataset(state.data_dir, body.name, body.source_dir, body.sources, state.bus))
+    # A small dataset is made in the request: plain Python, so off the event loop.
+    made = await run_in_threadpool(create_dataset, state.data_dir, parsed.name, parsed.source_dir, parsed.sources, state.bus)
+    return asdict(made)
 
 
 @router.post("/api/uploads")
@@ -63,3 +99,24 @@ def public_texts() -> list[dict]:
 @router.get("/api/datasets/{dataset_id}")
 def dataset(dataset_id: str, request: Request) -> dict:
     return asdict(read_dataset(request.app.state.data_dir, dataset_id))
+
+
+@router.delete("/api/datasets/{dataset_id}")
+def remove_dataset(dataset_id: str, request: Request) -> dict:
+    """Delete a dataset nothing uses (not while it is building); its source folders stay."""
+    delete_dataset(request.app.state.data_dir, dataset_id)
+    return {"id": dataset_id, "deleted": True}
+
+
+@router.post("/api/datasets/{dataset_id}/cancel")
+def cancel(dataset_id: str, request: Request) -> dict:
+    """Stop making a dataset that is building; it becomes "failed" (cancelled)."""
+    state = request.app.state
+    return asdict(cancel_dataset(state.data_dir, dataset_id, state.bus))
+
+
+@router.post("/api/datasets/{dataset_id}/retry")
+def retry(dataset_id: str, request: Request) -> dict:
+    """Make a failed, cancelled or interrupted dataset again, from what it was asked for."""
+    state = request.app.state
+    return asdict(retry_dataset(state.data_dir, dataset_id, state.bus))

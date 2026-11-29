@@ -15,6 +15,24 @@ from modellab.hosts import LOOPBACK_HOSTS
 TEST_HOSTS = (*LOOPBACK_HOSTS, "testserver")
 
 
+@pytest.fixture(autouse=True)
+def _datasets_read_in_the_build_thread(monkeypatch):
+    """A dataset built in the background reads its files in a child process, which takes
+    about a second to start; tests read in the build thread instead, except those that
+    test the child (they ask for `child_reads`)."""
+    from modellab.datasets import builds
+
+    monkeypatch.setattr(builds, "READ_IN_CHILD", False)
+
+
+@pytest.fixture
+def child_reads(monkeypatch):
+    """Background dataset builds read in a child process, as in the running lab."""
+    from modellab.datasets import builds
+
+    monkeypatch.setattr(builds, "READ_IN_CHILD", True)
+
+
 @dataclass
 class Lab:
     """A running app, a client for it, and the temporary data directory it owns."""

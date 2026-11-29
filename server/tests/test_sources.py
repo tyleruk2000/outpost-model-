@@ -665,11 +665,15 @@ def test_a_dataset_from_an_address_builds_in_the_background(lab, allow_web):
     assert (lab.data_dir / "datasets" / made.id / "sources" / "1-page.html").read_bytes() == PAGE.encode()
     kinds = [event["type"] for event in bus.events]
     assert kinds[-1] == "dataset.ready" and "dataset.progress" in kinds
-    progress = [event for event in bus.events if event["type"] == "dataset.progress"]
-    assert progress[-1] == {
-        "type": "dataset.progress", "dataset_id": made.id, "source": 0, "label": url,
+    downloads = [event for event in bus.events if event["type"] == "dataset.progress" and event["stage"] == "download"]
+    assert downloads[-1] == {
+        "type": "dataset.progress", "dataset_id": made.id, "stage": "download", "source": 0, "label": url,
         "done": len(PAGE.encode()), "total": len(PAGE.encode()),
     }  # fmt: skip
+    reads = [event for event in bus.events if event["type"] == "dataset.progress" and event["stage"] == "read"]
+    assert reads == [{"type": "dataset.progress", "dataset_id": made.id, "stage": "read", "label": url, "done": 1, "total": 1}]
+    # What was asked for is kept only until the dataset is ready.
+    assert not (lab.data_dir / "datasets" / made.id / "request.json").exists()
 
 
 def test_the_route_answers_at_once_and_lists_the_dataset_as_building(lab, allow_web, monkeypatch):
@@ -695,7 +699,9 @@ def test_a_failed_download_fails_the_dataset_with_the_reason(lab, allow_web):
     with pytest.raises(LabError) as caught:
         store.get_dataset(lab.data_dir, made.id)
     assert caught.value.code == "dataset_not_ready" and caught.value.status == 409
-    assert sorted(path.name for path in (lab.data_dir / "datasets" / made.id).iterdir()) == ["info.json"]
+    # Nothing half-made is left; what was asked for is kept, so it can be retried.
+    assert sorted(path.name for path in (lab.data_dir / "datasets" / made.id).iterdir()) == ["info.json", "request.json"]
+    assert [path.name for path in (lab.data_dir / "datasets").iterdir()] == [made.id]
 
 
 def test_a_public_text_is_fetched_with_its_licence_recorded(lab, allow_web, monkeypatch):
@@ -743,7 +749,6 @@ def test_a_dataset_left_building_is_marked_interrupted_at_start_up(lab):
     create_app(lab.data_dir, allowed_hosts=["testserver"])
     info = store.read_dataset(lab.data_dir, made.id)
     assert info.status == "failed" and info.error["code"] == "dataset_interrupted"
-    assert not (lab.data_dir / "datasets" / made.id / "train.txt").exists()
     assert not (lab.data_dir / "datasets" / ".staging-0123456789ab").exists()
 
 

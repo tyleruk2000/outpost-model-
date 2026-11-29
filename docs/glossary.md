@@ -121,8 +121,9 @@ token, averaged over every position. See
 
 ### Dataset (`dataset_id`)
 
-*(setting)* The text a model learns from: every `.md` and `.txt` file under a folder,
-read as written, with the last tenth of each file held back for validation. See
+*(setting)* The text a model learns from: files from folders (Markdown, plain text,
+HTML and PDF, and any other extension named), uploads, pasted text, a web address or a
+public text, read as written, with the last tenth of each file held back for validation. See
 [tokens](concepts/tokens.md).
 
 ### Device (`device`)

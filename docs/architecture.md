@@ -37,14 +37,20 @@ ever talks to one origin on this machine.
 A typical journey through the code:
 
 1. **Datasets.** `POST /api/datasets` reads its sources (`datasets/sources.py`): folders
-   (`.md`, `.txt`, HTML and PDF, and any other extension named, as plain text), files sent
-   to `POST /api/uploads`, pasted text, the built-in `datasets/sample.txt`, a web address
-   or one of a few public texts. HTML keeps its text; a PDF's text layer is read (a scan
-   is skipped with that reason); anything that is not text is skipped with a reason. It
-   splits each file 90/10, writes the two splits and counts characters, words and lines.
-   Source folders are only ever read. A dataset that downloads something is listed at once
-   as "building" and fetches on a background thread (`dataset.progress`, then
-   `dataset.ready` or `dataset.failed`); only a ready dataset can be used.
+   (`.md`, `.txt`, `.html`, `.htm` and `.pdf`, and any other extension named, as plain
+   text), files sent to `POST /api/uploads`, pasted text, the built-in
+   `datasets/sample.txt`, a web address (`fetch.py`) or one of a few public texts. HTML
+   keeps its text; a PDF's text layer is read (a scan is skipped with that reason);
+   anything that is not text is skipped with a reason (`extract.py`). Each file is split
+   90/10, and characters, words and lines are counted. Source folders are only ever
+   read. A small dataset (no PDF, no download, at most 5 MB) is made in the request
+   (`builds.py`); any other is listed at once as "building", downloads on a background
+   thread and reads its files in a child process (`build_process.py`: a memory cap of
+   about 2 GB where the system allows one, ended after 120 seconds), with
+   `dataset.progress` events, ending in `dataset.ready` or `dataset.failed`. Only a
+   ready dataset can be used. A building dataset can be cancelled, a failed one retried,
+   and one nothing uses deleted. *Changed with this:* an older request that names only
+   `source_dir` now also reads the `.html`, `.htm` and `.pdf` files in that folder.
 2. **Tokenisers.** `POST /api/tokenisers` trains a character tokeniser at once, or
    starts a byte-pair tokeniser in a child process of its own (byte-pair training is
    plain Python, which would otherwise hold the server's interpreter for minutes); a
@@ -82,6 +88,7 @@ data/
 │   ├── train.txt          the first 90% of every file, joined with blank lines
 │   ├── val.txt            the last 10% of every file, joined the same way
 │   ├── sources/           a copy of each uploaded, pasted or downloaded file, as it came
+│   ├── request.json       what was asked for, kept until the dataset is ready (to retry it)
 │   └── encoded/
 │       └── <tokeniser>.<split>.pt  that split as token ids, made once (a byte-pair encode in a child process)
 ├── uploads/<id>/         an uploaded file and its info.json, until a day after it was last used
@@ -121,7 +128,7 @@ happened, the hint what to do.
 | --- | --- |
 | System | `GET /api/system` (`device`, `devices`, `torch_version`, `data_dir`, `threads`) |
 | Live events | `GET /api/events` (SSE) |
-| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}` |
+| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}`, `DELETE /api/datasets/{id}` (not while building or in use by a tokeniser or run), `POST /api/datasets/{id}/cancel`, `POST /api/datasets/{id}/retry` |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
 | Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `GET /api/runs/{id}/losses` (losses and samples only, with `tokens_per_step`, for comparing runs), `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
@@ -171,9 +178,9 @@ every 15 seconds when nothing happens:
 | `tokeniser.progress` | `tokeniser_id`, `done`, `total` | every 16 merges of a byte-pair tokeniser |
 | `tokeniser.ready` | `tokeniser_id` | a tokeniser has been stored |
 | `tokeniser.failed` | `tokeniser_id` | a byte-pair tokeniser's training failed |
-| `dataset.progress` | `dataset_id`, `source`, `label`, `done`, `total` | at most ten times a second while a dataset downloads (bytes; `total` null when the server does not say) |
+| `dataset.progress` | `dataset_id`, `stage`, `label`, `done`, `total` (and `source` while downloading) | `stage` "download": at most ten times a second while a source downloads (bytes; `total` null when the server does not say); `stage` "read": after each file is read (files) |
 | `dataset.ready` | `dataset_id` | a dataset that downloaded something is complete |
-| `dataset.failed` | `dataset_id` | it could not be made; the dataset's `error` says why |
+| `dataset.failed` | `dataset_id` | it could not be made, or was cancelled; the dataset's `error` says why |
 
 **The streaming endpoints**, `/api/generate` and `/api/chat`, answer with their own
 `text/event-stream`: one event per generated token (`index`, `token`, `candidates`, `ms`,
@@ -267,7 +274,9 @@ it starts nothing and does not import the app.
   the name resolves to, and every redirect (at most 5), must be on the public internet
   (never loopback, private, link-local or otherwise reserved, so a pasted address cannot
   read the lab's own API or the router) and the connection goes to the address checked;
-  50 MB is counted as the bytes arrive, and the whole fetch has 30 seconds. The tests
+  50 MB is counted as the bytes arrive; the first byte must come within 30 seconds, the
+  rest at 50 kB a second or more over any 20 seconds, and all of it within 10 minutes,
+  held to by a watchdog that shuts the connection. The tests
   fetch from a server on this machine; the end-to-end test blocks and fails on any
   request off the machine.
 - **No black boxes.** The model, tokenisers, training loop and sampler are written out;

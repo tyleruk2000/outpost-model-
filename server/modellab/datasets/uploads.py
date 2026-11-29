@@ -202,17 +202,17 @@ def get_upload(data_dir: Path, upload_id: str) -> UploadInfo:
         raise LabError("upload_not_found", f"The upload {upload_id!r} cannot be read.", "Upload the file again.") from error
 
 
-def use_upload(data_dir: Path, upload_id: str) -> tuple[UploadInfo, bytes]:
-    """The upload's description and bytes, marked as used now (which keeps it 24 hours more)."""
+def use_upload(data_dir: Path, upload_id: str) -> tuple[UploadInfo, Path]:
+    """The upload's description and its file, marked as used now (which keeps it 24 hours more)."""
     info = get_upload(data_dir, upload_id)
     directory = _upload_dir(data_dir, upload_id)
-    data = resolve_inside(directory, info.name).read_bytes()
+    path = resolve_inside(directory, info.name)
     info.last_used_at = _now()
     # A name of its own, so two datasets made from one upload at once do not collide.
     temporary = directory / f".{uuid.uuid4().hex}.tmp"
     temporary.write_text(json.dumps(asdict(info), indent=2), encoding="utf-8")
     temporary.replace(directory / UPLOAD_INFO)
-    return info, data
+    return info, path
 
 
 def clear_stale_uploads(data_dir: Path, now: datetime | None = None) -> list[str]:

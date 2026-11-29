@@ -1,12 +1,13 @@
 import asyncio
 import json
+import time
 import tracemalloc
 from pathlib import Path
 
 import pytest
 
 from modellab.config import REPO_ROOT
-from modellab.datasets.store import create_dataset, get_dataset, list_datasets, load_split
+from modellab.datasets.store import create_dataset, get_dataset, list_datasets, load_split, read_dataset
 from modellab.errors import LabError
 
 
@@ -243,11 +244,22 @@ def test_html_markup_and_script_text_are_not_in_the_dataset(lab, tmp_path):
     assert "<" not in train and "hidden" not in train and "p{}" not in train
 
 
+def wait_built(lab, dataset_id: str, timeout: float = 30.0):
+    """The dataset once it is no longer building."""
+    deadline = time.monotonic() + timeout
+    while (info := read_dataset(lab.data_dir, dataset_id)).status == "building":
+        assert time.monotonic() < deadline, "the dataset did not finish building"
+        time.sleep(0.02)
+    return info
+
+
 def test_a_text_pdf_is_read_and_a_scan_is_skipped_with_the_reason(lab, tmp_path):
     from test_sources import make_pdf
 
     source = make_source(tmp_path, {"paper.pdf": make_pdf("Words in a PDF"), "scan.pdf": make_pdf(None)})
-    info = create_dataset(lab.data_dir, "t", str(source))
+    made = create_dataset(lab.data_dir, "t", str(source))
+    assert made.status == "building"  # a PDF is never read in the request
+    info = wait_built(lab, made.id)
     assert [f["path"] for f in info.files] == ["paper.pdf"]
     assert info.skipped == [{"path": "scan.pdf", "reason": "No text layer; this looks like a scan.", "source": 0}]
     assert whole_text(lab, info.id) == "Words in a PDF"

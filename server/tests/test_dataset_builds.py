@@ -1,0 +1,326 @@
+"""Making datasets in the background: which builds leave the request, the child process
+that reads them, and cancelling, deleting and retrying a dataset."""
+
+import json
+import multiprocessing
+import time
+
+import pytest
+import torch
+
+from modellab.app import create_app
+from modellab.datasets import build_process, builds, store
+from modellab.datasets.store import create_dataset, read_dataset
+from modellab.errors import LabError
+from modellab.training.runs import RunStore
+from test_datasets import make_source, snapshot, upload, wait_built
+from test_sources import make_pdf
+
+
+class Recorder:
+    """A bus that keeps what is published."""
+
+    def __init__(self) -> None:
+        self.events: list[dict] = []
+
+    def publish(self, event: dict) -> None:
+        self.events.append(event)
+
+
+def leftovers(lab) -> list[str]:
+    """Everything in the datasets folder that is not a dataset's own folder."""
+    return sorted(path.name for path in (lab.data_dir / "datasets").iterdir() if path.name.startswith("."))
+
+
+# ---------------------------------------------------------------- what is built in the request
+
+
+def test_a_pdf_is_never_read_in_the_request(lab, tmp_path):
+    folder = make_source(tmp_path, {"a.md": "small " * 10, "doc.pdf": make_pdf("PDF words")})
+    r = lab.client.post("/api/datasets", json={"name": "d", "sources": [{"type": "folder", "path": str(folder)}]})
+    assert r.json()["status"] == "building"
+    assert [f["path"] for f in wait_built(lab, r.json()["id"]).files] == ["a.md", "doc.pdf"]
+    uploaded = upload(lab, "paper.pdf", make_pdf("Uploaded PDF"))
+    r = lab.client.post("/api/datasets", json={"name": "d", "sources": [{"type": "upload", "id": uploaded["id"]}]})
+    assert r.json()["status"] == "building"
+    assert wait_built(lab, r.json()["id"]).status == "ready"
+
+
+def test_a_build_over_5_mb_goes_to_the_background_and_finishes(lab, tmp_path):
+    folder = make_source(tmp_path, {"big.txt": "word " * 1_000_001})  # 5,000,005 bytes
+    made = create_dataset(lab.data_dir, "big", str(folder))
+    assert made.status == "building"
+    info = wait_built(lab, made.id)
+    assert info.status == "ready" and info.stats["words"] == 1_000_001
+    (tmp_path / "s").mkdir()
+    small = create_dataset(lab.data_dir, "small", str(make_source(tmp_path / "s", {"a.txt": "word " * 999_999})))
+    assert small.status == "ready"
+
+
+# ---------------------------------------------------------------- the child process
+
+
+def test_a_build_reads_in_a_child_process(lab, tmp_path, child_reads):
+    folder = make_source(tmp_path, {"a.html": "<p>Page text</p>", "doc.pdf": make_pdf("PDF words")})
+    bus = Recorder()
+    made = create_dataset(lab.data_dir, "d", str(folder), bus=bus)
+    info = wait_built(lab, made.id)
+    assert info.status == "ready", info.error
+    # Each file's last tenth went to validation (of nine characters, none), as in the request.
+    assert store.load_split(lab.data_dir, made.id, "train") == "Page text\n\nPDF words"
+    assert store.load_split(lab.data_dir, made.id, "val") == "\n\n"
+    assert [(f["path"], f["chars"]) for f in info.files] == [("a.html", 9), ("doc.pdf", 9)]
+    reads = [event for event in bus.events if event.get("stage") == "read"]
+    assert [(event["done"], event["total"], event["label"]) for event in reads] == [(1, 2, "a.html"), (2, 2, "doc.pdf")]
+    assert bus.events[-1] == {"type": "dataset.ready", "dataset_id": made.id}
+    assert leftovers(lab) == []
+
+
+def test_a_child_that_takes_too_long_is_ended_and_leaves_nothing_half_made(lab, tmp_path, child_reads, monkeypatch):
+    import dataset_children
+
+    monkeypatch.setattr(builds, "READ", dataset_children.sleeping_read)
+    monkeypatch.setattr(builds, "BUILD_SECONDS", 0.5)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    info = wait_built(lab, made.id)
+    assert info.status == "failed" and info.error["code"] == "dataset_failed"
+    assert info.error["message"] == "Reading the sources took longer than 0.5 seconds, so it was stopped."
+    assert sorted(path.name for path in (lab.data_dir / "datasets" / made.id).iterdir()) == ["info.json", "request.json"]
+    assert leftovers(lab) == []
+    assert not [child for child in multiprocessing.active_children() if child.name == "modellab-dataset"]
+
+
+def test_a_child_that_fails_fails_the_dataset_with_its_reason(lab, tmp_path, child_reads, monkeypatch):
+    import dataset_children
+
+    monkeypatch.setattr(builds, "READ", dataset_children.failing_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    info = wait_built(lab, made.id)
+    assert info.error["message"] == "Reading the sources failed: RuntimeError: the test's reader fails."
+
+
+def test_the_child_limits_its_memory_where_the_system_allows(monkeypatch):
+    resource = pytest.importorskip("resource")
+    calls = []
+    monkeypatch.setattr(resource, "setrlimit", lambda which, limits: calls.append((which, limits)))
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+    build_process._limit_memory()
+    assert calls == [(resource.RLIMIT_AS, (build_process.MEMORY_LIMIT_BYTES, resource.RLIM_INFINITY))]
+
+    def refuse(which, limits):
+        raise ValueError("not allowed here")  # as macOS answers
+
+    monkeypatch.setattr(resource, "setrlimit", refuse)
+    build_process._limit_memory()  # quietly goes without
+
+
+def test_a_large_build_leaves_other_threads_their_speed(lab, tmp_path, child_reads):
+    """The child has its own interpreter: a loop of small PyTorch operations (as a
+    training step is) here runs about as fast as with nothing else going on. Read on a
+    thread of the server, the same build made this loop about 360 times slower (7.6 ms
+    to 2.8 s when it was measured)."""
+    page = "<html><body>" + "<p>Some words in a paragraph, and <b>more</b> words.</p>\n" * 220_000 + "</body></html>"
+    folder = make_source(tmp_path, {"a.txt": "first " * 10, "b.html": page})  # 12.5 MB: ~2.5 s of reading
+    a, b = torch.randn(32, 32), torch.randn(32, 32)
+
+    def small_ops() -> float:
+        # One run of the loop, not the best of several short ones: a short run can fall
+        # between two of the reading thread's turns and look unslowed.
+        started = time.monotonic()
+        for _ in range(3000):
+            a @ b + a
+        return time.monotonic() - started
+
+    alone = small_ops()
+    bus = Recorder()
+    made = create_dataset(lab.data_dir, "big", str(folder), bus=bus)
+    deadline = time.monotonic() + 30
+    # Timed once the child has read the first file, so it is reading, not starting up.
+    while not any(event.get("stage") == "read" for event in bus.events):
+        assert time.monotonic() < deadline, "the child did not start reading"
+        time.sleep(0.01)
+    during = small_ops()
+    assert read_dataset(lab.data_dir, made.id).status == "building", "the build finished before it could be timed"
+    assert wait_built(lab, made.id).status == "ready"
+    assert during < 5 * alone + 0.05, (alone, during)
+
+
+# ---------------------------------------------------------------- cancelling
+
+
+def slow_read(manifest, out, progress):
+    time.sleep(0.5)
+    return build_process.read_files(manifest, out, progress)
+
+
+def test_cancelling_marks_the_dataset_at_once_and_its_work_is_thrown_away(lab, tmp_path, monkeypatch):
+    monkeypatch.setattr(builds, "READ", slow_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    r = lab.client.post(f"/api/datasets/{made.id}/cancel")
+    assert r.status_code == 200 and r.json()["status"] == "failed" and r.json()["error"]["code"] == "dataset_cancelled"
+    time.sleep(0.8)  # the build's thread finishes its read meanwhile, and must not make it ready
+    info = read_dataset(lab.data_dir, made.id)
+    assert info.status == "failed" and info.error["code"] == "dataset_cancelled"
+    assert not (lab.data_dir / "datasets" / made.id / "train.txt").exists() and leftovers(lab) == []
+    r = lab.client.post(f"/api/datasets/{made.id}/cancel")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "dataset_not_building"
+
+
+def test_cancelling_ends_the_child_promptly(lab, tmp_path, child_reads, monkeypatch):
+    import dataset_children
+
+    monkeypatch.setattr(builds, "READ", dataset_children.sleeping_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    deadline = time.monotonic() + 30
+    while not [child for child in multiprocessing.active_children() if child.name == "modellab-dataset"]:
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    started = time.monotonic()
+    builds.cancel_dataset(lab.data_dir, made.id)
+    while [child for child in multiprocessing.active_children() if child.name == "modellab-dataset"]:
+        assert time.monotonic() - started < 3, "the child was not ended"
+        time.sleep(0.02)
+    assert time.monotonic() - started < 1.0
+
+
+def test_stopping_the_lab_marks_a_build_interrupted_at_once(lab, tmp_path, monkeypatch):
+    monkeypatch.setattr(builds, "READ", slow_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    store.stop_building(lab.data_dir, timeout=0)
+    assert read_dataset(lab.data_dir, made.id).error["code"] == "dataset_interrupted"
+
+
+# ---------------------------------------------------------------- deleting
+
+
+def test_a_dataset_nothing_uses_is_deleted_with_its_cache_and_its_folder_is_left_alone(lab, tmp_path):
+    folder = make_source(tmp_path, {"a.md": "hello " * 100})
+    before = snapshot(folder)
+    made = create_dataset(lab.data_dir, "d", str(folder))
+    cache = lab.data_dir / "datasets" / made.id / "encoded"
+    cache.mkdir()
+    (cache / "000000000000.train.pt").write_bytes(b"ids")
+    r = lab.client.delete(f"/api/datasets/{made.id}")
+    assert r.status_code == 200 and r.json() == {"id": made.id, "deleted": True}
+    assert list((lab.data_dir / "datasets").iterdir()) == []
+    assert snapshot(folder) == before
+    assert lab.client.get(f"/api/datasets/{made.id}").status_code == 404
+
+
+def test_a_dataset_in_use_is_not_deleted(lab, tmp_path):
+    made = create_dataset(lab.data_dir, "d", None)
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": made.id, "type": "char"}).json()
+    r = lab.client.delete(f"/api/datasets/{made.id}")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "dataset_in_use"
+    assert f"tokeniser {tokeniser['id']}" in r.json()["error"]["message"]
+    other = create_dataset(lab.data_dir, "e", None)
+    run = RunStore(lab.data_dir).create("gpt", {"dataset_id": other.id, "tokeniser_id": tokeniser["id"]})
+    r = lab.client.delete(f"/api/datasets/{other.id}")
+    assert r.status_code == 409 and f"run {run.id}" in r.json()["error"]["message"]
+    assert read_dataset(lab.data_dir, made.id).status == "ready"
+
+
+def test_a_building_dataset_must_be_cancelled_before_it_is_deleted(lab, tmp_path, monkeypatch):
+    monkeypatch.setattr(builds, "READ", slow_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    r = lab.client.delete(f"/api/datasets/{made.id}")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "dataset_building"
+    lab.client.post(f"/api/datasets/{made.id}/cancel")
+    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+    time.sleep(0.8)  # the cancelled build's thread ends without bringing it back
+    assert list((lab.data_dir / "datasets").iterdir()) == []
+
+
+def test_only_dataset_ids_reach_the_filesystem(lab):
+    for bad in ["nope", "..", "0123456789ab"]:
+        assert lab.client.delete(f"/api/datasets/{bad}").status_code in (404, 405)
+
+
+def test_half_deleted_and_half_made_folders_are_cleared_at_start_up(lab):
+    datasets = lab.data_dir / "datasets"
+    datasets.mkdir()
+    for name in [".deleting-0123456789ab-1234abcd", ".staging-0123456789ab"]:
+        (datasets / name).mkdir()
+        (datasets / name / "train.txt").write_text("x")
+    (datasets / "notes").mkdir()  # not the lab's: left alone
+    create_app(lab.data_dir, allowed_hosts=["testserver"])
+    assert [path.name for path in datasets.iterdir()] == ["notes"]
+
+
+# ---------------------------------------------------------------- retrying
+
+
+def test_a_failed_dataset_can_be_retried_from_what_was_asked(lab, tmp_path, monkeypatch):
+    import dataset_children
+
+    uploaded = upload(lab, "paper.pdf", make_pdf("Retried words"))
+    monkeypatch.setattr(builds, "READ", dataset_children.failing_read)
+    r = lab.client.post(
+        "/api/datasets",
+        json={"name": "d", "sources": [{"type": "upload", "id": uploaded["id"]}, {"type": "text", "title": "t", "text": "pasted"}]},
+    )
+    failed = wait_built(lab, r.json()["id"])
+    assert failed.status == "failed"
+    monkeypatch.setattr(builds, "READ", build_process.read_files)
+    r = lab.client.post(f"/api/datasets/{failed.id}/retry")
+    assert r.status_code == 200 and r.json()["status"] == "building" and r.json()["id"] == failed.id
+    info = wait_built(lab, failed.id)
+    assert info.status == "ready" and [f["path"] for f in info.files] == ["paper.pdf", "t"]
+    assert not (lab.data_dir / "datasets" / failed.id / "request.json").exists()
+    r = lab.client.post(f"/api/datasets/{failed.id}/retry")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "dataset_not_failed"
+
+
+def test_an_interrupted_dataset_can_be_retried(lab, tmp_path, monkeypatch):
+    monkeypatch.setattr(builds, "READ", slow_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("Again")})))
+    store.stop_building(lab.data_dir, timeout=2)
+    monkeypatch.setattr(builds, "READ", build_process.read_files)
+    builds.retry_dataset(lab.data_dir, made.id)
+    assert wait_built(lab, made.id).status == "ready"
+
+
+def test_a_retry_whose_upload_has_been_cleared_says_so(lab, monkeypatch):
+    import dataset_children
+
+    uploaded = upload(lab, "paper.pdf", make_pdf("x"))
+    monkeypatch.setattr(builds, "READ", dataset_children.failing_read)
+    r = lab.client.post("/api/datasets", json={"name": "d", "sources": [{"type": "upload", "id": uploaded["id"]}]})
+    wait_built(lab, r.json()["id"])
+    store._remove_folder(lab.data_dir / "uploads" / uploaded["id"], "the upload")
+    r = lab.client.post(f"/api/datasets/{r.json()['id']}/retry")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "upload_not_found"
+    assert "cleared" in r.json()["error"]["hint"]
+
+
+def test_a_failed_dataset_without_its_request_cannot_be_retried(lab, tmp_path, monkeypatch):
+    import dataset_children
+
+    monkeypatch.setattr(builds, "READ", dataset_children.failing_read)
+    made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
+    wait_built(lab, made.id)
+    (lab.data_dir / "datasets" / made.id / "request.json").unlink()
+    with pytest.raises(LabError) as caught:
+        builds.retry_dataset(lab.data_dir, made.id)
+    assert caught.value.code == "dataset_not_retryable"
+    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+
+
+# ---------------------------------------------------------------- the size of a request
+
+
+def test_a_request_to_make_a_dataset_is_limited_as_it_is_read(lab, monkeypatch):
+    from modellab.datasets import routes
+
+    monkeypatch.setattr(routes, "BODY_LIMIT", 1000)
+    body = json.dumps({"name": "d", "sources": [{"type": "text", "title": "t", "text": "x" * 2000}]})
+    r = lab.client.post("/api/datasets", content=body, headers={"Content-Type": "application/json"})
+    assert r.status_code == 413 and r.json()["error"]["code"] == "request_too_large"
+
+    def chunks():  # no length given: counted as it arrives
+        yield body.encode()
+
+    r = lab.client.post("/api/datasets", content=chunks(), headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+    r = lab.client.post("/api/datasets", content=b"{not json", headers={"Content-Type": "application/json"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_request"

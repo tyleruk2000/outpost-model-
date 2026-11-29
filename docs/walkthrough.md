@@ -16,8 +16,8 @@ versions.
 ## 1. Datasets: the text to learn from
 
 **Do.** On **Datasets**, choose **New dataset**, give it a name, choose **Use the
-built-in sample**, and **Make dataset**. (Or name a folder: every `.md` and `.txt` file
-under it is read. See [using Outpost's guides](../README.md#training-on-outposts-guides).)
+built-in sample**, and **Make dataset**. (Or name a folder: every Markdown, plain text, HTML
+and PDF file under it is read. See [using Outpost's guides](../README.md#training-on-outposts-guides).)
 
 **See.** The dataset's files and their sizes, a bar showing the split between training
 and validation, and the start of the text. The sample is about 20,000 characters; the

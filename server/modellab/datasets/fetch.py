@@ -498,19 +498,20 @@ def fetched_kind(fetched: Fetched) -> Kind:
 _META_CHARSET = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?([\w.:-]+)", re.IGNORECASE)
 
 
-def fetched_text(fetched: Fetched) -> str:
-    """The text of what was fetched; `fetch_failed` naming the reason when it is not text.
-
-    The encoding is the one the server names; for a page that names none, the one its
-    own `<meta charset>` names near the top; else UTF-8.
-    """
-    kind = fetched_kind(fetched)
-    charset = fetched.charset
-    if charset is None and kind == "html":
+def fetched_encoding(fetched: Fetched) -> str:
+    """The encoding to read a fetched file in: the one the server names; for a page that
+    names none, the one its own `<meta charset>` names near the top; else UTF-8."""
+    if fetched.charset is None and fetched_kind(fetched) == "html":
         declared = _META_CHARSET.search(fetched.data[:4096])
-        charset = declared.group(1).decode("ascii").lower() if declared else None
+        if declared:
+            return declared.group(1).decode("ascii").lower()
+    return fetched.charset or "utf-8"
+
+
+def fetched_text(fetched: Fetched) -> str:
+    """The text of what was fetched; `fetch_failed` naming the reason when it is not text."""
     try:
-        return extract(fetched.data, kind, charset or "utf-8")
+        return extract(fetched.data, fetched_kind(fetched), fetched_encoding(fetched))
     except Unreadable as error:
         what = f" (the server called it {fetched.content_type})" if fetched.content_type else ""
         raise _fetch_failed(
