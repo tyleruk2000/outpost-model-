@@ -364,14 +364,10 @@
  * One column: the header, the navigation as a row of links, then the screen. Nothing
  * may be wider than the window, so the page never scrolls sideways: the header's
  * figures wrap onto a line of their own and the links wrap too. The header scrolls
- * away with the page instead of sticking, so it stops counting as a sticky header's
- * height for anything that sticks below it.
+ * away with the page instead of sticking; `--header-height` is 0 there (tokens.css),
+ * so whatever sticks below the header sticks to the top of the window instead.
  */
 @media (max-width: 48rem) {
-  :root {
-    --header-height: 0rem;
-  }
-
   .shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
