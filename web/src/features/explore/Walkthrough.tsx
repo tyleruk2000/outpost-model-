@@ -3,7 +3,9 @@
  * pass, with the real numbers going in and coming out and the line of code that does
  * each (`POST /api/inspect/trace`).
  *
- * - The steps: a list grouped by stage and block, the current step in the
+ * - Above, the flow view (`FlowView`): the whole pass as one diagram; choosing a part
+ *   opens its step here.
+ * - Below, the steps: a list grouped by stage and block, the current step in the
  *   middle (its formula, its inputs and output drawn by `TraceValue`, the sentence on
  *   what just happened) and beside it the code with that step's line marked. Next and
  *   Previous (buttons, or the left and right arrow keys anywhere in the panel except
@@ -19,27 +21,47 @@
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { TraceStep } from "../../api/types";
 import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
+import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText } from "../../components/TokenStrip";
 import type { ExplainTopic } from "../../content/explain";
+import { ATTENTION_THRESHOLD, type FlowNode, layoutFlow } from "./flow";
+import { FlowView } from "./FlowView";
+import { formatPercent } from "./odds";
 import { Panel, type StageProps } from "./Panel";
-import { traceQuery } from "./queries";
+import { attentionRowQuery, traceQuery } from "./queries";
 import { TraceValue } from "./TraceValue";
 import { blockCount, firstStepOfBlock, groupSteps, nextStep, prevStep, removedParts, STAGE_TOPIC, stageOf } from "./walk";
 import "./walkthrough.css";
 
+/** Where the flow view's idea came from; linked, never fetched. */
+export const TRANSFORMER_EXPLAINER = {
+  title: "Transformer Explainer",
+  href: "https://poloclub.github.io/transformer-explainer/",
+  what: "Polo Club of Data Science's interactive diagram of GPT-2 running in the browser, which gave this flow view its idea: look at how it lays out attention, and at its temperature slider.",
+  checked: "2026-11-29",
+};
+
 /** Keys a control keeps for itself: the panel's own arrow keys stand aside for them. */
 const OWN_ARROWS = "input, select, textarea, [contenteditable], [data-own-arrows], pre";
 
-export function Walkthrough({ inputs, position, result }: StageProps) {
+/** How many tokens the chosen one may attend to: itself and those before it, or all of them without the causal mask. */
+function visibleCount(steps: TraceStep[], position: number, count: number): number {
+  return steps.some((step) => step.id === "mask") ? position + 1 : count;
+}
+
+export function Walkthrough({ inputs, position, result, onSelectPosition }: StageProps) {
   const { tokens, arch } = result;
   const ids = useMemo(() => tokens.map((token) => token.id), [tokens]);
   const [chosenHead, setHead] = useState(0);
   const head = Math.min(chosenHead, Math.max(arch.n_head - 1, 0));
   const [chosenIndex, setIndex] = useState(0);
   const trace = useQuery({ ...traceQuery(inputs.runId, inputs.step, ids, position, head), placeholderData: keepPreviousData });
+  // The same question the Attention panel asks, so it is answered once for both.
+  const rows = useQuery(attentionRowQuery(inputs, position));
   const listRef = useRef<HTMLOListElement>(null);
   const headId = useId();
   const jumpId = useId();
@@ -50,6 +72,11 @@ export function Walkthrough({ inputs, position, result }: StageProps) {
   const groups = useMemo(() => groupSteps(steps), [steps]);
   const removed = useMemo(() => removedParts(steps), [steps]);
   const blocks = blockCount(steps);
+  const attention = rows.data?.attention_row && rows.data.position === trace.data?.position ? rows.data.attention_row : null;
+  const layout = useMemo(
+    () => (trace.data ? layoutFlow({ tokens: trace.data.tokens, position: trace.data.position, steps: trace.data.steps, attention, nHead: arch.n_head }) : null),
+    [trace.data, attention, arch.n_head],
+  );
 
   // Keep the current step in view inside the list (not the page).
   useLayoutEffect(() => {
@@ -68,6 +95,15 @@ export function Walkthrough({ inputs, position, result }: StageProps) {
     setIndex(event.key === "ArrowRight" ? nextStep(index, steps.length) : prevStep(index));
   };
 
+  const choosePart = (node: FlowNode) => {
+    if (node.kind === "token" && node.token !== null && node.token !== position) {
+      onSelectPosition(node.token);
+      return;
+    }
+    if (node.head !== null) setHead(node.head);
+    if (node.step >= 0) setIndex(node.step);
+  };
+
   const stage = step ? stageOf(step) : "embeddings";
   const topics: ExplainTopic[] = ["walkthrough", STAGE_TOPIC[stage]];
   const chosen = tokens[position];
@@ -75,7 +111,7 @@ export function Walkthrough({ inputs, position, result }: StageProps) {
   let content;
   if (trace.isPending) content = <Loading label="Following the token through the model" />;
   else if (trace.isError) content = <ErrorState error={trace.error} retry={() => void trace.refetch()} />;
-  else if (!step) content = <p className="explore-panel__note">The model sent no steps for this token.</p>;
+  else if (!step || !layout) content = <p className="explore-panel__note">The model sent no steps for this token.</p>;
   else {
     const updating = trace.isPlaceholderData;
     const jumpValue = step.layer !== null ? `block-${step.layer}` : stage === "embeddings" ? "embeddings" : "output";
@@ -97,6 +133,45 @@ export function Walkthrough({ inputs, position, result }: StageProps) {
           </div>
         ) : null}
 
+        <section className="walk__flow" aria-labelledby={`${headId}-flow`}>
+          <h3 className="explore-panel__subtitle" id={`${headId}-flow`}>
+            The whole forward pass
+          </h3>
+          <p className="explore-panel__note">
+            The prompt's tokens on the left; the chosen token's residual stream along the bottom lane, through every block; the likeliest next tokens on the right.
+            Line thickness is a real number from this prompt: from a token to a head, that head's attention weight from the chosen token (links under {formatPercent(ATTENTION_THRESHOLD)} are left out); along the lane, the stream's length (the square root of the sum of its numbers
+            squared) after each stage; into the lane, the length of what attention or the MLP adds; to a candidate, its probability. Dashed lines carry no number:
+            the trace follows one token and one head, so there is none for the other tokens' streams or for each head's share of the attention output.
+          </p>
+          {layout.thinned ? (
+            <p className="explore-panel__note">
+              There are {layout.thinned.total} attention links of {formatPercent(ATTENTION_THRESHOLD)} or more; to keep the diagram smooth only the{" "}
+              {layout.thinned.shown} of {(layout.thinned.threshold * 100).toFixed(1)}% or more are drawn.
+            </p>
+          ) : null}
+          {layout.hasAttention && !layout.links.some((link) => link.kind === "attention") ? (
+            <p className="explore-panel__note">
+              No head gives any token {formatPercent(ATTENTION_THRESHOLD)} or more of the chosen token's attention: every head spreads its weight thinly over the{" "}
+              {visibleCount(steps, position, tokens.length)} tokens it can see, so no attention links are drawn. The diagram in words still gives each head's largest weights.
+            </p>
+          ) : null}
+          {rows.isPending ? <p className="explore-panel__note">Reading every head's attention…</p> : null}
+          {rows.isError ? <ErrorState error={rows.error} retry={() => void rows.refetch()} /> : null}
+          <FlowView layout={layout} currentStep={index} head={head} onChoose={choosePart} />
+          <details className="walk__words">
+            <summary>The diagram in words</summary>
+            <ol aria-label="The forward pass, stage by stage">
+              {layout.stages.map((words) => (
+                <li key={words}>{words}</li>
+              ))}
+            </ol>
+          </details>
+          <p className="walk__credit">
+            The idea for this diagram comes from Transformer Explainer by the Polo Club of Data Science at Georgia Tech (MIT licence); it is drawn here from your own
+            model's numbers, with none of its code.
+          </p>
+          <SeeElsewhere links={[TRANSFORMER_EXPLAINER]} />
+        </section>
 
         <div className="walk__controls">
           <button type="button" className="button button--small" onClick={() => setIndex(prevStep(index))} disabled={index === 0}>

@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { InspectRequest, InspectResult, TraceRequest } from "../../api/types";
 import { fakeFetch, type Routes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { ATTENTION_THRESHOLD } from "./flow";
 import type { PromptInputs } from "./queries";
 import { type FakeModel, fakeTrace } from "./traceFixture";
 import { Walkthrough } from "./Walkthrough";
@@ -186,5 +187,80 @@ describe("Walkthrough", () => {
     expect(within(list).queryByText(/MLP/)).not.toBeInTheDocument();
     expect(within(list).getByText("Block 2 · attention")).toBeInTheDocument();
     expect(screen.getByText("No MLP: each block is attention alone.")).toBeInTheDocument();
+  });
+
+  describe("the flow view", () => {
+    it("draws a node per token, block, head and candidate, and a link per attention weight above the threshold", async () => {
+      fakeFetch(routes([]));
+      const { container } = renderWalkthrough();
+      await screen.findByTestId("walk-current");
+      await waitFor(() => expect(container.querySelectorAll('[data-flow-link="attention"]').length).toBeGreaterThan(0));
+      const count = (kind: string) => container.querySelectorAll(`[data-flow-node="${kind}"]`).length;
+      expect(count("token")).toBe(4);
+      expect(count("block")).toBe(2);
+      expect(count("head")).toBe(4);
+      expect(count("candidate")).toBe(3);
+      const above = attentionRow(2, 2)
+        .flat()
+        .flatMap((row) => row.slice(0, 4))
+        .filter((weight) => weight >= ATTENTION_THRESHOLD).length;
+      expect(container.querySelectorAll('[data-flow-link="attention"]')).toHaveLength(above);
+    });
+
+    it("opens a part's step below when it is chosen", async () => {
+      const traces: TraceRequest[] = [];
+      fakeFetch(routes(traces));
+      renderWalkthrough();
+      await screen.findByTestId("walk-current");
+      const head = await screen.findByRole("button", { name: /^Block 2, head 2/ });
+      await userEvent.click(head);
+      await waitFor(() => expect(current()).toHaveAttribute("data-step", "softmax"));
+      expect(current()).toHaveAttribute("data-layer", "1");
+      await waitFor(() => expect(within(current()).getByText("Note for softmax in block 2, head 2.")).toBeInTheDocument());
+      expect(traces.map((request) => request.head)).toEqual([0, 1]);
+      await userEvent.click(screen.getByRole("button", { name: /^Output: "a"/ }));
+      expect(current()).toHaveAttribute("data-step", "softmax_out");
+    });
+
+    it("chooses another token when its token is chosen", async () => {
+      const chosen: number[] = [];
+      fakeFetch(routes([]));
+      renderWalkthrough({}, (position) => chosen.push(position));
+      await screen.findByTestId("walk-current");
+      await userEvent.click(screen.getByRole("button", { name: /^Token 2 "b"/ }));
+      expect(chosen).toEqual([1]);
+    });
+
+    it("moves between parts with the arrow keys, and gives the weights in words", async () => {
+      fakeFetch(routes([]));
+      renderWalkthrough();
+      await screen.findByTestId("walk-current");
+      const head = await screen.findByRole("button", { name: /^Block 1, head 1/ });
+      act(() => head.focus());
+      expect(screen.getByTestId("flow-readout")).toHaveTextContent('Block 1, head 1: from "d", 70% to "a"');
+      await userEvent.keyboard("{ArrowDown}");
+      expect(screen.getByRole("button", { name: /^Block 1, head 2/ })).toHaveFocus();
+      // The flow view's arrows are its own: the step below did not move.
+      expect(current()).toHaveAttribute("data-step", "tok_emb");
+    });
+
+    it("has a text alternative: the stages in order with their numbers", async () => {
+      fakeFetch(routes([]));
+      renderWalkthrough();
+      await screen.findByTestId("walk-current");
+      const list = await screen.findByRole("list", { name: "The forward pass, stage by stage" });
+      const items = within(list).getAllByRole("listitem");
+      expect(items[0]).toHaveTextContent(/^Tokens: 4/);
+      expect(items.some((item) => /Block 2: attention/.test(item.textContent ?? ""))).toBe(true);
+      expect(items[items.length - 1]).toHaveTextContent(/"a" 60%/);
+    });
+
+    it("leaves out the MLPs of a model built without them", async () => {
+      fakeFetch(routes([], { mlp: false }));
+      const { container } = renderWalkthrough({ mlp: false });
+      await screen.findByTestId("walk-current");
+      expect(container.querySelectorAll('[data-flow-node="mlp"]')).toHaveLength(0);
+      expect(container.querySelectorAll('[data-flow-node="head"]')).toHaveLength(4);
+    });
   });
 });

@@ -34,6 +34,9 @@ Nothing from these packages is copied into this repository; they are installed b
 | react, react-dom | 19.3.1 | MIT | The user interface |
 | react-router | 8.5.3 | MIT | Screens and addresses |
 | @tanstack/react-query | 5.108.4 | MIT | Fetching and caching API data |
+| d3-zoom, d3-selection | 3.0.1, 3.0.1 | ISC | Zooming and panning the Walkthrough's flow view (they bring d3-drag, d3-transition, d3-interpolate, d3-dispatch, d3-timer, d3-color, all ISC, and d3-ease, BSD-3-Clause) |
+| d3-shape | 3.2.1 | ISC | The flow view's curved links (with d3-path, ISC) |
+| d3-scale | 4.0.3 | ISC | Turning the flow view's real numbers into line widths (with d3-array, d3-format, d3-interpolate, d3-time, d3-time-format, all ISC) |
 | vite (development) | 8.4.0 | MIT | Development server and build |
 | @vitejs/plugin-react (development) | 6.3.0 | MIT | React support for Vite |
 | typescript (development) | 7.0.2 | Apache-2.0 | Type checking |
@@ -41,6 +44,9 @@ Nothing from these packages is copied into this repository; they are installed b
 | jsdom (development) | 31.0.1 | MIT | A browser-like page for the tests |
 | @testing-library/dom, @testing-library/react, @testing-library/user-event, @testing-library/jest-dom (development) | 10.4.2, 16.3.3, 14.6.13, 8.0.0 | MIT | Testing screens as a person uses them |
 | @types/node, @types/react, @types/react-dom (development) | 22.20.7, 19.3.3, 19.3.0 | MIT | Type definitions |
+| @types/d3-zoom, @types/d3-selection, @types/d3-shape, @types/d3-scale (development) | 3.0.9, 3.0.13, 3.2.0, 4.0.9 | MIT | Type definitions |
+
+The D3 modules are loaded with the Explore screen only, bundled into the app (no CDN).
 
 ## End-to-end tests (`e2e/package.json`)
 
@@ -48,6 +54,17 @@ Nothing from these packages is copied into this repository; they are installed b
 | --- | --- | --- | --- |
 | @playwright/test | 1.63.0 | Apache-2.0 | Driving a real browser |
 | @types/node | 22.20.7 | MIT | Type definitions |
+
+## Ideas taken from elsewhere
+
+The Walkthrough's flow view (`web/src/features/explore/FlowView.tsx`) takes its idea, the
+whole forward pass drawn as one connected diagram from the tokens to the next-token
+probabilities, from [Transformer Explainer](https://poloclub.github.io/transformer-explainer/)
+by the Polo Club of Data Science at Georgia Tech
+([repository](https://github.com/poloclub/transformer-explainer), MIT licence, Copyright (c)
+2022 Polo Club of Data Science; licence read 2026-11-29). No code or assets of it are
+copied; the lab's diagram is its own, drawn from the person's own model. The panel credits
+it and links to it.
 
 ## Text
 
