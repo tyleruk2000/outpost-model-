@@ -130,15 +130,36 @@ Your pause or cancel always stands: a transfer that was mid-way through a step (
 a file, starting again after a failed check) stops there, makes no further request, and
 leaves the state you chose.
 
+**Why the downloads folder is handled so carefully.** The downloads folder is the
+person's own, in their own data folder, and these checks are not against them. They stop
+a damaged, hand-edited or deliberately prepared data folder (one copied from elsewhere,
+say) from making the lab read, write or delete anything outside it: a record, a partial
+file or a reason file could be a link to a file the person cares about, or a hard link
+to one, and following it would let the folder have the lab overwrite, truncate, append
+to, hash and report, or delete that file. So every read, write, rename and deletion under
+the downloads folder goes through one small module (`server/modellab/downloads/safefs.py`)
+that never follows a link: each folder is opened with `O_NOFOLLOW` relative to the one it
+is in, each file opened with `O_NOFOLLOW` relative to its folder and checked to be a plain
+file with a single link, a whole file written to a fresh temporary name made with
+`O_EXCL` and renamed into place, and every rename looked at again afterwards. A test holds
+the rest of the download manager to that module. The lab supports macOS and Linux, which
+have all of this. On Windows, which has neither `O_NOFOLLOW` nor folder descriptors, each
+entry is looked at first (a link or a hard-linked file refused), then opened, then checked
+again on the open file: a link swapped in between those two steps, or a junction put in
+place of a download's folder, would be followed there.
+
 A download's record is a file, and the lab never takes a path from it: every file of a
 download is in `downloads/files/<id>/`, named from its id. A record edited by hand whose
 path is not exactly that, whose folder leads elsewhere, whose partial or final file is a
-link (or anything but a plain file), or whose fields are not of the kinds the lab writes,
+link, a hard-linked file or anything but a plain file, or whose fields (every one the lab
+reads) are not of the kinds the lab writes,
 is set aside at start-up (renamed `<id>.quarantined`, with its reason beside it in
 `<id>.quarantined.reason` and in the log) and never acted on. The downloads list shows
 the records set aside with their reasons (`set_aside`), and each can be removed
-(`DELETE /api/downloads/set-aside/<id>`): its record, and its own `files/<id>/` folder,
-nothing it may link to. A download's files are also opened without following a link,
+(`DELETE /api/downloads/set-aside/<id>`): first its own `files/<id>/` folder, then its
+record, nothing either may link to; refused while a download in use has that id. One
+record that cannot be started never stops the queue: it needs attention, and the others
+carry on. A download's files are also opened without following a link,
 every time, so one put in their place while the lab runs is refused, not followed. A
 cancelled download whose files were left (the lab stopped first) has them removed at the
 next start.
