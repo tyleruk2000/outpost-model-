@@ -85,7 +85,9 @@ export type ErrorCode =
   | "neurons_failed"
   | "training_text_missing"
   | "model_not_finite"
-  | "bad_neuron";
+  | "bad_neuron"
+  | "bad_steps"
+  | "bad_reference_step";
 
 // ---------------------------------------------------------------- shared
 
@@ -1355,4 +1357,80 @@ export interface ActiveNeurons {
   built: boolean;
   /** Most active first. */
   neurons: { neuron: number; activation: number; firing_rate: number | null }[];
+}
+
+// ---------------------------------------------------------------- the timeline (inspect/timeline.py)
+
+/**
+ * What every timeline response says about the steps: those the whole timeline covers
+ * (`all_steps`, at most 60, thinned evenly), those this response answers (`steps`, at
+ * most 12), those it could not open (`missing`), and of those, the ones whose file was
+ * there but could not be read (`unreadable`).
+ */
+export interface TimelineSteps {
+  steps: number[];
+  all_steps: number[];
+  missing: number[];
+  unreadable: number[];
+}
+
+/** `POST /api/runs/{id}/timeline/attention` body: `inspect/routes.py` `TimelineAttentionRequest`. */
+export interface TimelineAttentionRequest {
+  text?: string;
+  ids?: number[];
+  /** null: the last token. */
+  position?: number | null;
+  layer: number;
+  head: number;
+  /** At most 12; null for the timeline's first 12. */
+  steps?: number[] | null;
+}
+
+/** `POST /api/runs/{id}/timeline/attention` response: `inspect/timeline.py` `attention`. */
+export interface TimelineAttention extends TimelineSteps {
+  tokens: Token[];
+  position: number;
+  truncated: boolean;
+  unknown: number[];
+  layer: number;
+  head: number;
+  /** rows[k] (T,): token `position` looking at each token at `steps[k]`; zero after it, summing to 1. */
+  rows: number[][];
+  /** Each row's entropy in nats. */
+  entropy: number[];
+  /** ln(position + 1): the entropy of a row spread evenly over every token up to it. */
+  uniform_entropy: number;
+}
+
+/** `GET /api/runs/{id}/timeline/vocab-map?steps=&reference_step=` response: `inspect/timeline.py` `vocab_map`. */
+export interface TimelineVocabMap extends TimelineSteps {
+  /** frames[k]: one point per token of `tokens`, at `steps[k]`, turned to match the reference step's map. */
+  frames: { id: number; x: number; y: number }[][];
+  /** The share of each step's embeddings' spread its two axes show together. */
+  explained: number[];
+  /** |X R - Ref|^2 / |Ref|^2: 0 is a perfect match; null when the reference has no spread. */
+  fit: (number | null)[];
+  tokens: Token[];
+  shown: number;
+  of: number;
+  chosen_by: "all" | "first";
+  reference_step: number;
+}
+
+/** `POST /api/runs/{id}/timeline/surprise` body: `inspect/routes.py` `TimelineSurpriseRequest`. */
+export interface TimelineSurpriseRequest {
+  text?: string;
+  ids?: number[];
+  steps?: number[] | null;
+}
+
+/** `POST /api/runs/{id}/timeline/surprise` response: `inspect/timeline.py` `surprise`. */
+export interface TimelineSurprise extends TimelineSteps {
+  tokens: Token[];
+  unknown: number[];
+  /** ln V. */
+  uniform_loss: number;
+  mean_loss: (number | null)[];
+  /** losses[k][i]: token i's loss at `steps[k]`; null for the first token. */
+  losses: (number | null)[][];
 }

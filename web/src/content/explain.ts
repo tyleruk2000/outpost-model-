@@ -41,6 +41,8 @@ const TRAINING = [
   "one_step_backward",
   "one_step_update",
   "one_step_after",
+  "timeline",
+  "timeline_map",
 ] as const;
 const EXPLORE = [
   "embeddings",

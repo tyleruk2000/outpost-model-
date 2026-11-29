@@ -8,7 +8,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { memo, type ReactNode } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import type { RunStepRow } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { ExplainPanel, useExplainTitle } from "../../components/ExplainPanel";
@@ -26,6 +26,7 @@ import { describeShape, isActive, runQuery, shortId } from "./queries";
 import { LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
 import { RunHeader } from "./RunHeader";
 import { SampleViewer } from "./SampleViewer";
+import { timelinePath } from "./Timeline";
 
 /** The teaching topics of the run view, in the order of the sections they explain. */
 const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints", "hardware"];
@@ -161,6 +162,11 @@ export function RunView() {
       </RunSection>
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
+        {kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("timeline") ? (
+          <p className="run-chart__note">
+            <Link to={timelinePath(info.id)}>Open the timeline</Link>: the run's saved steps played in order, to watch the model learn.
+          </p>
+        ) : null}
         <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")}
           oneStep={kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false}
         />

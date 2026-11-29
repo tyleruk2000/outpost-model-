@@ -191,4 +191,30 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
       "Try ten steps from fresh weights: the loss starts near `ln V` and falls fast. From a late checkpoint each step's fall is small.",
     ].join("\n\n"),
   },
+  timeline: {
+    title: "The timeline: one model at many steps",
+    body: [
+      "A run saves its weights now and then: a checkpoint every **Save every** steps and at the end, and a snapshot every **Snapshot every** steps. The *timeline* opens each saved step in turn and asks the same question of it, so the answers can be played in order: the same prompt, the same head, the same passage, only the weights changing.",
+      "**Which steps.** Every step the run has saved, up to 60; a run with more is thinned evenly, keeping the first and the last. The server opens at most 12 a request, about a tenth of a second each on a Medium model, so the views fill in a dozen steps at a time and the scrubber moves through those already read. A step whose file is removed meanwhile, or will not load, is listed and passed over.",
+      "**Attention.** One head of one layer, and one token of the prompt (the last, unless you choose another): its row of the attention pattern, the share of its attention each token up to it gets, adding up to 100%. Below it, every step's row in one heatmap, earliest at the top, and its *entropy* over the steps: `-Σ p ln p` over the row, in nats. A head that looks at one token alone scores 0; one spread evenly over all `n` tokens up to it scores `ln n`, the dashed line. A new model's heads are close to even, since every query and key starts small and random; as heads learn a job (the previous token, the start of the line, a matching bracket) their entropy usually falls.",
+      "**Surprise.** Every token of the passage scored at each step, as Surprise in Explore scores it: `-ln p`, the probability the model gave the token before seeing it. The mean is the loss on that passage. One colour scale serves every step, from 0 to the highest surprise read or `ln V`, whichever is higher, so the same colour means the same surprise at any step (the legend gives the values). The training text's opening is text the model trains on, so its loss falls further than a passage of your own would.",
+      "**The sample** is the one written at the evaluation nearest the step: 200 tokens continuing the sample prompt, at temperature 0.8 with the same seed each time, so they differ only because the model has.",
+      "**What is real.** Every figure and colour shown at a step is that step's own, read from its file. Only the map's movement while playing is drawn rather than read (see the next topic).",
+      "Try a run with about 20 snapshots, then play the attention of each head of the first layer in turn, and watch which entropies fall and which stay near the dashed line.",
+    ].join("\n\n"),
+    excerpt: "attention",
+  },
+  timeline_map: {
+    title: "The map over time, and how far to trust it",
+    body: [
+      "Each frame is Explore's vocabulary map of that step: the token table `(V, C)` centred, then projected onto its own two directions of widest spread (principal component analysis), giving `(V, 2)`. On its own that would jump about from frame to frame: either axis may come out pointing the other way, and two axes of nearly equal spread can swap. So each frame is turned, and turned over if that fits better, to lie as close as it can to one **reference** step, the run's last unless its file cannot be read: of every rotation and reflection `R`, the one that makes `|X R - Ref|²` least over every token. The reference frame is left as Explore draws it.",
+      "**Never scaled.** Turning keeps every distance between points, and all frames are drawn within one range, so when the points spread out or draw together the embeddings did. Early on they are a tight cloud near the middle: the table starts as small random numbers.",
+      "**The fit.** Each frame's *fit* is `|X R - Ref|² / |Ref|²`: 0 when it lands exactly on the reference, about 1 or more when it shares nothing with it. Early frames, still near their random start, have their widest directions in a different plane of the `C`-dimensional space from the final map's, so even the best turn leaves them far off: where their points sit beside the final map means little. Watch the fit fall; once it is small the picture is comparable from frame to frame.",
+      "**What two numbers hide.** The spread shown is the share of the table's variance the two axes hold, given for every frame. Whatever it leaves out is invisible here: two tokens close on the map can be far apart in the other `C - 2` directions, and the nearest neighbours in Explore, worked out on all `C` numbers, are the better guide.",
+      "**Between frames.** While playing, the points glide from one frame to the next. The positions in between are drawn part-way, not read from the model, and the readout says so; when paused, or with reduced motion asked for, the map jumps straight to the step's own frame, which is real.",
+      "Large vocabularies: the first 2,000 ids are drawn, as the readout says (a byte-pair tokeniser's first ids are its bytes and earliest merges). The turn and the fit use every token.",
+      "Try following a few tokens of the prompt (they are labelled) from the first frame to the last, and see at which step the fit falls and their places stop jumping about.",
+    ].join("\n\n"),
+    excerpt: "embeddings",
+  },
 };

@@ -1,0 +1,474 @@
+/**
+ * The timeline (`/runs/<id>/timeline`): a run's saved steps, its checkpoints and
+ * snapshots, played in order to watch the model learn. One scrubber drives every
+ * view:
+ *
+ * - the vocabulary map, Explore's, each frame turned to match one reference step,
+ *   gliding from frame to frame while it plays;
+ * - one attention head's row for one token of a prompt (layer, head and token chosen
+ *   here), shaded over the prompt, every step's row in a heatmap, and its entropy;
+ * - the surprise of a passage, token by token, and its mean;
+ * - the sample written at the evaluation nearest the step;
+ * - and every step's figures in a table.
+ *
+ * The server reads at most 12 steps a request; each view reads its steps a dozen at a
+ * time (`timeline.ts`) and the scrubber moves through those already read while the rest
+ * arrive. A run with fewer than three saved steps says how to save more.
+ */
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useCallback, useId, useMemo, useState } from "react";
+import { Link, useParams } from "react-router";
+import { ApiError } from "../../api/client";
+import type { RunInfo } from "../../api/types";
+import type { ExplainTopic } from "../../content/explain";
+import { ExplainPanel } from "../../components/ExplainPanel";
+import { formatCount } from "../../components/format";
+import { Page } from "../../components/Page";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { datasetQuery } from "../datasets/queries";
+import { defaultPrompt } from "../explore/state";
+import { twentySnapshots } from "../train/form";
+import { kindsQuery } from "../train/queries";
+import { isActive, lossesQuery, runQuery, shortId } from "./queries";
+import { FRAME_MS, Scrubber, type Speed } from "./Scrubber";
+import {
+  type Assembled,
+  type AttentionAsk,
+  attentionKey,
+  attentionSource,
+  framesInOrder,
+  listSteps,
+  mapKey,
+  mapSource,
+  nearestStep,
+  surpriseKey,
+  surpriseSource,
+  type TimelineText,
+  useTimeline,
+} from "./timeline";
+import { TimelineMap } from "./TimelineMap";
+import { AttentionView, Figures, PassageForm, SampleAtStep, SurpriseView } from "./TimelineViews";
+import "./timeline.css";
+
+/** The fewest saved steps worth playing. */
+export const FEWEST_STEPS = 3;
+
+/** The teaching text, gathered at the end of the page. */
+const TOPICS: ExplainTopic[] = ["timeline", "timeline_map", "attention", "surprise"];
+
+export function timelinePath(runId: string): string {
+  return `/runs/${encodeURIComponent(runId)}/timeline`;
+}
+
+/** The Train form's address, filled with this run's settings and a snapshot about every twentieth of its steps. */
+export function snapshotAddress(run: RunInfo): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(run.config)) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") params.set(name, String(value));
+  }
+  const steps = typeof run.config.steps === "number" ? run.config.steps : run.total_steps;
+  params.set("snapshot_interval", String(twentySnapshots(steps)));
+  return `/train?${params}`;
+}
+
+function sortedUnion(lists: number[][]): number[] {
+  return [...new Set(lists.flat())].sort((a, b) => a - b);
+}
+
+function explainId(topic: ExplainTopic): string {
+  return `explain-${topic}`;
+}
+
+/** One view of the timeline, with its heading and what it shows. */
+function Section({ title, lede, children, topic }: { title: string; lede: ReactNode; children: ReactNode; topic?: ExplainTopic }) {
+  const headingId = useId();
+  return (
+    <section className="timeline-section" aria-labelledby={headingId}>
+      <header className="timeline-section__header">
+        <h2 className="section__title" id={headingId}>
+          {title}
+        </h2>
+        <p className="timeline-section__lede">{lede}</p>
+      </header>
+      {children}
+      {topic ? (
+        <a className="run-section__explain-link" href={`#${explainId(topic)}`}>
+          How to read this
+        </a>
+      ) : null}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- a run with too few steps
+
+function FewSteps({ run }: { run: RunInfo }) {
+  const steps = run.steps_available ?? run.checkpoints;
+  const total = typeof run.config.steps === "number" ? run.config.steps : run.total_steps;
+  const interval = twentySnapshots(total);
+  const saved = steps.length === 0 ? "no steps yet" : `${steps.length === 1 ? "one step" : `${steps.length} steps`}: ${listSteps(steps, formatCount)}`;
+  return (
+    <Empty
+      title={steps.length === 0 ? "Nothing saved to play yet" : "Too few saved steps to watch"}
+      hint={
+        <>
+          The timeline plays a run's saved steps in order, and this run has saved {saved}. A run saves a checkpoint every <strong>Save every</strong> steps and at the end;
+          for more frames, set <strong>Snapshot every</strong> (under "Evaluations, checkpoints and snapshots" on the Train form) when you train: a snapshot is the weights
+          alone, about a third of a checkpoint's size. {isActive(run) ? "This run is still training: its next saves will appear here. " : ""}
+          <a href={`#${explainId("snapshots")}`}>How snapshots work</a>.
+        </>
+      }
+      action={
+        <Link className="button button--primary" to={snapshotAddress(run)}>
+          Train again with a snapshot every {formatCount(interval)} steps
+        </Link>
+      }
+    />
+  );
+}
+
+// ---------------------------------------------------------------- the prompt and the head
+
+interface PromptFormProps {
+  text: string;
+  onText: (text: string) => void;
+  layer: number;
+  head: number;
+  layers: number;
+  heads: number;
+  onHead: (layer: number, head: number) => void;
+}
+
+function PromptForm({ text, onText, layer, head, layers, heads, onHead }: PromptFormProps) {
+  const [draft, setDraft] = useState(text);
+  const promptId = useId();
+  const layerId = useId();
+  const headId = useId();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (draft !== "") onText(draft);
+  };
+  return (
+    <form className="timeline-form timeline-form--row" onSubmit={submit}>
+      <div className="field timeline-form__prompt">
+        <label className="field__label" htmlFor={promptId}>
+          Prompt
+        </label>
+        <span className="timeline-form__with-action">
+          <input id={promptId} className="field__input field__input--mono" value={draft} spellCheck={false} autoComplete="off" onChange={(event) => setDraft(event.target.value)} />
+          <button type="submit" className="button" disabled={draft === "" || draft === text}>
+            Follow
+          </button>
+        </span>
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor={layerId}>
+          Layer
+        </label>
+        <select id={layerId} className="field__input field__input--short" value={layer} onChange={(event) => onHead(Number(event.target.value), head)}>
+          {Array.from({ length: layers }, (_, index) => (
+            <option key={index} value={index}>
+              {index + 1}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor={headId}>
+          Head
+        </label>
+        <select id={headId} className="field__input field__input--short" value={head} onChange={(event) => onHead(layer, Number(event.target.value))}>
+          {Array.from({ length: heads }, (_, index) => (
+            <option key={index} value={index}>
+              {index + 1}
+            </option>
+          ))}
+        </select>
+      </div>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- the page
+
+interface ViewState<F, M> {
+  data: Assembled<F, M> | undefined;
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  error: unknown;
+  refetch: () => unknown;
+}
+
+/** A view's loading and error states around what it has read so far. */
+function ViewStates<F, M>({ query, label, children }: { query: ViewState<F, M>; label: string; children: (data: Assembled<F, M>) => ReactNode }) {
+  const retry = () => void query.refetch();
+  if (query.data === undefined) {
+    return query.isError ? <ErrorState error={query.error} retry={retry} /> : <Loading label={label} />;
+  }
+  return (
+    <>
+      {/* Steps read before the error stay; trying again carries on from them. */}
+      {query.isError ? <ErrorState error={query.error} retry={retry} /> : null}
+      {query.data.notes.map((note) => (
+        <p key={note} className="note">
+          {note}
+        </p>
+      ))}
+      {children(query.data)}
+    </>
+  );
+}
+
+function numberSetting(run: RunInfo, name: string): number {
+  const value = run.config[name];
+  return typeof value === "number" && value > 0 ? value : 1;
+}
+
+function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }) {
+  const client = useQueryClient();
+  const firstPrompt = defaultPrompt(run, preview ?? undefined);
+  const [promptText, setPromptText] = useState(firstPrompt);
+  const [ask, setAsk] = useState<AttentionAsk>({ prompt: { text: firstPrompt }, position: null, layer: 0, head: 0 });
+  const [passage, setPassage] = useState<string>(preview ?? firstPrompt);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<Speed>(1);
+
+  const passageText: TimelineText = { text: passage };
+  const attention = useTimeline(attentionKey(run.id, ask), attentionSource(run.id, ask));
+  const map = useTimeline(mapKey(run.id), mapSource(run.id));
+  const surprise = useTimeline(surpriseKey(run.id, passageText), surpriseSource(run.id, passageText));
+  const losses = useQuery(lossesQuery(run.id));
+  const views = [attention, map, surprise];
+
+  const attentionFrames = useMemo(() => (attention.data ? framesInOrder(attention.data) : []), [attention.data]);
+  const mapFrames = useMemo(() => (map.data ? framesInOrder(map.data) : []), [map.data]);
+  const surpriseFrames = useMemo(() => (surprise.data ? framesInOrder(surprise.data) : []), [surprise.data]);
+  const steps = useMemo(
+    () => sortedUnion([attentionFrames, mapFrames, surpriseFrames].map((frames) => frames.map((one) => one.step))),
+    [attentionFrames, mapFrames, surpriseFrames],
+  );
+  // The step chosen stays put as more arrive; before any is chosen, the first.
+  const found = chosen === null ? 0 : steps.indexOf(chosen);
+  const index = found >= 0 ? found : Math.max(0, nearestStep(steps, chosen ?? 0));
+  const step = steps[index];
+  const onIndex = useCallback((to: number) => setChosen(steps[to] ?? null), [steps]);
+  const onStep = useCallback((to: number) => {
+    setPlaying(false);
+    setChosen(to);
+  }, []);
+
+  // A step is done once every view still working has read it or found it missing.
+  const working = views.filter((query) => !(query.isError && query.data === undefined));
+  const covered = sortedUnion(working.map((query) => query.data?.covered ?? []));
+  const doneIn = (query: (typeof views)[number], at: number) => query.data !== undefined && (at in query.data.frames || query.data.missing.includes(at));
+  const read = covered.filter((at) => working.every((query) => doneIn(query, at))).length;
+  const loading = working.some((query) => !query.isError && (query.data === undefined || !query.data.complete)) ? { read, of: covered.length } : null;
+
+  const missing = sortedUnion(views.map((query) => query.data?.missing ?? []));
+  const unreadable = sortedUnion(views.map((query) => query.data?.unreadable ?? []));
+  const gone = missing.filter((at) => !unreadable.includes(at));
+  const latest = covered.at(-1);
+  const newer = latest !== undefined && (run.steps_available ?? []).some((at) => at > latest);
+
+  // Static queries are left alone by the client's refetch and reset, so each view's own refetch reads again.
+  const readAgain = (fresh: boolean) => {
+    setPlaying(false);
+    for (const key of [attentionKey(run.id, ask), mapKey(run.id), surpriseKey(run.id, passageText)]) {
+      // From the start (the map's reference too), or carrying on to the steps saved since.
+      if (fresh) void client.resetQueries({ queryKey: key, exact: true });
+    }
+    for (const query of views) void query.refetch();
+  };
+
+  const attentionMeta = attention.data?.meta;
+  const layers = numberSetting(run, "n_layer");
+  const heads = numberSetting(run, "n_head");
+
+  return (
+    <div className="timeline">
+      <div className="timeline__scrubber">
+        <Scrubber steps={steps} index={index} onIndex={onIndex} playing={playing} onPlaying={setPlaying} speed={speed} onSpeed={setSpeed} loading={loading} />
+        {step !== undefined ? (
+          <p className="timeline__open">
+            <Link to={`/explore?run=${encodeURIComponent(run.id)}&step=${step}`}>Open step {formatCount(step)} in Explore</Link>
+          </p>
+        ) : null}
+      </div>
+      {missing.length > 0 ? (
+        <div className="note timeline__missing">
+          <p>
+            {gone.length > 0 ? `${listSteps(gone, formatCount)} could not be opened: ${gone.length === 1 ? "its file was" : "their files were"} removed after the timeline listed ${gone.length === 1 ? "it" : "them"}. ` : ""}
+            {unreadable.length > 0 ? `${listSteps(unreadable, formatCount)} could not be read: the file is there but damaged, or from a version of the lab that cannot rebuild it. ` : ""}
+            The scrubber passes over them.
+          </p>
+          <button type="button" className="button button--small" onClick={() => readAgain(true)}>
+            Read the timeline again
+          </button>
+        </div>
+      ) : null}
+      {newer && !loading ? (
+        <div className="note timeline__missing">
+          <p>The run has saved more steps since the timeline was read.</p>
+          <button type="button" className="button button--small" onClick={() => readAgain(false)}>
+            Read the new steps
+          </button>
+        </div>
+      ) : null}
+
+      <Section title="The vocabulary map" lede="Every token's embedding as a point, step by step: watch tokens that behave alike gather." topic="timeline_map">
+        <ViewStates query={map} label="Reading the map at each step">
+          {(data) =>
+            step === undefined ? null : (
+              <TimelineMap
+                meta={data.meta}
+                frames={mapFrames}
+                step={step}
+                missing={data.missing.includes(step)}
+                labels={attentionMeta?.tokens ?? []}
+                position={attentionMeta?.position ?? 0}
+                playing={playing}
+                frameMs={FRAME_MS / speed}
+              />
+            )
+          }
+        </ViewStates>
+      </Section>
+
+      <Section title="Attention" lede="One head's attention from one token of a prompt, step by step: watch where it learns to look." topic="timeline">
+        <PromptForm
+          text={promptText}
+          onText={(text) => {
+            setPromptText(text);
+            setAsk((current) => ({ ...current, prompt: { text }, position: null }));
+          }}
+          layer={ask.layer}
+          head={ask.head}
+          layers={layers}
+          heads={heads}
+          onHead={(layer, head) => setAsk((current) => ({ ...current, layer, head }))}
+        />
+        <ViewStates query={attention} label="Reading the head's attention at each step">
+          {(data) =>
+            step === undefined ? null : (
+              <AttentionView
+                meta={data.meta}
+                frames={attentionFrames}
+                step={step}
+                missing={data.missing.includes(step)}
+                onStep={onStep}
+                onPosition={(position) =>
+                  // The very tokens read already, as ids, so the prompt is not cut up again.
+                  setAsk((current) => ({ ...current, prompt: { ids: data.meta.tokens.map((token) => token.id) }, position }))
+                }
+              />
+            )
+          }
+        </ViewStates>
+      </Section>
+
+      <Section title="Surprise" lede="How unexpected the model finds each token of a passage, step by step: the loss, token by token." topic="timeline">
+        <PassageForm passage={passage} preview={preview} onPassage={setPassage} />
+        <ViewStates query={surprise} label="Scoring the passage at each step">
+          {(data) => (step === undefined ? null : <SurpriseView meta={data.meta} frames={surpriseFrames} step={step} missing={data.missing.includes(step)} />)}
+        </ViewStates>
+      </Section>
+
+      <Section title="The sample" lede="What the model wrote at the evaluation nearest the step: 200 tokens, the same seed every time.">
+        {losses.isPending ? (
+          <Loading label="Loading the samples" />
+        ) : losses.isError ? (
+          <ErrorState error={losses.error} retry={() => void losses.refetch()} />
+        ) : step === undefined ? null : (
+          <SampleAtStep evals={losses.data.evals} step={step} prompt={typeof run.config.sample_prompt === "string" ? run.config.sample_prompt : ""} />
+        )}
+      </Section>
+
+      <Section title="Every step in figures" lede="The figures behind the views, one row per step read.">
+        {steps.length === 0 ? (
+          <p className="timeline__note">No step has been read yet.</p>
+        ) : (
+          <Figures
+            steps={steps}
+            step={step ?? -1}
+            attention={attention.data?.frames ?? {}}
+            map={map.data?.frames ?? {}}
+            surprise={surprise.data?.frames ?? {}}
+            onStep={onStep}
+          />
+        )}
+      </Section>
+    </div>
+  );
+}
+
+export function Timeline() {
+  const { id = "" } = useParams();
+  const run = useQuery(runQuery(id));
+  const kinds = useQuery(kindsQuery);
+  const info = run.data;
+  const datasetId = typeof info?.config.dataset_id === "string" ? info.config.dataset_id : null;
+  const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null, retry: false });
+
+  const title = `Timeline · run ${shortId(id)}`;
+  if (run.isPending) {
+    return (
+      <Page title={title}>
+        <Loading label="Loading the run" />
+      </Page>
+    );
+  }
+  if (run.isError) {
+    const gone = run.error instanceof ApiError && run.error.code === "run_not_found";
+    return (
+      <Page title={title}>
+        <ErrorState error={run.error} retry={gone ? undefined : () => void run.refetch()} />
+        {gone ? <Link to="/runs">Back to every run</Link> : null}
+      </Page>
+    );
+  }
+
+  const runInfo = run.data;
+  const kind = kinds.data?.find((one) => one.id === runInfo.kind);
+  const offered = kind?.abilities?.includes("timeline") ?? false;
+  const saved = runInfo.steps_available ?? runInfo.checkpoints;
+  const few = saved.length < FEWEST_STEPS;
+  const preview = dataset.data?.preview?.trim() ? dataset.data.preview : null;
+  const lede = (
+    <>
+      <Link to={`/runs/${encodeURIComponent(id)}`}>Run {shortId(id)}</Link>'s saved steps played in order: watch the model learn.
+    </>
+  );
+
+  let body: ReactNode;
+  if (kinds.isPending) body = <Loading label="Checking what this model can show" />;
+  else if (kinds.isError) body = <ErrorState error={kinds.error} retry={() => void kinds.refetch()} />;
+  else if (!offered) {
+    body = (
+      <Empty
+        title="Not for this kind of model"
+        hint={`A ${kind?.name ?? runInfo.kind} model does not offer the timeline: it needs to open each saved step and read its attention, embeddings and losses, which this kind does not report.`}
+      />
+    );
+  } else if (few) body = <FewSteps run={runInfo} />;
+  else if (datasetId !== null && dataset.isPending) body = <Loading label="Finding a passage of the training text" />;
+  else body = <TimelineBody key={runInfo.id} run={runInfo} preview={preview} />;
+
+  const topics: ExplainTopic[] = offered && few ? ["timeline", "snapshots"] : TOPICS;
+  return (
+    <Page title={title} lede={lede}>
+      {body}
+      <section className="run-explain" aria-label="What you are looking at">
+        <div className="explain-pair">
+          {topics.map((topic) => (
+            <div key={topic} id={explainId(topic)}>
+              <ExplainPanel topic={topic} />
+            </div>
+          ))}
+        </div>
+      </section>
+    </Page>
+  );
+}

@@ -6,16 +6,21 @@
  * Zoom with the buttons, or the wheel with Ctrl or ⌘ held (or once the map is
  * focused), pan by dragging; with the map focused, the arrow keys pan, + and - zoom
  * and 0 goes back to the whole map.
+ *
+ * `VocabScatter` draws any such points: the timeline gives it one frame of a run's
+ * map at a time, all within the same bounds, so a frame that spreads out is drawn
+ * wider rather than stretched to fill the plot.
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Token, VocabPoint } from "../../api/types";
 import { formatValue } from "../../components/chart";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import { vocabMapQuery } from "./queries";
+import "./vocabMap.css";
 
 const HEIGHT = 320;
 const PAD = 16;
@@ -78,24 +83,60 @@ export interface VocabMapProps {
 
 export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
   const query = useQuery(vocabMapQuery(runId, step));
-  const [frameRef, width] = useWidth(DEFAULT_WIDTH);
-  const [view, setView] = useState<View>(WHOLE);
-  const [hover, setHover] = useState<VocabPoint | null>(null);
-  const drag = useRef<{ x: number; y: number; view: View } | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const captionId = useId();
-  const points = query.data;
+  if (query.isPending) return <Loading label="Placing the vocabulary on a map" />;
+  if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
+  return <VocabScatter points={query.data} tokens={tokens} position={position} />;
+}
 
-  // Data coordinates to pixels at zoom 1: the whole vocabulary fills the plot.
-  const layout = useMemo(() => {
-    if (!points || points.length === 0) return null;
-    let [x0, x1, y0, y1] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+/** The data range a map is drawn over. */
+export interface MapBounds {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** The smallest bounds holding every point of every list. */
+export function boundsOf(lists: { x: number; y: number }[][]): MapBounds {
+  let [x0, x1, y0, y1] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  for (const points of lists) {
     for (const point of points) {
       x0 = Math.min(x0, point.x);
       x1 = Math.max(x1, point.x);
       y0 = Math.min(y0, point.y);
       y1 = Math.max(y1, point.y);
     }
+  }
+  return { x0, x1, y0, y1 };
+}
+
+export interface VocabScatterProps {
+  /** One point per token, in id order (`points[id]`). */
+  points: VocabPoint[];
+  /** The prompt's tokens, labelled on the map. */
+  tokens: Token[];
+  /** The chosen token's index in `tokens`, labelled most strongly. */
+  position: number;
+  /** The range to draw over; by default the points' own, so they fill the plot. */
+  bounds?: MapBounds;
+  /** The caption's first sentence, in place of the default. */
+  caption?: ReactNode;
+  /** While the points are drawn between two real frames: hovering reads nothing out, since no point there is data. */
+  moving?: boolean;
+}
+
+export function VocabScatter({ points, tokens, position, bounds, caption, moving = false }: VocabScatterProps) {
+  const [frameRef, width] = useWidth(DEFAULT_WIDTH);
+  const [view, setView] = useState<View>(WHOLE);
+  const [hover, setHover] = useState<VocabPoint | null>(null);
+  const drag = useRef<{ x: number; y: number; view: View } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const captionId = useId();
+
+  // Data coordinates to pixels at zoom 1: the whole vocabulary (or the bounds given) fills the plot.
+  const layout = useMemo(() => {
+    if (points.length === 0) return null;
+    const { x0, x1, y0, y1 } = bounds ?? boundsOf([points]);
     const spanX = x1 - x0 || 1;
     const spanY = y1 - y0 || 1;
     const toX = (x: number) => PAD + ((x - x0) / spanX) * (width - 2 * PAD);
@@ -105,8 +146,9 @@ export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
     // Every point in one path of zero-length strokes with round ends: one element however large the vocabulary.
     const path = placed.map(({ px, py }) => `M${px.toFixed(1)},${py.toFixed(1)}h0`).join("");
     return { placed, path };
-  }, [points, width]);
+  }, [points, width, bounds]);
 
+  const drawn = layout !== null;
   // The wheel zooms the map only with Ctrl or ⌘ held, or once the map has focus, so
   // scrolling the page over it still scrolls the page. Then it must not scroll the
   // page as well, which React's (passive) wheel listener cannot prevent.
@@ -122,11 +164,9 @@ export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
-  }, [layout]);
+  }, [drawn]);
 
-  if (query.isPending) return <Loading label="Placing the vocabulary on a map" />;
-  if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
-  if (!layout || !points) return <p className="explore-panel__note">The vocabulary is empty.</p>;
+  if (!layout) return <p className="explore-panel__note">The vocabulary is empty.</p>;
 
   const screen = (px: number, py: number) => ({ x: view.x + px * view.zoom, y: view.y + py * view.zoom });
   const promptIds = new Set(tokens.map((token) => token.id));
@@ -142,6 +182,7 @@ export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
       setView({ ...start.view, x: start.view.x + (event.clientX - start.x), y: start.view.y + (event.clientY - start.y) });
       return;
     }
+    if (moving) return;
     let best: VocabPoint | null = null;
     let bestDistance = HOVER_RADIUS ** 2;
     for (const { point, px, py } of layout.placed) {
@@ -176,7 +217,7 @@ export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
   const zoomButton = (factor: number) => () => setView(zoomAbout(view, factor, width / 2, HEIGHT / 2));
   const near = chosen ? nearestOnMap(points, chosen.id, 3) : [];
   const chosenPoint = chosen ? points[chosen.id] : undefined;
-  const hovered = hover ? layout.placed[hover.id] : undefined;
+  const hovered = hover && !moving ? layout.placed[hover.id] : undefined;
 
   return (
     <figure className="vocab-map">
@@ -243,11 +284,15 @@ export function VocabMap({ runId, step, tokens, position }: VocabMapProps) {
         </svg>
       </div>
       <p className="vocab-map__readout" aria-live="polite">
-        {hover ? `id ${hover.id}: ${exactText(hover.text)} at (${formatValue(hover.x)}, ${formatValue(hover.y)})` : ""}
+        {moving
+          ? "Between two saved steps: the points are drawn part-way, not read from either."
+          : hover
+            ? `id ${hover.id}: ${exactText(hover.text)} at (${formatValue(hover.x)}, ${formatValue(hover.y)})`
+            : ""}
       </p>
       <figcaption className="vocab-map__caption" id={captionId}>
-        {formatCount(points.length)} tokens, placed by the two directions in which their embeddings differ most; the prompt's tokens are labelled.
-        {chosen && chosenPoint ? (
+        {caption ?? <>{formatCount(points.length)} tokens, placed by the two directions in which their embeddings differ most; the prompt's tokens are labelled.</>}
+        {chosen && chosenPoint && !moving ? (
           <>
             {" "}
             The chosen token <code>{exactText(chosen.text)}</code> is at ({formatValue(chosenPoint.x)}, {formatValue(chosenPoint.y)}); nearest to it on the map:{" "}

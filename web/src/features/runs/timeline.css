@@ -1,0 +1,226 @@
+/* The timeline (Timeline.tsx): its scrubber, kept in reach while the views scroll past, and the views. */
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+/* Sticks under the app's header (which is 0 high on a phone, where it scrolls away). */
+.timeline__scrubber {
+  position: sticky;
+  inset-block-start: var(--header-height);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-raised);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.timeline__open {
+  font-size: var(--text-sm);
+}
+
+.timeline__missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.timeline-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.timeline-section__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.timeline-section__lede,
+.timeline__note {
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.timeline__figures {
+  max-inline-size: var(--measure);
+  font-size: var(--text-md);
+}
+
+.timeline__subtitle {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.timeline-view,
+.timeline-map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The prompt and passage forms ----------------------------------------------------- */
+
+.timeline-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.timeline-form--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.timeline-form__prompt {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.timeline-form__with-action {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.timeline-form__with-action .field__input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.timeline-form__box {
+  inline-size: 100%;
+  resize: vertical;
+}
+
+.timeline-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* The scrubber --------------------------------------------------------------------- */
+
+.scrubber {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.scrubber__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* As wide for "Pause" as for "Play", so the buttons beside it do not move. */
+.scrubber__play {
+  min-inline-size: 4.5rem;
+}
+
+.scrubber__speed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scrubber__label {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.scrubber__track {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.scrubber__slider {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  accent-color: var(--accent);
+}
+
+.scrubber__step {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.scrubber__meta {
+  color: var(--ink-3);
+}
+
+.scrubber__loading {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.scrubber__progress {
+  inline-size: 8rem;
+  accent-color: var(--accent);
+}
+
+.scrubber__keys {
+  flex: 1 1 100%;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* The figures ---------------------------------------------------------------------- */
+
+.timeline-table__current {
+  background: var(--surface-selected);
+}
+
+.timeline-table__step {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A phone: the hint about keys is for a keyboard, and the scrubber must stay short. */
+@media (max-width: 48rem) {
+  .timeline__scrubber {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .scrubber__keys {
+    display: none;
+  }
+
+  .timeline-section {
+    padding: var(--space-3) var(--space-4);
+  }
+}

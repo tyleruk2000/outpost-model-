@@ -197,6 +197,12 @@ lean on any single one; it is off when evaluating and generating. See
 A vector of `C` numbers standing for a token or a position, looked up from a learned
 table. See [embeddings](concepts/embeddings.md).
 
+### Entropy (attention entropy)
+
+How spread out a row of probabilities is: `-Σ p ln p`, in nats. 0 when all of it is on
+one entry; `ln n` when it is spread evenly over `n`. The timeline charts it for one
+attention head's row, step by step. See [attention](concepts/attention.md).
+
 ### Epoch
 
 One pass over the training text, every sequence used once. Large language models are
@@ -226,6 +232,13 @@ only. See
 
 How often a neuron fires: the share of every position read for its index where its
 activation is above 0. A neuron fires when its input to GELU is positive. See [the residual stream](concepts/residual-stream.md).
+
+### Fit (map fit)
+
+How far one frame of the timeline's vocabulary map lies from the reference step's map
+once it has been turned to match it as well as it can: `|X R - Ref|² / |Ref|²` over
+every token, 0 for an exact match, about 1 or more for a frame with nothing in common
+with it. See [embeddings](concepts/embeddings.md).
 
 ### Forced token
 
@@ -466,7 +479,7 @@ starting weights, batches or text. See [sampling](concepts/sampling.md).
 
 *(setting)* How many steps between snapshots, 0 for none. A snapshot is the weights
 alone, without the optimiser's running averages, so it is about a third of the size of
-a [checkpoint](#checkpoint): Explore and Chat open it like one, but a run cannot carry
+a [checkpoint](#checkpoint): Explore, Chat and the timeline open it like one, but a run cannot carry
 on from it. A step that saves a checkpoint saves no snapshot. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
@@ -496,6 +509,12 @@ text. See [loss and gradients](concepts/loss-and-gradients.md).
 
 The number scores are divided by before softmax: below 1 sharpens the probabilities,
 above 1 flattens them, 0 is greedy. See [sampling](concepts/sampling.md).
+
+### Timeline
+
+A run's saved steps (checkpoints and snapshots, up to 60) opened in turn and played in
+order: one attention head, the vocabulary map and a passage's surprise at each step,
+to watch the model learn. See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Token
 
