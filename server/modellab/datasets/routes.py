@@ -163,6 +163,14 @@ def old_files(dataset_id: str, request: Request) -> dict:
     return asdict(remove_old_files(request.app.state.data_dir, dataset_id))
 
 
+# Here rather than with the runs' routes: it reads the run's config against datasets.
+@router.get("/api/runs/{run_id}/trained-on")
+def run_trained_on(run_id: str, request: Request) -> dict:
+    """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
+    run = request.app.state.worker.store.get(run_id, measure=False)
+    return {"run_id": run.id, **pipeline.check_trained_on(request.app.state.data_dir, run.config)}
+
+
 # ---------------------------------------------------------------- the Hugging Face Hub
 # Each of these fetches from the Hub, and only because the person searched or opened a
 # dataset; plain functions, so FastAPI runs them off the event loop.

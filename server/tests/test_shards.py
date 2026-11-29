@@ -267,6 +267,42 @@ def test_an_unknown_sampling_mode_is_refused(lab):
     assert r.status_code == 400 and r.json()["error"]["code"] == "bad_sampling"
 
 
+# ---------------------------------------------------------------- what a run trained on
+
+
+def test_a_runs_config_records_the_data_it_trained_on_and_says_when_that_changes(lab):
+    run = start(lab, sample_config(lab, steps=2, warmup_steps=1, eval_interval=2, checkpoint_interval=2))
+    assert wait_for_status(lab.client, run["id"], "finished", "failed")["status"] == "finished"
+    config = lab.client.get(f"/api/runs/{run['id']}").json()["config"]
+    recorded = config["trained_on"]
+    dataset = lab.client.get(f"/api/datasets/{config['dataset_id']}").json()
+    assert recorded["dataset_fingerprint"] == dataset["fingerprint"]
+    assert recorded["text_sha256"] == {name: split["text_sha256"] for name, split in dataset["splits"].items()}
+    assert recorded["tokeniser_id"] == config["tokeniser_id"] and len(recorded["tokeniser_sha256"]) == 64
+    assert (recorded["sampling"], recorded["cleaning"], recorded["format_version"]) == ("random", [], 2)
+    check = lab.client.get(f"/api/runs/{run['id']}/trained-on").json()
+    assert check["state"] == "same" and check["recorded"] == recorded
+
+    # Kept as text files, then converted: the same text in another form.
+    make_old_form(lab, config["dataset_id"])
+    assert lab.client.get(f"/api/runs/{run['id']}/trained-on").json()["state"] == "same_text"
+
+    saved = lab.data_dir / "tokenisers" / config["tokeniser_id"] / "tokeniser.json"
+    saved.write_text(json.dumps(json.loads(saved.read_text())), encoding="utf-8")  # the same tokens, other bytes
+    assert lab.client.get(f"/api/runs/{run['id']}/trained-on").json()["state"] == "changed"
+    shutil.rmtree(saved.parent)
+    gone = lab.client.get(f"/api/runs/{run['id']}/trained-on").json()
+    assert gone["state"] == "gone" and "no longer usable" in gone["message"]
+
+
+def test_a_run_made_before_runs_recorded_their_data_says_so(lab):
+    from modellab.training.runs import RunStore
+
+    run = RunStore(lab.data_dir).create("gpt", {"dataset_id": "0123456789ab", "tokeniser_id": "0123456789ab"})
+    check = lab.client.get(f"/api/runs/{run.id}/trained-on").json()
+    assert check["state"] == "not_recorded" and check["recorded"] is None
+
+
 def test_one_step_of_a_run_sampling_in_epochs_takes_the_runs_own_next_windows(lab, monkeypatch):
     from modellab.training import one_step
 

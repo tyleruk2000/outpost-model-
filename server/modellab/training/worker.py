@@ -41,6 +41,7 @@ from torch import Tensor
 from modellab import hardware
 from modellab.config import pick_device
 from modellab.datasets.encoded import token_source
+from modellab.datasets.pipeline import trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.errors import LabError
 from modellab.events import EventBus
@@ -73,6 +74,8 @@ class TrainInputs:
     tokeniser: Tokeniser | None
     train_ids: Tensor | TokenSource | None  # (N_train,): the training split, as token ids
     val_ids: Tensor | TokenSource | None  # (N_val,): the validation split, as token ids
+    # What the run trains on, exactly (`pipeline.trained_on`): kept in its config.
+    trained_on: dict | None = None
 
     def sizes(self) -> tuple[int, int]:
         """How many tokens each split has, 0 when the kind brings its own data."""
@@ -99,7 +102,17 @@ def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
     def encode(split) -> TokenSource:
         return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split)  # (N,)
 
-    return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
+    return TrainInputs(
+        tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"), trained_on=trained_on(data_dir, config)
+    )
+
+
+def _recorded(new) -> dict:
+    """The config a new run is stored with: its settings, and what it trains on, so a
+    result can be traced to the exact data (`pipeline.trained_on`)."""
+    if new.inputs is None or new.inputs.trained_on is None:
+        return new.config
+    return {**new.config, "trained_on": new.inputs.trained_on}
 
 
 # Under this many parameters, "auto" means the CPU. A small model's steps are many small
@@ -468,7 +481,7 @@ class TrainingWorker:
         with self._changed:
             self.check_queue_room(len(runs))
             start_first = not self._busy()
-            created = [self.store.create(new.kind, new.config, new.experiment, new.run_id) for new in runs]
+            created = [self.store.create(new.kind, _recorded(new), new.experiment, new.run_id) for new in runs]
             waiting = created[1:] if start_first else created
             for run in waiting:
                 # Stored as "queued" already; announced, so the lists show it waiting.

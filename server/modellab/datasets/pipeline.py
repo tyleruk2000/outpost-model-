@@ -283,6 +283,77 @@ class Cleaner:
         return {"steps": [dict(counts) for counts in self._counts], "passages_in": self.passages_in, "passages_out": self.passages_out}
 
 
+# ---------------------------------------------------------------- what a run trained on
+
+
+def _text_hashes(directory, info) -> tuple[str, dict]:
+    """A dataset's fingerprint and the SHA-256 of each split's text. A dataset kept as
+    text files has no fingerprint in its manifest: its text files are hashed now, and its
+    fingerprint is the hash over theirs."""
+    from modellab.datasets import records
+
+    if info.format_version >= 2:
+        return info.fingerprint, {name: split["text_sha256"] for name, split in info.splits.items()}
+    hashes = {name: records.file_sha256(directory / f"{split}.txt") for split, name in records.FILE_SPLITS.items()}
+    files = [{"path": f"{split}.txt", "sha256": hashes[name]} for split, name in records.FILE_SPLITS.items()]
+    return records.fingerprint(files), hashes
+
+
+def trained_on(data_dir, config: dict) -> dict:
+    """What a run with `config` trains on, exactly, for its config: the dataset (its
+    fingerprint, the hash of each split's text, the cleaning steps it was made with),
+    the tokeniser (the hash of its `tokeniser.json`) and how windows are sampled."""
+    import hashlib
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from modellab.datasets.shards import check_sampling
+    from modellab.datasets.store import _dataset_dir, get_dataset
+
+    info = get_dataset(data_dir, config["dataset_id"])
+    fingerprint, texts = _text_hashes(_dataset_dir(data_dir, info.id), info)
+    tokeniser = Path(data_dir) / "tokenisers" / config["tokeniser_id"] / "tokeniser.json"
+    return {
+        "dataset_id": info.id,
+        "dataset_name": info.name,
+        "format_version": info.format_version,
+        "dataset_fingerprint": fingerprint,
+        "text_sha256": texts,
+        "cleaning": [{"name": step["name"], "options": step["options"]} for step in (info.cleaning or {}).get("steps", [])],
+        "tokeniser_id": config["tokeniser_id"],
+        "tokeniser_sha256": hashlib.sha256(tokeniser.read_bytes()).hexdigest(),
+        "sampling": check_sampling(config),
+        "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+
+
+def check_trained_on(data_dir, config: dict) -> dict:
+    """Whether a run's data is still what it trained on: `{"state", "message",
+    "recorded", "now"}`, the state one of "same", "same_text" (the dataset is kept in
+    another form, converted to records, say, but its text is the same), "changed", "gone"
+    and "not_recorded" (a run made before runs recorded it)."""
+    from modellab.errors import LabError
+
+    recorded = config.get("trained_on")
+    if not isinstance(recorded, dict):
+        return {"state": "not_recorded", "recorded": None, "now": None,
+                "message": "This run was made before runs recorded exactly what they trained on."}  # fmt: skip
+    try:
+        now = trained_on(data_dir, {**config, "sampling": recorded.get("sampling", "random")})
+    except (LabError, OSError) as error:
+        why = error.message if isinstance(error, LabError) else f"a file cannot be read ({error.strerror})"
+        return {"state": "gone", "recorded": recorded, "now": None,
+                "message": f"The dataset or tokeniser this run trained on is no longer usable: {why.rstrip('.')}."}  # fmt: skip
+    same_tokeniser = now["tokeniser_sha256"] == recorded.get("tokeniser_sha256")
+    if same_tokeniser and now["dataset_fingerprint"] == recorded.get("dataset_fingerprint"):
+        state, message = "same", "The dataset and tokeniser are exactly as they were when this run was made."
+    elif same_tokeniser and now["text_sha256"] == recorded.get("text_sha256"):
+        state, message = "same_text", "The dataset is kept in another form now (as records, or as text files), but its text is the same."
+    else:
+        state, message = "changed", "The dataset or tokeniser has changed since this run was made, so its results may not be reproduced from them."
+    return {"state": state, "message": message, "recorded": recorded, "now": now}
+
+
 # ---------------------------------------------------------------- the pipeline, stage by stage
 
 SHOWN_TOKENS = 16  # ids of a shard shown beside their bytes
