@@ -10,8 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { memo, type ReactNode } from "react";
 import { useParams } from "react-router";
 import type { RunStepRow } from "../../api/types";
-import { type ExplainTopic, explain } from "../../content/explain";
-import { ExplainPanel } from "../../components/ExplainPanel";
+import type { ExplainTopic } from "../../content/explain";
+import { ExplainPanel, useExplainTitle } from "../../components/ExplainPanel";
 import { formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -38,12 +38,18 @@ function RunSection({ title, topic, children }: { title: string; topic?: Explain
   return (
     <section className="run-section" aria-label={title}>
       {children}
-      {topic ? (
-        <a className="run-section__explain-link" href={`#${explainId(topic)}`}>
-          How to read this: {explain[topic].title.toLowerCase()}
-        </a>
-      ) : null}
+      {topic ? <ExplainLink topic={topic} /> : null}
     </section>
+  );
+}
+
+/** A link down to a section's teaching text, named after its topic once the text has loaded. */
+function ExplainLink({ topic }: { topic: ExplainTopic }) {
+  const title = useExplainTitle(topic);
+  return (
+    <a className="run-section__explain-link" href={`#${explainId(topic)}`}>
+      How to read this{title ? `: ${title.toLowerCase()}` : ""}
+    </a>
   );
 }
 
