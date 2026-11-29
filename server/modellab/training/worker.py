@@ -41,7 +41,7 @@ from torch import Tensor
 from modellab import hardware
 from modellab.config import pick_device
 from modellab.datasets.encoded import token_source
-from modellab.datasets.pipeline import trained_on
+from modellab.datasets.provenance import trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.errors import LabError
 from modellab.events import EventBus
@@ -74,7 +74,7 @@ class TrainInputs:
     tokeniser: Tokeniser | None
     train_ids: Tensor | TokenSource | None  # (N_train,): the training split, as token ids
     val_ids: Tensor | TokenSource | None  # (N_val,): the validation split, as token ids
-    # What the run trains on, exactly (`pipeline.trained_on`): kept in its config.
+    # What the run trains on, exactly (`provenance.trained_on`): kept in its config.
     trained_on: dict | None = None
 
     def sizes(self) -> tuple[int, int]:
@@ -109,7 +109,7 @@ def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
 
 def _recorded(new) -> dict:
     """The config a new run is stored with: its settings, and what it trains on, so a
-    result can be traced to the exact data (`pipeline.trained_on`)."""
+    result can be traced to the exact data (`provenance.trained_on`)."""
     if new.inputs is None or new.inputs.trained_on is None:
         return new.config
     return {**new.config, "trained_on": new.inputs.trained_on}

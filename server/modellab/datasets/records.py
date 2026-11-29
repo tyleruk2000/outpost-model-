@@ -9,7 +9,7 @@ in each file and how it was made. Under `datasets/<id>/`:
   each about `PIECE_BYTES` of text at most, the Hugging Face Hub's own naming;
 - `info.json`, the manifest (`store.DatasetInfo`): the files with their sizes, row
   counts and SHA-256 hashes, the sources and their provenance, the cleaning steps
-  applied (`pipeline.py`), the split rule, and the dataset's fingerprint.
+  applied (`cleaning.py`), the split rule, and the dataset's fingerprint.
 
 Each row holds `text` (the passage), `source` (the index of the source it came from),
 `doc` (the file, page or Hub split it came from, as listed in `files`), `doc_index`

@@ -66,7 +66,7 @@ class DatasetInfo:
     # The manifest of its records (`records.describe`); a dataset kept as text files
     # (format 1) has none of these. `data_files`: [{"path", "split", "rows", "bytes",
     # "sha256"}]; `splits`: {"train"/"validation": {"rows", "chars", "text_sha256"}};
-    # `cleaning`: the funnel (`pipeline.Cleaner.funnel`); `converted`: {"at",
+    # `cleaning`: the funnel (`cleaning.Cleaner.funnel`); `converted`: {"at",
     # "old_files": [...], "old_files_kept"} for one converted from text files.
     format_version: int = 1
     data_files: list[dict] = field(default_factory=list)
@@ -139,7 +139,7 @@ def create_dataset(
     (`source_not_found`, `source_contains_data`, `upload_not_found`,
     `public_text_not_found`, `fetch_failed` for an address that is not allowed) and,
     for a dataset made here, `source_empty`. `cleaning` names the cleaning steps to
-    apply (`pipeline.CleaningStep`s or their dicts), none by default.
+    apply (`cleaning.CleaningStep`s or their dicts), none by default.
     """
     from modellab.datasets import builds  # here: `builds` imports this module
 
@@ -172,7 +172,7 @@ def fail_interrupted_builds(data_dir: Path) -> None:
     builds.fail_interrupted_builds(data_dir)
 
 
-def _dataset_dir(data_dir: Path, dataset_id: str) -> Path:
+def dataset_dir(data_dir: Path, dataset_id: str) -> Path:
     """The directory of an existing dataset; ids that are not ours never reach the filesystem."""
     path = _datasets_dir(data_dir) / dataset_id
     if not _ID_PATTERN.fullmatch(dataset_id) or not (path / "info.json").is_file():
@@ -187,7 +187,7 @@ def _dataset_dir(data_dir: Path, dataset_id: str) -> Path:
 
 def read_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
     """The dataset with this id, whatever its status; raises `dataset_not_found` if there is none."""
-    path = _dataset_dir(data_dir, dataset_id) / "info.json"
+    path = dataset_dir(data_dir, dataset_id) / "info.json"
     try:
         return DatasetInfo(**json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError, TypeError) as error:
@@ -241,7 +241,7 @@ def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val
     `{"kind": "text", "path": path}`."""
     if split not in ("train", "val"):
         raise ValueError(f"split must be 'train' or 'val', not {split!r}")
-    directory = _dataset_dir(data_dir, info.id)
+    directory = dataset_dir(data_dir, info.id)
     if info.format_version >= 2:
         return {"kind": "records", "files": [str(path) for path in records.split_files(directory, info.data_files, split)]}
     return {"kind": "text", "path": str(directory / f"{split}.txt")}
@@ -284,7 +284,7 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
 
     with builds._builds_lock:  # so a build cannot finish into a folder being deleted
         info = read_dataset(data_dir, dataset_id)
-        directory = _dataset_dir(data_dir, dataset_id)
+        directory = dataset_dir(data_dir, dataset_id)
         if info.status == "building":
             raise LabError(
                 "dataset_building",
@@ -339,7 +339,7 @@ def convert_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
             "Only a dataset made before records existed can be converted.",
             status=409,
         )
-    directory = _dataset_dir(data_dir, dataset_id)
+    directory = dataset_dir(data_dir, dataset_id)
     staging = directory / f".data-converting-{uuid.uuid4().hex[:8]}"
     staging.mkdir()
     try:
@@ -401,7 +401,7 @@ def remove_old_files(data_dir: Path, dataset_id: str) -> DatasetInfo:
                 "Only a dataset converted to records keeps its old text files.",
                 status=409,
             )
-        directory = _dataset_dir(data_dir, dataset_id)
+        directory = dataset_dir(data_dir, dataset_id)
         problems = records.check_files(directory, info.data_files)
         if problems:
             raise LabError(

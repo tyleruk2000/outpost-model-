@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 from modellab.config import REPO_ROOT
 from modellab.datasets import hub, pipeline
 from modellab.datasets.builds import cancel_dataset, retry_dataset
-from modellab.datasets.pipeline import LABELS, CleaningStep
+from modellab.datasets.cleaning import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
 from modellab.datasets.store import (
     convert_dataset,
@@ -35,7 +35,7 @@ class NewDataset(BaseModel):
     name: str = Field(min_length=1)
     sources: list[Source] | None = Field(default=None, min_length=1)
     source_dir: str | None = None
-    # The cleaning steps to apply, in order (`pipeline.py`); none unless asked for.
+    # The cleaning steps to apply, in order (`cleaning.py`); none unless asked for.
     cleaning: list[CleaningStep] | None = Field(default=None, max_length=len(LABELS))
 
 
@@ -161,14 +161,6 @@ def convert(dataset_id: str, request: Request) -> dict:
 def old_files(dataset_id: str, request: Request) -> dict:
     """Remove the text files a converted dataset kept, once its records are checked."""
     return asdict(remove_old_files(request.app.state.data_dir, dataset_id))
-
-
-# Here rather than with the runs' routes: it reads the run's config against datasets.
-@router.get("/api/runs/{run_id}/trained-on")
-def run_trained_on(run_id: str, request: Request) -> dict:
-    """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
-    run = request.app.state.worker.store.get(run_id, measure=False)
-    return {"run_id": run.id, **pipeline.check_trained_on(request.app.state.data_dir, run.config)}
 
 
 # ---------------------------------------------------------------- the Hugging Face Hub

@@ -10,7 +10,7 @@ A build has two halves:
    time, each decoded in a child process of its own (`stage: "decode"`) into one text
    file kept in `sources/`, until its `max_bytes` is reached (`stage: "rows"`).
 2. **Reading** (`build_process.read_files`): extracting the text of each file, cleaning
-   it with the steps the person chose (`pipeline.py`, none by default), splitting it,
+   it with the steps the person chose (`cleaning.py`, none by default), splitting it,
    counting it and writing it as records (`records.py`). This is the CPU-heavy half.
 
 A build whose sources hold no PDF, download nothing and come to at most
@@ -46,7 +46,7 @@ from modellab.datasets import fetch as fe
 from modellab.datasets import hub, hub_rows, records
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
-from modellab.datasets.pipeline import CleaningStep
+from modellab.datasets.cleaning import CleaningStep
 from modellab.datasets.store import (
     _ID_PATTERN,
     SAMPLE_PATH,
@@ -593,7 +593,7 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleani
 
 
 def check_cleaning(cleaning: list | None) -> list[dict]:
-    """The cleaning steps asked for (`pipeline.CleaningStep`s, or their dicts), as dicts
+    """The cleaning steps asked for (`cleaning.CleaningStep`s, or their dicts), as dicts
     in the order given; `cleaning_step_twice` if one is named twice."""
     steps = [CleaningStep.model_validate(step) for step in cleaning or []]
     names = [step.name for step in steps]

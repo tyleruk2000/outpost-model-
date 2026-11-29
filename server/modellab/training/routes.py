@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from modellab import hardware
+from modellab.datasets import provenance
 from modellab.errors import LabError
 from modellab.training import experiments, one_step
 from modellab.training.experiments import ExperimentStore
@@ -204,6 +205,13 @@ def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
         weight,
         training_shares_generator=_worker(request).shares_cpu_generator,
     )
+
+
+@router.get("/api/runs/{run_id}/trained-on")
+def run_trained_on(run_id: str, request: Request) -> dict:
+    """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
+    run = _store(request).get(run_id, measure=False)
+    return {"run_id": run.id, **provenance.check_trained_on(request.app.state.data_dir, run.config)}
 
 
 @router.delete("/api/runs/{run_id}")

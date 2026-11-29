@@ -3,8 +3,8 @@ did, and that a dataset asks for none unless the person does."""
 
 import pytest
 
-from modellab.datasets import pipeline
-from modellab.datasets.pipeline import Cleaner, CleaningStep
+from modellab.datasets import cleaning
+from modellab.datasets.cleaning import Cleaner, CleaningStep
 from modellab.datasets.store import load_split, read_dataset
 
 
@@ -17,40 +17,40 @@ def clean(text: str, *steps: CleaningStep | str) -> tuple[str, dict]:
 
 
 def test_nfc_composes_a_letter_and_its_combining_accent():
-    assert pipeline.normalise_nfc("café") == "café"
-    assert pipeline.normalise_nfc("café") == "café"
+    assert cleaning.normalise_nfc("café") == "café"
+    assert cleaning.normalise_nfc("café") == "café"
 
 
 def test_control_characters_are_removed_but_tabs_and_line_breaks_kept():
-    assert pipeline.remove_control_characters("a\x00b\x1b[0m\tc\r\nd\x7f") == "ab[0m\tc\r\nd"
+    assert cleaning.remove_control_characters("a\x00b\x1b[0m\tc\r\nd\x7f") == "ab[0m\tc\r\nd"
 
 
 def test_whitespace_is_collapsed():
-    assert pipeline.collapse_whitespace("a  b\t\tc   \r\nd\n\n\n\ne") == "a b c\nd\n\ne"
+    assert cleaning.collapse_whitespace("a  b\t\tc   \r\nd\n\n\n\ne") == "a b c\nd\n\ne"
 
 
 def test_short_passages_are_found_ignoring_the_white_space_around_them():
-    assert pipeline.is_too_short("  hi \n\n", 3)
-    assert not pipeline.is_too_short("hello\n\n", 3)
+    assert cleaning.is_too_short("  hi \n\n", 3)
+    assert not cleaning.is_too_short("hello\n\n", 3)
 
 
 def test_the_script_share_counts_letters_only():
-    assert pipeline.script_share("Hello, world! 123", "latin") == 1.0
-    assert pipeline.script_share("Привет, world", "latin") == pytest.approx(5 / 11)
-    assert pipeline.script_share("Привет", "cyrillic") == 1.0
-    assert pipeline.script_share("12 34 !!", "latin") is None
+    assert cleaning.script_share("Hello, world! 123", "latin") == 1.0
+    assert cleaning.script_share("Привет, world", "latin") == pytest.approx(5 / 11)
+    assert cleaning.script_share("Привет", "cyrillic") == 1.0
+    assert cleaning.script_share("12 34 !!", "latin") is None
 
 
 def test_shingles_and_minhash_estimate_how_much_two_passages_share():
     a = "the quick brown fox jumps over the lazy dog by the river bank today"
     b = "the quick brown fox jumps over the lazy dog by the river bank tonight"
     c = "an entirely different sentence about something else that is not at all alike"
-    assert pipeline.shingles("one two") == {"one two"}
-    assert pipeline.shingles("!!") == set()
-    near = pipeline.similarity(pipeline.minhash(pipeline.shingles(a)), pipeline.minhash(pipeline.shingles(b)))
-    far = pipeline.similarity(pipeline.minhash(pipeline.shingles(a)), pipeline.minhash(pipeline.shingles(c)))
+    assert cleaning.shingles("one two") == {"one two"}
+    assert cleaning.shingles("!!") == set()
+    near = cleaning.similarity(cleaning.minhash(cleaning.shingles(a)), cleaning.minhash(cleaning.shingles(b)))
+    far = cleaning.similarity(cleaning.minhash(cleaning.shingles(a)), cleaning.minhash(cleaning.shingles(c)))
     assert near > 0.7 and far < 0.2
-    assert pipeline.minhash(pipeline.shingles(a)) == pipeline.minhash(pipeline.shingles(a))  # the same in every build
+    assert cleaning.minhash(cleaning.shingles(a)) == cleaning.minhash(cleaning.shingles(a))  # the same in every build
 
 
 # ---------------------------------------------------------------- the cleaner and its funnel

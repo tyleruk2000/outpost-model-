@@ -49,7 +49,7 @@ from typing import Literal
 from torch import Tensor
 
 from modellab.datasets import shards as sh
-from modellab.datasets.store import DatasetInfo, _dataset_dir, get_dataset, read_source, split_source
+from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, read_source, split_source
 from modellab.errors import LabError
 from modellab.tokenisers import encode_process
 from modellab.tokenisers.store import Publisher, get_tokeniser, load_tokeniser
@@ -203,7 +203,7 @@ def token_source(
             key,
             shard_folder(data_dir, dataset_id, tokeniser_id),
             _tokeniser_entry(data_dir, tokeniser_id, info.vocab_size),
-            _made_from(_dataset_dir(data_dir, dataset_id), dataset, source),
+            _made_from(dataset_dir(data_dir, dataset_id), dataset, source),
         )
         found = _kept(probe)
         if found is not None:

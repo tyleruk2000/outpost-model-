@@ -12,7 +12,7 @@ child process of its own, as byte-pair training does (`tokenisers/bpe_process.py
   app or PyTorch;
 - given a list of files to read (`manifest`): the person's folders are read where they
   are; uploads, pasted text and downloads were copied into the dataset's folder first;
-- cleaning each file's text with the steps the person chose (`pipeline.py`; none unless
+- cleaning each file's text with the steps the person chose (`cleaning.py`; none unless
   asked) and writing its records, Parquet files of passages (`records.py`), and
   `result.json` into a folder the parent names, a file at a time (nothing large goes
   through the pipe), and sending its progress, then one last message, through a queue;
@@ -32,7 +32,7 @@ from queue import Queue
 
 from modellab.datasets import records
 from modellab.datasets.extract import Unreadable, extract
-from modellab.datasets.pipeline import CleaningStep, Cleaner
+from modellab.datasets.cleaning import Cleaner, CleaningStep
 from modellab.datasets.records import SEPARATOR
 from modellab.datasets.sources import TextStats
 from modellab.errors import LabError
@@ -54,7 +54,7 @@ Progress = Callable[[int, int, str], None]  # (files done, files in all, the pat
 
 def read_files(manifest: list[Entry], out: Path, progress: Progress | None = None, cleaning: list[dict] | None = None) -> dict:
     """Read every file of `manifest` in order, clean it with the steps `cleaning` names
-    (`pipeline.CleaningStep`s as dicts; none by default), and write its records into
+    (`cleaning.CleaningStep`s as dicts; none by default), and write its records into
     `out/data/` (`records.py`): the last tenth of each file to validation, as
     `store.split_texts` does. Returns what was read; the same is written to
     `out/result.json`.
