@@ -315,3 +315,83 @@ def test_kind_without_walkthrough_is_refused(trained_lab, dummy_run):
     response = post_trace(trained_lab, dummy_run["id"], text="cab")
     assert error_code(response) == "ability_unavailable"
     assert "walkthrough" in response.json()["error"]["message"]
+
+
+# Notes, formulas and displayed slices
+
+
+def test_the_largest_score_is_among_the_tokens_it_may_see():
+    prompt = ids()
+    for position in (1, 2, 5):
+        for step in by_id(trace(adapter(), prompt, position, 0), "scores"):
+            visible = step["output"]["values"][: position + 1]
+            assert f"{max(visible):.2f}" in step["note"] and "may see" in step["note"]
+            assert f"token {visible.index(max(visible))})" in step["note"]
+    # Without the mask the whole row is searched.
+    for step in by_id(trace(adapter(use_causal_mask=False), prompt, 2, 0), "scores"):
+        row = step["output"]["values"]
+        assert f"the largest score, {max(row):.2f}, is against" in step["note"] and "may see" not in step["note"]
+        assert f"token {row.index(max(row))})" in step["note"]
+
+
+@pytest.mark.parametrize(("prompt", "position"), [(ids()[:1], 0), (ids(), 0)])
+def test_a_token_that_sees_only_itself_is_described_plainly(prompt, position):
+    steps = trace(adapter(), prompt, position, 0)
+    for step in steps:
+        assert not re.search(r"\b1 (scores|tokens|heads)\b", step["note"]), step["note"]
+    for step_id in ("scores", "softmax", "mix"):
+        assert "only itself" in by_id(steps, step_id)[0]["note"]
+    assert by_id(steps, "mix")[0]["note"] == "It can see only itself, so its output is its own value."
+    mask = by_id(steps, "mask")[0]["note"]
+    assert ("only token" in mask) if len(prompt) == 1 else ("only its score against itself remains" in mask)
+
+
+def _normalised(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def formula_in_its_line(step: dict, where: dict) -> bool:
+    """Whether the call a step's formula names (its right-hand side) is on the line `where` marks."""
+    lines = (excerpts.REPO_ROOT / where["file"]).read_text(encoding="utf-8").splitlines()
+    code = _normalised(lines[where["line"] - 1].split("#")[0])
+    call = formula = _normalised(step["formula"])
+    if " = " in formula:
+        call = formula.split(" = ", 1)[1]
+    return call in code
+
+
+def test_each_formula_is_the_code_on_its_line():
+    steps = [*trace(adapter(), ids(), 5, 0), *trace(adapter(use_residual=False), ids(), 5, 0)]
+    for step in steps:
+        assert formula_in_its_line(step, excerpts.step_line(step["id"])), (step["id"], step["formula"])
+    # Two markers swapped would point each formula at the other's line, and fail.
+    for one, other in [("qkv", "scores"), ("proj", "mlp_down"), ("ln1", "ln2"), ("softmax", "softmax_out")]:
+        first = next(step for step in steps if step["id"] == one)
+        assert not formula_in_its_line(first, excerpts.step_line(other)), (one, other)
+
+
+def test_the_displayed_slices_are_the_chosen_head_and_token():
+    net = adapter()
+    prompt = ids()
+    capture = Capture()
+    with torch.no_grad():
+        net.model(torch.tensor([prompt]), capture=capture)
+    D = 64 // 2
+    for position, head in ((4, 1), (len(prompt) - 1, 0)):
+        steps = trace(net, prompt, position, head)
+        for layer, (scores, mask) in enumerate(zip(by_id(steps, "scores"), by_id(steps, "mask"), strict=True)):
+            query = torch.tensor(scores["inputs"][0]["values"])  # (D,)
+            keys = scores["inputs"][1]
+            assert keys["row"] == position and len(keys["values"]) == len(prompt)  # all rows shown (T < 64)
+            recomputed = torch.tensor(keys["values"]) @ query / math.sqrt(D)  # (T,)
+            assert scores["output"]["values"] == pytest.approx(recomputed.tolist(), rel=1e-3, abs=2e-3)
+            masked = torch.tensor([-math.inf if x is None else x for x in mask["output"]["values"]])
+            expected = capture.attn[layer][0, head, position]  # (T,)
+            assert torch.softmax(masked, dim=-1).tolist() == pytest.approx(expected.tolist(), abs=1e-3)
+
+
+def test_a_model_in_training_mode_is_refused():
+    net = adapter()
+    net.model.train()
+    with pytest.raises(ValueError, match="evaluation mode"):
+        trace(net, ids(), 0, 0)

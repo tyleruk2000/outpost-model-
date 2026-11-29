@@ -7,15 +7,19 @@ overlap (both BPE excerpts show the merge helper they share). Markers may be
 indented. Marker lines are never part of an excerpt's code, and the code is
 dedented, so it reads from the margin.
 
-A line of code inside a region may also end with a step marker, `# [step: ID]`
-(after any other comment: `x = tok + pos  # (B, T, C) [step: add_emb]`), naming the
-operation of the walkthrough that line performs; one line may name several,
-separated by commas. Step markers anchor the walkthrough to the code; they are
-taken out of the code an excerpt serves, so learners never see them.
+A line of code inside a region may also end with a step marker: a comment ending
+in `[step: ID]`, alone or after a shape comment (`x = tok + pos`, then the comment
+`(B, T, C) [step: add_emb]`), naming the operation of the walkthrough that line
+performs; one line may name several, separated by a comma and a space. Step markers
+anchor the walkthrough to the code; they are taken out of the code an excerpt serves,
+so learners never see them. They are found among the file's real comments (with
+`tokenize`), so a string or docstring that mentions one is not a marker.
 """
 
+import io
 import re
 import textwrap
+import tokenize
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -53,11 +57,9 @@ REQUIRED: list[str] = list(TITLES)
 
 _OPEN = re.compile(r"^\s*# \[excerpt: (\w+)\]\s*$")
 _CLOSE = re.compile(r"^\s*# \[/excerpt(?:: (\w+))?\]\s*$")
-# A step marker: alone in its comment (taken out with the `#`), or after other words
-# in it (taken out on its own).
-_STEP = re.compile(r"#.*\[step: (\w+(?:, \w+)*)\]\s*$")  # only at the end of a comment
-_STEP_ALONE = re.compile(r"\s*#\s*\[step: [\w, ]+\]\s*$")
-_STEP_AFTER = re.compile(r"\s*\[step: [\w, ]+\]\s*$")
+# A step marker, at the end of a comment: the one pattern both for reading its ids and
+# for taking it out of the code served.
+_STEP = re.compile(r"\s*\[step: (\w+(?:, \w+)*)\]\s*$")
 
 
 @dataclass(frozen=True)
@@ -73,11 +75,26 @@ class Excerpt:
     steps: tuple[tuple[str, int], ...] = ()
 
 
-def _without_step_marker(text: str) -> str:
-    """One line of code with its trailing step marker, if any, taken out."""
-    if _STEP_ALONE.search(text):
-        return _STEP_ALONE.sub("", text)
-    return _STEP_AFTER.sub("", text)
+def _step_markers(source: str, file: str) -> dict[int, tuple[list[str], str]]:
+    """The step markers in `source`, by 1-based line: the step ids, and the line with
+    the marker taken out (with its `#` too, if the comment held nothing else).
+    Raises ValueError for a comment that mentions a step but is not a well-formed marker."""
+    lines = source.splitlines()
+    found: dict[int, tuple[list[str], str]] = {}
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type != tokenize.COMMENT or "[step" not in token.string:
+            continue
+        number, column = token.start
+        marker = _STEP.search(token.string)
+        if marker is None:
+            raise ValueError(
+                f"{file}:{number} has a malformed step marker {token.string!r}; "
+                "write `[step: id]` or `[step: id, other_id]` at the end of the comment."
+            )
+        rest = token.string[: marker.start()].rstrip()  # the comment without the marker
+        code = lines[number - 1][:column].rstrip()
+        found[number] = (marker.group(1).split(", "), code if rest == "#" else f"{lines[number - 1][:column]}{rest}")
+    return found
 
 
 def _excerpt(
@@ -93,7 +110,7 @@ def _excerpt(
         raise ValueError(f"The excerpt {name!r} in {file} has no code.")
     if name not in titles:
         raise ValueError(f"The excerpt {name!r} in {file} has no title; add one to TITLES.")
-    code = textwrap.dedent("\n".join(_without_step_marker(text) for _, text in lines))
+    code = textwrap.dedent("\n".join(text for _, text in lines))
     return Excerpt(name=name, file=file, start_line=lines[0][0], code=code, title=titles[name], steps=tuple(steps))
 
 
@@ -111,7 +128,9 @@ def scan(root: Path, package_dir: Path, titles: dict[str, str]) -> dict[str, Exc
         # each with its (line number, text) pairs so far.
         open_regions: dict[str, list[tuple[int, str]]] = {}
         region_steps: dict[str, list[tuple[str, int]]] = {}
-        for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        source = path.read_text(encoding="utf-8")
+        markers = _step_markers(source, file)
+        for number, text in enumerate(source.splitlines(), start=1):
             if opened := _OPEN.match(text):
                 name = opened.group(1)
                 if name in found or name in open_regions:
@@ -126,12 +145,13 @@ def scan(root: Path, package_dir: Path, titles: dict[str, str]) -> dict[str, Exc
                     raise ValueError(f"{file}:{number} closes the excerpt {name!r}, which is not open.")
                 found[name] = _excerpt(name, file, open_regions.pop(name), titles, region_steps.pop(name))
             else:
+                steps, shown = markers.get(number, ([], text))
                 for lines in open_regions.values():
-                    lines.append((number, text))
-                if marker := _STEP.search(text):
+                    lines.append((number, shown))
+                if steps:
                     if not open_regions:
                         raise ValueError(f"{file}:{number} marks a step outside every excerpt.")
-                    for step in marker.group(1).split(", "):
+                    for step in steps:
                         if step in step_seen:
                             raise ValueError(f"The step {step!r} is marked twice ({step_seen[step]} and {file}:{number}).")
                         step_seen[step] = f"{file}:{number}"

@@ -216,8 +216,13 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
 
     `ids` must fit the model's context; `position` and `head` must exist (the route
     checks all three). Runs on whatever device the model is on; returns plain lists.
+    Raises ValueError for a model in training mode.
     """
     model = adapter.model
+    # Dropout in training mode would change the numbers from one call to the next, and
+    # they would no longer be the model's own answer.
+    if model.training:
+        raise ValueError("The model must be in evaluation mode (`model.eval()`) to be traced.")
     config = model.config
     tokeniser = adapter.tokeniser
     labels = [tokeniser.token_text(token) for token in ids]
@@ -284,12 +289,21 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
             score_row = _vector("scores", scores[0, head, p], labels)
             # A token may see itself and the tokens before it, unless the mask is off.
             visible = p + 1 if config.use_causal_mask else T
+            # The row holds a score against every token, later ones too (the mask comes
+            # next), but the largest that matters is among those the token may see.
             best = _largest(score_row["values"], visible)
+            largest = score_row["values"][best]
+            if visible == 1:
+                which = f"it may see only itself, and its score against its own key is {largest:.2f}"
+            elif config.use_causal_mask:
+                which = (f"the largest score among the tokens it may see (this one and those before it), "
+                         f"{largest:.2f}, is against {tracer.token(best)}")
+            else:
+                which = f"the largest score, {largest:.2f}, is against {tracer.token(best)}"
             tracer.add(
                 "scores", "Scores", "scores = q @ k.transpose(-2, -1) / math.sqrt(D)",
                 [_vector("query", query), _matrix("keys", k[0, head], p, labels)], score_row,
-                f"The query is compared with every token's key and divided by √{D} = {math.sqrt(D):.2f}; "
-                f"the largest score, {score_row['values'][best]:.2f}, is against {tracer.token(best)}.",
+                f"The query is compared with every token's key and divided by √{D} = {math.sqrt(D):.2f}; {which}.",
                 layer, per_head=True,
             )
 
@@ -299,9 +313,14 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
                 allowed = cols <= rows  # (T, T): no cache here, so the offset is 0
                 scores = scores.masked_fill(~allowed, float("-inf"))  # (1, H, T, T)
                 hidden = T - visible
-                if hidden:
-                    note = (f"The {hidden} scores against later tokens become minus infinity, so they will get "
-                            f"no weight; {visible} remain.")
+                against = "The score against the one later token becomes" if hidden == 1 else (
+                    f"The {hidden} scores against later tokens become")
+                if hidden and visible == 1:
+                    note = f"{against} minus infinity, so it gets no weight; only its score against itself remains."
+                elif hidden:
+                    note = f"{against} minus infinity, so they get no weight; {visible} scores remain."
+                elif T == 1:
+                    note = "Nothing is masked: this is the only token, so its one score remains."
                 else:
                     note = f"Nothing is masked: no token comes after token {p}, so all {visible} scores remain."
                 tracer.add(
@@ -313,21 +332,27 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
             pattern = F.softmax(scores, dim=-1)  # (1, H, T, T)
             weights = _vector("attention", pattern[0, head, p], labels)
             best = _largest(weights["values"])
+            if visible == 1:
+                note = f"It can see only itself, so all of its weight, {weights['values'][best]:.2f}, goes to itself."
+            else:
+                note = (f"The scores become weights that sum to 1; the largest, {weights['values'][best]:.2f}, "
+                        f"goes to {tracer.token(best)}.")
             tracer.add(
-                "softmax", "Softmax", "pattern = F.softmax(scores, dim=-1)", [score_input], weights,
-                f"The scores become weights that sum to 1; the largest, {weights['values'][best]:.2f}, "
-                f"goes to {tracer.token(best)}.",
+                "softmax", "Softmax", "pattern = F.softmax(scores, dim=-1)", [score_input], weights, note,
                 layer, per_head=True,
             )
 
             out = attn.attn_dropout(pattern) @ v  # (1, H, T, D)
             mixed = _vector("head output", out[0, head, p])
             attended = visible  # the tokens with any weight: this one and those it may see
+            if attended == 1:
+                note = "It can see only itself, so its output is its own value."
+            else:
+                note = (f"The head's output is the average of {attended} tokens' values, weighted by attention; "
+                        f"the largest share, {weights['values'][best]:.2f}, is {tracer.token(best)}'s.")
             tracer.add(
                 "mix", "Weighted sum of values", "out = self.attn_dropout(pattern) @ v",
-                [weights, _matrix("values", v[0, head, :attended], p, labels[:attended])], mixed,
-                f"The head's output is the average of {attended} tokens' values, weighted by attention; "
-                f"the largest share, {weights['values'][best]:.2f}, is {tracer.token(best)}'s.",
+                [weights, _matrix("values", v[0, head, :attended], p, labels[:attended])], mixed, note,
                 layer, per_head=True,
             )
 
@@ -337,8 +362,9 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
             tracer.add(
                 "proj", "Output projection", "out = self.proj(out)", [_vector("heads side by side", joined[0, p])],
                 projected,
-                f"The {H} heads' outputs, side by side ({H} × {D} = {C} numbers), are mixed into one vector "
-                f"of length {_length(projected['values']):.2f}.",
+                (f"The {H} heads' outputs, side by side ({H} × {D} = {C} numbers), are mixed into one vector "
+                 if H > 1 else f"The one head's output ({C} numbers) is mixed into a vector ")
+                + f"of length {_length(projected['values']):.2f}.",
                 layer,
             )
             attn_out = block.dropout(attn_out)  # (1, T, C)
@@ -415,9 +441,9 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
     )
     shown = sum(top_probs["values"])
     tracer.add(
-        "softmax_out", "Softmax", "probs = F.softmax(logits / temperature, dim=-1), with temperature 1",
+        "softmax_out", "Softmax", "probs = F.softmax(logits / temperature, dim=-1)",
         [top_scores], top_probs,
-        f"The likeliest next token is {_quoted(top_labels[0])}, with probability {top_probs['values'][0]:.2f}; "
+        f"At temperature 1, the likeliest next token is {_quoted(top_labels[0])}, with probability {top_probs['values'][0]:.2f}; "
         f"the {len(top)} shown hold {shown:.2f} of it all.",
     )
     return tracer.steps

@@ -24,6 +24,11 @@ Shapes in the comments use these letters:
     H  number of attention heads (`n_head`)
     D  head size, C // H: how many numbers each head works with
     V  vocabulary size: how many different tokens there are
+
+Two kinds of marker comment tie this file to the app, and `source/excerpts.py` reads
+them: `# [excerpt: NAME]` ... `# [/excerpt]` mark a region a screen shows, and a
+trailing `[step: ID]` names the Walkthrough step that line performs (both are left out
+of the code the app shows).
 """
 
 import math

@@ -90,9 +90,17 @@ def test_step_markers_are_stripped_and_resolve_to_their_line(tmp_path):
     assert dict(found["outer"].steps) == {"first": 2, "second": 3, "other": 3}
 
 
+def test_a_step_mentioned_in_a_string_is_not_a_marker(tmp_path):
+    write(tmp_path, "a.py", '"""Mark a line with `# [step: id]`."""\n# [excerpt: outer]\ns = "# [step: no]"\n# [/excerpt]\n')
+    found = excerpts.scan(tmp_path, tmp_path / "pkg", TITLES)
+    assert found["outer"].steps == () and found["outer"].code == 's = "# [step: no]"'
+
+
 @pytest.mark.parametrize("text", [
     "a = 1  # [step: loose]\n",  # outside any excerpt
     "# [excerpt: outer]\na = 1  # [step: twice]\nb = 1  # [step: twice]\n# [/excerpt]\n",
+    "# [excerpt: outer]\na = 1  # [step: a,b]\n# [/excerpt]\n",  # malformed: no space after the comma
+    "# [excerpt: outer]\na = 1  # [step: a] and more\n# [/excerpt]\n",  # not at the end
 ])
 def test_a_misplaced_or_repeated_step_is_an_error(tmp_path, text):
     write(tmp_path, "a.py", text)
