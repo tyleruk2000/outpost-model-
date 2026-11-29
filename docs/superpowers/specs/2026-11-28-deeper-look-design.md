@@ -20,10 +20,9 @@ is going" for the parts of the programme meant to produce something Outpost can 
 
 ## Where this is going (the programme, in order)
 
-The owner's aim, stated on 2026-11-28: after playing with and reading this tool, to
-understand how AI works and how companies use it now, in enough depth to work at an AI
-company. The lab is a learning tool and a public portfolio piece; it cannot promise a
-job, and says so.
+The programme follows a model from its training data through training, evaluation and
+use in an application. The labs connect each stage to code the learner can inspect
+and results they can measure.
 
 1. **Deeper look** (this design).
 2. **Other models and comparison**: connectors, each switched on by the person, to
@@ -142,8 +141,8 @@ job, and says so.
    so Outpost's own tools are the worked example. Needs a capable model through a
    connector (project 2).
 8. **Industry track**: a written curriculum tied to the labs: how training at scale
-   differs from this, serving and cost, evaluation and safety, the roles in an AI
-   company, and interview-style exercises. Includes experiment tracking as teams do it:
+   differs from this, serving and cost, evaluation and safety. Practical exercises
+   include tracking experiments:
    sending a run's metrics to TensorBoard, trackio or Weights & Biases and seeing what
    those tools add. Claims about industry practice are sourced and dated.
    **Models that are not neural networks** (the owner's question, 2026-11-29: "not

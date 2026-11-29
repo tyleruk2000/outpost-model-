@@ -25,6 +25,8 @@ dependencies = [
 dev = [
     "pytest",
     "httpx",
+    "pytest-xdist>=3.8.0",
+    "filelock>=4.3.2",
 ]
 
 [build-system]
@@ -50,8 +52,10 @@ explicit = true
 testpaths = ["tests"]
 # Slow tests (several minutes of real training) are left out unless asked for:
 # `uv run pytest -m slow`. A later `-m` on the command line replaces this one.
-addopts = "-m 'not slow'"
+# Keep each module on one worker so its app and trained files are reused.
+addopts = "-n 2 --dist=loadfile -m 'not slow'"
 markers = [
+    "serial: requires the other test workers to be idle for its timing measurement",
     "slow: trains real models for minutes; excluded by default, run with -m slow",
 ]
 filterwarnings = [

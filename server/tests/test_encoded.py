@@ -128,6 +128,7 @@ def test_temporary_files_are_cleared_at_start(tmp_path):
     assert encoded.clear_temporary_files(tmp_path) == [left]
 
 
+@pytest.mark.serial
 def test_a_byte_pair_encode_in_a_child_leaves_other_threads_their_speed(lab, tmp_path):
     """The child process has its own interpreter: a loop of small PyTorch operations (as
     a training step is) on a thread here runs about as fast as with nothing else going on.
@@ -140,7 +141,7 @@ def test_a_byte_pair_encode_in_a_child_leaves_other_threads_their_speed(lab, tmp
     tokeniser = BPETokeniser.train(text[:3000], 300)
     info = _save_trained(lab.data_dir, lab.app.state.bus, _new_info("bpe", dataset.id, 300), tokeniser)
 
-    a, b = torch.randn(32, 32), torch.randn(32, 32)
+    a, b = torch.randn(2, 32, 32, generator=torch.Generator().manual_seed(0))
 
     def small_ops() -> float:
         started = time.monotonic()

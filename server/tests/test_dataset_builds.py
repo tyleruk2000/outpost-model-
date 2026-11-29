@@ -123,6 +123,7 @@ def test_the_child_limits_its_memory_and_cpu_where_the_system_allows(monkeypatch
     assert [which for which, _ in calls] == [resource.RLIMIT_CPU]
 
 
+@pytest.mark.serial
 def test_a_large_build_leaves_other_threads_their_speed(lab, tmp_path, child_reads):
     """The child has its own interpreter: a loop of small PyTorch operations (as a
     training step is) here runs about as fast as with nothing else going on. Read on a
@@ -130,7 +131,7 @@ def test_a_large_build_leaves_other_threads_their_speed(lab, tmp_path, child_rea
     to 2.8 s when it was measured)."""
     page = "<html><body>" + "<p>Some words in a paragraph, and <b>more</b> words.</p>\n" * 220_000 + "</body></html>"
     folder = make_source(tmp_path, {"a.txt": "first " * 10, "b.html": page})  # 12.5 MB: ~2.5 s of reading
-    a, b = torch.randn(32, 32), torch.randn(32, 32)
+    a, b = torch.randn(2, 32, 32, generator=torch.Generator().manual_seed(0))
 
     def small_ops() -> float:
         # One run of the loop, not the best of several short ones: a short run can fall

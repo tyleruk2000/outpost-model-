@@ -755,6 +755,7 @@ def test_a_downloaded_file_is_moved_into_its_dataset_not_copied(site, api, small
     assert inodes["placed"] == inodes["downloaded"]
 
 
+@pytest.mark.serial
 def test_checking_a_large_file_lets_go_of_pythons_lock_as_it_goes(tmp_path):
     """The checksum is worked out a large block at a time, during which `hashlib` lets go
     of Python's lock, so a training thread is never held up by it.
@@ -775,7 +776,7 @@ def test_checking_a_large_file_lets_go_of_pythons_lock_as_it_goes(tmp_path):
     record = service._records[service.start("https://example.org/big.bin", "Big", "big.bin")["id"]]
     with service.open_own(record, service.part_path(record), "wb") as file:
         file.truncate(256 * 1024**2)  # sparse: read back as zeros, hashed like any other bytes
-    matrix = torch.randn(64, 64)
+    matrix = torch.randn(64, 64, generator=torch.Generator().manual_seed(0))
 
     def longest_gap(work, seconds: float = 0.6) -> float:
         stop = threading.Event()

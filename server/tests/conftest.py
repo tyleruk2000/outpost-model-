@@ -1,11 +1,16 @@
 """Shared fixtures: every server test gets a real app on a temporary data directory."""
 
+import os
+import shutil
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from filelock import ReadWriteLock
 
 from modellab.app import create_app
 from modellab.hosts import LOOPBACK_HOSTS
@@ -13,6 +18,31 @@ from modellab.hosts import LOOPBACK_HOSTS
 # The test client addresses every request to `testserver`; the loopback names stay
 # allowed too, so tests can check what a browser on this machine sends.
 TEST_HOSTS = (*LOOPBACK_HOSTS, "testserver")
+
+
+def pytest_configure(config):
+    if hasattr(config, "workerinput"):
+        # Tiny models fit on one thread. Leave a CPU for the other worker and its
+        # children. Respect thread counts the person running the suite chose.
+        from modellab.config import apply_torch_threads, torch_threads
+
+        for name in ("MODELLAB_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+            os.environ.setdefault(name, "1")
+        apply_torch_threads(torch_threads())
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item):
+    if not hasattr(item.config, "workerinput"):
+        return (yield)
+
+    # xdist gives each local worker a subdirectory of this invocation's basetemp.
+    # Cover setup and teardown too: either can start a real training or build thread.
+    directory = Path(item.config.getoption("basetemp")).parent
+    lock = ReadWriteLock(directory / "timing.sqlite")
+    exclusive = item.get_closest_marker("serial") is not None
+    with lock.write_lock() if exclusive else lock.read_lock():
+        return (yield)
 
 
 @pytest.fixture(autouse=True)
@@ -42,12 +72,17 @@ class Lab:
     data_dir: Path
 
 
-@pytest.fixture
-def lab(tmp_path: Path):
-    data_dir = tmp_path / "data"
+@contextmanager
+def running_lab(data_dir: Path):
     app = create_app(data_dir, allowed_hosts=TEST_HOSTS)
     with TestClient(app) as client:
         yield Lab(app=app, client=client, data_dir=data_dir)
+
+
+@pytest.fixture
+def lab(tmp_path: Path):
+    with running_lab(tmp_path / "data") as app:
+        yield app
 
 
 # What the training-loop tests train on: the start of the built-in sample, which is
@@ -140,61 +175,78 @@ def ctx_factory(tmp_path: Path):
 
 @pytest.fixture(scope="module")
 def trained_lab(tmp_path_factory):
-    """One app for each module of tests that read a trained model, so the run below is
-    trained once per module. Tests may add runs to it but must not change the trained one.
-
-    Per module rather than per session: while one app stayed alive for the whole
-    session, the training tests after it ran about twice as slowly (probably the
-    PyTorch thread pools of the request threads it keeps).
-    """
-    data_dir = tmp_path_factory.mktemp("trained") / "data"
-    app = create_app(data_dir, allowed_hosts=TEST_HOSTS)
-    with TestClient(app) as client:
-        yield Lab(app=app, client=client, data_dir=data_dir)
+    """Each module that reads a trained model gets its own app and working files."""
+    with running_lab(tmp_path_factory.mktemp("trained") / "data") as app:
+        yield app
 
 
-@pytest.fixture(scope="module")
-def trained_run(trained_lab) -> dict:
-    """A tiny GPT trained for 30 steps on the sample with a character tokeniser."""
-    # Imported here: test_runs_api imports this module.
-    from test_runs_api import sample_config, start, wait_for_status
-
-    config = sample_config(trained_lab, steps=30, warmup_steps=5, eval_interval=30)
-    started = start(trained_lab, config)
-    finished = wait_for_status(trained_lab.client, started["id"], "finished", "failed")
-    assert finished["status"] == "finished", finished["error"]
-    return finished
-
-
-@pytest.fixture(scope="module")
-def bpe_run(trained_lab) -> dict:
-    """A tiny GPT trained for a few steps with a small byte-pair tokeniser (300 tokens).
-
-    For prompts given as ids that are not the canonical encoding of their text: a
-    merged token's two halves sent apart, or a byte that is half a character.
-    """
-    import time
-
+def train_to_completion(lab, config) -> str:
     from test_runs_api import start, wait_for_status
 
-    client = trained_lab.client
-    dataset = client.post("/api/datasets", json={"name": "Sample"}).json()
-    tokeniser = client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "bpe", "vocab_size": 300}).json()
-    deadline = time.monotonic() + 60
-    while client.get(f"/api/tokenisers/{tokeniser['id']}").json()["status"] == "training":
-        assert time.monotonic() < deadline, "the byte-pair tokeniser did not finish training"
-        time.sleep(0.05)
-    config = {
-        **TINY_RUN_CONFIG,
-        "dataset_id": dataset["id"],
-        "tokeniser_id": tokeniser["id"],
-        "steps": 5,
-        "warmup_steps": 1,
-        "eval_interval": 5,
-        "block_size": 16,
-    }
-    started = start(trained_lab, config)
-    finished = wait_for_status(client, started["id"], "finished", "failed")
+    started = start(lab, config)
+    finished = wait_for_status(lab.client, started["id"], "finished", "failed")
     assert finished["status"] == "finished", finished["error"]
-    merges = client.get(f"/api/tokenisers/{tokeniser['id']}/merges").json()
-    return {**finished, "merges": merges}
+    return finished["id"]
+
+
+@pytest.fixture(scope="session")
+def trained_files(tmp_path_factory):
+    """Keep only the files from training. The app and its worker threads close here."""
+    from test_runs_api import sample_config
+
+    data_dir = tmp_path_factory.mktemp("char-model")
+    with running_lab(data_dir) as lab:
+        config = sample_config(lab, steps=30, warmup_steps=5, eval_interval=30)
+        run_id = train_to_completion(lab, config)
+    return data_dir, run_id
+
+
+@pytest.fixture(scope="session")
+def bpe_files(tmp_path_factory):
+    data_dir = tmp_path_factory.mktemp("bpe-model")
+    with running_lab(data_dir) as lab:
+        client = lab.client
+        dataset = client.post("/api/datasets", json={"name": "Sample"}).json()
+        tokeniser = client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "bpe", "vocab_size": 300}).json()
+        deadline = time.monotonic() + 60
+        while client.get(f"/api/tokenisers/{tokeniser['id']}").json()["status"] == "training":
+            assert time.monotonic() < deadline, "the byte-pair tokeniser did not finish training"
+            time.sleep(0.05)
+        config = {
+            **TINY_RUN_CONFIG,
+            "dataset_id": dataset["id"],
+            "tokeniser_id": tokeniser["id"],
+            "steps": 5,
+            "warmup_steps": 1,
+            "eval_interval": 5,
+            "block_size": 16,
+        }
+        run_id = train_to_completion(lab, config)
+    return data_dir, run_id
+
+
+def copy_trained_run(files, lab):
+    """Copy the real checkpoint, tokeniser and sample, including encoded splits.
+
+    Some modules build indexes beside the weights. Give them independent files.
+    """
+    from test_runs_api import get_run
+
+    data_dir, run_id = files
+    for folder in ("runs", "datasets", "tokenisers"):
+        shutil.copytree(data_dir / folder, lab.data_dir / folder, dirs_exist_ok=True)
+    return get_run(lab.client, run_id)
+
+
+@pytest.fixture(scope="module")
+def trained_run(trained_files, trained_lab) -> dict:
+    """A tiny GPT trained for 30 steps on the sample with a character tokeniser."""
+    return copy_trained_run(trained_files, trained_lab)
+
+
+@pytest.fixture(scope="module")
+def bpe_run(bpe_files, trained_lab) -> dict:
+    """A tiny GPT trained with 300 byte-pair tokens, for tests of non-canonical ids."""
+    run = copy_trained_run(bpe_files, trained_lab)
+    merges = trained_lab.client.get(f"/api/tokenisers/{run['config']['tokeniser_id']}/merges").json()
+    return {**run, "merges": merges}

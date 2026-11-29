@@ -35,6 +35,8 @@ controls, progress, history and detail views from Outpost's `apps/web/src/featur
 | [PyArrow](https://arrow.apache.org/docs/python/) (`pyarrow`) | 26.0.1 | Apache-2.0 | Reading the Parquet files of Hugging Face Hub datasets (only in the child process that reads a dataset) |
 | [psutil](https://github.com/giampaolo/psutil) | 7.2.2 | BSD-3-Clause (its `License` field; it declares no `License-Expression`) | What the machine is doing while a run trains: processor, memory and threads |
 | [pytest](https://pytest.org/) (development) | 9.2.0 | MIT | The server's tests |
+| [pytest-xdist](https://pytest-xdist.readthedocs.io/) (development) | 3.8.0 | MIT | Running test modules on two workers |
+| [filelock](https://py-filelock.readthedocs.io/) (development) | 4.3.2 | MIT | Giving timing tests exclusive use of the workers |
 | [HTTPX](https://www.python-httpx.org/) (development) | 0.29.0 | BSD-3-Clause | The test client |
 | [Hatchling](https://hatch.pypa.io/) (build) | 1.33.0 | MIT | Building the `modellab` package |
 

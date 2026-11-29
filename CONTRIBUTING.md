@@ -32,7 +32,12 @@ Python server on <http://127.0.0.1:8321>; with it, `PORT` serves on another port
 | Web: Vitest and Testing Library | `cd web && pnpm test` and `pnpm typecheck` | `pnpm exec vitest run src/features/train/form.test.ts` |
 | End to end: Playwright on the built app, every request off the machine blocked | `pnpm --dir e2e exec playwright test --trace off` | `pnpm --dir e2e exec playwright test --trace off -g "a reload"` |
 
-The server suite takes under three minutes. The end-to-end suite builds the web app,
+The server suite runs two pytest workers, one module at a time per worker. Tests
+marked `serial` have both workers’ test time to themselves while they measure CPU
+performance. Use `uv run pytest -n 0` for a single process, including when debugging
+one test. The default suite budget is 240 seconds.
+
+The end-to-end suite builds the web app,
 starts the server on a spare port with a temporary data folder, and trains Tiny models
 for real; it needs `cd e2e && pnpm install` and Playwright's Chromium
 (`pnpm --dir e2e exec playwright install chromium`) the first time.

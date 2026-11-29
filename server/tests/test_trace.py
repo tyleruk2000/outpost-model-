@@ -239,6 +239,7 @@ def test_notes_are_built_from_the_numbers():
     assert f"{active} of the 256" in gelu["note"]
 
 
+@pytest.mark.serial
 def test_large_values_are_capped_and_rounded():
     medium = GPTAdapter(GPT(GPTConfig(vocab_size=TOKENISER.vocab_size, **PRESETS["medium"])).eval(), TOKENISER)
     prompt = (TOKENISER.encode(SAMPLE_PATH.read_text(encoding="utf-8")) * 2)[:256]

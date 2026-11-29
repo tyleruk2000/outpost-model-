@@ -323,6 +323,7 @@ def test_stopping_a_sampler_twice_or_before_it_starts_is_harmless(tmp_path):
     assert not hardware_threads()
 
 
+@pytest.mark.serial
 def test_sampling_costs_under_one_percent_of_its_interval(tmp_path):
     # Each sample's own time, measured by the sampler, against the real interval of
     # two seconds: under 1% of the time, so a run is never slowed by being watched.
