@@ -39,6 +39,10 @@ job, and says so.
    thinking text beside the answer, its token count, time and cost, and its share of
    the context in the context inspector; the same question asked with thinking on and
    off; and where thinking helps (multi-step problems) and where it only costs.
+   The lab's own models take part too (the owner, 2026-11-29: "if my models can do
+   it but it's just crap that's fine"): a run trained on text laid out as question,
+   reasoning, answer writes its reasoning first in the same way, and its poor result
+   is shown honestly beside the real models as the same mechanism at a small size.
 3. **A fleet of machines** (the owner's brief, 2026-11-29: "if we have multiple
    clients I want that also to be a thing so I can manage a fleet"): one lab acting as
    the control point for several machines each running the lab (a Mac, a Linux machine
