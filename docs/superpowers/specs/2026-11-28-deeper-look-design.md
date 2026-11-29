@@ -124,6 +124,17 @@ job, and says so.
    company, and interview-style exercises. Includes experiment tracking as teams do it:
    sending a run's metrics to TensorBoard, trackio or Weights & Biases and seeing what
    those tools add. Claims about industry practice are sourced and dated.
+   **Models that are not neural networks** (the owner's question, 2026-11-29: "not
+   all are neural networks are they?"): a hands-on section on the other families
+   companies still use every day, mostly on tables of numbers: linear and logistic
+   regression, decision trees, random forests and gradient-boosted trees, nearest
+   neighbours, clustering, naive Bayes. Each trained in the lab on a small table with
+   scikit-learn, drawn (the line, the tree, the clusters), and set beside a small
+   neural network on the same data, with when a company would pick which (data size,
+   tables against text and images, cost, the need to explain a decision). For text,
+   a model that only counts which token follows which (an n-gram model) is trained on
+   the same dataset as the lab's transformer and scored with the same loss, so the
+   person sees what the neural network adds over counting.
 9. **A narrow model for Outpost**: a tiny from-scratch model for typo correction and
    search-box completion.
 10. **Audit, then refactoring**: a full audit of the codebase to the owner's written
