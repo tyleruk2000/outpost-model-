@@ -19,6 +19,8 @@ Nothing from these packages is copied into this repository; they are installed b
 | [Uvicorn](https://www.uvicorn.org/) | 0.55.0 | BSD-3-Clause | Serving it |
 | [PyTorch](https://pytorch.org/) (`torch`) | 2.15.0 | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | Tensors, autograd, basic layers, AdamW |
 | [NumPy](https://numpy.org/) | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Used by PyTorch for tensor conversion |
+| [pypdf](https://github.com/py-pdf/pypdf) | 7.2.0 | BSD-3-Clause | Reading the text layer of PDF dataset sources |
+| [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.34 | Apache-2.0 | Reading uploads as they arrive |
 | [pytest](https://pytest.org/) (development) | 9.2.0 | MIT | The server's tests |
 | [HTTPX](https://www.python-httpx.org/) (development) | 0.29.0 | BSD-3-Clause | The test client |
 | [Hatchling](https://hatch.pypa.io/) (build) | 1.33.0 | MIT | Building the `modellab` package |
@@ -51,3 +53,16 @@ The built-in sample text, `server/modellab/datasets/sample.txt`, was written for
 repository and is under its MIT licence. Outpost's guides, which the README suggests as
 training text, are not part of this repository; they stay under their own licence in
 their own checkout.
+
+The public texts a dataset can download (`PUBLIC_TEXTS` in
+`server/modellab/datasets/sources.py`) are not part of this repository either: the lab
+fetches one from its source only when a person asks for it, and shows its licence
+beside it. Each address and licence was checked when the list was written
+(2026-11-29):
+
+| Text | Source | Licence |
+| --- | --- | --- |
+| Tiny Shakespeare | Andrej Karpathy's char-rnn repository | Shakespeare's plays are in the public domain; the repository is under the MIT licence |
+| Pride and Prejudice, Frankenstein | Standard Ebooks | Public domain in the USA; the editions are dedicated to the public domain (CC0 1.0) |
+| TinyStories (validation part) | roneneldan/TinyStories on Hugging Face | CDLA-Sharing-1.0 |
+| Names | Andrej Karpathy's makemore repository | MIT licence; the names are from the US Social Security Administration |

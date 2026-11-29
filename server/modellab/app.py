@@ -14,6 +14,7 @@ from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
 from modellab.datasets import encoded
 from modellab.datasets import routes as datasets_routes
+from modellab.datasets import sources, store
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import LOOPBACK_HOSTS, TrustedHostMiddleware
@@ -141,6 +142,8 @@ def create_app(
         # A neuron index being built stops at the end of its batch, unwritten; it can be
         # built again. Leftover temporary files are cleared at the next start.
         await asyncio.to_thread(neurons.stop_building, data_dir)
+        # A dataset still downloading stops at its next chunk and is marked interrupted.
+        await asyncio.to_thread(store.stop_building, data_dir)
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps
         # serving, and for at most STOP_RUN_SECONDS.
@@ -163,6 +166,9 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed=allowed_hosts)
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
+    store.fail_interrupted_builds(data_dir)
+    # Uploads are kept only until a dataset is made from them (it keeps its own copy).
+    sources.clear_stale_uploads(data_dir)
     # Encoded splits are announced on this app's bus; one cut short left a temporary file.
     encoded.publish_to(data_dir, app.state.bus)
     encoded.clear_temporary_files(data_dir)

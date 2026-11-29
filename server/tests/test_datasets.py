@@ -1,3 +1,6 @@
+import asyncio
+import json
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -182,3 +185,221 @@ def test_a_source_folder_inside_the_data_folder_is_refused(lab, tmp_path):
     assert caught.value.code == "source_contains_data"
     assert "is inside the lab's own data folder" in caught.value.message
     assert sorted(path.name for path in inside.iterdir()) == before
+
+
+# ---------------------------------------------------------------- more sources (uploads, pasted text, HTML, PDF)
+
+
+def post_sources(lab, sources: list[dict], name: str = "d"):
+    return lab.client.post("/api/datasets", json={"name": name, "sources": sources})
+
+
+def upload(lab, name: str, data: bytes) -> dict:
+    r = lab.client.post("/api/uploads", files={"file": (name, data, "application/octet-stream")})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def whole_text(lab, dataset_id: str) -> str:
+    return load_split(lab.data_dir, dataset_id, "train") + load_split(lab.data_dir, dataset_id, "val")
+
+
+def test_a_folder_an_upload_and_pasted_text_make_three_sources(lab, tmp_path):
+    source = make_source(tmp_path, {"a.md": "alpha " * 100, "sub/b.txt": "beta " * 100})
+    uploaded = upload(lab, "notes.txt", ("gamma " * 50).encode())
+    r = post_sources(
+        lab,
+        [
+            {"type": "folder", "path": str(source), "extensions": None},
+            {"type": "upload", "id": uploaded["id"]},
+            {"type": "text", "title": "Pasted", "text": "delta " * 30},
+        ],
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] == "ready"
+    assert [(s["type"], s["label"], s["files"], s["chars"]) for s in body["sources"]] == [
+        ("folder", str(source.resolve()), 2, 1100),
+        ("upload", "notes.txt", 1, 300),
+        ("text", "Pasted", 1, 180),
+    ]
+    assert [(f["path"], f["source"]) for f in body["files"]] == [("a.md", 0), ("sub/b.txt", 0), ("notes.txt", 1), ("Pasted", 2)]
+    assert body["source_dir"] == str(source.resolve())
+    # Each file still gives its last 10% to validation.
+    assert body["val_chars"] == 60 + 50 + 30 + 18 + 3 * 2  # a tenth of each of four, and three joins
+    assert load_split(lab.data_dir, body["id"], "val").endswith("delta " * 3)
+    # The uploaded and pasted text are kept with the dataset; the folder is not copied.
+    kept = lab.data_dir / "datasets" / body["id"] / "sources"
+    assert sorted(path.name for path in kept.iterdir()) == ["2-notes.txt", "3-Pasted.txt"]
+    assert (kept / "3-Pasted.txt").read_text(encoding="utf-8") == "delta " * 30
+
+
+def test_html_markup_and_script_text_are_not_in_the_dataset(lab, tmp_path):
+    page = "<html><head><style>p{}</style></head><body><p>Readable words</p><script>var hidden = 1;</script></body></html>"
+    source = make_source(tmp_path, {"page.html": page, "old.htm": "<p>Also read</p>"})
+    info = create_dataset(lab.data_dir, "t", str(source))
+    train = load_split(lab.data_dir, info.id, "train")
+    assert "Readable" in train and "Also" in train
+    assert "<" not in train and "hidden" not in train and "p{}" not in train
+
+
+def test_a_text_pdf_is_read_and_a_scan_is_skipped_with_the_reason(lab, tmp_path):
+    from test_sources import make_pdf
+
+    source = make_source(tmp_path, {"paper.pdf": make_pdf("Words in a PDF"), "scan.pdf": make_pdf(None)})
+    info = create_dataset(lab.data_dir, "t", str(source))
+    assert [f["path"] for f in info.files] == ["paper.pdf"]
+    assert info.skipped == [{"path": "scan.pdf", "reason": "No text layer; this looks like a scan.", "source": 0}]
+    assert whole_text(lab, info.id) == "Words in a PDF"
+
+
+def test_a_binary_file_named_txt_is_skipped(lab, tmp_path):
+    source = make_source(tmp_path, {"fake.txt": b"\x89PNG\r\n\x1a\n\x00\x00\x00", "real.txt": "real " * 20})
+    info = create_dataset(lab.data_dir, "t", str(source))
+    assert [f["path"] for f in info.files] == ["real.txt"]
+    assert info.skipped[0]["path"] == "fake.txt" and "binary" in info.skipped[0]["reason"]
+    # An uploaded one is skipped the same way, and a dataset of nothing else is refused.
+    uploaded = upload(lab, "photo.txt", b"\x00\x01\x02\x03")
+    r = post_sources(lab, [{"type": "upload", "id": uploaded["id"]}])
+    assert r.status_code == 400 and r.json()["error"]["code"] == "source_empty"
+    assert "photo.txt" in r.json()["error"]["message"] and "binary" in r.json()["error"]["message"]
+
+
+def test_other_extensions_are_read_only_when_named(lab, tmp_path):
+    source = make_source(tmp_path, {"a.md": "markdown " * 20, "tool.py": "print('hi')\n" * 10, "data.CSV": "a,b\n1,2\n"})
+    plain = post_sources(lab, [{"type": "folder", "path": str(source), "extensions": None}]).json()
+    assert [f["path"] for f in plain["files"]] == ["a.md"]
+    named = post_sources(lab, [{"type": "folder", "path": str(source), "extensions": ["py", ".csv"]}]).json()
+    assert [f["path"] for f in named["files"]] == ["a.md", "data.CSV", "tool.py"]
+    assert named["sources"][0]["extensions"] == [".py", ".csv"]
+    r = post_sources(lab, [{"type": "folder", "path": str(source), "extensions": ["../x"]}])
+    assert r.status_code == 422
+
+
+def test_folder_sources_keep_the_two_way_rule_and_are_only_read(lab, tmp_path):
+    source = make_source(tmp_path, {"a.md": "hello " * 100, "page.html": "<p>hi</p>"})
+    before = snapshot(source)
+    post_sources(lab, [{"type": "folder", "path": str(source)}, {"type": "sample"}])
+    assert snapshot(source) == before
+    for folder in [tmp_path, lab.data_dir / "datasets"]:
+        r = post_sources(lab, [{"type": "sample"}, {"type": "folder", "path": str(folder)}])
+        assert r.status_code == 400 and r.json()["error"]["code"] == "source_contains_data"
+
+
+def test_the_old_request_body_still_works(lab, tmp_path):
+    source = make_source(tmp_path, {"a.md": "hello " * 100})
+    body = lab.client.post("/api/datasets", json={"name": "old", "source_dir": str(source)}).json()
+    assert body["status"] == "ready" and body["source_dir"] == str(source.resolve())
+    assert [(s["type"], s["files"], s["chars"]) for s in body["sources"]] == [("folder", 1, 600)]
+    sample = lab.client.post("/api/datasets", json={"name": "old"}).json()
+    assert [(s["type"], s["label"]) for s in sample["sources"]] == [("sample", "The built-in sample")]
+    # `source_dir` beside `sources` is read first.
+    both = lab.client.post(
+        "/api/datasets", json={"name": "both", "source_dir": str(source), "sources": [{"type": "text", "title": "t", "text": "x" * 10}]}
+    ).json()
+    assert [s["type"] for s in both["sources"]] == ["folder", "text"]
+    assert lab.client.post("/api/datasets", json={"name": "none", "sources": []}).status_code == 422
+
+
+def test_a_dataset_made_before_sources_still_loads(lab):
+    made = create_dataset(lab.data_dir, "s", None)
+    path = lab.data_dir / "datasets" / made.id / "info.json"
+    old = json.loads(path.read_text())
+    for key in ["sources", "stats", "status", "error"]:
+        del old[key]
+    path.write_text(json.dumps(old))
+    info = get_dataset(lab.data_dir, made.id)
+    assert (info.sources, info.stats, info.status) == ([], None, "ready")
+    assert load_split(lab.data_dir, made.id, "train")
+
+
+def test_stats_are_right_on_a_known_text(lab):
+    body = post_sources(lab, [{"type": "text", "title": "t", "text": "One fish, two fish.\nRed fish, blue fish.\n"}]).json()
+    stats = body["stats"]
+    assert (stats["chars"], stats["words"], stats["lines"]) == (41, 8, 2)
+    assert stats["top_words"][0] == ["fish", 4]
+    assert sorted(stats["top_words"][1:]) == [["blue", 1], ["one", 1], ["red", 1], ["two", 1]]
+    assert stats["distinct_chars"] == len(set("One fish, two fish.\nRed fish, blue fish.\n"))
+    assert stats["top_chars"][0] == [" ", 6]
+    assert {char: count for char, count in stats["top_chars"]}.items() >= {"f": 4, "i": 4, "s": 4, "h": 4}.items()
+
+
+def test_an_unknown_upload_is_refused(lab):
+    r = post_sources(lab, [{"type": "upload", "id": "0123456789ab"}])
+    assert r.status_code == 400 and r.json()["error"]["code"] == "upload_not_found"
+    r = post_sources(lab, [{"type": "upload", "id": "../../etc"}])
+    assert r.json()["error"]["code"] == "upload_not_found"
+
+
+def _asgi_upload(lab, size: int, content_length: bool) -> tuple[int, int, int, int]:
+    """Send an upload of `size` bytes straight to the app, 64 KiB at a time, as a browser
+    would; returns (status, bytes the app read, bytes offered, peak memory traced)."""
+    boundary = "lab-test-boundary"
+    head = (
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"big.txt\"\r\n"
+        "Content-Type: text/plain\r\n\r\n"
+    ).encode()
+    tail = f"\r\n--{boundary}--\r\n".encode()
+    chunk = b"a" * 65536
+    offered = len(head) + size + len(tail)
+
+    def body():
+        yield head
+        left = size
+        while left:
+            yield chunk[: min(len(chunk), left)]
+            left -= min(len(chunk), left)
+        yield tail
+
+    parts = body()
+    read = 0
+
+    async def receive():
+        nonlocal read
+        piece = next(parts, None)
+        if piece is None:
+            return {"type": "http.request", "body": b"", "more_body": False}
+        read += len(piece)
+        return {"type": "http.request", "body": piece, "more_body": True}
+
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    headers = [(b"host", b"testserver"), (b"content-type", f"multipart/form-data; boundary={boundary}".encode())]
+    if content_length:
+        headers.append((b"content-length", str(offered).encode()))
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+        "scheme": "http", "path": "/api/uploads", "raw_path": b"/api/uploads", "query_string": b"",
+        "root_path": "", "headers": headers, "client": ("127.0.0.1", 50000), "server": ("testserver", 80),
+    }  # fmt: skip
+    tracemalloc.start()
+    try:
+        asyncio.run(lab.app(scope, receive, send))
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    status = next(message["status"] for message in sent if message["type"] == "http.response.start")
+    return status, read, offered, peak
+
+
+def test_a_51_mb_upload_is_refused_without_being_held_in_memory(lab):
+    status, read, offered, peak = _asgi_upload(lab, 51_000_000, content_length=False)
+    assert status == 413
+    assert read < offered  # it stopped reading once the limit was passed
+    assert read <= 50_000_000 + 2 * 65536
+    assert peak < 5_000_000  # far less than the upload: it was never held whole
+    uploads = lab.data_dir / "uploads"
+    assert not uploads.exists() or list(uploads.iterdir()) == []  # the part written is gone
+    # Said up front, it is refused before a byte of the body is read.
+    status, read, _, _ = _asgi_upload(lab, 51_000_000, content_length=True)
+    assert (status, read) == (413, 0)
+
+
+def test_an_upload_just_under_the_limit_is_kept(lab):
+    status, _, _, peak = _asgi_upload(lab, 2_000_000, content_length=True)
+    assert status == 200 and peak < 2_000_000
+    [stored] = (lab.data_dir / "uploads").iterdir()
+    assert (stored / "big.txt").stat().st_size == 2_000_000

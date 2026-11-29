@@ -36,9 +36,15 @@ ever talks to one origin on this machine.
 
 A typical journey through the code:
 
-1. **Datasets.** `POST /api/datasets` reads every `.md` and `.txt` file under a folder
-   (or the built-in `datasets/sample.txt`), splits each file 90/10 and writes the two
-   splits. The source folder is only ever read.
+1. **Datasets.** `POST /api/datasets` reads its sources (`datasets/sources.py`): folders
+   (`.md`, `.txt`, HTML and PDF, and any other extension named, as plain text), files sent
+   to `POST /api/uploads`, pasted text, the built-in `datasets/sample.txt`, a web address
+   or one of a few public texts. HTML keeps its text; a PDF's text layer is read (a scan
+   is skipped with that reason); anything that is not text is skipped with a reason. It
+   splits each file 90/10, writes the two splits and counts characters, words and lines.
+   Source folders are only ever read. A dataset that downloads something is listed at once
+   as "building" and fetches on a background thread (`dataset.progress`, then
+   `dataset.ready` or `dataset.failed`); only a ready dataset can be used.
 2. **Tokenisers.** `POST /api/tokenisers` trains a character tokeniser at once, or
    starts a byte-pair tokeniser in a child process of its own (byte-pair training is
    plain Python, which would otherwise hold the server's interpreter for minutes); a
@@ -71,11 +77,14 @@ tokeniser and one run, it looks like this (ids are 12 hex characters):
 ```
 data/
 ├── datasets/<id>/
-│   ├── info.json          name, source folder, files read and skipped, split sizes, preview
+│   ├── info.json          name, sources (with each address and fetch time), files read and
+│   │                      skipped, split sizes, preview, statistics, status (building/ready/failed)
 │   ├── train.txt          the first 90% of every file, joined with blank lines
 │   ├── val.txt            the last 10% of every file, joined the same way
+│   ├── sources/           a copy of each uploaded, pasted or downloaded file, as it came
 │   └── encoded/
 │       └── <tokeniser>.<split>.pt  that split as token ids, made once (a byte-pair encode in a child process)
+├── uploads/<id>/         an uploaded file and its info.json, until a day after it was last used
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
 │   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
@@ -112,7 +121,7 @@ happened, the hint what to do.
 | --- | --- |
 | System | `GET /api/system` (`device`, `devices`, `torch_version`, `data_dir`, `threads`) |
 | Live events | `GET /api/events` (SSE) |
-| Datasets | `GET /api/datasets`, `POST /api/datasets`, `GET /api/datasets/default-source`, `GET /api/datasets/{id}` |
+| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}` |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
 | Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `GET /api/runs/{id}/losses` (losses and samples only, with `tokens_per_step`, for comparing runs), `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
@@ -162,6 +171,9 @@ every 15 seconds when nothing happens:
 | `tokeniser.progress` | `tokeniser_id`, `done`, `total` | every 16 merges of a byte-pair tokeniser |
 | `tokeniser.ready` | `tokeniser_id` | a tokeniser has been stored |
 | `tokeniser.failed` | `tokeniser_id` | a byte-pair tokeniser's training failed |
+| `dataset.progress` | `dataset_id`, `source`, `label`, `done`, `total` | at most ten times a second while a dataset downloads (bytes; `total` null when the server does not say) |
+| `dataset.ready` | `dataset_id` | a dataset that downloaded something is complete |
+| `dataset.failed` | `dataset_id` | it could not be made; the dataset's `error` says why |
 
 **The streaming endpoints**, `/api/generate` and `/api/chat`, answer with their own
 `text/event-stream`: one event per generated token (`index`, `token`, `candidates`, `ms`,
@@ -241,16 +253,23 @@ it starts nothing and does not import the app.
   address (`ids=`, which Explore uses instead of `text`), up to a length an address can
   safely hold; past that the link carries the text alone and says that Explore cuts it
   into tokens again. With a character tokeniser ids and text give the same tokens.
-- **Only 127.0.0.1, and no outbound requests.** The server listens on this machine only,
+- **Only 127.0.0.1, and outbound requests only when asked.** The server listens on this machine only,
   and `modellab/hosts.py` refuses, before any route (API, event stream or web page), every
   request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` with any port
   (`bad_host`, 400) and every request whose `Origin`, when there is one, is not a page on
   one of those names (`bad_origin`, 403). Listening on 127.0.0.1 keeps other machines
   out; the name check keeps out web pages that rebind their own name to 127.0.0.1. The
   Vite dev server's page (`http://127.0.0.1:5173`) passes, as it is on a loopback name.
-  Nothing the app does reaches the internet: no fonts, scripts or analytics from a CDN,
-  and FastAPI's own documentation pages (which load from a CDN) are switched off. The
-  end-to-end test blocks and fails on any request off the machine.
+  The app reaches the internet only when the person asks it to fetch a web address or a
+  public text for a dataset, and only that address: no fonts, scripts or analytics from a
+  CDN, nothing at start-up or in the background, and FastAPI's own documentation pages
+  (which load from a CDN) are switched off. A fetch is http or https only; every address
+  the name resolves to, and every redirect (at most 5), must be on the public internet
+  (never loopback, private, link-local or otherwise reserved, so a pasted address cannot
+  read the lab's own API or the router) and the connection goes to the address checked;
+  50 MB is counted as the bytes arrive, and the whole fetch has 30 seconds. The tests
+  fetch from a server on this machine; the end-to-end test blocks and fails on any
+  request off the machine.
 - **No black boxes.** The model, tokenisers, training loop and sampler are written out;
   PyTorch supplies tensors, autograd, a few basic layers, `F.cross_entropy`, `F.gelu`,
   `F.softmax` and AdamW. A test checks no ready-made transformer, attention, trainer or
