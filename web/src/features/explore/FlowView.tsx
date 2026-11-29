@@ -33,6 +33,8 @@ function pathOf(link: FlowLink): string {
 /** The smallest the diagram is first shown, so a phone does not see it as a speck: it pans instead. */
 const MIN_FIT = 0.2;
 const MAX_VIEW_HEIGHT = 560;
+/** About how long the diagram takes to draw itself in, in milliseconds. */
+const DRAW_IN_MS = 2400;
 const MIN_VIEW_HEIGHT = 260;
 
 function prefersReducedMotion(): boolean {
@@ -326,6 +328,8 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
           className={`flow__svg${animate ? " flow__svg--play" : ""}${lit ? " flow__svg--focusing" : ""}`}
           width={viewWidth}
           height={viewHeight}
+          // However many blocks, the whole draw-in takes about as long: each stage's beat is shorter in a deep model.
+          style={{ "--flow-beat": `${Math.min(120, Math.round(DRAW_IN_MS / Math.max(1, ...nodes.map((node) => node.order))))}ms` } as CSSProperties}
           role="group"
           aria-label="Flow of the forward pass: every part of the model, from the tokens to the next-token probabilities"
           aria-describedby={`${keysId} ${readoutId}`}

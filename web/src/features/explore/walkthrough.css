@@ -246,7 +246,7 @@
 .flow__svg--play .flow__link {
   stroke-dasharray: 1;
   animation: flow-draw calc(4 * var(--duration-fast)) ease-out both;
-  animation-delay: calc(var(--order) * var(--duration-fast));
+  animation-delay: calc(var(--order) * var(--flow-beat, var(--duration-fast)));
 }
 
 .flow__svg--play .flow__link--unweighted {
@@ -257,7 +257,7 @@
 .flow__svg--play .flow__node,
 .flow__svg--play .flow__dot {
   animation: flow-fade calc(3 * var(--duration-fast)) ease-out both;
-  animation-delay: calc(var(--order) * var(--duration-fast));
+  animation-delay: calc(var(--order) * var(--flow-beat, var(--duration-fast)));
 }
 
 @keyframes flow-draw {
