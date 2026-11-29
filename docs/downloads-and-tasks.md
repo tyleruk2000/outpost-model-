@@ -44,12 +44,17 @@ download, once you have confirmed its size:
   `needs_download` and gives the SHA-256 it is checked against.
 - **A Hugging Face Hub split** that could take more than 50 MB by any route (its Parquet
   files come to more, or the source asks for more than 50 MB of text): the source
-  carries `"confirmed_bytes"` of at least the split's `download_bytes_at_most`, the total
-  of all its files. That is an upper bound: files are fetched in order, only as many as
-  the text asked for needs, so the page says "up to". Files over 50 MB come through the
-  download manager (`needs_download`); each is checked against the SHA-256 the Hub
-  publishes for it, read from the Hub's file tree at the conversion's commit (the
-  viewer's listing gives sizes but no checksum).
+  carries `"confirmed_bytes"`, **the most it may fetch**. The rule: its files are fetched
+  in order, a file at a time, and just before each one starts its size is charged to
+  what was confirmed, to the dataset's cap and to the free disk; the taking stops at the
+  text limit (`max_bytes`), or before a file that would pass the confirmed bytes or the
+  cap, and says so in the source's note. It fails only if not even the first file can be
+  taken. So a split far larger than the cap can still give a small text. The split's
+  `download_bytes_at_most` (all its files) is the most it could ever fetch; the page
+  says "up to X, taken a file at a time until the text limit is reached". Files over
+  50 MB come through the download manager (`needs_download`); each is checked against
+  the SHA-256 the Hub publishes for it, read from the Hub's file tree at the
+  conversion's commit (the viewer's listing gives sizes but no checksum).
 
 Without the confirmation the dataset fails with `download_not_confirmed`, naming the
 size. While a dataset waits for its downloads it shows as building; the download's own
@@ -62,20 +67,24 @@ its download carries on; retrying the dataset then uses the finished file.
 
 **Size.** A dataset may take at most 20 GB (`MODELLAB_MAX_DATASET_BYTES`, in bytes, to
 change it). Its sources are counted together against that: the sizes confirmed when it
-is asked for, then each source before it is fetched or downloaded (a download of no
+is asked for (a Hub source's confirmed bytes are a ceiling, charged a file at a time
+instead), then each source before it is fetched or downloaded (a download of no
 stated size may take only what is left, counted as it arrives), and again as the text is
 read. Large files are read a piece at a time at every stage, so memory stays about the
 same whatever the dataset's size ([the data pipeline](data-pipeline.md#large-datasets)).
 
 **Disk.** Downloads and dataset builds always leave free the larger of 1 GB and three
-checkpoints of the run training now (or first in the queue), so a download can never
-push a run into its low-disk stop. Before a dataset is made, the disk must hold what it
+checkpoints of the run training now (or first in the queue), so a download does not
+push a run into its low-disk stop. A transfer works the reserve out again every few
+seconds, so a run queued after it began is counted within about five seconds. Before a dataset is made, the disk must hold what it
 will write: its downloads, the text copied into it (uploads, pasted text, a Hub split's
-text, files fetched in one go, counted at 50 MB each), its records (counted at three
+text, files fetched in one go, counted at 50 MB each; a Hub split's Parquet files are
+instead checked one at a time as each is about to start), its records (counted at three
 quarters of its text: they take about half, 0.51 measured on TinyStories, 0.69 on text
 of random words) and, with cleaning steps, a cleaned copy of its largest file while it
 is read; plus what downloads already under way still have to write. Without room it is
-refused, naming the numbers. The check is made again once its sources are in, and the
+refused, naming the numbers. A dataset made again after a failure counts only what its
+own downloads still have to write (nothing, for one already finished). The check is made again once its sources are in, and the
 free disk is watched while it is read: below the reserve the build stops, the dataset
 fails with the reason, and what it had written is removed.
 
@@ -88,7 +97,7 @@ equally between the transfers running at once. It also says how much disk is fre
 what the queue will leave.
 
 **Controls**: a **speed limit** shared by every transfer (none by default; at least
-16 kB/s; a change takes effect at once), how many run
+16 kB/s, and a lower one stored by hand is raised to that; a change takes effect at once), how many run
 **at once** (one to eight, two by default), **pause** and **resume** for one or all,
 **cancel** (the page asks first; it removes the partial file) and **retry** for one that
 needs attention. The settings are kept in `downloads/settings.json`.
@@ -123,8 +132,16 @@ leaves the state you chose.
 
 A download's record is a file, and the lab never takes a path from it: every file of a
 download is in `downloads/files/<id>/`, named from its id. A record edited by hand whose
-path is not exactly that, or whose folder leads elsewhere, is set aside at start-up
-(renamed `<id>.json.quarantined`, with the reason in the log) and never acted on.
+path is not exactly that, whose folder leads elsewhere, whose partial or final file is a
+link (or anything but a plain file), or whose fields are not of the kinds the lab writes,
+is set aside at start-up (renamed `<id>.quarantined`, with its reason beside it in
+`<id>.quarantined.reason` and in the log) and never acted on. The downloads list shows
+the records set aside with their reasons (`set_aside`), and each can be removed
+(`DELETE /api/downloads/set-aside/<id>`): its record, and its own `files/<id>/` folder,
+nothing it may link to. A download's files are also opened without following a link,
+every time, so one put in their place while the lab runs is refused, not followed. A
+cancelled download whose files were left (the lab stopped first) has them removed at the
+next start.
 
 ### How a download keeps going
 
@@ -145,7 +162,8 @@ path is not exactly that, or whose folder leads elsewhere, is set aside at start
   five minutes). Eight failures in a row and it stops, needing attention; an attempt
   counts as progress, starting the count again, only if the partial file it kept is
   larger than it has ever been (so a server that ignores ranges and drops at random
-  cannot keep it trying for ever), and 50 attempts in all is the most. Waiting for the
+  cannot keep it trying for ever), and 50 failed attempts in all is the most (pausing,
+  resuming and restarts do not count). Waiting for the
   speed limit never counts as a stall.
 - A file that fails its size or checksum check is deleted and fetched once more from the
   start; failing again, it needs attention, with nothing kept. **A file with no published
@@ -162,10 +180,14 @@ path is not exactly that, or whose folder leads elsewhere, is set aside at start
   disk is looked at every 8 MB: below the reserve, or on "no space left", it stops,
   needing attention, with its partial file kept. A download never fills the disk.
 - The partial file is written through to the disk (fsync) before it takes its final
-  name, and so is the record that says it is complete, so a power cut cannot leave a
-  completed download naming bytes that were never written. A file found at its final
-  name when the record had not yet said so is checked (size and checksum) before it is
-  used.
+  name, the folder after the rename, and the record that says it is complete with its
+  folder after it. On a file system and disk that honour fsync (the usual ones on Linux
+  and macOS), a power cut then leaves either a completed record whose file is whole and
+  in place, or an earlier record, which carries on or checks the file in place (size and
+  checksum) before it is used. What is not guaranteed: a disk that acknowledges writes
+  it has not made (some USB enclosures, network shares), and Windows, where a folder
+  cannot be written through; there the file is checked by size, and by checksum where
+  one is published, when it is next used.
 - Hashing a multi-gigabyte file to check it lets go of Python's lock a block at a time,
   so a training run keeps its speed meanwhile (measured: a PyTorch loop on another
   thread ran at 97 to 101% of its speed while a 1 GB file was hashed over and over).
@@ -178,6 +200,8 @@ path is not exactly that, or whose folder leads elsewhere, is set aside at start
 | "There is not room for this: it needs … more (and … for the downloads already under way), and the disk has … free, of which the lab always leaves …" | Free space on the disk holding the data folder, or choose a smaller source. |
 | "There is not room to make this dataset: it needs about … (… downloaded, … for its text and records, …), and the disk has … free …" | Free space, or make the dataset from less. |
 | "The disk ran low while the dataset was being made …, so it was stopped and what it had written was removed." | Free space, then retry the dataset. |
+| "This download's partial file is a link, so the lab will not read or write it." | Cancel it; the lab writes only plain files in its own folder. |
+| "The server says the file is … bytes, more than the … this download may take. None of it was taken." | Make the dataset from a smaller file, or from fewer sources. |
 | "… would bring the dataset to …, more than the 20.0 GB a dataset may take." | Make the dataset from fewer or smaller sources, or raise `MODELLAB_MAX_DATASET_BYTES`. |
 | "The disk is nearly full …, so the download was stopped. The part already downloaded is kept." | Free space, then Retry; it carries on from where it stopped. |
 | "Waiting to try again in … s (attempt 3 of 8): The connection closed before the file was complete." | Nothing: it is trying again by itself. |
