@@ -18,6 +18,10 @@ from modellab.errors import LabError
 
 _BATCH_ROWS = 256  # rows decoded at a time
 _PROGRESS_SECONDS = 0.2  # the least time between two progress messages while decoding
+# The most one row group, or one chosen column of it, may hold once unpacked: it is
+# read whole into memory, and the child's memory limit is not applied everywhere
+# (macOS ignores it), so a file that says it holds more is refused before reading.
+LARGEST_PART = 512 * 1024**2
 
 # ---------------------------------------------------------------- columns, and what counts as text
 
@@ -112,6 +116,7 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
                 f"The dataset's Parquet file has no column {missing[0]!r}.",
                 "Choose a column from the dataset's list.",
             )
+        _check_parts(parquet.metadata, {name for name, _ in columns})
         last = 0.0
         with open(entry["text"], "a", encoding="utf-8", newline="") as text:
             for batch in parquet.iter_batches(batch_size=_BATCH_ROWS, columns=[name for name, _ in columns]):
@@ -143,3 +148,23 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
     result = {"rows": rows, "empty": empty, "written": written, "full": full, "rows_in_file": total}
     (Path(out) / "result.json").write_text(json.dumps(result), encoding="utf-8")
     return result
+
+
+def _check_parts(metadata, chosen: set[str]) -> None:
+    """Refuse a file whose row groups, or chosen columns within one, say they unpack to
+    more than `LARGEST_PART` (read whole, they could use up the machine's memory)."""
+    for group in range(metadata.num_row_groups):
+        row_group = metadata.row_group(group)
+        sizes = [row_group.total_byte_size]
+        for index in range(row_group.num_columns):
+            chunk = row_group.column(index)
+            # A nested column's chunks are named by path ("messages.list.element.role").
+            if chunk.path_in_schema.split(".", 1)[0] in chosen:
+                sizes.append(chunk.total_uncompressed_size)
+        if max(sizes) > LARGEST_PART:
+            raise LabError(
+                "hub_part_too_large",
+                f"A Parquet file of the dataset holds a part of {max(sizes) / 1024**2:,.0f} MB to unpack at once, "
+                f"more than the {LARGEST_PART // 1024**2} MB the lab reads at a time.",
+                "Choose another split or dataset.",
+            )

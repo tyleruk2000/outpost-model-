@@ -81,13 +81,20 @@ class FetchStopped(Exception):
     """A fetch given up because the lab is stopping."""
 
 
+ERROR_BODY_BYTES = 4096  # the most of a non-200 answer's body that is kept
+
+
 class ServerAnswered(LabError):
     """`fetch_failed` for a server that answered, but not with the file: `answered` is
-    its status (404, say), for callers that treat some answers as news, not failure."""
+    its status (404, say), for callers that treat some answers as news, not failure;
+    `body` the start of what it sent (at most `ERROR_BODY_BYTES`), and `retry_after` its
+    Retry-After header, if any."""
 
-    def __init__(self, answered: int, error: LabError) -> None:
+    def __init__(self, answered: int, error: LabError, body: bytes = b"", retry_after: str | None = None) -> None:
         super().__init__(error.code, error.message, error.hint, error.status)
         self.answered = answered
+        self.body = body
+        self.retry_after = retry_after
 
 
 _REDIRECTS = {301, 302, 303, 307, 308}
@@ -382,8 +389,10 @@ def fetch(
     url: str,
     on_progress: Callable[[int, int | None], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    max_bytes: int = MAX_BYTES,
 ) -> Fetched:
-    """Fetch one page or file, following at most `MAX_REDIRECTS` redirects.
+    """Fetch one page or file, following at most `MAX_REDIRECTS` redirects, refusing it
+    once more than `max_bytes` (at most `MAX_BYTES`) has arrived.
 
     `on_progress(done, total)` is called as bytes arrive (`total` is None when the server
     does not say). `should_stop()` is asked about twenty times a second; once it is
@@ -393,7 +402,7 @@ def fetch(
     """
     watchdog = _Watchdog(url, should_stop)
     try:
-        return _fetch(url, watchdog, on_progress)
+        return _fetch(url, watchdog, on_progress, min(max_bytes, MAX_BYTES))
     except (LabError, FetchStopped):
         raise  # already says what happened (each place a read can be cut short asks the watchdog)
     except Exception:
@@ -403,7 +412,7 @@ def fetch(
         watchdog.close()
 
 
-def _fetch(url: str, watchdog: _Watchdog, on_progress) -> Fetched:
+def _fetch(url: str, watchdog: _Watchdog, on_progress, max_bytes: int) -> Fetched:
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         target = check_url(current, asked=url, lookup=watchdog.lookup)
@@ -441,14 +450,17 @@ def _fetch(url: str, watchdog: _Watchdog, on_progress) -> Fetched:
                 continue
             if response.status != 200:
                 raise ServerAnswered(
-                    response.status, _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip())
+                    response.status,
+                    _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip()),
+                    _read_some(connection, response, watchdog),
+                    response.getheader("Retry-After"),
                 )
             encoding = (response.getheader("Content-Encoding") or "identity").strip().lower()
             if encoding != "identity":
                 raise _fetch_failed(url, f"the server sent it compressed ({encoding}), which the lab does not unpack")
             media_type, _, parameters = (response.getheader("Content-Type") or "").partition(";")
             charset = re.search(r"charset\s*=\s*\"?([\w.:-]+)", parameters, re.IGNORECASE)
-            data = _read_capped(connection, response, watchdog, url, on_progress)
+            data = _read_capped(connection, response, watchdog, url, on_progress, max_bytes)
             return Fetched(
                 url=url,
                 final_url=current,
@@ -468,15 +480,31 @@ def _fetch(url: str, watchdog: _Watchdog, on_progress) -> Fetched:
     raise _fetch_failed(url, f"it redirected more than {MAX_REDIRECTS} times")
 
 
-def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progress) -> bytes:
-    """The response body, read a chunk at a time and refused once it passes `MAX_BYTES`.
+def _read_some(connection, response, watchdog: _Watchdog) -> bytes:
+    """The start of a non-200 answer's body (at most `ERROR_BODY_BYTES`), for the reason it
+    may give; b"" if it cannot be read. The watchdog's rules still hold the read."""
+    received = bytearray()
+    try:
+        while len(received) < ERROR_BODY_BYTES and not response.isclosed() and watchdog.reason is None:
+            connection.raw.settimeout(watchdog.first_byte_left())
+            chunk = response.read1(ERROR_BODY_BYTES - len(received))
+            if not chunk:
+                break
+            received += chunk
+    except (OSError, http.client.HTTPException):
+        pass
+    return bytes(received)
+
+
+def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progress, max_bytes: int = MAX_BYTES) -> bytes:
+    """The response body, read a chunk at a time and refused once it passes `max_bytes`.
 
     The server's Content-Length is used to refuse early and to show progress, never to
     decide how much to accept: the count of bytes that actually arrived decides.
     """
     total = response.length  # None when the server does not say
-    too_large = f"it is larger than the limit of {MAX_BYTES // 1_000_000} MB"
-    if total is not None and total > MAX_BYTES:
+    too_large = f"it is larger than the limit of {max_bytes / 1_000_000:g} MB"
+    if total is not None and total > max_bytes:
         raise _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts.")
     received = bytearray()
     while True:
@@ -491,7 +519,7 @@ def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progr
             break
         received += chunk
         watchdog.arrived(len(received))
-        if len(received) > MAX_BYTES:
+        if len(received) > max_bytes:
             raise _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts.")
         if on_progress is not None:
             on_progress(len(received), total)

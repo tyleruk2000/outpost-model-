@@ -12,3 +12,9 @@ def sleeping_read(manifest, out, progress):
 def failing_read(manifest, out, progress):
     """A reader that fails."""
     raise RuntimeError("the test's reader fails")
+
+
+def sleeping_decode(manifest, out, progress):
+    """A Parquet decoder that says it has started, then never finishes in time."""
+    progress(0, 1, manifest[0]["label"])
+    time.sleep(60)

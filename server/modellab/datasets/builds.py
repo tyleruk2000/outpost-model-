@@ -66,9 +66,11 @@ _POLL_SECONDS = 0.1  # how often the build thread looks at its child and its sto
 
 # Tests only: a test that does not test the child reads in the build thread instead, to
 # save the child's start-up (about a second); and a test may give the child another
-# reader (a module-level function, so the child can import it).
+# reader (a module-level function, so the child can import it), for files or (`HUB_READ`)
+# for the Parquet files of a Hub source.
 READ_IN_CHILD = True
 READ = build_process.read_files
+HUB_READ = hub_rows.read_parquet
 
 _SOURCES = TypeAdapter(list[src.Source])
 
@@ -226,8 +228,8 @@ def _decoder(staging: Path, should_stop, progress_for):
         progress = progress_for("decode", entry["label"])
         try:
             if READ_IN_CHILD:
-                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), hub_rows.read_parquet)
-            return hub_rows.read_parquet([entry], out, lambda done, total, _: progress(done, total))
+                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), HUB_READ)
+            return HUB_READ([entry], out, lambda done, total, _: progress(done, total))
         finally:
             shutil.rmtree(out, ignore_errors=True)
 

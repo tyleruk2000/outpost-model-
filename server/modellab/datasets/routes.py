@@ -138,8 +138,8 @@ def retry(dataset_id: str, request: Request) -> dict:
 
 
 @router.get("/api/hub/datasets")
-def hub_search(search: str = Query("", max_length=200), limit: int = Query(20, ge=1, le=hub.SEARCH_LIMIT)) -> list[dict]:
-    """Public text datasets on the Hugging Face Hub matching `search`."""
+def hub_search(search: str = Query("", max_length=200), limit: int = Query(20, ge=1, le=hub.SEARCH_LIMIT)) -> dict:
+    """Public text datasets on the Hugging Face Hub matching `search`: {results, filtered}."""
     return hub.search(search, limit)
 
 

@@ -25,6 +25,14 @@ viewer has not converted (often one with a loading script) is refused. Decoding
 Parquet is the CPU-heavy part, so it runs in the build's child process
 (`hub_rows.read_parquet`, through `build_process.py`), and `pyarrow` is imported only
 there. What counts as text, and how a row becomes a passage, is in `hub_rows.py`.
+
+How the Hub's answers are read: a 429, or a 5xx other than 501, means the Hub is busy
+or limiting requests (`hub_busy`: try again later), never that a dataset is unusable;
+only the viewer's 501, or its 404 for a dataset as a whole, means it has no Parquet
+conversion. A configuration or split is checked by name against the dataset's own list
+(`/splits`) before it is asked about, since the viewer answers 503, not 404, for one it
+does not know. An answer of the wrong shape is `hub_unexpected`. A dataset the Hub knows
+by a newer name is asked about by that name (`renamed_from` records the old one).
 """
 
 import json
@@ -32,7 +40,8 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from dataclasses import dataclass
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from modellab.datasets import fetch as fe
 from modellab.datasets.hub_rows import Rule, describe_column, flatten
@@ -48,6 +57,7 @@ PREVIEW_ROWS = 20  # rows shown before fetching
 PREVIEW_CHARS = 1000  # the most of one cell shown in a preview
 CARD_PARAGRAPHS = 3  # paragraphs of the dataset card shown
 SEARCH_LIMIT = 100  # the most results one search may ask for
+API_MAX_BYTES = 5_000_000  # the most one answer of the Hub's API or viewer may hold
 
 
 def _now() -> str:
@@ -90,22 +100,76 @@ def _viewer(endpoint: str, **query: str) -> str:
     return f"{VIEWER_URL}/{endpoint}?{urlencode(query)}"
 
 
-def _get_json(url: str, should_stop: Callable[[], bool] | None = None) -> tuple[int, object]:
-    """(200, the JSON) or (the status the server answered, None). Anything else that
-    goes wrong raises the fetcher's `fetch_failed`."""
+@dataclass
+class _Answer:
+    """What one request to the Hub brought back."""
+
+    status: int
+    value: object  # the JSON, when the status is 200
+    said: str | None = None  # the Hub's own reason, when it gave a short plain one
+    retry_after: str | None = None
+
+
+def _what_it_said(body: bytes) -> str | None:
+    """The `error` text of a JSON error answer, if it is short plain text."""
     try:
-        fetched = fe.fetch(url, should_stop=should_stop)
+        said = json.loads(body).get("error")
+    except (ValueError, AttributeError):
+        return None
+    if isinstance(said, str) and 0 < len(said) <= 300 and not re.search(r"[<>\x00-\x1f]", said):
+        return said
+    return None
+
+
+def _get(url: str, should_stop: Callable[[], bool] | None = None) -> _Answer:
+    """One request to the Hub's API or viewer, its answer limited to `API_MAX_BYTES`.
+    Anything other than an answer (no connection, say) raises the fetcher's error."""
+    try:
+        fetched = fe.fetch(url, should_stop=should_stop, max_bytes=API_MAX_BYTES)
     except fe.ServerAnswered as answer:
-        return answer.answered, None
+        return _Answer(answer.answered, None, _what_it_said(answer.body), answer.retry_after)
     try:
-        return 200, json.loads(fetched.data)
+        return _Answer(200, json.loads(fetched.data))
     except ValueError:
-        raise LabError(
-            "hub_unexpected",
-            f"The Hugging Face Hub's answer from {url} was not the JSON the lab expected.",
-            "Try again later; the Hub may be having trouble.",
-            status=502,
-        ) from None
+        raise _unexpected(url, "was not JSON") from None
+
+
+def _unexpected(what: str, how: str = "was not what the lab expected") -> LabError:
+    return LabError(
+        "hub_unexpected",
+        f"The Hugging Face Hub's answer to {what} {how}.",
+        "Try again later; the Hub may be having trouble or may have changed.",
+        status=502,
+    )
+
+
+def _is_busy(status: int) -> bool:
+    return status == 429 or (status >= 500 and status != 501)
+
+
+def _busy(answer: _Answer, what: str) -> LabError:
+    said = f" It said: {answer.said}" if answer.said else ""
+    wait = ""
+    if answer.retry_after and answer.retry_after.strip().isdecimal():
+        wait = f" The Hub asks for {int(answer.retry_after)} seconds' wait."
+    return LabError(
+        "hub_busy",
+        f"The Hugging Face Hub is busy or limiting requests (it answered {answer.status} to {what}).{said}",
+        f"The Hub is busy or limiting requests; wait a minute and try again.{wait}",
+        status=503,
+    )
+
+
+def _dict(value: object, what: str) -> dict:
+    if not isinstance(value, dict):
+        raise _unexpected(what)
+    return value
+
+
+def _list(value: object, what: str) -> list:
+    if not isinstance(value, list):
+        raise _unexpected(what)
+    return value
 
 
 # ---------------------------------------------------------------- what the Hub says about a dataset
@@ -120,12 +184,13 @@ def _licence(info: dict) -> str | None:
     if stated:
         name = card.get("license_name")
         return f"{stated} ({name})" if stated == "other" and isinstance(name, str) and name else str(stated)
-    tags = [tag.removeprefix("license:") for tag in info.get("tags") or [] if isinstance(tag, str) and tag.startswith("license:")]
+    tags = _tags(info, "license:")
     return ", ".join(tags) or None
 
 
 def _tags(info: dict, prefix: str) -> list[str]:
-    return [tag.removeprefix(prefix) for tag in info.get("tags") or [] if isinstance(tag, str) and tag.startswith(prefix)]
+    tags = info.get("tags") if isinstance(info.get("tags"), list) else []
+    return [tag.removeprefix(prefix) for tag in tags if isinstance(tag, str) and tag.startswith(prefix)]
 
 
 _MORE = re.compile(r"\s*…\s*See the full description on the dataset page:.*$", re.DOTALL)
@@ -134,7 +199,8 @@ _MORE = re.compile(r"\s*…\s*See the full description on the dataset page:.*$",
 def _card_paragraphs(info: dict, count: int = CARD_PARAGRAPHS) -> list[str]:
     """The first paragraphs of the dataset card, as the Hub's API gives them (as plain
     text, already shortened by the Hub), with its layout whitespace taken out."""
-    text = _MORE.sub("", str(info.get("description") or ""))
+    description = info.get("description")
+    text = _MORE.sub("", description if isinstance(description, str) else "")
     paragraphs = []
     for block in re.split(r"\n\s*\n", text):
         cleaned = re.sub(r"[ \t]+", " ", block).strip()
@@ -160,48 +226,59 @@ def _gated_reason(info: dict) -> str | None:
 def _has_loading_script(info: dict, dataset_id: str) -> bool:
     """True if the dataset's files include a loading script (a Python file named after it)."""
     name = dataset_id.rsplit("/", 1)[-1]
-    files = {entry.get("rfilename") for entry in info.get("siblings") or [] if isinstance(entry, dict)}
-    return f"{name}.py" in files
+    siblings = info.get("siblings") if isinstance(info.get("siblings"), list) else []
+    return f"{name}.py" in {entry.get("rfilename") for entry in siblings if isinstance(entry, dict)}
+
+
+def _number(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def dataset_info(dataset_id: str, should_stop: Callable[[], bool] | None = None) -> dict:
     """The Hub's description of one dataset; `hub_not_found` (404) if the Hub has none
-    it will show without signing in."""
-    status, info = _get_json(f"{HUB_URL}/api/datasets/{_id_path(dataset_id)}", should_stop)
-    if status in (401, 403, 404) or (status == 200 and not isinstance(info, dict)):
+    it will show without signing in, `hub_busy` (503) if it is busy."""
+    what = f"a question about {dataset_id}"
+    answer = _get(f"{HUB_URL}/api/datasets/{_id_path(dataset_id)}", should_stop)
+    if answer.status in (401, 403, 404):
         raise LabError(
             "hub_not_found",
             f"The Hugging Face Hub has no public dataset called {dataset_id}.",
             "Check the spelling; a private dataset cannot be read by the lab.",
             status=404,
         )
-    if status != 200:
-        raise LabError(
-            "hub_unexpected",
-            f"The Hugging Face Hub answered {status} when asked about {dataset_id}.",
-            "Try again later; the Hub may be having trouble.",
-            status=502,
-        )
-    return info
+    if _is_busy(answer.status):
+        raise _busy(answer, what)
+    if answer.status != 200:
+        raise _unexpected(what, f"was {answer.status}")
+    return _dict(answer.value, what)
+
+
+def _canonical_id(info: dict, asked: str) -> str:
+    """The name the Hub knows the dataset by now (it redirects an old name to it)."""
+    current = info.get("id")
+    try:
+        return check_hub_id(current) if isinstance(current, str) else asked
+    except ValueError:
+        raise _unexpected(f"a question about {asked}", "named it in a form the lab does not accept") from None
 
 
 # ---------------------------------------------------------------- searching
 
 
-def search(query: str, limit: int = 20) -> list[dict]:
-    """Public datasets on the Hub matching `query`, as the Hub orders them. Datasets the
-    Hub tags only with modalities other than text (images, audio) are left out; one with
-    no modality tags is kept, since many text datasets have none."""
+def search(query: str, limit: int = 20) -> dict:
+    """Public datasets on the Hub matching `query`, as the Hub orders them:
+    {"results": [...], "filtered": how many the Hub gave that were left out}. Datasets
+    the Hub tags only with modalities other than text (images, audio) are left out, as
+    are private ones; one with no modality tags is kept, since many text datasets have
+    none."""
     if not 1 <= limit <= SEARCH_LIMIT:
         raise LabError("hub_bad_limit", f"A search can ask for 1 to {SEARCH_LIMIT} results.", status=422)
-    status, found = _get_json(f"{HUB_URL}/api/datasets?{urlencode({'search': query, 'limit': limit})}")
-    if status != 200 or not isinstance(found, list):
-        raise LabError(
-            "hub_unexpected",
-            f"The Hugging Face Hub's search answered {status}." if status != 200 else "The Hub's search gave no list.",
-            "Try again later; the Hub may be having trouble.",
-            status=502,
-        )
+    answer = _get(f"{HUB_URL}/api/datasets?{urlencode({'search': query, 'limit': limit})}")
+    if _is_busy(answer.status):
+        raise _busy(answer, "a search")
+    if answer.status != 200:
+        raise _unexpected("a search", f"was {answer.status}")
+    found = _list(answer.value, "a search")
     results = []
     for info in found:
         if not isinstance(info, dict) or not isinstance(info.get("id"), str) or info.get("private"):
@@ -215,8 +292,8 @@ def search(query: str, limit: int = 20) -> list[dict]:
         results.append({
             "id": info["id"],
             "description": paragraphs[0][:300] if paragraphs else "",
-            "downloads": info.get("downloads"),
-            "likes": info.get("likes"),
+            "downloads": _number(info.get("downloads")),
+            "likes": _number(info.get("likes")),
             "licence": _licence(info),
             "rows": sizes[0] if sizes else None,  # the Hub's size category, such as "1M<n<10M"
             "modalities": modalities,
@@ -224,7 +301,7 @@ def search(query: str, limit: int = 20) -> list[dict]:
             "gated_reason": reason,
             "url": page_url(info["id"]),
         })  # fmt: skip
-    return results
+    return {"results": results, "filtered": len(found) - len(results)}
 
 
 def _columns(features: dict) -> list[dict]:
@@ -235,73 +312,155 @@ def _columns(features: dict) -> list[dict]:
     return described
 
 
-# ---------------------------------------------------------------- one dataset, in detail
+# ---------------------------------------------------------------- the dataset viewer
 
 
-def _no_conversion(dataset_id: str, script: bool) -> str:
+def _no_conversion(dataset_id: str, script: bool, said: str | None = None) -> str:
+    viewer = f" (the Hub's viewer said: {said})" if said else ""
     if script:
         return (
             f"{dataset_id} is made by a loading script (code that would have to be run), and the Hub has not "
-            "converted it to Parquet files. The lab never runs a dataset's code, so it cannot be used."
+            f"converted it to Parquet files{viewer}. The lab never runs a dataset's code, so it cannot be used."
         )
-    return f"The Hub has not converted {dataset_id} to Parquet files (or could not), so the lab cannot read its rows."
+    return f"The Hub has not converted {dataset_id} to Parquet files{viewer}, so the lab cannot read its rows."
 
 
-def _viewer_info(dataset_id: str, config: str | None = None, should_stop=None) -> dict | None:
-    """The viewer's `/info`: {config: {"features", "splits"}}, or None if it has none."""
-    query = {"dataset": dataset_id, **({"config": config} if config is not None else {})}
-    status, answer = _get_json(_viewer("info", **query), should_stop)
-    found = answer.get("dataset_info") if status == 200 and isinstance(answer, dict) else None
-    if not isinstance(found, dict) or not found:
-        return None
+def _viewer_get(endpoint: str, dataset_id: str, script: bool, should_stop=None, **query: str) -> object:
+    """The viewer's answer to `endpoint` about `dataset_id` (and `config`/`split`, when
+    given), read by the rules in the module docstring."""
+    answer = _get(_viewer(endpoint, dataset=dataset_id, **query), should_stop)
+    what = f"the viewer's {endpoint} for {dataset_id}"
+    if answer.status == 200:
+        return answer.value
+    if _is_busy(answer.status):
+        raise _busy(answer, what)
+    if answer.status == 501 or (answer.status == 404 and not query):
+        raise LabError("hub_no_parquet", _no_conversion(dataset_id, script, answer.said), "Choose another dataset.", status=409)
+    if answer.status == 404 and "split" in query:
+        raise _not_found("split", query["split"], dataset_id)
+    if answer.status == 404:
+        raise _not_found("configuration", query.get("config", ""), dataset_id)
+    said = f" ({answer.said})" if answer.said else ""
+    raise _unexpected(what, f"was {answer.status}{said}")
+
+
+def _not_found(what: str, name: str, dataset_id: str, choices: list[str] | None = None) -> LabError:
+    code = "hub_split_not_found" if what == "split" else "hub_config_not_found"
+    hint = f"Choose one of: {', '.join(choices[:10])}." if choices else f"Open {dataset_id} to see its {what}s."
+    return LabError(code, f"{dataset_id} has no {what} called {name}.", hint, status=404)
+
+
+def _splits(dataset_id: str, script: bool, should_stop=None) -> dict[str, list[str]]:
+    """The dataset's own list of configurations and their splits, from `/splits`."""
+    what = f"the viewer's splits for {dataset_id}"
+    answer = _dict(_viewer_get("splits", dataset_id, script, should_stop), what)
+    found: dict[str, list[str]] = {}
+    for entry in _list(answer.get("splits"), what):
+        entry = _dict(entry, what)
+        config, split = entry.get("config"), entry.get("split")
+        if not (isinstance(config, str) and isinstance(split, str)):
+            raise _unexpected(what)
+        found.setdefault(config, []).append(split)
+    if not found:
+        raise LabError("hub_no_parquet", _no_conversion(dataset_id, script), "Choose another dataset.", status=409)
+    return found
+
+
+def _check_choice(dataset_id: str, splits: dict[str, list[str]], config: str | None, split: str | None) -> None:
+    """Refuse, by name, a configuration or split the dataset does not have."""
+    if config is not None and config not in splits:
+        raise _not_found("configuration", config, dataset_id, list(splits))
+    if split is not None:
+        names = splits[config] if config is not None else next(iter(splits.values()))
+        if split not in names:
+            raise _not_found("split", split, dataset_id, names)
+
+
+def _viewer_info(dataset_id: str, script: bool, should_stop=None, config: str | None = None) -> dict:
+    """The viewer's `/info`: {config: {"features": {...}, "splits": {...}}}."""
+    what = f"the viewer's info for {dataset_id}"
+    query = {"config": config} if config is not None else {}
+    found = _dict(_dict(_viewer_get("info", dataset_id, script, should_stop, **query), what).get("dataset_info"), what)
     if config is not None and "features" in found:  # asked for one configuration: given bare
         found = {config: found}
-    return {name: entry for name, entry in found.items() if isinstance(entry, dict)}
+    configs = {}
+    for name, entry in found.items():
+        entry = _dict(entry, what)
+        configs[name] = {
+            "features": _dict(entry.get("features") or {}, what),
+            "splits": _dict(entry.get("splits") or {}, what),
+        }
+    if not configs:
+        raise LabError("hub_no_parquet", _no_conversion(dataset_id, script), "Choose another dataset.", status=409)
+    return configs
 
 
-def _parquet_listing(dataset_id: str, config: str | None = None, should_stop=None) -> tuple[list[dict], bool] | None:
-    """The viewer's converted files [{config, split, url, filename, size}] (only those
-    under this dataset's own address on the Hub) and whether the conversion is partial
-    (the viewer converts only the start of a very large dataset); None if there is none."""
-    query = {"dataset": dataset_id, **({"config": config} if config is not None else {})}
-    status, answer = _get_json(_viewer("parquet", **query), should_stop)
-    if status != 200 or not isinstance(answer, dict) or not isinstance(answer.get("parquet_files"), list):
-        return None
-    own = page_url(dataset_id) + "/"
+def _own_file(url: str, dataset_id: str) -> bool:
+    """True for a file of this dataset on the Hub: under its `/resolve/` address, with no
+    `.` or `..` part that could lead elsewhere."""
+    if not url.startswith(page_url(dataset_id) + "/resolve/"):
+        return False
+    try:
+        parts = unquote(urlsplit(url).path).split("/")
+    except ValueError:
+        return False
+    return "." not in parts and ".." not in parts
+
+
+def _parquet_listing(dataset_id: str, script: bool, should_stop=None, config: str | None = None) -> tuple[list[dict], bool]:
+    """The viewer's converted files [{config, split, url, filename, size}] (only files of
+    this dataset on the Hub, see `_own_file`) and whether the conversion is partial (the
+    viewer converts only the start of a very large dataset)."""
+    what = f"the viewer's Parquet files for {dataset_id}"
+    query = {"config": config} if config is not None else {}
+    answer = _dict(_viewer_get("parquet", dataset_id, script, should_stop, **query), what)
     files = []
-    for entry in answer["parquet_files"]:
-        if not isinstance(entry, dict) or not isinstance(entry.get("url"), str) or not isinstance(entry.get("size"), int):
+    for entry in _list(answer.get("parquet_files"), what):
+        if not isinstance(entry, dict) or not isinstance(entry.get("url"), str) or _number(entry.get("size")) is None:
             continue
         # A listing names files to fetch; only files of this dataset on the Hub are taken.
-        if not entry["url"].startswith(own):
-            continue
-        files.append(entry)
+        if _own_file(entry["url"], dataset_id):
+            files.append(entry)
     files.sort(key=lambda entry: (str(entry.get("config")), str(entry.get("split")), str(entry.get("filename"))))
     return files, bool(answer.get("partial"))
+
+
+def _conversion_revision(dataset_id: str, should_stop=None) -> str | None:
+    """The commit of the Hub's Parquet conversion (the `refs/convert/parquet` branch)."""
+    answer = _get(f"{HUB_URL}/api/datasets/{_id_path(dataset_id)}/revision/{quote('refs/convert/parquet', safe='')}", should_stop)
+    if _is_busy(answer.status):
+        raise _busy(answer, f"a question about {dataset_id}'s Parquet conversion")
+    sha = answer.value.get("sha") if answer.status == 200 and isinstance(answer.value, dict) else None
+    return sha if isinstance(sha, str) else None
+
+
+# ---------------------------------------------------------------- one dataset, in detail
 
 
 def dataset_detail(dataset_id: str, config: str | None = None, split: str | None = None) -> dict:
     """One dataset: licence, card, whether it can be fetched, its configurations with
     their splits (rows, sizes, Parquet files) and columns, and a preview of the first
     `PREVIEW_ROWS` rows of `config`/`split` (by default the first of each)."""
-    dataset_id = checked_id(dataset_id)
+    asked = checked_id(dataset_id)
     if config is not None:
         config = _checked_name(config, "configuration")
     if split is not None:
         split = _checked_name(split, "split")
-    info = dataset_info(dataset_id)
+    info = dataset_info(asked)
+    dataset_id = _canonical_id(info, asked)
     reason = _gated_reason(info)
     script = _has_loading_script(info, dataset_id)
     licence = _licence(info)
     detail = {
         "id": dataset_id,
+        "renamed_from": asked if dataset_id != asked else None,
         "url": page_url(dataset_id),
-        "revision": info.get("sha"),
+        "revision": info.get("sha") if isinstance(info.get("sha"), str) else None,
         "licence": licence,
         "licence_note": None if licence else "The dataset's card states no licence.",
         "card": _card_paragraphs(info),
-        "downloads": info.get("downloads"),
-        "likes": info.get("likes"),
+        "downloads": _number(info.get("downloads")),
+        "likes": _number(info.get("likes")),
         "gated": reason is not None,
         "gated_reason": reason,
         "loading_script": script,
@@ -313,30 +472,56 @@ def dataset_detail(dataset_id: str, config: str | None = None, split: str | None
     }
     if reason is not None:
         return detail  # its files are not fetched, nor its rows previewed
-    configs = _viewer_info(dataset_id)
-    listing = _parquet_listing(dataset_id)
-    if configs is None or listing is None or not listing[0]:
+    try:
+        splits = _splits(dataset_id, script)
+        _check_choice(dataset_id, splits, config, split)
+        configs = _viewer_info(dataset_id, script)
+        files, partial = _parquet_listing(dataset_id, script)
+    except LabError as error:
+        if error.code != "hub_no_parquet":
+            raise
+        return {**detail, "reason": error.message}
+    if not files:
         return {**detail, "reason": _no_conversion(dataset_id, script)}
-    files, partial = listing
     for name, entry in configs.items():
-        splits = []
-        for split_name, numbers in (entry.get("splits") or {}).items():
-            mine = [file for file in files if file.get("config") == name and file.get("split") == split_name]
-            first = mine[0]["size"] if mine else None
-            splits.append({
-                "name": split_name,
-                "rows": numbers.get("num_examples") if isinstance(numbers, dict) else None,
-                "bytes": numbers.get("num_bytes") if isinstance(numbers, dict) else None,
-                "parquet_files": len(mine),
-                "parquet_bytes": sum(file["size"] for file in mine),
-                "fetchable": bool(mine) and first <= fe.MAX_BYTES,
-                "reason": None if mine and first <= fe.MAX_BYTES else (_too_large(first) if mine else "No Parquet files."),
-            })  # fmt: skip
-        detail["configs"].append({"name": name, "splits": splits, "columns": _columns(entry.get("features") or {})})
+        detail["configs"].append({
+            "name": name,
+            "splits": [_split_detail(split_name, numbers, [file for file in files if file.get("config") == name and file.get("split") == split_name])
+                       for split_name, numbers in entry["splits"].items()],
+            "columns": _columns(entry["features"]),
+        })  # fmt: skip
     detail.update(usable=True, reason=None, partial=partial)
     chosen = _choose(detail["configs"], config, split)
     detail["preview"] = _preview(dataset_id, *chosen)
     return detail
+
+
+def _split_detail(name: str, numbers: object, files: list[dict]) -> dict:
+    """One split as the detail shows it: what can be taken now, and why not all of it."""
+    numbers = numbers if isinstance(numbers, dict) else {}
+    sizes = [file["size"] for file in files]
+    fetchable = bool(sizes) and sizes[0] <= FILE_LIMIT
+    if not sizes:
+        reason = "No Parquet files."
+    elif not fetchable:
+        reason = _too_large(sizes[0], "first")
+    elif max(sizes) > FILE_LIMIT:
+        reason = (
+            f"Only the first part can be taken until downloads arrive: a later Parquet file is "
+            f"{max(sizes) / 1_000_000:.0f} MB, more than the {FILE_LIMIT // 1_000_000} MB the lab fetches in one go."
+        )
+    else:
+        reason = None
+    return {
+        "name": name,
+        "rows": _number(numbers.get("num_examples")),
+        "bytes": _number(numbers.get("num_bytes")),
+        "parquet_files": len(sizes),
+        "parquet_bytes": sum(sizes),
+        "largest_file_bytes": max(sizes) if sizes else None,
+        "fetchable": fetchable,
+        "reason": reason,
+    }
 
 
 def _choose(configs: list[dict], config: str | None, split: str | None) -> tuple[str, str, list[dict]]:
@@ -345,21 +530,11 @@ def _choose(configs: list[dict], config: str | None, split: str | None) -> tuple
         raise LabError("hub_config_not_found", "The dataset has no configurations.", status=404)
     by_name = {entry["name"]: entry for entry in configs}
     if config is not None and config not in by_name:
-        raise LabError(
-            "hub_config_not_found",
-            f"The dataset has no configuration called {config}.",
-            f"Choose one of: {', '.join(list(by_name)[:10])}.",
-            status=404,
-        )
+        raise _not_found("configuration", config, "The dataset", list(by_name))
     entry = by_name[config] if config is not None else configs[0]
     names = [item["name"] for item in entry["splits"]]
     if split is not None and split not in names:
-        raise LabError(
-            "hub_split_not_found",
-            f"The configuration {entry['name']} has no split called {split}.",
-            f"Choose one of: {', '.join(names[:10])}." if names else "It has no splits.",
-            status=404,
-        )
+        raise _not_found("split", split, f"The configuration {entry['name']}", names)
     if not names:
         raise LabError("hub_split_not_found", f"The configuration {entry['name']} has no splits.", status=404)
     return entry["name"], split if split is not None else names[0], entry["columns"]
@@ -367,13 +542,18 @@ def _choose(configs: list[dict], config: str | None, split: str | None) -> tuple
 
 def _preview(dataset_id: str, config: str, split: str, columns: list[dict]) -> dict:
     """The first rows of a split as the viewer gives them, text columns only, each read
-    by its rule (the text a dataset would take), cells cut at `PREVIEW_CHARS`."""
+    by its rule (the text a dataset would take), cells cut at `PREVIEW_CHARS`. A preview
+    the viewer cannot give says why instead."""
     text = [(column["name"], column["rule"]) for column in columns if column["text"]]
-    status, answer = _get_json(_viewer("first-rows", dataset=dataset_id, config=config, split=split))
     preview = {"config": config, "split": split, "columns": [name for name, _ in text], "rows": [], "reason": None}
-    if status != 200 or not isinstance(answer, dict) or not isinstance(answer.get("rows"), list):
-        return {**preview, "reason": f"The Hub gave no preview of this split (it answered {status})."}
-    for item in answer["rows"][:PREVIEW_ROWS]:
+    answer = _get(_viewer("first-rows", dataset=dataset_id, config=config, split=split))
+    rows = answer.value.get("rows") if answer.status == 200 and isinstance(answer.value, dict) else None
+    if not isinstance(rows, list):
+        said = f" It said: {answer.said}" if answer.said else ""
+        if _is_busy(answer.status):
+            return {**preview, "reason": f"The Hub is busy or limiting requests, so it gave no preview; try again in a minute.{said}"}
+        return {**preview, "reason": f"The Hub gave no preview of this split (it answered {answer.status}).{said}"}
+    for item in rows[:PREVIEW_ROWS]:
         row = item.get("row") if isinstance(item, dict) else None
         if isinstance(row, dict):
             preview["rows"].append({name: flatten(row.get(name), rule)[:PREVIEW_CHARS] for name, rule in text})
@@ -382,24 +562,29 @@ def _preview(dataset_id: str, config: str, split: str, columns: list[dict]) -> d
 
 # ---------------------------------------------------------------- fetching one split's text
 
+FILE_LIMIT = fe.MAX_BYTES  # the largest Parquet file `fetch_file` can bring in
 
-def _too_large(size: int) -> str:
-    return (
-        f"Its first Parquet file is {size / 1_000_000:.0f} MB, more than the {fe.MAX_BYTES // 1_000_000} MB "
-        "the lab fetches in one go. Choose a smaller split (validation splits are often small), or a smaller dataset."
-    )
+
+def _too_large(size: int, which: str | None = None) -> str:
+    subject = f"Its {which} Parquet file" if which else "This Parquet file"
+    return f"{subject} is {size / 1_000_000:.0f} MB, more than the {FILE_LIMIT // 1_000_000} MB the lab fetches in one go."
 
 
 def fetch_file(url: str, dest: Path, size: int, on_progress=None, should_stop=None) -> None:
     """Fetch one Parquet file of `size` bytes (as the Hub's listing gives it) to `dest`.
 
     The one step that brings a file's bytes in: the defensive fetcher, holding the file in
-    memory up to its 50 MB limit, so a larger file is refused (`hub_file_too_large`)
-    before any of it is fetched. Large files are for a resumable download to bring in,
-    replacing this function.
+    memory up to its 50 MB limit (`FILE_LIMIT`), so a larger file is refused
+    (`hub_file_too_large`) before any of it is fetched. Large files are for a resumable
+    download to bring in, replacing this function (and `FILE_LIMIT`).
     """
-    if size > fe.MAX_BYTES:
-        raise LabError("hub_file_too_large", _too_large(size), "Large datasets need a download, which the lab cannot do yet.")
+    if size > FILE_LIMIT:
+        raise LabError(
+            "hub_file_too_large",
+            _too_large(size),
+            "Choose a smaller split (validation splits are often small) or a smaller dataset; "
+            "large files need a download, which the lab cannot do yet.",
+        )
     fetched = fe.fetch(url, on_progress=on_progress, should_stop=should_stop)
     if len(fetched.data) != size:
         raise LabError(
@@ -410,45 +595,20 @@ def fetch_file(url: str, dest: Path, size: int, on_progress=None, should_stop=No
     dest.write_bytes(fetched.data)
 
 
-def _split_features(source, should_stop) -> tuple[dict, int | None]:
-    """The chosen configuration's columns and the split's row count, from the viewer."""
-    configs = _viewer_info(source.id, source.config, should_stop)
-    if configs is None:
-        return {}, None
-    entry = configs.get(source.config)
-    if entry is None:
-        raise LabError(
-            "hub_config_not_found",
-            f"{source.id} has no configuration called {source.config}.",
-            "Open the dataset to see its configurations.",
-            status=404,
-        )
-    splits = entry.get("splits") or {}
-    if source.split not in splits:
-        raise LabError(
-            "hub_split_not_found",
-            f"The configuration {source.config} of {source.id} has no split called {source.split}.",
-            "Open the dataset to see its splits.",
-            status=404,
-        )
-    numbers = splits[source.split]
-    return entry.get("features") or {}, numbers.get("num_examples") if isinstance(numbers, dict) else None
-
-
-def _chosen_columns(source, features: dict) -> list[tuple[str, Rule]]:
+def _chosen_columns(source, dataset_id: str, features: dict) -> list[tuple[str, Rule]]:
     chosen = []
     for name in source.chosen:
         if name not in features:
             raise LabError(
                 "hub_column_not_found",
-                f"{source.id} ({source.config}) has no column called {name!r}.",
+                f"{dataset_id} ({source.config}) has no column called {name!r}.",
                 f"Its columns: {', '.join(list(features)[:10])}.",
             )
         rule, kind = describe_column(features[name])
         if rule is None:
             raise LabError(
                 "hub_column_not_text",
-                f"The column {name!r} of {source.id} is {kind}, so it cannot be read as training text.",
+                f"The column {name!r} of {dataset_id} is {kind}, so it cannot be read as training text.",
                 "Choose a column of text.",
             )
         chosen.append((name, rule))
@@ -460,36 +620,51 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
     summary of where it came from (its provenance).
 
     `progress_for(stage, label)` gives a `(done, total)` callback; `decode(entry)` runs
-    `read_parquet` on one file (in the child process) and returns its result; `fetch` is
-    `fetch_file` (a test may pass another). Files are fetched in order, each decoded and
-    deleted before the next is fetched, and none is fetched once the text is full.
+    `hub_rows.read_parquet` on one file (in the child process) and returns its result;
+    `fetch` is `fetch_file` (a test may pass another). Files are fetched in order, each
+    decoded and deleted before the next is fetched, and none is fetched once the text is
+    full. A later file too large to fetch ends the taking there, keeping what was taken.
     """
     info = dataset_info(source.id, should_stop)
+    dataset_id = _canonical_id(info, source.id)
     reason = _gated_reason(info)
     if reason is not None:
-        raise LabError("hub_gated", f"{source.id} cannot be fetched. {reason}", f"See {page_url(source.id)}.", status=409)
-    script = _has_loading_script(info, source.id)
-    features, rows_total = _split_features(source, should_stop)
-    listing = _parquet_listing(source.id, source.config, should_stop)
-    if not features or listing is None:
-        raise LabError("hub_no_parquet", _no_conversion(source.id, script), "Choose another dataset.")
-    columns = _chosen_columns(source, features)
-    files = [file for file in listing[0] if file.get("config") == source.config and file.get("split") == source.split]
+        raise LabError("hub_gated", f"{dataset_id} cannot be fetched. {reason}", f"See {page_url(dataset_id)}.", status=409)
+    script = _has_loading_script(info, dataset_id)
+    _check_choice(dataset_id, _splits(dataset_id, script, should_stop), source.config, source.split)
+    entry = _viewer_info(dataset_id, script, should_stop, config=source.config).get(source.config)
+    if entry is None:
+        raise _not_found("configuration", source.config, dataset_id)
+    if source.split not in entry["splits"]:
+        raise _not_found("split", source.split, dataset_id)
+    numbers = entry["splits"][source.split]
+    rows_total = _number(numbers.get("num_examples")) if isinstance(numbers, dict) else None
+    columns = _chosen_columns(source, dataset_id, entry["features"])
+    listing, partial = _parquet_listing(dataset_id, script, should_stop, config=source.config)
+    files = [file for file in listing if file.get("config") == source.config and file.get("split") == source.split]
     if not files:
-        raise LabError("hub_no_parquet", _no_conversion(source.id, script), "Choose another dataset.")
+        raise LabError("hub_no_parquet", _no_conversion(dataset_id, script), "Choose another dataset.", status=409)
+    conversion = _conversion_revision(dataset_id, should_stop)
 
     name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}", "hub")
     text_path = resolve_inside(kept, f"{number}-{name}.txt")
     text_path.write_bytes(b"")
     written = rows = empty = 0
     full = False
+    stopped: str | None = None  # why the taking ended before the split did, other than the limit
     used = []
     for index, file in enumerate(files):
         if should_stop():
             raise fe.FetchStopped
-        label = f"{source.id} {source.config}/{source.split}, file {index + 1} of {len(files)}"
+        label = f"{dataset_id} {source.config}/{source.split}, file {index + 1} of {len(files)}"
         part = resolve_inside(kept, f".{number}-{index:04d}.parquet")
-        fetch(file["url"], part, file["size"], progress_for("download", label), should_stop)
+        try:
+            fetch(file["url"], part, file["size"], progress_for("download", label), should_stop)
+        except LabError as error:
+            if error.code != "hub_file_too_large" or not written:
+                raise
+            stopped = f"Stopped before file {index + 1} of {len(files)}: {error.message}"
+            break
         try:
             result = decode({
                 "file": str(part), "text": str(text_path), "columns": [list(column) for column in columns],
@@ -501,18 +676,28 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
         empty += result["empty"]
         written = result["written"]
         used.append({"url": file["url"], "bytes": file["size"]})
-        progress_for("rows", f"{source.id} {source.config}/{source.split}")(rows, rows_total)
+        progress_for("rows", f"{dataset_id} {source.config}/{source.split}")(rows, rows_total)
         if result["full"]:
             full = True
             break
     if written == 0:
         why = "the first row is larger than the limit set" if full else "the chosen columns are empty"
-        raise LabError("hub_no_text", f"No text was taken from {source.id}: {why}.", "Raise the limit, or choose other columns.")
-    every = not full and not listing[1]
+        raise LabError("hub_no_text", f"No text was taken from {dataset_id}: {why}.", "Raise the limit, or choose other columns.")
+    complete = rows_total is not None and rows == rows_total
     of = f" of {rows_total:,}" if rows_total is not None else ""
+    if full:
+        note = f"Stopped at the limit of {source.max_bytes:,} bytes of text."
+    elif stopped is not None:
+        note = stopped
+    elif partial and not complete:
+        note = "The Hub converted only the start of this split to Parquet files."
+    else:
+        note = None
     summary = {
-        "hub_id": source.id,
-        "revision": info.get("sha"),
+        "hub_id": dataset_id,
+        "renamed_from": source.id if dataset_id != source.id else None,
+        "revision": info.get("sha") if isinstance(info.get("sha"), str) else None,
+        "parquet_revision": conversion,
         "config": source.config,
         "split": source.split,
         "columns": [name for name, _ in columns],
@@ -520,13 +705,14 @@ def gather(source, kept: Path, number: int, should_stop, progress_for, decode, f
         "rows": rows,
         "rows_total": rows_total,
         "empty_rows": empty,
-        "complete": every,
-        "taken": f"all {rows:,} rows" if every else f"first {rows:,} rows{of}",
+        "complete": complete,
+        "taken": f"all {rows:,} rows" if complete else f"first {rows:,} rows{of}",
+        "note": note,
         "max_bytes": source.max_bytes,
         "bytes": written,
         "licence": _licence(info),
         "fetched_at": _now(),
-        "url": page_url(source.id),
+        "url": page_url(dataset_id),
         "parquet_files": used,
     }
     return text_path, summary
