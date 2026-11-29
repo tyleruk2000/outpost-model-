@@ -20,6 +20,7 @@ import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
 import type { Token } from "../../api/types";
 import { HeatLegend, Heatmap, stepOf } from "../../components/Heatmap";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
+import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import { formatPercent } from "./odds";
@@ -326,6 +327,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition }: S
       topics={["attention"]}
     >
       {content}
+      <SeeElsewhere topic="forward-pass" />
       <ReproduceThis name="attention_row" request={snippetPrompt(inputs, result.tokens, { position, layer: opened?.layer ?? 0, head: opened?.head ?? 0 })} />
     </Panel>
   );

@@ -1,0 +1,23 @@
+.settings-card {
+  min-inline-size: 0;
+  max-inline-size: var(--measure);
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.settings-steps {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-6);
+}
+
+.settings-reply {
+  margin-block-start: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

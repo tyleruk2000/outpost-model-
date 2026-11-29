@@ -19,6 +19,19 @@ export const entries: Record<StartTopic, ExplainEntry> = {
       "Every screen says what it shows and where in the code it happens.",
     ].join("\n\n"),
   },
+  application_stack: {
+    title: "From a chat message to next-token odds",
+    body: [
+      "When you send a message in Chat, the browser sends the conversation to the lab’s Python server. The server lays it out as tokens and asks your saved model to predict what comes next.",
+      "At the bottom of the stack, each token has a vector of width `C`. The code below takes the vectors after the last block, applies layer norm if enabled and turns each one into `V` scores, one per token in the vocabulary. The sampler uses the scores at the last position to choose the next token.",
+      "Try opening Walkthrough at the Models layer to see the scores for a real prompt. A document-search app can also look up passages and add them to a prompt before this calculation. The lab’s Chat uses the conversation itself.",
+    ].join("\n\n"),
+    excerpt: "unembed",
+  },
+  resources: {
+    title: "Where to look next",
+    body: "Choose a topic that matches what you are trying in the lab. Each checked entry suggests something to look for there and explains when the other tool can help. Its date records when someone read the linked page. Opening a link takes you to that tool’s own site.",
+  },
   the_model: {
     title: "A transformer block",
     body: [

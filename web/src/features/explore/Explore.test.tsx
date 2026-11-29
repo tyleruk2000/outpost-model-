@@ -256,6 +256,7 @@ describe("Explore", () => {
     renderAt("/explore");
     const attention = await screen.findByRole("region", { name: "Attention" });
     const head = await within(attention).findByRole("button", { name: /Layer 2, head 1/ });
+    expect(within(attention).getByRole("link", { name: "Transformer Explainer" })).toBeInTheDocument();
     await userEvent.click(head);
     await waitFor(() => expect(partsOf(requests, "attention_layer")[0]).toMatchObject({ layer: 1, head: 0 }));
     expect(await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ })).toBeInTheDocument();

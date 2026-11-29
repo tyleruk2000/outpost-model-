@@ -25,6 +25,7 @@ import type { ExplainTopic } from "../../content/explain";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
+import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetQuery } from "../datasets/queries";
 import { defaultPrompt } from "../explore/state";
@@ -516,6 +517,7 @@ export function Timeline() {
   return (
     <Page title={title} lede={lede}>
       {body}
+      <SeeElsewhere topic="timeline" />
       <section className="run-explain" aria-label="What you are looking at">
         <div className="explain-pair">
           {topics.map((topic) => (

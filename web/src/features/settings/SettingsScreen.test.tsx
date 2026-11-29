@@ -1,0 +1,154 @@
+// @vitest-environment-options {"url":"http://localhost:9074/settings"}
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { fakeFetch, type Routes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { SettingsScreen } from "./SettingsScreen";
+
+const model = "lab-9cb853";
+const secondModel = "lab-6280df";
+
+function openSettings(routes: Routes = {}) {
+  const network = fakeFetch({
+    "/api/settings": { body: { openai_api: true } },
+    "/v1/models": { body: { object: "list", data: [model, secondModel].map((id) => ({ id, object: "model", created: 10, owned_by: "model-lab" })) } },
+    "/api/source/generate_loop": { body: { name: "generate_loop", file: "model/sampling.py", start_line: 1, code: "yield step" } },
+    ...routes,
+  });
+  renderWithApp(<SettingsScreen />);
+  return network;
+}
+
+it("reads the saved switch, shows the loopback address with this page's port and explains how to turn it on", async () => {
+  const net = openSettings({ "/api/settings": { body: { openai_api: false } } });
+  expect(await screen.findByRole("switch", { name: "Chat API" })).not.toBeChecked();
+  expect(screen.getByText("http://127.0.0.1:9074/v1")).toBeInTheDocument();
+  expect(screen.getByText(/turn on the chat api/i)).toBeInTheDocument();
+  expect(screen.getByText(/answers from your library/i)).toBeInTheDocument();
+  expect(screen.getByText(/more options/i)).toBeInTheDocument();
+  expect(screen.getByText("Server address")).toBeInTheDocument();
+  expect(screen.getByText("Write answers")).toBeInTheDocument();
+  expect(screen.getByText(/continuations/i)).toBeInTheDocument();
+  expect(net.mock.calls.some(([path]) => String(path).startsWith("/v1"))).toBe(false);
+});
+
+it("saves both switch positions, lists the server's names and removes the test form when switched off", async () => {
+  const put = vi.fn((init?: RequestInit) => ({ body: JSON.parse(String(init?.body)) }));
+  const user = userEvent.setup();
+  openSettings({ "/api/settings": { body: { openai_api: false } }, "PUT /api/settings": put });
+  const toggle = await screen.findByRole("switch", { name: "Chat API" });
+  await user.click(toggle);
+  expect(await screen.findByRole("option", { name: secondModel })).toBeInTheDocument();
+  expect(toggle).toBeChecked();
+  expect(JSON.parse(String(put.mock.calls[0]?.[0]?.body))).toEqual({ openai_api: true });
+  await user.click(toggle);
+  await waitFor(() => expect(toggle).not.toBeChecked());
+  expect(JSON.parse(String(put.mock.calls[1]?.[0]?.body))).toEqual({ openai_api: false });
+  expect(screen.queryByRole("button", { name: "Try it" })).toBeNull();
+});
+
+it("posts exactly one chosen model and message on Try it and shows its reply", async () => {
+  const user = userEvent.setup();
+  const completion = vi.fn((_init?: RequestInit) => ({ body: { model: secondModel, choices: [{ message: { role: "assistant", content: "the wet leaves" } }] } }));
+  openSettings({ "POST /v1/chat/completions": completion });
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Model" }), secondModel);
+  const message = screen.getByRole("textbox", { name: "Message" });
+  await user.clear(message);
+  expect(screen.getByRole("button", { name: "Try it" })).toBeDisabled();
+  await user.type(message, "Rain on");
+  expect(completion).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Try it" }));
+  expect(await screen.findByText("the wet leaves")).toBeInTheDocument();
+  expect(completion).toHaveBeenCalledTimes(1);
+  const request = completion.mock.calls[0]?.[0];
+  expect(JSON.parse(String(request?.body))).toMatchObject({ model: secondModel, stream: false, messages: [{ role: "user", content: "Rain on" }] });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), model);
+  expect(screen.queryByText("the wet leaves")).toBeNull();
+});
+
+it("shows settings loading and read failures, and the empty model list after a retry", async () => {
+  let ready = false;
+  const user = userEvent.setup();
+  openSettings({
+    "/api/settings": () => ready ? { body: { openai_api: true } } : { status: 503, body: { error: { code: "offline", message: "Cannot read settings." } } },
+    "/v1/models": () => ({ body: { object: "list", data: [] } }),
+  });
+  expect(screen.getByText(/loading settings/i)).toBeInTheDocument();
+  expect(await screen.findByText("Cannot read settings.")).toBeInTheDocument();
+  ready = true;
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(/no models yet/i)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /train/i })).toHaveAttribute("href", "/train");
+});
+
+it("shows failures from saving the switch and leaves its saved position visible", async () => {
+  openSettings({ "PUT /api/settings": { status: 500, body: { error: { message: "Settings could not be saved.", code: "internal_error" } } } });
+  const toggle = await screen.findByRole("switch", { name: "Chat API" });
+  await userEvent.click(toggle);
+  expect(await screen.findByText("Settings could not be saved.")).toBeInTheDocument();
+  expect(toggle).toBeChecked();
+});
+
+it("shows the model list error and retries it on request", async () => {
+  let attempts = 0;
+  openSettings({ "/v1/models": () => ++attempts === 1
+    ? { status: 503, body: { error: { type: "server_error", code: "unavailable", message: "Model list unavailable." } } }
+    : { body: { object: "list", data: [{ id: model }] } } });
+  expect(await screen.findByText("Model list unavailable.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("option", { name: model })).toBeInTheDocument();
+});
+
+it("shows the server's completion error and explains a successful reply with empty content", async () => {
+  let attempts = 0;
+  openSettings({ "POST /v1/chat/completions": () => ++attempts === 1
+    ? { status: 404, body: { error: { message: "The checkpoint has gone.", type: "invalid_request_error", code: "model_not_found" } } }
+    : { body: { model, choices: [{ message: { role: "assistant", content: "" } }] } } });
+  const button = await screen.findByRole("button", { name: "Try it" });
+  await userEvent.click(button);
+  expect(await screen.findByText("The checkpoint has gone.")).toBeInTheDocument();
+  await userEvent.click(button);
+  expect(await screen.findByText(/returned an empty line/i)).toBeInTheDocument();
+  expect(screen.queryByText("The checkpoint has gone.")).toBeNull();
+});
+
+it("shows progress while loading model names and prevents a second send while a reply is pending", async () => {
+  let listReady!: (response: { body: unknown }) => void;
+  let replyReady!: (response: { body: unknown }) => void;
+  const completion = vi.fn(() => new Promise<{ body: unknown }>((resolve) => { replyReady = resolve; }));
+  openSettings({
+    "/v1/models": () => new Promise((resolve) => { listReady = resolve; }),
+    "POST /v1/chat/completions": completion,
+  });
+  expect(await screen.findByText(/loading model names/i)).toBeInTheDocument();
+  listReady({ body: { object: "list", data: [{ id: model }] } });
+  const button = await screen.findByRole("button", { name: "Try it" });
+  await userEvent.click(button);
+  expect(await screen.findByText(/waiting for the reply/i)).toBeInTheDocument();
+  expect(button).toBeEnabled();
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).toHaveFocus();
+  await userEvent.click(button);
+  expect(completion).toHaveBeenCalledTimes(1);
+  replyReady({ body: { model, choices: [{ message: { role: "assistant", content: "another word" } }] } });
+  expect(await screen.findByText("another word")).toBeInTheDocument();
+});
+
+it("keeps the saving switch keyboard-focusable and ignores repeat activation", async () => {
+  let save!: (response: { body: { openai_api: boolean } }) => void;
+  const put = vi.fn(() => new Promise<{ body: { openai_api: boolean } }>((resolve) => { save = resolve; }));
+  openSettings({ "/api/settings": { body: { openai_api: false } }, "PUT /api/settings": put });
+  const user = userEvent.setup();
+  const toggle = await screen.findByRole("switch", { name: "Chat API" });
+  toggle.focus();
+  await user.keyboard("[Space]");
+  expect(await screen.findByText(/saving the setting/i)).toBeInTheDocument();
+  expect(toggle).toBeEnabled();
+  expect(toggle).toHaveAttribute("aria-disabled", "true");
+  await user.keyboard("[Space]");
+  expect(put).toHaveBeenCalledTimes(1);
+  save({ body: { openai_api: true } });
+  await waitFor(() => expect(toggle).toBeChecked());
+  expect(toggle).toHaveFocus();
+});

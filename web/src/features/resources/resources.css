@@ -1,0 +1,18 @@
+.resource-group {
+  max-inline-size: var(--measure);
+}
+
+.resource-group .elsewhere__list {
+  margin-block-start: var(--space-2);
+}
+
+.resource-group .elsewhere__item {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.resource-group .elsewhere__link {
+  justify-self: start;
+}

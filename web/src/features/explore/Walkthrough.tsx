@@ -38,14 +38,6 @@ import { TraceValue } from "./TraceValue";
 import { blockCount, firstStepOfBlock, groupSteps, nextStep, prevStep, removedParts, STAGE_TOPIC, stageOf } from "./walk";
 import "./walkthrough.css";
 
-/** Where the flow view's idea came from; linked, never fetched. */
-export const TRANSFORMER_EXPLAINER = {
-  title: "Transformer Explainer",
-  href: "https://poloclub.github.io/transformer-explainer/",
-  what: "Polo Club of Data Science's interactive diagram of GPT-2 running in the browser, which gave this flow view its idea: look at how it lays out attention, and at its temperature slider.",
-  checked: "2026-11-29",
-};
-
 /** Keys a control keeps for itself: the panel's own arrow keys stand aside for them. */
 const OWN_ARROWS = "input, select, textarea, [contenteditable], [data-own-arrows], pre";
 
@@ -208,7 +200,7 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
             The idea for this diagram comes from Transformer Explainer by the Polo Club of Data Science at Georgia Tech (MIT licence); it is drawn here from your own
             model's numbers, with none of its code.
           </p>
-          <SeeElsewhere links={[TRANSFORMER_EXPLAINER]} />
+          <SeeElsewhere topic="forward-pass" />
         </section>
 
         <div className="walk__controls">

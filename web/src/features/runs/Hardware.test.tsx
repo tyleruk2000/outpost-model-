@@ -154,6 +154,7 @@ describe("Hardware section", () => {
     fakeFetch(routes([]));
     const { unmount } = renderRun();
     expect(await (await hardwareSection()).findByRole("heading", { name: "No readings yet" })).toBeInTheDocument();
+    expect((await hardwareSection()).getByRole("link", { name: "TensorBoard Profiler" })).toBeInTheDocument();
     unmount();
     fakeFetch(routes([], run({ status: "finished", step: 500 })));
     renderRun();

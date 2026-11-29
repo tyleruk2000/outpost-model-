@@ -106,6 +106,7 @@ describe("Walkthrough", () => {
     renderWalkthrough();
     await screen.findByTestId("walk-current");
     expect(traces).toEqual([{ run_id: RUN, step: 200, ids: [1, 2, 3, 4], position: 3, head: 0 }]);
+    expect(screen.getByRole("link", { name: "Transformer Explainer" })).toBeInTheDocument();
   });
 
   it("steps through every step in order and stops at both ends", async () => {

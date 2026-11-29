@@ -38,3 +38,7 @@
 .elsewhere__checked {
   color: var(--ink-3);
 }
+
+.elsewhere__checked time {
+  font-family: var(--font-mono);
+}

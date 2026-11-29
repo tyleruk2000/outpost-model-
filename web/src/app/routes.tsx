@@ -60,6 +60,21 @@ export const appRoutes: RouteObject[] = [
             lazy: async () => ({ Component: (await import("../features/downloads/DownloadDetail")).DownloadDetail }),
             HydrateFallback: () => <Loading label="Loading the download" />,
           },
+          {
+            path: "map",
+            lazy: async () => ({ Component: (await import("../features/map/MapScreen")).MapScreen }),
+            HydrateFallback: () => <Loading label="Loading map" />,
+          },
+          {
+            path: "resources",
+            lazy: async () => ({ Component: (await import("../features/resources/Resources")).Resources }),
+            HydrateFallback: () => <Loading label="Loading resources" />,
+          },
+          {
+            path: "settings",
+            lazy: async () => ({ Component: (await import("../features/settings/SettingsScreen")).SettingsScreen }),
+            HydrateFallback: () => <Loading label="Loading settings" />,
+          },
           { path: "*", element: <NotFound /> },
         ],
       },

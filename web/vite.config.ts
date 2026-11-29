@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// The lab's API server; the dev server forwards every /api request to it, so the
+// The lab's API server; the dev server forwards /api and /v1 requests to it, so the
 // browser only ever talks to one origin on this machine.
 const API = "http://127.0.0.1:8321";
 
@@ -12,6 +12,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
+      "/v1": { target: API, changeOrigin: false },
       "/api": {
         target: API,
         changeOrigin: false,

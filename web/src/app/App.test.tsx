@@ -1,9 +1,10 @@
 import { screen } from "@testing-library/react";
 import { render } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeEventSource, fakeFetch } from "../test/fakes";
+import { layers } from "../features/map/layers";
 import { testQueryClient } from "../test/render";
 import { appRoutes, navItems } from "./routes";
 
@@ -32,6 +33,17 @@ describe("routes", () => {
   it.each(navItems.map((item) => [item.label, item.path]))("has a page for %s", async (label, path) => {
     renderAt(path);
     expect(await screen.findByRole("heading", { level: 1, name: label })).toBeInTheDocument();
+  });
+
+  it("links each available Map destination to a registered screen", () => {
+    for (const layer of layers) {
+      for (const link of layer.links) {
+        if (link.document) continue;
+        const match = matchRoutes(appRoutes, link.href)?.at(-1);
+        expect(match, link.label).toBeDefined();
+        expect(match?.route.path, link.label).not.toBe("*");
+      }
+    }
   });
 
   it("says when a page does not exist", async () => {

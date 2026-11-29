@@ -160,6 +160,7 @@ describe("Train", () => {
     fakeFetch(routes({ "/api/datasets": { body: [] } }));
     renderTrain();
     expect(await screen.findByRole("heading", { name: "Nothing to train on yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "TensorFlow Playground" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Make a dataset" })).toHaveAttribute("href", "/datasets");
   });
 

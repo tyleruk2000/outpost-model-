@@ -18,6 +18,7 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes, formatCount } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
 import { Page } from "../../components/Page";
+import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { switchIsOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
@@ -364,6 +365,7 @@ export function CompareRuns() {
       ) : (
         <CompareView ids={ids} />
       )}
+      <SeeElsewhere topic="comparison" />
       <ExplainPanel topic="compare_runs" />
     </Page>
   );

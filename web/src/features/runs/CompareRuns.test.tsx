@@ -101,6 +101,7 @@ describe("Compare runs", () => {
     fakeFetch(compareRoutes());
     renderAt(`/runs/compare?ids=${A}`);
     expect(await screen.findByRole("heading", { name: "Choose two or more runs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "trackio" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Choose runs" })).toHaveAttribute("href", "/runs");
   });
 

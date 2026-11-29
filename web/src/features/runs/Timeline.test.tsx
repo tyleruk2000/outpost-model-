@@ -387,6 +387,7 @@ describe("Timeline", () => {
     fakeServer({ run: makeRun([500], { snapshots: [] }) });
     renderAt();
     expect(await screen.findByText("Too few saved steps to watch")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "TensorBoard" })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Train again with a snapshot every 25 steps" });
     const address = new URL(link.getAttribute("href") ?? "", "http://lab");
     expect(address.pathname).toBe("/train");

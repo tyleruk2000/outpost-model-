@@ -25,6 +25,14 @@ How Explore and Chat talk to a trained model of any kind: tokenise, describe its
 run a forward pass and return its insides. See
 [adding a model kind](adding-a-model-kind.md).
 
+### API (application programming interface)
+
+An agreed way for one program to ask another to do something. The lab’s chat API lets a program on the same machine list models and request a continuation.
+
+### Application stack
+
+The parts that work together to make an application, from the weights that score tokens to the interface where a person types. The Map groups them by the job each part does.
+
 ### Attention
 
 The step in each block where every token gathers information from itself and the tokens
@@ -48,6 +56,10 @@ each on `C / H` of the numbers. The width must divide evenly between them. See
 For one head, the `(T, T)` table of weights saying how much each token (row) attends to
 each token (column); each row sums to 1 and everything above the diagonal is 0. See
 [attention](concepts/attention.md).
+
+### Backend
+
+The part of an application that handles requests, reads or writes data, and returns results. In this lab, FastAPI handles HTTP requests and calls the Python code that trains and runs models.
 
 ### Batch
 
@@ -116,6 +128,10 @@ No causal mask trains a model without it. See [attention](concepts/attention.md)
 
 A tokeniser with one token per distinct character in the training text, plus the
 unknown token at id 0. See [tokens](concepts/tokens.md).
+
+### Chat completion
+
+A continuation generated from the messages a program sends to a model. The lab returns it as the next assistant message in the conversation.
 
 ### Checkpoint
 
@@ -253,6 +269,10 @@ to `C`, working on each token on its own. The
 only. See
 [the residual stream](concepts/residual-stream.md).
 
+### Fine-tuning
+
+Training an existing model further on examples chosen for a particular task. The weights at the start come from the earlier training.
+
 ### Firing rate (fires)
 
 How often a neuron fires: the share of every position read for its index where its
@@ -270,6 +290,10 @@ cloud near the middle close to 1 whatever its shape. See [embeddings](concepts/e
 
 A token chosen by you for a step instead of the one drawn. The random draw is still
 made, so later steps draw as they would have. See [sampling](concepts/sampling.md).
+
+### Frontend
+
+The part of an application a person interacts with. The lab’s React frontend takes input, requests results from the backend, and displays them.
 
 ### Gated dataset (gated)
 
@@ -367,6 +391,10 @@ Applying the final layer norm and output projection to the residual stream part-
 through the model, to see what it would guess if it stopped there. See
 [the residual stream](concepts/residual-stream.md).
 
+### Loopback
+
+A network address that points back to the same machine. A program connecting to the lab at 127.0.0.1 is connecting to the machine where that program runs.
+
 ### Loss
 
 One number for how wrong the model's guesses were on a batch; here, cross-entropy.
@@ -381,6 +409,10 @@ token with id `256 + i`. See [tokens](concepts/tokens.md).
 
 One sort of model the lab can train, with its own settings, training loop and loader;
 the hand-written GPT is the first. See [adding a model kind](adding-a-model-kind.md).
+
+### Model serving
+
+Making a loaded model available to other programs. With the lab’s chat API enabled, another program can send a prompt to a saved model and receive the text it generates.
 
 ### Nat (nats)
 
@@ -410,6 +442,10 @@ passages that made it fire most and its firing rate. Kept beside the checkpoint.
 
 The size of a vector or tensor: the square root of the sum of its numbers squared.
 See [the residual stream](concepts/residual-stream.md).
+
+### Orchestration
+
+Arranging the steps that answer a request. For example, a program might find passages, build a prompt from them and then ask a model to write a reply.
 
 ### Overfitting
 
@@ -470,6 +506,10 @@ adds to it and none replaces it. Adding rather than replacing is the residual
 connection; the [break-it switch](#break-it-switches-break-it) No residual connections
 makes each layer's output replace the stream instead. See
 [the residual stream](concepts/residual-stream.md).
+
+### Retrieval
+
+Finding stored material that is relevant to a query. A retrieval system can compare a query vector with vectors for passages to choose passages to include in a prompt.
 
 ### Run
 
@@ -627,6 +667,10 @@ See [attention](concepts/attention.md).
 ### Variance
 
 A measure of how spread out a set of numbers is. Layer norm subtracts the mean of a token's features and takes the mean of their squared differences from that mean. See [attention in plain NumPy](concepts/attention-in-numpy.md).
+
+### Vector store
+
+A store for vectors and the items they represent. It can return items whose vectors are close to a query vector according to a chosen measure.
 
 ### Version tag (ETag)
 

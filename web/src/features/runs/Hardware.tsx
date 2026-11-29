@@ -14,6 +14,7 @@ import type { HardwareSummary, RunHardwareRow, RunInfo, RunStepRow } from "../..
 import type { Point } from "../../components/chart";
 import { byteUnit, formatBytes, formatCount } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
+import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { formatDuration } from "../train/estimate";
 import { summariseSoFar, useRunHardware } from "./hardware";
@@ -292,6 +293,7 @@ export function Hardware({ run, steps }: HardwareProps) {
     <div className="hardware">
       <h2 className="section__title">Hardware</h2>
       {body}
+      <SeeElsewhere topic="hardware" />
     </div>
   );
 }

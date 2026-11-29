@@ -1,4 +1,4 @@
-/** The six steps in making a model, followed by the background work shared by them. */
+/** The six steps in making a model, followed by the shared tools and guides. */
 export interface NavItem {
   path: string;
   label: string;
@@ -13,4 +13,7 @@ export const navItems: NavItem[] = [
   { path: "/explore", label: "Explore" },
   { path: "/chat", label: "Chat" },
   { path: "/downloads", label: "Downloads and tasks", utility: true },
+  { path: "/map", label: "Map", utility: true },
+  { path: "/resources", label: "Resources", utility: true },
+  { path: "/settings", label: "Settings", utility: true },
 ];

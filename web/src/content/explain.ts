@@ -24,7 +24,7 @@ export interface ExplainEntry {
 }
 
 // Each group's topics, in the order its file lists them.
-const START = ["lab_overview", "the_model", "datasets", "downloads", "hub_datasets", "tokens_char", "tokens_bpe", "tokens_bpe_encode"] as const;
+const START = ["lab_overview", "application_stack", "resources", "the_model", "datasets", "downloads", "hub_datasets", "tokens_char", "tokens_bpe", "tokens_bpe_encode"] as const;
 const TRAINING = [
   "training_loop",
   "loss",
@@ -68,7 +68,7 @@ const EXPLORE = [
   "neurons",
   "reproduce",
 ] as const;
-const CHAT = ["chat_is_continuation", "context"] as const;
+const CHAT = ["chat_is_continuation", "context", "chat_api"] as const;
 
 export type StartTopic = (typeof START)[number];
 export type TrainingTopic = (typeof TRAINING)[number];

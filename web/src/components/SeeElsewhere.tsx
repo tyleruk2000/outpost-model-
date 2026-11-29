@@ -1,36 +1,39 @@
-/**
- * "See it elsewhere": other tools and explainers on the same topic, as plain links.
- * Nothing is fetched from them (no previews, no icons); a link opens only when it is
- * clicked, in a new tab, so leaving the lab is always the person's own choice.
- */
-
+/** Links to other tools. All descriptions are bundled locally. */
+import { useId } from "react";
+import { resources, type ResourceLink, type ResourceTopic } from "../features/resources/catalogue";
 import "./SeeElsewhere.css";
 
-export interface ElsewhereLink {
-  title: string;
-  href: string;
-  /** What it is and what to look at there, in a sentence. */
-  what: string;
-  /** When the entry was last checked against the real page (an ISO date). */
-  checked: string;
-}
-
-export function SeeElsewhere({ links, heading = "See it elsewhere" }: { links: ElsewhereLink[]; heading?: string }) {
-  if (links.length === 0) return null;
+export function ResourceList({ entries, compact = false }: { entries: ResourceLink[]; compact?: boolean }) {
+  const noticeId = useId();
   return (
-    <aside className="elsewhere" aria-label={heading}>
-      <p className="elsewhere__heading">{heading}</p>
+    <>
+      <span id={noticeId} className="visually-hidden">Opens in a new tab outside the lab.</span>
       <ul className="elsewhere__list">
-        {links.map((link) => (
-          <li key={link.href} className="elsewhere__item">
-            <a className="elsewhere__link" href={link.href} target="_blank" rel="noopener noreferrer">
-              {link.title}
-              <span className="visually-hidden"> (opens in a new tab, outside the lab)</span>
+        {entries.map((entry) => (
+          <li key={entry.href} className="elsewhere__item">
+            <a className="elsewhere__link" href={entry.href} target="_blank" rel="noreferrer" aria-describedby={noticeId}>
+              {entry.title}
             </a>{" "}
-            <span className="elsewhere__what">{link.what}</span> <span className="elsewhere__checked">Checked {link.checked}.</span>
+            {entry.checked === null ? <span className="elsewhere__checked">not checked</span> : (
+              <>
+                <span className="elsewhere__what">{compact ? entry.look : [entry.what, entry.look, entry.when].join(" ")}</span>{" "}
+                <span className="elsewhere__checked">Checked <time dateTime={entry.checked}>{entry.checked}</time>.</span>
+              </>
+            )}
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+export function SeeElsewhere({ topic }: { topic: ResourceTopic }) {
+  const entries = resources.filter((resource) => resource.topics.includes(topic));
+  if (entries.length === 0) return null;
+  return (
+    <aside className="elsewhere" aria-label="See elsewhere">
+      <p className="elsewhere__heading">See elsewhere</p>
+      <ResourceList entries={entries} compact />
     </aside>
   );
 }

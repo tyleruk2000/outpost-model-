@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Route, Routes } from "react-router";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
+import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetsQuery } from "../datasets/queries";
 import { tokenisersQuery } from "../tokenisers/queries";
@@ -95,6 +96,7 @@ export function TrainScreen() {
           >
             <Tabs />
             {experiments ?? form}
+            <SeeElsewhere topic="training" />
             <div className="explain-pair">
               <ExplainPanel topic="experiments" />
               <ExplainPanel topic="break_it" />
@@ -108,6 +110,7 @@ export function TrainScreen() {
           <Page title="Train" lede="A model's settings, and a training run started from them. The run opens as it starts, so you can watch it learn.">
             <Tabs />
             {form}
+            <SeeElsewhere topic="training" />
             <div className="explain-pair">
               <ExplainPanel topic="training_loop" />
               <ExplainPanel topic="learning_rate" />
