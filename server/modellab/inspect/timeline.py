@@ -48,6 +48,10 @@ MAX_STEPS = 60  # the most steps one timeline covers
 STEPS_PER_REQUEST = 12
 MAX_SURPRISE_TOKENS = 512  # read once for every step, so far fewer than Surprise's own limit
 MAX_MAP_TOKENS = 2_000  # the most points a frame of the map draws
+# The most steps tried, latest first, for a map reference that can be read: enough to
+# get past a damaged file or two, few enough that a run whose files all fail is
+# refused in well under a second.
+REFERENCE_TRIES = 5
 
 
 def thin(steps: list[int], limit: int = MAX_STEPS) -> list[int]:
@@ -127,6 +131,14 @@ def _timeline(data_dir: Path, run_id: str, steps: list[int] | None) -> tuple[Run
     return run, covered, chosen
 
 
+# The errors a kind's `load` raises for one step's own file, as opposed to anything
+# the whole run shares (its tokeniser, its settings) or a fault in the code. Only
+# these cost a step its frame; anything else fails the request with its own code.
+# `GPTKind.load` (through `read_checkpoint`) wraps a damaged file and one it cannot
+# rebuild a model from alike as `checkpoint_unreadable`; no kind defines another.
+STEP_FILE_ERRORS = {"checkpoint_unreadable"}
+
+
 @dataclass
 class _Skipped:
     """The steps a sweep could not use: every one in `missing`, and those whose file
@@ -139,10 +151,11 @@ class _Skipped:
 
 def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) -> Iterator[tuple[int, ModelAdapter]]:
     """Each of `steps` the run has, loaded in turn as `(step, adapter)`, each checked
-    to offer the timeline. A step that cannot be loaded is recorded in `skipped` and
-    passed over: one the run does not have, one whose file is gone by the time it is
-    opened, and one that fails to load for any other reason (`unreadable`). One bad
-    file costs its frame, not the whole timeline.
+    to offer the timeline. A step whose own file is at fault is recorded in `skipped`
+    and passed over: one the run does not have, one whose file is gone by the time it
+    is opened, and one whose file the kind cannot read (`STEP_FILE_ERRORS`, recorded as
+    `unreadable` too). One bad file costs its frame, not the whole timeline. Any other
+    failure (the run's tokeniser, a fault in the code) fails the request as it is.
 
     Only one model is held at a time (two while the next is loading): the sweep drops
     its reference after each yield, and the caller drops its own before asking for the
@@ -159,14 +172,21 @@ def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) ->
         else:
             skipped.missing.append(step)
             continue
+        if not path.is_file():
+            skipped.missing.append(step)  # listed when the request began, deleted since
+            continue
         try:
             adapter = kind.load(run, path, data_dir, DEVICE)
         except FileNotFoundError:
-            skipped.missing.append(step)  # listed when the request began, deleted since
+            # The load also reads files the whole run shares, such as its tokeniser: a
+            # missing file is this step's only if this step's file is the one now gone.
+            if path.exists():
+                raise
+            skipped.missing.append(step)
             continue
-        # Any other failure to load is this file's fault, not the request's: damaged
-        # (`checkpoint_unreadable`), or saved by a version of the lab this one cannot rebuild.
-        except Exception:  # noqa: BLE001
+        except LabError as error:
+            if error.code not in STEP_FILE_ERRORS:
+                raise
             skipped.missing.append(step)
             skipped.unreadable.append(step)
             continue
@@ -287,10 +307,11 @@ def _reference(
 
     `asked` None means the timeline's final step; if that file is there but cannot be
     read, the latest step before it that can be read is used instead, so one damaged
-    file does not make the whole map unusable. A step asked for must be one the run
-    has. Raises `bad_reference_step` for one it does not have, and
-    `checkpoint_not_found` when the reference (asked for, or the final step) is gone,
-    or cannot be read when asked for, or no step at all can be read.
+    file does not make the whole map unusable; at most `REFERENCE_TRIES` steps are
+    tried, latest first. A step asked for must be one the run has. Raises
+    `bad_reference_step` for one it does not have, and `checkpoint_not_found` when the
+    step tried is gone, when a step asked for cannot be read, or when none of the
+    steps tried can be read.
     """
     if asked is not None and asked not in run.steps_available:
         raise LabError(
@@ -298,7 +319,7 @@ def _reference(
             f"The run {run.id} has no saved step {asked} to turn the map's frames to match.",
             "Send the reference_step of the timeline's first response, or none for the run's final step.",
         )
-    candidates = [asked] if asked is not None else list(reversed(covered))
+    candidates = [asked] if asked is not None else list(reversed(covered))[:REFERENCE_TRIES]
     passed_over: list[int] = []
     for candidate in candidates:
         skipped = _Skipped()
@@ -307,7 +328,12 @@ def _reference(
         if candidate not in skipped.unreadable or asked is not None:
             # Gone rather than unreadable, or the very step asked for: say so.
             how = "could not be read" if candidate in skipped.unreadable else "was removed while the map was being read"
-            which = "the step asked for" if asked is not None else "the run's final step"
+            if asked is not None:
+                which = "the step asked for"
+            elif not passed_over:
+                which = "the run's final step"
+            else:
+                which = f"the latest step that could be read, since {_listed(passed_over)} could not"
             raise LabError(
                 "checkpoint_not_found",
                 f"Every frame of the map is turned to match one step, here {which} ({candidate}), "
@@ -318,10 +344,18 @@ def _reference(
         passed_over.append(candidate)
     raise LabError(
         "checkpoint_not_found",
-        f"None of run {run.id}'s timeline steps could be read, so there is no map to turn the others to match.",
+        f"Every frame of the map is turned to match the latest step that can be read, and none of run "
+        f"{run.id}'s last {len(passed_over)} steps ({_listed(passed_over)}) could be read.",
         "Open the run in Explore to see whether its checkpoints load.",
         status=404,
     )
+
+
+def _listed(steps: list[int]) -> str:
+    """Steps as a person reads them: "step 30" or "steps 30, 25 and 20"."""
+    if len(steps) == 1:
+        return f"step {steps[0]}"
+    return f"steps {', '.join(map(str, steps[:-1]))} and {steps[-1]}"
 
 
 def vocab_map(
@@ -350,8 +384,9 @@ def vocab_map(
     different plane of the C-dimensional space from the final map's, so the best turn
     still leaves them far from it: `fit[k]` says how far, as |X R - Ref|^2 / |Ref|^2 over
     every token (0 for a perfect match, about 1 or more for a frame with nothing in
-    common with the reference). A frame with a large `fit` is placed as well as it can
-    be, which means little.
+    common with the reference; None when the reference has no spread at all, so there
+    is nothing to fit). A frame with a large `fit` is placed as well as it can be,
+    which means little.
 
     Returns `{"steps", "frames", "explained", "fit", "tokens", "shown", "of",
     "chosen_by", "reference_step", "all_steps", "missing", "unreadable"}`: `frames[k]`
@@ -394,7 +429,8 @@ def vocab_map(
         # The reference is left exactly as Explore draws it.
         turned = points if step == reference_step else align(points, reference)  # (V, 2)
         residual = float((turned - reference).square().sum())
-        fits.append(round(residual / reference_size, DECIMALS) if reference_size > 0 else 0.0)
+        # A reference with no spread (every token at one point) has nothing to fit.
+        fits.append(round(residual / reference_size, DECIMALS) if reference_size > 0 else None)
         rounded = torch.round(turned[shown], decimals=DECIMALS).tolist()  # (shown, 2)
         frames.append([{"id": id, "x": x, "y": y} for id, (x, y) in zip(shown, rounded, strict=True)])
     return {

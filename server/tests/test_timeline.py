@@ -65,7 +65,7 @@ def attention(lab, run_id: str, **body):
 
 
 def vocab_map(lab, run_id: str, steps: list[int] | None = None, reference_step: int | None = None):
-    params = {key: value for key, value in (("steps", steps), ("reference_step", reference_step)) if value}
+    params = {key: value for key, value in (("steps", steps), ("reference_step", reference_step)) if value is not None}
     return lab.client.get(f"/api/runs/{run_id}/timeline/vocab-map", params=params or None)
 
 
@@ -120,18 +120,25 @@ def test_a_run_with_nothing_saved_is_refused(trained_lab, run):
     assert error(vocab_map(trained_lab, empty.id), 404)["code"] == "checkpoint_not_found"
 
 
-def test_a_step_that_cannot_be_opened_is_listed_as_missing(trained_lab, run, monkeypatch):
+def removed_while_loading(monkeypatch, *names: str) -> None:
+    """Make the step files with these names vanish as they are being opened."""
     real = GPTKind.load
 
     def load(self, info, checkpoint, data_dir, device):
-        if checkpoint.name == "step_10.pt":
-            raise FileNotFoundError(checkpoint)  # removed while the request was reading
+        if checkpoint.name in names:
+            checkpoint.unlink()  # deleted (with the run's snapshots, say) mid-request
+            raise FileNotFoundError(checkpoint)
         return real(self, info, checkpoint, data_dir, device)
 
     monkeypatch.setattr(GPTKind, "load", load)
-    found = ok(attention(trained_lab, run["id"], text=PROMPT))
-    assert found["steps"] == [5, 15, 20, 25, 30] and found["missing"] == [10]
-    assert found["unreadable"] == [] and len(found["rows"]) == 5
+
+
+def test_a_step_that_cannot_be_opened_is_listed_as_missing(trained_lab, run, monkeypatch):
+    run_id = copied_run(trained_lab, run, [1, 2, 3])
+    removed_while_loading(monkeypatch, "step_2.pt")
+    found = ok(attention(trained_lab, run_id, text=PROMPT))
+    assert found["steps"] == [1, 3] and found["missing"] == [2]
+    assert found["unreadable"] == [] and len(found["rows"]) == 2
     # A step asked for that the run does not have is missing too.
     assert ok(surprise(trained_lab, run["id"], text=PASSAGE, steps=[5, 6]))["missing"] == [6]
 
@@ -157,6 +164,32 @@ def test_a_step_that_cannot_be_read_is_skipped_and_said_so(trained_lab, run, mon
     # Nothing readable at all: a refusal that says why.
     refused = error(attention(trained_lab, run["id"], text=PROMPT, steps=[15]), 404)
     assert refused["code"] == "checkpoint_not_found" and "could not be read" in refused["message"]
+
+
+def test_a_failure_the_whole_run_shares_fails_the_request_with_its_own_code(trained_lab, run, monkeypatch):
+    def load(self, info, checkpoint, data_dir, device):
+        raise LabError("tokeniser_not_ready", "The run's tokeniser is still training.", "Wait for it.", status=409)
+
+    monkeypatch.setattr(GPTKind, "load", load)
+    for response in (vocab_map(trained_lab, run["id"]), attention(trained_lab, run["id"], text=PROMPT),
+                     surprise(trained_lab, run["id"], text=PASSAGE)):
+        assert error(response, 409)["code"] == "tokeniser_not_ready"
+
+
+def test_a_missing_shared_file_or_a_fault_in_the_code_is_not_called_a_missing_step(trained_lab, run, monkeypatch):
+    def tokeniser_gone(self, info, checkpoint, data_dir, device):
+        raise FileNotFoundError(data_dir / "tokenisers" / "gone.json")  # the step's own file is still there
+
+    monkeypatch.setattr(GPTKind, "load", tokeniser_gone)
+    with pytest.raises(FileNotFoundError):
+        timeline.attention(trained_lab.data_dir, run["id"], PROMPT, None, None, 0, 0)
+
+    def broken(self, info, checkpoint, data_dir, device):
+        raise AttributeError("a fault in the code")
+
+    monkeypatch.setattr(GPTKind, "load", broken)
+    with pytest.raises(AttributeError):
+        timeline.surprise(trained_lab.data_dir, run["id"], PASSAGE, None)
 
 
 def test_an_unreadable_final_step_makes_the_latest_readable_one_the_maps_reference(trained_lab, run, monkeypatch):
@@ -372,3 +405,47 @@ def test_the_map_route_takes_a_reference_step(trained_lab, run):
     assert len(found["fit"]) == 2 and found["unreadable"] == []
     refused = error(vocab_map(trained_lab, run["id"], [5], reference_step=7))
     assert refused["code"] == "bad_reference_step" and "7" in refused["message"]
+
+
+def test_fetching_in_pieces_with_the_fallback_reference_gives_one_frame_of_reference(trained_lab, run, monkeypatch):
+    unreadable_at(monkeypatch, "step_30.pt")
+    together = ok(vocab_map(trained_lab, run["id"], [5, 10, 15, 20, 25]))
+    first = ok(vocab_map(trained_lab, run["id"], [5, 10]))
+    rest = ok(vocab_map(trained_lab, run["id"], [15, 20, 25]))
+    assert together["reference_step"] == first["reference_step"] == rest["reference_step"] == 25
+    assert first["frames"] + rest["frames"] == together["frames"]
+    assert first["fit"] + rest["fit"] == together["fit"]
+
+
+def test_the_fallback_says_which_step_it_tried_and_gives_up_after_five(trained_lab, run, monkeypatch):
+    run_id = copied_run(trained_lab, run, [1, 2, 3])
+    unreadable_at(monkeypatch, "step_3.pt")
+    removed_while_loading(monkeypatch, "step_2.pt")
+    refused = error(vocab_map(trained_lab, run_id), 404)
+    assert "the latest step that could be read, since step 3 could not (2)" in refused["message"]
+    assert "final step" not in refused["message"]
+
+    run_id = copied_run(trained_lab, run, list(range(1, 8)))
+    unreadable_at(monkeypatch, *(f"step_{step}.pt" for step in range(1, 8)))
+    refused = error(vocab_map(trained_lab, run_id), 404)
+    assert "steps 7, 6, 5, 4 and 3" in refused["message"]
+
+
+def test_a_turned_and_mirrored_copy_of_the_reference_fits_it_exactly(trained_lab, run):
+    run_id = copied_run(trained_lab, run, [1, 2])
+    # Step 1 becomes step 2's embeddings turned and mirrored in all C dimensions: the
+    # same picture, differently oriented, so the best turn puts it back exactly.
+    path = RunStore(trained_lab.data_dir).snapshot_path(run_id, 1)
+    saved = torch.load(path, map_location="cpu", weights_only=True)
+    table = saved["model"]["tok_emb.weight"]
+    width = table.shape[1]
+    turn, _ = torch.linalg.qr(torch.randn(width, width, generator=torch.Generator().manual_seed(1)))
+    turned = table @ (turn @ torch.diag(torch.tensor([-1.0] + [1.0] * (width - 1))))
+    saved["model"]["tok_emb.weight"] = saved["model"]["head.weight"] = turned
+    torch.save(saved, path)
+
+    found = ok(vocab_map(trained_lab, run_id))
+    assert found["reference_step"] == 2
+    assert found["fit"][0] == pytest.approx(0, abs=1e-3) and found["fit"][1] == 0
+    for point, reference in zip(found["frames"][0], found["frames"][1], strict=True):
+        assert (point["x"], point["y"]) == pytest.approx((reference["x"], reference["y"]), abs=1e-3)
