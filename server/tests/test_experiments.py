@@ -43,6 +43,24 @@ def start_experiment(lab, catalogue_id: str, **body):
 
 # The catalogue
 
+CHECK_OPS = {"ratio_above", "ratio_below", "diff_above", "diff_below", "variant_above", "baseline_above", "close"}
+
+
+def assert_measured(entry) -> None:
+    """Every entry records what real runs showed (see `scripts/calibrate_experiments.py`)."""
+    measured = entry["measured"]
+    assert set(measured) == {"summary", "settings", "numbers", "check"}, entry["id"]
+    assert measured["summary"].strip() and measured["settings"].strip()
+    assert measured["numbers"], entry["id"]
+    for name, pair in measured["numbers"].items():
+        for role in ("baseline", "variant"):
+            mean, low, high = pair[role]
+            assert low <= mean <= high, (entry["id"], name, role)
+    checks = measured["check"] if isinstance(measured["check"], list) else [measured["check"]]
+    for check in checks:
+        if check is not None:
+            assert check["op"] in CHECK_OPS and isinstance(check["value"], int | float), entry["id"]
+
 
 def test_the_catalogue_covers_every_switch_and_the_classic_settings(lab):
     response = lab.client.get("/api/experiments/catalogue")
@@ -63,7 +81,7 @@ def test_the_catalogue_covers_every_switch_and_the_classic_settings(lab):
     for entry in entries:
         for key in ("title", "question", "look_for", "why", "where"):
             assert isinstance(entry[key], str) and entry[key].strip(), (entry["id"], key)
-        assert entry["measured"] is None
+        assert_measured(entry)
         assert entry["base"] != entry["variant"] or entry["needs"], entry["id"]
     assert by_id["characters_or_byte_pairs"]["needs"] == ["variant_tokeniser"]
     assert all(entry["needs"] == [] for entry in entries if entry["id"] != "characters_or_byte_pairs")

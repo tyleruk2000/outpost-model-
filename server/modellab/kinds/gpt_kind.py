@@ -286,13 +286,15 @@ FIELDS: list[dict] = [
     # The break-it switches. Each value is the `GPTConfig` field of the same name:
     # True (the default) keeps the part. The form shows each as a switch that is on
     # when the part is removed (`"removes": True`), under the group "Break it".
-    # `look_for` is what is expected to happen; it is rewritten once each effect has
-    # been measured on real runs.
+    # `look_for` is what happened when each was measured on real runs (the guided
+    # experiments in `training/experiments.py`, at Tiny size on the built-in sample;
+    # the numbers are in `docs/experiments.md`).
     _switch(
         "use_position", "No position embeddings",
         "Leaves out the table of position vectors, so each token enters the model as "
         "its embedding alone, with nothing to say where it is.",
-        "The loss stops falling well short of the full model's.",
+        "The loss levels off well short of the full model's, and the samples are mostly "
+        "not words (at Tiny size on the built-in sample, 2.26 against 1.89).",
         "Attention compares tokens with each other but ignores where they are, so "
         "without position vectors the model cannot tell \"dog bites man\" from "
         "\"man bites dog\".",
@@ -300,31 +302,38 @@ FIELDS: list[dict] = [
     _switch(
         "use_causal_mask", "No causal mask",
         "Lets every token attend to the tokens after it as well as before it.",
-        "The loss falls much lower than usual, yet the samples are poor.",
+        "Both the training and the validation loss fall to almost nothing, yet the "
+        "samples are poor: at Tiny size on the built-in sample, a page of blank lines.",
         "Each target is the next token, so a model that can see the next token learns "
-        "to copy it instead of predicting it. When it writes, there is no next token "
-        "to copy.",
+        "to copy it instead of predicting it. The validation loss is measured the same "
+        "way, so it can copy there too. When it writes, there is no next token to copy.",
     ),
     _switch(
         "use_residual", "No residual connections",
         "Each layer's output replaces the residual stream instead of being added to it.",
-        "The loss falls more slowly than with them, more so the more layers there are.",
+        "With several layers the loss may hardly fall: with six, at Tiny width on the "
+        "built-in sample, it stayed near 3.0 against 1.92 with them, and the first "
+        "layers' gradients shrank to almost nothing.",
         "With the connections, every layer only adds a correction, and the gradient has "
-        "a direct path back to the first layers. Without them, everything must pass "
-        "through every layer, both ways.",
+        "a direct path back to the first layers. Without them, the gradient must pass "
+        "back through every layer and shrinks at each, so the first layers hardly learn.",
     ),
     _switch(
         "use_layer_norm", "No layer norm",
         "Leaves out all the layer norms: the two in each block and the final one.",
-        "Training is less steady: the loss may jump about, and a learning rate that "
-        "suits the full model may make it break down.",
+        "Learning is slower and the loss ends higher (at Tiny size on the built-in "
+        "sample, at twice Tiny's learning rate, 2.23 against 1.78). A model this small "
+        "did not break down without it.",
         "Layer norm keeps each token's vector at a steady size, so every layer sees "
-        "inputs it is used to. Without it the sizes drift as the weights change.",
+        "inputs it is used to. Without it the sizes drift as the weights change, and "
+        "each layer must keep adjusting to them.",
     ),
     _switch(
         "use_mlp", "No MLP",
         "Builds every block with attention alone, without its feed-forward layer.",
-        "It still learns, but its loss ends higher, with far fewer parameters.",
+        "It still learns, but its loss ends higher, with far fewer parameters (at Tiny "
+        "size on the built-in sample, 2.34 against 1.89, with 42,000 parameters "
+        "against 108,000).",
         "Attention moves information between tokens; the feed-forward layer is where "
         "each token works on what it has gathered.",
     ),
@@ -332,7 +341,8 @@ FIELDS: list[dict] = [
         "tie_weights", "No weight tying",
         "Gives the output projection its own weights instead of reusing the token "
         "embedding table.",
-        "More parameters, and little change in the loss at this size.",
+        "More parameters, and little change in the loss at this size (at Tiny size on "
+        "the built-in sample, 1.90 against 1.89: no more than the seed changes it).",
         "Tying lets a token's embedding serve both to read it and to score it as the "
         "next token. It saves a vocabulary's worth of weights; at this scale that is "
         "a modest share of the model.",

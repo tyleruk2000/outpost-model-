@@ -6,9 +6,12 @@ runs as changes to the Tiny preset. Starting one creates both runs at once, tagg
 with the experiment and queued in order (the baseline first), and records it under
 `<data>/experiments/<id>.json` with a copy of the entry's wording as it was then.
 
-`look_for` and `why` say what is expected; they are rewritten to what was actually
-observed once every experiment has been run on the built-in sample text, and the
-numbers measured then go in `measured`.
+`look_for` and `why` say what happened when every experiment was run for real:
+`scripts/calibrate_experiments.py` trained both runs of each, as they are set here,
+on the built-in sample with the character tokeniser, for three seeds. `measured`
+holds those numbers (the mean over the seeds, then the lowest and highest) and the
+`check` that held in all three, which `tests/test_experiment_effects.py` asserts on
+one seed. `docs/experiments.md` has the full story of each.
 """
 
 import json
@@ -35,6 +38,12 @@ _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 COMPARE_LOSS = "Runs → Compare: the loss chart (training and validation)"
 COMPARE_SAMPLES = "Runs → Compare: the samples side by side"
 
+# How every experiment was measured, unless its entry says otherwise.
+MEASURED_ON = (
+    "The built-in sample with the character tokeniser (57 characters), each run as the "
+    "experiment sets it, seeds 0, 1 and 2."
+)
+
 
 class Experiment(TypedDict):
     """One guided experiment in the catalogue."""
@@ -48,10 +57,14 @@ class Experiment(TypedDict):
     base: dict  # changes to the Tiny preset for the baseline run
     variant: dict  # changes to the Tiny preset for the variant run
     needs: list[Literal["variant_tokeniser"]]  # what the request must bring besides a dataset and tokeniser
-    measured: dict | None  # what real runs showed, once measured; None until then
+    # What real runs showed: "summary" (a sentence), "settings" (what was run),
+    # "numbers" ({name: {"baseline": [mean, lowest, highest], "variant": [...]}}, over
+    # three seeds) and "check" (the difference that held in all three, in the form
+    # `scripts/calibrate_experiments.py` reads), or None for an effect that did not.
+    measured: dict
 
 
-def _entry(id, title, question, look_for, why, where, base, variant, needs=()) -> Experiment:
+def _entry(id, title, question, look_for, why, where, base, variant, measured, needs=()) -> Experiment:
     return Experiment(
         id=id,
         title=title,
@@ -62,168 +75,351 @@ def _entry(id, title, question, look_for, why, where, base, variant, needs=()) -
         base=base,
         variant=variant,
         needs=list(needs),
-        measured=None,
+        measured=measured,
     )
 
+
+def _measured(summary: str, numbers: dict, check, settings: str = MEASURED_ON) -> dict:
+    return {"summary": summary, "settings": settings, "numbers": numbers, "check": check}
+
+
+def _pair(baseline: list[float], variant: list[float]) -> dict:
+    return {"baseline": baseline, "variant": variant}
+
+
+# The loss a model gets by guessing every character from how common it is in the
+# training text, and nothing else: 3.00 on the built-in sample's validation text.
+# Several variants below stall at about this level.
 
 CATALOGUE: list[Experiment] = [
     # The break-it switches: the variant removes one part, everything else as the baseline.
     _entry(
         "no_position", "No position embeddings",
         "How much does the model rely on knowing where each token is?",
-        "The variant's validation loss is expected to level off above the baseline's.",
-        "Attention compares tokens with each other but not their places, so without "
-        "position vectors the model has only indirect hints of order.",
+        "The variant's validation loss levels off early while the baseline's is still "
+        "falling, and its samples are mostly not words. On the built-in sample: 2.26 "
+        "against 1.89 after 500 steps.",
+        "Attention weighs earlier tokens by what they are, not where they are. Without "
+        "position vectors each token knows itself and a jumble of the letters before it, "
+        "so the model cannot tell \"eat\" from \"tea\", and spelling depends on order.",
         COMPARE_LOSS,
         {}, {"use_position": False},
+        _measured(
+            "Validation loss 2.26 against 1.89 in every seed; 9% of the variant's sample "
+            "words were real words, against 46% for the baseline.",
+            {"val_loss": _pair([1.893, 1.885, 1.902], [2.26, 2.254, 2.268]),
+             "word_share": _pair([0.46, 0.37, 0.54], [0.09, 0.03, 0.14])},
+            {"metric": "val_loss", "op": "ratio_above", "value": 1.1},
+        ),
     ),
     _entry(
         "no_causal_mask", "No causal mask",
         "What happens if every token can see the tokens after it while training?",
-        "The variant's training loss is expected to fall well below the baseline's, while "
-        "its samples are worse.",
-        "Each target is the next token, so a model that can see the next token can copy it "
-        "instead of predicting it. When it writes, there is no next token to copy.",
+        "Both of the variant's losses, training and validation, fall to almost nothing, "
+        "most of the way between steps 200 and 300, yet its sample is almost all blank "
+        "lines. On the built-in sample: a validation loss of 0.06 against 1.89.",
+        "Each target is the next token, so a model that can see the next token learns to "
+        "copy it instead of predicting it. The validation loss is measured the same way, "
+        "so it can copy there too. When it writes, there is no next token to copy.",
         COMPARE_SAMPLES,
         {}, {"use_causal_mask": False},
+        _measured(
+            "Training loss 0.06 and validation loss 0.06, against 1.79 and 1.89, in every "
+            "seed; every sample was 199 new lines and one other character.",
+            {"train_loss": _pair([1.793, 1.785, 1.799], [0.059, 0.056, 0.061]),
+             "val_loss": _pair([1.893, 1.885, 1.902], [0.061, 0.06, 0.063]),
+             "word_share": _pair([0.46, 0.37, 0.54], [0.0, 0.0, 0.0])},
+            [{"metric": "val_loss", "op": "ratio_below", "value": 0.2},
+             {"metric": "word_share", "op": "diff_below", "value": -0.2}],
+        ),
     ),
     _entry(
         "no_residual", "No residual connections",
         "What do the residual connections do for a deeper model?",
-        "The variant's loss is expected to fall more slowly than the baseline's. Both runs "
-        "use six layers, because with Tiny's two there is little depth for the connections "
-        "to help with.",
+        "The variant's loss falls to about 3.0 in its first 50 steps and stays there: "
+        "about what guessing each letter from how common it is would score. The "
+        "baseline's goes on to 1.92. In the variant's \"Weights and gradients\" view, the "
+        "first blocks' gradients are almost zero. Both runs use six layers, because with "
+        "Tiny's two there is little depth for the connections to help with.",
         "With the connections each layer adds a correction, and the gradient has a direct "
-        "path back to the first layers. Without them everything must pass through every "
-        "layer, both ways.",
+        "path back to the first layers. Without them it must pass back through every "
+        "layer, and it shrinks at each one: by the first block almost nothing is left, so "
+        "the early layers hardly learn.",
         COMPARE_LOSS,
         {"n_layer": 6}, {"n_layer": 6, "use_residual": False},
+        _measured(
+            "Validation loss 3.00 against 1.92 in every seed. At step 50 the first block's "
+            "gradient was below 0.00001 without the connections, against 0.29 to 0.61 "
+            "with them.",
+            {"val_loss": _pair([1.92, 1.908, 1.931], [3.001, 2.999, 3.004])},
+            {"metric": "val_loss", "op": "diff_above", "value": 0.5},
+        ),
     ),
     _entry(
         "no_layer_norm", "No layer norm",
         "Does the model still train steadily without layer norm?",
-        "The variant's loss is expected to be less steady, and it may break down. Both runs "
-        "use twice Tiny's learning rate, where steadiness matters more.",
-        "Layer norm keeps each token's vector at a steady size, so every layer sees inputs "
-        "it is used to; without it the sizes drift as the weights change.",
+        "At this size the variant does not break down, but it learns more slowly: it is "
+        "still near 3.0 at step 50, when the baseline is at 2.5, and it ends higher. On "
+        "the built-in sample: 2.23 against 1.78. Both runs use twice Tiny's learning "
+        "rate, a harder test; neither broke down in three tries.",
+        "Layer norm keeps each token's vector at a steady size, so every layer sees "
+        "inputs of the size it is used to. Without it the sizes drift as the weights "
+        "change, and each layer must keep adjusting to them, so learning is slower. In a "
+        "model this small the drift is not enough to make it break down.",
         COMPARE_LOSS,
         {"learning_rate": 6e-3}, {"learning_rate": 6e-3, "use_layer_norm": False},
+        _measured(
+            "Validation loss 2.23 against 1.78 in every seed, and 3.00 against 2.53 at "
+            "step 50. Both runs had sudden one-step jumps near step 20 (0.52 to 1.28 in "
+            "the variant; 0.81 and 0.86 in two of the baseline's seeds), so steadiness "
+            "did not reliably differ.",
+            {"val_loss": _pair([1.781, 1.769, 1.789], [2.233, 2.222, 2.241]),
+             "first_val_loss": _pair([2.526, 2.517, 2.532], [3.004, 2.999, 3.011]),
+             "largest_rise": _pair([0.607, 0.15, 0.861], [0.809, 0.516, 1.284])},
+            {"metric": "val_loss", "op": "diff_above", "value": 0.2},
+        ),
     ),
     _entry(
         "no_mlp", "Attention only (no MLP)",
         "What does the feed-forward layer in each block add?",
-        "The variant is expected to still learn, with a higher final loss and far fewer "
-        "parameters.",
+        "The variant still learns, with a higher final loss and far fewer parameters, "
+        "and each step takes about half as long. On the built-in sample: 2.34 against "
+        "1.89, with about 42,000 parameters against 108,000.",
         "Attention moves information between tokens; the feed-forward layer is where each "
         "token works on what it has gathered.",
         COMPARE_LOSS,
         {}, {"use_mlp": False},
+        _measured(
+            "Validation loss 2.34 (2.27 to 2.40) against 1.89 in every seed; 41,664 "
+            "parameters against 107,840.",
+            {"val_loss": _pair([1.893, 1.885, 1.902], [2.338, 2.265, 2.395])},
+            {"metric": "val_loss", "op": "diff_above", "value": 0.2},
+        ),
     ),
     _entry(
         "no_weight_tying", "No weight tying",
         "Does sharing the embedding table with the output layer matter at this size?",
-        "The variant has more parameters; its loss is expected to differ little from the "
-        "baseline's.",
+        "The variant has more parameters, and its loss differs little from the "
+        "baseline's: no more than the runs differ from seed to seed. On the built-in "
+        "sample: 1.90 against 1.89.",
         "Tying lets one table both read a token and score it as the next token. It saves a "
-        "vocabulary's worth of weights, a modest share of a small model.",
+        "vocabulary's worth of weights, a modest share of a small model: here 3,648 (57 "
+        "characters times a width of 64) of about 108,000.",
         COMPARE_LOSS,
         {}, {"tie_weights": False},
+        _measured(
+            "Validation loss 1.90 (1.88 to 1.92) against 1.89 (1.89 to 1.90); the "
+            "difference was 0.03 at most, and in one seed the variant was lower.",
+            {"val_loss": _pair([1.893, 1.885, 1.902], [1.903, 1.882, 1.918])},
+            {"metric": "val_loss", "op": "close", "value": 0.1},
+        ),
     ),
     _entry(
         "no_warmup", "No learning-rate warm-up",
         "Why does the learning rate start small?",
-        "The variant may show a bump in the loss in its first steps that the baseline does "
-        "not. Both runs use twice Tiny's learning rate, where the start matters more.",
-        "An untrained model's first gradients are large and point in unreliable directions; "
-        "a full-size step on them can throw the weights off before training settles.",
+        "Either run may have a sudden one-step jump in its first 20 steps, so a jump "
+        "alone is no sign. The difference is what follows: the variant soon stalls near "
+        "3.0 for much of its first 100 steps, and ends well above the baseline. On the "
+        "built-in sample: 2.38 against 1.78. Both runs use twice Tiny's learning rate, "
+        "where the start matters more.",
+        "An untrained model's first gradients point in unreliable directions. Full-size "
+        "steps on them push the weights to where the model only knows how common each "
+        "letter is, and it takes many steps to get going again. Small steps at first let "
+        "it find its way.",
         COMPARE_LOSS,
         {"learning_rate": 6e-3}, {"learning_rate": 6e-3, "warmup_steps": 0},
+        _measured(
+            "Validation loss 2.38 against 1.78, and 2.97 against 2.53 at step 50, in "
+            "every seed. The largest one-step jump in the first 100 steps was 0.29 to "
+            "0.87 without warm-up and 0.11 to 0.86 with it: no reliable difference.",
+            {"val_loss": _pair([1.781, 1.769, 1.789], [2.378, 2.341, 2.415]),
+             "first_val_loss": _pair([2.526, 2.517, 2.532], [2.97, 2.896, 3.011]),
+             "early_rise": _pair([0.593, 0.108, 0.861], [0.623, 0.287, 0.873])},
+            [{"metric": "val_loss", "op": "diff_above", "value": 0.3},
+             {"metric": "first_val_loss", "op": "diff_above", "value": 0.2}],
+        ),
     ),
     _entry(
         "no_grad_clip", "No gradient clipping",
         "What does clipping the gradient protect against?",
-        "The variant may show occasional jumps in the loss that the baseline does not; at "
-        "this size clipping may seldom act, and then the two runs look alike.",
-        "A rare, unusually large gradient can swamp the optimiser's running averages for a "
-        "while; clipping scales such a gradient down before the optimiser sees it.",
+        "At this size clipping is not rare: the baseline's gradient is over the limit on "
+        "about three steps in four (see each run's \"Speed and gradient norm\" chart). "
+        "Without it, expect the variant to end a little higher, but not every time. On "
+        "the built-in sample two seeds of three ended about 0.2 higher, and one matched "
+        "the baseline.",
+        "Clipping scales a large gradient down before the optimiser sees it, so one "
+        "unusual batch cannot swamp the optimiser's running averages. The first steps "
+        "have the largest gradients; without clipping they can knock a run off course "
+        "early, and some runs recover better than others.",
         COMPARE_LOSS,
         {}, {"grad_clip": 0.0},
+        _measured(
+            "The baseline's gradient was over 1.0 on 73% to 74% of its steps. Validation "
+            "loss without clipping: 2.09, 1.89 and 2.12, against 1.89, 1.90 and 1.89.",
+            {"val_loss": _pair([1.893, 1.885, 1.902], [2.034, 1.888, 2.12]),
+             "share_over_1": _pair([0.74, 0.73, 0.74], [0.59, 0.45, 0.69]),
+             "largest_rise": _pair([0.218, 0.136, 0.366], [0.378, 0.141, 0.718])},
+            # The loss did not differ in every seed; how often clipping acts did hold.
+            {"metric": "share_over_1", "op": "baseline_above", "value": 0.5},
+        ),
     ),
     # The classic settings.
     _entry(
         "learning_rate_too_high", "Learning rate too high",
         "What happens when each step is far too big?",
-        "The variant's loss is expected to jump about and stay well above the baseline's, "
-        "or to break down.",
+        "The variant's loss falls fast at first, then stalls near 3.0 and stays well "
+        "above the baseline's; a step's loss may jump up on the way. On the built-in "
+        "sample: 2.44 (2.10 to 2.61) against 1.89, and in one seed of three a single "
+        "step jumped to 6.1. None broke down.",
         "Too big a step overshoots the low ground the gradient points to, so each step can "
-        "undo the last.",
+        "undo the last. The model gets as far as what is easy, how common each letter "
+        "is, and makes slow progress beyond it.",
         COMPARE_LOSS,
         {}, {"learning_rate": 0.05},
+        _measured(
+            "Validation loss 2.61, 2.10 and 2.60 against 1.89, 1.90 and 1.89. The largest "
+            "one-step jump was 0.12 to 2.98 (the baseline's 0.14 to 0.37).",
+            {"val_loss": _pair([1.893, 1.885, 1.902], [2.436, 2.098, 2.606]),
+             "first_val_loss": _pair([2.587, 2.564, 2.605], [2.843, 2.688, 2.983]),
+             "largest_rise": _pair([0.218, 0.136, 0.366], [1.143, 0.121, 2.976])},
+            {"metric": "val_loss", "op": "diff_above", "value": 0.1},
+        ),
     ),
     _entry(
         "learning_rate_too_low", "Learning rate too low",
         "What happens when each step is far too small?",
-        "The variant's loss is expected to fall smoothly but slowly, ending well above the "
-        "baseline's.",
+        "The variant's loss falls smoothly but slowly, ending well above the baseline's. "
+        "On the built-in sample: 2.75 against 1.89.",
         "Each step moves the weights only a little, so the run ends before they have got far.",
         COMPARE_LOSS,
         {}, {"learning_rate": 1e-4},
+        _measured(
+            "Validation loss 2.75 against 1.89 in every seed, with no step's loss more "
+            "than 0.09 above the lowest before it.",
+            {"val_loss": _pair([1.893, 1.885, 1.902], [2.752, 2.744, 2.761]),
+             "largest_rise": _pair([0.218, 0.136, 0.366], [0.086, 0.081, 0.092])},
+            {"metric": "val_loss", "op": "diff_above", "value": 0.5},
+        ),
     ),
     _entry(
         "one_head_or_four", "One head against four",
         "Do several narrow attention heads beat one wide one?",
-        "The two losses are expected to be close; the four-head baseline may end a little "
-        "lower.",
+        "The two losses are close; the four-head baseline ends a little lower. On the "
+        "built-in sample: 1.90 with four heads against 1.92 with one.",
         "Every head shares out the same width. Several heads can each follow a different "
         "pattern at once, but each is narrower.",
         COMPARE_LOSS,
         {"n_head": 4}, {"n_head": 1},
+        _measured(
+            "Validation loss 1.90 with four heads against 1.92 with one; four heads were "
+            "lower in every seed, by 0.02 to 0.04.",
+            {"train_loss": _pair([1.771, 1.763, 1.781], [1.851, 1.843, 1.866]),
+             "val_loss": _pair([1.896, 1.888, 1.91], [1.924, 1.913, 1.931])},
+            {"metric": "val_loss", "op": "close", "value": 0.1},
+        ),
     ),
     _entry(
         "wide_or_deep", "Wide and shallow against narrow and deep",
         "With about the same number of parameters, is it better to be wide or deep?",
         "The baseline (one layer, width 128) and the variant (eight layers, width 48) have "
-        "similar sizes; compare how fast and how far each loss falls, and how long each step "
-        "takes.",
+        "similar sizes. Here the wide one wins on both counts: its loss falls further, "
+        "and its steps take well under half as long. On the built-in sample: 1.79 "
+        "against 2.03.",
         "Width gives each token more room to carry information; depth gives more rounds of "
         "gathering and working on it. A deep narrow model also takes more, smaller sums per "
-        "step.",
+        "step, which a computer does less efficiently than fewer, bigger ones.",
         COMPARE_LOSS,
         {"n_layer": 1, "n_embd": 128, "n_head": 4}, {"n_layer": 8, "n_embd": 48, "n_head": 4},
+        _measured(
+            "Validation loss 1.79 against 2.03 in every seed (training loss 1.29 against "
+            "1.94); 214,016 parameters against 232,080; the deep run took about 2.4 times "
+            "as long.",
+            {"train_loss": _pair([1.285, 1.273, 1.293], [1.936, 1.9, 1.976]),
+             "val_loss": _pair([1.792, 1.79, 1.797], [2.031, 2.009, 2.071]),
+             "seconds": _pair([17.7, 17.0, 18.3], [42.2, 38.8, 44.4])},
+            {"metric": "val_loss", "op": "diff_above", "value": 0.1},
+        ),
     ),
     _entry(
         "tiny_context", "A tiny context",
         "What does a model lose when it can only see eight tokens back?",
-        "The variant's loss is expected to end higher, and its samples to lose the thread "
-        "sooner.",
+        "The variant's loss ends higher, and it trains about three times as fast. Its "
+        "samples differ less than the loss suggests: at this size neither run keeps a "
+        "sentence going. On the built-in sample: 2.10 against 1.89.",
         "A model can only use what is in its window. With eight characters it sees part of a "
         "word or two, so it can learn spelling but little beyond.",
-        COMPARE_SAMPLES,
+        COMPARE_LOSS,
         {}, {"block_size": 8},
+        _measured(
+            "Validation loss 2.10 (2.06 to 2.13) against 1.89 in every seed. Real words in "
+            "the samples overlapped: 24% to 39% against 37% to 54%.",
+            {"val_loss": _pair([1.893, 1.885, 1.902], [2.103, 2.063, 2.134]),
+             "word_share": _pair([0.46, 0.37, 0.54], [0.33, 0.24, 0.39]),
+             "seconds": _pair([14.2, 13.4, 14.7], [4.3, 4.2, 4.5])},
+            {"metric": "val_loss", "op": "diff_above", "value": 0.08},
+        ),
     ),
     _entry(
         "characters_or_byte_pairs", "Characters against byte-pair tokens",
         "How does the way the text is cut into tokens change what the model learns?",
-        "Compare the samples rather than the loss numbers: a loss per byte-pair token and a "
-        "loss per character are not on the same scale. The byte-pair run sees more text per "
-        "step, in the same window.",
+        "A loss per byte-pair token and a loss per character are not on the same scale, "
+        "so compare the samples, and the training against the validation loss. On a "
+        "text as small as the built-in sample the byte-pair run learns its training text "
+        "by heart: its training loss falls to 0.38 while its validation loss turns "
+        "upward after step 100 and ends at 7.3. Its samples are mostly real words, with "
+        "short phrases from the text. With a dataset many times larger the comparison "
+        "is fairer.",
         "A byte-pair token is often a whole word or part of one, so each prediction covers "
-        "more text; but there are many more tokens to learn, each seen less often.",
+        "more text; but there are many more tokens to learn, each seen less often. The "
+        "built-in sample is only about 5,600 tokens long in the lab's 1,024 byte-pair "
+        "tokens, so most are seen a handful of times: easy to learn by heart, hard to "
+        "generalise from.",
         COMPARE_SAMPLES,
         {}, {},
+        _measured(
+            "Byte-pair run: training loss 0.38, validation loss 7.33, 2.30 above its lowest "
+            "(at step 100), per token. Per character (the loss per token times tokens per "
+            "character) its validation loss was 2.45 against the character run's 1.89. "
+            "76% of its sample words were real words, against 46%.",
+            {"train_loss": _pair([1.793, 1.785, 1.799], [0.379, 0.369, 0.39]),
+             "val_loss": _pair([1.893, 1.885, 1.902], [7.332, 7.27, 7.452]),
+             "val_loss_per_char": _pair([1.893, 1.885, 1.902], [2.451, 2.431, 2.492]),
+             "val_rise_from_best": _pair([0.0, 0.0, 0.0], [2.302, 2.194, 2.435]),
+             "word_share": _pair([0.46, 0.37, 0.54], [0.76, 0.69, 0.83])},
+            [{"metric": "val_loss_per_char", "op": "diff_above", "value": 0.25},
+             {"metric": "val_rise_from_best", "op": "variant_above", "value": 1.0}],
+            settings="The built-in sample; the baseline with the character tokeniser, the "
+            "variant with a 1,024-token byte-pair tokeniser trained on the training split; "
+            "seeds 0, 1 and 2.",
+        ),
         needs=["variant_tokeniser"],
     ),
     _entry(
         "overfitting", "Overfitting a tiny dataset",
         "What happens when a model trains too long on too little text, and does dropout help?",
-        "Choose a small dataset (a few paragraphs). The baseline's training loss is expected "
-        "to keep falling while its validation loss turns and rises; the variant, with "
-        "dropout, is expected to turn later or less.",
+        "Choose a small dataset: the built-in sample is small enough. The baseline's "
+        "training loss keeps falling while its validation loss turns and rises; with "
+        "dropout the validation loss is still falling when the run ends. On the built-in "
+        "sample the baseline's validation loss is lowest, about 1.80, near step 700, and "
+        "rises to 2.23 by step 1,500; with dropout it ends at 1.80.",
         "A model with more room than the text needs can learn the training text by heart, "
         "which does not help with text it has not seen. Dropout makes learning it by heart "
-        "harder.",
+        "harder, so the model learns more slowly but keeps improving on unseen text for "
+        "longer.",
         COMPARE_LOSS,
         {"steps": 1500, "dropout": 0.0}, {"steps": 1500, "dropout": 0.2},
+        _measured(
+            "Baseline: training loss 0.71, validation loss lowest at 1.80 (steps 700 to "
+            "750), then 2.23 at the end, in every seed. With dropout: 1.69 and 1.80, "
+            "still at or near its lowest at the end. Dropout reached about the same "
+            "lowest point, later, without the turn.",
+            {"train_loss": _pair([0.714, 0.679, 0.744], [1.694, 1.665, 1.724]),
+             "val_loss": _pair([2.233, 2.2, 2.262], [1.799, 1.774, 1.824]),
+             "best_val_loss": _pair([1.801, 1.792, 1.812], [1.798, 1.774, 1.824]),
+             "val_rise_from_best": _pair([0.432, 0.402, 0.47], [0.001, 0.0, 0.003])},
+            [{"metric": "val_rise_from_best", "op": "baseline_above", "value": 0.2},
+             {"metric": "val_loss", "op": "diff_below", "value": -0.2}],
+        ),
     ),
 ]
 

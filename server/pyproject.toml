@@ -45,6 +45,12 @@ explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Slow tests (several minutes of real training) are left out unless asked for:
+# `uv run pytest -m slow`. A later `-m` on the command line replaces this one.
+addopts = "-m 'not slow'"
+markers = [
+    "slow: trains real models for minutes; excluded by default, run with -m slow",
+]
 filterwarnings = [
     # The brief asks for httpx; Starlette now prefers httpx2 but still works with httpx.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated",
