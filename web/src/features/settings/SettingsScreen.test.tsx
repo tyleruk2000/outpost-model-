@@ -1,5 +1,6 @@
 // @vitest-environment-options {"url":"http://localhost:9074/settings"}
-import { screen, waitFor } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../test/fakes";
@@ -62,6 +63,7 @@ it("posts exactly one chosen model and message on Try it and shows its reply", a
   expect(await screen.findByText("the wet leaves")).toBeInTheDocument();
   expect(completion).toHaveBeenCalledTimes(1);
   const request = completion.mock.calls[0]?.[0];
+  expect(JSON.parse(String(request?.body))).not.toHaveProperty("confirm_private");
   expect(JSON.parse(String(request?.body))).toMatchObject({ model: secondModel, stream: false, messages: [{ role: "user", content: "Rain on" }] });
   await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), model);
   expect(screen.getByRole("heading", { name: `Reply from ${secondModel}` })).toBeVisible();
@@ -197,4 +199,67 @@ it("keeps focus on refresh through a slow request and a failure without hiding t
   expect(await screen.findByText("List unavailable.")).toBeVisible();
   expect(refresh).toHaveFocus();
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("The rain fell on");
+});
+
+it("binds private consent to the selected model and the recorded dataset", async () => {
+  const user = userEvent.setup();
+  let datasetId = "diary";
+  const requests: Record<string, unknown>[] = [];
+  openSettings({
+    "/v1/models": () => ({ body: { data: [model, secondModel].map(id => ({ id, privacy_warning: {
+      code: "private_training_data", dataset_id: datasetId, dataset_name: "Travel diary",
+      message: "The model can repeat the private dataset 'Travel diary' word for word.",
+    } })) } }),
+    "POST /v1/chat/completions": init => {
+      requests.push(JSON.parse(String(init?.body)));
+      return { body: { model, choices: [{ message: { content: "Today" } }] } };
+    },
+  });
+  const send = await screen.findByRole("button", { name: "Try it" });
+  const models = screen.getByRole("combobox", { name: "Model" });
+  const consent = screen.getByRole("checkbox", { name: /use this private model/i });
+  expect(screen.getByText(/Travel diary.*word for word/i)).toBeVisible();
+  expect(send).toBeDisabled();
+  await user.click(consent);
+  await user.click(send);
+  await screen.findByText("Today");
+  expect(requests).toMatchObject([{ model, confirm_private: true }]);
+  await user.selectOptions(models, secondModel);
+  expect(send).toBeDisabled();
+  await user.selectOptions(models, model);
+  expect(send).toBeDisabled();
+  await user.click(consent);
+  datasetId = "different-id";
+  await user.click(screen.getByRole("button", { name: /Refresh model names/ }));
+  await waitFor(() => expect(send).toBeDisabled());
+  expect(requests).toHaveLength(1);
+});
+
+it("never queues a private Try it request to send after a reconnect", async () => {
+  const user = userEvent.setup();
+  const attempts: { online: boolean; body: unknown }[] = [];
+  openSettings({
+    "/v1/models": { body: { data: [{
+      id: model, privacy_warning: { code: "private_training_data", dataset_id: "diary",
+        dataset_name: "Travel diary", message: "This model can repeat the Travel diary word for word." },
+    }, { id: secondModel }] } },
+    "POST /v1/chat/completions": init => {
+      attempts.push({ online: onlineManager.isOnline(), body: JSON.parse(String(init?.body)) });
+      throw new TypeError("Network unavailable");
+    },
+  });
+  const consent = await screen.findByRole("checkbox", { name: /use this private model/i });
+  const send = screen.getByRole("button", { name: "Try it" });
+  try {
+    await user.click(consent);
+    act(() => onlineManager.setOnline(false));
+    await user.click(send);
+    await user.click(consent);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), secondModel);
+    await act(async () => { onlineManager.setOnline(true); });
+    expect(await screen.findByRole("alert")).toHaveTextContent("server did not answer");
+    expect(attempts).toMatchObject([{ online: false, body: { model, confirm_private: true } }]);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
 });

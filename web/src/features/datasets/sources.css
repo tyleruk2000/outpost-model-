@@ -1,0 +1,56 @@
+.dataset-builder,
+.dataset-builder__body {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+  margin: 0;
+}
+.dataset-builder {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+}
+.dataset-builder__body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  border: 0;
+  padding: 0;
+}
+.dataset-builder .form-panel__form,
+.dataset-builder [role="tabpanel"],
+.dataset-builder .field__input,
+.dataset-builder input[type="file"],
+.dataset-builder progress {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.source-drop {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line-width) dashed var(--line-control);
+  border-radius: var(--radius-md);
+}
+.source-chips,
+.source-files li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.source-list,
+.source-files {
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-2);
+}
+.source-files {
+  list-style: none;
+  padding: 0;
+}
+@media (max-width: 60rem) {
+  .dataset-builder__body { grid-template-columns: minmax(0, 1fr); }
+}

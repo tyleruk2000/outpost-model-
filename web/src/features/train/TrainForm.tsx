@@ -17,6 +17,7 @@ import { ApiError } from "../../api/client";
 import { runsQuery, systemQuery } from "../../api/queries";
 import type { DatasetInfo, Device, KindInfo, RunInfo, SettingField, TokeniserInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
 import { useDebounced } from "../tokenisers/useDebounced";
@@ -61,8 +62,8 @@ export interface TrainFormProps {
   kind: KindInfo;
   /** The datasets that are ready to train on. */
   datasets: DatasetInfo[];
-  /** How many more datasets there are that are not ready (still building, or failed). */
-  notReady: number;
+  /** The datasets that are not ready (still building, or failed). */
+  notReady: DatasetInfo[];
   tokenisers: TokeniserInfo[];
 }
 
@@ -178,17 +179,10 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         <>
           <select className="field__input" {...common} value={values.dataset_id} onChange={(event) => change("dataset_id", event.target.value)}>
             {datasets.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} ({formatCount(item.train_chars)} training characters)
-              </option>
+              <ReadyDatasetOption key={item.id} item={item} />
             ))}
           </select>
-          {notReady > 0 ? (
-            <span className="field__help">
-              {notReady === 1 ? "1 more dataset is" : `${formatCount(notReady)} more datasets are`} not ready (still being built, or failed to build), so
-              not listed. <Link to="/datasets">See the datasets</Link>
-            </span>
-          ) : null}
+          <UnavailableDatasets items={notReady} />
         </>
       );
     }

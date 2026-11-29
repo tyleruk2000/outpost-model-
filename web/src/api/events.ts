@@ -177,6 +177,9 @@ export function queriesToRefresh(event: LabEvent): RefreshFilter[] {
   if (event.type === "storage.progress" && event.status !== "running") {
     return [{ queryKey: ["runs"], exact: true }, { queryKey: ["runs", event.run_id], exact: true }];
   }
+  if (event.type === "dataset.ready" || event.type === "dataset.failed") {
+    return [{ queryKey: ["datasets"], exact: true }, { queryKey: ["datasets", event.dataset_id], exact: true }];
+  }
   if (event.type === "run.checkpoint") {
     return [
       { queryKey: ["runs"], exact: true },

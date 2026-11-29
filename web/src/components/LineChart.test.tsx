@@ -131,3 +131,11 @@ describe("LineChart", () => {
     expect(swatches[1]?.querySelector("line")).toHaveAttribute("stroke-dasharray", "6 3");
   });
 });
+
+it("spaces powers of ten equally along a logarithmic rank axis and keeps the ranks in the readout", () => {
+  const points = [1, 10, 100].map(x => ({ x, y: 100 / x }));
+  const { container } = render(<LineChart series={[{ name: "Words", dots: true, points }]} xLabel="Rank" yLabel="Occurrences" logX logY />);
+  const xs = Array.from(container.querySelectorAll(".chart__dot"), dot => Number(dot.getAttribute("cx")));
+  expect(xs[1]! - xs[0]!).toBeCloseTo(xs[2]! - xs[1]!, 1);
+  expect(container.querySelector(".chart__legend")).toHaveTextContent("1 at rank 100");
+});

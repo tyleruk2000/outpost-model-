@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
-import type { ChatApiCompletion, ChatApiModels, LabSettings } from "../../api/types";
+import type { ChatApiCompletion, ChatApiModels, LabSettings, PrivateModelWarning } from "../../api/types";
+import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -10,13 +11,17 @@ import "./settings.css";
 
 const settingsKey = ["settings"] as const;
 
-function TryMessage({ model }: { model?: string }) {
+function TryMessage({ model, warning }: { model?: string; warning?: PrivateModelWarning }) {
+  const consent = usePrivateModelConsent(model, warning);
   const [message, setMessage] = useState("The rain fell on");
   const sending = useRef(false);
   const reply = useMutation({
+    // Consent applies when Try it is pressed. Never queue this message for a reconnect.
+    networkMode: "always",
     retry: false,
-    mutationFn: (sent: { model: string; message: string }) => api.post<ChatApiCompletion>("/v1/chat/completions", {
+    mutationFn: (sent: { model: string; message: string; confirmed: boolean }) => api.post<ChatApiCompletion>("/v1/chat/completions", {
       model: sent.model,
+      ...(sent.confirmed ? { confirm_private: true } : {}),
       messages: [{ role: "user", content: sent.message }],
       stream: false,
       max_tokens: 32,
@@ -27,16 +32,17 @@ function TryMessage({ model }: { model?: string }) {
     <>
       {model && <form className="section" onSubmit={(event) => {
         event.preventDefault();
-        if (!message.trim() || reply.isPending || sending.current) return;
+        if (consent.blocked || !message.trim() || reply.isPending || sending.current) return;
         sending.current = true;
-        reply.mutate({ model, message });
+        reply.mutate({ model, message, confirmed: consent.confirmed });
       }}>
         <label className="field">
           <span className="field__label">Message</span>
           <textarea className="field__input" rows={2} value={message} onChange={(event) => setMessage(event.target.value)} />
         </label>
         <p className="section__note">Try it sends this message once to the selected model on this computer.</p>
-        <div><button type="submit" className="button button--primary" disabled={!message.trim()} aria-disabled={reply.isPending || undefined}>Try it</button></div>
+        {consent.notice}
+        <div><button type="submit" className="button button--primary" disabled={consent.blocked || !message.trim()} aria-disabled={reply.isPending || undefined}>Try it</button></div>
       </form>}
       {reply.isPending && <Loading label={`Waiting for the reply from ${reply.variables.model}`} />}
       {reply.isError && <>
@@ -84,7 +90,7 @@ function AvailableModels() {
           </select>
         </label>
       )}
-      <TryMessage model={current} />
+      <TryMessage model={current} warning={models.data?.data.find(model => model.id === current)?.privacy_warning} />
     </section>
   );
 }

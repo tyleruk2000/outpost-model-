@@ -6,12 +6,13 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 export interface ComposerProps {
+  blocked: boolean;
   streaming: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
 }
 
-export function Composer({ streaming, onSend, onStop }: ComposerProps) {
+export function Composer({ blocked, streaming, onSend, onStop }: ComposerProps) {
   const [draft, setDraft] = useState("");
   const helpId = useId();
   const input = useRef<HTMLInputElement | null>(null);
@@ -24,7 +25,7 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (streaming || draft.trim() === "") return;
+    if (blocked || streaming || draft.trim() === "") return;
     onSend(draft);
     setDraft("");
   };
@@ -50,7 +51,7 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
             Stop
           </button>
         ) : (
-          <button type="submit" className="button button--primary" disabled={draft.trim() === ""}>
+          <button type="submit" className="button button--primary" disabled={blocked || draft.trim() === ""}>
             Send
           </button>
         )}

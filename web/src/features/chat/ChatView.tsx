@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { RunInfo } from "../../api/types";
+import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { formatCount } from "../../components/format";
 import { GenerationSettings } from "../../components/GenerationSettings";
 import { datasetQuery } from "../datasets/queries";
@@ -49,7 +50,8 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   const [search, setSearch] = useSearchParams();
   const [settings, setSettings] = useState<ChatSettings>(DEFAULTS);
   const [plain, setPlain] = useState(false);
-  const conversation = useConversation(run.id, step);
+  const consent = usePrivateModelConsent(run.id, runPrivacyWarning(run));
+  const conversation = useConversation(run.id, step, consent);
   const { turns } = conversation;
   const key = `${run.id}\u0000${step}`;
   const titleId = useId();
@@ -108,6 +110,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
 
       <ContinuationNotice datasetName={dataset.data?.name ?? null} runId={run.id} checkpoint={step} turns={turns} shown={shown} />
 
+      {consent.notice}
       <div className="chat-main">
         <section className="chat-conversation" aria-labelledby={titleId}>
           <div className="chat-conversation__header">
@@ -124,9 +127,9 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             plain={plain}
             selection={selection}
             onSelect={(token) => setChosen({ key, token })}
-            onRetry={conversation.streaming ? null : retry}
+            onRetry={conversation.streaming || consent.blocked ? null : retry}
           />
-          <Composer streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
+          <Composer blocked={consent.blocked} streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
         </section>
         <CandidatesPanel runId={run.id} checkpoint={step} turns={turns} selection={selection} />
       </div>

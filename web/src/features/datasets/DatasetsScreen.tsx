@@ -7,9 +7,11 @@ import "./datasets.css";
 
 export function DatasetsScreen() {
   return (
-    <Routes>
-      <Route index element={<DatasetList />} />
-      <Route path=":id" element={<DatasetDetail />} />
-    </Routes>
+    <div className="datasets-screen">
+      <Routes>
+        <Route index element={<DatasetList />} />
+        <Route path=":id" element={<DatasetDetail />} />
+      </Routes>
+    </div>
   );
 }

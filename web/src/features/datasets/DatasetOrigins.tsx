@@ -1,0 +1,74 @@
+/** The choices and measurements saved with each source, including partial Hub splits and site visits. */
+import { useState } from "react";
+import type { DatasetInfo } from "../../api/types";
+import { formatCount, formatDate } from "../../components/format";
+import { TableScroll } from "../../components/TableScroll";
+import { Link } from "react-router";
+import { sourceDescription } from "./queries";
+
+type Source = NonNullable<DatasetInfo["sources"]>[number];
+type Visits = NonNullable<Source["pages"]>;
+
+function VisitedPages({ pages }: { pages: Visits }) {
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(25);
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>Visited pages ({formatCount(pages.length)})</summary>
+    {open && <>
+      <TableScroll label="Visited pages">
+        <table className="data-table">
+          <caption className="visually-hidden">Site visits</caption>
+          <thead><tr><th scope="col">Web address</th><th scope="col">Result</th><th scope="col">Details</th></tr></thead>
+          <tbody>{pages.slice(0, limit).map((page) => <tr key={page.url}>
+            <th scope="row">{page.url}{page.final_url && page.final_url !== page.url && <div>Final address {page.final_url}</div>}</th>
+            <td>{page.status}</td><td>{page.reason ?? (page.duplicate_of ? <>Same text as {page.duplicate_of}</> : "—")}</td>
+          </tr>)}</tbody>
+        </table>
+      </TableScroll>
+      {limit < pages.length && <button type="button" className="button" onClick={() => setLimit(limit + 25)}>Show more pages</button>}
+    </>}
+  </details>;
+}
+
+function SourceFacts({ source }: { source: Source }) {
+  const facts = [
+    ["Hub dataset", source.hub_id], ["Previously named", source.renamed_from], ["Revision", source.revision],
+    ["Configuration", source.config], ["Split", source.split], ["Columns", source.columns?.join(", ")],
+    ["Rows taken", source.taken], ["Licence", source.licence], ["Origin", source.origin],
+    ["Address", source.url], ["Final address", source.final_url !== source.url && source.final_url],
+    ["Fetched", source.fetched_at && formatDate(source.fetched_at)], ["Content type", source.content_type],
+    ["Bytes", source.bytes != null ? formatCount(source.bytes) : null], ["Folder or archive", source.path],
+    ["Extra extensions", source.extensions?.join(", ")], ["Text column", source.text_column], ["Starting address", source.start_url],
+    ["Path prefix", source.path_prefix], ["Page limit", source.max_pages], ["Notes export", source.notes_export],
+    ["Title prefix", source.title_prefix], ["Article limit", source.article_count], ["Titles", source.titles?.join(", ")],
+    ["Imported from", source.imported_from],
+  ] as const;
+  return <>
+    <dl className="dataset-origin__facts">
+      {facts.map(([label, value]) => value != null && value !== false && value !== "" &&
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+    {source.note && <p className="note">{source.note}</p>}
+    {source.download_id && <Link to={`/downloads/${encodeURIComponent(source.download_id)}`}>See the download</Link>}
+    {source.pages && <VisitedPages pages={source.pages} />}
+  </>;
+}
+
+const labels: Record<string, string> = {
+  folder: "Folder", upload: "Uploaded file", sample: "Built-in sample", text: "Pasted text", url: "Web address",
+  public: "Public text", hub: "Hugging Face", site: "Website", zim: "ZIM archive", outpost: "Outpost library", export: "Exported dataset",
+};
+
+export function DatasetOrigins({ dataset }: { dataset: DatasetInfo }) {
+  const sources = dataset.sources ?? [];
+  return <section className="section" aria-labelledby="origins-title">
+    <h2 className="section__title" id="origins-title">Sources</h2>
+    {sources.length === 0 ? <p>{sourceDescription(dataset)}</p> :
+      <ol className="dataset-origins">{sources.map((source, i) =>
+        <li key={i}>
+          <h3>{source.label}</h3>
+          <p className="section__note">{labels[source.type] ?? source.type} · {formatCount(source.files)} {source.files === 1 ? "file" : "files"} · {formatCount(source.chars)} characters</p>
+          <SourceFacts source={source} />
+        </li>)}</ol>}
+  </section>;
+}

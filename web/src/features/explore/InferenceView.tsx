@@ -12,7 +12,7 @@
  *   by step, with whether the two texts came out the same.
  */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { GenStep } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { MAX_NEW_TOKENS } from "../../components/GenerationSettings";
@@ -25,6 +25,7 @@ import { generate } from "./queries";
 
 /** What a request for steps is asked with, apart from the text, the length and the cache. */
 export interface SamplingSettings {
+  consent: { blocked: boolean; confirmed: boolean };
   runId: string;
   step: number;
   temperature: number;
@@ -232,6 +233,9 @@ function Race({ settings, promptIds, blockSize, stepping, onRacing }: RaceProps)
   const [running, setRunning] = useState<"on" | "off" | null>(null);
   const [error, setError] = useState<unknown>(null);
   const controller = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (settings.consent.blocked) controller.current?.abort();
+  }, [settings.consent.blocked]);
   const lengthId = useId();
   useEffect(() => () => controller.current?.abort(), []);
   const racing = running !== null;
@@ -242,6 +246,7 @@ function Race({ settings, promptIds, blockSize, stepping, onRacing }: RaceProps)
   const pastLength = Math.min(MAX_NEW_TOKENS, past + 20);
 
   const race = async () => {
+    if (settings.consent.blocked || controller.current || stepping) return;
     const control = new AbortController();
     controller.current = control;
     setError(null);
@@ -249,11 +254,13 @@ function Race({ settings, promptIds, blockSize, stepping, onRacing }: RaceProps)
     setLaps(fresh);
     try {
       for (const mode of ["on", "off"] as const) {
+        if (control.signal.aborted) break;
         setRunning(mode);
         const lap = fresh[mode];
         const done = await generate(
           {
             run_id: settings.runId,
+            ...(settings.consent.confirmed ? { confirm_private: true } : {}),
             step: settings.step,
             ids: promptIds,
             max_new_tokens: length,
@@ -316,7 +323,7 @@ function Race({ settings, promptIds, blockSize, stepping, onRacing }: RaceProps)
         <button type="button" className="button button--small" disabled={running !== null || length === pastLength} onClick={() => setLength(pastLength)}>
           Run past the context ({formatCount(pastLength)})
         </button>
-        <button type="button" className="button button--primary" disabled={running !== null || stepping} onClick={() => void race()}>
+        <button type="button" className="button button--primary" disabled={settings.consent.blocked || running !== null || stepping} onClick={() => void race()}>
           Race: cache on against cache off
         </button>
         {running !== null ? (
@@ -334,7 +341,7 @@ function Race({ settings, promptIds, blockSize, stepping, onRacing }: RaceProps)
                 : null}
         </span>
       </div>
-      {error ? <ErrorState error={error} retry={() => void race()} /> : null}
+      {error ? <ErrorState error={error} retry={settings.consent.blocked ? undefined : () => void race()} /> : null}
       {laps && (laps.on.ms.length > 0 || laps.off.ms.length > 0) ? (
         <div className={stale ? "race__result race__result--stale" : "race__result"}>
           {stale ? <p className="note">This race was run with other settings (seed, temperature, top-k or length). Race again to compare these.</p> : null}

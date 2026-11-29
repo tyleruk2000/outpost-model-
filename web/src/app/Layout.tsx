@@ -23,7 +23,7 @@ import "./Layout.css";
  * the system description, which fails while the server is down and is otherwise
  * never asked for again.
  */
-const RESYNC_QUERY_KEYS = [["runs"], ["tokenisers"], ["system"]];
+const RESYNC_QUERY_KEYS = [["runs"], ["tokenisers"], ["system"], ["datasets"]];
 
 /**
  * Keep the run list's step and latest losses current from `run.step` and `run.eval`

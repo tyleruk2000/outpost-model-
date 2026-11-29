@@ -1,0 +1,87 @@
+.pipeline {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pipeline__stages,
+.pipeline__hashes,
+.pipeline__examples {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+}
+
+.pipeline__stages {
+  list-style: none;
+}
+
+.pipeline__stage,
+.pipeline__sample {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.pipeline__stage > h3 {
+  font-size: var(--text-lg);
+}
+
+.pipeline__sample {
+  background: var(--surface-sunken);
+}
+
+.pipeline h4 {
+  font-size: var(--text-md);
+}
+
+.pipeline__facts,
+.pipeline__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.pipeline__facts dt,
+.pipeline__hashes dt,
+.pipeline__examples dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.pipeline dd {
+  margin: 0;
+}
+
+.pipeline summary {
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+}
+
+.pipeline details[open] > :not(summary) {
+  margin-block-start: var(--space-3);
+}
+
+.pipeline__bytes {
+  table-layout: fixed;
+}
+
+.pipeline__bytes caption {
+  text-align: start;
+  padding-block-end: var(--space-2);
+}
+
+.pipeline .bar-list--comparing .bar-list__row {
+  grid-template-columns: minmax(0, 1fr) minmax(var(--space-4), 1fr) auto auto;
+}
+
+.pipeline .bar-list__label {
+  white-space: normal;
+}
+
+.pipeline .button {
+  justify-self: start;
+}

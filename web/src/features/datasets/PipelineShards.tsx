@@ -1,0 +1,33 @@
+import { formatBytes, formatCount } from "../../components/format";
+import { visibleText } from "../../components/TokenStrip";
+import type { ShardsStage } from "./pipelineTypes";
+
+export function PipelineShards({ stage }: { stage: ShardsStage }) {
+  if (!stage.encodings.length) return <p>No token shards have been saved. The lab writes them when it needs the encoded text.</p>;
+  return stage.encodings.map(({ tokeniser_id, dtype, splits, example }) => (
+    <section key={tokeniser_id} className="pipeline__sample" aria-label={"Shards from " + tokeniser_id}>
+      <h4>Tokeniser <code>{tokeniser_id}</code></h4>
+      <p>Stored as <code>{dtype}</code>, least significant byte first.</p>
+      <ul>
+        {Object.entries(splits).map(([split, counts]) => (
+          <li key={split}>{split} · Tokens <span className="num">{formatCount(counts.tokens)}</span> · Shards <span className="num">{formatCount(counts.shards)}</span> · <span className="num">{formatBytes(counts.bytes)}</span></li>
+        ))}
+      </ul>
+      {example?.ids.length ? (
+        <>
+          {example.texts === null ? <p>The tokeniser is unavailable. The bytes and ids can still be read.</p> : null}
+          <table className="data-table pipeline__bytes">
+            <caption>Start of <code>{example.file}</code></caption>
+            <thead><tr><th scope="col">Bytes (hex)</th><th scope="col">Token id</th><th scope="col">Token text</th></tr></thead>
+            <tbody>{example.ids.map((id, i) => (
+              <tr key={i}><td><code>{example.bytes[i]}</code></td><td className="num">{id}</td>
+                <td>{example.texts === null ? "Unavailable" : <code>{visibleText(example.texts[i]!)}</code>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {example.texts ? <p className="section__note">In token text, ␣ marks a space, ↵ a line break and ⇥ a tab.</p> : null}
+        </>
+      ) : <p>No shard bytes are available to inspect.</p>}
+    </section>
+  ));
+}

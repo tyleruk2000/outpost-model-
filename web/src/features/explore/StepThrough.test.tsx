@@ -222,6 +222,7 @@ describe("Step through", () => {
     await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "x"]));
     expect(generates[0]).toMatchObject({ run_id: NEW, step: 200, ids: [11, 12], max_new_tokens: 1, seed: 0, use_cache: true });
     expect(generates[0]?.text).toBeUndefined();
+    expect(generates[0]?.confirm_private).toBeUndefined();
     expect(generates[0]?.forced).toBeUndefined();
 
     await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
@@ -605,4 +606,56 @@ describe("Compare", () => {
     const region = await screen.findByRole("region", { name: "Compare" });
     expect(within(region).getByRole("heading", { name: "No checkpoint yet" })).toBeInTheDocument();
   });
+});
+
+it("gates private generation, including both laps of the cache race", async () => {
+  const generates: GenerateRequest[] = [];
+  const user = userEvent.setup();
+  const info = run(NEW);
+  fakeFetch(routes([], generates, { "/api/runs": { body: [{ ...info, config: { ...info.config, trained_on: {
+    dataset_id: "dddddddddddd", dataset_name: "Travel diary", dataset_private: true,
+  } } }] } }));
+  fakeEventSource();
+  renderAt(`/explore?run=${NEW}`);
+  const region = within(await stepThroughReady());
+  const next = region.getByRole("button", { name: "Next token" });
+  const race = region.getByRole("button", { name: /Race: cache on/i });
+  expect(region.getByText(/Travel diary.*word for word/)).toBeVisible();
+  expect(next).toBeDisabled();
+  expect(region.getByRole("button", { name: "Run 20" })).toBeDisabled();
+  expect(race).toBeDisabled();
+  const confirm = region.getByRole("checkbox", { name: /use this private model/i });
+  confirm.focus();
+  await user.keyboard("[Space]");
+  await user.click(next);
+  await user.click(race);
+  await waitFor(() => expect(generates).toHaveLength(3));
+  expect(generates.every(body => body.run_id === NEW && body.confirm_private === true)).toBe(true);
+  await user.click(confirm);
+  expect(next).toBeDisabled();
+  expect(race).toBeDisabled();
+});
+
+it("stops the private cache race before its second request when consent is withdrawn", async () => {
+  const user = userEvent.setup();
+  const info = run(NEW);
+  let firstSignal: AbortSignal | null | undefined;
+  const generates: GenerateRequest[] = [];
+  const firstLap = generateRoute(generates, { hangAfter: 1 });
+  fakeFetch(routes([], generates, {
+    "/api/runs": { body: [{ ...info, config: { ...info.config, trained_on: {
+      dataset_private: true, dataset_id: "dddddddddddd", dataset_name: "Diary",
+    } } }] },
+    "POST /api/generate": init => { firstSignal = init?.signal; return firstLap(init); },
+  }));
+  fakeEventSource();
+  renderAt(`/explore?run=${NEW}`);
+  const region = within(await stepThroughReady());
+  const consent = region.getByRole("checkbox", { name: /use this private model/i });
+  await user.click(consent);
+  await user.click(region.getByRole("button", { name: /Race: cache on/i }));
+  await region.findByRole("button", { name: "Stop the race" });
+  await user.click(consent);
+  await waitFor(() => expect(firstSignal?.aborted).toBe(true));
+  expect(generates).toHaveLength(1);
 });

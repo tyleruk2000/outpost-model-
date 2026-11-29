@@ -110,6 +110,15 @@ export const api = {
   post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("POST", path, body, options);
   },
+  /** POST JSON and receive the exported dataset archive. */
+  async postBlob(path: string, body: unknown, options: RequestOptions = {}): Promise<Blob> {
+    const response = await send(path, {
+      method: "POST", headers: { Accept: "application/zip", "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal: options.signal,
+    });
+    if (!response.ok) throw await errorFromResponse(response);
+    return response.blob();
+  },
   /** PUT a JSON settings change and return the saved values. */
   put<T>(path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("PUT", path, body, options);
@@ -119,6 +128,45 @@ export const api = {
     return request<T>("DELETE", path, undefined, options);
   },
 };
+
+/** The browser reports outbound byte progress on XMLHttpRequest.upload. Let it
+ * supply the multipart boundary when sending the file. */
+export function uploadFile(
+  file: File, onProgress: (percent: number) => void, signal: AbortSignal,
+): Promise<{ id: string; name: string; bytes: number }> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/uploads");
+    xhr.setRequestHeader("Accept", "application/json");
+    const abort = () => xhr.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    xhr.onloadend = () => signal.removeEventListener("abort", abort);
+    xhr.onerror = () => reject(unreachable("The upload could not reach the lab."));
+    xhr.onabort = () => reject(signal.reason ?? new DOMException("Upload stopped.", "AbortError"));
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.round(100 * event.loaded / event.total));
+    };
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        void errorFromResponse(new Response(xhr.responseText, { status: xhr.status })).then(reject);
+        return;
+      }
+      try {
+        const receipt = JSON.parse(xhr.responseText);
+        if (typeof receipt?.id !== "string" || typeof receipt.name !== "string" || typeof receipt.bytes !== "number") {
+          throw new Error("Missing upload id, name or byte count.");
+        }
+        resolve(receipt);
+      } catch {
+        reject(new ApiError({ status: xhr.status, code: "server_error", message: "The server returned an unreadable upload receipt." }));
+      }
+    };
+    const data = new FormData();
+    data.append("file", file);
+    xhr.send(data);
+  });
+}
 
 /**
  * POST `body` to a route that answers with a `text/event-stream`, and call `onEvent`

@@ -37,6 +37,21 @@ def test_nothing_under_way_is_an_empty_list(lab):
     assert tasks(lab) == []
 
 
+def test_progress_event_during_listing_keeps_counts_and_units_together(lab, monkeypatch):
+    board = lab.app.state.tasks
+    dataset_id = "a" * 12
+    monkeypatch.setitem(builds._builds, dataset_id, builds._Build(lab.data_dir, set()))
+
+    def name_after_first_event(identifier):
+        board.listen({"type": "dataset.progress", "dataset_id": identifier, "stage": "read",
+                      "done": 1, "total": 3, "label": "first.txt"})
+        return "Notes"
+
+    monkeypatch.setattr(board, "_dataset_name", name_after_first_event)
+    [row] = tasks(lab)
+    assert (row["stage"], row["done"], row["total"], row["unit"]) == ("read", 1, 3, "files")
+
+
 def test_a_building_dataset_is_listed_with_its_progress(lab, monkeypatch):
     release = threading.Event()
 

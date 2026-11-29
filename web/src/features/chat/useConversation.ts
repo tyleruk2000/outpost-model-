@@ -7,7 +7,7 @@
  * arrived, and the last reply can be asked for again.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import type { ChatRequest } from "../../api/types";
 import { messagesBefore, type Reply, replyCount, type Turn } from "./conversation";
@@ -38,12 +38,15 @@ export interface Conversation {
 
 const NONE: Turn[] = [];
 
-export function useConversation(runId: string, checkpoint: number): Conversation {
-  const key = `${runId}\u0000${checkpoint}`;
+export function useConversation(runId: string, checkpoint: number, consent: { scope: string; blocked: boolean; confirmed: boolean }): Conversation {
+  const key = `${consent.scope}\u0000${checkpoint}`;
   const [kept, setKept] = useState<{ key: string; turns: Turn[] }>({ key, turns: [] });
   const turns = kept.key === key ? kept.turns : NONE;
   const controller = useRef<AbortController | null>(null);
 
+  useLayoutEffect(() => {
+    if (consent.blocked) controller.current?.abort();
+  }, [consent.blocked]);
   // Another checkpoint: the reply being written is stopped, and the conversation, even
   // if this checkpoint is opened again, starts empty.
   useEffect(() => {
@@ -59,6 +62,7 @@ export function useConversation(runId: string, checkpoint: number): Conversation
 
   /** Ask for the reply that follows `base`, which ends with the person's message, drawn with `seed`. */
   const ask = (base: Turn[], settings: ChatSettings, seed: number) => {
+    if (consent.blocked) return;
     controller.current?.abort();
     const control = new AbortController();
     controller.current = control;
@@ -89,6 +93,7 @@ export function useConversation(runId: string, checkpoint: number): Conversation
     };
     const body: ChatRequest = {
       run_id: runId,
+      ...(consent.confirmed ? { confirm_private: true } : {}),
       step: checkpoint,
       messages: messagesBefore(base, index),
       max_new_tokens: settings.maxNewTokens,

@@ -1,181 +1,99 @@
-/**
- * One dataset: where its text came from, the files read and skipped, how the text was
- * split for training and validation, and the start of the text itself.
- */
-
+/** A dataset's build, source record, statistics, storage pipeline and portable export. */
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import type { DatasetInfo } from "../../api/types";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { charCount, formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { datasetQuery, heldBack } from "./queries";
+import { BuildProgress, DatasetActions } from "./DatasetBuild";
+import { DatasetExport } from "./DatasetExport";
+import { DatasetSplitNote } from "./DatasetSplitNote";
+import { DatasetOrigins } from "./DatasetOrigins";
+import { Pipeline } from "./Pipeline";
+import { datasetIsReady, datasetQuery, datasetStateLabels } from "./queries";
+import { Stats } from "./Stats";
 
 function SplitBar({ train, val }: { train: number; val: number }) {
   const total = train + val;
-  const trainShare = total > 0 ? train / total : 0;
-  return (
-    <figure className="split">
-      <div className="split__bar" aria-hidden="true">
-        <span className="split__train" style={{ flexGrow: trainShare }} />
-        <span className="split__val" style={{ flexGrow: 1 - trainShare }} />
-      </div>
-      <figcaption className="split__legend">
-        <span className="split__key split__key--train">
-          Training <span className="num">{formatCount(train)}</span> characters ({Math.round(trainShare * 100)}%)
-        </span>
-        <span className="split__key split__key--val">
-          Validation <span className="num">{formatCount(val)}</span> characters ({Math.round((1 - trainShare) * 100)}%)
-        </span>
-      </figcaption>
-    </figure>
-  );
+  const percent = (count: number) => total > 0 ? Math.round(count / total * 100) : 0;
+  return <figure className="split">
+    {total > 0 && <div className="split__bar" aria-hidden="true">
+      <span className="split__train" style={{ flexGrow: train }} />
+      <span className="split__val" style={{ flexGrow: val }} />
+    </div>}
+    <figcaption className="split__legend">
+      <span className="split__key split__key--train">
+        Training <span className="num">{formatCount(train)}</span> characters ({percent(train)}%)
+      </span>
+      <span className="split__key split__key--val">
+        Validation <span className="num">{formatCount(val)}</span> characters ({percent(val)}%)
+      </span>
+    </figcaption>
+  </figure>;
 }
 
-function DatasetBody({ dataset }: { dataset: DatasetInfo }) {
-  const fileTotal = dataset.files.reduce((sum, file) => sum + file.chars, 0);
-  return (
-    <>
-      <dl className="facts">
-        <div>
-          <dt>Text from</dt>
-          <dd className={dataset.source_dir ? "facts__path" : undefined}>{dataset.source_dir ?? "The built-in sample"}</dd>
-        </div>
-        <div>
-          <dt>Files read</dt>
-          <dd className="num">{formatCount(dataset.files.length)}</dd>
-        </div>
-        <div>
-          <dt>Characters in them</dt>
-          <dd className="num">{formatCount(fileTotal)}</dd>
-        </div>
-        <div>
-          <dt>Made</dt>
-          <dd>{formatDate(dataset.created_at)}</dd>
-        </div>
-      </dl>
+function Overview({ dataset }: { dataset: DatasetInfo }) {
+  return <>
+    <DatasetOrigins dataset={dataset} />
+    <section className="section" aria-labelledby="split-title">
+      <h2 className="section__title" id="split-title">Training and validation</h2>
+      <SplitBar train={dataset.train_chars} val={dataset.val_chars} />
+      <DatasetSplitNote dataset={dataset} />
+    </section>
+    <section className="section" aria-labelledby="preview-title">
+      <h2 className="section__title" id="preview-title">The start of the text</h2>
+      {dataset.preview ? <>
+        <p className="section__note">The first {formatCount(charCount(dataset.preview))} characters recorded in the preview.</p>
+        <pre className="preview" tabIndex={0}>{dataset.preview}</pre>
+      </> : <p className="section__note">No text preview was recorded.</p>}
+    </section>
+  </>;
+}
 
-      <section className="section" aria-labelledby="split-title">
-        <h2 className="section__title" id="split-title">
-          Training and validation
-        </h2>
-        <SplitBar train={dataset.train_chars} val={dataset.val_chars} />
-        <p className="section__note">
-          The last tenth of each file is held back for validation; each side's pieces are joined with a blank line, which adds two
-          characters between files.
-        </p>
-      </section>
+const views = ["Overview", "Statistics", "Pipeline", "Export"] as const;
 
-      <section className="section" aria-labelledby="files-title">
-        <h2 className="section__title" id="files-title">
-          Files
-        </h2>
-        <div className="table-scroll">
-          <table className="data-table" aria-labelledby="files-title">
-            <thead>
-              <tr>
-                <th scope="col">File</th>
-                <th scope="col" className="data-table__num">
-                  Characters
-                </th>
-                <th scope="col" className="data-table__num">
-                  Training
-                </th>
-                <th scope="col" className="data-table__num">
-                  Held back
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {dataset.files.map((file) => (
-                <tr key={file.path}>
-                  <td className="data-table__path">{file.path}</td>
-                  <td className="data-table__num">{formatCount(file.chars)}</td>
-                  <td className="data-table__num">{formatCount(file.chars - heldBack(file.chars))}</td>
-                  <td className="data-table__num">{formatCount(heldBack(file.chars))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="section" aria-labelledby="skipped-title">
-        <h2 className="section__title" id="skipped-title">
-          Skipped files
-        </h2>
-        {dataset.skipped.length === 0 ? (
-          <p className="section__note">No files were skipped.</p>
-        ) : (
-          <table className="data-table" aria-labelledby="skipped-title">
-            <thead>
-              <tr>
-                <th scope="col">File</th>
-                <th scope="col">Why</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dataset.skipped.map((file) => (
-                <tr key={file.path}>
-                  <td className="data-table__path">{file.path}</td>
-                  <td>{file.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section className="section" aria-labelledby="preview-title">
-        <h2 className="section__title" id="preview-title">
-          The start of the text
-        </h2>
-        <p className="section__note">
-          The first {formatCount(charCount(dataset.preview))} characters of all the files' text, joined with blank lines, before the
-          split: Markdown and line breaks are as written, and a short file's held-back validation part can appear here too.
-        </p>
-        <pre className="preview" tabIndex={0}>
-          {dataset.preview}
-        </pre>
-      </section>
-    </>
-  );
+function DetailBody({ info }: { info: DatasetInfo }) {
+  const [params] = useSearchParams();
+  const view = views.find((name) => name.toLowerCase() === params.get("view")) ?? "Overview";
+  return <>
+    <p className="dataset-meta">
+      <span className={`status status--${info.status ?? "ready"}`}>{datasetStateLabels[info.status ?? "ready"]}</span>
+      {info.private && <span className="dataset-private">Private</span>}
+      <span>Made {formatDate(info.created_at)}</span>
+    </p>
+    {datasetIsReady(info) ? <>
+      <nav aria-label="Dataset views" className="dataset-views">
+        {views.map((name) => <Link key={name} aria-current={name === view ? "page" : undefined}
+          to={name === "Overview" ? { search: "" } : { search: `?view=${name.toLowerCase()}` }}>{name}</Link>)}
+      </nav>
+      {view === "Overview" && <Overview dataset={info} />}
+      {view === "Statistics" && <Stats dataset={info} />}
+      {view === "Pipeline" && <Pipeline dataset={info} />}
+      {view === "Export" && <DatasetExport dataset={info} />}
+    </> : info.status === "building" ? <BuildProgress id={info.id} /> :
+      <div className="state state--error" role="alert">
+        <h2 className="state__title">The dataset build failed</h2>
+        {info.error && <>
+          <p>{info.error.message}</p>
+          {info.error.hint && <p>{info.error.hint}</p>}
+          <code>{info.error.code}</code>
+        </>}
+      </div>}
+    <DatasetActions dataset={info} />
+  </>;
 }
 
 export function DatasetDetail() {
   const { id = "" } = useParams();
   const dataset = useQuery(datasetQuery(id));
-
-  let content;
-  if (dataset.isPending) content = <Loading label="Loading the dataset" />;
-  else if (dataset.isError) content = <ErrorState error={dataset.error} retry={() => void dataset.refetch()} />;
-  else content = <DatasetBody dataset={dataset.data} />;
-
-  return (
-    <Page
-      title={dataset.data?.name ?? "Dataset"}
-      lede={
-        <>
-          <Link to="/datasets">All datasets</Link>
-          {dataset.data ? (
-            <>
-              {" · "}
-              <span className="num">{dataset.data.id}</span>
-            </>
-          ) : null}
-        </>
-      }
-      actions={
-        dataset.data ? (
-          <Link className="button" to={`/tokenisers?dataset=${dataset.data.id}`}>
-            Make a tokeniser from it
-          </Link>
-        ) : null
-      }
-    >
-      {content}
-      <ExplainPanel topic="datasets" />
-    </Page>
-  );
+  const info = dataset.data;
+  return <Page title={info?.name ?? "Dataset"}
+    lede={<><Link to="/datasets">All datasets</Link>{info && <> · <span className="num">{info.id}</span></>}</>}
+    actions={info && datasetIsReady(info) && <Link className="button" to={`/tokenisers?dataset=${encodeURIComponent(info.id)}`}>Make a tokeniser from it</Link>}>
+    {dataset.isPending ? <Loading label="Loading the dataset" />
+      : dataset.isError ? <ErrorState error={dataset.error} retry={() => void dataset.refetch()} />
+      : <DetailBody key={id} info={dataset.data} />}
+    <ExplainPanel topic="datasets" />
+  </Page>;
 }

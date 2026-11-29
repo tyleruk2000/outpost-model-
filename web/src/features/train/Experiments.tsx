@@ -12,6 +12,7 @@ import { Link, useNavigate } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { CatalogueEntry, DatasetInfo, ExperimentRecord, KindInfo, Measured, MeasuredCheck, NewExperiment, RunConfig, SettingField, TokeniserInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
 import { switchIsOn } from "./form";
@@ -291,8 +292,8 @@ export interface ExperimentsProps {
   kind: KindInfo;
   /** The datasets that are ready to train on. */
   datasets: DatasetInfo[];
-  /** How many more datasets there are that are not ready. */
-  notReady: number;
+  /** The datasets that are not ready. */
+  notReady: DatasetInfo[];
   tokenisers: TokeniserInfo[];
 }
 
@@ -366,9 +367,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
               }}
             >
               {datasets.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({formatCount(item.train_chars)} training characters)
-                </option>
+                <ReadyDatasetOption key={item.id} item={item} />
               ))}
             </select>
           </label>
@@ -393,12 +392,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
           Every result below was measured with a character tokeniser, so a character one is chosen first. The experiment that compares characters
           with byte pairs has a picker for each of its runs.
         </p>
-        {notReady > 0 ? (
-          <p className="field__help">
-            {notReady === 1 ? "1 more dataset is" : `${formatCount(notReady)} more datasets are`} not ready (still being built, or failed to build), so not
-            listed.
-          </p>
-        ) : null}
+        <UnavailableDatasets items={notReady} />
         <p className={ahead ? "note" : "field__help"}>
           {ahead ? (
             <>

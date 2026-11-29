@@ -60,7 +60,8 @@ async function makeDatasetAndTokeniser(page: Page, name: string, type: "Characte
   await page.goto("/");
   await page.getByRole("button", { name: "New dataset" }).first().click();
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("radio", { name: /built-in sample/ }).check();
+  await page.getByLabel("Source type").selectOption("sample");
+  await page.getByRole("button", { name: "Add source", exact: true }).click();
   await page.getByRole("button", { name: "Make dataset" }).click();
   await expect(page.getByRole("table", { name: "Datasets" }).getByRole("link", { name, exact: true })).toBeVisible();
 
@@ -253,3 +254,85 @@ test("hovering the heads never moves the attention grid (byte-pair tokens, a nar
     expect(new Set(tops).size, `grid top moved while hovering: ${tops.join(", ")}`).toBe(1);
   }
 });
+
+/** Walk the browser's tab order, failing if focus completes a cycle without the control. */
+async function reachByTab(page: Page, target: Locator, reverse = false) {
+  await expect(target).toBeVisible();
+  const alreadyFocused = () => target.evaluate(el => el === document.activeElement);
+  if (await alreadyFocused()) return;
+  const first = await page.evaluateHandle(() => document.activeElement);
+  try {
+    for (let step = 0; step < 250; step++) {
+      await page.keyboard.press(reverse ? "Shift+Tab" : "Tab");
+      if (await alreadyFocused()) return;
+      if (await page.evaluate(start => start === document.activeElement, first)) break;
+    }
+    throw new Error("The control could not be reached in the browser's tab order.");
+  } finally {
+    await first.dispose();
+  }
+}
+
+async function checkPhoneWidth(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`explores the measured text and cleaning steps by keyboard at phone width in ${theme} theme`, async ({ page, request }) => {
+    const name = `Field notes — ${theme}`;
+    const passage = "A wren was singing beside the river.\n\n";
+    const made = await request.post("/api/datasets", { data: {
+      name,
+      private: true,
+      sources: [
+        { type: "text", title: "River notes", text: passage.repeat(12) },
+        { type: "text", title: "Hill notes", text: "Fern fronds covered the ground.\n".repeat(6) },
+      ],
+      cleaning: [{ name: "exact_duplicates" }],
+    } });
+    expect(made.ok()).toBeTruthy();
+    const dataset = await made.json();
+    await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((choice) => localStorage.setItem("modellab.theme", choice), theme);
+    await page.goto(`/datasets/${dataset.id}`);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { name, exact: true })).toBeVisible();
+    await main.focus();
+    await checkPhoneWidth(page);
+    const views = main.getByRole("navigation", { name: "Dataset views" });
+    await reachByTab(page, views.getByRole("link", { name: "Statistics" }));
+    await page.keyboard.press("Enter");
+    await expect(main.getByRole("img", { name: "Line lengths in characters" })).toBeVisible();
+    await reachByTab(page, main.getByRole("textbox", { name: "Word or phrase" }));
+    await page.keyboard.type("wren");
+    await reachByTab(page, main.getByRole("button", { name: "Search text" }));
+    await page.keyboard.press("Enter");
+    await expect(main.locator("mark").filter({ hasText: "wren" }).first()).toBeVisible();
+    await checkPhoneWidth(page);
+
+    await reachByTab(page, views.getByRole("link", { name: "Pipeline" }), true);
+    await page.keyboard.press("Enter");
+    await expect(main.getByRole("list", { name: "Passages before and after each cleaning step" })).toContainText("Exact duplicate");
+    await checkPhoneWidth(page);
+    await reachByTab(page, views.getByRole("link", { name: "Export" }));
+    await page.keyboard.press("Enter");
+    const download = main.getByRole("button", { name: "Download ZIP" });
+    await expect(download).toBeDisabled();
+    await reachByTab(page, main.getByRole("checkbox"));
+    await page.keyboard.press("Space");
+    await reachByTab(page, download);
+    await expect(download).toBeEnabled();
+    await checkPhoneWidth(page);
+
+    await page.goto("/datasets");
+    await main.focus();
+    await reachByTab(page, main.getByRole("button", { name: "New dataset" }));
+    await page.keyboard.press("Enter");
+    await reachByTab(page, main.getByRole("tab", { name: "Files, text and websites" }));
+    await page.keyboard.press("ArrowRight");
+    await expect(main.getByRole("tab", { name: "From Hugging Face" })).toBeFocused();
+    await reachByTab(page, main.getByRole("searchbox", { name: /^Search Hugging Face datasets/ }));
+    await checkPhoneWidth(page);
+  });
+}

@@ -10,10 +10,10 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     title: "How the lab is laid out",
     body: [
       "The screens follow the path text takes on its way to becoming a model, in order:",
-      "1. **Datasets**: text gathered from a folder, with the last tenth of each file held back to test on.",
+      "1. **Datasets**: the sources of your text, the training split and the text held back for validation.",
       "2. **Tokenisers**: the text cut into *tokens*, the pieces the model reads, each given a number (its id).",
       "3. **Train**: a model's settings, and a training run started from them.",
-      "4. **Runs**: the run as it trains, its loss falling step by step, and the checkpoints it saves.",
+      "4. **Runs**: the measured loss during training and the checkpoints the run saves.",
       "5. **Explore**: one checkpoint opened up, a prompt followed through every layer to the next-token odds.",
       "6. **Chat**: the model continuing a conversation, one token at a time.",
       "Every screen says what it shows and where in the code it happens.",
@@ -76,14 +76,21 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     ].join("\n\n"),
     excerpt: "block",
   },
+  datasets_sources: {
+    title: "Which words enter the dataset?",
+    body: [
+      "A source tells the lab where to get text. A document is one item it reads from that source. For example, a folder can supply several documents. With CSV or JSON lines, the field you select determines which words reach the dataset. The reader below shows how the lab chooses what to extract.",
+      "Compare the preview with a document you recognise. Then look at each source’s share of the characters. A long document can contribute more text than a folder containing many short ones. The character count measures text length. The tokeniser determines how many token IDs that text becomes.",
+      "The builder can skip a file it cannot read and record the reason. Check those entries before relying on the dataset to represent a whole folder.",
+    ].join("\n\n"),
+    excerpt: "dataset_reader",
+  },
   datasets: {
     title: "Training text, and the part held back",
     body: [
-      "A dataset is the text a model learns from: every `.md` and `.txt` file under a folder, read as UTF-8 exactly as written. Markdown marks stay in, since headings, lists and links are part of what the model will learn to write. Files that are empty or not UTF-8 are skipped, and the dataset says why. The source folder is only ever read.",
-      "Each file is cut in two. The first 90% goes to *training*, the text the model learns from. The last 10% (`int(len(text) * 0.1)` characters, from the end) goes to *validation*, text the model never trains on. Each side's pieces are joined with a blank line (`\"\\n\\n\"`), so the totals here are a little more than the files' sum.",
-      "Why hold text back? Loss on the training text always falls with enough steps, even if the model only memorises it. Loss on validation text, from the same documents but passages the model has not seen, falls only while the model learns something that carries over. When training loss keeps falling and validation loss turns upwards, the model has started to memorise.",
-      "What a small model can learn from this much text: spelling, common words and phrases, punctuation and line breaks, the shape of Markdown, the rhythm of the writing. What it cannot: facts it can be relied on for, reasoning, or answers to questions. Even a million characters (about a megabyte) is a speck beside the tens of gigabytes large models read, so expect text that looks like its source on the surface and wanders in meaning.",
-      "Try making one dataset from the built-in sample and one from a whole folder, and compare their sizes; then, on Runs, watch how the gap between the two losses differs.",
+      "For a new document the lab normally holds back the last tenth of its characters for validation, rounding down. The preceding characters go into the training split. Each split joins the pieces from successive documents with a blank line. An export read back without further cleaning can retain its saved split boundaries.",
+      "Training uses the training split to update the weights. Validation measures how well those weights predict the next token on the held-back text. Repeated phrases can occur in both splits. A lower validation loss on a particular run tells you what happened on that text.",
+      "To see what a small model learned, compare samples across saved steps. Look for punctuation, word endings or repeated phrases from the source. To test whether a passage is reproduced, prompt with its first words and compare the generated continuation with the original. Dataset size alone cannot establish that a model learned a fact.",
     ].join("\n\n"),
     excerpt: "dataset_split",
   },
@@ -101,11 +108,10 @@ export const entries: Record<StartTopic, ExplainEntry> = {
   hub_datasets: {
     title: "Datasets from the Hugging Face Hub",
     body: [
-      "The Hugging Face Hub is a public library of datasets (and models) that people and companies share. Each dataset has a *dataset card*: a page saying what the data is, where it came from, how it was gathered and under what licence it may be used. The lab shows the start of the card and its licence before anything is fetched.",
-      "A dataset can come in several *configurations*: versions of it, such as one language of a multilingual corpus. Each configuration has *splits*, usually `train` and `validation` (sometimes `test`): parts its authors set aside for training and for checking. The lab takes the rows of one split, in order, and reads the column, or columns, you choose: plain text; a list of texts, one per line; or a conversation, each turn on its own line as `role: content`. Numbers, labels, images and audio are not text, so they cannot be chosen. It keeps whole rows up to the extracted-text limit you set, and records how many rows it took of how many.",
-      "The rows come from the Parquet files the Hub's dataset viewer has already converted every public dataset into. Some datasets are made by a *loading script*, a program that has to run to produce the data; the lab never runs a dataset's code, so one the Hub has not converted cannot be used. A *gated* dataset asks each person to accept its terms and sign in, which needs your own access token; the lab does not use tokens yet, so it only links to such a dataset's page.",
-      "Why the licence matters: training text is copied into the model's weights in a blurred way, and a model can repeat passages it saw often. Some licences allow any use, some only research or non-commercial use, some ask that what you make from the data is shared under the same terms, and some datasets state no licence at all, which does not mean anything is allowed. The lab stores the licence, the dataset's id and the revision (the exact version) with every dataset it makes, so you can always say where the text came from.",
-      "Companies care about this for the same reasons, at scale: what a model was trained on decides what it can do, what it may get wrong, and whether it can be used and sold at all. Knowing exactly which text went in (its source, version and licence) is how they answer questions about copyright, private data and bias, and how they make a model again from the same text.",
+      "Search asks the Hugging Face Hub for dataset metadata. Opening a result asks for its details, including the licence and the start of the dataset card when available. Read the card to check where the text came from and whether you may use it.",
+      "A configuration can identify one language or edition. A split is a set of rows supplied by the publisher. Choose a configuration, a split and the columns to read. The lab can extract text, lists of text and supported conversation fields. It joins the chosen columns and takes whole rows in order up to your extracted-text limit.",
+      "The lab reads Parquet files available through the Hub’s dataset viewer. A gated dataset requires access from its publisher. A dataset that only offers a loading script cannot supply rows through this route. The lab does not execute a publisher’s code.",
+      "Downloading a Parquet file and keeping text from it measure different things. The download size refers to the file. The amount of text kept depends on the rows and columns chosen. After building, compare the source record with your choices and inspect the preview.",
     ].join("\n\n"),
   },
   tokens_char: {

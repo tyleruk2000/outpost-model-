@@ -53,7 +53,7 @@ describe("Datasets list", () => {
     fakeFetch({ "/api/datasets": { body: [] }, "/api/source/dataset_split": { body: excerpt } });
     renderAt("/datasets");
     expect(await screen.findByRole("heading", { name: "No datasets yet" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "New dataset" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "New dataset" })).toBeInTheDocument();
   });
 
   it("shows the server's error", async () => {
@@ -83,6 +83,7 @@ describe("Datasets list", () => {
     let posted: unknown;
     fakeFetch({
       "/api/datasets": () => ({ body: list }),
+      "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { body: { path: "/home/me/outpost/docs", exists: true } },
       "/api/source/dataset_split": { body: excerpt },
       "POST /api/datasets": (init) => {
@@ -92,20 +93,22 @@ describe("Datasets list", () => {
       },
     });
     renderAt("/datasets");
-    await userEvent.click((await screen.findAllByRole("button", { name: "New dataset" }))[0] as HTMLElement);
+    await userEvent.click(await screen.findByRole("button", { name: "New dataset" }));
     const folder = screen.getByRole("textbox", { name: "Folder" });
     await screen.findByDisplayValue("/home/me/outpost/docs");
     expect(folder).toHaveValue("/home/me/outpost/docs");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "My docs");
+    await userEvent.click(screen.getByRole("button", { name: "Add source" }));
     await userEvent.click(screen.getByRole("button", { name: "Make dataset" }));
     expect(await screen.findByRole("link", { name: "My docs" })).toBeInTheDocument();
-    expect(posted).toEqual({ name: "My docs", source_dir: "/home/me/outpost/docs" });
+    expect(posted).toEqual({ name: "My docs", sources: [{ type: "folder", path: "/home/me/outpost/docs" }] });
   });
 
   it("says how to get the default folder when it is missing, and can use the built-in sample", async () => {
     let posted: unknown;
     fakeFetch({
       "/api/datasets": { body: [] },
+      "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { body: { path: "/home/me/outpost/docs", exists: false } },
       "/api/source/dataset_split": { body: excerpt },
       "POST /api/datasets": (init) => {
@@ -114,22 +117,24 @@ describe("Datasets list", () => {
       },
     });
     renderAt("/datasets");
-    await userEvent.click((await screen.findAllByRole("button", { name: "New dataset" }))[0] as HTMLElement);
+    await userEvent.click(await screen.findByRole("button", { name: "New dataset" }));
     expect(await screen.findByText(/clone Outpost beside this repository/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: /built-in sample/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Source type"), "sample");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Sample");
+    await userEvent.click(screen.getByRole("button", { name: "Add source" }));
     await userEvent.click(screen.getByRole("button", { name: "Make dataset" }));
-    await waitFor(() => expect(posted).toEqual({ name: "Sample", source_dir: null }));
+    await waitFor(() => expect(posted).toEqual({ name: "Sample", sources: [{ type: "sample" }] }));
   });
 
   it("says so when the suggested folder cannot be fetched, instead of leaving the field silently empty", async () => {
     fakeFetch({
       "/api/datasets": { body: [] },
+      "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { status: 500, body: { error: { code: "internal_error", message: "Something went wrong in the lab's server (OSError).", hint: null } } },
       "/api/source/dataset_split": { body: excerpt },
     });
     renderAt("/datasets");
-    await userEvent.click((await screen.findAllByRole("button", { name: "New dataset" }))[0] as HTMLElement);
+    await userEvent.click(await screen.findByRole("button", { name: "New dataset" }));
     expect(await screen.findByText(/The lab could not suggest a folder/)).toHaveTextContent("Something went wrong in the lab's server (OSError).");
     expect(screen.getByRole("textbox", { name: "Folder" })).toHaveAccessibleDescription(expect.stringContaining("could not suggest a folder"));
   });
@@ -137,6 +142,7 @@ describe("Datasets list", () => {
   it("shows a refusal beside the form with the server's message and hint", async () => {
     fakeFetch({
       "/api/datasets": { body: [] },
+      "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { body: { path: "/nowhere", exists: true } },
       "/api/source/dataset_split": { body: excerpt },
       "POST /api/datasets": {
@@ -145,9 +151,10 @@ describe("Datasets list", () => {
       },
     });
     renderAt("/datasets");
-    await userEvent.click((await screen.findAllByRole("button", { name: "New dataset" }))[0] as HTMLElement);
+    await userEvent.click(await screen.findByRole("button", { name: "New dataset" }));
     await screen.findByDisplayValue("/nowhere");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "X");
+    await userEvent.click(screen.getByRole("button", { name: "Add source" }));
     await userEvent.click(screen.getByRole("button", { name: "Make dataset" }));
     const form = screen.getByRole("region", { name: "New dataset" });
     const alert = await within(form).findByRole("alert");
@@ -179,10 +186,20 @@ describe("Dataset detail", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("There is no dataset with the id 'aaaaaaaaaaaa'.");
   });
 
-  it("shows files, the split, skipped files with reasons, and the preview", async () => {
-    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset() }, "/api/source/dataset_split": { body: excerpt } });
+  it("shows the recorded per-file split, skipped files with reasons, and the preview", async () => {
+    const withRule = dataset({
+      format_version: 2,
+      split_rule: {
+        rule: "The last 10% of each document, by characters, is held back for validation.",
+        unit: "document", validation_fraction: 0.1, seed: null,
+      },
+    });
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: withRule }, "/api/source/dataset_split": { body: excerpt } });
     renderAt("/datasets/aaaaaaaaaaaa");
     expect(await screen.findByRole("heading", { level: 1, name: "Outpost docs" })).toBeInTheDocument();
+    expect(screen.getByText(/1,132/)).toBeInTheDocument();
+    expect(screen.getByText(/Outpost keeps your files\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Statistics" }));
     const files = screen.getByRole("table", { name: "Files" });
     const first = within(files).getByText("ai.md").closest("tr") as HTMLElement;
     // 1,000 characters: the last int(1000 * 0.1) = 100 are held back.
@@ -192,15 +209,14 @@ describe("Dataset detail", () => {
     const second = within(files).getByText("guide/start.md").closest("tr") as HTMLElement;
     expect(second).toHaveTextContent("230");
     expect(second).toHaveTextContent("25");
-    expect(screen.getByText(/1,132/)).toBeInTheDocument();
     const skipped = screen.getByRole("table", { name: "Skipped files" });
     expect(within(skipped).getByText("broken.txt").closest("tr")).toHaveTextContent("Not UTF-8 text.");
-    expect(screen.getByText(/Outpost keeps your files\./)).toBeInTheDocument();
   });
 
   it("says when no files were skipped", async () => {
     fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset({ skipped: [] }) }, "/api/source/dataset_split": { body: excerpt } });
     renderAt("/datasets/aaaaaaaaaaaa");
+    await userEvent.click(await screen.findByRole("link", { name: "Statistics" }));
     expect(await screen.findByText("No files were skipped.")).toBeInTheDocument();
   });
 });

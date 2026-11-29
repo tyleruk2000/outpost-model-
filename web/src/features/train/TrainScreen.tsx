@@ -9,7 +9,8 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { datasetsQuery } from "../datasets/queries";
+import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { datasetIsReady, datasetsQuery } from "../datasets/queries";
 import { tokenisersQuery } from "../tokenisers/queries";
 import { Experiments } from "./Experiments";
 import { kindsQuery } from "./queries";
@@ -53,8 +54,8 @@ export function TrainScreen() {
   else if (kinds.isPending || datasets.isPending || tokenisers.isPending) form = <Loading label="Loading the settings" />;
   else {
     // Only a ready dataset can be trained on; one still being built, or one that failed, is left out.
-    const ready = datasets.data.filter((item) => (item.status ?? "ready") === "ready");
-    const notReady = datasets.data.length - ready.length;
+    const ready = datasets.data.filter(datasetIsReady);
+    const notReady = datasets.data.filter((item) => !datasetIsReady(item));
     // One kind today (the GPT); a picker arrives with the second.
     const kind = kinds.data[0];
     if (datasets.data.length === 0) {
@@ -69,7 +70,7 @@ export function TrainScreen() {
       form = (
         <Empty
           title="No dataset is ready yet"
-          hint={`${notReady === 1 ? "The dataset is" : `All ${notReady} datasets are`} still being built, or failed to build. A run can start once one is ready.`}
+          hint={<UnavailableDatasets items={notReady} hasReady={false} />}
           action={
             <Link className="button button--primary" to="/datasets">
               See the datasets

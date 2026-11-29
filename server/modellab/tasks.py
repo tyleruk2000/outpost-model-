@@ -191,18 +191,20 @@ class TaskBoard:
         service = downloads._services.get(self.data_dir.resolve())
         found = []
         for dataset_id in ids:
-            seen = self._seen_copy(("dataset_build", dataset_id))
-            stage = seen.stage if seen else None
-            waiting = None
+            task = self._task(
+                "dataset_build", dataset_id, f"Making the dataset {self._dataset_name(dataset_id)}",
+                "running", {"dataset_id": dataset_id}, waiting_for=None,
+            )
+            # A build can change stage while the list is being read. Use the
+            # same progress snapshot for the stage, its counters and their unit.
+            stage = task["stage"]
+            task["unit"] = _BUILD_UNITS.get(stage)
             if service is not None and stage == "download":
                 held = [d for d in service.for_dataset(dataset_id) if d["state"] in ("queued", "paused", "needs_attention")]
                 if held:
-                    waiting = {"kind": "download", "download_id": held[0]["id"], "state": held[0]["state"]}
-            found.append(self._task(
-                "dataset_build", dataset_id, f"Making the dataset {self._dataset_name(dataset_id)}",
-                "waiting" if waiting else "running", {"dataset_id": dataset_id},
-                unit=_BUILD_UNITS.get(stage or ""), waiting_for=waiting,
-            ))  # fmt: skip
+                    task["state"] = "waiting"
+                    task["waiting_for"] = {"kind": "download", "download_id": held[0]["id"], "state": held[0]["state"]}
+            found.append(task)
         return found
 
     def _conversions(self) -> list[dict]:

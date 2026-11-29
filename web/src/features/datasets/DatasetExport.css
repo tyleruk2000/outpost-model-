@@ -1,0 +1,5 @@
+.dataset-export {
+  min-inline-size: 0;
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+}

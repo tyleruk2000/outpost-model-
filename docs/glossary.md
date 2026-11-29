@@ -137,6 +137,10 @@ unknown token at id 0. See [tokens](concepts/tokens.md).
 
 A continuation generated from the messages a program sends to a model. The lab returns it as the next assistant message in the conversation.
 
+### Chat template
+
+A rule that converts a list of messages and roles into the sequence of text or tokens a particular model expects. The lab can read a supported conversation column as text when building a dataset.
+
 ### Checkpoint
 
 A saved copy of a run at one step: the weights, the optimiser's running averages and
@@ -185,22 +189,31 @@ The loss: minus the natural log of the probability the model gave to the right n
 token, averaged over every position. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Cleaning funnel
+
+The passage counts before and after each selected cleaning step, in the order the lab applied them. A step can change text while leaving the number of passages unchanged.
+
 ### CSV (comma-separated values)
 
 A text table with named columns and a row for each record. The dataset reader takes the values from the column you select.
 
 ### Dataset (`dataset_id`)
 
-*(setting)* The text a model learns from: files from folders (Markdown, plain text,
-HTML and PDF, and any other extension named), uploads, pasted text, a web address or a
-public text, read as written, with the last tenth of each file held back for validation. See
-[tokens](concepts/tokens.md).
+*(setting)* A collection of text with training and validation splits. A dataset can
+combine several sources. The lab records which documents it kept and why a file
+was skipped. See [tokens](concepts/tokens.md).
 
 ### Dataset card
 
-The page that describes a dataset on the Hugging Face Hub: what the data is, where it
-came from and its licence. The lab shows its first paragraphs and its licence before
-fetching anything.
+A description of a dataset. A card can identify the source, licence and intended
+use. Opening a Hub result asks for its details. Exporting from the lab writes a
+local card explaining how to read the files and how the text was split.
+
+### Dataset fingerprint
+
+A digest that identifies the contents recorded for a dataset. The lab computes it
+from its split text hashes, cleaning settings and split rule. Two datasets can
+have the same fingerprint and different names.
 
 ### Dead neuron (dead)
 
@@ -213,6 +226,10 @@ though what makes it fire may only be missing from the sample. See [the residual
 AdamW's way of applying weight decay: each weight is shrunk directly, by `1 − lr · λ`,
 rather than having the decay added to its gradient, so the decay is not rescaled by the
 optimiser's running averages. See [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Deduplication
+
+Detecting and removing repeated material. The lab can check for exact or near-duplicate passages when you choose those cleaning steps. The cleaning counts show how many passages each selected step kept.
 
 ### Device (`device`)
 
@@ -357,6 +374,10 @@ The threads a processor can run at once. Many processors run two on each physica
 core, so they have twice as many hardware threads as cores. The run page's processor
 use counts 100% as every hardware thread busy.
 
+### Histogram
+
+A chart that groups measurements into ranges and shows how many fall in each range. A line-length histogram counts lines by their length in characters.
+
 ### JSON lines (JSONL)
 
 A text file with a separate JSON value on each line. The lab reads lines containing objects and takes the text field you select.
@@ -370,6 +391,12 @@ contain?". See [attention](concepts/attention.md).
 
 The keys and values attention made for earlier tokens, kept between generation steps so
 each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
+
+### Logarithmic scale (log scale)
+
+A scale on which equal distances represent equal ratios. On a word-frequency
+plot with logarithmic axes, moving one rank to twice that rank covers the same
+horizontal distance wherever you start.
 
 ### Largest gradient (the weight with the largest gradient)
 
@@ -419,6 +446,14 @@ A network address that points back to the same machine. A program connecting to 
 
 One number for how wrong the model's guesses were on a batch; here, cross-entropy.
 Training pushes it down. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Manifest
+
+A record describing a set of files. The dataset manifest lists the split, byte count, row count and checksum of each Parquet file written by the lab.
+
+### Memory mapping
+
+Reading a file through a range of virtual memory addresses. The lab can use a read-only mapping for large token shards so the loader can request windows of token IDs without first reading the entire split into an array.
 
 ### Merge
 
@@ -596,9 +631,10 @@ The maximum total transfer rate you set for downloads. Downloads running at the 
 
 ### Split (splits, dataset split)
 
-A part of a dataset its authors set aside, usually `train` and `validation`; a Hub
-source takes the rows of one. Not the same as the lab's own training and validation
-splits, which it cuts from every dataset's text.
+A portion of a dataset with a particular use, such as training or validation. A Hub
+source reads rows from one publisher-provided split. For new documents the lab
+usually makes its own splits by holding back the last tenth of each document’s
+characters, rounded down. Reading back an export can preserve existing splits.
 
 ### Step
 
@@ -643,6 +679,10 @@ tied, to score next tokens at the end. See [embeddings](concepts/embeddings.md).
 
 The whole number a tokeniser gives each distinct token; the model only ever sees ids.
 See [tokens](concepts/tokens.md).
+
+### Token shard
+
+One file in a sequence of files containing token IDs. A shard uses a fixed number of bytes for each ID. The Pipeline view shows the bytes of the first available example beside their decoded IDs.
 
 ### Tokeniser (`tokeniser_id`)
 
@@ -741,3 +781,13 @@ own weights. See [embeddings](concepts/embeddings.md).
 
 *(setting)* How many numbers describe each token in the residual stream. Most of the
 parameters grow with its square. See [embeddings](concepts/embeddings.md).
+
+### ZIM archive
+
+A file that packages a collection of articles for offline reading. The lab uses the separate zimdump program to read the articles you select.
+
+### Zipf plot (word frequency against rank)
+
+A plot that orders words by how often they occur and shows each word’s count
+against its rank. The most frequently counted word has rank one. A pattern in the
+plotted words describes the text counted here.

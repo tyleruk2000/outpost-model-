@@ -43,6 +43,7 @@ export interface LineChartProps {
   series: ChartSeries[];
   xLabel: string;
   yLabel: string;
+  logX?: boolean;
   logY?: boolean;
   /** Vertical lines at these x values (checkpoints, evaluations). */
   markers?: ChartMarker[];
@@ -142,8 +143,9 @@ export function LineChart({
   series,
   xLabel,
   yLabel,
+  logX = false,
   logY = false,
-  markers = [],
+  markers: allMarkers = [],
   labelMarkers = true,
   references = [],
   referenceLabelsAside = false,
@@ -161,9 +163,12 @@ export function LineChart({
 
   // A log axis cannot show zero or less, so such points are left out of it.
   const shown = useMemo(
-    () => (logY ? series.map((one) => ({ ...one, points: one.points.filter((point) => point.y > 0) })) : series),
-    [series, logY],
+    () => (logX || logY ? series.map(one => ({
+      ...one, points: one.points.filter(point => (!logX || point.x > 0) && (!logY || point.y > 0)),
+    })) : series),
+    [series, logX, logY],
   );
+  const markers = useMemo(() => logX ? allMarkers.filter(marker => marker.x > 0) : allMarkers, [allMarkers, logX]);
   const xs = useMemo(() => allXs(shown), [shown]);
 
   const scales = useMemo(() => {
@@ -184,16 +189,18 @@ export function LineChart({
       y0 -= pad;
       y1 += pad;
     }
-    const [xa, xb] = x1 > x0 ? [x0, x1] : [x0 - 1, x0 + 1];
-    const toX = (x: number) => ((x - xa) / (xb - xa)) * plotWidth;
+    const [xa, xb] = x1 > x0 ? [x0, x1] : logX ? [x0 / 2, x0 * 2] : [x0 - 1, x0 + 1];
+    const toX = logX
+      ? (x: number) => Math.log(x / xa) / Math.log(xb / xa) * plotWidth
+      : (x: number) => ((x - xa) / (xb - xa)) * plotWidth;
     const toY = logY
       ? (y: number) => plotHeight - ((Math.log(y) - Math.log(y0)) / (Math.log(y1) - Math.log(y0))) * plotHeight
       : (y: number) => plotHeight - ((y - y0) / (y1 - y0)) * plotHeight;
-    const fromX = (px: number) => xa + (px / plotWidth) * (xb - xa);
-    const xTicks = niceTicks(xa, xb, Math.max(2, Math.floor(plotWidth / 90)));
+    const fromX = (px: number) => logX ? xa * (xb / xa) ** (px / plotWidth) : xa + (px / plotWidth) * (xb - xa);
+    const xTicks = logX ? logTicks(xa, xb) : niceTicks(xa, xb, Math.max(2, Math.floor(plotWidth / 90)));
     const yTicks = logY ? logTicks(y0, y1) : niceTicks(y0, y1, Math.max(2, Math.floor(plotHeight / 45)));
     return { toX, toY, fromX, xTicks, yTicks };
-  }, [xs, shown, markers, references, logY, plotWidth, plotHeight]);
+  }, [xs, shown, markers, references, logX, logY, plotWidth, plotHeight]);
 
   // Thinned to about two points per pixel column: no more can be seen.
   const drawn = useMemo(

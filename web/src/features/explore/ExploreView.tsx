@@ -13,6 +13,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { AblationMode, ArchInfo, RunInfo, SwitchedOff, Token } from "../../api/types";
+import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { type TokenMark, TokenStrip } from "../../components/TokenStrip";
@@ -137,7 +138,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const givenIds = params.ids;
   const base: PromptInputs = givenIds ? { runId: run.id, step, text, ids: givenIds } : { runId: run.id, step, text };
   // What is switched off is part of it: Step through starts again when that changes.
-  const baseKey = `${run.id}\u0000${step}\u0000${givenIds ? `ids:${givenIds.join(",")}` : text}\u0000${params.off ? `${params.off}:${params.mode ?? "zero"}` : ""}`;
+  const consent = usePrivateModelConsent(run.id, runPrivacyWarning(run));
+  const baseKey = `${consent.scope}\u0000${step}\u0000${givenIds ? `ids:${givenIds.join(",")}` : text}\u0000${params.off ? `${params.off}:${params.mode ?? "zero"}` : ""}`;
   // A moment of Step through, kept only while the prompt it was made from is the one open.
   const [chosenMoment, setMoment] = useState<{ key: string; moment: Moment } | null>(null);
   const moment = chosenMoment?.key === baseKey ? chosenMoment.moment : null;
@@ -366,6 +368,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
     showStep && promptTokens ? (
       <StepThrough
         key={baseKey}
+        consent={consent}
         runId={run.id}
         step={step}
         prompt={text}

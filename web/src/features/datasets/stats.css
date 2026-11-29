@@ -1,0 +1,46 @@
+.dataset-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.dataset-stats .explain-pair > * {
+  min-inline-size: 0;
+}
+
+.dataset-stats__pager,
+.dataset-search__form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.dataset-stats__pager {
+  align-items: center;
+}
+
+.dataset-search__matches {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-6);
+}
+
+.dataset-search__matches li,
+.dataset-stats__word {
+  overflow-wrap: anywhere;
+}
+
+.dataset-search__matches small {
+  color: var(--ink-2);
+}
+
+.dataset-search__matches li div {
+  white-space: pre-wrap;
+}
+
+.dataset-search__matches mark {
+  background: var(--status-warn-wash);
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}

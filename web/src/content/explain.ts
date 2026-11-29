@@ -24,7 +24,7 @@ export interface ExplainEntry {
 }
 
 // Each group's topics, in the order its file lists them.
-const START = ["lab_overview", "application_stack", "resources", "the_model", "datasets", "downloads", "storage", "data_formats", "training_on_your_own_writing", "parquet", "hub_datasets", "tokens_char", "tokens_bpe", "tokens_bpe_encode"] as const;
+const START = ["lab_overview", "application_stack", "resources", "the_model", "datasets", "datasets_sources", "downloads", "storage", "data_formats", "training_on_your_own_writing", "parquet", "hub_datasets", "tokens_char", "tokens_bpe", "tokens_bpe_encode"] as const;
 const TRAINING = [
   "training_loop",
   "loss",
@@ -69,12 +69,14 @@ const EXPLORE = [
   "reproduce",
 ] as const;
 const CHAT = ["chat_is_continuation", "context", "chat_api"] as const;
+const PIPELINE = ["data_pipeline", "shards", "data_versioning"] as const;
 
 export type StartTopic = (typeof START)[number];
 export type TrainingTopic = (typeof TRAINING)[number];
 export type ExploreTopic = (typeof EXPLORE)[number];
 export type ChatTopic = (typeof CHAT)[number];
-export type ExplainTopic = StartTopic | TrainingTopic | ExploreTopic | ChatTopic;
+export type PipelineTopic = (typeof PIPELINE)[number];
+export type ExplainTopic = StartTopic | TrainingTopic | ExploreTopic | ChatTopic | PipelineTopic;
 
 type Group = { entries: Partial<Record<ExplainTopic, ExplainEntry>> };
 
@@ -84,6 +86,7 @@ const GROUPS: [readonly ExplainTopic[], () => Promise<Group>][] = [
   [TRAINING, () => import("./explain/training")],
   [EXPLORE, () => import("./explain/explore")],
   [CHAT, () => import("./explain/chat")],
+  [PIPELINE, () => import("./explain/pipeline")],
 ];
 
 const loaderOf = new Map<ExplainTopic, () => Promise<Group>>(GROUPS.flatMap(([topics, load]) => topics.map((topic) => [topic, load] as const)));

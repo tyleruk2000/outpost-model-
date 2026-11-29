@@ -9,7 +9,8 @@ import { Link } from "react-router";
 import type { TokeniserInfo, TokeniserType } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { datasetsQuery } from "../datasets/queries";
+import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { datasetIsReady, datasetsQuery } from "../datasets/queries";
 import { BPE_VOCAB, createTokeniser, tokenisersQuery } from "./queries";
 
 export interface NewTokeniserFormProps {
@@ -37,7 +38,8 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
     },
   });
 
-  const list = datasets.data ?? [];
+  const list = (datasets.data ?? []).filter(datasetIsReady);
+  const unavailable = (datasets.data ?? []).filter((item) => !datasetIsReady(item));
   // The chosen dataset if it exists, else the newest.
   const dataset = list.find((item) => item.id === chosenDataset) ?? list[0];
 
@@ -58,7 +60,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   else if (list.length === 0)
     datasetField = (
       <p className="note">
-        A tokeniser learns from a dataset, and there is none yet. <Link to="/datasets">Make a dataset first</Link>.
+        {unavailable.length ? "No dataset is ready to tokenise yet." : <>A tokeniser learns from a dataset, and there is none yet. <Link to="/datasets">Make a dataset first</Link>.</>}
       </p>
     );
   else
@@ -74,9 +76,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
           }}
         >
           {list.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name} ({formatCount(item.train_chars)} training characters)
-            </option>
+            <ReadyDatasetOption key={item.id} item={item} />
           ))}
         </select>
       </label>
@@ -91,6 +91,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
           New tokeniser
         </h2>
         {datasetField}
+        <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">
           <legend className="field__label">Type</legend>
           <div className="choices">

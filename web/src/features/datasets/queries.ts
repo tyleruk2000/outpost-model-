@@ -32,3 +32,18 @@ export function createDataset(body: NewDataset): Promise<DatasetInfo> {
 export function heldBack(chars: number): number {
   return Math.floor(chars * 0.1);
 }
+
+export function datasetIsReady(dataset: DatasetInfo): boolean {
+  return (dataset.status ?? "ready") === "ready";
+}
+
+export const datasetStateLabels = { ready: "Ready", building: "Building", failed: "Failed" };
+
+export function sourceDescription(dataset: DatasetInfo): string {
+  const sources = dataset.sources ?? [];
+  if (sources.length > 0) {
+    const first = sources[0]!.label;
+    return sources.length === 1 ? first : `${first} and ${sources.length - 1} more`;
+  }
+  return dataset.source_dir ?? "Source not recorded";
+}

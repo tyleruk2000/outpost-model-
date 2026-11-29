@@ -8,7 +8,7 @@ import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { NewDatasetForm } from "./NewDatasetForm";
-import { datasetsQuery } from "./queries";
+import { datasetIsReady, datasetsQuery, datasetStateLabels, sourceDescription } from "./queries";
 import { TableScroll } from "../../components/TableScroll";
 
 export function DatasetList() {
@@ -29,8 +29,7 @@ export function DatasetList() {
     content = creating ? null : (
       <Empty
         title="No datasets yet"
-        hint="A dataset is the text a model learns from. Make one from a folder of Markdown or plain text, or from the built-in sample."
-        action={newButton}
+        hint="Gather the text your model will learn from. Start with the Outpost guides, choose the built-in sample, or add your own sources."
       />
     );
   else
@@ -41,6 +40,7 @@ export function DatasetList() {
           <thead>
             <tr>
               <th scope="col">Name</th>
+              <th scope="col">State</th>
               <th scope="col" className="data-table__num">
                 Files
               </th>
@@ -59,11 +59,13 @@ export function DatasetList() {
               <tr key={dataset.id} className={dataset.id === madeId ? "data-table__row--new" : undefined}>
                 <th scope="row">
                   <Link to={dataset.id}>{dataset.name}</Link>
+                  {dataset.private && <span className="dataset-private">Private</span>}
                 </th>
-                <td className="data-table__num">{formatCount(dataset.files.length)}</td>
-                <td className="data-table__num">{formatCount(dataset.train_chars)}</td>
-                <td className="data-table__num">{formatCount(dataset.val_chars)}</td>
-                <td className="data-table__path">{dataset.source_dir ?? <span className="data-table__meta">The built-in sample</span>}</td>
+                <td><span className={`status status--${dataset.status ?? "ready"}`}>{datasetStateLabels[dataset.status ?? "ready"]}</span></td>
+                <td className="data-table__num">{datasetIsReady(dataset) ? formatCount(dataset.files.length) : "—"}</td>
+                <td className="data-table__num">{datasetIsReady(dataset) ? formatCount(dataset.train_chars) : "—"}</td>
+                <td className="data-table__num">{datasetIsReady(dataset) ? formatCount(dataset.val_chars) : "—"}</td>
+                <td className="data-table__path">{sourceDescription(dataset)}</td>
                 <td className="data-table__meta">{formatDate(dataset.created_at)}</td>
               </tr>
             ))}
@@ -73,7 +75,7 @@ export function DatasetList() {
     );
 
   return (
-    <Page title="Datasets" lede="Text gathered from a folder, split for training and validation." actions={creating ? null : newButton}>
+    <Page title="Datasets" lede="Text collected from your sources and split for training and validation." actions={creating ? null : newButton}>
       {creating ? (
         <NewDatasetForm
           onCreated={(dataset) => {

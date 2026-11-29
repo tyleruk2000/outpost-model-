@@ -1,0 +1,194 @@
+import { onlineManager } from "@tanstack/react-query";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { beforeEach, expect, it } from "vitest";
+import type { DatasetInfo } from "../../api/types";
+import { Layout } from "../../app/Layout";
+import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { NewTokeniserForm } from "../tokenisers/NewTokeniserForm";
+import { DatasetsScreen } from "./DatasetsScreen";
+
+const dataset: DatasetInfo = {
+  id: "aaaaaaaaaaaa", name: "Books", status: "building", source_dir: null,
+  files: [], skipped: [], train_chars: 0, val_chars: 0, preview: "", created_at: "2026-11-29",
+};
+const path = "/api/datasets/" + dataset.id;
+function renderDataset(detail = true) {
+  return renderWithApp(<Routes><Route element={<Layout />}>
+    <Route path="/datasets/*" element={<DatasetsScreen />} />
+    <Route path="/settings" element={<h1>Settings destination</h1>} />
+  </Route></Routes>, { path: detail ? "/datasets/" + dataset.id : "/datasets" });
+}
+beforeEach(fakeEventSource);
+
+it("shows background progress for this build and refetches the completed record on a ready event", async () => {
+  let record = dataset;
+  fakeFetch({ [path]: () => ({ body: record }) });
+  renderDataset();
+  expect(await screen.findByRole("button", { name: "Cancel build" })).toBeEnabled();
+  expect(screen.queryByRole("link", { name: "Make a tokeniser from it" })).toBeNull();
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: "elsewhere", stage: "pages", label: "Other page", done: 4, total: 8 }));
+  expect(screen.queryByText(/Other page/)).toBeNull();
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id, stage: "pages", label: "Introduction", done: 2, total: 8 }));
+  expect(await screen.findByText(/2 of 8 pages/)).toHaveTextContent("Introduction");
+  record = { ...dataset, status: "ready" };
+  act(() => eventSources[0]?.emit({ type: "dataset.ready", dataset_id: dataset.id }));
+  expect(await screen.findByRole("link", { name: "Make a tokeniser from it" })).toBeInTheDocument();
+  expect(screen.getAllByText(/characters \(0%\)/)).toHaveLength(2);
+  expect(screen.getByText("Source not recorded")).toBeInTheDocument();
+});
+
+it("shows only the available actions, displays cancellation and retry results, and requires confirmation for deletion", async () => {
+  const user = userEvent.setup();
+  const refused = { code: "dataset_in_use", message: "A tokeniser uses Books.", hint: "Keep this dataset." };
+  const failed = { ...dataset, status: "failed", error: { code: "dataset_cancelled", message: "Build cancelled.", hint: "Retry the build." } };
+  let record = dataset;
+  const fetch = fakeFetch({
+    [path]: () => ({ body: record }), ["POST " + path + "/cancel"]: { body: failed },
+    ["POST " + path + "/retry"]: () => {
+      record = { ...dataset, status: "ready" };
+      // The worker finished before the building response reached the client.
+      return { body: dataset };
+    },
+    ["DELETE " + path]: { status: 409, body: { error: refused } },
+  });
+  renderDataset();
+  await user.click(await screen.findByRole("button", { name: "Cancel build" }));
+  expect(await screen.findByText("Build cancelled.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Retry build" }));
+  await user.click(await screen.findByRole("button", { name: "Delete dataset" }));
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Keep dataset" }));
+  expect(screen.queryByRole("button", { name: "Confirm deletion" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Delete dataset" }));
+  await user.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  expect(await screen.findByText(refused.message)).toBeInTheDocument();
+  expect(screen.getByText(refused.hint)).toBeInTheDocument();
+});
+
+it("lists the state, sources and private mark, and updates the state after a lost event", async () => {
+  let state = "building";
+  fakeFetch({ "/api/datasets": () => ({ body: [{ ...dataset, status: state, private: true, sources: [{ type: "text", label: "Journal" }] }] }) });
+  renderDataset(false);
+  const row = within((await screen.findByRole("link", { name: "Books" })).closest("tr")!);
+  expect(row.getByText("Building")).toBeInTheDocument();
+  expect(row.getByText("Private")).toBeInTheDocument();
+  expect(row.getByText("Journal")).toBeInTheDocument();
+  state = "failed";
+  act(() => { eventSources[0]?.fail({ retrying: true }); eventSources[0]?.open(); });
+  expect(await row.findByText("Failed")).toBeInTheDocument();
+});
+
+it("shows recorded Hub provenance, crawl decisions and the stored local preview of a private dataset", async () => {
+  const user = userEvent.setup();
+  fakeFetch({ [path]: { body: { ...dataset, status: "ready", private: true, preview: "My private note", sources: [
+    { type: "hub", label: "Local fixture", files: 1, chars: 12, hub_id: "fixture/stories", revision: "aaa113", config: "en",
+      split: "test", columns: ["story", "title"], taken: "first 3 rows of 8", licence: "CC0", fetched_at: "2026-11-29" },
+    { type: "site", label: "Reading room", files: 1, chars: 21, pages: [{ url: "https://example.test/repeat", status: "duplicate", duplicate_of: "https://example.test/book" }] },
+  ] } } });
+  renderDataset();
+  expect(await screen.findByText("fixture/stories")).toBeInTheDocument();
+  await user.click(screen.getByText("Visited pages (1)"));
+  for (const text of ["aaa113", "story, title", "first 3 rows of 8", "CC0", "https://example.test/repeat", "https://example.test/book"]) {
+    expect(screen.getByText(text, { exact: false })).toBeInTheDocument();
+  }
+  expect(screen.getByText("Private")).toBeVisible();
+  expect(screen.getByText("My private note")).toBeVisible();
+});
+
+it("only offers ready datasets to a tokeniser and explains what happened to the others", async () => {
+  fakeFetch({ "/api/datasets": { body: [dataset, { ...dataset, id: "bb", name: "Draft", status: "failed" },
+    { ...dataset, id: "cc", name: "Guides", status: undefined }] } });
+  renderWithApp(<NewTokeniserForm datasetId={dataset.id} onCancel={() => {}} onCreated={() => {}} />);
+  const picker = await screen.findByRole("combobox", { name: "Dataset" });
+  expect(picker).toHaveValue("cc");
+  expect(within(picker).getAllByRole("option")).toHaveLength(1);
+  expect(within(picker).getByRole("option", { name: /Guides.*Ready/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: /Books.*Building/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: /Draft.*Failed/ })).toBeVisible();
+});
+
+it("prevents creating a tokeniser until a dataset is ready", async () => {
+  fakeFetch({ "/api/datasets": { body: [dataset] } });
+  renderWithApp(<NewTokeniserForm onCancel={() => {}} onCreated={() => {}} />);
+  expect(await screen.findByText(/No dataset is ready/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Make tokeniser" })).toBeDisabled();
+});
+
+it("returns to the refreshed list after confirmed deletion", async () => {
+  const user = userEvent.setup();
+  let deleted = false;
+  const ready = { ...dataset, status: "ready" };
+  fakeFetch({
+    [path]: { body: ready },
+    "/api/datasets": () => ({ body: deleted ? [] : [ready] }),
+    ["DELETE " + path]: () => { deleted = true; return { body: { deleted: true, id: dataset.id } }; },
+  });
+  renderDataset();
+  await user.click(await screen.findByRole("button", { name: "Delete dataset" }));
+  await user.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  expect(await screen.findByRole("heading", { name: "No datasets yet" })).toBeVisible();
+});
+
+it("attempts a retry only on activation, including when the browser reports it is offline", async () => {
+  let attempts = 0;
+  fakeFetch({
+    [path]: { body: { ...dataset, status: "failed" } },
+    ["POST " + path + "/retry"]: () => {
+      attempts += 1;
+      return { status: 503, body: { error: { code: "fetch_failed", message: "The host did not answer.", hint: null } } };
+    },
+  });
+  renderDataset();
+  const retry = await screen.findByRole("button", { name: "Retry build" });
+  try {
+    act(() => onlineManager.setOnline(false));
+    await userEvent.click(retry);
+    expect(await screen.findByText("The host did not answer.")).toBeVisible();
+    await act(async () => { onlineManager.setOnline(true); });
+    expect(attempts).toBe(1);
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+
+it.each([false, true])("reports the measured split without assigning an unverified per-file rule (converted %s)", async converted => {
+  fakeFetch({ [path]: { body: {
+    ...dataset, status: "ready", files: [{ path: "old.txt", chars: 100 }],
+    train_chars: 75, val_chars: 25,
+    ...(converted && {
+      format_version: 2,
+      converted: { at: "today", old_files: ["train.txt", "val.txt"], old_files_kept: true },
+      split_rule: { rule: "The last 10% of each document, by characters, is held back for validation.", validation_fraction: 0.1, unit: "document", seed: null },
+    }),
+  } } });
+  renderDataset();
+  const split = await screen.findByRole("region", { name: "Training and validation" });
+  expect(split).toHaveTextContent("75 characters (75%)");
+  expect(split).toHaveTextContent("25 characters (25%)");
+  expect(split).toHaveTextContent(converted ? /conversion preserved/i : /split rule was not recorded/i);
+  expect(split).not.toHaveTextContent(/last (tenth|10%)/i);
+});
+
+it("finishes deleting from the cache without leaving a screen opened during the request", async () => {
+  let finish!: () => void;
+  const wait = new Promise<void>(resolve => { finish = resolve; });
+  const ready = { ...dataset, status: "ready" };
+  fakeFetch({
+    [path]: { body: ready },
+    ["DELETE " + path]: async () => { await wait; return { body: { deleted: true, id: dataset.id } }; },
+  });
+  const { client } = renderDataset();
+  client.setQueryData(["datasets"], [ready]);
+  await userEvent.click(await screen.findByRole("button", { name: "Delete dataset" }));
+  await userEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  await userEvent.click(screen.getByRole("link", { name: "Settings" }));
+  expect(screen.getByRole("heading", { name: "Settings destination" })).toBeVisible();
+  await act(async () => { finish(); await wait; });
+  expect(client.getQueryData(["datasets"])).toEqual([]);
+  expect(client.getQueryData(["datasets", dataset.id])).toBeUndefined();
+  expect(screen.getByRole("heading", { name: "Settings destination" })).toBeVisible();
+});

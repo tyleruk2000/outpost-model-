@@ -166,6 +166,7 @@ describe("Chat", () => {
       { role: "you", text: "and you?" },
     ]);
     expect(requests[1]?.seed).toBe(6);
+    expect(requests.every(body => body.confirm_private === undefined)).toBe(true);
     expect(screen.getByText(/Reply n is drawn with seed \+ n − 1/)).toBeInTheDocument();
   });
 
@@ -535,4 +536,36 @@ describe("Chat's context", () => {
     await say("hi");
     expect(await screen.findByText(/The request failed before the server said what it sent the model/)).toBeInTheDocument();
   });
+});
+
+it("requires the chosen run's named private-writing acknowledgement for Send and Retry", async () => {
+  const user = userEvent.setup();
+  const requests: ChatRequest[] = [];
+  const privateRun = (id: string) => run(id, { config: { trained_on: { dataset_id: DATASET, dataset_name: "Travel diary", dataset_private: true } } });
+  fakeFetch(routes({
+    "/api/runs": { body: [privateRun(NEW), privateRun(OLD)] },
+    "POST /api/chat": (init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      return { status: 503, body: { error: { code: "offline", message: "Please retry." } } };
+    },
+  }));
+  fakeEventSource();
+  renderAt(`/chat?run=${NEW}`);
+  await user.type(await screen.findByRole("textbox", { name: "Your message" }), "Today{Enter}");
+  expect(requests).toHaveLength(0);
+  const consent = screen.getByRole("checkbox", { name: /use this private model/i });
+  expect(screen.getByText(/Travel diary.*word for word/i)).toBeVisible();
+  await user.click(consent);
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await user.click(await screen.findByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests.every(body => body.run_id === NEW && body.confirm_private === true)).toBe(true);
+  await user.click(consent);
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  await user.click(consent);
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  await user.selectOptions(screen.getByRole("combobox", { name: "Run" }), OLD);
+  expect(screen.getByRole("checkbox", { name: /use this private model/i })).not.toBeChecked();
+  await say("Next");
+  expect(requests).toHaveLength(2);
 });

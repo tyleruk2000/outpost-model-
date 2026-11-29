@@ -5,7 +5,6 @@
  */
 
 import { Navigate, type RouteObject } from "react-router";
-import { DatasetsScreen } from "../features/datasets/DatasetsScreen";
 import { TokenisersScreen } from "../features/tokenisers/TokenisersScreen";
 import { TrainScreen } from "../features/train/TrainScreen";
 import { Loading } from "../components/StateViews";
@@ -23,7 +22,11 @@ export const appRoutes: RouteObject[] = [
         errorElement: <RouteError />,
         children: [
           { index: true, element: <Navigate to="/datasets" replace /> },
-          { path: "datasets/*", element: <DatasetsScreen /> },
+          {
+            path: "datasets/*",
+            lazy: async () => ({ Component: (await import("../features/datasets/DatasetsScreen")).DatasetsScreen }),
+            HydrateFallback: () => <Loading label="Loading datasets" />,
+          },
           { path: "tokenisers/*", element: <TokenisersScreen /> },
           { path: "train/*", element: <TrainScreen /> },
           // Runs, Explore and Chat load when first opened, keeping the first load small

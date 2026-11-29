@@ -44,6 +44,14 @@ describe("ExplainPanel", () => {
 });
 
 describe("the teaching text", () => {
+  it("connects combining dataset sources to the actual reader and explains a retained split", async () => {
+    expect(allTopics).toContain("datasets_sources");
+    const sources = await loadExplain("datasets_sources");
+    expect(sources.excerpt).toBe("dataset_reader");
+    const split = await loadExplain("datasets");
+    expect(split.body).toContain("export");
+  });
+
   it("explains the document, private writing and Parquet choices available when building a dataset", async () => {
     expect(allTopics).toEqual(expect.arrayContaining(["data_formats", "training_on_your_own_writing", "parquet"]));
     const privateWriting = await loadExplain("training_on_your_own_writing");
