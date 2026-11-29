@@ -220,3 +220,35 @@ Task 26: reviewed by Codex, second pass — 2c4670d, 9ec9d05. Steps 0–2 closed
 Task 36: implemented and reviewed by Codex, second pass — 70762db (books, sites, local libraries and portable dataset exports). Server 1,574 in 197.34 s, web 744, Chromium 3. Task 21 supplies the source forms, private acknowledgements and dataset explorer.
 
 Task 21: implemented and reviewed by Codex, second pass — 936111c (measured statistics, local search and transfer ceilings), “Build and inspect datasets with recorded sources, statistics and pipeline stages” (web). Server 1,589 in 192.79 s, web 813, Chromium 5.
+
+2026-11-29 owner follow-up: beginner foundations and Settings reset implemented,
+independently reviewed, web 833/typecheck/build passed and Chromium 8 passed.
+See `../2026-11-29-beginner-review.md` and `reset-data-report.md`. The owner-authorised
+local data reset was completed and the local server stopped. Outpost remains
+read-only. Task 28 and Guides are still open. The pre-existing Mac baseline's 33
+server failures are tracked in lab-hny.43; filesystem and hardware-fixture fixes
+have independent review approval, while the memory regression remains under
+investigation without relaxing its threshold. Following the owner's pasted
+handoff, Task 22's numerical review fixes now proceed independently; no clean full
+server gate or completed Task 22 is claimed.
+
+Task 22 review fixes: lab-hny.22.1 through .22.21 plus the newly found .22.22
+(full Explore vocabulary map) implemented and independently approved. Tests run
+actual copied Python against complete selected route results, including identities,
+order, units and signs. No truncated expected arrays. See amended task-22-report.md.
+Mac baseline lab-hny.43: all 33 failures fixed; independent reviews of platform and
+memory changes approved. Memory ceiling unchanged, six passing focused repetitions
+across Python 3.13 and 3.15. Final combined gates: server 1,655 passed/four existing
+skips in 119.96 seconds, running alone; web 839 passed, typecheck/build passed;
+Chromium eight passed in 20.1 seconds. Local lab and temporary servers stopped.
+Beginner page guidance and reset acceptance checks are complete. The learning path
+foundation is present, but Task 28's eight-outcome audit and all-document Guides
+remain open. Next: Task 35, then 27, 30, 31 and 28, followed by whole-branch review.
+
+Saved on the requested branch: 7f6606f (Mac filesystem/memory fixes), 3138ea6
+(case-insensitive helper names), 2643b0f (Task 22 calculation fixes), 1ff7472
+(guarded reset service), 9a1de32 (beginner guidance, visual lessons, simpler Chat
+and Settings reset). Task 22 and its 22 review findings, beginner subtickets
+lab-hny.28.1–.5 and Mac baseline lab-hny.43 are closed with the evidence above.
+Task 35 is lab-hny.36 and is now in progress; its preparation notes preserve the
+placement, security and reset integration requirements.
