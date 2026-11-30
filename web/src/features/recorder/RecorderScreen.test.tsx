@@ -275,3 +275,11 @@ it("shows an indeterminate runtime transfer while Docker reports no byte total",
     progress:{label:"Downloading the official Ollama runtime image",digest:null,completed:null,total:null}}}} });
   expect(await screen.findByRole("progressbar",{name:"Model preparation in progress"})).not.toHaveAttribute("value");
 });
+
+it("offers an explicit download for an incomplete local installation", async () => {
+  const reads = open({ [root]: {body:{...status, setup:{...setup, model_assets:{...assets, local_manifest:"incomplete"}}}} });
+  expect(await screen.findByText(/local Qwen3 installation is incomplete/)).toBeVisible();
+  expect(screen.getByRole("button", {name:"Download Qwen3 0.6B and Ollama"})).toBeEnabled();
+  expect(screen.getByLabelText("Installed Ollama model tag")).toHaveValue("");
+  expect(reads.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
+});

@@ -718,3 +718,24 @@ real UI-driven installation; actual recorder inference acceptance stays on Task5
 Full post-correction gates passed at2lunhh00:2198server/5skips in138.31s (139.67s command), no warnings;1009web tests; typecheck and production build pass. Full browser suite now running at /private/tmp/modellab-model-assets-browser-my07hawd/.
 
 Controller complete gates green:2198server/5platform-or-opt-in skips,1009web, typecheck/build,19real browser journeys passed (52.6s). Browser temporary server shut down. All frozen product hashes match. Evidence2lunhh00 and modellab-model-assets-browser-my07hawd.
+
+Reviewed UI deployed at ed28d912ee5c60da62613df7004a6dd74d79b9ab, ownerpreview PID29538, same LAN URL. Actual keyboard-driven download completed transfer into owned staging but failed publication: current Ollama writes canonical manifests-v2/ollama.com (pinned858-byte7df6 hash) plus a1021-byte legacy compatibility wrapper (6f76 hash). No shared tag was installed; downloaded weights retained. lab-5rj.5.1.6.9 tracks compatibility correction by original asset author, including runtime/acceptance readers. Root diagnostic /private/tmp/modellab-qwen-preparation/manifest-diagnostic.json; operationf5f708fd09324ec6b3f50659d29a9d2f. No actual inference yet.
+
+Compatibility correction frozen and sent to original independent reviewer.
+Current Ollama canonical tag is an exact relative symlink to the pinned blob;
+legacy file is a downgrade anchor. New policy verifies both projections and
+all referenced files, preserves old plain tags, creates scan roots explicitly
+before the offline read-only mount, and resumes from complete staging without
+pulling again. Independent acceptance preflight now reads native identity.
+Evidence:171 focusedserver/oneopt-in skip,70web/typecheck; exact source revision
+and observed raw manifests in model-assets-report.md. Full gates await the
+concurrent n-gram Task2 freeze. Owner preview remains ed28d91 and usable, with
+failed install receipt and complete retained staged model; no inference yet.
+
+Compatibility review confirms observed current format supported, but one Important acceptance identity gap and one incomplete-status copy gap remain. New Beads lab-5rj.5.1.6.10, lab-5rj.5.1.6.11. Round4 routed to fresh recorder_compat_fix (astra/xhigh), four source/test files only; initial read-only while full gates finish. Full sources before this correction preserved /private/tmp/modellab-model-assets-pre-compat-fix.
+
+Model assets fix round4/5: both compatibility findings addressed, none open. Independent model-assets-compat-rereview-1.md approved;175 focused passes/one opt-in skip. Compatibility finding children .6.9–.6.11 closed; parent still open for real retry/publication and Task5 real inference. Owner preview stays ed28d91 until stable shared gates and deployment.
+
+Ruling: verify and deploy reviewed recorder compatibility plus Task2 through an isolated candidate snapshot while newer independent work continues. Candidate /private/tmp/modellab-reviewed-candidate-i15aadbx is HEAD ed28d91 plus the explicit reviewed file manifest; /private/tmp/modellab-handoff-gates-a7onr7mo runs full gates. Deployment verifies every tracked product blob against the commit and copies that tested build, never the active checkout build. uv refreshed the shared editable package path; all workers and preview explicitly set PYTHONPATH to their intended source.
+
+Reviewed candidate gates passed:2248 server tests/5 skips,1010 web tests,typecheck,build;19 browser journeys passed53.7s. Evidence /private/tmp/modellab-handoff-gates-a7onr7mo and /private/tmp/modellab-model-assets-browser-sfat9b4d. All candidate source hashes match. New code-context/MCP/ngram-service work excluded from this frozen candidate.

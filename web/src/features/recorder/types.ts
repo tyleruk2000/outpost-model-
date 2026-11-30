@@ -14,7 +14,7 @@ export interface Summary {
   metadata: Fields & { model: string; source_revision: string }; turn_count: number; exchange_count: number;
 }
 export interface ModelAssets {
-  model: string; image: string; model_root: string; local_manifest: "matching" | "missing" | "conflict";
+  model: string; image: string; model_root: string; local_manifest: "matching" | "missing" | "conflict" | "incomplete";
   verified: { checked_at: string; model_digest: string; image_id: string } | null;
 }
 export interface RecorderStatus {

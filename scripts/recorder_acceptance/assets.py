@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import stat
 import tempfile
 import uuid
 import re
@@ -205,28 +206,57 @@ def installed_manifest(root, tag):
         parts.insert(0, "library")
     if "." not in parts[0] and parts[0] != "localhost":
         parts.insert(0, "registry.ollama.ai")
-    manifests = root / "manifests"
-    path = manifests.joinpath(*parts, version)
-    need(path.is_file() and path.resolve().is_relative_to(manifests.resolve()), "Missing selected local model manifest.")
-    with path.open("rb") as source:
-        raw = source.read(1024 * 1024 + 1)
+    # Use the same descriptor-safe filesystem primitives as the host, while
+    # independently resolving this selected tag and checking its actual bytes.
+    from modellab.recorder.model_assets import LEGACY_ANCHOR_DIGEST, TAG, TAG_DIR, _directory, _file
+    host, *repository = parts
+    native_host = "ollama.com" if host in ("registry.ollama.ai", "registry.ollama.com") else host
+    layouts = [("manifests-v2", native_host, *repository), ("manifests", *parts)]
+    for directory in layouts:
+        try:
+            with _directory(root, directory) as folder:
+                info = os.stat(version, dir_fd=folder, follow_symlinks=False)
+                if directory[0] == "manifests-v2" and stat.S_ISLNK(info.st_mode):
+                    target = os.readlink(version, dir_fd=folder)
+                    leaf = target.rsplit("/",1)[-1]
+                    need(re.fullmatch(r"sha256-[a-f0-9]{64}", leaf)
+                         and target == "../" * len(directory) + "blobs/" + leaf,
+                         "Unexpected native model manifest link.")
+                    try:
+                        with _directory(root, ("blobs",)) as blobs, _file(blobs, leaf) as source:
+                            raw = source.read(1024 * 1024 + 1)
+                    except OSError as error:
+                        raise ValueError("Missing or unsafe canonical native manifest blob.") from error
+                    need(hashlib.sha256(raw).hexdigest() == leaf[7:], "Native manifest blob digest differs.")
+                else:
+                    with _file(folder, version) as source:
+                        raw = source.read(1024 * 1024 + 1)
+        except FileNotFoundError:
+            continue
+        break
+    else:
+        raise ValueError("Missing selected local model manifest.")
     need(len(raw) <= 1024 * 1024, "Oversized local model manifest.")
+    digest = hashlib.sha256(raw).hexdigest()
+    if directory == TAG_DIR and version == TAG and digest == LEGACY_ANCHOR_DIGEST:
+        raise ValueError("The Qwen3 downgrade anchor is present but its native tag is missing.")
     value = json.loads(raw)
     layers = value.get("layers", [])
     need(value.get("schemaVersion") == 2 and 0 < len(layers) <= 1024 and
          any(layer.get("mediaType") == "application/vnd.ollama.image.model" for layer in layers),
          "The selected manifest does not identify local model weights.")
-    blobs = root / "blobs"
     checked = {}
-    for layer in [value["config"], *layers]:
-        ident = layer["digest"]
-        size = layer["size"]
-        need(IMAGE.fullmatch(ident) and type(size) is int and size >= 0, "Invalid local layer identity.")
-        path = blobs / ident.replace(":", "-")
-        need(path.is_file() and path.resolve().is_relative_to(blobs.resolve()) and path.stat().st_size == size,
-             "Missing local model layer or size mismatch.")
-        if ident not in checked:
-            with path.open("rb") as src:
-                need("sha256:"+hashlib.file_digest(src, "sha256").hexdigest() == ident, "Local layer digest differs.")
-            checked[ident] = size
-    return {"manifest":"/".join([*parts, version]), "digest":hashlib.sha256(raw).hexdigest(), "layers":checked}
+    with _directory(root, ("blobs",)) as blobs:
+        for layer in [value["config"], *layers]:
+            ident, size = layer["digest"], layer["size"]
+            need(IMAGE.fullmatch(ident) and type(size) is int and size >= 0, "Invalid local layer identity.")
+            try:
+                with _file(blobs, ident.replace(":", "-")) as src:
+                    need(os.fstat(src.fileno()).st_size == size, "Missing local model layer or size mismatch.")
+                    if ident not in checked:
+                        need("sha256:"+hashlib.file_digest(src, "sha256").hexdigest() == ident, "Local layer digest differs.")
+                        checked[ident] = size
+            except OSError as error:
+                raise ValueError("Missing or unsafe local model layer.") from error
+    return {"manifest":"/".join([*directory[1:], version]), "layout":directory[0],
+            "digest":digest, "layers":checked}

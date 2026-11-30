@@ -68,6 +68,7 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
       {assets.verified && <p>Last verified on <time dateTime={assets.verified.checked_at}>{new Date(assets.verified.checked_at).toLocaleString("en-GB")}</time>.
         Start checks the installed runtime and selected model again.</p>}
       {assets.local_manifest === "conflict" && <p>The existing Qwen3 tag could not be matched to this model. A download preserves that tag.</p>}
+      {assets.local_manifest === "incomplete" && <p>The local Qwen3 installation is incomplete. Choose the download button to finish installing it.</p>}
       {assets.local_manifest === "missing" && <p>The curated model tag is missing from the local store.</p>}
       {assets.local_manifest === "matching" && <p>The local store contains the curated model tag. The download action checks its files and runtime.</p>}
       {download?.state === "running" && <div aria-live="polite">

@@ -393,3 +393,66 @@ def test_missing_round_or_raw_terminal_evidence_prevents_acceptance(tmp_path):
                          "request":{}, "backend_terminal":False}]
     runner.generation(record, "after-cancel")
     assert runner.problems
+
+
+def test_preflight_refuses_curated_anchor_until_native_name_is_published(tmp_path, monkeypatch):
+    from modellab.recorder import model_assets
+    from recorder_acceptance.assets import installed_manifest
+    from test_recorder_model_assets import NATIVE_TAG, TAG_FILE, current_store
+
+    root = tmp_path / "models"
+    canonical, anchor = current_store(root)
+    monkeypatch.setattr(model_assets, "LEGACY_ANCHOR_DIGEST", anchor)
+    native = root / NATIVE_TAG
+    target = native.readlink()
+    native.unlink()
+    with pytest.raises(ValueError, match="native tag"):
+        installed_manifest(root, "qwen3:0.6b")
+
+    native.symlink_to(target)
+    receipt = installed_manifest(root, "qwen3:0.6b")
+    assert (receipt["layout"], receipt["digest"]) == ("manifests-v2", canonical)
+
+    # An older store can have the canonical bytes directly at the legacy name.
+    (root / TAG_FILE).write_bytes(native.read_bytes())
+    native.unlink()
+    receipt = installed_manifest(root, "qwen3:0.6b")
+    assert (receipt["layout"], receipt["digest"]) == ("manifests", canonical)
+
+
+def test_preflight_uses_native_tag_digest_and_refuses_noncanonical_link(tmp_path):
+    from recorder_acceptance.assets import installed_manifest
+    root = tmp_path / "models"
+    blobs = root / "blobs"
+    blobs.mkdir(parents=True)
+    payload = b"local fixture weights"
+    ident = hashlib.sha256(payload).hexdigest()
+    layer = {"mediaType":"application/vnd.ollama.image.model", "digest":"sha256:"+ident, "size":len(payload)}
+    canonical = {"schemaVersion":2,"layers":[layer],"config":dict(layer,mediaType="config")}
+    raw = json.dumps(canonical,separators=(",",":")).encode()
+    manifest_digest = hashlib.sha256(raw).hexdigest()
+    (blobs / ("sha256-"+manifest_digest)).write_bytes(raw)
+    (blobs / ("sha256-"+ident)).write_bytes(payload)
+    native = root / "manifests-v2/ollama.com/library/selected/local"
+    native.parent.mkdir(parents=True)
+    native.symlink_to("../../../../blobs/sha256-"+manifest_digest)
+    legacy = root / "manifests/registry.ollama.ai/library/selected/local"
+    legacy.parent.mkdir(parents=True)
+    anchor_layer = {"mediaType":"application/vnd.docker.distribution.manifest.v2+json","digest":"sha256:"+manifest_digest,"size":len(raw)}
+    legacy.write_text(json.dumps(dict(canonical,layers=[layer,anchor_layer])))
+    assert installed_manifest(root,"selected:local")["digest"] == manifest_digest
+    native.unlink()
+    native.symlink_to(legacy)
+    with pytest.raises(ValueError):
+        installed_manifest(root,"selected:local")
+    native.unlink()
+    native.symlink_to("../../../../blobs/sha256-"+manifest_digest)
+    canonical_blob = blobs / ("sha256-"+manifest_digest)
+    canonical_blob.unlink()
+    canonical_blob.symlink_to(legacy)
+    with pytest.raises(ValueError, match="unsafe"):
+        installed_manifest(root,"selected:local")
+    canonical_blob.unlink()
+    canonical_blob.write_bytes(b"wrong bytes")
+    with pytest.raises(ValueError, match="digest"):
+        installed_manifest(root,"selected:local")

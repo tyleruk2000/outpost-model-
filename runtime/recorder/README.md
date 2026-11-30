@@ -17,7 +17,7 @@ requests to that loopback listener through Docker exec. The native pull stream
 supplies per-file progress and confirms completion. The host compares the
 installed tag digest, manifest bytes and SHA-256 of the files. It publishes
 shared files using atomic links that preserve an existing destination, writes
-the tag last and clears verified staged weights after success. A small private
+the named model tags last and clears verified staged weights after success. A small private
 directory and owner marker remain for reuse. A separate host record binds the
 model drive and staging directory identities before any model data is written.
 The host records private copy identities before writing their payload. Restart
@@ -28,7 +28,9 @@ temporarily require both the staged and destination copy. A private journal
 records temporary container ownership before creation. Shutdown and recovery
 use that journal to stop only its verified instance. [Ollama Docker image](https://docs.ollama.com/docker)
 
-Starting requires a local Unix Docker engine, both prepared images, a locally installed Linux Ollama image and a local Ollama model store containing its `blobs` and `manifests` directories. The server chooses those locations. Supply the full installed model name including its tag. An isolated, short-lived helper reads the native version and installed tags before a capture is created. Each container starts by image ID with pulling disabled. Missing models and images stop startup.
+Current Ollama writes the canonical model manifest into the blob store. Its native tag in `manifests-v2` links to that exact blob. Ollama also writes a compatibility manifest in `manifests` with an extra reference to the canonical blob. The host recognises both forms and the earlier layout with the original manifest directly under `manifests`. It preserves an existing matching tag and stops if either tag has unrelated contents. Explicit preparation creates both top-level scan directories so the offline daemon can enumerate them on its read-only mount. If publication stops between the two tags, retry verifies the staged files and finishes the missing tag. [Ollama manifest implementation](https://github.com/ollama/ollama/blob/d0e848237e61ea0b4c2a66f825752103abb12b63/manifest/manifest.go)
+
+Starting requires a local Unix Docker engine, both prepared images, a locally installed Linux Ollama image and a local Ollama model store containing its `blobs` directory and installed model tags. The server chooses those locations. Supply the full installed model name including its tag. An isolated, short-lived helper reads the native version and installed tags before a capture is created. Each container starts by image ID with pulling disabled. Missing models and images stop startup.
 
 ```mermaid
 flowchart LR

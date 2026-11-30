@@ -635,7 +635,8 @@ class DockerRuntime:
             models = self.model_root.resolve(strict=True)
             if (Path(capture_dir).resolve() != captures or Path(model_root).resolve(strict=True) != models
                     or any(c in str(captures)+str(models) for c in (",", "\n", '"'))
-                    or models == Path("/") or not all((models/d).is_dir() for d in ("manifests", "blobs"))):
+                    or models == Path("/") or not (models/"blobs").is_dir()
+                    or not any((models/d).is_dir() for d in ("manifests", "manifests-v2"))):
                 raise ValueError("Use the configured capture and local Ollama model directories.")
             store = CaptureStore(captures)
             self._pair_store(claim=False)

@@ -8,6 +8,7 @@ import stat
 import tempfile
 import time
 import threading
+from dataclasses import dataclass
 from datetime import UTC, datetime
 import uuid
 
@@ -15,6 +16,8 @@ MODEL = "qwen3:0.6b"
 IMAGE_TAG = "ollama/ollama:latest"
 IMAGE_RELEASE = "ollama/ollama@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4"
 MODEL_DIGEST = "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+LEGACY_ANCHOR_DIGEST = "6f76d4346c34ba89df6e137fb661b4bb4daf322c1151b6ef0dfda981070a851f"
+NATIVE_DIR = ("manifests-v2", "ollama.com", "library", "qwen3")
 TAG_DIR = ("manifests", "registry.ollama.ai", "library", "qwen3")
 TAG = "0.6b"
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}\Z")
@@ -57,16 +60,80 @@ def _file(directory, name):
         yield file
 
 
-def _manifest(root):
-    with _directory(root, TAG_DIR) as folder, _file(folder, TAG) as file:
+def _small_file(folder, name):
+    with _file(folder, name) as file:
         raw = file.read(LINE_LIMIT + 1)
-    if len(raw) > LINE_LIMIT or hashlib.sha256(raw).hexdigest() != MODEL_DIGEST:
-        raise ValueError("The existing Qwen3 tag differs from the curated model. Its contents were preserved.")
+    if len(raw) > LINE_LIMIT:
+        raise ValueError("The model manifest exceeds its size limit.")
+    return raw
+
+
+def _named_tags(root):
+    """Read only these two names. Interpret the native link text without following it."""
+    tags = {}
+    for directory in (TAG_DIR, NATIVE_DIR):
+        try:
+            with _directory(root, directory) as folder:
+                info = os.stat(TAG, dir_fd=folder, follow_symlinks=False)
+                if directory == NATIVE_DIR and stat.S_ISLNK(info.st_mode):
+                    target = os.readlink(TAG, dir_fd=folder)
+                    if target != "../../../../blobs/sha256-" + MODEL_DIGEST:
+                        raise ValueError("The native Qwen3 tag points elsewhere. Its contents were preserved.")
+                    tags[directory] = target
+                else:
+                    raw = _small_file(folder, TAG)
+                    digest = hashlib.sha256(raw).hexdigest()
+                    if digest != MODEL_DIGEST and not (directory == TAG_DIR and digest == LEGACY_ANCHOR_DIGEST):
+                        raise ValueError("The existing Qwen3 tag differs from the curated model. Its contents were preserved.")
+                    tags[directory] = raw
+        except FileNotFoundError:
+            continue
+    return tags
+
+
+@dataclass
+class _Manifest:
+    tags: dict
+    layers: list
+    canonical_blob: dict
+    usable: bool
+
+
+class _MissingTag(FileNotFoundError):
+    """Neither name for the curated model exists in the store."""
+
+
+def _manifest(root):
+    tags = _named_tags(root)
+    if not tags:
+        raise _MissingTag("No local Qwen3 tag.")
+    legacy = tags.get(TAG_DIR)
+    native = tags.get(NATIVE_DIR)
+    legacy_canonical = legacy is not None and hashlib.sha256(legacy).hexdigest() == MODEL_DIGEST
+    anchor = legacy is not None and not legacy_canonical
+    needs_blob = anchor or isinstance(native, str)
+    if needs_blob:
+        # The native symlink and the legacy downgrade anchor both name this
+        # one pinned blob. Its directory and its final inode must be real.
+        with _directory(root, ("blobs",)) as blobs:
+            raw = _small_file(blobs, "sha256-" + MODEL_DIGEST)
+        if hashlib.sha256(raw).hexdigest() != MODEL_DIGEST:
+            raise ValueError("The canonical Qwen3 manifest blob failed its SHA-256 check.")
+    else:
+        raw = native if native is not None else legacy
     document = json.loads(raw)
     layers = [document["config"], *document["layers"]]
     if not all(DIGEST.fullmatch(row["digest"]) and type(row["size"]) is int and row["size"] >= 0 for row in layers):
         raise ValueError("The curated model manifest has invalid layer descriptions.")
-    return raw, layers
+    canonical_blob = {"mediaType":"application/vnd.docker.distribution.manifest.v2+json",
+                      "digest":"sha256:" + MODEL_DIGEST, "size":len(raw)}
+    if anchor and json.loads(legacy) != dict(document, layers=[*document["layers"], canonical_blob]):
+        raise ValueError("The legacy Qwen3 tag does not describe the canonical model and manifest.")
+    if needs_blob:
+        layers.append(canonical_blob)
+    # With only the downgrade anchor, native discovery could report the anchor's
+    # digest. Retry still needs to make the canonical native tag visible.
+    return _Manifest(tags, layers, canonical_blob, native is not None or legacy_canonical)
 
 
 def _verify_blob(directory, layer, cancel, output=None):
@@ -89,9 +156,11 @@ def _verify_blob(directory, layer, cancel, output=None):
 
 def verify_store(root, cancel):
     try:
-        _, layers = _manifest(root)
+        manifest = _manifest(root)
+        if not manifest.usable:
+            return False
         with _directory(root, ("blobs",)) as blobs:
-            for layer in layers:
+            for layer in manifest.layers:
                 _verify_blob(blobs, layer, cancel)
     except FileNotFoundError:
         return False
@@ -132,11 +201,12 @@ def publish(staged, shared, cancel, track_copy=None):
 
 
 def _publish_files(staged, shared, cancel, track_copy):
-    raw, layers = _manifest(staged)
-    with contextlib.suppress(FileNotFoundError):
-        _manifest(shared)  # Preserve a locally customised tag before adding anything.
+    manifest = _manifest(staged)
+    if not manifest.usable:
+        raise ValueError("The staged model is missing its canonical native tag.")
+    _named_tags(shared)  # Preserve a custom name in either layout before adding anything.
     with _directory(staged, ("blobs",)) as source, _directory(shared, ("blobs",), create=True) as target:
-        for layer in layers:
+        for layer in manifest.layers:
             check_cancel(cancel)
             try:
                 _verify_blob(target, layer, cancel)
@@ -144,10 +214,23 @@ def _publish_files(staged, shared, cancel, track_copy):
                 if not _publish_file(staged, target, layer["digest"].replace(":", "-"),
                                      lambda output: _verify_blob(source, layer, cancel, output), track_copy):
                     _verify_blob(target, layer, cancel)  # Another writer won the link race.
-    check_cancel(cancel)
-    with _directory(shared, TAG_DIR, create=True) as folder:
-        if not _publish_file(staged, folder, TAG, lambda output: output.write(raw), track_copy):
-            _manifest(shared)
+    # Both old canonical tags and the approved downgrade anchor are valid legacy
+    # representations. Publish the native identity last, preserving existing names.
+    for directory, tag in manifest.tags.items():
+        check_cancel(cancel)
+        if directory in _named_tags(shared):
+            continue
+        with _directory(shared, directory, create=True) as folder:
+            if isinstance(tag, str):
+                try:
+                    os.symlink(tag, TAG, dir_fd=folder)
+                except FileExistsError:
+                    pass
+                os.fsync(folder)
+            else:
+                _publish_file(staged, folder, TAG, lambda output: output.write(tag), track_copy)
+        if directory not in _named_tags(shared):
+            raise ValueError("A Qwen3 model tag changed during publication.")
 
 
 def progress(label, digest=None, completed=None, total=None):
@@ -284,25 +367,25 @@ class _Stage:
             os.fsync(self.fd)
         self.save(copy=None)
 
-    def clear_published_files(self, layers, cancel):
+    def clear_published_files(self, manifest, cancel):
         # The private directory itself remains as a reusable anchor. POSIX cannot
         # condition removal of a shared parent name on its still naming this inode.
         self.check_name()
         self.settle_copy()
+        for directory in _named_tags(self.fd):
+            with _directory(self.fd, directory) as tags:
+                os.unlink(TAG, dir_fd=tags)
+                os.fsync(tags)
+        known = {row["digest"]:row for row in [*manifest.layers, manifest.canonical_blob]}
         with contextlib.suppress(FileNotFoundError):
             with _directory(self.fd, ("blobs",)) as blobs:
-                for layer in layers:
+                for layer in known.values():
                     try:
                         _verify_blob(blobs, layer, cancel)
                     except FileNotFoundError:
                         continue
                     os.unlink(layer["digest"].replace(":", "-"), dir_fd=blobs)
                 os.fsync(blobs)
-        with contextlib.suppress(FileNotFoundError):
-            _manifest(self.fd)
-            with _directory(self.fd, TAG_DIR) as tags:
-                os.unlink(TAG, dir_fd=tags)
-                os.fsync(tags)
         self.check_name()
         self.save(phase="idle")
 
@@ -411,10 +494,11 @@ def recover(rt):
             try:
                 if not verify_store(rootfd, cancel):
                     return
-                _, layers = _manifest(rootfd)
+                manifest = _manifest(rootfd)
             except (ValueError, OSError):
                 return
-            stage.clear_published_files(layers, cancel)
+            if _named_tags(stage.fd).keys() <= manifest.tags.keys():
+                stage.clear_published_files(manifest, cancel)
 
 
 def _recover_container(rt):
@@ -520,10 +604,11 @@ def status(rt):
         receipt = None
     # A receipt is historical. Reads neither probe Docker nor hash hundreds of MB.
     try:
-        _manifest(rt.model_root)
-        manifest = "matching"
-    except FileNotFoundError:
+        manifest = "matching" if _manifest(rt.model_root).usable else "incomplete"
+    except _MissingTag:
         manifest = "missing"
+    except FileNotFoundError:
+        manifest = "incomplete"
     except (ValueError, OSError):
         manifest = "conflict"
     return {"model":MODEL, "image":IMAGE_TAG, "model_root":str(rt.model_root), "verified":receipt,
@@ -546,10 +631,17 @@ def install(rt, cancel, report, *, finalise=None):
         root.mkdir(mode=0o755, exist_ok=True, parents=True)
         report(progress("Checking local model files"))
         with _directory(root) as rootfd:
+            for layout in ("manifests", "manifests-v2"):
+                # The current daemon enumerates both roots. Pre-create even the
+                # empty alternate so offline discovery on a read-only mount works.
+                with _directory(rootfd, (layout,), create=True):
+                    pass
             local = verify_store(rootfd, cancel)
             with _stage(rt, root, rootfd, create=not local) as stage:
                 if stage:
                     stage.settle_copy()
+                    if local and stage.record["phase"] == "publish":
+                        local = _named_tags(stage.fd).keys() <= _named_tags(rootfd).keys()
                     if not local:
                         if stage.record["phase"] != "publish" or not verify_store(stage.fd, cancel):
                             stage.check_name()
@@ -563,9 +655,11 @@ def install(rt, cancel, report, *, finalise=None):
                         if not verify_store(rootfd, cancel):
                             raise ValueError("The installed model changed before verification finished.")
                     if stage.record["phase"] != "idle":
+                        manifest = _manifest(rootfd)
+                        if stage.record["phase"] == "publish" and not _named_tags(stage.fd).keys() <= manifest.tags.keys():
+                            raise ValueError("A model tag disappeared before publication finished. Retry the download.")
                         stage.save(phase="publish")
-                        _, layers = _manifest(rootfd)
-                        stage.clear_published_files(layers, cancel)
+                        stage.clear_published_files(manifest, cancel)
         check_cancel(cancel)
         if finalise:
             finalise()

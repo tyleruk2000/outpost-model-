@@ -97,7 +97,10 @@ def test_local_assets_skip_container_and_network(tmp_path, monkeypatch):
     monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
     monkeypatch.setattr(rt, "_inspect", lambda endpoint, kind, ref, **kw: image if kind == "image" and ref == "ollama/ollama:latest" else pytest.fail(ref))
     monkeypatch.setattr(rt, "_docker", lambda *args, **kw: pytest.fail(str(args)))
+    legacy_identity = (rt.model_root / TAG_FILE).stat().st_ino
     assert assets.install(rt, threading.Event(), lambda row: None)["image_id"] == image["Id"]
+    assert (rt.model_root / "manifests-v2").is_dir()
+    assert (rt.model_root / TAG_FILE).stat().st_ino == legacy_identity
     assert assets.status(rt)["verified"]["model_digest"] == assets.MODEL_DIGEST
 
 
@@ -476,3 +479,198 @@ def test_custom_tag_preserved_during_restart_without_blocking_other_recorder_wor
         assert custom.read_bytes() == b"my local model" and (saved/"part").read_bytes() == b"resumable"
     finally:
         service.shutdown()
+
+
+NATIVE_TAG = "manifests-v2/ollama.com/library/qwen3/0.6b"
+MANIFEST_TYPE = "application/vnd.docker.distribution.manifest.v2+json"
+
+
+def current_store(root, *, observed=False):
+    """The real 858/1021-byte manifests or the same official shape with tiny fixture blobs."""
+    layers = [
+        ("model", "7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa", 522640096),
+        ("template", "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4", 1723),
+        ("license", "d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12", 11338),
+        ("params", "cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb", 120)]
+    blobs = root / "blobs"
+    blobs.mkdir(parents=True)
+    def layer(media, digest, size):
+        if not observed:
+            payload = ("fixture " + media).encode()
+            size = len(payload)
+            digest = hashlib.sha256(payload).hexdigest()
+            (blobs / ("sha256-" + digest)).write_bytes(payload)
+        return {"mediaType":media,"digest":"sha256:"+digest,"size":size}
+    doc = {"schemaVersion":2,"mediaType":MANIFEST_TYPE,
+           "config":layer("application/vnd.docker.container.image.v1+json",
+                          "b0830f4ff6a0220cfd995455206353b0ed23c0aee865218b154b7a75087b4e55", 490),
+           "layers":[layer("application/vnd.ollama.image."+name, digest, size) for name,digest,size in layers]}
+    compact = lambda value: json.dumps(value,separators=(",",":")).encode()
+    raw = compact(doc)
+    ident = hashlib.sha256(raw).hexdigest()
+    (blobs / ("sha256-" + ident)).write_bytes(raw)
+    native = root / NATIVE_TAG
+    native.parent.mkdir(parents=True)
+    native.symlink_to("../../../../blobs/sha256-" + ident)
+    doc["layers"].append({"mediaType":MANIFEST_TYPE,"digest":"sha256:"+ident,"size":len(raw)})
+    wrapper = root / TAG_FILE
+    wrapper.parent.mkdir(parents=True)
+    wrapper.write_bytes(compact(doc))
+    return ident, hashlib.sha256(wrapper.read_bytes()).hexdigest()
+
+
+def test_observed_current_manifests_identify_canonical_tag_without_claiming_weights(tmp_path):
+    from modellab.recorder import model_assets as assets
+    from modellab.recorder.runtime import DockerRuntime
+    rt = DockerRuntime(tmp_path/"state", model_root=tmp_path/"models")
+    ident, anchor = current_store(rt.model_root, observed=True)
+    assert ident == "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+    assert anchor == "6f76d4346c34ba89df6e137fb661b4bb4daf322c1151b6ef0dfda981070a851f"
+    assert ((rt.model_root/NATIVE_TAG).stat().st_size, (rt.model_root/TAG_FILE).stat().st_size) == (858,1021)
+    assert assets.status(rt)["local_manifest"] == "matching"
+    assert not assets.verify_store(rt.model_root,threading.Event())
+
+
+@pytest.mark.parametrize("tags", ["anchor", "native_link", "anchor_and_native_file"])
+def test_status_distinguishes_missing_canonical_blob_from_missing_names(tmp_path, tags):
+    from modellab.recorder import model_assets as assets
+    from modellab.recorder.runtime import DockerRuntime
+
+    root = tmp_path / "models"
+    rt = DockerRuntime(tmp_path / "state", model_root=root)
+    ident, _ = current_store(root, observed=True)
+    native, legacy = root / NATIVE_TAG, root / TAG_FILE
+    blob = root / "blobs" / ("sha256-" + ident)
+    if tags == "anchor":
+        native.unlink()
+    elif tags == "native_link":
+        legacy.unlink()
+    else:
+        native.unlink()
+        native.write_bytes(blob.read_bytes())
+    blob.unlink()
+
+    assert assets.status(rt)["local_manifest"] == "incomplete"
+    assert not assets.verify_store(root, threading.Event())
+    native.unlink(missing_ok=True)
+    legacy.unlink(missing_ok=True)
+    assert assets.status(rt)["local_manifest"] == "missing"
+
+
+@pytest.mark.parametrize("first_tag", ["none", "legacy_anchor", "legacy_canonical"])
+def test_retry_completes_both_projections_from_already_pulled_stage(tmp_path, monkeypatch, first_tag):
+    import shutil
+    from modellab.recorder import model_assets as assets
+    from modellab.recorder.runtime import DockerRuntime
+    root = tmp_path/"models"
+    root.mkdir()
+    rt = DockerRuntime(tmp_path/"state", model_root=root)
+    with rt._locked(), assets._directory(root) as fd, assets._stage(rt,root,fd,create=True) as stage:
+        ident, anchor = current_store(stage.path)
+        stage.save(phase="publish")
+    monkeypatch.setattr(assets,"MODEL_DIGEST",ident)
+    monkeypatch.setattr(assets,"LEGACY_ANCHOR_DIGEST",anchor,raising=False)
+    monkeypatch.setattr(assets,"_image",lambda *args: {"Id":"sha256:"+"a"*64})
+    monkeypatch.setattr(rt,"_endpoint",lambda:"unix:///fixture")
+    monkeypatch.setattr(assets,"_download",lambda *args: pytest.fail("Verified staging was downloaded again"))
+    # Simulate an exit after the legacy name appears but before the canonical v2 name.
+    legacy = root/TAG_FILE
+    if first_tag != "none":
+        shutil.copytree(stage.path/"blobs",root/"blobs")
+        legacy.parent.mkdir(parents=True)
+        legacy.write_bytes((stage.path/(TAG_FILE if first_tag=="legacy_anchor" else NATIVE_TAG)).read_bytes())
+        inode = legacy.stat().st_ino
+    rt.recover()
+    assert (stage.path/NATIVE_TAG).exists()
+    result = assets.install(rt,threading.Event(),lambda row:None)
+    assert result["model_digest"] == ident
+    if first_tag == "none":
+        assert hashlib.sha256(legacy.read_bytes()).hexdigest() == anchor
+    else:
+        assert legacy.stat().st_ino == inode
+    assert (root/NATIVE_TAG).readlink().as_posix() == "../../../../blobs/sha256-" + ident
+    assert assets.verify_store(root,threading.Event())
+    assert not os.path.lexists(stage.path/NATIVE_TAG) and not (stage.path/TAG_FILE).exists()
+    assert not list((stage.path/"blobs").iterdir())
+
+
+@pytest.mark.parametrize("alter", ["native_custom", "legacy_custom", "native_escape", "blob_link"])
+def test_current_publication_preserves_conflicts_in_either_projection(tmp_path,monkeypatch,alter):
+    from modellab.recorder import model_assets as assets
+    stage, shared = tmp_path/"stage", tmp_path/"models"
+    ident, anchor = current_store(stage)
+    current_store(shared)
+    monkeypatch.setattr(assets,"MODEL_DIGEST",ident)
+    monkeypatch.setattr(assets,"LEGACY_ANCHOR_DIGEST",anchor,raising=False)
+    native, legacy = shared/NATIVE_TAG, shared/TAG_FILE
+    if alter == "legacy_custom":
+        legacy.write_bytes(b"custom legacy")
+    elif alter == "blob_link":
+        blob = shared/"blobs"/("sha256-"+ident)
+        blob.unlink()
+        blob.symlink_to(stage/"blobs"/blob.name)
+    else:
+        native.unlink()
+        if alter == "native_custom":
+            native.write_bytes(b"custom native")
+        else:
+            native.symlink_to(stage/NATIVE_TAG)
+    before = (native.lstat().st_ino,legacy.lstat().st_ino)
+    with pytest.raises((ValueError,OSError)):
+        assets.publish(stage,shared,threading.Event())
+    assert before == (native.lstat().st_ino,legacy.lstat().st_ino)
+
+
+def test_local_native_only_store_prepares_readonly_scan_roots_without_download(tmp_path, monkeypatch):
+    import shutil
+    from modellab.recorder import model_assets as assets
+    from modellab.recorder.runtime import DockerRuntime
+
+    rt = DockerRuntime(tmp_path/"state", model_root=tmp_path/"models")
+    ident, anchor = current_store(rt.model_root)
+    shutil.rmtree(rt.model_root/"manifests")
+    native_identity = (rt.model_root/NATIVE_TAG).lstat().st_ino
+    monkeypatch.setattr(assets, "MODEL_DIGEST", ident)
+    monkeypatch.setattr(assets, "LEGACY_ANCHOR_DIGEST", anchor)
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    monkeypatch.setattr(assets, "_image", lambda *args: {"Id":"sha256:"+"a"*64})
+    monkeypatch.setattr(assets, "_download", lambda *args: pytest.fail("Verified store was downloaded again"))
+    assert assets.install(rt, threading.Event(), lambda row: None)["model_digest"] == ident
+    assert (rt.model_root/"manifests").is_dir()
+    assert (rt.model_root/NATIVE_TAG).lstat().st_ino == native_identity
+
+
+def test_interruption_at_native_link_keeps_stage_until_both_names_are_published(tmp_path, monkeypatch):
+    from modellab.recorder import model_assets as assets
+    from modellab.recorder.runtime import DockerRuntime
+
+    root = tmp_path / "models"
+    root.mkdir()
+    rt = DockerRuntime(tmp_path / "state", model_root=root)
+    with rt._locked(), assets._directory(root) as fd, assets._stage(rt, root, fd, create=True) as stage:
+        ident, anchor = current_store(stage.path)
+        stage.save(phase="publish")
+    monkeypatch.setattr(assets, "MODEL_DIGEST", ident)
+    monkeypatch.setattr(assets, "LEGACY_ANCHOR_DIGEST", anchor)
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    monkeypatch.setattr(assets, "_image", lambda *args: {"Id": "sha256:" + "a" * 64})
+    monkeypatch.setattr(assets, "_download", lambda *args: pytest.fail("Verified staging was downloaded again"))
+
+    def interrupt(target, name, *, dir_fd):
+        assert name == "0.6b" and target == "../../../../blobs/sha256-" + ident
+        assert (root / TAG_FILE).exists()
+        raise OSError("interrupted before native tag publication")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(os, "symlink", interrupt)
+        with pytest.raises(OSError, match="interrupted before native"):
+            assets.install(rt, threading.Event(), lambda row: None)
+    rt.recover()
+    assert assets.status(rt)["local_manifest"] == "incomplete"
+    assert (stage.path / NATIVE_TAG).exists()
+    assert (stage.path / TAG_FILE).exists()
+    assert not (rt.state / "model-verified.json").exists()
+    assets.install(rt, threading.Event(), lambda row: None)
+    assert assets.verify_store(root, threading.Event())
+    assert (root / NATIVE_TAG).is_symlink()
+    assert not list((stage.path / "blobs").iterdir())
