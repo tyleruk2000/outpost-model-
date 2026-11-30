@@ -201,7 +201,8 @@ def evaluate_baseline(data_dir, saved, reference=None, *, progress=lambda stage,
             streams[split] = reader
         progress("verifying")
         measured = input_evidence.capture_evidence(data_dir, config, ready.raw, streams["train"], streams["val"],
-                    should_stop=should_stop, checked_text=checked, max_tokeniser_bytes=limits.MAX_TOKENISER_BYTES)
+                    should_stop=should_stop, checked_text=checked, max_tokeniser_bytes=limits.MAX_TOKENISER_BYTES,
+                    vocab_size=ready.tokeniser.vocab_size)
         if measured != expected:
             raise input_evidence.mismatch("The current source or prepared IDs differ from the N-gram model's fit.")
         del checked

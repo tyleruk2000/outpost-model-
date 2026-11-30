@@ -11,20 +11,22 @@ import torch
 
 from conftest import TINY_RUN_CONFIG, train_to_completion
 from test_locations import add
-from test_ngram_service import BASE, finished, fit, inputs
+from test_ngram_service import BASE, finished, fit, inputs, start
 from test_storage_runs import archive, transfer
 
 TRAIN = "abacabbc" * 30
 VAL = "cabbaacbac" * 16
 
 
+def tiny_config(settings, **placement):
+    return {**TINY_RUN_CONFIG, "dataset_id": settings["dataset_id"], "tokeniser_id": settings["tokeniser_id"],
+            "steps": 2, "warmup_steps": 1, "block_size": 8, "batch_size": 2, "eval_interval": 2, **placement}
+
+
 def pair(lab, **placement):
     settings = inputs(lab, train=TRAIN, val=VAL)
     _, model = fit(lab, {**settings, "token_location_id": placement.get("token_location_id", "local")})
-    config = {**TINY_RUN_CONFIG, "dataset_id": settings["dataset_id"], "tokeniser_id": settings["tokeniser_id"],
-              "steps": 2, "warmup_steps": 1, "block_size": 8, "batch_size": 2, "eval_interval": 2,
-              **placement}
-    ref = {"run_id": train_to_completion(lab, config), "step": 2}
+    ref = {"run_id": train_to_completion(lab, tiny_config(settings, **placement)), "step": 2}
     return settings, model, ref
 
 
@@ -38,6 +40,66 @@ def result(lab, model, ref):
     job = finished(lab, start_eval(lab, model, ref))
     assert job["state"] == "completed", job.get("error", job)
     return job["result"]
+
+
+@pytest.mark.parametrize("split", ["train", "val"])
+def test_changed_cache_before_either_fit_cannot_produce_a_verified_pair(lab, split):
+    from modellab.datasets import encoded
+    from modellab.tokenisers.store import load_tokeniser
+
+    settings = inputs(lab, train=TRAIN, val=VAL)
+    did, tid = settings["dataset_id"], settings["tokeniser_id"]
+    tok = load_tokeniser(lab.data_dir, tid)
+    expected = tok.encode(TRAIN if split == "train" else VAL)
+    encoded.token_source(lab.data_dir, did, tid, split).close()
+    folder = encoded.shard_folder(lab.data_dir, did, tid)
+    name = encoded.SPLIT_NAMES[split]
+    shard = folder / f"{name}-00000.bin"
+    original = shard.read_bytes()
+    row = json.loads((folder / "manifest.json").read_bytes())["splits"][name]["shards"][0]
+    assert hashlib.sha256(original).hexdigest() == row["sha256"]
+    assert struct.unpack_from("<H", original, 2)[0] == expected[1]
+    changed = original[:2] + struct.pack("<H", (expected[1] + 1) % tok.vocab_size) + original[4:]
+    shard.write_bytes(changed)
+
+    baseline = finished(lab, start(lab, settings))
+    gpt = lab.client.post("/api/runs", json={"kind": "gpt", "config": tiny_config(settings)})
+    assert (baseline["state"], gpt.status_code) == ("failed", 409), (baseline, gpt.json())
+    for error in (baseline["error"], gpt.json()["error"]):
+        assert error["code"] == "input_evidence_mismatch" and name in error["message"]
+        assert "checksum" in error["message"] and error["hint"]
+    assert shard.read_bytes() == changed
+    assert lab.client.get(BASE + "/models").json()["models"] == []
+    assert lab.client.get("/api/runs").json() == []
+
+    # Both real fits and the paired score can proceed using the original encoder output.
+    shard.write_bytes(original)
+    _, model = fit(lab, settings)
+    ref = {"run_id": train_to_completion(lab, tiny_config(settings)), "step": 2}
+    scored = result(lab, model, ref)
+    targets = tok.encode(VAL)[1:129]
+    assert set(scored["scores"]) == {"ngram_short", "gpt_short", "gpt_native"}
+    assert [item["target_id"] for item in scored["examples"]] == targets[:8]
+    assert scored["target_id_sha256"] == hashlib.sha256(struct.pack("<128I", *targets)).hexdigest()
+
+
+@pytest.mark.parametrize("split", ["train", "validation"])
+def test_paired_reopen_checks_encoder_checksum_even_when_both_models_agree(lab, split):
+    from modellab.datasets import encoded
+
+    settings, model, ref = pair(lab)
+    folder = encoded.shard_folder(lab.data_dir, settings["dataset_id"], settings["tokeniser_id"])
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    # Model evidence still matches the actual bytes. Only the encoder disagrees.
+    manifest["splits"][split]["shards"][0]["sha256"] = "e" * 64
+    path.write_text(json.dumps(manifest))
+    before = {p: p.read_bytes() for p in folder.iterdir() if p.is_file()}
+    job = finished(lab, start_eval(lab, model, ref))
+    assert job["state"] == "failed" and "result" not in job, job
+    assert job["error"]["code"] == "input_evidence_mismatch" and split in job["error"]["message"]
+    assert "checksum" in job["error"]["message"] and job["error"]["hint"]
+    assert {p: p.read_bytes() for p in folder.iterdir() if p.is_file()} == before
 
 
 def test_equal_and_sliding_history_losses_match_direct_unbatched_forwards(lab, monkeypatch):

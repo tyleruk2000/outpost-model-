@@ -39,7 +39,9 @@ delete fails (`delete_failed`) instead.
 """
 
 import bisect
+import hashlib
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,8 +49,9 @@ import numpy
 import torch
 from torch import Tensor
 
-from modellab.errors import LabError
+from modellab.datasets import token_location
 from modellab.downloads.safefs import Folder
+from modellab.errors import LabError
 
 SHARD_BYTES = 64 * 1024**2  # about this many bytes of ids per shard
 MAP_ABOVE_BYTES = 16 * 1024**2  # a split larger than this is mapped, not read into memory
@@ -97,8 +100,9 @@ class TokenSource:
     Immutable once made, so it is safe to share between threads for reading.
     """
 
-    def __init__(self, arrays: list[numpy.ndarray]) -> None:
+    def __init__(self, arrays: list[numpy.ndarray], *, shards: list[dict] | None = None) -> None:
         self.identity: SourceIdentity | None = None
+        self._shards = None if shards is None else tuple((row["tokens"], row.get("sha256")) for row in shards)
         self._arrays = [array for array in arrays if len(array)]
         self._offsets = [0]  # where each array starts in the sequence, and where the last ends
         for array in self._arrays:
@@ -112,27 +116,22 @@ class TokenSource:
         limit = MAP_ABOVE_BYTES if map_above is None else map_above
         whole = sum(shard["tokens"] for shard in shards) * kind.itemsize <= limit
         arrays = []
+        placed = isinstance(folder, Folder)
         for shard in shards:
             if shard["tokens"] == 0:
                 continue  # an empty file cannot be mapped; it holds nothing anyway
-            if isinstance(folder, Folder):
-                from modellab.datasets.token_location import unavailable
-                with folder.open(shard["file"], "rb") as stream:
-                    import os
-                    node = os.fstat(stream.fileno())
-                    if (node.st_size != shard["tokens"] * kind.itemsize or
-                            shard.get("identity") != [node.st_dev, node.st_ino, node.st_mtime_ns, node.st_ctime_ns]):
-                        raise unavailable()
-                    array = (numpy.fromfile(stream, dtype=kind, count=shard["tokens"]) if whole else
-                             numpy.memmap(stream, dtype=kind, mode="r", shape=(shard["tokens"],)))
-                    arrays.append(array)
-                continue
-            path = Path(folder) / shard["file"]
-            if whole:
-                arrays.append(numpy.fromfile(path, dtype=kind, count=shard["tokens"]))
-            else:
-                arrays.append(numpy.memmap(path, dtype=kind, mode="r", shape=(shard["tokens"],)))
-        return cls(arrays)
+            file = folder.open(shard["file"], "rb") if placed else (Path(folder) / shard["file"]).open("rb")
+            with file as stream:
+                node = os.fstat(stream.fileno())
+                if (node.st_size != shard["tokens"] * kind.itemsize
+                        or placed and shard.get("identity") != token_location.version(node)):
+                    raise token_location.unavailable()
+                array = (numpy.fromfile(stream, dtype=kind, count=shard["tokens"]) if whole else
+                         numpy.memmap(stream, dtype=kind, mode="r", shape=(shard["tokens"],)))
+                if len(array) != shard["tokens"]:
+                    raise token_location.unavailable()
+                arrays.append(array)
+        return cls(arrays, shards=shards)
 
     @classmethod
     def from_ids(cls, ids: Tensor | list[int], vocab_size: int) -> "TokenSource":
@@ -172,6 +171,26 @@ class TokenSource:
             start = min(stop, end)
             first += 1
         return parts[0] if len(parts) == 1 else numpy.concatenate(parts)
+
+    def verified_chunks(self, split_name, chunk_ids, check_stop):
+        """On exhaustion, every stored shard has matched its encoder checksum on this reader's bytes."""
+        start = 0
+        spans = self._shards if self._shards is not None else ((len(self), None),)
+        for count, expected in spans:
+            end = start + count
+            digest = hashlib.sha256() if self._shards is not None else None
+            while start < end:
+                check_stop()
+                stop = min(start + chunk_ids, end)
+                chunk = self.read(start, stop)
+                if digest is not None:
+                    # A slice across two read-only evaluation buffers can have native byte order.
+                    digest.update(chunk.astype(chunk.dtype.newbyteorder("<"), copy=False))
+                yield chunk
+                start = stop
+            if digest is not None and digest.hexdigest() != expected:
+                raise LabError("input_evidence_mismatch", f"A {split_name} token file differs from its encoder checksum.",
+                               "Restore the original token files or choose a new token location to encode the dataset again.", 409)
 
     def __getitem__(self, key: slice) -> Tensor:
         if not isinstance(key, slice) or key.step not in (None, 1):

@@ -13,8 +13,7 @@ from modellab.datasets.store import DatasetInfo
 BASE = "/api/ngram"
 
 
-def inputs(lab, train="ababa", val="baaa", *, private=False, kind="char"):
-    dataset_id = "dada00000001"
+def inputs(lab, train="ababa", val="baaa", *, private=False, kind="char", dataset_id="dada00000001"):
     directory = lab.data_dir / "datasets" / dataset_id
     directory.mkdir(parents=True)
     info = DatasetInfo(dataset_id, "Local writing", None, [], [], len(train), len(val),
@@ -126,6 +125,16 @@ def test_private_consent_follows_the_model_after_source_removal(lab, tmp_path):
     assert refusal.status_code == 403
     assert refusal.json()["error"]["code"] == "private_training_data"
     assert stream(lab, url, {**body, "confirm_private": True})[-1]["done"]
+
+
+def test_fit_refuses_another_datasets_tokeniser_before_encoding(lab):
+    private = inputs(lab, train="private pieces " * 12, private=True, kind="bpe")
+    public = inputs(lab, dataset_id="dada00000002")
+    job = finished(lab, start(lab, {**public, "tokeniser_id": private["tokeniser_id"]}))
+    assert job["state"] == "failed" and job["error"]["code"] == "ngram_tokeniser_dataset", job
+    assert "dataset" in job["error"]["hint"] and "tokeniser" in job["error"]["hint"]
+    assert not (lab.data_dir / "datasets" / public["dataset_id"] / "encoded").exists()
+    assert lab.client.get(BASE + "/models").json()["models"] == []
 
 
 def test_damaged_model_does_not_hide_sibling_and_can_be_deleted(lab):

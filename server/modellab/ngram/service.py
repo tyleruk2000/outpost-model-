@@ -23,7 +23,7 @@ def limit(message):
     return LabError("ngram_limit", message, "Choose a smaller input for the N-gram lab, then try again.", 400)
 
 
-def read_lesson_tokeniser(data_dir, tokeniser_id):
+def read_lesson_tokeniser(data_dir, tokeniser_id, *, dataset_id=None):
     """Open a ready tokeniser within the lesson's raw and expanded byte limits."""
     try:
         with Folder.at(data_dir) as root, root.folder("tokenisers") as collection, collection.folder(tokeniser_id) as folder:
@@ -34,6 +34,9 @@ def read_lesson_tokeniser(data_dir, tokeniser_id):
                 info = json.loads(meta)
             if info["status"] != "ready" or info["id"] != tokeniser_id:
                 raise ValueError("Choose a ready tokeniser.")
+            if dataset_id is not None and info.get("dataset_id") != dataset_id:
+                raise LabError("ngram_tokeniser_dataset", "The tokeniser was not trained on the selected dataset.",
+                               "Choose a tokeniser trained on this dataset, or train one in Tokenisers.", 409)
             with folder.open("tokeniser.json", "rb") as file:
                 raw = file.read(limits.MAX_TOKENISER_BYTES + 1)
         tok = store.checked_tokeniser(raw)
@@ -189,6 +192,7 @@ class NgramService:
         data_dir = self.data_dir
         order, alpha, location = config["order"], config["alpha"], config["token_location_id"]
         with datasets.using_dataset(data_dir, config["dataset_id"]) as dataset, reserve_locations(data_dir, location):
+            ready = read_lesson_tokeniser(data_dir, config["tokeniser_id"], dataset_id=dataset.id)
             with store.collection(data_dir, create=True) as folder:
                 if folder.free_bytes() < limits.MAX_ARTIFACT_BYTES + 2 * limits.MAX_SOURCE_BYTES:
                     raise limit("There is insufficient free space for the count file and encoded input.")
@@ -198,7 +202,6 @@ class NgramService:
                             raise limit("The selected token location has insufficient free space for encoding.")
                 checked_text = capture_splits(data_dir, dataset, check_stop=job.check_stop,
                                               progress=lambda done, total: job.progress("checking", done, total))
-                ready = read_lesson_tokeniser(data_dir, config["tokeniser_id"])
                 if not math.isfinite(alpha * ready.tokeniser.vocab_size):
                     raise limit("The total smoothing mass is too large.")
                 with ExitStack() as readers:
@@ -220,6 +223,7 @@ class NgramService:
                     evidence = input_evidence.capture_evidence(
                         data_dir, config, ready.raw, train, val, should_stop=job.stop.is_set,
                         checked_text=checked_text, max_tokeniser_bytes=limits.MAX_TOKENISER_BYTES,
+                        vocab_size=ready.tokeniser.vocab_size,
                     )
                     del checked_text  # the verified readers supply the counting pass from here
                     job.progress("counting", 0, len(train), contexts=0, pairs=0)

@@ -336,7 +336,7 @@ def open_saved_split(data_dir, dataset, ready, split, *, location_id, expected, 
                         raise token_location.unavailable()
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
         raise token_location.unavailable() from exc
-    reader = sh.TokenSource(chunks)
+    reader = sh.TokenSource(chunks, shards=entry["shards"])
     reader.identity = sh.SourceIdentity(dataset.id, ready.id, ready.sha256, split, checked_text.sha256, location_id)
     return reader
 

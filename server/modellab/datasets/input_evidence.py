@@ -7,10 +7,10 @@ import numpy as np
 from torch import Tensor
 
 from modellab.datasets import records, store
-from modellab.datasets.encoded import EncodeStopped
+from modellab.datasets.encoded import EncodeStopped, SPLIT_NAMES
 from modellab.datasets.shards import SourceIdentity, TokenSource
 from modellab.errors import LabError
-from modellab.tokenisers.store import tokeniser_sha256
+from modellab.tokenisers.store import tokeniser_from_bytes, tokeniser_sha256
 
 # Bound transient memory, independently of the length of the corpus.
 CHUNK_IDS = 256 * 1024
@@ -40,6 +40,10 @@ def is_v1_evidence(record) -> bool:
 
 def token_id_sha256(chunks) -> str:
     """SHA-256 over ordered unsigned little-endian 32-bit IDs, regardless of shard layout."""
+    return _id_digest(chunks)
+
+
+def _id_digest(chunks, *, split_name=None, vocab_size=None) -> str:
     digest = hashlib.sha256()
     for chunk in chunks:
         # NumPy promotes a Boolean beside an integer to that integer's type.
@@ -50,27 +54,38 @@ def token_id_sha256(chunks) -> str:
             raise mismatch("Expected a one-dimensional stream of token IDs.")
         if not values.size:
             continue
-        if values.dtype.kind not in "iu" or int(values.min()) < 0 or int(values.max()) >= 2**32:
+        if values.dtype.kind not in "iu":
+            raise mismatch("Expected integers in the token ID stream.")
+        smallest, largest = int(values.min()), int(values.max())
+        if vocab_size is not None and (smallest < 0 or largest >= vocab_size):
+            raise LabError("input_evidence_mismatch", f"A {split_name} token ID is outside the tokeniser's vocabulary.",
+                           "Restore the original token files or choose a new token location to encode the dataset again.", 409)
+        if smallest < 0 or largest >= 2**32:
             raise mismatch("A token ID is outside the unsigned 32-bit integer range.")
         digest.update(values.astype("<u4", copy=False).tobytes())
     return digest.hexdigest()
 
 
 def capture_evidence(data_dir, config, tokeniser_bytes, train_ids, val_ids, *, should_stop=None,
-                     checked_text=None, max_tokeniser_bytes=None) -> dict:
+                     checked_text=None, max_tokeniser_bytes=None, vocab_size=None) -> dict:
     """Read the live split text and the same open token sequences the model consumes."""
     def check_stop():
         if should_stop is not None and should_stop():
             raise EncodeStopped
 
-    def chunks(ids):
+    def chunks(ids, split_name):
+        if isinstance(ids, TokenSource):
+            yield from ids.verified_chunks(split_name, CHUNK_IDS, check_stop)
+            return
         for start in range(0, len(ids), CHUNK_IDS):
             check_stop()
             stop = min(start + CHUNK_IDS, len(ids))
-            yield ids.read(start, stop) if isinstance(ids, TokenSource) else ids[start:stop]
+            yield ids[start:stop]
 
     check_stop()
     token_digest = hashlib.sha256(tokeniser_bytes).hexdigest()
+    if vocab_size is None:
+        vocab_size = tokeniser_from_bytes(tokeniser_bytes).vocab_size
     with store.using_dataset(data_dir, config["dataset_id"]) as dataset:
         splits = {}
         hashes = {}
@@ -99,7 +114,9 @@ def capture_evidence(data_dir, config, tokeniser_bytes, train_ids, val_ids, *, s
                 measured = digest.hexdigest()
             if measured != declared:
                 raise mismatch(f"The {split} text differs from its recorded hash.")
-            splits[split] = {"text_sha256": declared, "ids_sha256": token_id_sha256(chunks(ids)), "tokens": len(ids)}
+            name = SPLIT_NAMES[split]
+            id_hash = _id_digest(chunks(ids, name), split_name=name, vocab_size=vocab_size)
+            splits[split] = {"text_sha256": declared, "ids_sha256": id_hash, "tokens": len(ids)}
             hashes[records.FILE_SPLITS[split]] = declared
         fingerprint = (dataset.fingerprint if dataset.format_version >= 2 else
                        records.fingerprint(hashes, [], records.SPLIT_RULE))

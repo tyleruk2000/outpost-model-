@@ -529,7 +529,7 @@ def _check_context_inputs(ctx: TrainContext) -> None:
             raise mismatch("The supplied tokeniser differs from the training tokeniser.")
         ctx.tokeniser_bytes = ready.raw
         ctx.input_evidence = capture_evidence(ctx.data_dir, ctx.run.config, ready.raw, ctx.train_ids, ctx.val_ids,
-                                              should_stop=ctx.should_stop)
+                                              should_stop=ctx.should_stop, vocab_size=ready.tokeniser.vocab_size)
     if (not is_v1_evidence(expected) or ctx.input_evidence != expected or not isinstance(ctx.tokeniser_bytes, bytes)
             or hashlib.sha256(ctx.tokeniser_bytes).hexdigest() != expected["tokeniser_sha256"]):
         raise mismatch("The prepared inputs differ from the recorded training evidence.")

@@ -99,7 +99,7 @@ class TrainInputs:
                 raise mismatch("The supplied tokeniser differs from the saved tokeniser.")
             self.tokeniser_bytes = ready.raw
         self.evidence = capture_evidence(data_dir, config, self.tokeniser_bytes, self.train_ids, self.val_ids,
-                                         should_stop=should_stop)
+                                         should_stop=should_stop, vocab_size=self.tokeniser.vocab_size)
         return self.evidence
 
     def sizes(self) -> tuple[int, int]:
