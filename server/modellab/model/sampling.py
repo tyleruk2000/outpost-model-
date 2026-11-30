@@ -180,10 +180,9 @@ def _next_logits(
     if cache is None or len(sequence) > block_size:
         # Recompute: run the whole window through the model, every step.
         #
-        # Why the cache cannot help once the text is longer than the context: the
-        # window slides along by one token each step, so every token in it is now
-        # one position earlier than it was. Its position vector has changed, and so
-        # has every key and value computed from it. Nothing cached is still right.
+        # A sliding window drops the oldest token. Retained tokens have new position
+        # vectors if positions are enabled. Even without those vectors, deeper layers
+        # can depend on the dropped token. This sampler recomputes the window.
         if cache is not None:
             cache.clear()
         window = sequence[-block_size:]
@@ -238,8 +237,8 @@ def generate(
     # uses randomness can change what is written.
     generator = torch.Generator().manual_seed(seed)
     # A model built without the causal mask (a break-it switch) lets every token see
-    # the tokens after it, so adding a token changes the keys and values of all the
-    # earlier ones: nothing kept from the last step is still right. Such a model always
+    # the tokens after it. Adding a token can change earlier attention outputs and
+    # therefore the keys and values at later layers. Such a model always
     # recomputes the whole window, and its steps report `cache_used` False.
     if not model.config.use_causal_mask:
         use_cache = False

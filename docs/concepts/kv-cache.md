@@ -4,7 +4,7 @@ The generation loop (see [Sampling](sampling.md)) runs the whole text through th
 for every new token, though only one token is new. Most of that work repeats the last
 step exactly. The **key-value cache** keeps the parts that cannot have changed, the
 keys and values attention made for earlier tokens, so each step only runs the newest
-token through the model. It changes how fast text is written, not what is written.
+token through the model while the text fits its context and attention is causal.
 
 ## The idea
 
@@ -24,9 +24,11 @@ keys with its own appended, and its own key and value are added to the cache.
 
 There is one catch. Once the text is longer than the context, `block_size`, the model
 reads only the last `block_size` tokens, and the window slides along by one each step.
-Every token in it is now one position earlier than before, so its position embedding
-has changed, and with it every key and value made from it. Everything cached would be
-wrong, so the lab drops the cache and recomputes the whole window from then on.
+Retained tokens move to earlier position rows if position embeddings are on.
+Even with those embeddings off, losing the oldest token can change deeper layers’
+inputs. The sampler recomputes the whole sliding window. GPT without a causal
+mask recomputes even within the context because earlier positions can attend
+to a newly appended token.
 
 ## The arithmetic
 
@@ -64,10 +66,9 @@ clears any cache.
 texts in deep, wide models need a great deal of it, though the weights themselves
 usually still take more.
 
-**What it changes: speed, not the text.** Both ways compute the same numbers, but add
-them in a different order, so they can differ in the last decimal places; only a near
-tie between two tokens could ever tip the choice the other way. A server test generates
-with and without the cache and checks the tokens are identical.
+Both paths implement the same calculation. Floating-point rounding can differ,
+which can change a choice at a sampling boundary. A server test generates with
+and without the cache and checks that its selected tokens match.
 
 Each step reports how many positions it computed and how many it reused
 (`computed_positions`, `reused_positions` in each `GenStep`), and its time.
@@ -78,16 +79,17 @@ Each step reports how many positions it computed and how many it reused
 
 - A row of cells for the chosen step, one per position the model read, each
   *computed* this step or *reused* from the cache. The first step of a request computes
-  the whole text; after that it is one position a step.
+  the whole text. When reuse is possible, later steps compute one position.
 - The cache switch, which every step-through request follows.
 - **Race: the cache against recomputing**: the same prompt, seed and length written
-  twice, with the cache and without, each step timed, and whether the two texts came
-  out identical.
+  twice, first requesting a cache and then turning it off. The results show recorded
+  times and counts of computed and reused positions. If neither lap reused positions,
+  these timings cannot measure the speed gained from reuse.
 
 Each **Next token** is a request of its own and the cache lasts only for one request,
 so a single Next token always computes everything; **Run 20** and the race show the
-reuse. Try the race with a length that runs past the context, and watch the cache's
-line climb to meet the other once the window starts to slide.
+reuse when the model can use it. Try a length that runs past the context and read
+the position counts alongside the measured times.
 
 ![The inference view: computed and reused positions, and the race](../screenshots/explore-inference.png)
 
@@ -104,8 +106,8 @@ line climb to meet the other once the window starts to slide.
 - **"The cache makes the model remember between messages."** It lasts for one request.
   In Chat each reply is a new request that sends the whole conversation again and
   starts with an empty cache.
-- **"With a cache the output can be different."** Only through rounding, and only in a
-  near tie. The lab's race shows it, and a test checks the tokens are identical.
+- **"The cache changes the model’s weights."** Both paths use the same weights.
+  The race reports whether they gave the same token sequence for your settings.
 - **"The cache works however long the text gets."** With learned position embeddings,
   only while the text fits the context. Past it the window slides, every position
   shifts, and the cache is useless; this model recomputes from then on.

@@ -516,20 +516,28 @@ def neuron(f: Filled) -> tuple[str, str]:
     ]
     if f.neuron is not None:
         lines += [
-            f"column = block.mlp.proj.weight[:, {_int(f.neuron)}]  # (C,): what one unit of neuron {f.neuron}'s activation adds",
+            f"column = block.mlp.proj.weight[:, {_int(f.neuron)}]  # (C,): the MLP output for one unit of neuron {f.neuron}'s activation",
         ]
         if f.use_layer_norm:
             lines += [
-                "column = column - column.mean()  # the final norm takes the mean away",
-                "effect = gpt.head.weight @ (column * gpt.ln_f.weight)  # (V,): its direct push on every token's score",
+                "column = column - column.mean()  # centre, apply the learned scale, hold the positive divisor at one",
+                "effect = gpt.head.weight @ (column * gpt.ln_f.weight)  # (V,): simplified projection onto token scores",
             ]
         else:
-            lines.append("effect = gpt.head.weight @ column  # (V,): its direct push on every token's score")
+            lines.append("effect = gpt.head.weight @ column  # (V,): simplified projection onto token scores")
         lines += [
-            'print("raises:", [(loaded.tokeniser.token_text(int(i)), round(float(v), 4)) for v, i in zip(*torch.topk(effect, min(10, len(effect))))])',
-            'print("lowers:", [(loaded.tokeniser.token_text(int(i)), round(float(v), 4)) for v, i in zip(*torch.topk(effect, min(10, len(effect)), largest=False))])',
+            "k = min(10, len(effect))",
+            "highest = effect.topk(k)",
+            "lowest = effect.topk(k, largest=False)",
+            'print("positive projections:", [(loaded.tokeniser.token_text(int(i)), float(v)) for v, i in zip(*highest) if v > 0])',
+            'print("negative projections:", [(loaded.tokeniser.token_text(int(i)), float(v)) for v, i in zip(*lowest) if v < 0])',
         ]
-    said = f", then the {min(10, f.vocab_size)} tokens neuron {f.neuron} raises and lowers most" if f.neuron is not None else ""
+    said = ""
+    if f.neuron is not None:
+        said = f", then up to ten positive and ten negative token-score projections for one unit of neuron {f.neuron}'s activation"
+        said += ". This readout omits later computations"
+        if not f.use_residual and f.layer < f.n_layer - 1:
+            said += ". With residual connections off, this earlier block has no direct additive path to the final stream"
     return _inspection(f, lines), (
         f"Prints the {min(20, 4 * f.n_embd)} neurons of layer {f.layer + 1} (layer {f.layer} counted from 0) most active at the chosen "
         f"token, with their activations{said}."

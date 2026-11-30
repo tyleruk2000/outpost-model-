@@ -502,3 +502,33 @@ def test_worker_policy_remembers_the_original_canonical_data_alias(network, tmp_
         data.rmdir()
         moved.rename(data)
         alias.symlink_to(tmp_path, target_is_directory=True)
+
+
+@pytest.mark.parametrize("path", ["/v1/chat/completions", "/api/settings/chat/completions"])
+@pytest.mark.parametrize("declared", [False, True])
+def test_completion_body_bound_precedes_json_and_follows_access_and_switch(network, monkeypatch, path, declared):
+    from modellab.openai import routes
+
+    monkeypatch.setattr(routes, "MAX_COMPLETION_BYTES", 128, raising=False)
+    _, data = network
+    with remote(create_app(data)) as api:
+        headers = {"Content-Type": "application/json"}
+        if declared:
+            headers["Content-Length"] = "129"
+
+        def post():
+            return api.post(path, headers=headers, content=iter([b" " * 65, b" " * 64]))
+
+        assert post().status_code == 401
+        token = (data / "access-token").read_text().strip()
+        assert api.post("/api/access", json={"token": token}).status_code == 200
+        if path.startswith("/v1"):
+            headers["Authorization"] = "Bearer " + token
+        assert post().json()["error"]["code"] == "api_switched_off"
+        api.put("/api/settings", json={"openai_api": True})
+        reply = post()
+        assert reply.status_code == 413
+        error = reply.json()["error"]
+        assert set(error) == {"code", "type", "param", "message"}
+        assert (error["code"], error["type"], error["param"]) == ("request_too_large", "invalid_request_error", None)
+        assert "128" in error["message"]

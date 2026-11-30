@@ -511,3 +511,27 @@ def test_a_reply_whose_text_changes_under_what_was_sent_sends_no_more(caplog):
         pieces = list(reply_pieces(ChangingAdapter(), [0], options, []))
     assert pieces == ["ab", Finished("length", 3)]
     assert len([record for record in caplog.records if "changed after part of it was sent" in record.message]) == 1
+
+
+def test_chunked_completion_stops_reading_at_the_limit(lab, monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(openai_routes, "MAX_COMPLETION_BYTES", 128)
+
+    async def check():
+        consumed = []
+
+        async def body():
+            for size in (80, 49, 12):
+                consumed.append(size)
+                yield b" " * size
+
+        transport = httpx.ASGITransport(app=lab.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as api:
+            reply = await api.post("/v1/chat/completions", content=body(), headers={"Content-Type": "application/json"})
+            assert openai_error(reply, 413)["code"] == "request_too_large"
+            assert consumed == [80, 49]
+            reply = await api.post("/v1/chat/completions", content=b"{}" + b" " * 126, headers={"Content-Type": "application/json"})
+            assert openai_error(reply, 400)["code"] == "invalid_request"
+
+    asyncio.run(check())

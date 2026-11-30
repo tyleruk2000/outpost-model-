@@ -80,6 +80,8 @@ def test_describe_embedding_table_and_generate(lab, ctx_factory):
         "abilities": ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"],
         "unavailable": {},
         "has_mlp": True,
+        "has_causal_mask": True,
+        "has_position_embeddings": True,
         "mlp_width": adapter.model.blocks[0].mlp.fc.out_features,
     }
     assert arch["parameters"] > 0

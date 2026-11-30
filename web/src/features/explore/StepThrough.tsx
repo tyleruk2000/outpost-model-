@@ -82,7 +82,7 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, promptRe
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [{ temperature, topK, seed }, setValues] = useState({ temperature: 1, topK: 0, seed: 0 });
-  const [useCache, setUseCache] = useState(true);
+  const [requestCache, setUseCache] = useState(true);
   const controller = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     if (consent.blocked) controller.current?.abort();
@@ -90,6 +90,7 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, promptRe
   useEffect(() => () => controller.current?.abort(), []);
 
   const { arch } = promptResult;
+  const useCache = requestCache && arch.has_causal_mask !== false;
   const settings = { consent, runId, step: checkpoint, temperature, topK: topK === 0 ? null : topK, seed };
   const offset = state.promptTokens.length;
   const shownIndex = chosenStep !== null && chosenStep < state.steps.length ? chosenStep : state.steps.length - 1;
@@ -298,6 +299,9 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, promptRe
       <InferenceView
         step={shown}
         cacheAsked={draw?.cache ?? useCache}
+        previousUsed={Boolean(shown && draw && shown.index > draw.from && state.steps[shown.index - 1]?.cache_used)}
+        causal={arch.has_causal_mask}
+        positions={arch.has_position_embeddings}
         firstOfRequest={draw !== undefined && draw.from === shown?.index}
         promptLength={offset}
         blockSize={arch.block_size}

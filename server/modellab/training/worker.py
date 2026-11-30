@@ -42,7 +42,7 @@ from torch import Tensor
 
 from modellab import hardware
 from modellab.config import pick_device
-from modellab.datasets.encoded import token_source
+from modellab.datasets.encoded import EncodeStopped, token_source
 from modellab.datasets.provenance import trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.datasets.store import using_dataset
@@ -86,12 +86,13 @@ class TrainInputs:
         return len(self.train_ids), len(self.val_ids)
 
 
-def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
+def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool] | None = None) -> TrainInputs:
     """Load the tokeniser named in `config` and both splits of its dataset as token ids.
 
     The ids are encoded once per dataset and tokeniser and kept as shards
     (`datasets/encoded.py`), a byte-pair encode in a child process, so a run starting
     does not slow one training; each split is a `TokenSource` reading them.
+    A queued caller can cancel its own wait with `should_stop`.
     A config without both a `dataset_id` and a `tokeniser_id` belongs to a kind that
     brings its own tokeniser and data, and gets Nones. Raises `tokeniser_not_found`,
     `tokeniser_not_ready`, `dataset_not_found`, `encoding_failed` or `bad_sampling`.
@@ -102,11 +103,18 @@ def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
     tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
 
     def encode(split) -> TokenSource:
+        if should_stop is not None and should_stop():
+            raise EncodeStopped
         lid = config.get("token_location_id", "local")
         destination = {"location_id": lid} if lid != "local" else {}
-        return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split, **destination)  # (N,)
+        return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split, should_stop=should_stop, **destination)  # (N,)
 
-    return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
+    train_ids = encode("train")
+    try:
+        return TrainInputs(tokeniser=tokeniser, train_ids=train_ids, val_ids=encode("val"))
+    except BaseException:
+        train_ids.close()
+        raise
 
 
 def _recorded(data_dir: Path, new) -> dict:
@@ -689,7 +697,12 @@ class TrainingWorker:
                 self.store.require_local(run_id)
                 run = self.store.get(run_id, measure=False)
                 kind = registry.get(run.kind)
-                inputs = prepare_inputs(self.data_dir, run.config)
+
+                # The same run can rejoin at the back while its old encode is waiting.
+                def abandoned() -> bool:
+                    return self._closing or not self._still_claimed(run_id, queued_at)
+
+                inputs = prepare_inputs(self.data_dir, run.config, abandoned)
                 kind.validate(run.config, *inputs.sizes())
                 device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
             except Exception as caught:  # whatever stops this run, the next may still start

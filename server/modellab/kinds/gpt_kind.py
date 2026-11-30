@@ -88,7 +88,7 @@ NO_RESIDUAL = (
 NO_MLP = "This model was trained without MLP layers, so it has no neurons to show."
 NO_CAUSAL_MASK = (
     "This model was trained without the causal mask, so it can see the very token it is "
-    "asked to predict: its surprise would be near zero everywhere, and misleading."
+    "asked to predict. Its score on that text cannot measure prediction from earlier tokens alone."
 )
 
 
@@ -525,6 +525,8 @@ class GPTAdapter:
             abilities=[ability for ability in GPT_ABILITIES if ability not in unavailable],
             unavailable=unavailable,
             has_mlp=config.use_mlp,
+            has_causal_mask=config.use_causal_mask,
+            has_position_embeddings=config.use_position,
             **({"mlp_width": self.model.blocks[0].mlp.fc.out_features} if config.use_mlp else {}),
         )
 
@@ -738,6 +740,7 @@ class GPTAdapter:
         C = self.model.config.n_embd
         layer_norm = isinstance(ln_f, nn.LayerNorm)
         return {
+            "direct_path": self.model.config.use_residual or layer == self.model.config.n_layer - 1,
             "output_weights": proj.weight.detach().cpu(),  # (C, 4C)
             "norm_weight": ln_f.weight.detach().cpu() if layer_norm else torch.ones(C),  # (C,)
             "mean_removed": layer_norm,

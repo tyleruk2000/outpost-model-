@@ -62,7 +62,7 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -95,6 +95,9 @@ from modellab.training.runs import RunInfo, RunStore
 
 logger = logging.getLogger("modellab")
 
+# The lab tokenises the whole conversation before keeping its final context window.
+# Bound the JSON buffered per completion while allowing text histories well beyond a window.
+MAX_COMPLETION_BYTES = 1024 * 1024
 MODEL_PREFIX = "lab-"
 OWNER = "model-lab"
 # What `/api/chat` writes when it is not told: the same here, so both give one reply.
@@ -136,6 +139,23 @@ def _param(location: tuple) -> str | None:
     return ".".join(parts) or None
 
 
+class _CompletionBody(Request):
+    """Limit what the ordinary JSON parser buffers, even without Content-Length."""
+
+    async def stream(self) -> AsyncIterator[bytes]:
+        limit = str(MAX_COMPLETION_BYTES)
+        declared = self.headers.get("content-length", "").lstrip("0")
+        too_large = HTTPException(413, f"The completion body exceeds {MAX_COMPLETION_BYTES:,} bytes. Shorten the message history.")
+        if declared.isascii() and declared.isdecimal() and (len(declared), declared) > (len(limit), limit):
+            raise too_large
+        size = 0
+        async for chunk in super().stream():
+            size += len(chunk)
+            if size > MAX_COMPLETION_BYTES:
+                raise too_large
+            yield chunk
+
+
 class OpenAIRoute(APIRoute):
     """A route that is refused while the API is switched off, and that gives every
     error in OpenAI's shape rather than the lab's."""
@@ -148,6 +168,8 @@ class OpenAIRoute(APIRoute):
             if not read_settings(request.app.state.data_dir)["openai_api"]:
                 return openai_error(403, SWITCHED_OFF, "api_switched_off")
             try:
+                if self.endpoint is chat_completions:
+                    request = _CompletionBody(request.scope, request.receive)
                 return await handler(request)
             except LabError as error:
                 return openai_error(error.status, _lab_message(error), error.code, getattr(error, "param", None))
@@ -158,7 +180,8 @@ class OpenAIRoute(APIRoute):
                 # OpenAI answers a request it cannot read with 400.
                 return openai_error(400, f"The request was not valid ({described}).", "invalid_request", param)
             except HTTPException as error:
-                return openai_error(error.status_code, str(error.detail), "http_error")
+                code = "request_too_large" if error.status_code == 413 else "http_error"
+                return openai_error(error.status_code, str(error.detail), code)
             except Exception as error:
                 logger.error("Unexpected error answering %s %s", request.method, request.url.path, exc_info=error)
                 return openai_error(

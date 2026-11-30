@@ -199,7 +199,10 @@ export function DamagedBanner({ inputs, position, ablation, notes, onPutBack }: 
             {countApplied(effect.changed)} (<span className="num">{formatCount(effect.changed.length)}</span> {effect.changed.length === 1 ? "part" : "parts"})
             {echo.mode === "mean" ? " by their average over the prompt" : ""}.
             {effect.unchanged.length
-              ? ` ${listed(effect.unchanged.map(partName))} ${effect.unchanged.length === 1 ? "is" : "are"} left as ${effect.unchanged.length === 1 ? "it is" : "they are"}: the same at every token, so ${effect.unchanged.length === 1 ? "its" : "each one's"} average is itself.`
+              ? ` ${listed(effect.unchanged.map((part, index) => {
+                  const name = partName(part);
+                  return index === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1);
+                }))} ${effect.unchanged.length === 1 ? "is" : "are"} left as ${effect.unchanged.length === 1 ? "it is" : "they are"}: the same at every token, so ${effect.unchanged.length === 1 ? "its" : "each one's"} average is itself.`
               : ""}
           </p>
           <p className="damaged__note">{echo.note}</p>

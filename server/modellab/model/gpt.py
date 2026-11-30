@@ -1,7 +1,7 @@
 """A small GPT: the decoder-only transformer behind GPT-2, written out in full.
 
 Read this file top to bottom to see how a language model turns token ids into a guess
-at the next token. The whole journey, for a batch of B sequences of T tokens each:
+at the next token. With the default switches, for a batch of B sequences of T tokens each:
 
 1. Embeddings. Each token id is looked up in a table to get a vector of C numbers,
    and a second table adds a vector for each position (first token, second token...).
@@ -281,12 +281,11 @@ def _layer_norm(config: GPTConfig) -> nn.Module:
 
 # [excerpt: block]
 class Block(nn.Module):
-    """One transformer block: attention, then the MLP, each added to the residual stream.
+    """One transformer block: attention, then the MLP if enabled.
 
-    The block never replaces the residual stream, it only adds to it. So information
-    from the embeddings can flow straight through to the end, and each block only has
-    to learn a correction. This is what makes deep stacks trainable. (The one
-    exception is a model built with `use_residual` off, to see exactly that.)
+    With residual connections each output is added to the stream. Information from
+    the embeddings can flow straight through and a block can learn a correction.
+    With `use_residual` off, each output replaces the current stream.
     """
 
     def __init__(self, config: GPTConfig):
@@ -309,9 +308,8 @@ class Block(nn.Module):
         Returns the new residual stream (B, T, C), the attention pattern, and the
         keys and values for the cache (see `CausalSelfAttention.forward`).
         """
-        # Layer norm rescales each token's vector to mean 0 and spread 1 before the
-        # layer reads it ("pre-norm"), so every layer sees inputs of a steady size
-        # however much earlier blocks have added to the stream.
+        # When enabled, layer norm subtracts the mean, divides by sqrt(variance + epsilon),
+        # then applies a learned scale and shift before attention reads the vector.
         attn_out, pattern, kv = self.attn(self.ln_1(x), past, edits)  # (B, T, C) [step: ln1]
         attn_out = self.dropout(attn_out)  # (B, T, C)
         # Break it: without the residual connection each output replaces the stream
@@ -359,8 +357,8 @@ class GPT(nn.Module):
 
         # Two lookup tables: one vector per token id, and one per position.
         self.tok_emb = nn.Embedding(config.vocab_size, config.n_embd)  # (V, C)
-        # Break it: a model can be built with no position table, to see what it is
-        # for: without it the model cannot tell what order its tokens came in.
+        # Without this table the token carries no explicit position vector. A causal
+        # mask can still give clues to order by changing which tokens each one sees.
         self.pos_emb = None
         if config.use_position:
             self.pos_emb = nn.Embedding(config.block_size, config.n_embd)  # (block_size, C)

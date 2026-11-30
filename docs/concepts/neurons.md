@@ -90,6 +90,10 @@ Try a small network on a different task to see layers working together.
   products can cancel in the sum.
 - Frequent activation on similar text is a clue about a neuron. A label such as
   “the heading neuron” needs testing on other texts and settings.
-- A neuron’s direction in the token-score readout uses a simplified direct
-  calculation with normalisation spread fixed to one. Later blocks and the
-  actual scale also matter to the model’s final probabilities.
+- The projection tables ask how one unit of a neuron’s output points towards
+  token scores. With final layer norm on, the lab centres the output column,
+  applies the learned scale and holds the positive divisor at one. With the norm
+  off it projects the raw column. Later computations are omitted. Without
+  residual connections an earlier block has no direct additive path to the final
+  stream. A negative activation can still contribute even though the index counts
+  only positive activations as firing.

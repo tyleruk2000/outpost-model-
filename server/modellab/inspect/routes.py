@@ -212,7 +212,7 @@ def neurons_build(run_id: str, body: NeuronsBuildRequest, request: Request) -> d
 @router.post("/api/runs/{run_id}/neurons/stop")
 def neurons_stop(run_id: str, body: NeuronsBuildRequest, request: Request) -> dict:
     """Stop this checkpoint’s build at its next boundary and return its status."""
-    return neurons.stop(request.app.state.data_dir, run_id, body.step)
+    return neurons.stop(request.app.state.data_dir, run_id, body.step, bus=request.app.state.bus)
 
 
 @router.get("/api/runs/{run_id}/neurons/layer")
@@ -224,7 +224,7 @@ def neurons_layer(run_id: str, layer: int, request: Request, step: int | None = 
 @router.get("/api/runs/{run_id}/neurons/status")
 def neurons_status(run_id: str, request: Request, step: int | None = None) -> dict:
     """`{"state": "none" | "building" | "stopping" | "ready", "done", "total", "windows", "error"}`."""
-    return neurons.status(request.app.state.data_dir, run_id, step)
+    return neurons.status(request.app.state.data_dir, run_id, step, bus=request.app.state.bus)
 
 
 @router.get("/api/runs/{run_id}/neurons")

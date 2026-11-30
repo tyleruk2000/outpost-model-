@@ -20,6 +20,7 @@ import { type FormEvent, useId, useMemo, useState } from "react";
 import { ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { ArchInfo, NeuronEffect, NeuronExample, NeuronResult, NeuronsStatus, RunInfo } from "../../api/types";
+import { formatValue } from "../../components/chart";
 import { formatCount } from "../../components/format";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { HeatLegend, stepOf } from "../../components/Heatmap";
@@ -138,7 +139,7 @@ export function Neurons(props: NeuronsProps) {
     content = (
       <div className="neurons__start">
         <p className="explore-panel__text">
-          This checkpoint has no neuron index yet. Building one reads up to 2,000 passages of the run's training text through the model and keeps, for every neuron,
+          This checkpoint needs a current neuron index. Build it here if an earlier version of the lab wrote the index. Building one reads up to 2,000 passages of the run's training text through the model and keeps, for every neuron,
           the passages that make it fire most. It takes about a minute for a Medium model, runs in the background while you carry on, and is kept for next time.
         </p>
         {status.data.error ? (
@@ -430,8 +431,7 @@ function NeuronDetail({ runId, step, layer, neuron, onOpenWalkthrough }: DetailP
       </dl>
       {data.never_fired ? (
         <p className="note">
-          This neuron never fired in the {formatCount(data.windows)} passages read: its input stayed below 0 at every position, so there is no passage to show. It may be
-          dead (training pushed it below 0 everywhere), or what makes it fire is not in the sample.
+          This neuron never fired in the {formatCount(data.windows)} passages read: its activation was never above 0. The index counts only positive activations as firing. Negative activations still contribute to the MLP output.
         </p>
       ) : (
         <Passages data={data} />
@@ -456,7 +456,9 @@ function Passages({ data }: { data: NeuronResult }) {
       <h4 className="neuron__subheading">The {data.examples.length} passages that make it fire most</h4>
       <HeatLegend domain={[0, top]} format={formatActivation} caption="activation, stronger colour for more; at or below 0 takes the lowest step" />
       <p className="explore-panel__note">
-        Along each passage the activations are stored at half precision, so they are rounded to about three significant figures; the peak's value is exact. Hover or
+        {data.precision === "half"
+          ? "Passage activations are stored at half precision."
+          : "The index switched to 32-bit storage to keep large activations finite. Earlier rows may have half-precision rounding."} Peaks are stored separately at 32-bit precision. Hover or
         focus a token for its value.
       </p>
       <ol className="neuron__list">
@@ -511,15 +513,16 @@ function EffectTable({ caption, items }: { caption: string; items: NeuronEffect[
           <tr>
             <th scope="col">Token</th>
             <th scope="col" className="data-table__num">
-              Score change per unit
+              Projected score per unit
             </th>
           </tr>
         </thead>
         <tbody>
+          {items.length === 0 ? <tr><td colSpan={2}>No tokens with this sign.</td></tr> : null}
           {items.map((item) => (
             <tr key={item.id}>
               <td className="data-table__mono">{exactText(item.text)}</td>
-              <td className="data-table__num">{item.logit > 0 ? `+${decimals.format(item.logit)}` : formatActivation(item.logit)}</td>
+              <td className="data-table__num">{item.logit > 0 ? "+" : "−"}{Math.abs(item.logit) < 0.001 ? formatValue(Math.abs(item.logit)) : decimals.format(Math.abs(item.logit))}</td>
             </tr>
           ))}
         </tbody>
@@ -531,10 +534,10 @@ function EffectTable({ caption, items }: { caption: string; items: NeuronEffect[
 function Effects({ raises, lowers, note }: { raises: NeuronEffect[]; lowers: NeuronEffect[]; note: string }) {
   return (
     <section className="neuron__effects">
-      <h4 className="neuron__subheading">What it does to the scores when it fires</h4>
+      <h4 className="neuron__subheading">Projecting one unit of activation onto token scores</h4>
       <div className="neuron__effect-tables">
-        <EffectTable caption="Tokens it raises most" items={raises} />
-        <EffectTable caption="Tokens it lowers most" items={lowers} />
+        <EffectTable caption="Largest positive projections" items={raises} />
+        <EffectTable caption="Most negative projections" items={lowers} />
       </div>
       <p className="explore-panel__note">{note}</p>
     </section>

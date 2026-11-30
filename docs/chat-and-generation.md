@@ -29,9 +29,9 @@ flowchart TD
 
 The **context window** is how many tokens the model can use for one next-token
 prediction. The server keeps the most recent tokens that fit. As a reply grows,
-new tokens can push old prompt tokens out at the front. With the lab’s learned
-position embeddings, the model recomputes the window when it slides instead
-of reusing a key-value cache made with the old positions.
+new tokens can push old prompt tokens out at the front. The sampler recomputes a
+sliding window. With learned positions the retained tokens use earlier position
+rows. Even without those rows, dropping a token can change later layers’ inputs.
 
 The **maximum new tokens** setting limits how many tokens one reply may
 write. It counts pieces rather than words. The lab allows up to 500. A smaller
@@ -78,6 +78,16 @@ follows the same text continuation and reports `length` at the reply maximum,
 or `stop` for a newline or requested stop string. Check the return value
 before assuming which reason applied. See [API and network access](architecture.md#the-api-in-outline)
 and the [network guide](running-on-another-machine.md).
+
+The lab accepts up to 1 MiB (1,048,576 bytes) of JSON per completion request,
+including the Settings preview. It enforces this as the body arrives to bound
+the memory used before parsing and tokenising the history. A larger body gets
+HTTP 413. Shorten the history and send the request again.
+
+OpenAI’s Python client 3.60.0 was tested against a local lab for model listing
+and retrieval, text and text-part completions, streaming with final usage, and
+errors for unsupported options and the API switch. For a separate training and
+reload exercise, see [Train with standard tools](standard-tools.md).
 
 The Settings page also shows how to point Outpost’s chat client to the lab
 address. Use a compatible local setup as described there and keep retrieval

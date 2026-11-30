@@ -74,7 +74,7 @@ const SHORT_BLOCK = 4;
  * Answers `/api/inspect` by the fake tokeniser, or with the ids as they are, cut to the
  * run's context. OTHER's tokeniser ("eeeeeeeeeeee") gives every token other ids.
  */
-function inspectRoute(requests: InspectRequest[]) {
+function inspectRoute(requests: InspectRequest[], arch = ARCH) {
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as InspectRequest;
     requests.push(body);
@@ -86,7 +86,7 @@ function inspectRoute(requests: InspectRequest[]) {
     const offset = body.run_id === OTHER ? 100 : 0;
     const result: Record<string, unknown> = {
       tokens: ids.map((id) => ({ id: id + offset, text: VOCAB[id] ?? "?" })),
-      arch: { ...ARCH, block_size: block },
+      arch: { ...arch, block_size: block },
       truncated: all.length > block,
       unknown: [],
       position,
@@ -109,18 +109,19 @@ interface FakeGeneration {
   draw?: (seed: number, index: number, cache: boolean) => number;
   /** Stop sending after this many steps, leaving the stream open (a slow model). */
   hangAfter?: number;
+  canCache?: boolean;
 }
 
 /**
  * Answers `/api/generate` as the server would, in miniature: a forced token is taken
  * instead of the draw, and the cache is used while the text fits the context.
  */
-function generateRoute(requests: GenerateRequest[], { draw = (seed, index) => ((seed + index) % 3) + 1, hangAfter }: FakeGeneration = {}) {
+function generateRoute(requests: GenerateRequest[], { draw = (seed, index) => ((seed + index) % 3) + 1, hangAfter, canCache = true }: FakeGeneration = {}) {
   return (init: RequestInit | undefined) => {
     const body = JSON.parse(String(init?.body)) as GenerateRequest;
     requests.push(body);
     const ids = promptIdsOf(body);
-    const cache = body.use_cache !== false;
+    const cache = canCache && body.use_cache !== false;
     const events: string[] = [];
     const written: number[] = [];
     for (let index = 0; index < (body.max_new_tokens ?? 100); index++) {
@@ -535,6 +536,45 @@ describe("Step through", () => {
     await userEvent.clear(within(region).getByRole("spinbutton", { name: "Seed" }));
     await userEvent.type(within(region).getByRole("spinbutton", { name: "Seed" }), "4");
     expect(region).toHaveTextContent("This race was run with other settings");
+  });
+
+  it("explains recomputation when the checkpoint has no causal mask", async () => {
+    const inspect = { ...ARCH, has_causal_mask: false, has_position_embeddings: false };
+    const generates: GenerateRequest[] = [];
+    fakeFetch(routes([], [], {
+      "POST /api/inspect": inspectRoute([], inspect),
+      "POST /api/generate": generateRoute(generates, { canCache: false }),
+    }));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    expect(within(region).getByRole("checkbox", { name: "Use the key-value cache" })).toBeDisabled();
+    await userEvent.click(within(region).getByRole("button", { name: "Time both runs" }));
+    await waitFor(() => expect(region).toHaveTextContent("Neither lap used the cache"));
+    await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
+    await waitFor(() => expect(region).toHaveTextContent("Adding a token can change earlier attention outputs"));
+    expect(generates.map((request) => request.use_cache)).toEqual([false, false, false]);
+  });
+
+  it("explains the sliding window for a model trained without position embeddings", async () => {
+    const inspect = { ...ARCH, has_causal_mask: true, has_position_embeddings: false };
+    fakeFetch(routes([], [], { "POST /api/inspect": inspectRoute([], inspect) }));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    await userEvent.click(within(region).getByRole("button", { name: "Run 20" }));
+    await waitFor(() => expect(stripTexts(region)).toHaveLength(22));
+    await userEvent.click(options(region)[9] as HTMLElement);
+    expect(region).toHaveTextContent("This checkpoint has no position embeddings.");
+    expect(region).toHaveTextContent("Dropping the earliest token can still change what later layers receive.");
+  });
+
+  it("reports measured work when requesting a cache produced two uncached laps", async () => {
+    fakeFetch(routes([], [], { "POST /api/generate": generateRoute([], { canCache: false }) }));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    await userEvent.click(within(region).getByRole("button", { name: "Race: cache on against cache off" }));
+    await waitFor(() => expect(region).toHaveTextContent("Neither lap used the cache"));
+    expect(region).toHaveTextContent("139 positions computed, 0 reused");
+    expect(region).not.toHaveTextContent("times as fast");
   });
 
   it("says when the two runs of the race wrote different tokens", async () => {

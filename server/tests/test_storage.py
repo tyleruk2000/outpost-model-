@@ -101,7 +101,7 @@ def test_deleting_a_tokeniser_checks_its_training_and_run_references(lab):
     assert lab.client.delete(url).status_code == 409
     info_path.write_text(json.dumps(tokeniser))
     runs = RunStore(lab.data_dir)
-    run = runs.create("gpt", {"tokeniser_id": tokeniser["id"]})
+    run = runs.create("gpt", {"dataset_id": dataset["id"], "tokeniser_id": tokeniser["id"]})
     runs.set_status(run.id, "finished")
     response = lab.client.delete(url)
     assert response.status_code == 409 and response.json()["error"]["code"] == "tokeniser_in_use"

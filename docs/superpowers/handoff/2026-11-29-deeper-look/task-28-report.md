@@ -1,7 +1,7 @@
 # Task 28 — Integrated learning completion
 
 Implementation is present. The server, web and twice-repeated browser gates pass. The whole-branch
-review and final fix wave remain. This report does not close the task or the separate
+review findings have one combined fix wave, awaiting its scoped rereview. This report does not close the task or the separate
 Guides dependency decision, lab-hny.28.25.
 
 ## What the learner can do
@@ -89,3 +89,13 @@ remaining small copy/test-coverage observations and platform limits.
 No Outpost changes, later programme application, PR or merge is included. The
 owner's lab remains stopped; checks use private data. The untracked Outpost
 connection design is separate from this task and must not enter its commit.
+
+## Final fix-wave gate result
+
+All eleven original finding groups and the cache-loading gate correction are
+implemented in `final-fix-wave-report.md`. On the stable final tree: 1,921
+server tests passed, four platform skips, 129.67 seconds; 969 web tests passed
+across 81 files, typecheck and warning-free build; 13 browser tests passed twice
+in 44.6 and 44.2 seconds. The actual Python SDK again passed, including a real
+413 for an oversized request. Logs: `/private/tmp/modellab-final-verified-v4jz9l44/`.
+The final independent scoped review and owner licence decision remain pending.

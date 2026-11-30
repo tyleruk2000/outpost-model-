@@ -403,11 +403,11 @@ class HeldInputs:
         self.release = threading.Event()
         real = worker_module.prepare_inputs
 
-        def prepare(data_dir, config):
+        def prepare(data_dir, config, should_stop=None):
             if self.armed and config.get("label") == "slow":
                 self.entered.set()
                 assert self.release.wait(TIMEOUT)
-            return real(data_dir, config)
+            return real(data_dir, config, should_stop)
 
         monkeypatch.setattr(worker_module, "prepare_inputs", prepare)
 

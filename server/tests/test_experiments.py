@@ -297,9 +297,9 @@ def test_both_runs_on_one_tokeniser_encode_the_text_once(lab, monkeypatch):
     calls = []
     real = worker_module.prepare_inputs
 
-    def counting(data_dir, config):
+    def counting(data_dir, config, should_stop=None):
         calls.append(threading.current_thread().name)
-        return real(data_dir, config)
+        return real(data_dir, config, should_stop)
 
     monkeypatch.setattr(worker_module, "prepare_inputs", counting)
     started = start_experiment(lab, "no_mlp", overrides=QUICK).json()

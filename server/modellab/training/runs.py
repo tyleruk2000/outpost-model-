@@ -362,7 +362,10 @@ class RunStore:
 
     def runs_using(self, field: Literal["dataset_id", "tokeniser_id"], identifier: str) -> list[str]:
         """Check published references even if other run files are missing or unreadable."""
+        from modellab.kinds import registry
+
         users = []
+        required_by_kind: dict[str, set[str]] = {}
         checking = "the runs folder"
         try:
             try:
@@ -387,12 +390,24 @@ class RunStore:
                     continue  # not yet published, or the run has been removed
                 if not isinstance(record, dict) or record.get("id") != directory.name or not isinstance(config := record.get("config"), dict):
                     raise ValueError("The saved config does not describe this run.")
+                kind = record["kind"]
+                if kind not in required_by_kind:
+                    fields = registry.get(kind).settings()["fields"]
+                    required_by_kind[kind] = {entry["name"] for entry in fields}
+                recorded = config.get("trained_on")
+                if "trained_on" in config and not isinstance(recorded, dict):
+                    raise ValueError("The saved training record is unreadable.")
                 for name in ("dataset_id", "tokeniser_id"):
-                    if name in config and not (isinstance(config[name], str) and _ID_PATTERN.fullmatch(config[name])):
-                        raise ValueError(f"The saved {name} is not a lab ID.")
+                    if name not in config and name not in required_by_kind[kind] and recorded is None:
+                        continue
+                    value = config.get(name)
+                    if not isinstance(value, str) or not _ID_PATTERN.fullmatch(value):
+                        raise ValueError(f"The saved {name} is missing or is not a lab ID.")
+                    if recorded is not None and recorded.get(name) != value:
+                        raise ValueError(f"The training record disagrees about {name}.")
                 if config.get(field) == identifier:
                     users.append(directory.name)
-        except (OSError, ValueError, KeyError, TypeError) as error:
+        except (LabError, OSError, ValueError, KeyError, TypeError) as error:
             raise LabError("run_references_unknown", f"The lab could not check {checking} before deleting this item.",
                            "Check the run settings and their read permissions, then try again.", status=409) from error
         return users

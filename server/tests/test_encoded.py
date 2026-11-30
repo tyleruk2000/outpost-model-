@@ -234,3 +234,81 @@ def test_an_empty_split_under_byte_pairs_is_empty_not_an_error(lab, tmp_path):
     response = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
     assert response.status_code == 400, response.json()
     assert response.json()["error"]["code"] == "dataset_too_small"
+
+
+def test_app_shutdown_releases_only_its_own_encoder_publisher(tmp_path):
+    from fastapi.testclient import TestClient
+    from conftest import TEST_HOSTS
+    from modellab.app import create_app
+
+    first = create_app(tmp_path, allowed_hosts=TEST_HOSTS)
+    with TestClient(first):
+        newer = create_app(tmp_path, allowed_hosts=TEST_HOSTS)
+    assert encoded._publishers.get(tmp_path) is newer.state.bus
+    with TestClient(newer):
+        pass
+    assert tmp_path not in encoded._publishers
+
+
+@pytest.mark.parametrize(("split", "abandon"), [("train", "shutdown"), ("val", "requeue"), ("train", "stop")])
+def test_abandoned_queued_claim_releases_only_its_encoder_waiter(lab, monkeypatch, split, abandon):
+    from modellab.training.runs import RunStore
+
+    from modellab.training import worker as training
+
+    config = sample_config(lab, steps=2)
+    dataset_id, tokeniser_id = config["dataset_id"], config["tokeniser_id"]
+    store = RunStore(lab.data_dir)
+    claims_left = threading.Event()
+    prepare = training.prepare_inputs
+
+    def observed(*args, **kwargs):
+        try:
+            return prepare(*args, **kwargs)
+        finally:
+            claims_left.set()
+
+    monkeypatch.setattr(training, "prepare_inputs", observed)
+    run = store.create("gpt", config)
+    real_encode = encoded._encode_here
+    entered, release = threading.Event(), threading.Event()
+
+    def held(job, tokeniser, text):
+        if job.key[3] == split:
+            entered.set()
+            assert release.wait(5)
+        return real_encode(job, tokeniser, text)
+
+    monkeypatch.setattr(encoded, "_encode_here", held)
+    worker = lab.app.state.worker
+    # Keep a second claimant interested in the same encoder through abandonment.
+    result = []
+    staying = threading.Thread(target=lambda: result.append(encoded.encoded_split(lab.data_dir, dataset_id, tokeniser_id, split)))
+    staying.start()
+    try:
+        assert entered.wait(2)
+        worker.start_queued()
+        key = (lab.data_dir, dataset_id, tokeniser_id, split, "local")
+        wait_for(lambda: encoded._jobs[key].waiters == 2)
+        if abandon == "shutdown":
+            worker.shutdown()
+        elif abandon == "stop":
+            worker.stop(run.id)
+        else:
+            # The old timestamp must not accept a new claim for the same run.
+            with worker._changed:
+                worker.stop(run.id)
+                worker._queue(store.get(run.id, measure=False))
+            # A separate claim may now wait again on the same encode. Track the
+            # original waiter's departure through the call returning.
+        if abandon == "requeue":
+            assert claims_left.wait(2)
+        else:
+            wait_for(lambda: encoded._jobs[key].waiters == 1, timeout=2)
+        assert not encoded._jobs[key].cancel.is_set()
+        if abandon == "requeue":
+            worker.stop(run.id)
+    finally:
+        release.set()
+        staying.join(5)
+    assert result and len(result[0]) > 0

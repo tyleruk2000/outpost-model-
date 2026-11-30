@@ -311,7 +311,7 @@ The lab's decomposition of one token's final score into contributions from the r
 
 What one part of the model (a head, an MLP, the embeddings) adds to a score straight
 through the final norm and the unembedding, leaving out what later layers do with what
-it wrote. Explore's attribution bars and a neuron's raises and lowers are direct effects.
+it wrote. Explore’s attribution bars use the final normalisation measured for the prompt. The neuron projection uses a separate simplified readout.
 Compare [total effect](#total-effect). See [the residual stream](concepts/residual-stream.md).
 
 ### Disk reserve
@@ -734,9 +734,10 @@ looking for?". See [attention](concepts/attention.md).
 
 ### Raises and lowers (raises, lowers)
 
-The tokens whose scores a neuron pushes up most and down most when it fires, per unit
-of activation: its direct effect, read from its output weights through the final norm
-and the unembedding. See [the residual stream](concepts/residual-stream.md).
+The positive and negative token scores in a simplified projection of one unit of a
+neuron’s activation. With final layer norm, the lab centres its output column,
+applies the learned scale and holds the positive divisor at one. Without the norm,
+it projects the raw column. Later computations can change the actual prediction. See [the residual stream](concepts/residual-stream.md).
 
 ### Regression model
 

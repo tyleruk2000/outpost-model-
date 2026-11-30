@@ -86,6 +86,10 @@ export default defineConfig({
     },
   },
   test: {
+    // Vitest 5.1 restores the file path of an out-of-root import from its disk
+    // cache, but Vite 8.4 also checks the full ?raw or ?url ID. Reanalyse
+    // imports each run so edited reader assets can load with the same file policy.
+    fsModuleCache: false,
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,

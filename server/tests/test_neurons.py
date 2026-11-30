@@ -189,7 +189,7 @@ def test_raises_and_lowers_are_the_neurons_output_weights_through_the_unembeddin
     assert raises[0]["logit"] == pytest.approx(float(direct.max()), abs=1e-4)
     assert [r["logit"] for r in raises] == sorted((r["logit"] for r in raises), reverse=True)
     assert [r["logit"] for r in lowers] == sorted(r["logit"] for r in lowers)
-    assert "direct" in result["effect_note"]
+    assert "divisor at one" in result["effect_note"]
 
 
 def test_building_twice_is_idempotent(built, trained_lab, trained_run):
@@ -504,6 +504,7 @@ def test_a_step_saved_again_during_its_build_is_not_indexed_from_the_old_weights
     release.set()
     assert failure_of(events)["code"] == "checkpoint_not_found"
     assert not list((lab.data_dir / "runs" / run.id).glob("neurons/*.pt"))
+    assert status(lab, run.id, 2)["error"] is None
 
 
 def test_indexed_layer_matches_positive_activations_at_every_position(built, trained_lab, trained_run):
@@ -621,3 +622,99 @@ def test_can_stop_while_gathering_index_windows():
     with pytest.raises(neurons.BuildStopped):
         neurons.sample_windows(torch.arange(256), block_size=8, cap=20, seed=0, should_stop=stop)
     assert checks == 3
+
+
+def test_thread_start_failure_leaves_neuron_build_retryable(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory)
+    original = threading.Thread.start
+
+    def start_thread(thread):
+        if thread.name.startswith("neurons-"):
+            raise RuntimeError("worker unavailable")
+        return original(thread)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", start_thread)
+        try:
+            reply = build(lab, run.id)
+            assert error(reply, 503)["code"] == "neurons_start_failed"
+            assert status(lab, run.id)["state"] == "none"
+            neurons.stop_building(lab.data_dir)
+        finally:
+            # A failing regression must not strand a thread in subsequent tests.
+            if neurons._current and not neurons._current.thread.ident:
+                neurons._current = None
+    assert build_and_wait(lab, run.id)["state"] == "ready"
+
+
+def test_large_finite_activations_survive_index_storage_and_old_index_rebuild(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory)
+    checkpoint = RunStore(lab.data_dir).checkpoint_path(run.id, 4)
+    weights = torch.load(checkpoint, weights_only=False)
+    weights["model"]["blocks.0.mlp.fc.weight"][0].zero_()
+    weights["model"]["blocks.0.mlp.fc.bias"][0] = 70000
+    torch.save(weights, checkpoint)
+    monkeypatch.setattr(neurons, "MAX_WINDOWS", 2)
+    assert build_and_wait(lab, run.id)["state"] == "ready"
+    path = RunStore(lab.data_dir).neurons_path(run.id, 4)
+    saved = torch.load(path, weights_only=True)
+    saved["rows"] = saved["rows"].half()
+    saved["header"]["version"] = 2
+    torch.save(saved, path)
+    assert status(lab, run.id)["state"] == "none"
+    assert build_and_wait(lab, run.id)["state"] == "ready"
+    result = ok(neuron(lab, run.id, 0, 0))
+    assert result["precision"] != "half"
+    for example in result["examples"]:
+        assert example["activations"] == [70000] * len(example["tokens"])
+    assert result["firing_rate"] == 1
+
+
+@pytest.mark.parametrize("normalise", [True, False])
+def test_neuron_projection_keeps_only_tokens_of_each_sign(normalise):
+    adapter = random_adapter(use_layer_norm=normalise)
+    with torch.no_grad():
+        adapter.model.head.weight.zero_()
+        column = adapter.model.blocks[0].mlp.proj.weight[:, 0]
+        if normalise:
+            column = (column - column.mean()) * adapter.model.ln_f.weight
+        adapter.model.head.weight[0].copy_(column)
+        adapter.model.head.weight[1].copy_(-column)
+    positive, negative = neurons._effects(adapter.neuron_readout(0), adapter.tokeniser, 0)
+    assert [item["id"] for item in positive] == [0]
+    assert [item["id"] for item in negative] == [1]
+    assert positive[0]["logit"] == pytest.approx(float(column.detach().square().sum()), abs=1e-4)
+
+
+def test_projection_note_matches_the_selected_layer_and_switches(lab, ctx_factory, monkeypatch):
+    monkeypatch.setattr(neurons, "MAX_WINDOWS", 2)
+    run = train_by_hand(lab, ctx_factory, use_residual=False, use_layer_norm=False)
+    assert build_and_wait(lab, run.id)["state"] == "ready"
+    early = ok(neuron(lab, run.id, 0, 0))["effect_note"]
+    assert "raw output column" in early and "no direct additive path" in early
+    last = ok(neuron(lab, run.id, 1, 0))["effect_note"]
+    assert "raw output column" in last and "earlier block" not in last
+
+
+def test_failure_is_scoped_to_the_checkpoint_and_closing_app(lab, ctx_factory, monkeypatch):
+    from modellab.events import EventBus
+
+    run = train_by_hand(lab, ctx_factory)
+
+    def failed(*args, **kwargs):
+        raise LabError("read_failed", "The sample could not be read.")
+
+    monkeypatch.setattr(neurons, "scan", failed)
+    assert build_and_wait(lab, run.id)["error"]["code"] == "read_failed"
+    other_bus = EventBus()
+    neurons.stop_building(lab.data_dir, bus=other_bus)
+    assert neurons.status(lab.data_dir, run.id, 4, bus=other_bus)["error"] is None
+    assert status(lab, run.id)["error"]["code"] == "read_failed"
+    neurons.stop_building(lab.data_dir, bus=lab.app.state.bus)
+    assert status(lab, run.id)["error"] is None
+    assert build_and_wait(lab, run.id)["error"]["code"] == "read_failed"
+    saved = RunStore(lab.data_dir).checkpoint_path(run.id, 4)
+    replacement = saved.with_suffix(".new")
+    replacement.write_bytes(saved.read_bytes())
+    replacement.replace(saved)
+    assert status(lab, run.id)["error"] is None

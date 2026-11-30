@@ -179,7 +179,8 @@ A kind that offers `components` or `neurons` returns a `ComponentAdapter`, which
 stream, with `final_scale`, `final_bias_logits` and `unembedding` (V, C) to score one
 part through the final norm and the output projection; see `GPTAdapter.components`), `mlp_activations(ids)` (L, T, 4C),
 `neuron_readout(layer)` (the MLP's output weights (C, 4C), the final norm's weight and
-the unembedding, for the tokens a neuron raises and lowers), and an `ablation`
+the unembedding for a simplified projection onto token scores, with optional
+`direct_path` indicating whether that block has a direct additive path to the final stream), and an `ablation`
 argument to `forward` and `generate` (`model/edits.py`; a bad one is `bad_ablation`).
 An adapter may also offer `mlp_activations_batch(batch)` ((B, T) to (B, L, T, 4C)),
 which the neuron index uses to read its sample of the training text a batch at a time.

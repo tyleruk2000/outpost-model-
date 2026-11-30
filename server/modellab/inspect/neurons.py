@@ -40,14 +40,11 @@ held at once. It is stored at `runs/<id>/neurons/step_<N>.pt`, written under a
 temporary name and renamed into place, with a header saying which version of this
 code built it; an index from another version counts as not built.
 
-What the neuron does when it fires, its "raises" and "lowers", is read from the weights
-alone: its output column through the final norm's weight and the unembedding gives,
-for every token, how much one unit of its activation adds to that token's score. That
-is its *direct* effect, as attribution counts direct effects (`inspect/attribution.py`):
-what later layers do with what it wrote is left out, and the final norm's division by
-the stream's spread is held at 1 (it is positive, so it changes the sizes, not the
-order). In a model this small most neurons do not have a tidy meaning: a neuron often
-fires for several unrelated things, and the screen says so.
+A simplified readout projects one unit of a neuron's output column onto the token
+scores. With final layer norm it centres the column and applies the learned scale,
+holding the positive divisor at one. Without that norm it projects the raw column.
+This omits downstream computation, including any change to normalisation. Without
+residual connections an earlier block has no direct additive path to the final stream.
 """
 
 import logging
@@ -68,7 +65,7 @@ from modellab.datasets.store import get_dataset
 from modellab.errors import LabError
 from modellab.inspect.service import DECIMALS, DEVICE, resolve_prompt
 from modellab.kinds.base import ComponentAdapter, ModelAdapter, require_ability
-from modellab.kinds.registry import load_adapter
+from modellab.kinds.registry import load_adapter, on_forget
 from modellab.tokenisers.base import Token
 from modellab.tokenisers.store import Publisher, get_tokeniser
 from modellab.training.runs import RunInfo, RunStore
@@ -93,17 +90,9 @@ ACTIVE_SHOWN = 20  # the neurons listed as most active at one token
 # on a batch, few enough that each batch is quick to stop between and holds little.
 BATCH = 8
 SEED = 0  # which windows are drawn: fixed, so an index can be built again the same
-INDEX_VERSION = 2  # raised when what an index holds changes, so older ones are rebuilt
+INDEX_VERSION = 3  # raised when what an index holds changes, so older ones are rebuilt
 # The pause between batches, which lets a training run and requests have the CPU.
 PAUSE_SECONDS = 0.005
-
-EFFECT_NOTE = (
-    "The neuron's direct effect on the scores when it fires: its output weights passed "
-    "through the final norm's weight and the unembedding, per unit of activation. What "
-    "later layers do with what it writes is left out, and so is the final norm's division "
-    "by the stream's spread, which changes the sizes but not the order."
-)
-
 
 class BuildStopped(Exception):
     """A scan stopped between batches because it was asked to."""
@@ -162,7 +151,7 @@ def scan(
     "rows" (L, M, top, T), "fires" (L, M), "tokens"}`: for each neuron its `top` highest
     activations, best first, each the highest in its window (so one per window), with
     the window's index into `windows`, the position in it, and the neuron's activation
-    at every position of it (float16, to keep the index small); `fires` counts the
+    at every position of it (usually float16; widened on demand); `fires` counts the
     positions where it was above 0, out of `tokens`, every position read. With fewer
     than `top` windows, the rest have window -1 and value minus infinity.
 
@@ -219,7 +208,11 @@ def scan(
         slot[incoming] = freed
         layer, unit, _ = incoming.nonzero(as_tuple=True)  # (n,) each
         b = keep[incoming] - K  # (n,): which window of this batch
-        pool[layer, unit, slot[incoming]] = acts[b, layer, :, unit].half()  # (n, T) rows written
+        incoming_rows = acts[b, layer, :, unit]  # (n, T), including positions away from the peak
+        if pool.dtype == torch.float16 and bool((incoming_rows.abs() > torch.finfo(torch.float16).max).any()):
+            # Preserve the finite value. Earlier rows may already have half-precision rounding.
+            pool = pool.float()
+        pool[layer, unit, slot[incoming]] = incoming_rows.to(pool.dtype)
         if on_batch is not None:
             on_batch(first + B)
     rows = pool.gather(2, slot[..., None].expand(-1, -1, -1, T))  # (L, M, K, T): best first
@@ -227,7 +220,7 @@ def scan(
         "values": values,  # (L, M, top)
         "window": window,  # (L, M, top)
         "position": position,  # (L, M, top)
-        "rows": rows,  # (L, M, top, T), float16
+        "rows": rows,  # (L, M, top, T), float16 or float32
         "fires": fires,  # (L, M)
         "tokens": W * T,
     }
@@ -243,8 +236,9 @@ class _Build:
     data_dir: Path
     run_id: str
     step: int
+    bus: Publisher
     # The checkpoint or snapshot file the model was loaded from, as (path, inode,
-    # modification time): a step deleted and saved again meanwhile is another file.
+    # file times and device): a step deleted and saved again meanwhile is another file.
     identity: tuple | None = None
     stop: threading.Event = field(default_factory=threading.Event)
     published: bool = False  # guarded by _lock together with the final atomic rename
@@ -263,9 +257,29 @@ class _Build:
 
 _lock = threading.Lock()
 _current: _Build | None = None
-# Why the last build of a step failed, by (data_dir, run_id, step), for its status to
-# say; forgotten when it is built again. Lost at a restart, like the build itself.
-_failures: dict[tuple[Path, str, int], dict] = {}
+
+
+@dataclass
+class _Failure:
+    """A build error belonging to one application and one version of its weights."""
+
+    bus: Publisher
+    identity: tuple
+    error: dict
+
+
+_failures: dict[tuple[Path, str, int], _Failure] = {}
+
+
+def _forget_run_failures(run_id: str) -> None:
+    """A removed or rewritten run no longer owns its old build errors."""
+    with _lock:
+        for key in list(_failures):
+            if key[1] == run_id:
+                del _failures[key]
+
+
+on_forget(_forget_run_failures)
 
 
 def building() -> bool:
@@ -325,7 +339,7 @@ def _window_fields(header: dict | None) -> dict:
     return {"window_tokens": T, "context": context, "window_note": note}
 
 
-def status(data_dir: Path, run_id: str, step: int | None) -> dict:
+def status(data_dir: Path, run_id: str, step: int | None, *, bus: Publisher | None = None) -> dict:
     """Where the index of `run_id` at `step` (None for the latest) has got to:
     `{"state": "none" | "building" | "stopping" | "ready", "phase", "done", "total", "windows",
     "error", "window_tokens", "context", "window_note"}`.
@@ -352,9 +366,15 @@ def status(data_dir: Path, run_id: str, step: int | None) -> dict:
             "state": "ready", "phase": None, "done": windows, "total": windows, "windows": windows,
             "error": None, **_window_fields(index["header"]),
         }
+    key = (Path(data_dir), run_id, step)
+    with _lock:
+        failure = _failures.get(key)
+        if failure is not None and failure.identity != _file_identity(store, run_id, step):
+            del _failures[key]
+            failure = None
     return {
         "state": "none", "phase": None, "done": 0, "total": 0, "windows": 0,
-        "error": _failures.get((Path(data_dir), run_id, step)), **_window_fields(None),
+        "error": failure.error if failure and (bus is None or failure.bus is bus) else None, **_window_fields(None),
     }
 
 
@@ -429,7 +449,7 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
     if job is not None and not job.is_for(data_dir, run_id, step):
         raise _refuse_busy(job)
     if job is not None or _read_index(store, run_id, step) is not None:
-        return status(data_dir, run_id, step)
+        return status(data_dir, run_id, step, bus=bus)
     dataset_id = _check_training_text(data_dir, run)
     # Before the model is loaded: if the file changes after this, the build notices.
     identity = _file_identity(store, run_id, step)
@@ -442,7 +462,7 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
             if not _current.is_for(data_dir, run_id, step):
                 raise _refuse_busy(_current)
         elif _read_index(store, run_id, step) is None:
-            job = _current = _Build(data_dir=data_dir, run_id=run_id, step=step, identity=identity)
+            job = _Build(data_dir=data_dir, run_id=run_id, step=step, identity=identity, bus=bus)
             _failures.pop((data_dir, run_id, step), None)
             job.thread = threading.Thread(
                 target=_run,
@@ -450,8 +470,13 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
                 name=f"neurons-{run_id}-{step}",
                 daemon=True,
             )
-            job.thread.start()
-    return status(data_dir, run_id, step)
+            try:
+                job.thread.start()
+            except Exception as error:
+                raise LabError("neurons_start_failed", "The lab could not start the neuron index worker.",
+                               "Check that the machine can start another thread, then try building again.", status=503) from error
+            _current = job  # still under the lock needed by shutdown and by the finishing worker
+    return status(data_dir, run_id, step, bus=bus)
 
 
 def _check_finite(adapter: ComponentAdapter) -> None:
@@ -477,15 +502,14 @@ def _not_finite() -> LabError:
 
 
 def _file_identity(store: RunStore, run_id: str, step: int) -> tuple | None:
-    """The checkpoint or snapshot file of `step` as (path, inode, modification time),
-    or None if the run or the file is gone."""
+    """The path, device, inode and file times of these weights, or None if gone."""
     try:
         run = store.get(run_id, measure=False)
         with store.open_step(run, step) as saved:
             path, stat = saved.path, saved.stat()
     except (LabError, OSError):
         return None
-    return (str(path), stat.st_ino, stat.st_mtime_ns)
+    return (str(path), stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns)
 
 
 def _step_exists(store: RunStore, job: _Build) -> bool:
@@ -549,7 +573,7 @@ def _save(store: RunStore, job: _Build, windows: Tensor, index: dict) -> None:
                 "values": index["values"],  # (L, M, top)
                 "window": index["window"].to(torch.int32),  # (L, M, top)
                 "position": index["position"].to(torch.int32),  # (L, M, top)
-                "rows": index["rows"],  # (L, M, top, T), float16
+                "rows": index["rows"],  # (L, M, top, T), float16 or float32
                 "fires": index["fires"],  # (L, M)
             },
             temporary,
@@ -637,7 +661,9 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
                 "message": f"Building the neuron index failed ({type(caught).__name__}).",
                 "hint": "Try building it again; if it fails again, the lab's log has the details.",
             }
-        _failures[(job.data_dir, job.run_id, job.step)] = error
+        with _lock:
+            if not job.stop.is_set() and job.identity is not None and job.identity == _file_identity(store, job.run_id, job.step):
+                _failures[(job.data_dir, job.run_id, job.step)] = _Failure(bus, job.identity, error)
         try:
             bus.publish({"type": "neurons.failed", **event, "error": error})
         except Exception:
@@ -650,23 +676,26 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
             bus.publish({"type": "neurons.stopped", **event})
 
 
-def stop(data_dir: Path, run_id: str, step: int | None) -> dict:
+def stop(data_dir: Path, run_id: str, step: int | None, *, bus: Publisher | None = None) -> dict:
     """Ask only this checkpoint's worker to stop at its next boundary, without joining it."""
     _, step = _resolve(RunStore(data_dir), run_id, step)
     with _lock:
         if _current is not None and _current.is_for(data_dir, run_id, step) and not _current.published:
             _current.stop.set()
-    return status(data_dir, run_id, step)
+    return status(data_dir, run_id, step, bus=bus)
 
 
-def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
+def stop_building(data_dir: Path, timeout: float = 2.0, *, bus: Publisher | None = None) -> None:
     """Stop the build working for `data_dir`, if there is one: the lab is stopping. It
     stops at the end of the batch it is in, without writing anything."""
     with _lock:
-        job = _current if _current is not None and _current.data_dir == Path(data_dir) else None
-    if job is None:
-        return
-    job.stop.set()
+        for key, failure in list(_failures.items()):
+            if key[0] == Path(data_dir) and (bus is None or failure.bus is bus):
+                del _failures[key]
+        job = _current
+        if job is None or job.data_dir != Path(data_dir) or (bus is not None and job.bus is not bus):
+            return
+        job.stop.set()
     if job.thread is not None:
         job.thread.join(timeout)
 
@@ -690,8 +719,8 @@ def _check_layer(adapter: ComponentAdapter, layer: int) -> None:
 def _not_built(run_id: str, step: int) -> LabError:
     return LabError(
         "neurons_not_built",
-        f"The neuron index of run {run_id} at step {step} has not been built yet.",
-        f"Build it first: it reads up to {MAX_WINDOWS:,} passages of the training text, "
+        f"Run {run_id} at step {step} needs a current neuron index.",
+        f"Build the index for this version of the lab. It reads up to {MAX_WINDOWS:,} passages of the training text, "
         "which takes a while, and is kept for next time.",
         status=404,
     )
@@ -701,11 +730,10 @@ def _round(value: float) -> float:
     return round(float(value), DECIMALS)
 
 
-def _effects(adapter: ComponentAdapter, layer: int, neuron: int) -> tuple[list[dict], list[dict]]:
-    """The `EFFECT_TOKENS` tokens whose scores one unit of the neuron's activation
-    raises most and lowers most, directly: `([{"id", "text", "logit"}], [...])`, the
+def _effects(readout: dict, tokeniser, neuron: int) -> tuple[list[dict], list[dict]]:
+    """Up to `EFFECT_TOKENS` positive and negative token-score projections per unit
+    of activation: `([{"id", "text", "logit"}], [...])`, the
     largest change first in each."""
-    readout = adapter.neuron_readout(layer)
     column = readout["output_weights"][:, neuron].float()  # (C,): what it adds per unit
     if readout["mean_removed"]:
         # The final norm takes away the mean of the stream, and so of each part of it.
@@ -713,17 +741,17 @@ def _effects(adapter: ComponentAdapter, layer: int, neuron: int) -> tuple[list[d
     # The norm's division by the stream's spread is held at 1 (see the module docstring).
     effect = readout["unembedding"].float() @ (column * readout["norm_weight"].float())  # (V,)
     k = min(EFFECT_TOKENS, effect.shape[0])
-    tokeniser = adapter.tokeniser
 
     def listed(values: Tensor, ids: Tensor) -> list[dict]:
         return [
-            {"id": int(id), "text": tokeniser.token_text(int(id)), "logit": _round(value)}
+            {"id": int(id), "text": tokeniser.token_text(int(id)), "logit": float(value)}
             for value, id in zip(values, ids, strict=True)
         ]
 
     up = effect.topk(k)
     down = effect.topk(k, largest=False)
-    return listed(up.values, up.indices), listed(down.values, down.indices)
+    positive, negative = up.values > 0, down.values < 0
+    return listed(up.values[positive], up.indices[positive]), listed(down.values[negative], down.indices[negative])
 
 
 def layer_rates(data_dir: Path, run_id: str, step: int | None, layer: int) -> dict:
@@ -749,13 +777,12 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
 
     Each example is `{"tokens": [Token], "position", "activation", "activations"}`: a
     window of the training text, the position where the neuron fired most in it, that
-    activation, and its activation at every position of the window (kept in half
-    precision, `precision`, except at `position`); best first, and only windows where it
+    activation, and its activation at every position of the window (see `precision`); best first, and only windows where it
     fired. A neuron that never fired in the sample has `never_fired` true and no
     examples. `window_tokens`, `context` and `window_note` say what was read of each
     passage (see `status`).
-    `raises` and `lowers` are the tokens whose scores it raises and lowers most, with
-    `logit` the change per unit of activation (see the module docstring).
+    `raises` and `lowers` hold positive and negative projected scores per unit
+    of activation (see the module docstring).
 
     Raises `bad_neuron` for a layer or neuron the model does not have,
     `neurons_not_built` before the index is built, `ability_unavailable` for a model
@@ -765,7 +792,8 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
     _, step = _resolve(store, run_id, step)
     adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "neurons")
     _check_layer(adapter, layer)
-    width = adapter.neuron_readout(layer)["output_weights"].shape[1]
+    readout = adapter.neuron_readout(layer)
+    width = readout["output_weights"].shape[1]
     if not 0 <= neuron < width:
         raise _bad_neuron(
             f"There is no neuron {neuron}; each layer's neurons are numbered 0 to {width - 1}.",
@@ -787,8 +815,8 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
             break  # fewer windows than examples, or the rest are windows where it did not fire
         ids = index["window_ids"][window].tolist()
         position = int(index["position"][layer, neuron, k])
-        # Rows are kept in half precision, the peak in full: the peak goes back into its
-        # row, so the row shows at its position exactly the activation given.
+        # Peaks were kept at 32 bits. Put the peak back in a private, higher-precision
+        # display row so rounding gives the same result for both reported values.
         row = index["rows"][layer, neuron, k].double()  # (T,)
         row[position] = peak
         examples.append({
@@ -798,8 +826,16 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
             # Rounded in double precision, so the numbers come out short.
             "activations": torch.round(row, decimals=DECIMALS).tolist(),
         })
-    raises, lowers = _effects(adapter, layer, neuron)
+    raises, lowers = _effects(readout, tokeniser, neuron)
     header = index["header"]
+    norm_note = (
+        "With final layer norm enabled, this readout centres the output column, applies the learned scale and holds the positive divisor at one."
+        if readout["mean_removed"] else
+        "Final layer norm is off, so this readout uses the raw output column."
+    )
+    note = f"One unit of activation is projected onto token scores through the output weights. {norm_note} The readout omits later computations."
+    if readout.get("direct_path") is False:
+        note += " With residual connections off, this earlier block has no direct additive path to the final stream."
     return {
         "layer": layer,
         "neuron": neuron,
@@ -808,11 +844,11 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
         "never_fired": never_fired,
         "windows": header["windows"],
         **_window_fields(header),
-        "precision": "half",  # the activations along a passage; `activation` is exact
+        "precision": "half" if index["rows"].dtype == torch.float16 else "mixed",
         "examples": examples,
         "raises": raises,
         "lowers": lowers,
-        "effect_note": EFFECT_NOTE,
+        "effect_note": note,
     }
 
 

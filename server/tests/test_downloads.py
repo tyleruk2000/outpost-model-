@@ -1939,3 +1939,19 @@ def test_a_small_url_can_keep_its_download_on_a_registered_drive(site, api, smal
     assert built.status == "ready", built.error
     [download] = service.for_dataset(built.id)
     assert (disk / download["file_path"]).read_bytes() == body
+
+
+def test_dangling_downloads_records_root_leaves_target_absent_and_system_running(tmp_path):
+    from fastapi.testclient import TestClient
+    from modellab.app import create_app
+    from tests.conftest import TEST_HOSTS
+
+    data = tmp_path / "lab"
+    data.mkdir()
+    unplugged = tmp_path / "missing-drive"
+    (data / "downloads").symlink_to(unplugged, target_is_directory=True)
+    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)) as client:
+        reply = client.get("/api/downloads")
+        assert (reply.status_code, reply.json()["error"]["code"]) == (503, "downloads_unavailable")
+        assert client.get("/api/system").status_code == 200
+    assert not unplugged.exists()

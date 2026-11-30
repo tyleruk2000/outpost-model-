@@ -393,6 +393,14 @@ describe("Attribution and switching off", () => {
     expect(within(banner).getByText("Layer 2 attention bias: named, but left as it is")).toBeInTheDocument();
   });
 
+  it("capitalises only the first bias in a sentence about two blocks", async () => {
+    fakeFetch(routes(recorder()));
+    renderAt(`/explore?run=${NEW}&off=b0,b1&mode=mean`);
+    const banner = await screen.findByRole("region", { name: "The model is damaged" });
+    expect(banner).toHaveTextContent("Layer 1 attention bias and layer 2 attention bias are left as they are");
+    expect(within(banner).getByText("Layer 2 attention bias: named, but left as it is")).toBeInTheDocument();
+  });
+
   it("shows the chosen mode at once, before the address catches up", () => {
     // The owner has not changed `mode` yet (the address updates in a transition): the radio shows the choice anyway.
     const onMode = vi.fn();

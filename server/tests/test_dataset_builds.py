@@ -280,7 +280,7 @@ def test_a_step_that_cannot_be_measured_does_not_hide_a_dataset_reference(lab, m
 
     made = create_dataset(lab.data_dir, "training text", None)
     store = RunStore(lab.data_dir)
-    run = store.create("gpt", {"dataset_id": made.id})
+    run = store.create("gpt", {"dataset_id": made.id, "tokeniser_id": "abcdef123456"})
     path = store.checkpoint_path(run.id, 1)
     path.symlink_to(lab.data_dir / "unavailable")
 
@@ -314,13 +314,18 @@ def test_an_unreadable_saved_run_config_refuses_reference_deletion(lab, collecti
 
 
 @pytest.mark.parametrize(("collection", "field"), [("datasets", "dataset_id"), ("tokenisers", "tokeniser_id")])
-def test_malformed_reference_in_an_otherwise_valid_run_prevents_deletion(lab, collection, field):
+def test_malformed_reference_in_an_otherwise_valid_run_prevents_deletion(lab, collection, field, monkeypatch):
+    from modellab.kinds import registry
+    from test_kinds import DummyKind
+
+    kind = DummyKind()
+    monkeypatch.setitem(registry._kinds, kind.id, kind)
     dataset = create_dataset(lab.data_dir, "training text", None)
     target = dataset.id
     if collection == "tokenisers":
         target = lab.client.post("/api/tokenisers", json={"dataset_id": dataset.id, "type": "char"}).json()["id"]
     store = RunStore(lab.data_dir)
-    run = store.create("own_data", {})
+    run = store.create(kind.id, {})
     config = store.root / run.id / "config.json"
     original = json.loads(config.read_text())
     config.write_text(json.dumps({**original, "config": {field: [target]}}))
@@ -566,3 +571,21 @@ def test_a_request_to_make_a_dataset_must_be_json(lab):
         r = lab.client.post("/api/datasets", content=body, headers={"Content-Type": content_type})
         assert r.status_code == 200, r.text
     assert lab.client.post("/api/datasets").status_code == 422  # no body at all: as before
+
+
+@pytest.mark.parametrize("field", ["dataset_id", "tokeniser_id"])
+@pytest.mark.parametrize("damage", ["missing", "changed", "missing_provenance"])
+def test_required_and_recorded_run_references_must_agree(lab, field, damage):
+    store = RunStore(lab.data_dir)
+    refs = {"dataset_id": "123456abcdef", "tokeniser_id": "987654abcdef"}
+    config = {**refs, "trained_on": refs.copy()}
+    if damage == "missing":
+        del config[field]
+    elif damage == "changed":
+        config[field] = "aaaaaaaaaaaa"
+    else:
+        del config["trained_on"][field]
+    store.create("gpt", config)
+    with pytest.raises(LabError) as refused:
+        store.runs_using(field, refs[field])
+    assert (refused.value.status, refused.value.code) == (409, "run_references_unknown")

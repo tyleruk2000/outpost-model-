@@ -468,3 +468,57 @@ typecheck and warning-free build; complete browser suite 13/13 twice, 44.7 s and
 closed normally. Save a reviewable checkpoint on the authorised branch, then
 whole-branch review and one combined fix wave. .25 licence decision and explicit
 .72–75/.82 findings remain open; no whole-programme completion claim.
+
+Checkpoint 9a0c04d pushed to the authorised branch; merge base
+f81eca0c830117baf2d169dd4688f445a8f5f110. Whole-branch review dispatched with
+8.7 MB package covering 190 commits and the complete deferred checklist.
+While that read-only review runs, controller verified the actual OpenAI Python
+SDK3.60.0 against a real private six-step model: listing/retrieval, text and
+streamed completions, text parts, usage parity and typed errors all pass.
+`task-28-client-verification-report.md` records scope; no project dependency or
+Outpost change. Earlier SDK-unverified notes are superseded by this narrow
+check, not by a claim of full OpenAI/Ollama compatibility.
+
+Whole-branch review of 9a0c04d returned no Critical finding and the complete
+actionable list in final-review-findings.md: seven Important findings and four
+minor groups. New Beads .83–89 supplement .72–75/.82. All enter ONE combined
+fix wave, then ONE scoped rereview. Owner licence decision remains last.
+
+Read-only availability check using the owner's supplied SSH access succeeded:
+the live host reports Linux but has no `nvidia-smi` command. No Outpost files, settings or services were changed. This does not prove absence of physical
+NVIDIA hardware; it means the supplied host currently offers no NVIDIA query
+tool for the planned UUID/MIG/latency checks. CUDA remains unverified.
+
+Final wave first complete gate: server1921 passed/4skip in131.02s; full web
+967 passed/2failed in9.50s. Both failures are lazy App route loading of the
+known glossary raw module (Denied ID), despite the earlier exact-file allowlist.
+Filed .90 and returned to the same final-wave agent before the single scoped
+rereview; preserve assertions and tight filesystem boundaries. The owner
+licence question is now pending asynchronously; no response inferred.
+Mac-specific lab-xk9 is closed with measured/independently checked evidence;
+remaining NVIDIA-only checks are explicitly split into lab-mn5.
+
+Ruling: use a 1 MiB JSON body bound on both completion routes — the lab must
+bound memory and tokenisation before truncating to the context window — a
+legitimate larger history receives an explained 413 and must be shortened.
+Ruling: retain compact neuron rows and widen retained rows when necessary,
+reporting mixed precision and invalidating v2 indexes — preserve finite large
+activations without silent clipping — widened rows take twice the storage and
+old indexes require rebuilding from their checkpoint and training data.
+Ruling: disable only Vitest filesystem module caching for the pinned loader
+pair — deterministic cache-eviction reproduction loses raw-import query-ID
+metadata; real route assertions and file-serving limits remain — each test run
+transforms modules afresh (969 tests still complete in about 10 seconds).
+
+Gate correction .90 reproduced 14 pass/2 fail with cached importers and only
+the glossary raw transform evicted; same condition then 16 passed. Full web suite: 969 passed,
+source route tests unchanged. Final controller gates now run on the stable tree.
+The actual SDK check was repeated after the API bound: normal flows still pass
+and an actual oversized SDK request returns 413 request_too_large.
+
+Final stable-tree gates all pass: server1921/4 platform skips in129.67s
+(131.22s command), web969/81 files in9.78s, typecheck0.72s and clean build1.22s,
+browser13/13 twice in44.6s and44.2s (commands45.13s/44.70s). Evidence:
+`/private/tmp/modellab-final-verified-v4jz9l44/`. Server ran alone with private
+data; browser servers closed normally. Actual SDK recheck also passed normal
+flows and the real413 response. Save the wave, then its one scoped rereview.

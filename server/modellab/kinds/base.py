@@ -86,6 +86,8 @@ class ArchInfo(TypedDict):
     # Whether each block has an MLP (a GPT can be built without), so what can be
     # switched off or attributed is read from here, not guessed from `unavailable`.
     has_mlp: bool
+    has_causal_mask: NotRequired[bool]
+    has_position_embeddings: NotRequired[bool]
     mlp_width: NotRequired[int]  # neurons per layer when this kind reports a common width
 
 
@@ -205,7 +207,9 @@ class ComponentAdapter(GeneratingAdapter, Protocol):
         `"output_weights"` (C, 4C), the MLP's output projection (neuron n writes its
         activation times column n into the stream); `"norm_weight"` (C,) and
         `"mean_removed"`, the final norm's weight and whether it takes away the mean
-        (weight 1 and False for a model without one); `"unembedding"` (V, C)."""
+        (weight 1 and False for a model without one); `"unembedding"` (V, C).
+        Optional `"direct_path"` says whether the output can reach the final stream
+        along a direct additive path."""
         ...
 
 

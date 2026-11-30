@@ -117,7 +117,7 @@ function routes(recorded: Recorded, status: () => NeuronsStatus, overrides: Fake
           `/api/runs/${NEW}/neurons?step=200&layer=${layer}&neuron=${unit}`,
           () => {
             recorded.neurons.push(`${layer}:${unit}`);
-            return { body: unit === 8 ? neuron(layer, unit, { never_fired: true, firing_rate: 0, examples: [] }) : neuron(layer, unit) };
+            return { body: unit === 8 ? neuron(layer, unit, { never_fired: true, firing_rate: 0, examples: [], raises: [] }) : neuron(layer, unit) };
           },
         ]),
       ),
@@ -213,8 +213,8 @@ describe("Neurons", () => {
     const passage = within(detail).getByRole("list", { name: "Passage 1, shaded by the neuron's activation" });
     const tokens = within(passage).getAllByRole("listitem");
     expect(within(tokens[4] as HTMLElement).getByText(/activation 2\.500 \(the peak\)/)).toBeInTheDocument();
-    expect(within(detail).getByRole("table", { name: "Tokens it raises most" })).toHaveTextContent('"a"+0.750');
-    expect(within(detail).getByRole("table", { name: "Tokens it lowers most" })).toHaveTextContent('"b"−0.500');
+    expect(within(detail).getByRole("table", { name: "Largest positive projections" })).toHaveTextContent('"a"+0.750');
+    expect(within(detail).getByRole("table", { name: "Most negative projections" })).toHaveTextContent('"b"−0.500');
 
     // Another layer, and a neuron by its number.
     await userEvent.selectOptions(within(view).getByRole("combobox", { name: "Layer" }), "1");
@@ -223,6 +223,8 @@ describe("Neurons", () => {
     await userEvent.click(within(view).getByRole("button", { name: "Open" }));
     const silent = await within(view).findByRole("region", { name: "Layer 2, neuron 8" });
     expect(await within(silent).findByText(/never fired in the 10 passages read/)).toBeInTheDocument();
+    expect(within(silent).getByRole("table", { name: "Largest positive projections" })).toHaveTextContent("No tokens with this sign");
+    expect(silent).toHaveTextContent("its activation was never above 0");
     expect(recorded.neurons).toContain("1:8");
   });
 

@@ -119,7 +119,15 @@ def is_encoding(data_dir: Path, dataset_id: str) -> bool:
 
 def publish_to(data_dir: Path, bus: Publisher) -> None:
     """Publish the progress of encodes for `data_dir` on `bus` (the app does this)."""
-    _publishers[Path(data_dir)] = bus
+    with _jobs_lock:
+        _publishers[Path(data_dir)] = bus
+
+
+def release_publisher(data_dir: Path, bus: Publisher) -> None:
+    """Release the closing app while a newer app on the same path keeps its bus."""
+    with _jobs_lock:
+        if _publishers.get(Path(data_dir)) is bus:
+            del _publishers[Path(data_dir)]
 
 
 def shard_folder(data_dir: Path, dataset_id: str, tokeniser_id: str) -> Path:

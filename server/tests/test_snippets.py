@@ -287,8 +287,8 @@ def check_neuron(printed, lab, run, body):
     params = {"layer": body["layer"], "neuron": body["neuron"], "step": body.get("step")}
     one = lab.client.get(f"/api/runs/{run['id']}/neurons", params={k: v for k, v in params.items() if v is not None})
     assert one.status_code == 200, one.json()
-    close(printed["raises"], [(t["text"], t["logit"]) for t in one.json()["raises"]])
-    close(printed["lowers"], [(t["text"], t["logit"]) for t in one.json()["lowers"]])
+    close(printed["positive projections"], [(t["text"], t["logit"]) for t in one.json()["raises"]])
+    close(printed["negative projections"], [(t["text"], t["logit"]) for t in one.json()["lowers"]])
 
 
 def check_calculation(printed, lab, run, body):

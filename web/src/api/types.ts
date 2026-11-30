@@ -154,6 +154,8 @@ export interface ArchInfo {
   /** Whether each block has an MLP (a GPT can be built without). */
   has_mlp: boolean;
   mlp_width?: number;
+  has_causal_mask?: boolean;
+  has_position_embeddings?: boolean;
 }
 
 /** The optional views a kind may offer: `kinds/base.py` `ABILITIES`. */
@@ -1575,7 +1577,7 @@ export interface SplitSample {
   truncated: boolean;
 }
 
-/** One token a neuron raises or lowers directly, per unit of activation. */
+/** One signed token-score projection per unit of activation. */
 export interface NeuronEffect {
   id: number;
   text: string;
@@ -1587,9 +1589,9 @@ export interface NeuronExample {
   tokens: Token[];
   /** Where in the window it fired most. */
   position: number;
-  /** That activation, exactly. */
+  /** The stored 32-bit peak rounded for display. */
   activation: number;
-  /** Its activation at every position of the window (stored at half precision, except at `position`). */
+  /** Its activation at every position of the window (stored as described by `precision`, with a separate peak). */
   activations: number[];
 }
 
@@ -1605,7 +1607,7 @@ export interface NeuronResult {
   window_tokens: number | null;
   context: number | null;
   window_note: string | null;
-  precision: "half";
+  precision: "half" | "mixed";
   examples: NeuronExample[];
   raises: NeuronEffect[];
   lowers: NeuronEffect[];

@@ -183,10 +183,11 @@ def create_app(
         await asyncio.to_thread(locations.stop_benchmarks, data_dir)
         await asyncio.to_thread(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
+        encoded.release_publisher(data_dir, app.state.bus)
         app.state.bus.close()
         # A neuron index being built stops at the end of its batch, unwritten; it can be
         # built again. Leftover temporary files are cleared at the next start.
-        await asyncio.to_thread(neurons.stop_building, data_dir)
+        await asyncio.to_thread(neurons.stop_building, data_dir, bus=app.state.bus)
         # A dataset still downloading stops at its next chunk and is marked interrupted.
         await asyncio.to_thread(store.stop_building, data_dir)
         # A download stops where it is and carries on from its partial file next time.
