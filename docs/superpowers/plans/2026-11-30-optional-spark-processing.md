@@ -69,13 +69,13 @@ as decoded text. Publish only complete output; clean only owned staging.
 - Open input once using nonblocking/no-follow flags, require a regular file
   with one link, and compare identity/metadata around the bounded read. Hash
   the bytes actually read. Do not reread a replacement via the path.
-- After validation, exclusively claim the new destination with `mkdir` mode
-  0700. Record its identity. Stage privately and install `receipt.json` last
-  as completion marker after the verified split file closes. A receipt-free
-  directory is incomplete. On failure delete only this invocation's verified
-  owned directory/staging. Never overwrite or remove a competing/replaced
-  directory; refuse even an existing empty destination. A killed process may
-  leave an incomplete directory for explicit removal.
+- After validation, prepare the directory and both completed files privately,
+  establishing ownership before exposing them at the requested name. Publish
+  the complete directory with an atomic no-replace operation; refuse even an
+  existing empty destination. Check the verified split when committing its
+  receipt. Cleanup must remain tied to owned descriptors/private parents;
+  preserve an incomplete directory rather than removing a competing path.
+  A killed process may leave owned staging for explicit removal.
 - Sanitize the standalone CLI before the first Spark import. Use an explicit
   Java home and environment allowlist, dropping all inherited Spark/PySpark,
   Java options, Hadoop/classpath/proxy and Connect settings, especially
@@ -84,20 +84,25 @@ as decoded text. Publish only complete output; clean only owned staging.
   bridge must reuse this contract and have exactly one process-group owner.
 
 These decisions resolve the [builder check](../handoff/2026-11-30-embedding-lab/optional-spark-plan-check.md).
+Review ruling after Task 1: the earlier public `mkdir` then identity lookup
+could adopt a replacement and separate receipt installation could certify a
+changed split. The required exclusive complete result is unchanged; private
+preparation and no-replace whole-directory publication supersede that mechanism.
+Bounded JVM termination must remain reachable even when a Py4J stop call stalls.
 
-- [ ] Add failing validation and parity tests, including empty/short text,
+- [x] Add failing validation and parity tests, including empty/short text,
   CRLF, combining marks, astral characters, duplicate text and shuffled IDs.
-- [ ] Resolve a separate lock and explicitly select Java 21. Record exact
+- [x] Resolve a separate lock and explicitly select Java 21. Record exact
   working runtime versions. Do not modify global installations.
-- [ ] Implement actual Spark DataFrame length/substrings and explicit ordinal
+- [x] Implement actual Spark DataFrame length/substrings and explicit ordinal
   sort, with fixed local configuration and no UDF replacing the transform.
   Verify reconstructed text and expected boundaries before publication.
-- [ ] Run real CLI parity using disposable files, including paths with spaces,
+- [x] Run real CLI parity using disposable files, including paths with spaces,
   bounded inputs and invalid outputs. Confirm Spark/JVM exit and offline
   runtime with loopback available. Record measured time and memory if available.
-- [ ] Document exact setup, working directory, sample creation, commands,
+- [x] Document exact setup, working directory, sample creation, commands,
   output reading, role of Python/Java, recovery and owned-file cleanup.
-- [ ] Freeze a report and diff for independent review, then commit explicit paths.
+- [x] Freeze a report and diff for independent review, then commit explicit paths.
 
 ## Task 2: Supervised dataset integration
 

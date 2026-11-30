@@ -418,3 +418,54 @@ README review passed, including its actual screenshot and availability caveats.
 Batch 1 is complete; Batches 2–4 remain pending. The hosted-platform explanatory
 chapter is complete, while Spark, Delta and MLflow integration tickets remain
 open until their own actual workflows pass. This increment is ready to release.
+
+
+Spark transform review requested three corrections: contested directory identity
+and cleanup, separate split/receipt publication, and synchronous Py4J shutdown
+that could prevent bounded reaping. Ruling: the frozen plan's public mkdir-then-
+lookup strategy is superseded by privately establishing identity and publishing
+a complete directory with atomic no-replace semantics. The intended contract
+(exclusive complete output, never overwrite/delete a competing path) is retained.
+Do not begin server integration until correction review passes. Original owner
+handles correction round 1. Numerical sample/max-size hashes and counts matched
+the independent reference.
+
+Manual and data-platform teaching released at `48cfd37`, PID 72621, on the
+existing Mac/LAN address. Signed-in live smoke opened all seven chapter diagrams
+and the new source-reading cue, with no data writes, overflow or browser errors.
+The optional runtime features are still marked unfinished.
+
+
+Spark Task 1 fix round 1/5: three original findings addressed by independent
+rereview. Eighteen real optional tests passed with outbound networking denied,
+including stalled gateway attachment and shutdown. The reviewer additionally
+measured a PySpark daemon and two workers in a detached process group. This
+untouched lifecycle gap is recorded separately from the scoped correction:
+it blocks the promised Task 2 supervisor contract. Resolve it now at the
+worker boundary by disabling the Python daemon and testing actual descendant
+groups and cancellation; do not build a second process-tree supervisor.
+Original owner handles this narrow correction before integration.
+
+Manual Batch 2A CLI implementation dispatched to `manual_batch2_cli`; it owns
+only its new script and test. The Spark correction and manual lesson have
+separate runtimes/files and no shared dependency. This authorised independent
+work may proceed while the Spark lifecycle gate remains closed.
+
+
+Spark Task 1 lifecycle correction 2/5 approved: the fixed local Spark config
+disables the detached Python daemon. Real normal and cancelled transforms
+kept CLI, JVM and both Python workers in the supervisor-created process group.
+Both group and observed child PIDs were absent after exit; cancellation
+published no receipt. All 19 optional tests passed under a macOS loopback-only
+network profile (67.013 seconds), including the maximum-size transform.
+Independent reviewer accepted the worker interface for Task 2 after verifying
+all five frozen hashes and both patches. Linux and server/UI integration
+remain unverified. Task 1 is complete; Task 2 can build on this contract.
+
+The model-delivery lesson is independently reviewed and released at `aa8ce40`,
+PID 78054, preserving the owner's data. Eight diagrams render in both themes
+at 1,440 and 390 px. Its exact-package test precedes delivery, and rollback
+keeps the prior package before selection. Documentation checks passed 21 tests;
+the disposable production browser check passed. Two historical review reports
+had absolute line-suffixed links that broke the Markdown gate; those are now
+portable relative links with historical line numbers kept as text.
