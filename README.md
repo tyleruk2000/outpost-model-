@@ -204,6 +204,7 @@ storage, the training worker, inspection) is ordinary application code; the
   app and where to read it in the code.
 - [The guided experiments, measured](docs/experiments.md): what each experiment shows
   at Tiny size on a CPU, with the numbers, and how to measure them again.
+- [Use your trained checkpoint outside the lab](docs/export-for-ollama.md) and see what the Ollama export experiment measured.
 - [Glossary](docs/glossary.md): every term the app uses.
 - [Architecture](docs/architecture.md): processes, data on disk, the API, and why.
 - [Contributing](CONTRIBUTING.md): set-up, tests, and the rules for teaching code.

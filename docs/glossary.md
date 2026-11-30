@@ -377,6 +377,10 @@ negative ones"; without a bend, two linear layers would be no better than one. S
 Writing text: run the tokens so far through the model, reshape the last position's
 scores, pick one token, append it, repeat. See [sampling](concepts/sampling.md).
 
+### GGUF
+
+A file format for storing model weights and details a runtime needs to read them, including the token vocabulary. See the [checkpoint export experiment](export-for-ollama.md).
+
 ### GPU
 
 A processor suited to many parallel numerical calculations. It can speed up suitable model workloads; it does not automatically improve prediction quality. See [the learning path](learning-path.md).
@@ -570,6 +574,10 @@ See [the residual stream](concepts/residual-stream.md).
 
 A word-processing document format. The lab reads headings and paragraphs in its document body.
 
+### Ollama
+
+A program for running supported models on your computer. The [export experiment](export-for-ollama.md) checked the lab’s checkpoints with a separate model runtime.
+
 ### Orchestration
 
 Arranging the steps that answer a request. For example, a program might find passages, build a prompt from them and then ask a model to write a reply.
@@ -658,6 +666,10 @@ Finding stored material that is relevant to a query. A retrieval system can comp
 
 One training of one model with one set of settings, kept on disk with its metrics,
 samples and checkpoints. See [the architecture](architecture.md).
+
+### Runtime
+
+The program that executes a model using its saved weights and settings to produce a prediction. See the [checkpoint export experiment](export-for-ollama.md).
 
 ### Sample
 

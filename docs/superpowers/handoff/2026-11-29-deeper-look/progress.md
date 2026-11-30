@@ -314,3 +314,15 @@ physical NAS. Commit follows; next Task 27 export verification.
 Task 35 saved as cdabb07 (base 8004061), with all 22 review/check children and
 lab-hny.36 closed. Task 27 next; preparation notes are read-only findings, not
 export verification.
+
+Task 27 complete with the brief's no-export outcome for both tokeniser types.
+Real saved step-12 checkpoints and five loadable GGUF candidates were compared
+on 20 fixed prompts per candidate. Both closest mappings matched 19/20 input
+sequences; all identical-ID controls matched the ordered top five. The report
+and 100-row manifest preserve every result, including the rejected metadata
+attempt. No export route, button or Modelfile is offered. A runnable Python
+guide opens actual saved lab weights. Independent review approved; two minor
+guide findings fixed. Default server 1,740 passed/four skipped in 126.74 s; web
+863/typecheck/build passed; optional runtime five passed/five strict expected
+parity failures. Documentation 21 passed after wording/fail-fast corrections.
+Task 30 network mode is next.

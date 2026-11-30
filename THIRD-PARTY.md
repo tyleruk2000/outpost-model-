@@ -40,6 +40,10 @@ controls, progress, history and detail views from Outpost's `apps/web/src/featur
 | [HTTPX](https://www.python-httpx.org/) (development) | 0.29.0 | BSD-3-Clause | The test client |
 | [Hatchling](https://hatch.pypa.io/) (build) | 1.33.0 | MIT | Building the `modellab` package |
 
+## Optional checkpoint export experiment
+
+The slow comparison uses [gguf 0.19.0](https://pypi.org/project/gguf/0.19.0/) (MIT) to write test files and [llama-cpp-python 0.3.38](https://pypi.org/project/llama-cpp-python/0.3.38/) (MIT) to evaluate them with its bundled llama.cpp (MIT). Both are installed separately for this test.
+
 ## Optional ZIM reader
 
 To read a ZIM collection, install zim-tools on the server machine and make its `zimdump` command available on the executable search path. The lab starts this command as a separate process. The upstream project supplies the GNU General Public License, version 3. Model lab distributes neither the executable nor libzim. The reader uses the program’s listing and article output. The upstream licence and command implementation were checked on 2026-11-29. [zim-tools licence](https://github.com/openzim/zim-tools/blob/78c9c1cbc5b28b95e21ba503387cd675641ac76a/LICENSE) · [zimdump source](https://github.com/openzim/zim-tools/blob/78c9c1cbc5b28b95e21ba503387cd675641ac76a/src/zimdump.cpp)
