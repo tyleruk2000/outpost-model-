@@ -4,7 +4,7 @@ import gzip
 import inspect
 import json
 import os
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
 from itertools import groupby, islice
 from operator import itemgetter
@@ -51,7 +51,7 @@ def checked_parquet(file, row_budget):
     return parquet
 
 
-def record_groups(folder, files, split, cursor, *, batch_rows=32):
+def record_groups(folder, files, split, cursor, *, batch_rows=32, guard=None):
     """Yield successive groups from verified regular files, without opening earlier groups."""
     file_number, group = cursor["file"], cursor["group"]
     if file_number >= len(files):
@@ -61,7 +61,7 @@ def record_groups(folder, files, split, cursor, *, batch_rows=32):
         leaf = f"{records.FILE_SPLITS[split]}-{index:05d}-of-{len(files):05d}.parquet"
         if entry["path"] != f"data/{leaf}":
             raise ValueError("Stored split does not match the requested file or row group.")
-        with folder.open(leaf, "rb") as file:
+        with folder.open(leaf, "rb") as file, (guard(index, file) if guard else nullcontext()):
             if os.fstat(file.fileno()).st_size != entry["bytes"]:
                 raise ValueError("Stored split does not match the requested file or row group.")
             table = checked_parquet(file, entry["rows"])

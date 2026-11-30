@@ -15,6 +15,7 @@ import { tokenisersQuery } from "../tokenisers/queries";
 import { Experiments } from "./Experiments";
 import { kindsQuery } from "./queries";
 import { TrainForm } from "./TrainForm";
+import { TrainingDiagrams } from "./TrainingDiagrams";
 import "./train.css";
 
 function Tabs() {
@@ -111,6 +112,7 @@ export function TrainScreen() {
             <Tabs />
             <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>
             {form}
+            {kinds.data?.[0]?.id === "gpt" && datasets.isSuccess && !datasets.data.some(datasetIsUsable) && <TrainingDiagrams />}
             <SeeElsewhere topic="training" />
             <div className="explain-pair">
               <ExplainPanel topic="training_loop" />

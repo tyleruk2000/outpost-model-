@@ -4,6 +4,7 @@
   "/api/datasets/default-source",
   "/api/datasets/public-texts",
   "/api/datasets/{dataset_id}",
+  "/api/datasets/{dataset_id}/data",
   "/api/datasets/{dataset_id}/pipeline",
   "/api/datasets/{dataset_id}/sample",
   "/api/downloads",

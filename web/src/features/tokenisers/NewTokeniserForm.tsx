@@ -12,6 +12,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { BPE_VOCAB, createTokeniser, tokenisersQuery } from "./queries";
+import { OtherTokenisers } from "./OtherTokenisers";
 
 export interface NewTokeniserFormProps {
   /** The dataset to choose first, if the person came from one. */
@@ -90,7 +91,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
         <h2 className="form-panel__title" id={titleId}>
           New tokeniser
         </h2>
-        <p className="section__note">For a new language model, try Byte-pair to see how words become pieces. Choose Character to follow one character at a time. Both learn from the training split. Existing models keep their original tokeniser.</p>
+        <p className="section__note">The lab currently offers two types, Character and Byte-pair. Both learn their vocabulary from the dataset’s training text. For an existing model, use its original tokeniser so each ID means the piece the model learned.</p>
         {datasetField}
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">
@@ -107,7 +108,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
                 }}
               />
               <span>
-                Byte-pair <span className="choice__help">Starts with every byte, then joins frequent pairs. A token can include a leading space, a word fragment or punctuation. Trains in the background.</span>
+                Byte-pair <span className="choice__help">Starts with every byte, then joins frequent pairs. A common word can take fewer tokens as the vocabulary grows. Trains in the background.</span>
               </span>
             </label>
             <label className="choice">
@@ -121,11 +122,12 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
                 }}
               />
               <span>
-                Character <span className="choice__help">One ID per training character, plus an unknown ID. Ready at once.</span>
+                Character <span className="choice__help">Each letter, space or punctuation mark takes one token. Characters missing from the training text share an unknown ID. Ready at once.</span>
               </span>
             </label>
           </div>
         </fieldset>
+        <OtherTokenisers />
         {type === "bpe" ? (
           <div className="field">
             <label className="field__label" htmlFor={`${titleId}-size`}>

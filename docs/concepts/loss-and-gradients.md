@@ -1,31 +1,30 @@
 # Loss and gradients: how a model learns
 
-A new model starts with untrained weights. Training shows it some real text and
-measures its next-token guesses using the **loss**. The **gradient** measures how that
-loss would change with a small change to each weight. The optimiser uses the
-gradients to adjust the weights and the run repeats the process.
+Suppose the training text is **cat** and the model reads one letter at a time.
+Cover the **t**. After **ca**, the model gives each possible next letter a chance.
+Uncover the **t** and look at the chance it gave the letter that actually followed.
+
+| Two possible guesses | What happens when the text reveals **t** |
+| --- | --- |
+| Give **t** a 50% chance | A smaller penalty, about 0.69. |
+| Give **t** a 1% chance | A larger penalty, about 4.61. Almost all the confidence went elsewhere. |
+
+Giving the actual letter a 100% chance would earn zero penalty. **Loss** is the
+average penalty for many guesses. It measures how much chance the model gave the
+next pieces of the supplied text. To check whether a generated answer is true,
+you would need to check its claims separately.
 
 ## The idea
 
-**A batch.** Each **step** takes `batch_size` random windows of `block_size` tokens
-from the training text. The *targets* are the same windows moved one token along, so at
-every position the target is the token that really came next. One window of 64 tokens
-is 64 guesses to learn from, all made at once.
+After **c**, the next letter in **cat** is **a**. After **ca**, it is **t**.
+Each place in a stretch of text has its own answer, called the **target**.
+A **batch** is a group of these stretches. In one training **step**, the lab
+makes all the guesses for the batch and measures their average loss.
 
-**The loss** is **cross-entropy**: at every position, minus the natural log of the
-probability the model gave to the right next token, averaged over every position of the
-batch. A model that is sure and right scores 0. Giving the right token a probability of
-0.5 costs `-ln 0.5 ≈ 0.69`. A probability of 0.01 costs about `4.6`. The uniform
-reference gives every token `1 / V` and scores `ln V`. Fresh weights can produce
-unequal probabilities. A loss below the uniform reference means better predictions
-than equal probabilities on the examples measured. A loss of 1.5 is equivalent to
-the loss of a uniform choice among about 4.5 tokens.
-
-**The gradient.** `loss.backward()` works out, for every one of the model's numbers,
-how much the loss would change if that number changed a little: which way to move it
-and how strongly. PyTorch's autograd does this by running the chain rule backwards
-through every operation of the forward pass; nothing in the lab's code computes a
-derivative by hand.
+To improve its guesses, the model has numbers it can change, its **weights**.
+For each weight, the lab works out how much a tiny change would affect this
+batch’s loss. This sensitivity is its **gradient**. The optimiser uses the
+gradients and its history to adjust the weights, then training tries the next batch.
 
 **Clipping.** The size of all the gradients together, the **gradient norm**, is the
 square root of the sum of every gradient number squared. If the limit is positive
@@ -42,6 +41,18 @@ rising validation loss is a reason to check for **overfitting**, where the model
 improvements on practice examples carry over poorly to new examples.
 
 ## The arithmetic
+
+The rule for the penalty is called **cross-entropy**. For the probability `p` given
+to the actual next token, it uses `−ln(p)`, where `ln` is the natural logarithm.
+For the two guesses above, `−ln(0.5) ≈ 0.69` and `−ln(0.01) ≈ 4.61`.
+With `V` possible tokens, equal chances give a loss of `ln(V)`.
+Fresh weights can give unequal chances. A loss of 1.5 corresponds to a uniform
+choice among about 4.5 possibilities.
+
+In the code below, `B` is the number of stretches in a batch (`batch_size`),
+`T` is the number of token positions per stretch (`block_size`), and `N` is
+the number of tokens in the training split. The targets are shifted along one
+token. This example shows random starts.
 
 `get_batch`:
 

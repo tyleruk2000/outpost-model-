@@ -152,10 +152,13 @@ unless its switch is on.
 
 Eight bits. The Downloads page counts how many bytes of a file have arrived and measures transfer speed in bytes per second.
 
+### Byte-level tokeniser
+
+A tokeniser that can use a fixed set of 256 IDs, one for each possible byte. In this raw byte approach a character encoded in UTF-8 can occupy several tokens.
+
 ### Byte-pair encoding (BPE)
 
-A tokeniser that starts from the 256 bytes and learns merges of frequent neighbouring
-pairs, so common words become one token. See [tokens](concepts/tokens.md).
+A method that learns to join frequent neighbouring pairs into longer pieces. The lab starts with the 256 possible bytes, so a common word can become one token while a rare spelling can use individual bytes. See [tokens](concepts/tokens.md).
 
 ### Captured turn
 
@@ -995,6 +998,10 @@ Also called the uniform reference. Giving every token equal probability scores
 `ln V`, where `V` is the vocabulary size. A lower loss beats that reference on the
 measured positions. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Unigram tokeniser
+
+A method that learns a probability for each piece in its vocabulary. It can score alternative ways to split the same text by multiplying the probabilities of the pieces in each split. [Original paper](https://aclanthology.org/P18-1007/)
+
 ### Unknown token
 
 Id 0 of the character tokeniser, shown as `�`: any character not seen in the training
@@ -1063,6 +1070,14 @@ The sum of input values multiplied by their corresponding weights. The checkpoin
 
 *(setting)* How many numbers describe each token in the residual stream. Most of the
 parameters grow with its square. See [embeddings](concepts/embeddings.md).
+
+### Word-level tokeniser
+
+A tokeniser that assigns one ID to each word in its vocabulary. A word outside that vocabulary may receive an unknown ID.
+
+### WordPiece
+
+A method that splits a word from left to right by taking the longest matching vocabulary piece at each position. If the pieces cannot cover the whole word, the word can receive a single unknown ID. [Hugging Face’s WordPiece guide](https://huggingface.co/learn/llm-course/en/chapter6/6)
 
 ### ZIM archive
 

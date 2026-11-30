@@ -25,12 +25,11 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
   training_loop: {
     title: "One training step, repeated",
     body: [
-      "Training is one small move made thousands of times. Each move is a *step*, and every step does the same four things:",
-      "1. **Take a batch.** Draw `batch_size` windows of `block_size` tokens from the training text. The inputs have shape `(B, T)`. The targets shift each window one token forward, so there are `T` real next tokens to predict in each window.",
-      "2. **Forward.** Run the inputs through the model to get a score for every token of the vocabulary at every position, `(B, T, V)`, and measure how wrong the guesses were: the *loss*, one number.",
-      "3. **Backward.** `loss.backward()` works out, for every one of the model's numbers, which way and how strongly it should move to make the loss a little smaller: its *gradient*.",
-      "4. **Update.** The lab can shrink large gradients before passing them to AdamW. AdamW combines the latest gradients with earlier ones to calculate the updates. The learning rate scales those updates.",
-      "The examples tell the model which token came next. It practises using the supplied text and the model's chosen architecture.",
+      "Imagine covering the **t** in **cat**. A model that reads one letter at a time can use **ca** to guess what comes next. Uncover the letter and you have something to learn from.",
+      "1. **Gather examples.** A batch is a group of short stretches of the training text. Each place in each stretch has an answer, the token that follows it in the text.",
+      "2. **Make the guesses.** The model gives each possible next token a score. The less chance its scores give the actual next token, the larger the penalty. The average penalty for the batch is its loss.",
+      "3. **Work backwards.** Calculate how a tiny change to each weight would affect this loss. These sensitivities are the gradients.",
+      "4. **Adjust the weights.** The optimiser, AdamW, uses the current gradients and its history to update the model’s numbers. The learning rate controls the size of the update. This finishes one step. The next batch uses the updated weights.",
       "Each step's loss is measured on the batch it used and can jump as the examples change. At each evaluation the lab averages the loss over 20 batches from each split, writes a sample and records weight and gradient statistics.",
       "Try the Tiny preset first. Compare two runs with the same text and seed, changing one setting. Use the measured time and validation loss to see what changed.",
     ].join("\n\n"),
@@ -39,8 +38,10 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
   loss: {
     title: "The loss, and how to read its curve",
     body: [
-      "The loss is *cross-entropy*: at every position, minus the natural log of the probability the model gave to the token that really came next, averaged over all `B × T` positions of the batch. A model that is sure and right scores 0. Giving the right token a probability of 0.5 costs `-ln 0.5 ≈ 0.69`; a probability of 0.01 costs `4.6`.",
-      "**The dashed line** is the uniform reference, `ln V`, where `V` is the vocabulary size. Giving every token probability `1 / V` produces exactly that loss. Fresh random weights can already give different probabilities to different tokens, so measure their starting loss. A loss below the line beats the uniform guess on the measured positions. To test how well patterns carry to new text, measure several comparable checkpoints on held-back examples. The exponential of a loss of 1.5 is about 4.5, the size of a uniform choice giving the same loss.",
+      "Suppose the text is **cat** and the model reads one letter at a time. After **ca**, the answer in this example is **t**. How much chance did the model give that letter before it saw the answer?",
+      "Imagine two guesses. One gives **t** a **50%** chance. The other gives it just **1%**, putting almost all its confidence elsewhere. The second guess gets a much larger penalty. Giving the actual letter a 100% chance would earn the smallest possible penalty, zero.",
+      "The lab does this at each place in a group of text examples, called a **batch**. The **loss** is the average of those penalties. Even if the most likely letter stays the same, its chance can change, so counting wrong guesses gives a different measurement. During training the lab adjusts the model’s weights, the numbers it uses to make the next batch of guesses.",
+      "**The dashed line** shows what happens if every possible token gets an equal chance. A loss below that line beats that simple guess on these examples. A fresh model can start above or below the line.",
       "**Three lines:** the faint one is each update's loss on that step's batch. The other two average 20 batches from the training split and 20 from the held-back validation split. The sampled windows are the same at each evaluation of the run.",
       "**Reading them together:**",
       "- Both falling: the measured predictions improved on the practice text and the held-back windows. Check how representative those windows are of the text you want to predict.",
@@ -48,6 +49,7 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
       "- Both flat: compare a longer run or a different learning rate with the same starting settings and data.",
       "- A jump shows a higher measured loss. Compare the per-step batch readings with the repeated evaluation windows before changing the setup.",
       "Read the loss beside samples from the same run. Loss scores the probability of known next tokens. To test whether a response is correct or useful, define and measure that separately.",
+      "**How the penalty is calculated.** The rule is called cross-entropy. For the actual next token’s chance `p`, its penalty is `−ln(p)`. Here `ln` means natural logarithm. For 50% the penalty is `−ln(0.5) ≈ 0.69`, and for 1% it is `−ln(0.01) ≈ 4.61`. Average over all the token positions in the batch. With a vocabulary of `V` tokens, equal chances give `ln(V)`. A loss of 1.5 corresponds to a uniform choice among about 4.5 possibilities.",
       "Try the log scale: early on the loss falls fast and late changes are small; on a log scale the late part is easier to see.",
     ].join("\n\n"),
     excerpt: "loss",
@@ -172,9 +174,10 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
   one_step_forward: {
     title: "Forward: the loss at every position",
     body: [
-      "The inputs go through the model, which gives a score (a *logit*) for every token of the vocabulary at every position: `(B, T, V)`. At each position, softmax turns the scores into probabilities, and the loss there is minus the natural log of the probability given to the target: `−ln p(target)`. It is 0 when the model was sure and right, `−ln 0.5 ≈ 0.69` for a half chance, `−ln 0.01 ≈ 4.6` for a 1 in 100.",
-      "The step's loss is the **average over every position** of the batch, all `B × T` of them: `F.cross_entropy` flattens the batch to `B × T` rows of `V` scores and takes the mean. That one number is where backpropagation starts. The four windows shown have an average of their own, which is close to the batch's loss but not the same, since the batch has more windows.",
-      "**The shading** puts each position's loss on its target token: stronger colour is a higher loss, a worse guess. They are the same cross-entropies, before they were averaged. Choose a token to read its loss and the probability it stands for, `p = e^(−loss)`.",
+      "Pick one target token, the piece that actually came next in the text. Suppose a character model has seen **ca** and the target is **t**. Giving **t** a 50% chance earns a smaller penalty than giving it a 1% chance. Stronger shading marks a larger penalty. Choose a token to see the chance behind its shading.",
+      "The average penalty for all the guesses in the batch is the step’s loss. The next part of training works backwards from this number to calculate how the weights affected it. The display shows up to four windows, so its visible examples can have a different average from the full batch.",
+      "**The calculation.** At each position the model gives a raw score (a logit) to each possible next token. Softmax converts the scores into chances. Cross-entropy gives the target’s chance `p` a penalty of `−ln(p)`, where `ln` is the natural logarithm. For 50% that costs about 0.69, for 1% about 4.61, and for certainty about the correct answer exactly zero. To recover the chance from one token’s penalty, use `p = e^(−loss)`.",
+      "There are `B` windows in the batch, `T` positions per window and `V` scores per position. The lab reshapes these into `B × T` rows of `V` scores and passes them to `F.cross_entropy`, which averages the penalties.",
       "For comparison, equal probabilities of `1 / V` score `ln V` everywhere. Fresh weights can produce a different loss. If the run uses dropout, the forward pass uses it too, so the forward loss can depend on which values were dropped.",
       "Try finding the positions that cost most: often the first letter of a new word, where many continuations are possible.",
     ].join("\n\n"),

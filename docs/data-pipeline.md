@@ -15,6 +15,12 @@ same seed. Everything below is in your data folder, under `datasets/<id>/`; the
 dataset's **Pipeline** endpoint (`GET /api/datasets/<id>/pipeline`) shows each stage of
 your own dataset with its counts, sizes and an example of each file format.
 
+Open a dataset and choose **View data** to read its saved training or validation
+text in order, 512 characters at a time. On a ready tokeniser’s page, **View
+dataset as tokens** opens the same text. Choose **Tokenise this page** to see
+the pieces and their ids. For a byte-pair tokeniser, encoding a page on its own
+can change the pieces at its edges. The count covers the displayed text.
+
 ## 1. Sources
 
 What a dataset is made from: folders, uploads, pasted text, the built-in sample, web

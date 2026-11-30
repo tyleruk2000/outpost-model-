@@ -13,9 +13,11 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
+import { TokeniserDataViewer } from "../datasets/DataViewer";
 import { datasetQuery } from "../datasets/queries";
 import { EncodeBox } from "./EncodeBox";
 import { MergeReplay } from "./MergeReplay";
+import { OtherTokenisers } from "./OtherTokenisers";
 import { mergesQuery, tokeniserQuery, typeLabel } from "./queries";
 import { FALLBACK_TEXT, sampleSentence } from "./sampleText";
 import { StatusWord, TrainingProgress } from "./TokeniserStatus";
@@ -33,7 +35,7 @@ function Workbench({ tokeniser, initialText }: { tokeniser: TokeniserInfo; initi
 
   return (
     <>
-      <EncodeBox tokeniserId={tokeniser.id} text={text} settledText={settled} onTextChange={setText} />
+      <EncodeBox tokeniser={tokeniser} text={text} settledText={settled} onTextChange={setText} />
       {bpe ? (
         merges.isPending ? (
           <Loading label="Loading the merges" />
@@ -103,6 +105,7 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
         </div>
       </dl>
 
+      {tokeniser.status === "ready" && <TokeniserDataViewer key={tokeniser.id} tokeniser={tokeniser} />}
       {tokeniser.status === "training" ? (
         <section className="section" aria-label="Training">
           <TrainingProgress id={tokeniser.id} />
@@ -126,6 +129,7 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
         <h2 className="section__title" id="tokeniser-project">Where this fits in a real project</h2>
         <p>Applications that use an existing model use its matching tokeniser: changing the list would change what its numbers refer to. Text goes in as ids; predicted ids turn back into text. In this lab you make both parts yourself, so the next step after a tokeniser is ready is choosing it with its dataset on <Link to="/train">Train</Link>.</p>
         <p className="section__note">Self-check: if two tokenisers give a piece different ids, why can’t you swap them under the same trained model?</p>
+        <OtherTokenisers />
       </section>
     </>
   );

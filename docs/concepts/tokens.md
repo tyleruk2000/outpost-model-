@@ -28,7 +28,7 @@ learn spelling as well as language.
 
 ### Byte-pair encoding
 
-BPE starts from bytes, not characters. Text is stored as UTF-8, where an English letter
+The lab’s BPE starts from bytes. Text is stored as UTF-8, where an English letter
 is one byte and an accented letter or an emoji is two to four. The 256 possible bytes
 are ids 0 to 255, so BPE can represent any text at all and has no unknown token.
 

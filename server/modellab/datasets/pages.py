@@ -1,0 +1,153 @@
+"""Read a page of the logical saved split, resuming in its file or Parquet group."""
+import codecs
+import hmac
+import json
+import os
+import secrets
+from contextlib import closing, contextmanager
+from pathlib import Path
+
+from modellab.datasets import builds, records
+from modellab.datasets.export_read import record_groups
+from modellab.datasets.linked import version
+from modellab.datasets.store import _dataset_folder, get_dataset, split_source
+from modellab.errors import LabError
+
+PAGE_CHARS = 512
+_CURSOR_KEY = secrets.token_bytes(32)
+
+
+def _stale():
+    return LabError("data_page_changed", "This page no longer matches the saved split.",
+                    "Start again from its first page.", status=409)
+
+
+def _unavailable():
+    return LabError("split_unavailable", "The saved dataset text could not be read.",
+                    "Check that the dataset files are available.", status=409)
+
+
+def _signature(context, payload):
+    return hmac.digest(_CURSOR_KEY, f"{context}:{payload}".encode(), "sha256").hex()
+
+
+def _legacy(file, position):
+    node = os.fstat(file.fileno())
+    file_version = version(node)
+    offset = 0
+    if position is not None:
+        offset, saved = position
+        if saved != file_version or not 0 <= offset < node.st_size:
+            raise _stale()
+    file.seek(offset)
+    raw = file.read(4 * PAGE_CHARS)
+    end = offset + len(raw) == node.st_size
+    text = codecs.getincrementaldecoder("utf-8")().decode(raw, final=end)[:PAGE_CHARS]
+    following = offset + len(text.encode("utf-8"))
+    if version(os.fstat(file.fileno())) != file_version:
+        raise _stale()
+    return text, [following, file_version] if following < node.st_size else None
+
+
+def _records(data, source, position):
+    # A cursor records where to start in a single group, including the document
+    # immediately before that group so a cross-group join retains its blank line.
+    file, group, skip, previous, saved_version = position or [0, 0, 0, None, None]
+    open_version = None
+
+    @contextmanager
+    def guard(index, stream):
+        nonlocal open_version
+        open_version = version(os.fstat(stream.fileno()))
+        if index == file and saved_version is not None and saved_version != open_version:
+            raise _stale()
+        try:
+            yield
+        finally:
+            if version(os.fstat(stream.fileno())) != open_version:
+                raise _stale()
+
+    current = {"file": file, "group": group}
+    parts, remaining = [], PAGE_CHARS
+    with closing(record_groups(data, source["files"], source["split"], current, guard=guard)) as groups:
+        for rows, following in groups:
+            before_group, index = previous, 0
+            for row in rows:
+                piece = row["text"]
+                if previous is not None and previous != row["doc_index"]:
+                    piece = records.SEPARATOR + piece
+                previous = row["doc_index"]
+                part = piece[max(0, skip - index):]
+                index += len(piece)
+                if part and remaining:
+                    parts.append(part[:remaining])
+                if len(part) > remaining:
+                    within = index - len(part) + remaining
+                    return "".join(parts), [current["file"], current["group"], within, before_group, open_version]
+                remaining -= len(part)
+            if skip > index:
+                raise _stale()
+            current, skip = following, 0
+    return "".join(parts), None
+
+
+def _worker(manifest, out, progress, *, source, position, start):
+    try:
+        with _dataset_folder(Path(source["directory"])) as folder:
+            if source["files"] is None:
+                with folder.open(f"{source['split']}.txt", "rb") as file:
+                    text, following = _legacy(file, position)
+            elif source["files"]:
+                with folder.folder(records.DATA_FOLDER) as data:
+                    text, following = _records(data, source, position)
+            else:
+                text, following = "", None
+        end = start + len(text)
+        if (end > source["chars"] or (following is None) != (end == source["chars"])):
+            raise _unavailable()
+    except LabError as error:
+        if error.code == "data_page_changed":
+            raise
+        raise _unavailable() from error
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise _unavailable() from error
+    (out / "result.json").write_text(json.dumps({"text": text, "following": following}), encoding="utf-8")
+
+
+def read_page(data_dir, dataset_id, split, cursor):
+    """Read the first page or resume a position previously issued for this split."""
+    info = get_dataset(data_dir, dataset_id)
+    # Bind a continuation to the exact manifest representation. Conversion can
+    # preserve the text fingerprint while changing all its physical positions.
+    try:
+        source = split_source(data_dir, info, split, stored=True)
+        shards = [(entry["path"], entry["sha256"]) for entry in source["files"] or []]
+    except (TypeError, KeyError, ValueError) as error:
+        raise _unavailable() from error
+    context = json.dumps([dataset_id, split, info.format_version, info.fingerprint, source["chars"], shards])
+    start, position = 0, None
+    if cursor is not None:
+        signature, _, payload = cursor.partition(".")
+        if not hmac.compare_digest(signature.encode(), _signature(context, payload).encode()):
+            raise _stale()
+        start, position = json.loads(payload)
+        if not 0 < start < source["chars"]:
+            raise _stale()
+    try:
+        result = builds.read_split_in_child(_worker, dict(source=source, start=start, position=position),
+                                            busy_code="data_page_busy")
+    except LabError as error:
+        if error.code == "data_page_changed":
+            raise _stale() from error
+        if error.code == "split_unavailable":
+            raise _unavailable() from error
+        if error.code == "dataset_failed":
+            raise LabError("data_page_failed", "The reader could not finish this page within its limits.",
+                           "Try again when the machine is less busy.", status=503) from error
+        raise
+    text, following = result["text"], result["following"]
+    next_cursor = None
+    if following is not None:
+        payload = json.dumps([start + len(text), following], separators=(",", ":"))
+        next_cursor = f"{_signature(context, payload)}.{payload}"
+    return {"start": start, "text": text, "next": next_cursor}

@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError
 
 from modellab.config import REPO_ROOT
-from modellab.datasets import hub, outpost_mcp_routes, pipeline, search
+from modellab.datasets import hub, outpost_mcp_routes, pages, pipeline, search
 from modellab.datasets.builds import cancel_dataset, retry_dataset
 from modellab.datasets.cleaning import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
@@ -189,6 +189,13 @@ def sample(dataset_id: str, request: Request, split: Literal["train", "val"] = "
            chars: int = Query(512, ge=1, le=4096)) -> dict:
     """A bounded prefix of the stored split in Unicode characters."""
     return split_sample(request.app.state.data_dir, dataset_id, split, chars)
+
+
+@router.get("/api/datasets/{dataset_id}/data")
+def saved_data(dataset_id: str, request: Request, split: Literal["train", "val"] = "train",
+               cursor: str | None = Query(None, max_length=512)) -> dict:
+    """The next page of the saved training or validation text, in its original order."""
+    return pages.read_page(request.app.state.data_dir, dataset_id, split, cursor)
 
 
 @router.post("/api/datasets/{dataset_id}/search")

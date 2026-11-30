@@ -1,0 +1,23 @@
+.data-viewer,
+.data-viewer__results {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.data-viewer .field { max-inline-size: 16rem; }
+.data-viewer__buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.data-viewer__text,
+.data-viewer__pieces {
+  min-inline-size: 0;
+  max-block-size: 20rem;
+  overflow: auto;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+.data-viewer__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-normal);
+  background: var(--code-surface);
+}

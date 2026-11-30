@@ -1,0 +1,12 @@
+# Learning clarity and saved data viewer
+
+Owner requested visible reasons for the six workflow steps; real-world tokeniser alternatives and explicit attribution of Try it results; browsing saved dataset text and its tokenisation; N-gram navigation; diagrams explaining layers and training; and loss explained before its formula. Work remains on main under the owner’s later merge instruction.
+
+- Tokeniser teaching copy: separate author, root reviewed. Character and byte-based BPE remain the implemented options. Word, raw-byte, WordPiece and Unigram approaches are explained as not implemented. Typing applies saved rules and does not retrain. Focused 54 web tests and 21 documentation tests passed; final wording follow-up 18 tests passed.
+- N-gram navigation: root added a utility entry without changing the six numbered stages; 43 layout/routing tests passed.
+- Dataset viewer: 512-character pages of actual saved logical text with split and previous/next controls. The tokeniser viewer explicitly encodes the displayed page; it does not claim canonical full-stream BPE boundaries. Separate reviewer found three issues, all corrected and independently rechecked (six API and three UI tests). See viewer-review.md. Full browser checks on corrected source passed at 390/1440, with exact text and actual character-token IDs.
+- Training diagrams: separate author, root reviewed code and phone screenshot. Settings drive layer/head/width/context/step labels and disabled model components. Labelled illustrative character example and probability bars precede loss mathematics. 60 focused Train/OneStep tests, typecheck and private build passed. Keyboard, settings changes and both-theme browser checks passed at 390/1280.
+
+Combined gates underway on frozen source. No changes to Outpost or owner data. Existing staged Beads changes and unrelated untracked design remain untouched. Chat visual generation follow-up is filed as lab-qax, not implemented. Dataset resource report is lab-uop.
+
+Final combined gates passed: 2,406 server tests (five platform/opt-in skips), 1,062 web tests, typecheck and build. Evidence /private/tmp/modellab-handoff-gates-4qdqajvl. Full isolated browser gate passed all 22 journeys in 77.1 seconds; evidence /private/tmp/modellab-model-assets-browser-r87ryw8q. All 29 frozen product/doc/test files match the tested candidate. Viewer follow-up review approved with no unresolved findings; root reviewed teaching copy, training integration and screenshots.

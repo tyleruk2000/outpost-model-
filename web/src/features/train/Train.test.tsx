@@ -163,6 +163,28 @@ describe("Train", () => {
     expect(await screen.findByRole("heading", { name: "Nothing to train on yet" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "TensorFlow Playground" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Make a dataset" })).toHaveAttribute("href", "/datasets");
+    expect(screen.getByRole("region", { name: "How a layer fits into a prediction" })).toBeInTheDocument();
+  });
+
+  it("updates the layer diagram with the form and opens the worked examples", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes());
+    renderTrain();
+    const diagram = within(await screen.findByRole("region", { name: "How a layer fits into a prediction" }));
+    expect(diagram.getByText("Layer 2")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Small" }));
+    expect(diagram.getByText("Layer 4")).toBeVisible();
+    const block = diagram.getByText("Look inside one layer");
+    await user.click(block);
+    expect(diagram.getByText(/4 heads work side by side/)).toBeVisible();
+    await user.click(screen.getByRole("checkbox", { name: "No MLP" }));
+    expect(diagram.getByText(/The feed-forward part is switched off/)).toBeVisible();
+    const training = diagram.getByText("Follow one training step");
+    await user.click(training);
+    expect(diagram.getByText(/50% chance/)).toBeVisible();
+    expect(diagram.getByText(/1% chance/)).toBeVisible();
+    await user.clear(screen.getByLabelText("Layers"));
+    expect(diagram.queryByText("Layer 4")).toBeNull();
   });
 
   it("shows a field for every setting the kind lists, with its help", async () => {

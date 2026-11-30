@@ -5,13 +5,15 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { Link } from "react-router";
+import type { TokeniserInfo } from "../../api/types";
 import { charCount, formatCount, formatRatio } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { encodeQuery } from "./queries";
 
 export interface EncodeBoxProps {
-  tokeniserId: string;
+  tokeniser: TokeniserInfo;
   /** What is in the box now. */
   text: string;
   /** The text once typing has paused: the one sent to be encoded. */
@@ -19,8 +21,8 @@ export interface EncodeBoxProps {
   onTextChange: (text: string) => void;
 }
 
-export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: EncodeBoxProps) {
-  const encoded = useQuery({ ...encodeQuery(tokeniserId, settledText), enabled: settledText !== "", placeholderData: keepPreviousData });
+export function EncodeBox({ tokeniser, text, settledText, onTextChange }: EncodeBoxProps) {
+  const encoded = useQuery({ ...encodeQuery(tokeniser.id, settledText), enabled: settledText !== "", placeholderData: keepPreviousData });
   // The chosen token belongs to the text it was chosen in: once the answer for new text
   // arrives, index i would be a different token, so the choice lapses.
   const [selection, setSelection] = useState<{ text: string; index: number } | null>(null);
@@ -91,7 +93,14 @@ export function EncodeBox({ tokeniserId, text, settledText, onTextChange }: Enco
       <h2 className="section__title" id={`${boxId}-title`}>
         Try it
       </h2>
-      <p className="section__note">First experiment: type “hello hello”, then add a space or change one letter. Watch the pieces and their count change. Choose a piece to see its id; repeated identical pieces use the same id. This only cuts up your text; it does not ask a model to write anything.</p>
+      <p className="section__note">
+        See the input a model would receive. This tokeniser learned from <Link to={`/datasets/${tokeniser.dataset_id}`}>its dataset’s training text</Link>.{" "}
+        {tokeniser.type === "char"
+          ? "It looks up each character you type in its saved vocabulary. Any unseen character gets the unknown ID."
+          : "It starts with the bytes of whatever you type and applies its saved merges in the order it learned them."}
+        {" "}These results come from this saved tokeniser. Typing here does not retrain the tokeniser or the language model, or ask the model for a reply.
+      </p>
+      <p className="section__note">Try “hello heloo”. Compare the two spellings and look for the space. Choose a piece to see its ID. Identical pieces share an ID.</p>
       <label className="field">
         <span className="field__label">Text to tokenise</span>
         <textarea

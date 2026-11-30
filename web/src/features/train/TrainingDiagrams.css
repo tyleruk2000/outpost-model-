@@ -1,0 +1,86 @@
+.training-diagrams,
+.training-diagrams__detail {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.training-diagrams h2 { font-size: var(--text-lg); }
+
+.training-diagrams__path {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.training-diagrams__path > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.training-diagrams__path > li + li::before {
+  position: absolute;
+  content: "→" / "";
+  inset-inline-end: 100%;
+  inline-size: var(--space-4);
+  text-align: center;
+  color: var(--section-accent);
+}
+
+.training-diagrams__path strong,
+.training-diagrams__loss figcaption { color: var(--section-accent); }
+
+.training-diagrams__path samp { font: var(--weight-medium) var(--text-lg) var(--font-mono); }
+.training-diagrams__stack {
+  display: grid;
+  gap: var(--space-1);
+}
+.training-diagrams__stack > span {
+  padding-inline: var(--space-2);
+  background: var(--section-wash);
+  border-inline-start: var(--focus-width) solid var(--section-accent);
+}
+
+.training-diagrams summary {
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+  padding-block: var(--space-2);
+  border-block-start: var(--line-width) solid var(--line-2);
+}
+
+.training-diagrams__loss { display: grid; gap: var(--space-2); margin: 0; }
+.training-diagrams__loss > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.training-diagrams__loss meter { inline-size: 6rem; accent-color: var(--section-accent); }
+
+@media (max-width: 64rem) {
+  .training-diagrams__path { grid-template-columns: minmax(0, 1fr); }
+  .training-diagrams__path > li {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .training-diagrams__path > li > :nth-child(2):not(:last-child) { grid-column: 1; grid-row: 2; }
+  .training-diagrams__path > li > :last-child:not(:first-child) { grid-column: 2; grid-row: 1 / span 2; }
+  .training-diagrams__path > li + li::before {
+    content: "↓" / "";
+    inset-inline: var(--space-3) auto;
+    inset-block-end: 100%;
+    line-height: var(--space-4);
+  }
+}

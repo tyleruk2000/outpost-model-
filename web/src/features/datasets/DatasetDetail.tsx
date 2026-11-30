@@ -7,6 +7,7 @@ import { charCount, formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { BuildProgress, DatasetActions } from "./DatasetBuild";
+import { DataViewer } from "./DataViewer";
 import { DatasetExport } from "./DatasetExport";
 import { DatasetSplitNote } from "./DatasetSplitNote";
 import { DatasetStory } from "./DatasetStory";
@@ -54,11 +55,12 @@ function Overview({ dataset }: { dataset: DatasetInfo }) {
   </>;
 }
 
-const views = ["Overview", "Statistics", "Pipeline", "Export"] as const;
+const views = ["Overview", "View data", "Statistics", "Pipeline", "Export"] as const;
+const viewKey = (name: typeof views[number]) => name === "View data" ? "data" : name.toLowerCase();
 
 function DetailBody({ info }: { info: DatasetInfo }) {
   const [params] = useSearchParams();
-  const view = views.find((name) => name.toLowerCase() === params.get("view")) ?? "Overview";
+  const view = views.find((name) => viewKey(name) === params.get("view")) ?? "Overview";
   return <>
     <p className="dataset-meta">
       <span className={`status status--${info.status ?? "ready"}`}>{datasetStateLabel(info)}</span>
@@ -71,9 +73,10 @@ function DetailBody({ info }: { info: DatasetInfo }) {
     {datasetIsReady(info) ? <>
       <nav aria-label="Dataset views" className="dataset-views">
         {views.map((name) => <Link key={name} aria-current={name === view ? "page" : undefined}
-          to={name === "Overview" ? { search: "" } : { search: `?view=${name.toLowerCase()}` }}>{name}</Link>)}
+          to={name === "Overview" ? { search: "" } : { search: `?view=${viewKey(name)}` }}>{name}</Link>)}
       </nav>
       {view === "Overview" && <Overview dataset={info} />}
+      {view === "View data" && <DataViewer datasetId={info.id} />}
       {view === "Statistics" && <Stats dataset={info} />}
       {view === "Pipeline" && <Pipeline dataset={info} />}
       {view === "Export" && <DatasetExport dataset={info} />}
