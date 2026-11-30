@@ -127,3 +127,13 @@ Whole-plan review at adb20c7 found two important admission gaps: a same-size loc
 Ruling: verify the actual opened cached bytes against the encoder-recorded checksums and vocabulary for new verified evidence and evaluation reopen; enforce the existing picker's tokeniser ownership condition in fit admission. These strengthen the plan's actual-input and privacy contracts without changing legacy model claims. A digest check detects accidental or partial changes; it does not authenticate an attacker who can rewrite every source and manifest consistently.
 
 Final review declined items: accept the separate reviews for unrelated interleaved features; retain the disclosed unmeasured trained-8192-BPE capacity case; local consistency is not hostile-manifest authentication; GPU, physical touch devices and remote installations remain unverified, with no release claims for those checks.
+
+Final fix wave, adb20c7..cfaaf27: both important findings independently addressed, no new breakage. Root reproduced all nine new cases passing (2.10 seconds); author focused gate passed 289 with one platform skip. Re-review checked additional differing physical-shard and immutable-buffer boundaries in uint16 and uint32. See final-fix-report.md and final-rereview-1.md. No further fix wave needed.
+
+Complete frozen gates on cfaaf27 passed 2,400 server tests (5 skips), 1,056 web tests, typecheck and build. Evidence: /private/tmp/modellab-handoff-gates-gp6q6hhw. Final browser gate is underway; release follows that result.
+
+## Completed slice
+
+All six tasks, their follow-up findings and lab-4gh.1.1 are complete. The broader lab-4gh.1 remains open for other model families. Final full browser gate passed all 21 journeys in 61.2 seconds, including both N-gram journeys, on the exact reviewed product bytes of cfaaf27. Evidence: /private/tmp/modellab-model-assets-browser-08zf0l8y. No unresolved review findings. The branch and workspace are preserved; no PR, merge or push. Owner preview rollout is the last operational step.
+
+Supported measurements and limitations remain those in the guide: complete pinned documentation with character and stock 1,024-entry BPE tokens, measured sparse-count capacity, adjustable bounded interactive generation, and up to 128 identical held-back targets for comparison. These do not establish answer quality or a production Outpost improvement. The embedding design remains proposed and awaits the owner's separate agreement.

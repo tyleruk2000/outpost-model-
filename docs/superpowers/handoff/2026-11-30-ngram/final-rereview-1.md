@@ -1,0 +1,14 @@
+# N-gram final fix re-review, round 1
+
+**Both Important findings are addressed.** I compared `adb20c7` with `cfaaf27`, verified all ten frozen file hashes from the fix report and checked the changed production and regression-test paths.
+
+1. **Encoder checksums and input identity — ADDRESSED.** Each prepared split retains its opening inventory. Shard size and the array or memory map come from the same open descriptor. Evidence capture consumes bounded slices of that reader, checks the native little-endian bytes against each recorded shard checksum, checks every ID against the frozen vocabulary and computes one continuous canonical little-endian uint32 digest for the split. The read-only evaluation loader retains its physical shard lengths and checksums alongside the immutable buffers used for scoring. Checks precede N-gram publication, verified GPT admission and continuation rewind. The new regressions show that restoring a pathname after opening damaged data cannot make a resident or mapped reader pass. For both train and validation, a same-size edit is refused by both new fits. Restoring the encoder output allows a real paired score whose target digest and first eight IDs agree with an independent encoding of the original text.
+2. **Tokeniser ownership and private continuation — ADDRESSED.** The N-gram fit compares the selected dataset ID with the owner in the already opened tokeniser catalogue entry. A missing or different owner yields a specific remedy before reading vocabulary bytes, opening the model collection or encoding either split. The regression uses a private BPE tokeniser and a public dataset, observes the refusal and confirms both the encoded cache and saved model are absent. Matching private fits retain the saved privacy mark. The existing source-removal case exercises both the confirmation requirement and a successful confirmed continuation.
+
+**Verification.** The author reports 289 focused passes and one Linux-only skip on macOS. The controller independently reran all nine new cases and reports nine passes. I also checked the new reader directly with 100,013 IDs in each of two storage widths, uint16 and uint32. I used distinct shard, immutable buffer and hash-chunk boundaries, an empty shard and IDs above 65,535 in the uint32 case. Both canonical digests matched an independent one-shot calculation.
+
+**New breakage in the fix:** None found. The existing replacement-file contract for an active mapped GPT input still applies. Evaluation scores from its immutable buffers.
+
+**Declined to judge:** Unchanged features and capacity measurements were outside this scoped fix re-review.
+
+**Local-release verdict:** Approved subject to the controller’s complete frozen repository and browser gates on `cfaaf27`. The server gate was still running when I signed this review.
