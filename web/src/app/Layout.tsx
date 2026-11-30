@@ -9,9 +9,9 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
-import { activeRun, runsQuery, systemQuery } from "../api/queries";
+import { activeRun, readOnlyRunsQuery, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
 import { useAccessRequired } from "../features/access/session";
 import { AccessPage } from "../features/access/AccessPage";
@@ -37,13 +37,11 @@ function useLiveQueries(): void {
   const client = useQueryClient();
   useLiveEvents(
     (event: LabEvent) => {
-      if (event.type === "run.step") {
-        client.setQueryData<RunInfo[]>(runsQuery.queryKey, (runs) =>
+      for (const { queryKey } of [runsQuery, readOnlyRunsQuery]) {
+        if (event.type === "run.step") client.setQueryData<RunInfo[]>(queryKey, (runs) =>
           runs?.map((run) => (run.id === event.run_id ? { ...run, step: event.step } : run)),
         );
-      }
-      if (event.type === "run.eval") {
-        client.setQueryData<RunInfo[]>(runsQuery.queryKey, (runs) =>
+        if (event.type === "run.eval") client.setQueryData<RunInfo[]>(queryKey, (runs) =>
           runs?.map((run) =>
             run.id === event.run_id ? { ...run, last_train_loss: event.train_loss, last_val_loss: event.val_loss } : run,
           ),
@@ -94,8 +92,8 @@ function DeviceBadge() {
 
 const STATUS_LABELS: Record<string, string> = { running: "Running", paused: "Paused", queued: "Queued" };
 
-function ActiveRun() {
-  const runs = useQuery(runsQuery);
+function ActiveRun({ readOnly }: { readOnly: boolean }) {
+  const runs = useQuery<RunInfo[]>(readOnly ? readOnlyRunsQuery : runsQuery);
   const run = activeRun(runs.data);
   if (runs.isError) {
     return (
@@ -161,7 +159,9 @@ export function Layout() {
 function LabLayout() {
   useLiveQueries();
   const system = useQuery(systemQuery);
-  const current = currentNavItem(useLocation().pathname);
+  const { pathname } = useLocation();
+  const current = currentNavItem(pathname);
+  const readOnly = useMatch("/ngram/:modelId?") !== null;
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -175,8 +175,8 @@ function LabLayout() {
           {system.data?.machine && <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>}
           {system.data?.network && <span className="header-item__label">Network mode</span>}
           <LiveConnectionNotice />
-          <ActiveRun />
-          <HardwareMeter />
+          <ActiveRun readOnly={readOnly} />
+          <HardwareMeter readOnly={readOnly} />
           <DeviceBadge />
         </div>
         <ThemeSwitch />

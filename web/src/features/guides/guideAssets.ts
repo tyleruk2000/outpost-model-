@@ -7,7 +7,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../docs/superpowers/handoff/2026-11-29-deeper-look/task-27-report.md",
   "../../../../docs/superpowers/specs/2026-11-28-model-lab-design.md",
   "../../../../examples/README.md",
-  "../../../../examples/attention_numpy.py",
+  "../../../../examples/{attention_numpy,ngram_baseline}.py",
   "../../../../examples/standard_tools/{README.md,pyproject.toml,train.py,adapt.py,inspect_saved.py}",
   "../../../../exercises/{01_char_tokeniser,02_bpe_merge_step,03_embeddings,04_one_attention_head,05_causal_mask,06_multi_head_attention,07_mlp,08_block,09_full_model,10_loss,11_training_step,12_sampling}/exercise.py",
   "../../../../exercises/{solutions,train_model}.py",

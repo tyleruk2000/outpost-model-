@@ -109,6 +109,7 @@ export function TrainScreen() {
         element={
           <Page title="Train" guide="train" lede="Set up and start a new experiment. Follow its progress and saved results in Runs.">
             <Tabs />
+            <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>
             {form}
             <SeeElsewhere topic="training" />
             <div className="explain-pair">

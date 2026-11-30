@@ -20,6 +20,12 @@ export const runsQuery = {
   queryFn: ({ signal }: Signal) => api.get<RunInfo[]>("/api/runs", { signal }),
 };
 
+/** Saved headers only. Interrupted weight operations stay pending until ordinary Runs recovery. */
+export const readOnlyRunsQuery = {
+  queryKey: ["runs", "read-only-catalogue"] as const,
+  queryFn: ({ signal }: Signal) => api.get<RunInfo[]>("/api/runs?read_only=true", { signal }),
+};
+
 /**
  * The run training now (or paused part-way), if any: only one trains at a time. With
  * none, the next in the queue. The list is newest first, so a run queued behind the

@@ -66,8 +66,9 @@ be strong on recurring local phrases. Questions that need a qualifier
 many words earlier expose its short context. Score those separately
 from overall next-token loss.
 
-**Planned lab.** The in-app n-gram baseline is tracked as `lab-4gh.1.1`.
-The example above runs independently.
+In [N-gram lab](http://127.0.0.1:8321/ngram) you can fit a bigram or trigram to your own prepared data, inspect each count and compare it with a saved GPT. The short-history GPT sees exactly the same recent tokens as the baseline. A second pass gives those same weights their saved context window. The [worked counting lesson](../concepts/ngram-baseline.md) shows a real export and how to reproduce its score in Python.
+
+Choose the source to match the question. A local folder can hold a checkout of Outpost’s documentation or another collection of your choice. The **Outpost MCP** source saves selected passages returned by a running Outpost server, with their provenance. Its contents reflect that capture. Evaluate a next-token suggestion on held-back tokens, and a document assistant separately on answers, retrieval and citations. [Dataset sources](../data-pipeline.md)
 
 ## Batch, measure and save a training run
 

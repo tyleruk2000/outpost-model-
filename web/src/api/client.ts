@@ -111,6 +111,11 @@ export const api = {
   get<T>(path: string, options: RequestOptions = {}): Promise<T> {
     return request<T>("GET", path, undefined, options);
   },
+  /** Download the exact bytes of an explicitly requested export. */
+  async getBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+    const response = await send(path, { method: "GET", signal: options.signal ?? null });
+    return response.blob();
+  },
   /** POST `body` as JSON to `path` and return the JSON answer; throws `ApiError` if refused. */
   post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("POST", path, body, options);

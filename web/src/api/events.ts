@@ -14,6 +14,7 @@
  */
 
 import { api } from "./client";
+import { readOnlyRunsQuery } from "./queries";
 import type { QueryKey } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { LabEvent } from "./types";
@@ -183,15 +184,14 @@ export interface RefreshFilter {
 export function queriesToRefresh(event: LabEvent): RefreshFilter[] {
   const type: string = event.type;
   if (PROGRESS_EVENTS.has(type)) return [];
-  if (event.type === "storage.progress" && event.status !== "running") {
-    return [{ queryKey: ["runs"], exact: true }, { queryKey: ["runs", event.run_id], exact: true }];
-  }
+
   if (event.type === "dataset.ready" || event.type === "dataset.failed") {
     return [{ queryKey: ["datasets"], exact: true }, { queryKey: ["datasets", event.dataset_id], exact: true }];
   }
-  if (event.type === "run.checkpoint") {
+  if (event.type === "run.checkpoint" || (event.type === "storage.progress" && event.status !== "running")) {
     return [
       { queryKey: ["runs"], exact: true },
+      { queryKey: readOnlyRunsQuery.queryKey, exact: true },
       { queryKey: ["runs", event.run_id], exact: true },
     ];
   }

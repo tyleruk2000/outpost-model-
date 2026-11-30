@@ -100,6 +100,7 @@ data/
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
 │   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
+├── ngram/<id>.json       a saved count model, frozen tokeniser and both split fingerprints
 ├── experiments/
 │   └── <id>.json          a guided experiment started: catalogue id, title, run ids, its wording then
 └── runs/<id>/
@@ -134,6 +135,8 @@ is described in [the data pipeline](data-pipeline.md).
 Files are written to a temporary name and renamed into place, and a dataset is built in
 a hidden staging folder and renamed, so a reader never sees half a file and a
 half-made item is never listed.
+
+Each N-gram fit writes one versioned JSON artefact under `ngram/`. Its header records the model ID, original dataset identity and privacy, tokeniser bytes, input fingerprints, smoothing amount and fit measurements. Ordered sparse rows hold histories, their totals and positive next-token counts. Publication validates a temporary file before renaming it. An export downloads those same checked bytes. Inspection and generation can reopen that file independently. Held-back evaluation verifies the original catalogue, sources and encoded splits and, for a comparison, one saved causal GPT step. Evaluation results belong to the current job. [Count model guide](concepts/ngram-baseline.md)
 
 ## The API, in outline
 

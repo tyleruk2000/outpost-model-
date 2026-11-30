@@ -17,6 +17,8 @@ This removes the lab's datasets, tokenisers, training runs and checkpoints,
 experiments, temporary uploads, downloads and saved lab settings. You cannot undo
 this in the app. Save anything you want to keep before confirming.
 
+The preview counts saved N-gram models in `ngram/`. Reset removes that collection and clears its job state. Finish or cancel active work before previewing again. You can also delete a single saved count model in N-gram lab. To keep its counts and frozen tokeniser, export it outside the lab data folder first. To repeat its held-back score later, also preserve the original catalogue, source files and encoded token location. [Count model guide](concepts/ngram-baseline.md)
+
 For the Outpost recorder, the preview counts saved sessions in `captures/`. Reset removes their questions, supplied passages, model exchanges and saved Outpost answers, plus the paired `recorder/` preparation and ownership records. Stop the isolated setup and finish pending cleanup first. Configured Ollama model weights, the Outpost source checkout and the original documents supplied to the recorder are outside the recorder’s reset scope. [Export a capture before resetting](outpost-recorder.md#export-and-inspect-the-record-outside-the-lab)
 
 Your original source files outside the lab's data folder, external archive

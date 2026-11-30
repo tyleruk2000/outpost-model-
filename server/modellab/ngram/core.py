@@ -92,6 +92,7 @@ class CountModel:
         total = row.total if row else 0
         count = counts.get(candidate_id, 0)
 
+        # [excerpt: ngram_probability]
         # Add alpha to every token, including those never seen after this history.
         numerator = count + self.alpha
         denominator = total + self.alpha * self.vocab_size
@@ -103,6 +104,7 @@ class CountModel:
                 "count": target_count,
                 "probability": (target_count + self.alpha) / denominator,
             })
+        # [/excerpt]
         return {
             "history_ids": list(retained),
             "row_total": total,
@@ -207,6 +209,7 @@ def fit_counts(
         for value in chunk:
             target = _token_id(value, vocab_size)
             target = seen_ids.setdefault(target, target)
+            # [excerpt: ngram_fit]
             for length in range(1, len(history) + 1):
                 suffix = history[-length:]
                 row = rows.get(suffix)
@@ -219,6 +222,7 @@ def fit_counts(
                     row.total += 1
                     pair_count += previous == 0
             history = (*history, target)[-(order - 1):]
+            # [/excerpt]
             training_tokens += 1
             if should_stop and training_tokens % _STOP_INTERVAL == 0 and should_stop():
                 raise FitCancelled

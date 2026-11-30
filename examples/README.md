@@ -7,13 +7,13 @@ cd server
 uv run python ../examples/train_tiny.py
 ```
 
-Replace `train_tiny.py` with any script below. Each builds the lab's sample dataset
-in a temporary folder that Python removes when the script finishes. The examples
+Replace `train_tiny.py` with any script below. By default the scripts use temporary data that Python removes afterwards. The GPT examples use the lab’s built-in sample. The counting example uses a small sequence you can check by hand. The examples
 run on the CPU with a fixed seed. Each example that uses trained weights first runs
 the short training loop in `train_tiny.py`.
 
 | Script | What to look for |
 | --- | --- |
+| [ngram_baseline.py](ngram_baseline.py) | Reopen a count table, inspect seen and absent histories, make seeded draws and score held-back tokens. |
 | [train_tiny.py](train_tiny.py) | Draw batches from the training text, take 40 optimiser steps and save a checkpoint. The printed losses are from the first and last batches. |
 | [sample.py](sample.py) | Continue the same prompt with three combinations of temperature and top-k. |
 | [read_attention.py](read_attention.py) | Read one head's attention weights across “water”. Positions after the query receive zero weight. |
@@ -25,3 +25,11 @@ the short training loop in `train_tiny.py`.
 
 The [attention in NumPy guide](../docs/concepts/attention-in-numpy.md) walks through
 the arrays alongside the lab's PyTorch code.
+
+Open [N-gram lab](http://127.0.0.1:8321/ngram) to export your own counts. From
+`server/`, run `PYTHONPATH=. uv run --offline --no-sync python ../examples/ngram_baseline.py`
+for the worked fit. For a downloaded file add `--model /path/to/export.json
+--prompt-ids 1 2 --candidate 1 --seed 0`, substituting your own IDs. Add
+`--lab-data /path/to/original/lab/data` for verified held-back scoring. The
+[counting guide](../docs/concepts/ngram-baseline.md) explains the calculation
+and private-generation option.

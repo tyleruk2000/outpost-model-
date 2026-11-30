@@ -79,9 +79,9 @@ def _run(request: Request, run_id: str) -> dict:
 
 
 @router.get("/api/runs")
-def runs(request: Request) -> list[dict]:
-    """Every run, newest first."""
-    return [asdict(run) for run in _store(request).list()]
+def runs(request: Request, read_only: bool = False) -> list[dict]:
+    """Every run, newest first. Read-only metadata leaves interrupted weight operations untouched."""
+    return [asdict(run) for run in _store(request).list(read_only=read_only)]
 
 
 @router.post("/api/runs")

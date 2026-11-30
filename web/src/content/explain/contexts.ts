@@ -15,6 +15,36 @@ export interface ExcerptContext {
 }
 
 export const excerptContexts = {
+  ngram_fit: {
+    title: "Count a history and its next token",
+    trigger: "You choose Fit counts in the N-gram lab.",
+    location: "Count fitter on the local CPU",
+    input: "Ordered training IDs from the chosen dataset and fixed tokeniser.",
+    operation: "For each new ID, Python adds one to its count after each retained history and slides the history forward.",
+    output: "A sparse table of observed histories, next-token counts and row totals.",
+    next: "The lab saves the complete table and frozen tokeniser. A later prompt looks up a row.",
+    example: "Worked example: with training IDs `[2, 5, 2, 5]`, a bigram sees 5 following 2 twice and 2 following 5 once.",
+  },
+  ngram_probability: {
+    title: "Calculate a next-token probability",
+    trigger: "You choose Inspect counts with a prompt and an optional candidate ID.",
+    location: "Count lookup on the local CPU",
+    input: "The saved row’s counts, candidate ID, smoothing amount and vocabulary size.",
+    operation: "Python adds the smoothing amount to the selected count and divides by the row total plus the amount added across the whole vocabulary.",
+    output: "A fitted probability for each displayed candidate and the arithmetic for your selected token.",
+    next: "The lesson draws the probability bars and shows how the selected token got its chance.",
+    example: "Worked example: count 2, row total 3, smoothing 1 and four token IDs give `(2 + 1) / (3 + 4) = 3 / 7`.",
+  },
+  ngram_score: {
+    title: "Measure the loss on a real held-back token",
+    trigger: "You choose Score N-gram or Compare on the same targets.",
+    location: "Evaluation worker on the local CPU",
+    input: "The fitted count model and the exact ordered validation IDs checked against the saved fingerprints.",
+    operation: "At each target Python uses its preceding history to look up the fitted probability, then takes the negative natural logarithm.",
+    output: "One loss in nats for each target under the N-gram history policy.",
+    next: "The worker averages the losses. A paired comparison also evaluates the saved GPT with short and native histories on those same targets.",
+    example: "Worked example: a probability of 0.5 for the actual token gives `−ln(0.5)`, about 0.693 nats.",
+  },
   dataset_split: {
     title: "Split a document",
     trigger: "You choose Make dataset. The browser asks the lab to prepare your sources.",

@@ -1,0 +1,168 @@
+import { useEffect, useRef, useState } from "react";
+import { api, streamPost } from "../../api/client";
+import { BarList } from "../../components/BarList";
+import { ExplainPanel } from "../../components/ExplainPanel";
+import { LearningFlow } from "../../components/LearningFlow";
+import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
+import { ErrorState } from "../../components/StateViews";
+import { TokenStrip, visibleText } from "../../components/TokenStrip";
+import { modelPath, percentage, type ContinuationEvent, type Draw, type Inspection, type Limits, type Model } from "./api";
+
+function CountResult({ result }: { result: Inspection }) {
+  // Keep the token strip responsive for a long exact-ID transcript.
+  const visible = result.tokens.slice(-64);
+  const retained = visible.length - result.history_ids.length;
+  return <div className="ngram-result">
+    <h3>What the model looked up</h3>
+    {visible.length < result.tokens.length && <p>Showing the last {visible.length} of {result.tokens.length} submitted tokens. The highlighted ending is the complete history used for this lookup.</p>}
+    <TokenStrip tokens={visible} label="Submitted tokens" shades={visible.map((_, i) =>
+      i >= retained ? { step: 6, note: "Used as history" } : { step: null, note: "Outside the history" })} />
+    <p>History used, in order: <strong>{result.history_ids.join(", ")}</strong>. Each box above shows a token and its ID. ␣ marks a space and ↵ a new line.</p>
+    <LearningFlow label={'Chance of ' + visibleText(result.candidate_text) + ' (ID ' + result.candidate_id + ')'} steps={[
+      { label: "Count the observations", detail: `This token followed the history ${result.candidate_count} times out of ${result.row_total} observed next tokens.` },
+      { label: "Give every token a share", detail: `For this token: ${result.candidate_count} + ${result.alpha} = ${result.numerator}. For the whole row: ${result.row_total} + ${result.alpha} × ${result.vocab_size} = ${result.denominator}.` },
+      { label: "Divide by the row total with smoothing", detail: `${result.numerator} / ${result.denominator} ≈ ${percentage(result.probability)}. Every token uses this same denominator.` },
+    ]} />
+    {result.row_total === 0 && <p>This history never occurred before a training target. Every token has the same chance, 1 / {result.vocab_size}.</p>}
+    {result.row_total > 0 && result.candidate_count === 0 && <p>This row exists, but the selected token never followed it. All of its probability comes from smoothing.</p>}
+    <h3>Most likely next tokens</h3>
+    <p>Each bar is a fitted probability. The labels give the observed counts before smoothing. Equal counts appear in token ID order.</p>
+    <BarList label="Fitted next-token probabilities" max={1} format={percentage} items={result.candidates.map(t => ({
+      key: String(t.id), label: `${visibleText(t.text)} · ID ${t.id} · count ${t.count}`, value: t.probability,
+    }))} />
+  </div>;
+}
+
+interface Transcript { text: string; ids: number[] }
+export function InspectCounts({ model, limits }: { model: Model; limits: Limits }) {
+  const [prompt, setPrompt] = useState("");
+  const [candidate, setCandidate] = useState("");
+  const [result, setResult] = useState<Inspection>();
+  const [transcript, setTranscript] = useState<Transcript>();
+  const [draws, setDraws] = useState<Draw[]>([]);
+  const [drawIndex, setDrawIndex] = useState(0);
+  const [count, setCount] = useState(0);
+  const [mode, setMode] = useState<"inspect" | "generate">();
+  const [failure, setFailure] = useState<{ cause: unknown; action: "inspect" | "generate"; draw?: Draw }>();
+  const [status, setStatus] = useState("");
+  const [seed, setSeed] = useState("0");
+  const [temperature, setTemperature] = useState("1");
+  const [topK, setTopK] = useState("");
+  const [budget, setBudget] = useState(String(limits.default_new_tokens));
+  const work = useRef<AbortController | null>(null);
+  const continueButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => work.current?.abort(), []);
+  const consent = usePrivateModelConsent(model.id, model.dataset_private ? {
+    code: "private_training_data", dataset_id: model.dataset_id, dataset_name: model.dataset_name,
+    message: `This model counted private writing from “${model.dataset_name}” and can repeat it word for word.`,
+  } : undefined);
+
+  function edit(text: string) {
+    work.current?.abort();
+    setMode(undefined); setFailure(undefined); setStatus(""); setResult(undefined);
+    setTranscript(undefined); setDraws([]); setPrompt(text);
+  }
+  const fitsPrompt = prompt.length > 0 && new TextEncoder().encode(prompt).length <= limits.max_prompt_bytes;
+  const validCandidate = candidate === "" || (Number.isInteger(Number(candidate)) && +candidate >= 0 && +candidate < model.vocab_size);
+  const validSampling = seed !== "" && Number.isSafeInteger(+seed) && temperature !== "" && Number.isFinite(+temperature) && +temperature >= 0 &&
+    Number.isInteger(+topK) && +topK >= 0 && +topK <= model.vocab_size && Number.isInteger(+budget) && +budget >= 1 && +budget <= limits.max_new_tokens;
+
+  async function inspect(draw?: Draw) {
+    work.current?.abort();
+    const controller = new AbortController();
+    work.current = controller;
+    setMode("inspect"); setResult(undefined); setFailure(undefined); setStatus("");
+    // Keep every ID in the transcript. For very long text, the service only needs the retained suffix.
+    const source = draw ? { ids: draw.history_ids } : transcript ? { ids: transcript.ids.slice(-limits.max_prompt_ids) } : { text: prompt };
+    const chosen = draw?.token.id ?? (candidate === "" ? undefined : +candidate);
+    try {
+      const response = await api.post<Inspection>(modelPath(model.id) + "/inspect", { ...source, candidate_id: chosen }, { signal: controller.signal });
+      if (!controller.signal.aborted) { setResult(response); setStatus("Count lookup complete."); }
+    } catch (cause) {
+      if (!controller.signal.aborted) setFailure({ cause, action: "inspect", draw });
+    } finally { if (!controller.signal.aborted) setMode(undefined); }
+  }
+
+  async function generate() {
+    work.current?.abort();
+    const controller = new AbortController();
+    work.current = controller;
+    setMode("generate"); setCount(0); setFailure(undefined); setStatus("");
+    // A four-ID suffix covers both the count history and the UTF-8 edit boundary.
+    const source = transcript ? { ids: transcript.ids.slice(-4) } : { text: prompt };
+    const received: Draw[] = [];
+    let complete = false;
+    try {
+      await streamPost<ContinuationEvent>(modelPath(model.id) + "/continue", {
+        ...source, seed: +seed, temperature: +temperature, top_k: topK === "" ? null : +topK,
+        max_new_tokens: +budget, confirm_private: consent.confirmed,
+      }, event => {
+        if (controller.signal.aborted) return;
+        if ("token" in event) {
+          received.push(event);
+          setCount(received.length);
+        } else if ("done" in event) {
+          complete = true;
+          const old = Array.from(transcript?.text ?? "");
+          const text = transcript ? old.slice(0, old.length - event.text_edit.remove_chars).join("") +
+            Array.from(event.text).slice(event.text_edit.append_from).join("") : event.text;
+          const ids = transcript ? transcript.ids.concat(received.map(d => d.token.id)) : event.ids;
+          setTranscript({ text, ids }); setDraws(received); setDrawIndex(received.length - 1);
+          setResult(undefined); setStatus(`Completed ${received.length} draws. The decoded text is ready.`);
+        }
+      }, { signal: controller.signal });
+      if (!complete && !controller.signal.aborted) throw new Error("The stream ended before the lab returned the decoded text. Try the continuation again.");
+    } catch (cause) {
+      if (!controller.signal.aborted) setFailure({ cause, action: "generate" });
+    } finally { if (!controller.signal.aborted) setMode(undefined); }
+  }
+  function stop() {
+    work.current?.abort(); setMode(undefined);
+    setStatus("Stopped. The unfinished batch was discarded. Your last complete text is ready to use.");
+    requestAnimationFrame(() => continueButton.current?.focus());
+  }
+  const draw = draws[drawIndex];
+  return <>
+    <section className="ngram-section" aria-labelledby="counts-heading"><h2 id="counts-heading">Fitted counts</h2>
+      <p>A lookup reads one saved row. Enter the start of some text and ask which token might follow. This model uses up to {model.order - 1} preceding {model.order === 2 ? "token" : "tokens"}.</p>
+      {model.order === 3 && <p>A one-token prompt uses the saved one-token row. An unseen two-token history gives every token an equal chance, even if its last token has a familiar row.</p>}
+      <label>Prompt<textarea value={prompt} onChange={e => edit(e.target.value)} rows={3} /></label>
+      <p>{prompt.length === 0 ? "Enter some text to look up a history." : !fitsPrompt ? `Shorten the prompt to ${limits.max_prompt_bytes.toLocaleString()} UTF-8 bytes.` : transcript ? "Further lookups and draws use the exact IDs of your completed text. Editing the prompt starts a new sequence." : "The model reads the tokens of your prompt directly."}</p>
+      <label>Candidate token ID<input type="number" min="0" max={model.vocab_size - 1} value={candidate} onChange={e => { setCandidate(e.target.value); setResult(undefined); setFailure(undefined); }} disabled={!!mode} /></label>
+      <p>Leave blank for the likeliest token, or enter any ID from 0 to {model.vocab_size - 1}, including one absent from the chart.</p>
+      <button className="button" disabled={!fitsPrompt || !validCandidate || !!mode} onClick={() => void inspect()}>Inspect counts</button>
+      {mode === "inspect" && <p role="status">Looking up the saved row…</p>}
+      {failure?.action === "inspect" && <ErrorState error={failure.cause} retry={() => void inspect(failure.draw)} />}
+      {result && transcript && transcript.ids.length > limits.max_prompt_ids && <p>For this long sequence the lookup can submit up to {limits.max_prompt_ids.toLocaleString()} ending IDs. The complete history used by this model fits inside that ending.</p>}
+      {result && <CountResult result={result} />}
+      <ExplainPanel topic="ngram_probability" />
+    </section>
+    <section className="ngram-section" aria-labelledby="continue-heading"><h2 id="continue-heading">Continue the text</h2>
+      <p>Draw a next token, append its ID, then use the new ending as the next history. This repeats patterns in the training text. Following instructions would require different training.</p>
+      <fieldset className="ngram-fields" disabled={!!mode}><legend>Sampling controls</legend>
+        <label>Seed<input type="number" step="1" value={seed} onChange={e => setSeed(e.target.value)} /></label>
+        <label>Temperature<input type="number" min="0" step="any" value={temperature} onChange={e => setTemperature(e.target.value)} /></label>
+        <label>Top-k<input type="number" min="0" max={model.vocab_size} value={topK} onChange={e => setTopK(e.target.value)} /></label>
+        <label>New tokens<input type="number" min="1" max={limits.max_new_tokens} value={budget} onChange={e => setBudget(e.target.value)} /></label>
+      </fieldset>
+      <p>At temperature 1 the draw uses the fitted chances unless top-k removes candidates. Lower temperatures favour likely tokens. Zero chooses a likeliest token. Leave top-k blank to keep all candidates. Each request starts its own sequence of random draws from the seed.</p>
+      <p>The measured ceiling is {limits.max_new_tokens.toLocaleString()} new tokens per request, bounding CPU work and the stream size. Try 1 first to see one decision. These controls leave the table and its held-back score unchanged.</p>
+      <fieldset disabled={!!mode} className="ngram-consent">{consent.notice}</fieldset>
+      <div className="ngram-actions"><button ref={continueButton} className="button button--primary" disabled={!fitsPrompt || !validSampling || consent.blocked || !!mode} onClick={() => void generate()}>Continue text</button>
+        {mode === "generate" && <button className="button" onClick={stop}>Stop</button>}
+      </div>
+      <p role="status">{mode === "generate" ? `${count} tokens drawn in this batch…` : status}</p>
+      {failure?.action === "generate" && <ErrorState error={failure.cause} retry={validSampling && !consent.blocked ? () => void generate() : undefined} />}
+      {transcript && <div className="ngram-result"><h3>Decoded text</h3>
+        <pre aria-label="Decoded text">{transcript.text}</pre>
+        <details><summary>Exact token IDs ({transcript.ids.length})</summary><p>{transcript.ids.join(", ")}</p></details>
+        {draw && <><label>Draw in the last batch<input type="number" min={1} max={draws.length} value={drawIndex + 1} onChange={e => {
+          const index = Number(e.target.value) - 1; if (Number.isInteger(index) && index >= 0 && index < draws.length) setDrawIndex(index);
+        }} /></label>
+          <p>History {draw.history_ids.join(", ")} → {visibleText(draw.token.text)} (ID {draw.token.id}). Fitted chance {percentage(draw.fitted_probability)}, chance after sampling controls {percentage(draw.sampled_probability)}.</p>
+          <button className="button" disabled={!!mode} onClick={() => void inspect(draw)}>Inspect this draw’s counts</button></>}
+        <button className="button" onClick={() => edit(prompt)}>Return to the original prompt</button>
+      </div>}
+    </section>
+  </>;
+}

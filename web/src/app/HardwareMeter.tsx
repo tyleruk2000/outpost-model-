@@ -12,8 +12,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useLiveEvents } from "../api/events";
-import { activeRun, runsQuery } from "../api/queries";
-import type { LabEvent, LiveHardware } from "../api/types";
+import { activeRun, readOnlyRunsQuery, runsQuery } from "../api/queries";
+import type { LabEvent, LiveHardware, RunInfo } from "../api/types";
 import { formatBytes } from "../components/format";
 
 const percents = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
@@ -121,8 +121,8 @@ function Reading() {
 }
 
 /** The meter, while a run trains or is paused; nothing otherwise. */
-export function HardwareMeter() {
-  const runs = useQuery(runsQuery);
+export function HardwareMeter({ readOnly = false }: { readOnly?: boolean }) {
+  const runs = useQuery<RunInfo[]>(readOnly ? readOnlyRunsQuery : runsQuery);
   const run = activeRun(runs.data);
   if (!run || (run.status !== "running" && run.status !== "paused")) return null;
   return (

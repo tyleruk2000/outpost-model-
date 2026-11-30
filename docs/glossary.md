@@ -87,6 +87,10 @@ How much data a connection or memory system can transfer per second. Moving weig
 
 The model whose existing weights you begin with when adapting it. A LoRA adapter needs its matching base model and tokeniser to produce predictions. The outside-app example first trains a small base locally; a compatible pretrained base is a separate input. See [standard tools](standard-tools.md).
 
+### Backoff
+
+Using a shorter history to estimate a next-token probability when a longer history has too little evidence. N-gram lab uses a uniform distribution for an absent full history. [Counting lesson](concepts/ngram-baseline.md)
+
 ### Baseline
 
 A reference result or simple system used to judge whether a change improves a task. Compare using the same evaluation. See [the learning path](learning-path.md).
@@ -431,6 +435,10 @@ The nonlinear activation used in this GPT's MLP: `GELU(x) = x × Φ(x)`, where `
 Writing text: run the tokens so far through the model, reshape the last position's
 scores, pick one token, append it, repeat. See [sampling](concepts/sampling.md).
 
+### Geometric mean (geometric-mean probability)
+
+For *N* held-back targets, multiply the probabilities assigned to their actual next tokens, then take the *N*th root. For example, probabilities 1/2 and 1/8 give a geometric mean of 1/4. The same value is `exp(−mean loss in nats)`. [Counting lesson](concepts/ngram-baseline.md)
+
 ### GGUF
 
 A file format for storing model weights and details a runtime needs to read them, including the token vocabulary. See the [checkpoint export experiment](export-for-ollama.md).
@@ -633,6 +641,10 @@ The PyTorch backend for supported Apple GPUs. A device being detected does not e
 ### Multimodal model
 
 A model with more than one kind of input or output, such as text and images. The current scratch lab models text only. See [the learning path](learning-path.md).
+
+### Multiply-accumulate (multiply-accumulates)
+
+Multiply two numbers, then add their product to a running total. Matrix products repeat this operation. The lab estimates how many the two GPT scoring passes need before admitting a comparison. [Counting lesson](concepts/ngram-baseline.md)
 
 ### Named volume
 
@@ -1220,10 +1232,9 @@ One smaller batch in a larger training update. The program accumulates
 gradients from the smaller batches before updating weights once. See
 [Training and fine-tuning](real-world/training.md#batch-measure-and-save-a-training-run).
 
-### N-gram model (unigram, bigram)
+### N-gram model (unigram, bigram, trigram)
 
-A model that uses statistics of short sequences of tokens. A bigram
-predictor counts token pairs and uses one preceding token. See [training and fine-tuning](real-world/training.md).
+A model based on short token sequences. A unigram uses no preceding token, a bigram uses one, and a trigram uses up to two. In N-gram lab the model order includes the next token being predicted. [Counting lesson](concepts/ngram-baseline.md)
 
 ### NDJSON (newline-delimited JSON)
 
@@ -1329,11 +1340,10 @@ a client. See [serving and operations](real-world/serving.md).
 A change that persists outside a calculation, such as writing a booking
 to a register. See [tool use and agents](real-world/agents.md).
 
-### Smoothing
+### Smoothing (add-k smoothing, alpha)
 
 Adjusting estimated probabilities to avoid assigning zero probability
-to plausible events that were absent from the training counts.
-See [training and fine-tuning](real-world/training.md).
+to plausible events that were absent from the training counts. Add-k smoothing adds the same positive amount (alpha) to each candidate before normalising the row. [Counting lesson](concepts/ngram-baseline.md)
 
 ### Stale state
 

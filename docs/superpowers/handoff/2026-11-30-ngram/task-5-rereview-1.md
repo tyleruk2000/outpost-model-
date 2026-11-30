@@ -1,0 +1,15 @@
+# Task 5 independent re-review, round 1
+
+**Approved.** All seven findings from the first review are resolved. I verified the 17 frozen SHA-256 digests and compared the correction with the saved pre-fix files. The new browser regression had no predecessor.
+
+| First-review finding | Verdict and evidence |
+| --- | --- |
+| 1. Opening the lesson could settle a checkpoint journal | Resolved. On both lesson URLs, the header, hardware meter and reference selector use the read-only run list. Its separate cache receives step and loss updates. Checkpoint and completed storage events invalidate both list keys, while status changes and reconnects invalidate the runs prefix. On the lesson, the active subscribers refetch the read-only version. A pending placement appears in the selector with a reason and a link to its run. The catalogue reads the local inventory and leaves the pending operation alone. The strict evaluation path still refuses it. Ordinary run list and detail requests still perform recovery. |
+| 2. Keep model left an active delete retry | Resolved. Keep model removes the failed action and closes confirmation. The handler also checks current confirmation before issuing a DELETE. The interaction test counts requests across withdrawal. |
+| 3. A missing job locked the controls | Resolved. The terminal job-not-found response releases the local job on poll or cancel, and an explicit retry can start a new one. The request version prevents a superseded poll restoring the old result. A transient failure keeps the original job available for retry. |
+| 4. Long BPE pieces overflowed and chart counts were clipped | Resolved. Lookup tokens, captions and chart labels wrap. At phone width each ID and observed count have the full row width. The browser regression trains an actual 264-entry tokeniser, inspects the resulting 256-byte piece, measures every plotted label and checks a 390 px document width before and after focusing the token. |
+| 5. Perplexity and solo interpretation were misleading | Resolved. Four equiprobable choices now give mean loss ln(4), about 1.386 nats per target, and perplexity 4. The explanation comparing context policies appears only with a reference GPT. |
+| 6. Explore the tokeniser opened a creation form | Resolved. A ready selection links to its own tokeniser ID. A dataset lacking a ready vocabulary links to its preselected creation form. The test checks both targets. |
+| 7. Export retry lost keyboard focus | Resolved. The retry button survives a repeat refusal. After success, focus returns to Export model if the retry held focus and removing it left focus on the document body. |
+
+I independently reran the four pending-placement evaluation cases. All passed in 1.70 s, including preservation of real checkpoint, staging and journal bytes and subsequent ordinary recovery. Eight targeted interface checks passed in 1.22 s. I also inspected the new browser test's direct requests, file inventory checks and width assertions. The implementer's frozen report records both browser journeys passing, 62 web and 96 server checks, and the type check. No further defect surfaced in the correction.

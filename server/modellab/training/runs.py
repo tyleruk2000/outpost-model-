@@ -84,6 +84,7 @@ class RunInfo:
     # stopping the run (the disk running low); cleared when the run next starts.
     warning: dict | None = None
     archived: bool = False
+    checkpoint_operation_pending: bool = False
     checkpoint_location_connected: bool | None = None
     token_location_connected: bool | None = None
     archive_bytes: int = 0  # recorded at archive time, available even with the disk offline
@@ -325,7 +326,8 @@ class RunStore:
         try:
             stored = _read_json(directory / "config.json")
             status = _read_json(directory / "status.json")
-            info = self._info(directory, stored, status, measure, recover_placed=recover_placed)
+            info = self._info(directory, stored, status, measure,
+                              placement="recover" if recover_placed else "require_settled")
         except FileNotFoundError as error:
             if not directory.exists():
                 # Deleted while being read (a delete moves the folder aside first).
@@ -444,7 +446,8 @@ class RunStore:
             return []
         return [path.name for path in self.root.iterdir() if _ID_PATTERN.fullmatch(path.name)]
 
-    def _info(self, directory: Path, stored: dict, status: dict, measure: bool, *, recover_placed=True) -> RunInfo:
+    def _info(self, directory: Path, stored: dict, status: dict, measure: bool, *,
+              placement: Literal["recover", "require_settled", "catalogue"]) -> RunInfo:
         """A RunInfo from a run's two JSON files (without its queue position)."""
         if stored["id"] != directory.name:
             raise ValueError("The run id does not match its folder.")
@@ -469,13 +472,22 @@ class RunStore:
                 except LabError:
                     token_connected = False
             placement_connected = None
+            operation_pending = False
             if stored["config"].get("checkpoint_location_id", "local") != "local":
                 placed = self._placed(directory)
-                placement_connected = placed_weights.available(directory, placed, recover=recover_placed)
+                try:
+                    placement_connected = placed_weights.available(directory, placed, recover=placement == "recover")
+                except LabError as error:
+                    if placement != "catalogue" or error.code != "placed_weights_pending":
+                        raise
+                    # The catalogue may describe the run using its local record.
+                    # Opening weights for comparison still requires a settled record.
+                    operation_pending = True
                 checkpoints, snapshots = (placed_weights.steps(placed, k) for k in ("checkpoints", "snapshots"))
                 if measure:
                     disk_bytes += sum(version[2] for files in placed["files"].values() for version in files.values())
         return RunInfo(
+            checkpoint_operation_pending=operation_pending,
             checkpoint_location_connected=placement_connected,
             token_location_connected=token_connected,
             id=stored["id"],
@@ -804,15 +816,16 @@ class RunStore:
 
     # Last, because inside the class body this name hides the built-in `list` from
     # the annotations of any method defined after it.
-    def list(self) -> list[RunInfo]:
-        """Every run, newest first, each measured, with its queue position if queued."""
+    def list(self, *, read_only: bool = False) -> list[RunInfo]:
+        """List runs newest first, optionally reading metadata without placement recovery."""
         found = []
         for run_id in self._ids():
             # One damaged run must not hide every other run.
             try:
                 directory = self._run_dir(run_id)
                 stored, status = self._stored(run_id)
-                found.append(self._info(directory, stored, status, measure=True))
+                found.append(self._info(directory, stored, status, measure=not read_only,
+                                        placement="catalogue" if read_only else "recover"))
             except (LabError, OSError, ValueError, KeyError, TypeError):
                 continue
         # Numbered from one reading of the queue, rather than once per queued run.

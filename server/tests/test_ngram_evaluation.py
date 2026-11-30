@@ -361,6 +361,17 @@ def test_evaluation_leaves_pending_placed_work_for_ordinary_recovery(lab, tmp_pa
     else:
         journal.write_bytes(pending)
 
+    if action != "after_lookup":
+        # The mounted lesson's shared run catalogue must not settle a journal.
+        listing = lab.client.get("/api/runs", params={"read_only": "true"})
+        assert listing.status_code == 200
+        assert journal.read_bytes() == pending
+        assert all(p.exists() and p.read_bytes() == data for p, data in files.items())
+        assert not published.exists()
+        entry = next(row for row in listing.json() if row["id"] == ref["run_id"])
+        assert entry["checkpoint_operation_pending"]
+        assert entry["disk_bytes"] is None
+
     refusal = finished(lab, start_eval(lab, model, ref))
     assert journal.read_bytes() == pending
     assert all(p.exists() and p.read_bytes() == data for p, data in files.items())

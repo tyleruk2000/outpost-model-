@@ -14,6 +14,7 @@
     "paths": [
       "docs/concepts/README.md",
       "docs/concepts/tokens.md",
+      "docs/concepts/ngram-baseline.md",
       "docs/concepts/embeddings.md",
       "docs/concepts/neurons.md",
       "docs/concepts/attention.md",

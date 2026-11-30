@@ -115,10 +115,12 @@ def score_targets(model, validation_ids, *, gpt=None, progress=None, should_stop
     done = 0
     if progress:
         progress("scoring", done, total)
+    # [excerpt: ngram_score]
     for i in range(1, count + 1):
         _check_stop(should_stop)
         probability = model.probability(ids[max(0, i-short):i], ids[i])
         losses["ngram_short"].append(-math.log(probability))
+    # [/excerpt]
     done += count
     if progress:
         progress("scoring", done, total)
@@ -154,12 +156,19 @@ def score_targets(model, validation_ids, *, gpt=None, progress=None, should_stop
 
 def evaluate_saved(data_dir, model_id, reference, *, progress=lambda stage, done=0, total=0: None, should_stop=None):
     """Verify the original split readers and, optionally, load one matching saved GPT step."""
+    _check_stop(should_stop)
+    progress("opening_model")
+    saved = store.read_model(data_dir, model_id, check_stop=lambda: _check_stop(should_stop))
+    return evaluate_baseline(data_dir, saved, reference, progress=progress, should_stop=should_stop)
+
+
+def evaluate_baseline(data_dir, saved, reference=None, *, progress=lambda stage, done=0, total=0: None,
+                      should_stop=None):
+    """Score a loaded baseline against its original verified dataset and token files."""
     def check_stop():
         _check_stop(should_stop)
 
     check_stop()
-    progress("opening_model")
-    saved = store.read_model(data_dir, model_id, check_stop=check_stop)
     expected = saved.input_evidence
     location = saved.metadata["token_location_id"]
     config = {"dataset_id": expected["dataset_id"], "tokeniser_id": expected["tokeniser_id"],
@@ -211,4 +220,4 @@ def evaluate_saved(data_dir, model_id, reference, *, progress=lambda stage, done
                                     max_checkpoint_bytes=MAX_CHECKPOINT_BYTES,
                                     preflight=admit)
         result = score_targets(saved.model, streams["val"], gpt=gpt, progress=progress, should_stop=should_stop)
-        return {**result, "model_id": model_id, "reference": reference, "input_evidence": measured}
+        return {**result, "model_id": saved.metadata["id"], "reference": reference, "input_evidence": measured}

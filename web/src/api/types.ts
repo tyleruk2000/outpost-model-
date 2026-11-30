@@ -524,6 +524,7 @@ export type RunConfig = Record<string, unknown>;
 
 /** `training/runs.py` `RunInfo`: `GET /api/runs`, `GET /api/runs/{id}`, and every run action. */
 export interface RunInfo {
+  checkpoint_operation_pending?: boolean;
   checkpoint_location_connected?: boolean | null;
   token_location_connected?: boolean | null;
   archived?: boolean;
@@ -1390,6 +1391,9 @@ export interface Excerpt {
 
 /** Every excerpt name the server has (`source/excerpts.py` `TITLES`). */
 export type ExcerptName =
+  | "ngram_fit"
+  | "ngram_probability"
+  | "ngram_score"
   | "storage_speed"
   | "archive_run"
   | "download_plan"

@@ -48,6 +48,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading datasets" />,
           },
           { path: "tokenisers/*", element: <TokenisersScreen /> },
+          {
+            path: "ngram/:modelId?",
+            lazy: async () => ({ Component: (await import("../features/ngram/NgramLab")).NgramLab }),
+            HydrateFallback: () => <Loading label="Loading the N-gram lab" />,
+          },
           { path: "train/*", element: <TrainScreen /> },
           // Runs, Explore and Chat load when first opened, keeping the first load small
           // (Explore is the largest screen).

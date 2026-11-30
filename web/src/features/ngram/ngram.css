@@ -1,0 +1,39 @@
+.ngram, .ngram-section, .ngram form, .ngram-result { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.ngram-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
+.ngram-section > :is(h2, h3, h4, p, dl, pre), .ngram-result > :is(h3, p, pre) { margin: 0; }
+.ngram-section > h3, .ngram-result > h3 { color: var(--section-accent); }
+.ngram label { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.ngram select, .ngram input:not([type=checkbox]), .ngram textarea {
+  inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; padding: var(--space-2);
+  background: var(--surface-panel); color: var(--ink-1); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-sm); font: inherit;
+}
+.ngram textarea { resize: vertical; }
+.ngram-fields, .ngram-score-grid, .ngram-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+.ngram-fields, .ngram-consent { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.ngram-consent:empty { display: none; }
+.ngram-fields legend { padding: 0; margin-block-end: var(--space-2); font-weight: var(--weight-medium); }
+.ngram-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ngram button { justify-self: start; }
+.ngram-facts > div, .ngram-score-grid > article, .ngram pre {
+  padding: var(--space-3); background: var(--section-wash); border-radius: var(--radius-md);
+}
+.ngram-facts dd { font-size: var(--text-lg); font-weight: var(--weight-medium); margin: 0; }
+.ngram-score-grid article { border-block-start: var(--focus-width) solid var(--section-accent); }
+.ngram :where(p, dd, code, pre, option) { overflow-wrap: anywhere; }
+.ngram pre { white-space: pre-wrap; }
+.ngram details > :not(summary) { margin-block-start: var(--space-2); }
+.ngram-data > div { margin-block: var(--space-2); }
+.ngram-data dd { margin: 0; }
+.ngram summary { cursor: pointer; }
+.ngram .private-writing label { display: flex; }
+
+/* Saved byte-pair pieces can contain up to 256 unbroken bytes. Keep every
+   glyph, token ID and observed count visible at the width of the lesson. */
+.ngram-result :is(.token-strip__item, .token, .token__text) { min-inline-size: 0; max-inline-size: 100%; }
+.ngram-result :is(.token__text, .bar-list__label) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ngram-result .learning-flow { min-inline-size: 0; overflow-wrap: anywhere; }
+.ngram-result .bar-list__label { overflow: visible; text-overflow: clip; }
+@media (max-width: 480px) {
+  .ngram-result .bar-list__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ngram-result .bar-list__label { grid-column: 1 / -1; }
+}

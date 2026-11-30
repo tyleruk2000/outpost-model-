@@ -46,6 +46,10 @@ Open the [Learning path](http://127.0.0.1:8321/learn) for diagrams and hands-on 
 
 **Check your understanding.** Does 100 tokens mean 100 words? No. In a character model it is roughly 100 characters; in other tokenisers a token may be part of a word, a whole word or something else.
 
+### A model you can count by hand
+
+After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit a bigram on your dataset. Enter one known token, inspect a possible next token and read the count and denominator. Now predict what the chance would be for a candidate with zero observations. Fit a trigram on the same inputs to see what one extra token of history changes. The [counting lesson](concepts/ngram-baseline.md) has worked fractions and a way to compare your saved model with a GPT step on identical held-back targets.
+
 ## Embeddings
 
 **An embedding is a list of numbers used to represent something.** Here, each token ID selects one row of a learned table. That row is a vector: an ordered list of numbers the rest of the model can calculate with. Its width is the number of entries in the list.

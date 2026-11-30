@@ -1,0 +1,369 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { expect, it, vi } from "vitest";
+import { fakeFetch, streamResponse, type Routes as Replies } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { Layout } from "../../app/Layout";
+import { eventSources, fakeEventSource } from "../../test/fakes";
+import { NgramLab } from "./NgramLab";
+
+const id = "a".repeat(32);
+const other = "b".repeat(32);
+const base = "/api/ngram/models";
+const path = base + "/" + id;
+const split = { text_sha256: "d".repeat(64), ids_sha256: "e".repeat(64), tokens: 50 };
+const evidence = { version: 1, dataset_id: "123456abcdef", tokeniser_id: "abcdef123456", dataset_fingerprint: "1".repeat(64),
+  tokeniser_sha256: "2".repeat(64), splits: { train: split, val: split } };
+const model = { ...evidence, id, dataset_name: "Birds", dataset_private: false, input_evidence: evidence, tokeniser_type: "bpe",
+  token_location_id: "local", order: 3, alpha: 1, vocab_size: 257, training_tokens: 50, contexts: 4, pairs: 6, fit_seconds: 0.04, saved_bytes: 1234 };
+const limits = { max_training_tokens: 1300000, max_validation_tokens: 500000, max_source_bytes: 4194304, max_vocab_size: 8192,
+  max_tokeniser_bytes: 1048576, max_token_piece_bytes: 256, max_expanded_token_bytes: 1048576, max_artifact_bytes: 100663296, max_prompt_bytes: 4096, max_prompt_ids: 8192, max_new_tokens: 4096, default_new_tokens: 256 };
+const damaged = { id: other, error: { code: "damaged_model", message: "This model header is unreadable.", hint: "Delete the damaged model or restore its export." } };
+const inspection = { history_ids: [97], tokens: [{ id: 97, text: "a" }], row_total: 3, candidate_id: 256, candidate_text: "é", candidate_count: 0,
+  alpha: 1, vocab_size: 257, numerator: 1, denominator: 260, probability: 1 / 260, candidates: [{ id: 32, text: " ", count: 3, probability: 4 / 260 }] };
+const getBody = (init?: RequestInit) => JSON.parse(String(init?.body));
+function mount(routes: Replies = {}, url = "/ngram/" + id, shell = false) {
+  const net = fakeFetch({
+    ...Object.fromEntries(["ngram_fit", "ngram_probability", "ngram_score"].map(name => ["/api/source/" + name, {
+      body: { name, title: name, file: "server/modellab/ngram/core.py", start_line: 10, code: "value = 1" },
+    }])),
+    [base]: { body: { models: [model, damaged], limits } },
+    "/api/datasets": { body: [{ id: evidence.dataset_id, name: "Birds", train_chars: 100, status: "ready" }] },
+    "/api/tokenisers": { body: [{ id: evidence.tokeniser_id, dataset_id: evidence.dataset_id, type: "bpe", vocab_size: 257, status: "ready" }] },
+    "/api/storage/locations": { body: { locations: [] } },
+    "/api/runs?read_only=true": { body: [] }, ...routes,
+  });
+  const route = <Route path="/ngram/:modelId?" element={<NgramLab />} />;
+  renderWithApp(<Routes>{shell ? <Route element={<Layout />}>{route}</Route> : route}</Routes>, { path: url });
+  return net;
+}
+const button = (name: string) => screen.getByRole("button", { name });
+it("reads metadata only on entry and selection, names a damaged file, reloads it and deletes explicitly", async () => {
+  let deleted = false;
+  const net = mount({ [base]: () => ({ body: { models: deleted ? [model] : [model, damaged], limits } }),
+    ["DELETE " + base + "/" + other]: () => { deleted = true; return { body: { id: other, deleted: true } }; } });
+  const select = await screen.findByLabelText("Saved model");
+  await userEvent.selectOptions(select, other);
+  expect(await screen.findByRole("alert")).toHaveTextContent(damaged.error.hint);
+  await userEvent.click(button("Reload saved models"));
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+  await userEvent.click(button("Delete model"));
+  expect(deleted).toBe(false);
+  await userEvent.click(button("Confirm deletion"));
+  await waitFor(() => expect(screen.queryByText(damaged.error.message)).toBeNull());
+  expect(deleted).toBe(true);
+  await waitFor(() => expect(select).toHaveFocus());
+});
+it("looks up an off-chart zero count only when requested, with a retained history and readable arithmetic", async () => {
+  const calls: unknown[] = [];
+  mount({ ["POST " + path + "/inspect"]: init => { calls.push(getBody(init)); return { body: inspection }; } });
+  const prompt = await screen.findByLabelText("Prompt");
+  expect(button("Inspect counts")).toBeDisabled();
+  await userEvent.type(prompt, "a");
+  await userEvent.type(screen.getByLabelText("Candidate token ID"), "256");
+  await userEvent.click(button("Inspect counts"));
+  await screen.findByText(/1 \/ 260/);
+  expect(screen.getByRole("list", { name: "Fitted next-token probabilities" })).toHaveTextContent("␣");
+  expect(calls).toEqual([{ text: "a", candidate_id: 256 }]);
+});
+function events(...rows: unknown[]) {
+  return streamResponse(rows.map(row => "data: " + JSON.stringify(row) + "\n\n"));
+}
+function draw(id: number, history: number[]) {
+  return { index: 0, history_ids: history, token: { id, text: "�" }, fitted_probability: 0.4, sampled_probability: 0.5 };
+}
+it("keeps split-byte sampled IDs, applies the service’s Unicode edit and inspects the exact sequence", async () => {
+  const calls: Record<string, unknown>[] = [];
+  const inspected: unknown[] = [];
+  mount({
+    ["POST " + path + "/continue"]: init => {
+      calls.push(getBody(init));
+      return calls.length === 1
+        ? events({ prompt_ids: [97] }, draw(195, [97]), { done: true, ids: [97, 195], text: "a�", text_edit: { remove_chars: 0, append_from: 1 } })
+        : events({ prompt_ids: [97, 195] }, draw(169, [97, 195]), { done: true, ids: [97, 195, 169], text: "aé", text_edit: { remove_chars: 1, append_from: 1 } });
+    },
+    ["POST " + path + "/inspect"]: init => { inspected.push(getBody(init)); return { body: inspection }; },
+  });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "a");
+  await userEvent.clear(screen.getByLabelText("New tokens"));
+  await userEvent.type(screen.getByLabelText("New tokens"), "1");
+  await userEvent.clear(screen.getByLabelText("Seed"));
+  await userEvent.type(screen.getByLabelText("Seed"), "17");
+  await userEvent.click(button("Continue text"));
+  expect(await screen.findByLabelText("Decoded text")).toHaveTextContent("a�");
+  await userEvent.click(button("Continue text"));
+  await waitFor(() => expect(screen.getByLabelText("Decoded text")).toHaveTextContent("aé"));
+  expect(calls[0]).toMatchObject({ text: "a", seed: 17, max_new_tokens: 1, confirm_private: false });
+  expect(calls[1]).toMatchObject({ ids: [97, 195], seed: 17, max_new_tokens: 1 });
+  expect(calls[1]).not.toHaveProperty("text");
+  await userEvent.click(button("Inspect counts"));
+  await userEvent.click(button("Inspect this draw’s counts"));
+  expect(inspected).toEqual([{ ids: [97, 195, 169] }, { ids: [97, 195], candidate_id: 169 }]);
+});
+it("requires private consent each time a model is reopened and aborts a stopped or obsolete stream", async () => {
+  const calls: RequestInit[] = [];
+  const privateModel = { ...model, dataset_private: true };
+  mount({ [base]: { body: { models: [privateModel, { ...privateModel, id: other }], limits } },
+    ["POST " + path + "/continue"]: init => {
+      calls.push(init!);
+      return new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('data: {"prompt_ids":[97]}\n\n')); } }));
+    } });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "private");
+  expect(button("Continue text")).toBeDisabled();
+  await userEvent.click(screen.getByLabelText("Use this private model"));
+  await userEvent.click(button("Continue text"));
+  await userEvent.click(await screen.findByRole("button", { name: "Stop" }));
+  expect(calls[0]?.signal?.aborted).toBe(true);
+  expect(getBody(calls[0]).confirm_private).toBe(true);
+  await userEvent.click(button("Continue text"));
+  await userEvent.selectOptions(screen.getByLabelText("Saved model"), other);
+  expect(calls[1]?.signal?.aborted).toBe(true);
+  expect(screen.getByLabelText("Use this private model")).not.toBeChecked();
+  expect(screen.getByLabelText("Prompt")).toHaveValue("");
+  await userEvent.selectOptions(screen.getByLabelText("Saved model"), id);
+  expect(screen.getByLabelText("Use this private model")).not.toBeChecked();
+});
+it("keeps cancellation available during a slow fit poll and ignores its late completion", async () => {
+  let finish!: () => void;
+  const hanging = new Promise<void>(r => { finish = r; });
+  let polls = 0;
+  const state = { stage: "counting", state: "running", done: 5, total: 10, elapsed_seconds: 0.25, contexts: 2, pairs: 3 };
+  const started: unknown[] = [];
+  mount({ "POST /api/ngram/fit": init => { started.push(getBody(init)); return { body: { job_id: "j" } }; },
+    "/api/ngram/jobs/j": async () => {
+      if (++polls === 1) return { body: state };
+      await hanging; return { body: { ...state, state: "completed", result: { model_id: id } } };
+    },
+    "POST /api/ngram/jobs/j/cancel": { body: { ...state, state: "cancelled" } },
+  }, "/ngram");
+  await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
+  expect(await screen.findByText(/5 of 10/)).toHaveTextContent("2 contexts");
+  await waitFor(() => expect(polls).toBe(2));
+  await userEvent.click(button("Cancel fit"));
+  await screen.findByText(/cancelled/);
+  await act(async () => { finish(); await hanging; });
+  expect(screen.getByLabelText("Saved model")).toHaveValue("");
+  expect(started).toEqual([{ dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id, token_location_id: "local", order: 2, alpha: 1 }]);
+});
+it("preserves a manual model change while a fit is running", async () => {
+  let complete!: () => void;
+  const pending = new Promise<void>(r => { complete = r; });
+  mount({ "POST /api/ngram/fit": { body: { job_id: "j" } }, "/api/ngram/jobs/j": async () => {
+    await pending; return { body: { stage: "saving", state: "completed", done: 50, total: 50, elapsed_seconds: 0.25, result: { model_id: id } } };
+  } }, "/ngram");
+  await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
+  await userEvent.selectOptions(screen.getByLabelText("Saved model"), other);
+  await act(async () => { complete(); await pending; });
+  await screen.findByText(/saving the model · completed/i);
+  expect(screen.getByLabelText("Saved model")).toHaveValue(other);
+  await userEvent.click(button("Fit counts"));
+  await waitFor(() => expect(button("Fit counts")).toBeEnabled());
+});
+it("downloads validated bytes after an explicit retry of an export error", async () => {
+  let tries = 0;
+  const makeUrl = vi.fn().mockReturnValue("blob:export");
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const make = vi.spyOn(URL, "createObjectURL").mockImplementation(makeUrl);
+  try {
+    mount({ [path + "/export"]: () => ++tries === 1 ? { status: 409, body: { error: { code: "damaged", message: "Bad count row.", hint: "Restore your export." } } } : { text: '{"actual":true}' } });
+    await userEvent.click(await screen.findByRole("button", { name: "Export model" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Restore your export.");
+    expect(makeUrl).not.toHaveBeenCalled();
+    await userEvent.click(button("Try again"));
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    expect(await (makeUrl.mock.calls[0]![0] as Blob).text()).toBe('{"actual":true}');
+  } finally { make.mockRestore(); click.mockRestore(); }
+});
+it("measures solo and paired policies on identical targets and names their evidence and step", async () => {
+  const run = { id: "123123123123", kind: "gpt", config: { dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id, input_evidence: evidence }, checkpoints: [4, 8] };
+  const references: unknown[] = [];
+  const digest = "f".repeat(64);
+  const common = { model_id: id, input_evidence: evidence, target_count: 2, first_index: 1, last_index: 2, target_id_sha256: digest };
+  const short = { history_rule: "Up to 2 preceding tokens", max_history: 2, mean_nats_per_target: 0.7 };
+  const solo = { ...common, scores: { ngram_short: short }, reference: null,
+    examples: [{ index: 1, target_id: 97, losses: { ngram_short: 0.4 }, history_lengths: { ngram_short: 1 } }] };
+  const paired = { ...common, scores: { ngram_short: short, gpt_short: { ...short, mean_nats_per_target: 1.2 },
+    gpt_native: { history_rule: "Up to 32 preceding tokens", max_history: 32, mean_nats_per_target: 1.1 } },
+    reference: { run_id: run.id, step: 4 }, examples: [{ index: 1, target_id: 97, losses: { ngram_short: 0.4, gpt_short: 0.8, gpt_native: 0.8 },
+      history_lengths: { ngram_short: 1, gpt_short: 1, gpt_native: 1 } }] };
+  mount({ "/api/runs?read_only=true": { body: [run, { ...run, id: "older", config: { dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id } }] },
+    ["POST " + path + "/evaluate"]: init => { references.push(getBody(init).reference); return { body: { job_id: "eval" } }; },
+    "/api/ngram/jobs/eval": () => ({ body: { state: "completed", stage: "scoring", done: 2, total: 2, elapsed_seconds: 0.2, result: references.length === 1 ? solo : paired } }),
+  });
+  await screen.findByLabelText("GPT run");
+  expect(screen.getByRole("link", { name: /set up a reference GPT/i })).toHaveAttribute("href", `/train?dataset_id=${model.dataset_id}&tokeniser_id=${model.tokeniser_id}&token_location_id=local`);
+  await userEvent.click(screen.getByText("Unavailable GPT runs"));
+  expect(screen.getByText(/lacks recorded training evidence/)).toBeVisible();
+  await userEvent.click(button("Score N-gram"));
+  expect(await screen.findByRole("heading", { name: "N-gram · short history" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "GPT · same short history" })).toBeNull();
+  expect(screen.getByText(/ln\(4\).*perplexity of 4/i)).toBeVisible();
+  expect(screen.queryByText(/first two policies/)).toBeNull();
+  expect(screen.getByText(digest)).toBeVisible();
+  await userEvent.selectOptions(screen.getByLabelText("Saved step"), "4");
+  await userEvent.click(button("Compare on the same targets"));
+  const result = await screen.findByLabelText("Measured scores");
+  for (const name of ["N-gram · short history", "GPT · same short history", "GPT · saved context window"]) expect(within(result).getByRole("heading", { name })).toBeVisible();
+  expect(result).toHaveTextContent("first two policies");
+  expect(result).toHaveTextContent("indices 1 to 2 inclusive");
+  expect(result).toHaveTextContent("saved step 4");
+  expect(within(result).getByText(digest)).toBeVisible();
+  await userEvent.click(within(result).getByText("Per-target examples"));
+  expect(within(result).getByText(/Index 1 · target ID 97/)).toBeVisible();
+  await userEvent.click(within(result).getByText("Input fingerprints"));
+  expect(within(result).getByText(evidence.dataset_fingerprint)).toBeVisible();
+  expect(references).toEqual([null, { run_id: run.id, step: 4 }]);
+});
+it("serves loading, recoverable catalogue errors, missing and individually disconnected inputs", async () => {
+  let loads = 0;
+  let resolve!: () => void;
+  const waiting = new Promise<void>(r => { resolve = r; });
+  mount({ [base]: async () => {
+    await waiting;
+    return ++loads === 1 ? { status: 503, body: { error: { code: "offline", message: "Catalogue busy.", hint: "Try the list again." } } }
+      : { body: { models: [], limits } };
+  }, "/api/datasets": { body: [{ id: "offline", name: "Notes", train_chars: 10, source_availability: { connected: false } }] } }, "/ngram");
+  expect(screen.getByText(/Loading saved count models/)).toBeVisible();
+  await act(async () => { resolve(); await waiting; });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Try the list again.");
+  await userEvent.click(button("Try again"));
+  expect(await screen.findByRole("heading", { name: "No saved count models" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "No ready datasets" })).toBeVisible();
+  expect(screen.getByRole("link", { name: /Notes \(Source unavailable\)/ })).toBeVisible();
+});
+it("clears an obsolete inspection and leaves the new model free of the earlier result", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>(r => { release = r; });
+  mount({ [base]: { body: { models: [model, { ...model, id: other }], limits } },
+    ["POST " + path + "/inspect"]: async () => { await pending; return { body: inspection }; } });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "a");
+  await userEvent.click(button("Inspect counts"));
+  await userEvent.selectOptions(screen.getByLabelText("Saved model"), other);
+  await act(async () => { release(); await pending; });
+  expect(screen.queryByRole("heading", { name: "What the model looked up" })).toBeNull();
+  expect(screen.getByLabelText("Prompt")).toHaveValue("");
+});
+it("opens a newly published fit only after its metadata is available", async () => {
+  let published = false;
+  mount({ [base]: () => ({ body: { models: published ? [model] : [], limits } }),
+    "POST /api/ngram/fit": { body: { job_id: "new" } },
+    "/api/ngram/jobs/new": () => {
+      published = true;
+      return { body: { state: "completed", stage: "saving", done: 50, total: 50, elapsed_seconds: 0.3, result: { model_id: id } } };
+    },
+  }, "/ngram");
+  await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
+  await screen.findByRole("heading", { name: "Birds · trigram" });
+  expect(screen.getByLabelText("Saved model")).toHaveValue(id);
+});
+it("applies a suffix edit by Unicode character index after a longer transcript", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const prompt = "🐦";
+  const firstIDs = [1, 2, 3, 4, 5, 6, 195];
+  mount({ ["POST " + path + "/continue"]: init => {
+    bodies.push(getBody(init));
+    return bodies.length === 1
+      ? events({ prompt_ids: firstIDs.slice(0, -1) }, draw(195, [5, 6]), { done: true, ids: firstIDs, text: "🐦ab🦉�", text_edit: { remove_chars: 0, append_from: 1 } })
+      : events({ prompt_ids: [4, 5, 6, 195] }, draw(169, [6, 195]), { done: true, ids: [4, 5, 6, 195, 169], text: "b🦉é", text_edit: { remove_chars: 1, append_from: 2 } });
+  } });
+  await userEvent.type(await screen.findByLabelText("Prompt"), prompt);
+  await userEvent.click(button("Continue text"));
+  await screen.findByLabelText("Decoded text");
+  await userEvent.click(button("Continue text"));
+  await waitFor(() => expect(screen.getByLabelText("Decoded text")).toHaveTextContent("🐦ab🦉é"));
+  expect(bodies[1]?.ids).toEqual([4, 5, 6, 195]);
+  expect(screen.getByText("1, 2, 3, 4, 5, 6, 195, 169")).toBeInTheDocument();
+});
+it("retries a failed score status read without starting a second job", async () => {
+  let starts = 0;
+  let reads = 0;
+  mount({ ["POST " + path + "/evaluate"]: () => { starts++; return { body: { job_id: "score" } }; },
+    "/api/ngram/jobs/score": () => ++reads === 1
+      ? { status: 503, body: { error: { code: "unreachable", message: "Could not read progress.", hint: "Check the connection." } } }
+      : { body: { state: "running", stage: "scoring", done: 8, total: 20, elapsed_seconds: 1 } },
+    "POST /api/ngram/jobs/score/cancel": { body: { state: "cancelled", stage: "scoring", done: 8, total: 20, elapsed_seconds: 1.2 } } });
+  await userEvent.click(await screen.findByRole("button", { name: "Score N-gram" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Check the connection.");
+  await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+  await screen.findByText(/8 of 20/);
+  await userEvent.click(button("Cancel scoring"));
+  expect(await screen.findByText(/scoring held-back predictions · cancelled/i)).toBeVisible();
+  expect(screen.queryByLabelText("Measured scores")).toBeNull();
+  expect(starts).toBe(1);
+});
+it("keeps the mounted lesson, header, hardware and live updates on a read-only run catalogue", async () => {
+  fakeEventSource();
+  const run = { id: "123123123123", kind: "gpt", status: "running", step: 1, total_steps: 4, checkpoints: [1],
+    checkpoint_operation_pending: true, config: { dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id, input_evidence: evidence } };
+  const net = mount({
+    "/api/system": { body: { devices: ["cpu"], device: "cpu", threads: 1 } },
+    "/api/hardware": { body: { cpu_percent: 3, rss_bytes: 3000 } },
+    "/api/runs?read_only=true": { body: [run] },
+  }, "/ngram/" + id, true);
+  await screen.findByRole("group", { name: "Hardware now" });
+  await userEvent.click(screen.getByText("Unavailable GPT runs"));
+  expect(screen.getByText(/pending saved-weight operation/i)).toBeVisible();
+  expect(screen.getByRole("link", { name: run.id })).toHaveAttribute("href", "/runs/" + run.id);
+  act(() => eventSources[0]?.emit({ type: "run.step", run_id: run.id, step: 2, loss: 1, lr: .003, grad_norm: 1, tokens_per_s: 9000 }));
+  await screen.findByText("step 2 / 4");
+  const count = () => net.mock.calls.filter(([url]) => url === "/api/runs?read_only=true").length;
+  const initial = count();
+  act(() => eventSources[0]?.emit({ type: "run.checkpoint", run_id: run.id, step: 3 }));
+  await waitFor(() => expect(count()).toBeGreaterThan(initial));
+  expect(net.mock.calls.some(([url]) => url === "/api/runs")).toBe(false);
+});
+it("requires fresh confirmation after withdrawing a failed deletion", async () => {
+  let attempts = 0;
+  mount({ ["DELETE " + path]: () => { attempts++; return { status: 409, body: { error: { code: "busy", message: "Model busy." } } }; } });
+  await userEvent.click(await screen.findByRole("button", { name: "Delete model" }));
+  await userEvent.click(button("Confirm deletion"));
+  await screen.findByText("Model busy.");
+  await userEvent.click(button("Keep model"));
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(attempts).toBe(1);
+  await userEvent.click(button("Delete model"));
+  await userEvent.click(button("Confirm deletion"));
+  expect(attempts).toBe(2);
+});
+it("finishes tracking a superseded job and permits a new explicit score", async () => {
+  let starts = 0;
+  mount({ ["POST " + path + "/evaluate"]: () => { starts++; return { body: { job_id: "old" } }; },
+    "/api/ngram/jobs/old": { status: 404, body: { error: { code: "ngram_job_not_found", message: "This job is no longer available." } } } });
+  await userEvent.click(await screen.findByRole("button", { name: "Score N-gram" }));
+  await screen.findByText("This job is no longer available.");
+  expect(button("Score N-gram")).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Cancel scoring" })).toBeNull();
+  await userEvent.click(button("Try again"));
+  expect(starts).toBe(2);
+});
+it("keeps keyboard focus on retry when an export is refused twice", async () => {
+  const net = mount({ [path + "/export"]: { status: 409, body: { error: { code: "busy", message: "Export busy." } } } });
+  await userEvent.click(await screen.findByRole("button", { name: "Export model" }));
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(net.mock.calls.filter(([url]) => url === path + "/export")).toHaveLength(2));
+  expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+});
+it("links to the selected tokeniser and offers creation only for missing vocabulary", async () => {
+  mount({ "/api/datasets": { body: [{ id: model.dataset_id, name: "Birds", status: "ready", train_chars: 100 }, { id: other, name: "New", status: "ready", train_chars: 20 }] } });
+  expect(await screen.findByRole("link", { name: "Explore the tokeniser" })).toHaveAttribute("href", "/tokenisers/" + model.tokeniser_id);
+  await userEvent.selectOptions(screen.getByLabelText("Dataset"), other);
+  expect(screen.getByRole("link", { name: "Make a ready tokeniser for this dataset" })).toHaveAttribute("href", "/tokenisers?dataset=" + other);
+});
+it("releases a fit when cancellation finds the job has gone, ignoring its delayed poll", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>(r => { release = r; });
+  mount({ "POST /api/ngram/fit": { body: { job_id: "old" } }, "/api/ngram/jobs/old": async () => {
+    await pending;
+    return { body: { state: "completed", stage: "saving", done: 50, total: 50, elapsed_seconds: 1, result: { model_id: id } } };
+  }, "POST /api/ngram/jobs/old/cancel": { status: 404, body: { error: { code: "ngram_job_not_found", message: "The old fit is gone." } } } }, "/ngram");
+  await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Cancel fit" }));
+  await screen.findByText("The old fit is gone.");
+  expect(button("Fit counts")).toBeEnabled();
+  await act(async () => { release(); await pending; });
+  expect(screen.getByLabelText("Saved model")).toHaveValue("");
+});

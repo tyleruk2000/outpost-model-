@@ -74,6 +74,7 @@ export function LearningPath() {
         {index < lessons.length - 1 && <Link to={`/learn?lesson=${lessons[index + 1]!.id}`}>Next lesson: {lessons[index + 1]!.title}</Link>}
       </nav>
     </article>
+    <Link to="/ngram">Open the N-gram lab and predict by counting</Link>
     <Link to={guideHref("docs/learning-path.md", lesson.id)}>Read this lesson in the learning path guide</Link>
   </Page>;
 }

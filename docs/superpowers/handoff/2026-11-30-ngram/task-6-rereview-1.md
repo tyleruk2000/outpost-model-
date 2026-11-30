@@ -1,0 +1,11 @@
+# Task 6 documentation and browser re-review
+
+**Approved. Both documentation findings are resolved. The browser journey fulfils the Task 6 brief.**
+
+The corrected guide names the measured unit accurately. For the 128-target calibration, each of the two GPT history policies submits 16 batches of eight windows. Inside each batch the adapter groups equal-length windows for the underlying model calls. The glossary now defines both new terms. Its probabilities of 1/2 and 1/8 have geometric mean 1/4, and its multiply-accumulate definition matches the unit used in the work estimate. I compared the changes with the pre-fix copies. The implementer recorded 46 passing server tests and 25 passing web tests for this correction.
+
+The browser test drives the built app through its normal controls. It creates a private dataset and character tokeniser, fits and reopens a trigram, checks the observed count of 809, a zero-count candidate and a missing-history probability of 1/3, then grants consent and checks the decoded continuation and all six IDs. It scores the baseline, trains a four-step Tiny GPT through the prefilled Train link and compares the selected run and step. The test reads the downloaded export and checks a concrete count row, confirms deletion and focus return, then opens all four diagrams and follows the guide back to the lesson.
+
+I independently reconstructed the fingerprint for the 128 alternating held-back IDs and the displayed baseline loss of 0.00246607 nats per target. Both phone-width screenshots show that fingerprint, indices 1–128, saved step 4, and all three scores with their history lengths and units. The test checks document width in both themes, visible keyboard focus, activation and numeric chart text. The browser allows same-origin requests through to the real app and records off-origin requests, sockets and page or console errors as failures. The harness uses a temporary data folder and a spare loopback port with server reuse disabled.
+
+The isolated run's test file matches the reviewed `e2e/ngram.spec.ts` byte for byte. Its saved Playwright result reports a pass and both 390-pixel screenshots were inspected. The implementer recorded one pass in 9.9 seconds. This review used that run's evidence. Full-suite verification belongs to the controller.

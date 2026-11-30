@@ -158,6 +158,7 @@ and portable dataset export.
 | --- | --- |
 | [Datasets](http://127.0.0.1:8321/datasets) | Add text, inspect its source and splits, search it and open the pipeline. |
 | [Tokenisers](http://127.0.0.1:8321/tokenisers) | Learn a character or byte-pair vocabulary and try it on a prompt. |
+| [N-gram lab](http://127.0.0.1:8321/ngram) | Count which tokens follow a short history, generate from a saved table and compare it with a GPT on the same held-back targets. [Worked lesson](docs/concepts/ngram-baseline.md) |
 | [Train](http://127.0.0.1:8321/train) | Choose a preset or change settings, then start one run or a paired experiment. |
 | [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |
 | [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |

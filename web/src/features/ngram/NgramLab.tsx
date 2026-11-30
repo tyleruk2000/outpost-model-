@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router";
+import { api } from "../../api/client";
+import { Page } from "../../components/Page";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { typeLabel } from "../tokenisers/queries";
+import { FitModel } from "./FitModel";
+import { Fingerprints, HeldBackScores } from "./HeldBackScores";
+import { InspectCounts } from "./InspectCounts";
+import { modelPath, modelQuery, serviceError, type Limits, type ModelEntry } from "./api";
+import "./ngram.css";
+
+function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: Limits; onDeleted: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<{ error: unknown; action: "export" | "delete" }>();
+  const [notice, setNotice] = useState("");
+  const download = useRef<HTMLButtonElement>(null);
+  const remove = useRef<HTMLButtonElement>(null);
+  const confirmation = useRef<HTMLButtonElement>(null);
+  const work = useRef<AbortController | null>(null);
+  useEffect(() => () => work.current?.abort(), []);
+  useEffect(() => { if (confirm) confirmation.current?.focus(); }, [confirm]);
+
+  async function act(action: "export" | "delete") {
+    if (busy || (action === "delete" && !confirm)) return;
+    const controller = new AbortController();
+    work.current = controller;
+    setBusy(true);
+    setFailure(previous => previous?.action === action ? previous : undefined);
+    setNotice("");
+    try {
+      if (action === "export") {
+        const blob = await api.getBlob(modelPath(entry.id) + "/export", { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = `ngram-${entry.id}.json`;
+        document.body.append(link);
+        try { link.click(); } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+        const retryHadFocus = document.activeElement?.closest('[role="alert"]') != null;
+        setFailure(undefined);
+        setNotice("Model export is ready.");
+        if (retryHadFocus) requestAnimationFrame(() => {
+          if (document.activeElement === document.body) download.current?.focus();
+        });
+      } else {
+        await api.delete(modelPath(entry.id), { signal: controller.signal });
+        if (!controller.signal.aborted) onDeleted();
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) setFailure({ error, action });
+    } finally { if (!controller.signal.aborted) setBusy(false); }
+  }
+  return <>
+    {"error" in entry ? <ErrorState error={serviceError(entry.error)} /> : <>
+      <h3>{entry.dataset_name} · {entry.order === 2 ? "bigram" : "trigram"}</h3>
+      <dl className="ngram-facts">{[
+        ["Training tokens", entry.training_tokens.toLocaleString()], ["Observed contexts", entry.contexts.toLocaleString()],
+        ["Distinct history–target pairs", entry.pairs.toLocaleString()], ["Counting time", entry.fit_seconds + " s"],
+        ["Saved size", entry.saved_bytes.toLocaleString() + " bytes"], ["Smoothing amount", entry.alpha],
+      ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <p>{entry.order === 3 ? "Contexts and distinct pairs include both one-token and two-token rows." : "Each row describes what followed one preceding token."} Repeated observations of the same next token increase its count within that row.</p>
+      <p>Source <Link to={'/datasets/' + entry.dataset_id}>{entry.dataset_name}</Link>{entry.dataset_private ? " (private)" : ""} · frozen {typeLabel(entry.tokeniser_type).toLowerCase()} tokeniser <Link to={'/tokenisers/' + entry.tokeniser_id}>{entry.tokeniser_id}</Link> · {entry.vocab_size} vocabulary entries · token storage {entry.token_location_id}.</p>
+      <p>These figures come from the saved header. Looking up counts, continuing text, scoring and exporting check the complete saved table. Lookups and draws use the stored tokeniser even if the source is gone. To score again, reconnect the original text, tokeniser and prepared token storage.</p>
+      <Fingerprints evidence={entry.input_evidence} />
+    </>}
+    <div className="ngram-actions">
+      {!("error" in entry) && <button ref={download} className="button" disabled={busy} onClick={() => void act("export")}>Export model</button>}
+      <button ref={remove} className="button" disabled={busy || confirm} onClick={() => { setFailure(undefined); setConfirm(true); }}>Delete model</button>
+    </div>
+    {confirm && <div role="group" aria-label="Confirm model deletion"><p>Delete the saved count table <code>{entry.id}</code>? This permanently removes this model from the lab.</p>
+      <div className="ngram-actions">
+        <button ref={confirmation} className="button" disabled={busy} onClick={() => void act("delete")}>Confirm deletion</button>
+        <button className="button" disabled={busy} onClick={() => { setFailure(undefined); setConfirm(false); requestAnimationFrame(() => remove.current?.focus()); }}>Keep model</button>
+      </div></div>}
+    <div role="status">{busy ? "Working on the saved model…" : notice}</div>
+    {failure && <ErrorState error={failure.error} retry={() => void act(failure.action)} />}
+    {!("error" in entry) && <><InspectCounts model={entry} limits={limits} /><HeldBackScores model={entry} /></>}
+  </>;
+}
+
+export function NgramLab() {
+  const { modelId } = useParams();
+  const navigate = useNavigate();
+  const catalogue = useQuery(modelQuery);
+  const picker = useRef<HTMLSelectElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const selectionEpoch = useRef(0);
+  const previous = useRef(modelId);
+  if (previous.current !== modelId) { selectionEpoch.current++; previous.current = modelId; }
+  const epoch = selectionEpoch.current;
+  const data = catalogue.data;
+  const selected = data?.models.find(m => m.id === modelId);
+  const [notice, setNotice] = useState("");
+  const select = (id: string) => { setNotice(""); void navigate(id ? "/ngram/" + encodeURIComponent(id) : "/ngram"); };
+  const removed = () => {
+    select(""); setNotice("Saved model deleted."); void catalogue.refetch();
+    requestAnimationFrame(() => picker.current?.focus());
+  };
+  const saved = async (id: string) => {
+    await catalogue.refetch();
+    if (!mounted.current || epoch !== selectionEpoch.current) return;
+    select(id);
+    requestAnimationFrame(() => picker.current?.focus());
+  };
+  return <Page title="N-gram lab" lede="Build a language model by counting. See which token followed a short piece of text, then test those counts on writing the model never practised on.">
+    <div className="ngram">
+      {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />}
+      {catalogue.isPending && <Loading label="Loading saved count models" />}
+      {data && <>
+        <nav aria-label="Lesson sections" className="ngram-actions">
+          <a href="#fit-heading">Fit a model</a><a href="#saved-heading">Saved models</a>
+          {selected && !("error" in selected) && <><a href="#counts-heading">Look up counts</a>
+            <a href="#continue-heading">Draw tokens</a><a href="#scores-heading">Test predictions</a></>}
+        </nav>
+        <FitModel limits={data.limits} onSaved={saved} />
+        <section className="ngram-section" aria-labelledby="saved-heading"><h2 id="saved-heading">Saved count models</h2>
+          <label>Saved model<select ref={picker} value={modelId ?? ""} onChange={e => select(e.target.value)}>
+            <option value="">Choose a model</option>
+            {modelId && !selected && <option value={modelId}>Missing model · {modelId}</option>}
+            {data.models.map(entry => <option key={entry.id} value={entry.id}>{"error" in entry ? "Unavailable" : entry.dataset_name + " · " + (entry.order === 2 ? "bigram" : "trigram")} · {entry.id}</option>)}
+          </select></label>
+          <button className="button" onClick={() => void catalogue.refetch()}>Reload saved models</button>
+          <div role="status">{notice || (catalogue.isFetching ? "Reading saved headers…" : "")}</div>
+          {!data.models.length && <Empty title="No saved count models" hint="Choose a dataset and a ready tokeniser above, then fit your first table." />}
+          {modelId && !selected && <p role="alert">This model is missing from the saved collection. Reload the list, choose another model or fit a new one.</p>}
+          {selected && <SavedModel key={selected.id} entry={selected} limits={data.limits} onDeleted={removed} />}
+        </section>
+      </>}
+    </div>
+  </Page>;
+}

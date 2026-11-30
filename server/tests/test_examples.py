@@ -221,3 +221,69 @@ def test_numpy_example_has_no_torch_after_export():
             assert all(name.name.split(".")[0] != "torch" for name in node.names)
         if isinstance(node, ast.ImportFrom):
             assert (node.module or "").split(".")[0] != "torch"
+
+
+def ngram_example(tmp_path, *args):
+    return subprocess.run(
+        [sys.executable, "../examples/ngram_baseline.py", *map(str, args)],
+        cwd=SERVER, capture_output=True, text=True, timeout=30,
+        env={**os.environ, "PYTHONPATH": str(SERVER), "TMPDIR": str(tmp_path),
+             "MODELLAB_DATA": str(tmp_path / "unused-default")},
+    )
+
+
+def test_ngram_worked_example_counts_then_scores_held_back_targets(tmp_path):
+    import hashlib
+    import json
+
+    result = ngram_example(tmp_path)
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    assert output["inspection"]["row_total"] == output["inspection"]["candidate_count"] == 13
+    assert output["inspection"]["probability"] == 14 / 16
+    assert output["unseen"]["row_total"] == 0
+    assert output["unseen"]["probability"] == 1 / 3
+    assert output["evaluation"]["target_id_sha256"] == hashlib.sha256(bytes.fromhex("0100000001000000")).hexdigest()
+    assert len(output["draws"]) == 4
+    assert not (tmp_path / "unused-default").exists()
+
+
+def test_ngram_export_reproduces_the_api_in_a_fresh_process(lab, tmp_path):
+    import json
+    from test_ngram_service import finished, fit, inputs, stream
+
+    settings = inputs(lab, private=True, train="é é é é", val="éééé", kind="bpe")
+    _, model_id = fit(lab, settings)
+    url = f"/api/ngram/models/{model_id}"
+    ids = [97, 195, 169]  # The last two byte tokens decode together but re-encode to a merged ID.
+    inspect = lab.client.post(url + "/inspect", json={"ids": ids, "candidate_id": 32}).json()
+    events = stream(lab, url, {"ids": ids, "seed": 37, "max_new_tokens": 6, "confirm_private": True,
+                               "temperature": 0.8, "top_k": 11})
+    job = lab.client.post(url + "/evaluate", json={"reference": None}).json()
+    score = finished(lab, job["job_id"])["result"]
+    path = tmp_path / "export.json"
+    response = lab.client.get(url + "/export")
+    assert response.status_code == 200
+    path.write_bytes(response.content)
+    assert lab.client.delete(url).status_code == 200
+
+    args = ["--model", path, "--prompt-ids", *ids, "--candidate", 32, "--seed", 37,
+            "--draws", 6, "--temperature", 0.8, "--top-k", 11, "--lab-data", lab.data_dir]
+    refusal = ngram_example(tmp_path, *args)
+    assert refusal.returncode != 0 and "--confirm-private" in refusal.stderr and refusal.stdout == ""
+    result = ngram_example(tmp_path, *args, "--confirm-private")
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    for key in ("history_ids", "row_total", "candidate_count", "numerator", "denominator", "probability"):
+        assert output["inspection"][key] == inspect[key]
+    assert output["draws"] == events[1:-1]
+    assert output["ids"] == events[-1]["ids"] and output["text"] == events[-1]["text"]
+    assert output["evaluation"] == score
+    assert lab.client.get(url).status_code == 404
+    assert path.read_bytes() == response.content
+    assert not (tmp_path / "unused-default").exists()
+
+    original_val = lab.data_dir / "datasets" / settings["dataset_id"] / "val.txt"
+    original_val.write_text("a" * 4, encoding="utf-8")
+    changed = ngram_example(tmp_path, *args, "--confirm-private")
+    assert changed.returncode != 0 and changed.stdout == "" and "text" in changed.stderr

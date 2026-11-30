@@ -54,6 +54,7 @@ describe("queriesToRefresh", () => {
   it("refreshes only the run list and that run when it saves a checkpoint, not its metrics", () => {
     expect(queriesToRefresh({ type: "run.checkpoint", run_id: "r", step: 50 })).toEqual([
       { queryKey: ["runs"], exact: true },
+      { queryKey: ["runs", "read-only-catalogue"], exact: true },
       { queryKey: ["runs", "r"], exact: true },
     ]);
   });

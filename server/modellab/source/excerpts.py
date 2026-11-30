@@ -32,6 +32,9 @@ REPO_ROOT = PACKAGE_DIR.parent.parent
 # A short title for each excerpt, as a screen heads it. Every name here is one the web
 # app or the docs may ask for, so each must have a region (a test checks it).
 TITLES: dict[str, str] = {
+    "ngram_fit": "Counting a history and its next token",
+    "ngram_probability": "Adding smoothing mass to the saved counts",
+    "ngram_score": "Scoring held-back next tokens",
     "download_plan": "Estimating when downloads will finish",
     "storage_speed": "Reading the temporary speed-test file",
     "archive_run": "Copying a run’s saved weights to or from the archive",

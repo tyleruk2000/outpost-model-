@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { ExplainPanel } from "../../components/ExplainPanel";
+import { LearningFlow } from "../../components/LearningFlow";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
+import { locationsQuery } from "../storage/locations";
+import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
+import { JobProgress, useJob } from "./JobProgress";
+import type { Limits } from "./api";
+
+export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: string) => void }) {
+  const datasets = useQuery(datasetsQuery);
+  const tokenisers = useQuery(tokenisersQuery);
+  const locations = useQuery(locationsQuery);
+  const [datasetChoice, setDataset] = useState("");
+  const [tokenChoice, setToken] = useState("");
+  const [location, setLocation] = useState("local");
+  const [order, setOrder] = useState("2");
+  const [alpha, setAlpha] = useState("1");
+  const job = useJob<{ model_id: string }>();
+  const completed = useRef("");
+  const afterFit = useRef(onSaved);
+  const ready = datasets.data?.filter(datasetIsUsable) ?? [];
+  const dataset = ready.find(d => d.id === datasetChoice) ?? ready[0];
+  const choices = tokenisers.data?.filter(t => t.dataset_id === dataset?.id) ?? [];
+  const available = (t: typeof choices[number]) => t.status === "ready" && t.vocab_size <= limits.max_vocab_size;
+  const token = choices.find(t => t.id === tokenChoice && available(t)) ?? choices.find(available);
+  const placeReady = location === "local" || locations.data?.locations.some(l => l.id === location && l.connected);
+  const queries = [datasets, tokenisers, locations];
+  const failure = queries.find(q => q.isError);
+  const canFit = dataset && token && placeReady && Number(alpha) > 0 && Number.isFinite(Number(alpha) * token.vocab_size);
+  const saved = job.status?.state === "completed" ? job.status.result?.model_id : undefined;
+  useEffect(() => {
+    if (saved && completed.current !== saved) {
+      completed.current = saved;
+      afterFit.current(saved);
+    }
+  }, [saved]);
+  function fit() {
+    if (!canFit) return;
+    afterFit.current = onSaved;
+    void job.start("/api/ngram/fit", { dataset_id: dataset.id, tokeniser_id: token.id, token_location_id: location, order: Number(order), alpha: Number(alpha) });
+  }
+  return <section className="ngram-section" aria-labelledby="fit-heading">
+    <h2 id="fit-heading">Fit a count table</h2>
+    <LearningFlow label="What fitting saves" steps={[
+      { label: "Read the training text", detail: "The fixed tokeniser turns the complete training split into an ordered stream of token IDs." },
+      { label: "Move one token along", detail: "At each position, look back one token for a bigram or up to two for a trigram. The name includes the next token." },
+      { label: "Add one to the count", detail: "Each history has a row. Add one beside the token that actually followed it. Save those rows and the tokeniser." },
+    ]} />
+    <p>The lab makes one pass on the CPU. Blank lines between documents are ordinary tokens, so a history can cross a document boundary. The validation text stays separate for scoring later.</p>
+    {failure ? <ErrorState error={failure.error} retry={() => void failure.refetch()} /> : queries.some(q => q.isPending) ? <Loading label="Loading fit inputs" /> : <>
+      {ready.length === 0 && <Empty title="No ready datasets" hint="Make a dataset from the built-in sample or reconnect its source." action={<Link to="/datasets">Open Datasets</Link>} />}
+      <UnavailableDatasets items={datasets.data!.filter(d => !datasetIsUsable(d))} hasReady={!!ready.length} />
+      {choices.some(t => !!t.error) && <p>{choices.filter(t => !!t.error).map(t => <span key={t.id}>Tokeniser {t.id}: {t.error!.message} {t.error!.hint} </span>)}</p>}
+      {dataset && <form onSubmit={e => { e.preventDefault(); fit(); }}>
+        <fieldset disabled={job.busy} className="ngram-fields">
+          <legend>Training inputs</legend>
+          <label>Dataset<select value={dataset.id} onChange={e => { setDataset(e.target.value); setToken(""); }}>
+            {ready.map(d => <ReadyDatasetOption key={d.id} item={d} />)}
+          </select></label>
+          <label>Tokeniser<select value={token?.id ?? ""} onChange={e => setToken(e.target.value)}>
+            {!token && <option value="">No ready tokeniser</option>}
+            {choices.map(t => <option key={t.id} value={t.id} disabled={!available(t)}>{typeLabel(t.type)} · {t.vocab_size} tokens · {t.id}{available(t) ? "" : " · " + (t.status === "ready" ? "over vocabulary limit" : t.status)}</option>)}
+          </select></label>
+          <label>Token storage<select value={location} onChange={e => setLocation(e.target.value)}>
+            <option value="local">Lab data folder</option>
+            {locations.data!.locations.filter(l => l.id !== "local").map(l => <option value={l.id} key={l.id} disabled={!l.connected}>{l.name}{!l.connected && " (disconnected)"}</option>)}
+          </select></label>
+          <label>Model order<select value={order} onChange={e => setOrder(e.target.value)}>
+            <option value="2">Bigram · one preceding token</option><option value="3">Trigram · two preceding tokens</option>
+          </select></label>
+          <label>Smoothing amount<input type="number" step="any" min="0" required value={alpha} onChange={e => setAlpha(e.target.value)} /></label>
+        </fieldset>
+        <p>Each possible next token gets this much added to its count. Start with 1. A larger amount pulls the chances closer together.</p>
+        <p><Link to={token ? '/tokenisers/' + token.id : '/tokenisers?dataset=' + dataset.id}>{token ? "Explore the tokeniser" : "Make a ready tokeniser for this dataset"}</Link> · <Link to="/storage">Check storage connections</Link></p>
+        <button className="button button--primary" disabled={!canFit || job.busy}>Fit counts</button>
+      </form>}
+    </>}
+    <JobProgress job={job} action="fit" retry={canFit ? fit : undefined} />
+    <details><summary>How much fits in this lesson?</summary>
+      <p>The measured fit limits are {limits.max_source_bytes.toLocaleString()} bytes of source text, {limits.max_training_tokens.toLocaleString()} training tokens, {limits.max_validation_tokens.toLocaleString()} validation tokens and {limits.max_vocab_size.toLocaleString()} vocabulary entries. A saved model can use up to {limits.max_artifact_bytes.toLocaleString()} bytes.</p>
+      <p>Tokeniser files can use up to {limits.max_tokeniser_bytes.toLocaleString()} bytes. Each expanded byte-pair piece can use {limits.max_token_piece_bytes} bytes, up to {limits.max_expanded_token_bytes.toLocaleString()} bytes across the vocabulary.</p>
+      <p>Fitting needs 104 MiB free in the lab data folder. External token storage needs 8 MiB free there as well. An oversized input is refused before counting. Stopping a fit discards its partial table.</p>
+    </details>
+    <ExplainPanel topic="ngram_fit" />
+  </section>;
+}

@@ -7,6 +7,21 @@
 import type { ExplainEntry, TrainingTopic } from "../explain";
 
 export const entries: Record<TrainingTopic, ExplainEntry> = {
+  ngram_fit: {
+    title: "How one pass becomes a model",
+    body: "Imagine reading a line with a finger on the next token. Read its preceding token, find that history’s row and add one beside the next token. Move your finger forward and repeat. A trigram keeps rows for two preceding tokens as well. Only combinations that occurred need space. Longer histories can give more specific predictions, but the table can grow and many histories are seen just once.",
+    excerpt: "ngram_fit",
+  },
+  ngram_probability: {
+    title: "From observations to a chance",
+    body: "A row counts what followed one particular history. Smoothing adds the same positive amount to every possible next token. This gives unseen successors a chance and takes some probability away from common ones. An entirely unseen row gives equal chances across the vocabulary. A neural model can share learned information across histories through its weights.",
+    excerpt: "ngram_probability",
+  },
+  ngram_score: {
+    title: "Test a prediction against what came next",
+    body: "Cover one held-back token. Give the model only preceding tokens, look up its chance for the covered token and record the negative natural logarithm of that chance. Repeat for each target and average the losses. A low probability for the observed token incurs a larger loss.",
+    excerpt: "ngram_score",
+  },
   training_loop: {
     title: "One training step, repeated",
     body: [
