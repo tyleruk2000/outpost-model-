@@ -145,3 +145,40 @@ in 44.7 seconds; the temporary app shut down cleanly. Separate rendered manual
 QA covered all 21 diagrams on desktop/mobile in both themes. Closed lab-4gh.3.
 No runtime changes or new dependencies were needed for these reader pages.
 Runtime Task 2 may resume after this explicit-path manual commit.
+
+Manual committed and pushed at 2134ba2b2467554b8bf8f266565d1b4dbe7caef6;
+remote named branch verified at the same revision. Runtime implementer released.
+Read-only n-gram reconnaissance delegated to ngram_design_recon (sol/high); this
+is design preparation only, with no application changes or new design approval.
+
+Task 3 brief prepared pending the reviewed Task 2 contract. Ruling: add bounded
+explicit text-document import and safe raw-body access to the route outline, as
+necessary to make the approved local-document and exact-evidence journey usable.
+No arbitrary host paths or URLs. Original source documents remain untouched.
+The cost is focused lifecycle/API coverage; wider corpus adapters remain future work.
+
+N-gram design reconnaissance recommends a focused saved-model lesson, avoiding
+GPT-specific shared-screen assumptions. Draft proposal added; not approved or
+implemented. Fresh builder check identified exact training-input provenance and
+standalone scoring decisions. Ruling: strict comparison requires tokeniser/input-ID
+evidence bound to new GPT checkpoints, verified on start/continuation; old GPTs
+remain usable but cannot claim that evidence retrospectively. Baseline scoring is
+available without a GPT. The proposal includes equal- and longer-context GPT scores
+on identical targets so the short-context benchmark does not hide the distinction.
+Owner agreement will be requested after recorder work that can proceed independently.
+
+The n-gram builder's scoped recheck confirms both design questions are resolved;
+proposal remains awaiting owner agreement. Recorder runtime integration has verified
+the four-container offline topology with a labelled local protocol fixture. Docker
+Desktop path translation and known down/unrouted kernel tunnel interfaces are
+handled narrowly; exact evidence and refusal tests belong in Task 2's report.
+Document import exposed Outpost's storage reserve; runtime builder is correcting
+disposable capacity before finalising tests. This is not actual model inference.
+
+Task 2 stable: 53 focused tests passed in 17.91 seconds, including the opt-in
+real Docker protocol fixture. No owned containers/volumes/processes remain; source
+and existing image tags match their baseline. Full gates: 1,975 server tests passed,
+five skips (four platform checks and the separately executed Docker fixture) in
+138.70 seconds, 140.24 seconds including startup. All 969 web tests, typecheck and
+build passed. Logs /private/tmp/modellab-handoff-gates-3j9h0p3x/. Commit and fresh
+independent Task 2 review follow; Task 3 has not started implementation.
