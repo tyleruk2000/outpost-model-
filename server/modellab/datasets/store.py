@@ -226,6 +226,9 @@ def get_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
     here first, so none reads one that is not complete.
     """
     info = read_dataset(data_dir, dataset_id)
+    if info.id != dataset_id:
+        raise LabError("dataset_unreadable", "The dataset manifest names a different dataset.",
+                       "Restore the original dataset manifest.", status=409)
     if info.status != "ready":
         reason = "is still downloading" if info.status == "building" else "could not be made"
         raise LabError(
@@ -306,9 +309,6 @@ def split_sample(data_dir: Path, dataset_id: str, split: Literal["train", "val"]
     from modellab.datasets import builds
 
     info = get_dataset(data_dir, dataset_id)
-    if info.id != dataset_id:
-        raise LabError("dataset_unreadable", "The dataset manifest names a different dataset.",
-                       "Restore the original dataset manifest.", status=409)
     try:
         source = split_source(data_dir, info, split, stored=True)
         sample = builds.read_split_in_child(_read_sample, {"source": source, "chars": chars}, busy_code="sample_busy")
@@ -326,7 +326,7 @@ def split_sample(data_dir: Path, dataset_id: str, split: Literal["train", "val"]
 
 def read_source(source: dict) -> str:
     """The text a `split_source` describes (records rebuilt into the split's text)."""
-    if source["kind"] in ("stored", "linked"):
+    if source["kind"] in ("stored", "linked", "snapshot"):
         return "".join(iter_source(source))
     if source["kind"] == "records":
         return records.read_split_text([Path(path) for path in source["files"]])
@@ -344,6 +344,8 @@ def _stored_pieces(source: dict, piece_chars: int):
                 while piece := text.read(piece_chars):
                     yield piece
             return
+        if not source["files"]:
+            return
         with folder.folder(records.DATA_FOLDER) as data:
             groups = record_groups(data, source["files"], source["split"], {"file": 0, "group": 0}, batch_rows=1)
             previous = None
@@ -356,11 +358,65 @@ def _stored_pieces(source: dict, piece_chars: int):
                         previous = row["doc_index"]
 
 
+class TextLimit(ValueError):
+    """The actual logical UTF-8 source exceeds the caller's byte budget."""
+
+
+@dataclass(frozen=True)
+class CheckedText:
+    """One small split, frozen during its byte admission scan for a subsequent encoder."""
+
+    utf8: bytes
+    chars: int
+    sha256: str
+
+    @property
+    def utf8_bytes(self):
+        return len(self.utf8)
+
+    @classmethod
+    def read_split(cls, data_dir, dataset, split, max_bytes, *, on_piece=None):
+        buffer = io.BytesIO()
+        chars = 0
+        # For records and legacy text, the checked stored reader opens regular
+        # files by descriptor and reads one Parquet row at a time. A direct linked
+        # source must still be measured from its actual originals.
+        source = split_source(data_dir, dataset, split)
+        if source["kind"] != "linked":
+            source = split_source(data_dir, dataset, split, stored=True)
+        with closing(iter_source(source, piece_chars=min(32_768, max_bytes + 1))) as stream:
+            for piece in stream:
+                encoded = piece.encode("utf-8")
+                if buffer.tell() + len(encoded) > max_bytes:
+                    raise TextLimit("The logical text exceeds its checked size.")
+                if on_piece:
+                    on_piece(len(piece))
+                buffer.write(encoded)
+                chars += len(piece)
+        data = buffer.getvalue()
+        return cls(data, chars, hashlib.sha256(data).hexdigest())
+
+    def source(self):
+        # This description is passed to the spawned BPE encoder too. It contains
+        # the checked characters themselves, so neither encoder reopens a path.
+        return {"kind": "snapshot", "utf8": self.utf8, "chars": self.chars}
+
+
 def iter_source(source: dict, piece_chars: int = 4_000_000):
     """`read_source`, a piece at a time (about `piece_chars` characters each), so a large
     split is never held whole; the pieces joined are `read_source`'s text."""
     import codecs
 
+    if source["kind"] == "snapshot":
+        raw = source["utf8"]
+        block = min(piece_chars, 32_768)
+        decoder = codecs.getincrementaldecoder("utf-8")()
+        for start in range(0, len(raw), block):
+            if piece := decoder.decode(raw[start:start+block]):
+                yield piece
+        if tail := decoder.decode(b"", final=True):
+            yield tail
+        return
     if source["kind"] == "stored":
         yield from _stored_pieces(source, piece_chars)
         return

@@ -53,7 +53,7 @@ from torch import Tensor
 
 from modellab.datasets import shards as sh
 from modellab.datasets import token_location
-from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256, using_dataset
+from modellab.datasets.store import CheckedText, DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256, using_dataset
 from modellab.errors import LabError
 from modellab.tokenisers import encode_process
 from modellab.tokenisers.store import Publisher, ReadyTokeniser, get_tokeniser, read_ready_tokeniser
@@ -162,19 +162,21 @@ def clear_temporary_files(data_dir: Path) -> list[Path]:
     return removed
 
 
-def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split) -> dict:
+def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split, *, text_sha256=None) -> dict:
     """What a split's text is, as it is now: the SHA-256 of its text (from the manifest,
     or of the text file an older dataset keeps) and each file it is read from, with its
     size and modification time."""
+    if text_sha256 is None:
+        text_sha256 = split_text_sha256(data_dir, info, split)
     directory = dataset_dir(data_dir, info.id)
     if source["kind"] == "linked":
-        return {"text_sha256": split_text_sha256(data_dir, info, split), "originals": source["documents"]}
+        return {"text_sha256": text_sha256, "originals": source["documents"]}
     paths = [Path(path) for path in source["files"]] if source["kind"] == "records" else [Path(source["path"])]
     files = []
     for path in paths:
         stat = path.stat()
         files.append([path.relative_to(directory).as_posix(), stat.st_size, stat.st_mtime_ns])
-    return {"text_sha256": split_text_sha256(data_dir, info, split), "files": files}
+    return {"text_sha256": text_sha256, "files": files}
 
 
 def _same_text(job: _Job, entry: dict) -> bool:
@@ -275,9 +277,12 @@ def token_source(
     split: Split,
     should_stop: Callable[[], bool] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
-    *, location_id: str = "local", frozen: ReadyTokeniser | None = None,
+    *, location_id: str = "local", frozen: ReadyTokeniser | None = None, checked_text: CheckedText | None = None,
 ) -> sh.TokenSource:
     """The token ids of a dataset's `split` under a tokeniser, from its shards, kept or made now.
+
+    With `checked_text`, an encoder reads only the caller's captured logical text.
+    Without it, the shared encoder reads the ordinary live split.
 
     While they are being made, `on_progress(done, total)` is called about ten times a
     second (characters) and `should_stop()` asked as often; when it is true this caller
@@ -290,19 +295,27 @@ def token_source(
         if ready.id != tokeniser_id:
             raise LabError("input_evidence_mismatch", "The opened tokeniser has a different ID.", status=409)
         key = (data_dir, dataset_id, tokeniser_id, split, location_id)
-        identity = (ready.sha256, split_text_sha256(data_dir, dataset, split))
+        # Legacy splits have no manifest digest. A bounded caller already hashed
+        # their actual bytes; hashing the mutable pathname again could exceed its limit.
+        digest = (checked_text.sha256 if checked_text and dataset.format_version < 2
+                  else split_text_sha256(data_dir, dataset, split))
+        if checked_text and checked_text.sha256 != digest:
+            raise LabError("input_evidence_mismatch", f"The {split} text differs from its recorded hash.", status=409)
+        identity = (ready.sha256, digest)
         with _opening_split(key, identity):
-            return _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id)
+            return _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id, checked_text)
 
 
-def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser, split: Split, should_stop, on_progress, location_id: str) -> sh.TokenSource:
+def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser, split: Split, should_stop, on_progress, location_id: str,
+                    checked_text: CheckedText | None = None) -> sh.TokenSource:
     from modellab.datasets.builds import _builds_lock
 
     dataset_id = dataset.id
     tokeniser_id, tokeniser = ready.id, ready.tokeniser
     identity = {"id": ready.id, "vocab_size": tokeniser.vocab_size, "sha256": ready.sha256,
                 "dtype": sh.dtype_for(tokeniser.vocab_size)}
-    source = split_source(data_dir, dataset, split)
+    backing = split_source(data_dir, dataset, split)
+    source = checked_text.source() if checked_text else backing
     key = (data_dir, dataset_id, tokeniser_id, split, location_id)
     folder = shard_folder(data_dir, dataset_id, tokeniser_id)
     placement = None
@@ -318,7 +331,7 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
             key,
             folder,
             identity,
-            _made_from(data_dir, dataset, source, split),
+            _made_from(data_dir, dataset, backing, split, text_sha256=checked_text.sha256 if checked_text else None),
             source=source, placement=placement,
         )
         found = _kept(probe)
@@ -328,6 +341,9 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
             # Dataset deletion shares the build lock and refuses a registered writer.
             dataset_dir(data_dir, dataset_id)
             job = _jobs.get(key)
+            if job is not None and checked_text and job.source["kind"] != "snapshot":
+                raise LabError("encoding_busy", "The chosen split is already being encoded from live files.",
+                               "Wait for its encoder to finish and try the lesson again.", status=409)
             if job is not None and (job.tokeniser != identity or job.made_from != probe.made_from):
                 raise LabError("input_evidence_mismatch", "The inputs changed during encoding.",
                                "Try again with the intended dataset and tokeniser.", status=409)

@@ -56,7 +56,8 @@ def token_id_sha256(chunks) -> str:
     return digest.hexdigest()
 
 
-def capture_evidence(data_dir, config, tokeniser_bytes, train_ids, val_ids, *, should_stop=None) -> dict:
+def capture_evidence(data_dir, config, tokeniser_bytes, train_ids, val_ids, *, should_stop=None,
+                     checked_text=None, max_tokeniser_bytes=None) -> dict:
     """Read the live split text and the same open token sequences the model consumes."""
     def check_stop():
         if should_stop is not None and should_stop():
@@ -74,23 +75,37 @@ def capture_evidence(data_dir, config, tokeniser_bytes, train_ids, val_ids, *, s
         splits = {}
         hashes = {}
         for split, ids in (("train", train_ids), ("val", val_ids)):
-            declared = store.split_text_sha256(data_dir, dataset, split)
+            admitted = checked_text[split] if checked_text is not None else None
+            declared = (admitted.sha256 if admitted and dataset.format_version < 2
+                        else store.split_text_sha256(data_dir, dataset, split))
             expected = SourceIdentity(dataset.id, config["tokeniser_id"], token_digest, split, declared,
                                       config.get("token_location_id", "local"))
             if isinstance(ids, TokenSource) and ids.identity is not None and ids.identity != expected:
                 raise mismatch(f"The opened {split} reader belongs to different training inputs.")
-            digest = hashlib.sha256()
-            for piece in store.iter_source(store.split_source(data_dir, dataset, split)):
-                check_stop()
-                digest.update(piece.encode("utf-8"))
-            if digest.hexdigest() != declared:
+            if admitted is not None:
+                try:
+                    measured = store.CheckedText.read_split(
+                        data_dir, dataset, split, admitted.utf8_bytes, on_piece=lambda _: check_stop()
+                    ).sha256
+                except store.TextLimit:
+                    raise mismatch(f"The {split} text grew after admission.") from None
+                if measured != admitted.sha256:
+                    raise mismatch(f"The {split} text changed after admission.")
+            else:
+                digest = hashlib.sha256()
+                for piece in store.iter_source(store.split_source(data_dir, dataset, split)):
+                    check_stop()
+                    digest.update(piece.encode("utf-8"))
+                measured = digest.hexdigest()
+            if measured != declared:
                 raise mismatch(f"The {split} text differs from its recorded hash.")
             splits[split] = {"text_sha256": declared, "ids_sha256": token_id_sha256(chunks(ids)), "tokens": len(ids)}
             hashes[records.FILE_SPLITS[split]] = declared
         fingerprint = (dataset.fingerprint if dataset.format_version >= 2 else
                        records.fingerprint(hashes, [], records.SPLIT_RULE))
     check_stop()
-    if tokeniser_sha256(data_dir, config["tokeniser_id"]) != token_digest:
+    current_digest = tokeniser_sha256(data_dir, config["tokeniser_id"], max_bytes=max_tokeniser_bytes)
+    if current_digest != token_digest:
         raise mismatch("The tokeniser changed during input preparation.")
     evidence = {"version": 1, "dataset_id": config["dataset_id"], "dataset_fingerprint": fingerprint,
                 "tokeniser_id": config["tokeniser_id"], "tokeniser_sha256": token_digest, "splits": splits}

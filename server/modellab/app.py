@@ -33,6 +33,8 @@ from modellab.inspect import neurons
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
+from modellab.ngram import routes as ngram_routes
+from modellab.ngram.service import NgramService
 from modellab.openai import routes as openai_routes
 from modellab.snippets import routes as snippets_routes
 from modellab.source import excerpts
@@ -183,6 +185,7 @@ def create_app(
             app.state.downloads.start_scheduler()
         yield
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
+        await asyncio.to_thread(app.state.ngram.shutdown)
         await asyncio.to_thread(app.state.recorder.shutdown)
         await asyncio.to_thread(locations.stop_benchmarks, data_dir)
         await asyncio.to_thread(app.state.storage.shutdown)
@@ -213,6 +216,7 @@ def create_app(
     app.state.data_dir = data_dir
     app.state.threads = threads
     app.state.bus = EventBus()
+    app.state.ngram = NgramService(data_dir)
     app.state.recorder = RecorderService(data_dir, app.state.bus)
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
@@ -259,6 +263,7 @@ def create_app(
 
     # Every router is registered here.
     app.include_router(system_router)
+    app.include_router(ngram_routes.router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)
     app.include_router(export_routes.router)

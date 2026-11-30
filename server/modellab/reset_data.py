@@ -29,6 +29,7 @@ COLLECTIONS = {
     "recorder": "Recorder ownership and image preparation records",
     "datasets": "Datasets, copied source text and encoded text",
     "tokenisers": "Tokenisers",
+    "ngram": "Saved N-gram lab models and frozen tokenisers",
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "experiments": "Saved experiment records",
     "uploads": "Uploaded copies",
@@ -133,12 +134,16 @@ def _inventory(data_dir: Path):
             from modellab.recorder.capture import ID
             entry["count"] = sum(1 for child in path.iterdir() if ID.fullmatch(child.name)
                                  and not child.is_symlink() and child.is_dir())
+        if name == "ngram":
+            from modellab.ngram.store import MODEL_ID
+            entry["count"] = sum(1 for child in path.iterdir() if child.suffix == ".json" and MODEL_ID.fullmatch(child.stem)
+                                 and stat.S_ISREG(child.lstat().st_mode))
         entries.append(entry)
     return root, entries, digest.hexdigest()
 
 
 def _assert_idle(state):
-    if state.recorder.reset_busy() or state.tasks.tasks():
+    if state.ngram.busy() or state.recorder.reset_busy() or state.tasks.tasks():
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
     if any(thread.name in WRITER_NAMES or thread.name.startswith(WRITER_PREFIXES) for thread in threading.enumerate()):
@@ -216,6 +221,7 @@ def reset(body: ResetRequest, request: Request):
                     path.unlink()
                 else:
                     shutil.rmtree(path)  # never follows nested symbolic links
+            state.ngram.reset()
             state.recorder.reset()
             state.storage = StorageService(state.data_dir, state.bus)
             with state.tasks._lock:

@@ -464,9 +464,20 @@ def _raw_tokeniser(data_dir: Path, tokeniser_id: str) -> bytes:
         raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error
 
 
-def tokeniser_sha256(data_dir: Path, tokeniser_id: str) -> str:
+def tokeniser_sha256(data_dir: Path, tokeniser_id: str, *, max_bytes: int | None = None) -> str:
     """The digest of the current catalogue bytes, for checking a preparation is still current."""
-    return hashlib.sha256(_raw_tokeniser(data_dir, tokeniser_id)).hexdigest()
+    if max_bytes is None:
+        return hashlib.sha256(_raw_tokeniser(data_dir, tokeniser_id)).hexdigest()
+    from modellab.downloads.safefs import Folder
+    try:
+        with Folder.at(data_dir) as root, root.folder("tokenisers") as collection, collection.folder(tokeniser_id) as folder:
+            with folder.open("tokeniser.json", "rb") as file:
+                raw = file.read(max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise ValueError("The tokeniser JSON exceeds the lesson's size limit.")
+        return hashlib.sha256(raw).hexdigest()
+    except (OSError, ValueError) as error:
+        raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error
 
 
 def read_ready_tokeniser(data_dir: Path, tokeniser_id: str) -> ReadyTokeniser:

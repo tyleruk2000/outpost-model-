@@ -1,0 +1,17 @@
+# Task 3 re-review, round 1
+
+1. **Dataset identity and privacy — addressed.** `server/modellab/datasets/store.py:229` rejects a mismatch between the requested catalogue ID and the loaded manifest before linked-source checks or split access. Every fit and evidence reopen uses that guard. The regression at `server/tests/test_ngram_service.py:497` pairs a public entry with the ID of a private entry and verifies that the job fails before opening a split and publishes no model.
+
+2. **Source-byte admission for both encoders — addressed.** `server/modellab/ngram/service.py:262` captures each split from the remaining combined byte allowance. `server/modellab/datasets/store.py:366` retains immutable UTF-8 bytes, character count and digest. The shared encoder uses those bytes for character and spawned BPE work at `server/modellab/datasets/encoded.py:318`, and line 344 refuses a bounded caller joining an active live-file encode. The evidence check at `server/modellab/datasets/input_evidence.py:87` remeasures current text under its admitted byte limit. The two-tokeniser tests at `server/tests/test_ngram_service.py:521` and line 640 cover both persistent growth and transient replacement followed by restoration. The latter checks the actual fitted ID digest against an independent encoding of the admitted text.
+
+3. **Tokeniser recheck — addressed.** The fit supplies its raw-byte ceiling at `server/modellab/ngram/service.py:222`. The digest helper at `server/modellab/tokenisers/store.py:467` reopens the catalogue file by directory descriptor, requires a regular single-link file, and reads at most the ceiling plus one byte. The tests at `server/tests/test_ngram_service.py:541` cover an oversized replacement, a same-content link and a FIFO, including an assertion that the unrestricted read path is never used.
+
+4. **Portable smoothing values — addressed.** `server/modellab/ngram/store.py:135` converts validated alpha to a float before reconstructing the count model. The regression at `server/tests/test_ngram_service.py:574` takes two real HTTP draws from a model with the integer spelling of `1e+20` and checks that export preserves the original file bytes.
+
+**Ordinary GPT compatibility.** With the new optional arguments omitted, `server/modellab/datasets/encoded.py:300` selects the ordinary split identity and line 318 keeps the live backing source. `server/modellab/datasets/input_evidence.py:95` retains streaming text verification, and `server/modellab/tokenisers/store.py:469` retains the existing catalogue digest path. The shared manifest-ID check now rejects an inconsistent entry for all consumers. The overlapping-encoder test at `server/tests/test_ngram_service.py:613` also checks that refusing the lesson lets the ordinary reader finish and a later lesson fit succeed.
+
+**Verification.** All seven files matched the fix manifest. The implementer's report records six initial failures followed by six passes, eleven passing focused regressions, then 266 passes and one Linux-only skip across the affected suites. The four refreshed capacity logs end with successful process exits, including the expected pre-count refusal of the over-budget BPE fixture. No suite or benchmark was repeated for this review.
+
+**New breakage in the fix diff:** None found. **Out-of-scope observations:** None.
+
+**Spec compliance and task quality:** Approved for Task 3. All four findings are addressed.
