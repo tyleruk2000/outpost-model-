@@ -46,7 +46,7 @@ test("read saved splits and inspect the same page through its real tokeniser", a
     await page.getByRole("button", { name: "Tokenise this page" }).press("Enter");
     const expectedIds = Array.from(heldBack, char => ids.get(char) ?? 0);
     await expect(page.getByLabel("Token ids on this page")).toHaveText(expectedIds.join(" "));
-    await expect(page.getByRole("list", { name: "Token pieces on this page" }).locator(".token")).toHaveCount(expectedIds.length);
+    await expect(page.getByRole("listbox", { name: "Token pieces on this page" }).locator(".token")).toHaveCount(expectedIds.length);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (process.env.MODELLAB_VIEWER_SCREENSHOTS) await viewer.screenshot({ path: info.outputPath(`tokens-${width}.png`) });
   }

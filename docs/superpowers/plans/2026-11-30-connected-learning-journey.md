@@ -22,8 +22,8 @@
 
 ## Ordered deliverables
 
-- [ ] 1. Tokeniser lesson: follow a small editable corpus through real fitting, counts and rules, vocabulary, encoding and decoding; compare spelling changes and Character/BPE on matching source text. Explain building versus using a tokeniser. Acceptance: the learner can account for a selected output piece and predict how changing the text or fitting data changes the result.
-- [ ] Foundation alongside 1: explain parameters directly in Train's estimate, distinguish learned numbers from chosen settings, show labelled arithmetic, and link to a deeper parameter lesson and actual neuron calculations.
+- [x] 1. Tokeniser lesson: follow a small editable corpus through real fitting, counts and rules, vocabulary, encoding and decoding; compare spelling changes and Character/BPE on matching source text. Explain building versus using a tokeniser. Acceptance: the learner can account for a selected output piece and predict how changing the text or fitting data changes the result.
+- [x] Foundation alongside 1: explain parameters directly in Train's estimate, distinguish learned numbers from chosen settings, show labelled arithmetic, and link to a deeper parameter lesson and actual neuron calculations.
 - [ ] 2. Guided Chat experiments: connect the chosen tokeniser and checkpoint to retained input, candidate scores, sampling and repeat; let the learner predict, change one setting and compare actual outputs. Reuse the revision-checked explorer rather than duplicating it.
 - [ ] 3. Connected training experiment: fix the corpus/tokeniser, inspect initial and later saved weights, compare measured training/validation loss and samples. Explain what changed, what stayed fixed and what the evidence cannot show.
 - [ ] 4. Embedding then knowledge-base lab: implement the existing detailed embedding design in reviewed increments, then connect chunking/search/context/citations to measured retrieval and answer evaluation in isolated Outpost-compatible fixtures.
@@ -37,7 +37,7 @@ For each deliverable: write down its concrete architecture/files and acceptance 
 
 Implementation is in progress on authorised main, based on `8a0fc2a`.
 
-- Parameter foundation is implemented and independently reviewed: a visible definition beside the estimate, a worked arithmetic diagram, distinctions from settings and links to actual saved-weight calculations. Focused checks: 55 web tests, 23 documentation checks and keyboard/browser checks at 1280 and 390 px. Awaiting integrated repository gates before release.
+- Parameter foundation is implemented and independently reviewed: a visible definition beside the estimate, a worked arithmetic diagram, distinctions from settings and links to actual saved-weight calculations. Focused checks: 55 web tests, 23 documentation checks and keyboard/browser checks at 1280 and 390 px. Integrated foundation gates passed as recorded below; awaiting the phase 1 source-origin interface before release.
 - Phase 1's real tokeniser backend has independent approval: 57 tests plus a separate 450-case Unicode/count/ancestry oracle and request-bound checks. The normal BPE trainer reports its actual rounds through an optional observer; the lesson does not save catalogue entries. Its interface and browser acceptance are still in progress.
 - Phase 2 architecture uses two fresh real Chat requests, immutable common inputs and a recorded checkpoint/context equality check. Implementation follows phase 1's interface review.
 - Phase 3 is undergoing inspection of the actual initial checkpoint, metrics and comparison contracts.
@@ -78,3 +78,14 @@ remains in progress, with `2026-11-30-tokeniser-visual-origin.md` and
 fitting graphs, token ancestry and the saved dataset connection. The earlier
 working lesson is a reviewed foundation, not completion of this stronger request.
 Phases 2–5 remain in order after this work. No live rollout yet.
+
+### Expanded phase 1 complete; phase 2 started
+
+The recorded lesson and saved-source inspector are independently reviewed, with
+exact source spans, real fitting charts, selectable ancestry and revision-matched
+new text. The final gate passed 1,077 web tests, type checking/build and 21 docs
+checks; 27 full browser journeys passed, followed by two affected journeys after
+the final review fixes. The unchanged backend passed 2,441 tests, five skips.
+README/screenshots and the source relationship guide are updated. Details and
+privacy boundary are in the two tokeniser plans. Phase 2 is now in progress under
+`2026-11-30-guided-chat-experiment.md`; phases 3–5 remain outstanding.

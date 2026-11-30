@@ -157,6 +157,35 @@ flowchart LR
 | Is training improving its predictions? | Open **Runs**, then choose an individual run. Its loss chart compares prediction penalties on practice text and held-back text. Read samples too; a lower loss does not establish factual accuracy. |
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
 
+### Where does a token come from?
+
+In **Learning path → Text and tokenisation**, run the small example and choose a
+bar in **Count pairs**. Its matching letters light up in the practice text.
+Step through the real joins: a connection diagram shows which pieces became one,
+and two charts show the text getting fewer pieces while the vocabulary gains entries.
+
+![Recorded pair counts linked to exact practice text, with a join diagram and fitting charts](docs/screenshots/tokeniser-pair-counts.png)
+
+In **Vocabulary**, choose a finished piece. Follow its tree back to the original
+bytes, or select a Character entry to highlight every occurrence in the source.
+Then try `hello heloo` in **Encode**. The new text supplies the letters; the fitted
+rules decide how to group them. Changing that input leaves the rules unchanged.
+
+![The hello token traced through its actual joins to bytes and highlighted source text](docs/screenshots/tokeniser-source-ancestry.png)
+
+On a saved tokeniser, choose **View dataset as tokens**, select a document
+excerpt and choose **Tokenise this excerpt**. Selecting a piece highlights the
+matching source text and shows its saved rule. Follow either smaller piece or
+find exact text matches in the current training split. **Use this excerpt in
+Try it** lets you change the spelling while keeping the vocabulary fixed.
+[See the saved-source inspector](docs/screenshots/tokeniser-saved-source.png).
+
+A token ID labels a vocabulary entry, not a document location. Saved tokenisers
+currently lack a separate copy of their original fitting text: current source
+matches are labelled accordingly. The [tokens guide](docs/concepts/tokens.md)
+connects source preparation, fitting, new-input encoding and the matching
+tokeniser a saved model needs.
+
 Each visual learning stage includes a short **Why?** explanation of its purpose.
 The desktop layout keeps the first action near the process diagram. Full explanations,
 worked examples and colour-highlighted Python are available in labelled expandable

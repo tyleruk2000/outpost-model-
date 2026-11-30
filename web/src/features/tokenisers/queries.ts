@@ -71,3 +71,70 @@ export const TYPE_LABELS: Record<string, string> = { char: "Character", bpe: "By
 export function typeLabel(type: string): string {
   return TYPE_LABELS[type] ?? type;
 }
+
+const revisionOptions = { staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false } as const;
+
+export function originVocabQuery(id: string, read: number) {
+  return {
+    queryKey: ["tokenisers", id, "origin", "vocab", read] as const,
+    queryFn: ({ signal }: Signal) => api.get<{ revision: string; tokens: Token[] }>(
+      `${path(id)}/vocab?with_revision=true`, { signal }),
+    ...revisionOptions,
+  };
+}
+
+export function originMergesQuery(id: string, read: number) {
+  return {
+    queryKey: ["tokenisers", id, "origin", "merges", read] as const,
+    queryFn: ({ signal }: Signal) => api.get<{ revision: string; merges: Merge[] }>(
+      `${path(id)}/merges?with_revision=true`, { signal }),
+    ...revisionOptions,
+  };
+}
+
+export interface RevisionEncoded extends Encoded {
+  revision: string;
+}
+
+export function originEncodeQuery(id: string, text: string, channel: string, read: number) {
+  return {
+    queryKey: ["tokenisers", id, "origin", "encode", channel, read, text] as const,
+    queryFn: async ({ signal }: Signal): Promise<RevisionEncoded> => ({
+      text,
+      ...(await api.post<EncodeResult & { revision: string }>(
+        `${path(id)}/encode?with_revision=true`, { text }, { signal })),
+    }),
+    ...revisionOptions,
+    retry: false,
+  };
+}
+
+export interface ExactOccurrence {
+  document: string;
+  position: number;
+  before: string;
+  match: string;
+  after: string;
+  source_index?: number | null;
+  doc_index?: number | null;
+}
+
+export interface ExactOccurrencePart {
+  matches: ExactOccurrence[];
+  count: number;
+  position_unit: "byte" | "character";
+  exact_next: string | null;
+}
+
+export function originOccurrenceQuery(datasetId: string, query: string, channel: string, cursor: string | null) {
+  return {
+    queryKey: ["datasets", datasetId, "origin", "search", channel, cursor] as const,
+    queryFn: ({ signal }: Signal) => api.post<ExactOccurrencePart>(
+      `/api/datasets/${encodeURIComponent(datasetId)}/search`,
+      { query, split: "train", match_case: true, ...(cursor === null ? {} : { exact_cursor: cursor }) },
+      { signal },
+    ),
+    ...revisionOptions,
+    retry: false,
+  };
+}

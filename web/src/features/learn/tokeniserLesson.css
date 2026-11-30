@@ -9,15 +9,15 @@
 }
 
 .tokeniser-lesson h3 { font-size: var(--text-xl); }
-.tokeniser-lesson h4 { font-size: var(--text-lg); }
-.tokeniser-lesson h5 { margin: 0; font-size: var(--text-md); }
+.tokeniser-lesson h4, .tokeniser-lesson h5 { font-size: var(--text-lg); }
+.tokeniser-lesson h5 { margin: 0; }
 .tokeniser-lesson p, .tokeniser-lesson summary { max-inline-size: var(--measure); overflow-wrap: anywhere; }
 .tokeniser-lesson summary { cursor: pointer; color: var(--accent-ink); font-weight: var(--weight-medium); }
 .tokeniser-lesson details > :not(summary) { margin-block-start: var(--space-3); }
 .tokeniser-lesson :is(.token-strip, .token-strip__item, .token, .token__text) { min-inline-size: 0; max-inline-size: 100%; }
 .tokeniser-lesson .token__text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.tokeniser-lesson__steps, .tokeniser-lesson__actions, .tokeniser-lesson__join {
+.tokeniser-lesson__steps, .tokeniser-lesson__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -32,12 +32,14 @@
   color: var(--ink-2);
 }
 
-.tokeniser-lesson__steps li {
+.tokeniser-lesson__steps button {
   padding: var(--space-1) var(--space-3);
-  border: var(--line-width) solid var(--line-1);
+  border: var(--line-width) solid var(--line-2);
   border-radius: var(--radius-round);
+  background: var(--surface-panel);
 }
-
+.tokeniser-lesson__steps button:hover:not(:disabled) { background: var(--surface-hover); }
+.tokeniser-lesson__steps button:disabled:not([aria-current]) { color: var(--ink-3); border-color: var(--line-1); }
 .tokeniser-lesson__steps [aria-current] {
   border-color: var(--accent-ink);
   background: var(--accent-wash);
@@ -45,67 +47,267 @@
   font-weight: var(--weight-bold);
 }
 
-.tokeniser-lesson__stage, .tokeniser-lesson__form, .tokeniser-lesson__evidence,
-.tokeniser-lesson__compare > section, .tokeniser-lesson__code {
+.tokeniser-lesson__stage, .tokeniser-lesson__form, .tokeniser-lesson__code,
+.lesson-origin-panel, .lesson-origin-node-readout, .lesson-origin-chart, .lesson-origin-piece-graph, .lesson-origin-piece-evidence {
   display: grid;
+  align-content: start;
   min-inline-size: 0;
   gap: var(--space-3);
 }
-
 .tokeniser-lesson__stage { padding-block: var(--space-4); border-block: var(--line-width) solid var(--line-1); }
 .tokeniser-lesson__why { color: var(--ink-2); }
 .tokeniser-lesson__hint { color: var(--ink-2); font-size: var(--text-sm); }
-.tokeniser-lesson__form { max-inline-size: var(--measure); }
-.tokeniser-lesson__form .field__input { min-inline-size: 0; max-inline-size: 100%; }
+.tokeniser-lesson__form { inline-size: 100%; max-inline-size: var(--measure); }
+.tokeniser-lesson__form .field__input, .lesson-origin-select .field__input { min-inline-size: 0; max-inline-size: 100%; }
 .tokeniser-lesson__form button { justify-self: start; }
 .tokeniser-lesson__actions { padding-block-start: var(--space-2); }
-.tokeniser-lesson__join { gap: var(--space-3); }
-.tokeniser-lesson__groups { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.tokeniser-lesson__groups > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.tokeniser-lesson__groups > li > span { color: var(--ink-2); font-size: var(--text-sm); }
+.tokeniser-lesson__decoded { font-size: var(--text-lg); }
+.tokeniser-lesson__ids { color: var(--ink-2); }
 
-.tokeniser-lesson__pair-table {
-  inline-size: min(100%, var(--measure));
-  border-collapse: collapse;
-  text-align: start;
-  table-layout: fixed;
-}
-
-.tokeniser-lesson__pair-table caption {
-  margin-block-end: var(--space-1);
-  text-align: start;
-  font-weight: var(--weight-bold);
-}
-
-.tokeniser-lesson__pair-table :is(th, td) {
-  padding: var(--space-2) var(--space-3);
-  text-align: start;
-  border-bottom: var(--line-width) solid var(--line-1);
-  overflow-wrap: anywhere;
-}
-
-.tokeniser-lesson__pair-table th:last-child { width: 24%; }
-.tokeniser-lesson__pair-table td small { color: var(--ink-2); }
-.tokeniser-lesson__count-bar { display: block; block-size: var(--space-1); background: var(--surface-sunken); }
-.tokeniser-lesson__count-bar i { display: block; block-size: 100%; background: var(--accent-ink); }
-
-.tokeniser-lesson__compare {
+.lesson-origin-step, .lesson-origin-columns {
   display: grid;
   min-inline-size: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--space-4);
 }
-
-.tokeniser-lesson__compare > section, .tokeniser-lesson__evidence {
-  align-content: start;
-  padding: var(--space-3);
+.lesson-origin-step, .lesson-origin-panel, .lesson-origin-chart {
+  padding: var(--space-4);
   border: var(--line-width) solid var(--line-2);
   border-radius: var(--radius-md);
 }
+.lesson-origin-panel .lesson-origin-panel { background: var(--surface-page); }
+.lesson-origin-piece-graph { align-content: center; }
+.lesson-origin-piece-evidence { align-content: center; }
+.lesson-origin-step {
+  align-items: end;
+  background: var(--surface-page);
+}
+.lesson-origin-step .tokeniser-lesson__actions { padding: 0; }
+.lesson-origin-step__label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-3);
+  align-items: baseline;
+  min-inline-size: 0;
+}
+.lesson-origin-step__label span { color: var(--ink-2); font-size: var(--text-sm); }
+.lesson-origin-step input { grid-column: 1 / -1; inline-size: 100%; accent-color: var(--accent); }
 
-.tokeniser-lesson__evidence { background: var(--surface-sunken); }
-.tokeniser-lesson__evidence ol { margin: 0; padding-inline-start: var(--space-5); }
-.tokeniser-lesson__evidence li { overflow-wrap: anywhere; }
-.tokeniser-lesson__evidence li + li { margin-block-start: var(--space-2); }
-.tokeniser-lesson__decoded { font-size: var(--text-lg); }
-.tokeniser-lesson__ids { color: var(--ink-2); }
+.lesson-origin-source {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+.lesson-origin-source figcaption, .lesson-origin-chart figcaption { font-weight: var(--weight-bold); }
+.lesson-origin-source__text {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font: var(--text-lg)/var(--leading-normal) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lesson-origin-source__occurrence[data-active] { text-decoration: underline; text-underline-offset: var(--space-1); }
+.lesson-origin-source__text mark {
+  border-radius: var(--radius-sm);
+  background: var(--heat-1);
+  color: var(--heat-ink-1);
+}
+.lesson-origin-node-readout {
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-inline-start: var(--focus-width) solid var(--diagram-operation);
+  background: var(--diagram-operation-wash);
+}
+.lesson-origin-ranges, .lesson-origin-pairs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lesson-origin-ranges { display: flex; flex-wrap: wrap; }
+.lesson-origin-ranges li {
+  padding-inline: var(--space-2);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+}
+.lesson-origin-pairs__axis, .lesson-origin-pairs__scale {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.lesson-origin-pairs__axis { font-weight: var(--weight-bold); }
+.lesson-origin-pairs__scale {
+  grid-template-columns: auto 1fr;
+  margin-inline-start: calc(50% + var(--space-2));
+  margin-block-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-3);
+  border-block-end: var(--line-width) solid var(--chart-axis);
+  font-family: var(--font-mono);
+}
+.lesson-origin-pairs__scale :last-child { justify-self: end; }
+.lesson-origin-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  text-align: start;
+}
+.lesson-origin-pair:hover { background: var(--surface-hover); }
+.lesson-origin-pair[aria-pressed="true"] {
+  border-color: var(--accent-ink);
+  background: var(--accent-wash);
+}
+.lesson-origin-pair__label { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.lesson-origin-pair__label small { color: var(--ink-2); font-size: var(--text-xs); }
+.lesson-origin-pair__measurement { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2); }
+.lesson-origin-pair__track {
+  display: block;
+  block-size: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+.lesson-origin-pair__track i {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--diagram-input);
+}
+.lesson-origin-pair[aria-pressed="true"] .lesson-origin-pair__track i { background: var(--diagram-operation); }
+
+.lesson-origin-chart { margin: 0; }
+.lesson-origin-chart__canvas { position: relative; min-inline-size: 0; }
+.lesson-origin-chart svg { display: block; inline-size: 100%; }
+.lesson-origin-chart text { font: var(--text-xs) var(--font-mono); fill: var(--ink-2); }
+.lesson-origin-chart .lesson-origin-chart__axis-label { font-family: var(--font-sans); }
+.lesson-origin-chart .lesson-origin-chart__number { font-weight: var(--weight-bold); fill: var(--ink-1); }
+.lesson-origin-chart__grid { stroke: var(--chart-grid); }
+.lesson-origin-chart__cursor { stroke: var(--chart-axis); stroke-dasharray: 4 3; }
+.lesson-origin-chart__trend { fill: none; stroke: var(--diagram-input); stroke-width: var(--focus-width); }
+.lesson-origin-chart circle { fill: var(--diagram-input); stroke: var(--surface-panel); }
+.lesson-origin-chart [data-selected] circle { fill: var(--diagram-operation); stroke: var(--diagram-operation); }
+.lesson-origin-chart__hit-targets button {
+  position: absolute;
+  inline-size: var(--space-7);
+  block-size: var(--space-7);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: transparent;
+  transform: translate(-50%, -50%);
+}
+.lesson-origin-chart__hit-targets button:hover { outline: var(--line-width) solid var(--diagram-input); }
+
+.lesson-origin-scroll {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: var(--radius-sm);
+}
+.lesson-origin-join__layout { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.lesson-origin-join__labels {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-content: center;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.lesson-origin-join, .lesson-origin-tree { position: relative; margin-inline: auto; }
+.lesson-origin-join svg, .lesson-origin-tree svg { display: block; }
+.lesson-origin-join ol { margin: 0; padding: 0; list-style: none; }
+.lesson-origin-join path, .lesson-origin-tree path {
+  fill: none;
+  stroke: var(--line-control);
+  stroke-width: var(--line-width);
+}
+.lesson-origin-join path[data-joined], .lesson-origin-tree path[data-active] {
+  stroke: var(--diagram-operation);
+  stroke-width: var(--focus-width);
+}
+.lesson-origin-join__piece, .lesson-origin-node {
+  position: absolute;
+  display: grid;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--diagram-input);
+  border-radius: var(--radius-md);
+  background: var(--diagram-input-wash);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.lesson-origin-join__piece { inline-size: min(100%, 8ch); font-family: var(--font-mono); }
+.lesson-origin-join__piece span, .lesson-origin-node strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lesson-origin-join__piece code, .lesson-origin-node :is(span, code) { font-size: var(--text-xs); color: var(--ink-2); }
+.lesson-origin-join__piece[data-joined], .lesson-origin-node[data-join] {
+  border-color: var(--diagram-operation);
+  background: var(--diagram-operation-wash);
+}
+.lesson-origin-node { inline-size: 8ch; }
+.lesson-origin-node:hover { outline: var(--line-width) solid var(--diagram-operation); }
+.lesson-origin-node[aria-pressed="true"] {
+  border-color: var(--accent-ink);
+  background: var(--accent-wash);
+  box-shadow: 0 0 0 var(--line-width) var(--accent-ink);
+}
+.lesson-origin-token-list { min-inline-size: 0; }
+
+.lesson-origin-numbers__chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lesson-origin-numbers__chain li {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+}
+.lesson-origin-numbers__chain li:nth-child(3) { background: var(--diagram-input-wash); }
+.lesson-origin-numbers__chain li:nth-child(4) { background: var(--diagram-output-wash); }
+.lesson-origin-numbers__chain span { color: var(--ink-2); font-size: var(--text-xs); }
+.lesson-origin-table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+.lesson-origin-table caption { text-align: start; color: var(--ink-2); }
+.lesson-origin-table :is(th, td) {
+  padding: var(--space-2);
+  border-block-end: var(--line-width) solid var(--line-1);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.lesson-origin-table td { font-family: var(--font-mono); }
+.lesson-origin-list { margin: 0; padding-inline-start: var(--space-5); }
+.lesson-origin-list li { overflow-wrap: anywhere; }
+.lesson-origin-list li + li { margin-block-start: var(--space-2); }
+.lesson-origin-contribution { max-inline-size: 100%; text-align: start; }
+.lesson-origin-contribution span { min-inline-size: 0; overflow-wrap: anywhere; }
+.lesson-origin-frozen { border-block-start: var(--focus-width) solid var(--diagram-operation); }
+.lesson-origin-frozen__rules small { display: block; color: var(--ink-2); font-size: var(--text-sm); }
+.lesson-origin-rule-audit {
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
+.lesson-origin-rule-audit li { padding-block-end: var(--space-2); border-block-end: var(--line-width) solid var(--line-1); }

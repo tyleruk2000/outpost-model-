@@ -4,92 +4,156 @@
  * byte-pair, and the vocabulary.
  */
 
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../api/client";
-import type { TokeniserInfo } from "../../api/types";
+import type { DatasetInfo, TokeniserInfo } from "../../api/types";
 import { ExplainPanel } from "../../components/ExplainPanel";
-import { LearningFlow } from "../../components/LearningFlow";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokeniserDataViewer } from "../datasets/DataViewer";
-import { datasetQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetQuery } from "../datasets/queries";
 import { EncodeBox } from "./EncodeBox";
 import { MergeReplay } from "./MergeReplay";
 import { OtherTokenisers } from "./OtherTokenisers";
-import { mergesQuery, tokeniserQuery, typeLabel } from "./queries";
+import { originMergesQuery, originVocabQuery, tokeniserQuery, typeLabel } from "./queries";
 import { FALLBACK_TEXT, sampleSentence } from "./sampleText";
 import { StatusWord, TrainingProgress } from "./TokeniserStatus";
 import { useDebounced } from "./useDebounced";
 import { VocabTable } from "./VocabTable";
+import { TokeniserOrigin } from "./TokeniserOrigin";
+import { buildRuleIndex, inputSpan, type OriginPick, type SourcePage } from "./tokeniserOriginModel";
+import "./tokeniserOrigin.css";
 
 /** How long typing must pause before the text is sent to be encoded. */
 const ENCODE_DELAY_MS = 250;
 
-function Workbench({ tokeniser, initialText }: { tokeniser: TokeniserInfo; initialText: string }) {
+function Workbench({ tokeniser, dataset, initialText }: {
+  tokeniser: TokeniserInfo;
+  dataset: DatasetInfo | undefined;
+  initialText: string;
+}) {
   const [text, setText] = useState(initialText);
+  const [starter, setStarter] = useState(initialText === FALLBACK_TEXT
+    ? "Starter sentence for trying the saved tokeniser."
+    : "Starter sentence adapted from the linked dataset’s preview.");
+  const [read, setRead] = useState(0);
+  const [selection, setSelection] = useState<{ pick: OriginPick; serial: number } | null>(null);
+  const [vocabOpen, setVocabOpen] = useState(false);
+  const [replayOpen, setReplayOpen] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const settled = useDebounced(text, ENCODE_DELAY_MS);
+  const sourceAvailable = dataset !== undefined && datasetIsUsable(dataset);
   const bpe = tokeniser.type === "bpe";
-  const merges = useQuery({ ...mergesQuery(tokeniser.id), enabled: bpe });
+  const vocab = useQuery(originVocabQuery(tokeniser.id, read));
+  const merges = useQuery({ ...originMergesQuery(tokeniser.id, read), enabled: bpe });
+  const pick = selection?.pick;
+  const vocabRevision = vocab.data?.revision;
+  const rulesRevision = bpe ? merges.data?.revision : undefined;
+  const pending = vocab.isPending || (bpe && merges.isPending);
+  const error = vocab.error ?? (bpe ? merges.error : null);
+  const mismatchedRules = Boolean(bpe && vocabRevision && rulesRevision && vocabRevision !== rulesRevision);
+  const mismatch = mismatchedRules || Boolean(pick && (
+    (vocabRevision && pick.revision !== vocabRevision) || (rulesRevision && pick.revision !== rulesRevision)));
+  const revision = !pending && !error && !mismatch ? vocabRevision : undefined;
+  const rules = revision && merges.data?.revision === revision ? merges.data.merges : undefined;
+  const graph = useMemo(() => rules ? buildRuleIndex(rules) : undefined, [rules]);
+  const token = revision && pick ? vocab.data?.tokens.find(token => token.id === pick.token.id) : undefined;
+  const span = useMemo(() => pick && pick.kind !== "vocabulary" && token && token.text === pick.token.text
+    ? inputSpan(pick.encoded, pick.index, tokeniser.type, graph) : null, [pick, token, tokeniser.type, graph]);
+
+  const onPick = (pick: OriginPick) => setSelection(current => ({ pick, serial: (current?.serial ?? 0) + 1 }));
+  const onForget = useCallback((page: SourcePage) => setSelection(current =>
+    current?.pick.kind === "source" && current.pick.excerpt.page === page ? null : current), []);
+  const updateText = (next: string) => {
+    if (next !== text) setSelection(current => current?.pick.kind === "newText" ? null : current);
+    setText(next);
+    setStarter("");
+  };
+  const inspect = () => heading.current?.focus();
+  const reload = () => {
+    inspect();
+    setSelection(null);
+    setRead(value => value + 1);
+  };
+  const datasetPath = `/datasets/${encodeURIComponent(tokeniser.dataset_id)}`;
 
   return (
-    <>
-      <EncodeBox tokeniser={tokeniser} text={text} settledText={settled} onTextChange={setText} />
-      {bpe ? (
-        merges.isPending ? (
-          <Loading label="Loading the merges" />
-        ) : merges.isError ? (
-          <ErrorState error={merges.error} retry={() => void merges.refetch()} />
-        ) : (
-          <MergeReplay merges={merges.data} text={settled} />
-        )
-      ) : null}
-      <VocabTable tokeniserId={tokeniser.id} type={tokeniser.type} merges={bpe ? (merges.data ?? []) : []} />
-    </>
+    <section className="section tokeniser-origin" aria-labelledby="tokeniser-origin-title">
+      <h2 className="section__title" id="tokeniser-origin-title">Where its pieces come from</h2>
+      <p>Follow saved text into pieces with numbered IDs. The same piece keeps its ID when it appears somewhere else.</p>
+      <ol className="tokeniser-origin__flow" aria-label="From dataset source to new text">
+        <li><strong>Dataset source</strong>{dataset
+          ? <Link to={datasetPath}>{dataset.name}</Link> : <span>Linked dataset</span>}</li>
+        <li><strong>Prepared training text</strong><span>Training examples shape the pieces and rules.</span></li>
+        <li><strong>Saved vocabulary</strong><span>Each piece has its own ID.</span></li>
+        <li><strong>New text</strong><span>The same rules cut your text into pieces.</span></li>
+      </ol>
+      <div className="tokeniser-origin__workspace">
+        <div className="tokeniser-origin__inputs">
+          <div className="tokeniser-origin__source">
+            {sourceAvailable ? <>
+              <p className="section__note">{bpe
+                ? "Byte-pair fitting reads up to the first 50 million characters of the training split."
+                : "Character fitting reads the full training split."}
+                {" "}<Link to={`${datasetPath}?view=pipeline`}>See how the dataset was prepared</Link>
+              </p>
+              <TokeniserDataViewer tokeniser={tokeniser} origin={{
+                dataset, read, revision, graph, span, selection: pick?.kind === "source" ? pick : undefined,
+                onPick, onForget, onInspect: inspect,
+                onCopy: next => { updateText(next); input.current?.focus(); },
+              }} />
+            </> : <div className="tokeniser-origin__offline">
+              <p role="status">The linked dataset is unavailable. {dataset?.source_availability?.message}</p>
+              <button type="button" className="button" disabled>View dataset as tokens</button>
+            </div>}
+          </div>
+          <EncodeBox key={read} tokeniser={tokeniser} text={text} settledText={settled} onTextChange={updateText} inputRef={input}
+            starterLabel={starter} origin={{ read, revision, graph, selection: pick?.kind === "newText" ? pick : undefined, onPick, onInspect: inspect }} />
+        </div>
+        <TokeniserOrigin tokeniser={tokeniser} dataset={dataset} sourceAvailable={sourceAvailable} headingRef={heading}
+          selection={selection} span={span} graph={graph} token={token} pending={pending} error={error} mismatch={mismatch} onReload={reload} />
+      </div>
+      <details onToggle={event => setVocabOpen(event.currentTarget.open)}>
+        <summary>Browse the saved vocabulary</summary>
+        {vocabOpen && <VocabTable type={tokeniser.type} vocab={vocab} graph={graph}
+          selectedId={revision && pick?.kind === "vocabulary" ? pick.token.id : undefined}
+          onSelect={(token, revision) => onPick({ kind: "vocabulary", tokeniserId: tokeniser.id, token, revision })} onInspect={inspect} />}
+      </details>
+      {bpe && <details onToggle={event => setReplayOpen(event.currentTarget.open)}>
+        <summary>Replay the saved rules</summary>
+        {replayOpen && (mismatch ? <p className="section__note">Reload saved pieces to replay the current rules.</p>
+          : pending ? <Loading label="Loading the merges" />
+          : error ? <ErrorState error={error} retry={reload} />
+          : rules && graph ? <MergeReplay key={revision} merges={rules} text={settled} graph={graph} /> : null)}
+      </details>}
+    </section>
   );
 }
 
-/** The ready tokeniser's tools, started with a sentence from its dataset. */
-function ReadyTokeniser({ tokeniser }: { tokeniser: TokeniserInfo }) {
-  const dataset = useQuery(datasetQuery(tokeniser.dataset_id));
-  if (dataset.isPending) return <Loading label="Finding a sentence to start with" />;
-  const initialText = dataset.data ? sampleSentence(dataset.data.preview) : FALLBACK_TEXT;
-  return <Workbench tokeniser={tokeniser} initialText={initialText} />;
+function ReadyTokeniser({ tokeniser, dataset }: { tokeniser: TokeniserInfo; dataset: UseQueryResult<DatasetInfo, Error> }) {
+  if (dataset.isPending) return <Loading label="Finding the linked dataset" />;
+  const linked = dataset.isError ? undefined : dataset.data;
+  const initialText = linked && !linked.private && datasetIsUsable(linked) ? sampleSentence(linked.preview) : FALLBACK_TEXT;
+  return <Workbench tokeniser={tokeniser} dataset={linked} initialText={initialText} />;
 }
 
 function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
   const dataset = useQuery(datasetQuery(tokeniser.dataset_id));
   return (
     <>
-      <section className="section" aria-labelledby="tokeniser-purpose">
-        <h2 className="section__title" id="tokeniser-purpose">A bridge from text to numbers</h2>
-        <p>A tokeniser cuts text into pieces called tokens and gives each piece a number, its token id. A model uses those numbers to look up the pieces. An id is a label, not a score or a meaning.</p>
-        <LearningFlow label="How text reaches a model" steps={[
-          { label: "Text", detail: "The text you type", why: "Your exact spelling and spaces determine what gets split.", visual: "text" },
-          { label: "Pieces", detail: "Characters or groups of bytes", why: "The model needs units it can read and predict one at a time.", visual: "pieces" },
-          { label: "Token ids", detail: "A number for each piece", why: "The saved vocabulary keeps each piece’s number consistent between training and use.", visual: "lookup" },
-          { label: "Model", detail: "Uses the ids to predict the next piece", why: "Each id selects learned numbers the model can use in its calculation.", visual: "layers" },
-        ]} />
-        <details><summary>How this tokeniser learned its pieces</summary>
-        <p>{tokeniser.type === "char"
-          ? "This character tokeniser builds its list from characters in the dataset’s training text, with an extra unknown token for characters it has not seen. Spaces and punctuation count too."
-          : "This byte-pair tokeniser starts with bytes, the small units used to store text. It learns to join frequent neighbouring pairs from the dataset’s training text. A piece can be part of a word, a whole word, or include a space; it need not be a word."}</p>
-        <p>Its vocabulary is the complete list of pieces and their ids. Training a tokeniser builds that list and its splitting rules. It does not train a language model to predict text.</p>
-        </details>
-      </section>
       <dl className="facts">
         <div>
           <dt>Type</dt>
           <dd>{typeLabel(tokeniser.type)}</dd>
         </div>
-        <div>
+        {tokeniser.status !== "ready" && <div>
           <dt>Trained on</dt>
-          <dd>
-            <Link to={`/datasets/${tokeniser.dataset_id}`}>{dataset.data?.name ?? tokeniser.dataset_id}</Link>
-          </dd>
-        </div>
+          <dd><Link to={`/datasets/${tokeniser.dataset_id}`}>{dataset.data?.name ?? tokeniser.dataset_id}</Link></dd>
+        </div>}
         <div>
           <dt>{tokeniser.status === "ready" ? "Vocabulary" : "Vocabulary asked for"}</dt>
           <dd>
@@ -108,7 +172,6 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
         </div>
       </dl>
 
-      {tokeniser.status === "ready" && <TokeniserDataViewer key={tokeniser.id} tokeniser={tokeniser} />}
       {tokeniser.status === "training" ? (
         <section className="section" aria-label="Training">
           <TrainingProgress id={tokeniser.id} />
@@ -127,7 +190,7 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
           }
         />
       ) : null}
-      {tokeniser.status === "ready" ? <ReadyTokeniser tokeniser={tokeniser} /> : null}
+      {tokeniser.status === "ready" ? <ReadyTokeniser key={tokeniser.id} tokeniser={tokeniser} dataset={dataset} /> : null}
       <section className="section" aria-labelledby="tokeniser-project">
         <h2 className="section__title" id="tokeniser-project">Where this fits in a real project</h2>
         <p>Applications that use an existing model use its matching tokeniser: changing the list would change what its numbers refer to. Text goes in as ids; predicted ids turn back into text. In this lab you make both parts yourself, so the next step after a tokeniser is ready is choosing it with its dataset on <Link to="/train">Train</Link>.</p>

@@ -9,6 +9,69 @@ For a new practical experiment, try byte-pair encoding (BPE) to see how a model
 can read pieces of words. Choose Character to follow one character per position.
 A saved model needs the vocabulary it learned with. Start a new run to try a different tokeniser.
 
+## How your source documents affect the pieces
+
+There are **two different uses of text**. Keeping them separate explains why
+a token depends on a dataset but can also appear in a sentence you just typed.
+
+| Building the tokeniser | Using the tokeniser afterwards |
+| --- | --- |
+| Input: the dataset’s prepared **training text**. | Input: any text you choose to encode. |
+| Character collects the distinct characters it finds. BPE counts neighbouring pieces and learns joins. | Character looks up each character. BPE applies the joins it already learned. |
+| Result: a vocabulary and, for BPE, an ordered list of rules. | Result: a sequence of IDs for this particular input. |
+| Different examples **can** change the vocabulary or rules. | Editing the input does **not** change those saved rules. |
+
+For example, repeated `hello` in the practice text gives BPE opportunities to
+learn joins inside that spelling. When you later type `hello heloo`, the same
+rules can make `hello` one piece while leaving `heloo` as several pieces.
+The text of the output pieces comes from **your new input**. The rules for
+cutting that input came from fitting on the **practice data**.
+
+A token ID is a label for a row in the tokeniser’s vocabulary. It is **not** a
+location in a source document. If ID 259 means `hello` in this fitted tokeniser, every
+occurrence of that same piece uses 259, wherever it appears. Another tokeniser
+can give `hello` a different ID, or never learn that whole piece. Searching for
+`hello` in a document is a separate operation from encoding it.
+
+### Follow your saved dataset
+
+Open a saved tokeniser and use **View dataset as tokens**. The source branch
+shows the current prepared text. When the dataset retains document records, its
+labels and positions come from those records. Flattened legacy splits have only
+a position in the split, with no document location to recover. Document positions
+refer to the cleaned text, which can differ from the original file after reading
+and cleaning. Select an excerpt, encode it, then select one of its
+pieces. Follow that entry’s character lookup or BPE join to its smaller pieces.
+Now select a piece from **Try it**: it uses the same vocabulary, with a position
+in a different input.
+
+The source may have passed through file reading, cleaning and the training /
+validation split before fitting. Open the linked dataset’s pipeline to inspect
+that preparation. Character fits on the full training split; this lab’s BPE
+fits on up to its first 50 million Unicode code points. Validation text is not
+used to fit either tokeniser.
+
+Saved tokenisers currently record their dataset ID and their vocabulary/rules,
+but not a separate snapshot or fingerprint of the fitting text. Their source view
+therefore says **current saved training text**. A literal search result shows
+where the same text occurs now; it does not prove where a historical merge
+happened. The small guided lesson records the entire fitting example, each round it runs
+and the final pieces. You can trace that example completely, including the
+actual final pieces if the lesson reaches its six-merge limit; it does not claim
+to have counted a further round.
+
+### Why a letter can have two different numbers
+
+For the lesson’s starting text, Character gives `h` the row labelled **4** in its
+sorted list. Byte-pair starts with standard UTF-8 bytes, where `h` is byte **104**, so
+its starting BPE ID is **104**. Neither number means “hello” or “important”.
+They label entries in two different lookup systems.
+
+When BPE learns a new joined piece, it allocates the next free ID. Its 256
+starting bytes occupy IDs 0 through 255. The first new piece gets 256, the
+second 257, and so on. The frequency of a pair helps decide **which** piece
+gets added next; that frequency is not the piece’s ID.
+
 ## Follow a tiny example yourself
 
 Open [Learning path → Text and tokenisation](http://127.0.0.1:8321/learn?lesson=text-and-tokenisation)

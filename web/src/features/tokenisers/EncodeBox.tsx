@@ -4,13 +4,29 @@
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useMemo, useState, type Ref } from "react";
 import { Link } from "react-router";
 import type { TokeniserInfo } from "../../api/types";
 import { charCount, formatCount, formatRatio } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip } from "../../components/TokenStrip";
-import { encodeQuery } from "./queries";
+import { encodeQuery, originEncodeQuery, type Encoded, type RevisionEncoded } from "./queries";
+import { displayPiece, pieceIsPartial, type EncodedOriginPick, type RuleIndex } from "./tokeniserOriginModel";
+
+type NewTextPick = Extract<EncodedOriginPick, { kind: "newText" }>;
+
+interface EncodeOrigin {
+  read: number;
+  revision: string | undefined;
+  graph?: RuleIndex;
+  selection?: NewTextPick;
+  onPick: (pick: NewTextPick) => void;
+  onInspect: () => void;
+}
+
+function hasRevision(data: Encoded | undefined): data is RevisionEncoded {
+  return data !== undefined && "revision" in data && typeof data.revision === "string";
+}
 
 export interface EncodeBoxProps {
   tokeniser: TokeniserInfo;
@@ -19,27 +35,38 @@ export interface EncodeBoxProps {
   /** The text once typing has paused: the one sent to be encoded. */
   settledText: string;
   onTextChange: (text: string) => void;
+  inputRef?: Ref<HTMLTextAreaElement>;
+  starterLabel?: string;
+  origin?: EncodeOrigin;
 }
 
-export function EncodeBox({ tokeniser, text, settledText, onTextChange }: EncodeBoxProps) {
-  const encoded = useQuery({ ...encodeQuery(tokeniser.id, settledText), enabled: settledText !== "", placeholderData: keepPreviousData });
+export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef, starterLabel, origin }: EncodeBoxProps) {
+  const boxId = useId();
+  const encoded = useQuery<Encoded>(origin
+    ? { ...originEncodeQuery(tokeniser.id, text, boxId, origin.read), enabled: text === settledText && text !== "", placeholderData: keepPreviousData }
+    : { ...encodeQuery(tokeniser.id, settledText), enabled: settledText !== "", placeholderData: keepPreviousData });
   // The chosen token belongs to the text it was chosen in: once the answer for new text
   // arrives, index i would be a different token, so the choice lapses.
   const [selection, setSelection] = useState<{ text: string; index: number } | null>(null);
-  const boxId = useId();
-
   const data = settledText === "" ? undefined : encoded.data;
-  const selected = selection && data && selection.text === data.text ? selection.index : undefined;
   // Still showing the answer for earlier text: typing has not paused, or the new answer is on its way.
   const updating = data !== undefined && (text !== data.text || encoded.isPlaceholderData);
-  const tokens = data?.tokens ?? [];
+  const ownPick = origin?.selection?.encoded === data ? origin?.selection : undefined;
+  const selected = origin
+    ? !updating && ownPick?.revision === origin.revision ? ownPick?.index : undefined
+    : selection?.text === data?.text ? selection?.index : undefined;
+  const showPreviews = origin !== undefined;
+  const tokens = useMemo(() => {
+    if (!data) return [];
+    return showPreviews ? data.tokens.map(displayPiece) : data.tokens;
+  }, [data, showPreviews]);
   const marks: Record<number, TokenMark> = {};
   for (const position of data?.unknown ?? []) marks[position] = "unknown";
   const chosen = selected !== undefined ? tokens[selected] : undefined;
   const chars = data ? charCount(data.text) : 0;
 
   let result;
-  if (settledText === "") result = <p className="section__note">Type some text to see its tokens.</p>;
+  if ((origin ? text : settledText) === "") result = <p className="section__note">Type some text to see its tokens.</p>;
   else if (encoded.isError) result = <ErrorState error={encoded.error} retry={() => void encoded.refetch()} />;
   else if (!data) result = <Loading label="Cutting the text into tokens" />;
   else
@@ -69,10 +96,24 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange }: Encode
             tokens={tokens}
             marks={marks}
             selected={selected}
-            onSelect={(index) => setSelection({ text: data.text, index })}
+            isPartial={origin ? token => hasRevision(data) && data.revision === origin.revision && pieceIsPartial(origin.graph, token) : undefined}
+            onSelect={index => {
+              if (updating) return;
+              if (!origin) {
+                setSelection({ text: data.text, index });
+                return;
+              }
+              const token = data.tokens[index];
+              if (hasRevision(data) && token) origin.onPick({
+                kind: "newText", tokeniserId: tokeniser.id, revision: data.revision,
+                token, encoded: data, index, unknown: data.unknown.includes(index),
+              });
+            }}
             label="Tokens of the text"
           />
         </div>
+        {origin ? ownPick && !updating && <button className="button button--small" type="button" onClick={origin.onInspect}>Read selected new-text piece</button>
+          : <>
         <p className="section__note">Each coloured piece is one token. Spaces and line breaks have visible marks so you can find them. Characters per token describes this text’s packing into pieces; a larger value does not show that a model understands it better.</p>
         <p className="token-detail" aria-live="polite">
           {chosen ? (
@@ -85,6 +126,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange }: Encode
             "Choose a token to see its id and exact text."
           )}
         </p>
+        </>}
       </>
     );
 
@@ -93,6 +135,10 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange }: Encode
       <h2 className="section__title" id={`${boxId}-title`}>
         Try it
       </h2>
+      {origin ? <>
+        <p className="section__note">New text uses the same saved IDs. Change the spelling or spacing, then choose a piece to compare it.</p>
+        {starterLabel && <p className="section__note">{starterLabel}</p>}
+      </> : <>
       <p className="section__note">
         See the input a model would receive. This tokeniser learned from <Link to={`/datasets/${tokeniser.dataset_id}`}>its dataset’s training text</Link>.{" "}
         {tokeniser.type === "char"
@@ -101,9 +147,11 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange }: Encode
         {" "}These results come from this saved tokeniser. Typing here does not retrain the tokeniser or the language model, or ask the model for a reply.
       </p>
       <p className="section__note">Try “hello heloo”. Compare the two spellings and look for the space. Choose a piece to see its ID. Identical pieces share an ID.</p>
+      </>}
       <label className="field">
         <span className="field__label">Text to tokenise</span>
         <textarea
+          ref={inputRef}
           className="field__input encode__box"
           value={text}
           rows={3}

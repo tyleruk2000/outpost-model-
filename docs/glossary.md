@@ -120,6 +120,12 @@ A learned additive offset in a calculation such as a neuron: multiply inputs by 
 
 The network address on which a server listens for connections. This is separate from the Host header names it accepts and from who is allowed to sign in. See [running on another machine](running-on-another-machine.md).
 
+### Binary
+
+Writing numbers with only the digits 0 and 1. Each position has a value twice the
+one to its right. For example, binary `01101000` is decimal 104. Showing a byte
+in binary changes how its value is written, not the text or the tokeniser.
+
 ### Bit (bits)
 
 A unit of information: the answer to one yes-or-no question. Surprise is measured in
@@ -482,6 +488,10 @@ use counts 100% as every hardware thread busy.
 ### Held-out documents
 
 Whole documents kept out of the training set for evaluation. The same document, including identical copies under different names, must not appear on both sides of that split. The standard-tools example removes exact duplicates before splitting; the lab's ordinary dataset split instead holds back the end of each file. See [standard tools](standard-tools.md).
+
+### Hexadecimal (hex)
+
+A way to write numbers using sixteen digits: `0` to `9`, then `a` to `f`. Each byte fits in two hexadecimal digits. For example, `20` in hexadecimal is 32 in decimal, the UTF-8 byte for a space. Changing the notation does not change the stored byte. See [tokens](concepts/tokens.md).
 
 ### Histogram
 
@@ -1006,6 +1016,14 @@ measured positions. See [loss and gradients](concepts/loss-and-gradients.md).
 ### Unigram tokeniser
 
 A method that learns a probability for each piece in its vocabulary. It can score alternative ways to split the same text by multiplying the probabilities of the pieces in each split. [Original paper](https://aclanthology.org/P18-1007/)
+
+### Unicode code point
+
+A numbered entry in the Unicode character system, commonly written as `U+` and
+a hexadecimal number. The letter `h` is U+0068; UTF-8 stores it as byte 104.
+A visible character can involve more than one code point, such as a letter
+followed by a combining accent. A Unicode number, a byte value and a learned
+token ID are different labels even when some of their numbers coincide.
 
 ### Unknown token
 

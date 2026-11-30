@@ -7,8 +7,22 @@ export interface PairCount {
   count: number;
 }
 
+export interface LessonChunk {
+  ids: number[];
+  occurrences: number;
+}
+
+/** The trainer's groups in source order, with half-open code-point and UTF-8 byte ranges. */
+export interface SourceOccurrence {
+  group_index: number;
+  char_start: number;
+  char_end: number;
+  byte_start: number;
+  byte_end: number;
+}
+
 export interface TrainingRound {
-  chunks: { ids: number[]; occurrences: number }[];
+  chunks: LessonChunk[];
   pairs: PairCount[];
   replacements: number;
 }
@@ -20,6 +34,8 @@ export interface Comparison {
 
 export interface TokeniserLessonResult {
   rounds: TrainingRound[];
+  final_chunks: LessonChunk[];
+  source_occurrences: SourceOccurrence[];
   merges: Merge[];
   outcome: "merge_limit" | "no_repeated_pair";
   vocabulary: { char: Token[]; bpe: Token[] };

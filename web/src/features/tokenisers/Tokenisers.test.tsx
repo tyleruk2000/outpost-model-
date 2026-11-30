@@ -202,19 +202,20 @@ describe("Tokeniser detail", () => {
       ...excerpts,
       "/api/tokenisers/cccccccccccc": { body: tokeniser() },
       "/api/datasets/dddddddddddd": { body: dataset },
-      "/api/tokenisers/cccccccccccc/vocab": { body: [{ id: 0, text: "�" }, { id: 1, text: "B" }] },
-      "/api/tokenisers/cccccccccccc/merges": { body: [] },
-      "POST /api/tokenisers/cccccccccccc/encode": (init) => {
+      "/api/tokenisers/cccccccccccc/vocab?with_revision=true": { body: { revision: "saved", tokens: [{ id: 0, text: "�" }, { id: 1, text: "B" }] } },
+      "/api/tokenisers/cccccccccccc/merges?with_revision=true": { body: { revision: "saved", merges: [] } },
+      "POST /api/tokenisers/cccccccccccc/encode?with_revision=true": (init) => {
         const { text } = JSON.parse(String(init?.body)) as { text: string };
         encodeBodies.push(text);
         // One token per character; "é" is unknown.
         const tokens = [...text].map((char, index) => ({ id: char === "é" ? 0 : index + 1, text: char === "é" ? "�" : char }));
-        return { body: { tokens, unknown: tokens.flatMap((token, index) => (token.id === 0 ? [index] : [])) } };
+        return { body: { revision: "saved", tokens, unknown: tokens.flatMap((token, index) => (token.id === 0 ? [index] : [])) } };
       },
     });
     renderAt("/tokenisers/cccccccccccc");
     const box = await screen.findByRole("textbox", { name: "Text to tokenise" });
     expect(box).toHaveValue("Being ready is not the same as being afraid.");
+    expect(screen.getByText("Starter sentence adapted from the linked dataset’s preview.")).toBeVisible();
     await waitFor(() => expect(encodeBodies).toContain("Being ready is not the same as being afraid."));
 
     await userEvent.clear(box);
@@ -234,19 +235,20 @@ describe("Tokeniser detail", () => {
       ...excerpts,
       "/api/tokenisers/cccccccccccc": { body: tokeniser() },
       "/api/datasets/dddddddddddd": { body: dataset },
-      "/api/tokenisers/cccccccccccc/vocab": { body: [] },
-      "POST /api/tokenisers/cccccccccccc/encode": async (init) => {
+      "/api/tokenisers/cccccccccccc/vocab?with_revision=true": { body: { revision: "saved", tokens: [{ id: 4, text: "n" }] } },
+      "POST /api/tokenisers/cccccccccccc/encode?with_revision=true": async (init) => {
         const { text } = JSON.parse(String(init?.body)) as { text: string };
         // The answer for new text waits until the test lets it go.
         if (text !== "Being ready is not the same as being afraid.") await new Promise<void>((resolve) => (release = resolve));
-        return { body: { tokens: [...text].map((char, index) => ({ id: index + 1, text: char })), unknown: [] } };
+        return { body: { revision: "saved", tokens: [...text].map((char, index) => ({ id: index + 1, text: char })), unknown: [] } };
       },
     });
     renderAt("/tokenisers/cccccccccccc");
     const strip = await screen.findByRole("listbox", { name: "Tokens of the text" });
     await userEvent.click(within(strip).getAllByRole("option")[3] as HTMLElement);
     expect(within(strip).getAllByRole("option")[3]).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText(/Token/, { selector: ".token-detail" })).toHaveTextContent('Token 4 of 44: id 4, text "n"');
+    expect(await screen.findByRole("heading", { name: "Saved ID 4" })).toBeVisible();
+    expect(screen.getByLabelText("Matching input characters").querySelector("mark")).toHaveTextContent("n");
 
     await userEvent.type(screen.getByRole("textbox", { name: "Text to tokenise" }), "!");
     expect(screen.getByText(/updating/)).toBeInTheDocument();
@@ -256,7 +258,7 @@ describe("Tokeniser detail", () => {
     await waitFor(() => expect(within(strip).getAllByRole("option")).toHaveLength(45));
     expect(screen.queryByText(/updating/)).not.toBeInTheDocument();
     expect(within(strip).queryByRole("option", { selected: true })).not.toBeInTheDocument();
-    expect(screen.getByText("Choose a token to see its id and exact text.")).toBeInTheDocument();
+    expect(screen.getByText(/Choose a piece in the saved text/)).toBeVisible();
   });
 
   it("shows one progress bar while a tokeniser trains", async () => {
@@ -279,11 +281,12 @@ describe("Tokeniser detail", () => {
       ...excerpts,
       "/api/tokenisers/cccccccccccc": { body: tokeniser({ type: "bpe", vocab_size: 258 }) },
       "/api/datasets/dddddddddddd": { body: dataset },
-      "/api/tokenisers/cccccccccccc/vocab": { body: [] },
-      "/api/tokenisers/cccccccccccc/merges": { body: merges },
-      "POST /api/tokenisers/cccccccccccc/encode": { body: { tokens: [{ id: 256, text: "ab" }, { id: 257, text: " ab" }, { id: 46, text: "." }], unknown: [] } },
+      "/api/tokenisers/cccccccccccc/vocab?with_revision=true": { body: { revision: "saved", tokens: [{ id: 4, text: "n" }] } },
+      "/api/tokenisers/cccccccccccc/merges?with_revision=true": { body: { revision: "saved", merges } },
+      "POST /api/tokenisers/cccccccccccc/encode?with_revision=true": { body: { revision: "saved", tokens: [{ id: 256, text: "ab" }, { id: 257, text: " ab" }, { id: 46, text: "." }], unknown: [] } },
     });
     renderAt("/tokenisers/cccccccccccc");
+    await userEvent.click(await screen.findByText("Replay the saved rules", { exact: true }));
     const replay = await screen.findByRole("region", { name: "Merge replay" });
     const slider = within(replay).getByRole("slider", { name: "Merges used" });
     expect(slider).toHaveValue("0");

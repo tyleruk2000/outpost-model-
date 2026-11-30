@@ -4,21 +4,16 @@
  * and how often that pair occurred.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
-import type { Merge, Token } from "../../api/types";
+import type { Token } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
-import { BYTE_COUNT, tokenBytes } from "./bpe";
-import { vocabQuery } from "./queries";
+import { byteHex, bytesOf, pieceCaption, pieceLength, type RuleIndex } from "./tokeniserOriginModel";
 
 /** How many rows to draw at once; a filter finds the rest. */
 const ROW_LIMIT = 300;
-
-function hex(bytes: Uint8Array | undefined): string {
-  return Array.from(bytes ?? [], (byte) => byte.toString(16).padStart(2, "0")).join(" ");
-}
 
 function codePoint(text: string): string {
   const code = text.codePointAt(0);
@@ -26,21 +21,21 @@ function codePoint(text: string): string {
 }
 
 export interface VocabTableProps {
-  tokeniserId: string;
   type: string;
-  /** A byte-pair tokeniser's merges; empty for a character tokeniser. */
-  merges: Merge[];
+  vocab: UseQueryResult<{ revision: string; tokens: Token[] }, Error>;
+  graph?: RuleIndex;
+  selectedId?: number;
+  onSelect: (token: Token, revision: string) => void;
+  onInspect: () => void;
 }
 
-export function VocabTable({ tokeniserId, type, merges }: VocabTableProps) {
-  const vocab = useQuery(vocabQuery(tokeniserId));
+export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect }: VocabTableProps) {
   const [filter, setFilter] = useState("");
   const titleId = useId();
   const bpe = type === "bpe";
-  const bytes = useMemo(() => (bpe ? tokenBytes(merges) : []), [bpe, merges]);
 
   const matching = useMemo(() => {
-    const all: Token[] = vocab.data ?? [];
+    const all = vocab.data?.tokens ?? [];
     const wanted = filter.trim();
     if (wanted === "") return all;
     // A number finds that id; anything else finds tokens containing the text.
@@ -78,26 +73,38 @@ export function VocabTable({ tokeniserId, type, merges }: VocabTableProps) {
             </thead>
             <tbody>
               {matching.slice(0, ROW_LIMIT).map((token) => {
-                const merge = bpe && token.id >= BYTE_COUNT ? merges[token.id - BYTE_COUNT] : undefined;
+                const merge = graph?.rules.get(token.id);
+                const byteCount = graph ? pieceLength(graph, token.id) : 0;
+                const caption = pieceCaption(token.text);
                 return (
                   <tr key={token.id}>
-                    <td className="data-table__num">{token.id}</td>
+                    <td className="data-table__num">
+                      <button type="button" className="button button--small" aria-label={`Inspect vocabulary ID ${token.id}`}
+                        aria-pressed={selectedId === token.id}
+                        onClick={() => {
+                          if (vocab.data) {
+                            onSelect(token, vocab.data.revision);
+                            onInspect();
+                          }
+                        }}>{token.id}</button>
+                    </td>
                     <td>
-                      <code className="vocab__token" title={JSON.stringify(token.text)}>
-                        {visibleText(token.text)}
+                      <code className="vocab__token" title={JSON.stringify(caption)}>
+                        {visibleText(caption)}
                       </code>
                     </td>
                     {bpe ? (
                       <>
-                        <td className="data-table__mono">{hex(bytes[token.id])}</td>
+                        <td className="data-table__mono">{graph && byteCount > 0
+                          ? <>{byteHex(bytesOf(graph, token.id, 16))}{byteCount > 16 && " …"}</> : "—"}</td>
                         <td className="data-table__mono">
                           {merge ? (
                             <>
-                              <code className="vocab__token">{visibleText(merge.left.text)}</code> +{" "}
-                              <code className="vocab__token">{visibleText(merge.right.text)}</code>
+                              <code className="vocab__token">{visibleText(pieceCaption(merge.left.text))}</code> +{" "}
+                              <code className="vocab__token">{visibleText(pieceCaption(merge.right.text))}</code>
                             </>
                           ) : (
-                            <span className="data-table__meta">a single byte</span>
+                            <span className="data-table__meta">{byteCount === 1 ? "a single byte" : "—"}</span>
                           )}
                         </td>
                         <td className="data-table__num">{merge ? formatCount(merge.count) : ""}</td>
@@ -137,7 +144,7 @@ export function VocabTable({ tokeniserId, type, merges }: VocabTableProps) {
           />
         </label>
       </div>
-      <p className="section__note">This is the tokeniser’s lookup list, not a dictionary of meanings. Search for text or an id to match a piece from Try it to its row. The id belongs to this tokeniser; the same number may name a different piece in another tokeniser.</p>
+      <p className="section__note">Find a piece by text or ID. Choose its ID to open it in the same inspector.</p>
       {body}
     </section>
   );

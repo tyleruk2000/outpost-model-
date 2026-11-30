@@ -59,21 +59,23 @@ it("shows the saved reader’s unavailable message and can retry", async () => {
 it("uses the open tokeniser only on request and clears its pieces when the page changes", async () => {
   const id = "bbbbbbbbbbbb", url = "/api/tokenisers/" + id;
   const encoded: string[] = [];
+  const originFirst = first + "&with_origin=true";
+  const originNext = originFirst + "&cursor=later";
   const calls = fakeFetch({
     [datasetUrl]: { body: dataset },
     [url]: { body: { id, type: "char", status: "ready", dataset_id: dataset.id, vocab_size: 9, created_at: "2026-11-30" } },
-    [url + "/vocab"]: { body: [] },
-    ["POST " + url + "/encode"]: init => {
+    [url + "/vocab?with_revision=true"]: { body: { revision: "saved", tokens: [] } },
+    ["POST " + url + "/encode?with_revision=true"]: init => {
       const { text } = JSON.parse(String(init?.body));
       encoded.push(text);
-      return { body: { tokens: [{ id: 8, text: "a" }, { id: 3, text: "b" }], unknown: [] } };
+      return { body: { revision: "saved", tokens: [{ id: 8, text: "a" }, { id: 3, text: "b" }], unknown: [] } };
     },
-    [first]: { body: { start: 0, text: "ab", next: "later" } },
-    [next]: { body: { start: 2, text: "cd", next: null } },
+    [originFirst]: { body: { start: 0, text: "ab", next: "later" } },
+    [originNext]: { body: { start: 2, text: "cd", next: null } },
   });
   mount("/tokenisers/" + id);
   const open = await screen.findByRole("button", { name: "View dataset as tokens" });
-  expect(calls.mock.calls.some(([path]) => path === first)).toBe(false);
+  expect(calls.mock.calls.some(([path]) => path === originFirst)).toBe(false);
   await userEvent.click(open);
   expect(await screen.findByText("ab", { selector: "pre" })).toBeVisible();
   expect(screen.getByText(/this character tokeniser gives each character on the page/i)).toBeVisible();
@@ -81,7 +83,7 @@ it("uses the open tokeniser only on request and clears its pieces when the page 
   await userEvent.click(screen.getByRole("button", { name: "Tokenise this page" }));
   expect(await screen.findByText("8 3", { selector: "pre" })).toBeVisible();
   expect(encoded).toContain("ab");
-  expect(screen.getByRole("list", { name: "Token pieces on this page" })).toBeVisible();
+  expect(screen.getByRole("listbox", { name: "Token pieces on this page" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("cd", { selector: "pre" })).toBeVisible();
   expect(screen.queryByText("8 3", { selector: "pre" })).not.toBeInTheDocument();

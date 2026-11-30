@@ -11,17 +11,19 @@ import { useId, useMemo, useState } from "react";
 import type { Merge } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { TokenStrip } from "../../components/TokenStrip";
-import { replayTokens, tokenBytes } from "./bpe";
+import { bytesText, encode } from "./bpe";
+import { displayPiece, pieceIsPartial, type RuleIndex } from "./tokeniserOriginModel";
 
 export interface MergeReplayProps {
   merges: Merge[];
   text: string;
+  graph: RuleIndex;
 }
 
-export function MergeReplay({ merges, text }: MergeReplayProps) {
+export function MergeReplay({ merges, text, graph }: MergeReplayProps) {
   const [used, setUsed] = useState(0);
-  const vocab = useMemo(() => tokenBytes(merges), [merges]);
-  const tokens = useMemo(() => replayTokens(text, merges, used, vocab), [text, merges, used, vocab]);
+  const tokens = useMemo(() => encode(text, merges, used).map(id =>
+    displayPiece(graph.rules.get(id)?.new ?? { id, text: bytesText(Uint8Array.of(id)) })), [text, merges, used, graph]);
   const bytes = useMemo(() => new TextEncoder().encode(text).length, [text]);
   const titleId = useId();
   const sliderId = useId();
@@ -37,7 +39,7 @@ export function MergeReplay({ merges, text }: MergeReplayProps) {
           Merge replay
         </h2>
         <p className="section__note">
-          {formatCount(total)} merges were learned, most frequent pair first. Move through them to watch the vocabulary being built.
+          {formatCount(total)} merges were learned, in the order shown here. Move through them to watch the vocabulary being built.
         </p>
       </div>
       <p className="section__note">A merge joins two neighbouring pieces into one. Start at zero, then press Next merge: the upper row shows the saved pair being joined and the lower row applies the rules used so far to your text. A rule may not change your text if that pair is absent. This replays rules already learned; it does not train again.</p>
@@ -77,11 +79,11 @@ export function MergeReplay({ merges, text }: MergeReplayProps) {
                 <span className="replay__label">
                   Merge <span className="num">{formatCount(last.index + 1)}</span>
                 </span>
-                <TokenStrip tokens={[last.left, last.right]} label="The pair" />
+                <TokenStrip tokens={[last.left, last.right].map(displayPiece)} isPartial={token => pieceIsPartial(graph, token)} label="The pair" />
                 <span className="replay__arrow" aria-hidden="true">
                   →
                 </span>
-                <TokenStrip tokens={[last.new]} label="The new token" />
+                <TokenStrip tokens={[displayPiece(last.new)]} isPartial={token => pieceIsPartial(graph, token)} label="The new token" />
                 <span className="replay__label">
                   seen <span className="num">{formatCount(last.count)}</span> times when it was chosen
                 </span>
@@ -104,7 +106,7 @@ export function MergeReplay({ merges, text }: MergeReplayProps) {
               <p className="counts">
                 <span className="num">{formatCount(bytes)}</span> bytes became <span className="num">{formatCount(tokens.length)}</span> tokens
               </p>
-              <TokenStrip tokens={tokens} label="The text with the first merges" />
+              <TokenStrip tokens={tokens} isPartial={token => pieceIsPartial(graph, token)} label="The text with the first merges" />
             </>
           )}
         </>
