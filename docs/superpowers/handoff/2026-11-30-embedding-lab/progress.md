@@ -149,3 +149,25 @@ the actual preparation source listing in both themes at 1,440 and 390 px
 remains the already reviewed 2,545-pass frozen build. No server code changed
 in this UI increment. README screenshots were inspected and are actual
 authored-corpus results. Commit and live rollout follow these gates.
+
+Phase 4A released on `main` at `7c61940` and live on the Mac/home network
+(port 8321), PID 47965, frozen source
+`/private/tmp/modellab-owner-preview/7c6194077aaf`. Authenticated browser smoke
+verified the Embeddings navigation, enabled primary action and all six guide
+diagrams, no overflow/errors and no corpus creation merely by opening.
+`/private/tmp/modellab-owner-app/embedding-corpus-live-smoke.json` records it.
+The existing dataset, tokeniser and run identifiers matched before/after restart.
+No Outpost code/runtime or owner source data was changed.
+
+Scratch arithmetic fix round 1 passed independent rereview: both AdamW
+transaction/FP64-default findings addressed, zero open. 99 focused tests and
+fresh-process same-environment continuation passed; complete phase integration
+still remains. Its numerical files are uncommitted until the controller gate.
+
+Scratch arithmetic controller gate passed 2,564 server tests with five skips
+in 187.60 seconds, frozen at
+`/private/tmp/modellab-scratch-math-final-quazqyee`; log
+`/private/tmp/modellab-scratch-math-final-server.log`. All five numerical/source
+files match their independently reviewed copies. Worker, checkpoints, HTTP and
+CLI integration is now being implemented in separate files against that stable
+API. The running app remains the Phase 4A release `7c61940`.

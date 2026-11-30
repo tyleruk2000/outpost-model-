@@ -1,0 +1,9 @@
+# Phase 4B scratch arithmetic correction 1
+
+**Approved.** Both original findings are resolved. No new required changes in the two-file correction.
+
+- `server/modellab/training/embedding.py:566`–`:592`, `:605`–`:644` validate all resulting weights and AdamW slots before consuming the training step. The same finite extreme-moment case now raises `embedding_unreadable`. In an independent live-state probe, all 20 pre-existing gradient objects and values, every module mode, the CPU global RNG and the entire previous numerical snapshot were preserved. The snapshot comparison covered the weights and AdamW tensors, completed step, last metrics, seen IDs and all sampler/dropout fields. The preserved snapshot still restores at step 1. Reinstating the genuine pre-failure moments and retrying reproduced the clean next update exactly.
+- `server/modellab/training/embedding.py:573`–`:582` explicitly seed FP32 CPU AdamW slots as each parameter first receives a gradient. The shared AdamW computes the actual update. Caller default dtype remains unchanged. Independently rerunning the fresh-process authored control/resume pair under each of FP32 and FP64 defaults produced canonical FP32 steps, exactly equal model and AdamW state within each pair, equal next batch, loss, clipped coordinate, private RNG state and preserved checkpoint hash. Both pairs measured loss 1.7539188861846924. FP32/FP64 pre-clip norm differed by about 4.2e-8 because the shared clipping accumulator follows the ambient dtype. Each pair reproduced its own norm exactly.
+- The correction reverse-applied in Git check mode. Focused model, arithmetic, corpus, GPT and documentation tests passed **99/99** in 2.87 seconds in the current checkout with the requested Python path and one CPU thread. Fresh-process review evidence is in `/private/tmp/modellab-arithmetic-rereview.cBbAaO`.
+
+No product edits. This verdict covers the two numerical correction findings and their scoped change.
