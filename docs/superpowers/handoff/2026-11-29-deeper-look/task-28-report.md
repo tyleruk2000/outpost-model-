@@ -1,8 +1,9 @@
 # Task 28 — Integrated learning completion
 
-Implementation is present. The server, web and twice-repeated browser gates pass. The whole-branch
-review findings have one combined fix wave, awaiting its scoped rereview. This report does not close the task or the separate
-Guides dependency decision, lab-hny.28.25.
+Implementation and independent technical review are complete through `71e82b7`.
+All actionable whole-branch findings are resolved. The Guides licence decision
+`lab-hny.28.25` remains with the owner, so Task 28 and the Deeper look parent stay
+open pending that decision. See `final-review-verdict.md` for the final disposition.
 
 ## What the learner can do
 
@@ -62,40 +63,44 @@ Recorded sample results demonstrate execution, not useful language quality.
   strict cleaning retry, shutdown and regular checkpoint descriptors. Round 1
   also fixes malformed references, worker startup cleanup and callable exercises;
   its scoped review approved those fixes. The inherited missing-required-reference
-  case .82 is explicitly retained for the final fix wave.
+  case .82 was corrected and approved in the final fix wave.
 - `task-28-native-mac-report.md`: stock Bash, actual CPU/MPS training and memory,
   saved checkpoints and open-stream shutdown; evidence independently checked.
 
-The web gate passed 965 tests across 81 files, typecheck and production build,
-without chunk warnings. Logs: `/private/tmp/modellab-task28-web-final-luk2bc1a/`.
-The full server gate passed 1,899 tests, with four platform-specific skips, in
-133.84 seconds (135.15 seconds including command startup), below its 240-second
-budget. It ran alone with local socket access and private data. Logs:
-`/private/tmp/modellab-task28-server-final-bzfb520b/server.log`.
-The earlier restricted server attempt and corrected exercise integration are
-recorded in `progress.md`; they are not counted as a passing full server gate.
+## Final verification
 
-## Remaining final work
+The corrected runtime at `71e82b7` passed 1,923 server tests, with four
+platform-specific skips, in 130.87 seconds (132.09 seconds including command
+startup), below the 240-second budget. It ran alone with private data. All 969
+web tests passed across 81 files; typecheck and the production build succeeded
+without chunk warnings. Logs: `/private/tmp/modellab-final-91-qkale66z/`.
+Browser results and the final documentation-commit gates are recorded in
+`progress.md` and `final-review-verdict.md`.
 
-The browser suite passed all 13 tests twice (44.7 s and 44.4 s; command wall
-times 45.27 s and 44.90 s), including actual learning, reset, storage and local
-Guides journeys in both themes. Logs: `/private/tmp/modellab-task28-e2e-oyaphl5i/`.
-Both private servers shut down normally. Review the complete branch next.
-The final readiness checklist explicitly retains .28.72–75 and .82 for the one final
-fix wave: conditional neuron-effect wording, publisher lifetime, abandoned
-preparation cancellation bounded completion bodies and missing required run references. It also records the
-remaining small copy/test-coverage observations and platform limits.
+The actual Python OpenAI-compatible client checks passed against the local lab,
+including streamed and ordinary responses, usage counts, disabled-API refusal
+and the 413 response for an oversized body. This was not an OpenAI service call
+or an Ollama compatibility test. Native Mac CPU and MPS training saved real
+checkpoints; the separate standard-tools examples trained and reloaded a real
+Transformers model and PEFT adapter. Their small sample results demonstrate
+execution, not useful language quality.
 
-No Outpost changes, later programme application, PR or merge is included. The
-owner's lab remains stopped; checks use private data. The untracked Outpost
-connection design is separate from this task and must not enter its commit.
+## Remaining decision and limits
 
-## Final fix-wave gate result
+The newer owner handoff restricts dependencies to MIT/BSD/Apache. The tested
+Guides dependency tree includes ISC and Unlicense components; the owner has
+been asked whether to accept them or replace them. No approval is inferred.
+This is the only remaining Deeper look decision. Guides (`lab-hny.40`), Task 28
+and its parent remain open for it; the other reviewed work is closed in Beads.
 
-All eleven original finding groups and the cache-loading gate correction are
-implemented in `final-fix-wave-report.md`. On the stable final tree: 1,921
-server tests passed, four platform skips, 129.67 seconds; 969 web tests passed
-across 81 files, typecheck and warning-free build; 13 browser tests passed twice
-in 44.6 and 44.2 seconds. The actual Python SDK again passed, including a real
-413 for an oversized request. Logs: `/private/tmp/modellab-final-verified-v4jz9l44/`.
-The final independent scoped review and owner licence decision remain pending.
+NVIDIA hardware checks remain separately tracked as `lab-mn5`. The available
+Outpost host answered a read-only SSH availability check as Linux and had no
+`nvidia-smi` command; this does not establish that it has no physical GPU.
+Windows, physical touch gestures, a real NAS and larger-model peak memory
+remain unverified. The actual GGUF experiment failed tokeniser parity; no
+working Ollama export is claimed. Later application projects remain outside
+this assignment, including Outpost URL/MCP chat and dedicated tuning labs.
+
+No Outpost changes, PR or merge are included. The owner's lab remains stopped;
+checks use private data and stop their temporary servers. The existing untracked
+Outpost connection design is preserved separately from this work.

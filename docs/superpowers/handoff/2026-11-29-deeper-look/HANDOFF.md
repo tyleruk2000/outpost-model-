@@ -1,3 +1,9 @@
+> Current status, 30 November 2026: implementation and independent technical
+> review are complete through `71e82b7`. The owner library licence decision
+> `lab-hny.28.25` and its affected parents remain open. Read
+> `final-review-verdict.md`, `task-28-report.md` and the end of `progress.md`
+> before resuming. The original paused handoff below is retained as history.
+
 # Hand-over: Deeper look, paused 2026-11-29
 
 The build was paused because the account's weekly usage limit was reached (it resets

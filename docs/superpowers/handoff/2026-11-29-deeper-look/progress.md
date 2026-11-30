@@ -545,3 +545,26 @@ Correction .91 full pre-commit gates: server1,923 passed, four platform skips,
 130.87s (132.09s command); web969 passed, typecheck and warning-free production
 build pass. Evidence /private/tmp/modellab-final-91-qkale66z/. Browser journeys
 are repeating twice; results and the independent scoped verdict follow.
+
+Independent scoped review APPROVED 71e82b7: .91 addressed, no new blocking
+issue. Reviewer independently confirmed all four storage metadata reads happen
+with the neuron lock released and the worker error remains visible. All eleven
+original findings plus .90 and .91 are resolved. Closed 84 reviewed Task 28
+children, then .91, Learning path, bundled server gaps and deferred-finding
+triage. Only .25 and affected Guides/Task28/project parents remain open within
+Deeper look. The asynchronous owner licence question is still unanswered.
+
+Final runtime browser gates: all13 passed twice (commands45.02s and45.20s),
+including real learning, Guides, reset, storage and both themes. Both temporary
+servers exited. Evidence /private/tmp/modellab-final-91-qkale66z/. The final
+handoff-only changes now receive the required fresh server/web gates before
+commit; no runtime or browser code changed after these approved checks.
+
+Final handoff-commit gates pass: 1,923 server tests, four platform skips,
+131.42s (132.65s command); 969 web tests in9.70s (10.11s command), typecheck
+0.71s and warning-free build1.17s. Server ran alone with private data. Logs:
+/private/tmp/modellab-handoff-gates-v4bdjyw5/. Browser gates on the unchanged
+reviewed runtime passed13/13 twice in44.5s and44.7s, with clean shutdown.
+No listener remains on8321. All verification processes have finished. Only
+the pre-existing untracked Outpost connection design remains outside the
+explicit handoff commit. No Outpost changes, PR or merge.

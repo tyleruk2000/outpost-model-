@@ -1,3 +1,10 @@
+> Execution status, 30 November 2026: all planned implementation and technical
+> reviews are complete; Task 27 recorded its failed export experiment rather
+> than shipping an unverified exporter. Task 28 and Guides await the owner
+> dependency-licence decision `lab-hny.28.25`. Original step checkboxes below are
+> historical planning instructions; the authoritative completion evidence is in
+> `../handoff/2026-11-29-deeper-look/final-review-verdict.md` and its linked reports.
+
 # Deeper Look Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
