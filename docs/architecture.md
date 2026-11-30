@@ -170,7 +170,7 @@ happened, the hint what to do.
 | Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (`{results, filtered}`: public text datasets with id, description, downloads, likes, licence, size category, gated; `filtered` counts those left out as not text), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, `renamed_from`, configurations with splits, row counts, Parquet sizes, the largest file and whether any of it can be taken now, columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then. A busy or rate-limiting Hub is `hub_busy` (503), never "unusable"; a configuration or split is checked by name against the dataset's own list first |
 | Downloads | `GET /api/downloads` (`{in_progress, needs_attention, history, history_total}`), `GET /api/downloads/history?offset&limit`, `GET /api/downloads/plan`, `GET`/`PUT /api/downloads/settings` (`{concurrency, rate_limit_bytes_per_second}`), `POST /api/downloads/pause-all`, `POST /api/downloads/resume-all`, `POST /api/downloads/check` (`{url}` → its size, and whether it needs a download and fits), `GET /api/downloads/{id}` (its page), `POST /api/downloads/{id}/pause`, `/resume`, `/cancel`, `/retry`, `DELETE /api/downloads/{id}` (finished only); events `download.updated`, `download.removed`, `downloads.settings`. See [downloads and tasks](downloads-and-tasks.md) |
 | Tasks | `GET /api/tasks` (`{tasks}`: the background work under way and waiting, read-only) |
-| Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode`, `POST /api/tokenisers/lesson` (bounded in-memory fitting and encoding for the guided lesson, without catalogue writes) |
+| Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` (vocabulary, merges and encoding support opt-in `with_revision=true` for a matching content identity), `POST /api/tokenisers/lesson` (bounded in-memory fitting and encoding for the guided lesson, without catalogue writes) |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
 | Runs | `GET` or `POST /api/runs`, `GET /api/runs/{id}`. Read `/metrics`, `/losses`, `/hardware` or `/phases` under a run. Post to `/pause`, `/resume`, `/stop`, `/continue` or `/one-step`. Delete a run or its `/snapshots` separately. |
 | Experiments | `GET /api/experiments/catalogue`, `POST /api/experiments` (`{catalogue_id, dataset_id, tokeniser_id, variant_tokeniser_id?, overrides?}` → the record with its two `runs`), `GET /api/experiments`, `GET /api/experiments/{id}` |
@@ -342,3 +342,14 @@ it starts nothing and does not import the app.
   PyTorch supplies tensors, autograd, a few basic layers, `F.cross_entropy`, `F.gelu`,
   `F.softmax` and AdamW. A test checks no ready-made transformer, attention, trainer or
   tokeniser is imported.
+
+### Source locations in dataset pages
+
+`GET /api/datasets/{id}/data?split=train&with_origin=true` preserves the usual
+512-code-point page and opaque continuation. It adds `segments`: contiguous
+page-relative `[start, end)` slices labelled `document`, `separator` or `legacy`.
+Document slices include the recorded source index, document index, display name
+and starting code-point offset in the cleaned document. Dataset separators have
+no document owner. Flattened legacy text has no invented document coordinates.
+These are locations in the current saved split, not evidence that a historical
+BPE merge fired at those positions. Ordinary page responses remain unchanged.

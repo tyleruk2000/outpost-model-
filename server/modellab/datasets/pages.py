@@ -49,7 +49,23 @@ def _legacy(file, position):
     return text, [following, file_version] if following < node.st_size else None
 
 
-def _records(data, source, position):
+def _fragment_origins(row, separator_length, begin, end, page_start):
+    """Describe the selected slice of a separator plus one cleaned document row."""
+    segments = []
+    if begin < separator_length:
+        stop = min(end, separator_length)
+        segments.append({"start": page_start, "end": page_start + stop - begin, "kind": "separator"})
+    document_begin = max(begin, separator_length)
+    if end > document_begin:
+        segments.append({
+            "start": page_start + document_begin - begin, "end": page_start + end - begin,
+            "kind": "document", "source_index": row["source"], "doc_index": row["doc_index"],
+            "document": row["doc"], "document_start": row["position"] + document_begin - separator_length,
+        })
+    return segments
+
+
+def _records(data, source, position, *, with_origin=False):
     # A cursor records where to start in a single group, including the document
     # immediately before that group so a cross-group join retains its blank line.
     file, group, skip, previous, saved_version = position or [0, 0, 0, None, None]
@@ -68,40 +84,47 @@ def _records(data, source, position):
                 raise _stale()
 
     current = {"file": file, "group": group}
-    parts, remaining = [], PAGE_CHARS
-    with closing(record_groups(data, source["files"], source["split"], current, guard=guard)) as groups:
+    parts, remaining, segments = [], PAGE_CHARS, []
+    with closing(record_groups(data, source["files"], source["split"], current, guard=guard, with_source=with_origin)) as groups:
         for rows, following in groups:
             before_group, index = previous, 0
             for row in rows:
                 piece = row["text"]
+                separator_length = 0
                 if previous is not None and previous != row["doc_index"]:
                     piece = records.SEPARATOR + piece
+                    separator_length = len(records.SEPARATOR)
                 previous = row["doc_index"]
-                part = piece[max(0, skip - index):]
+                begin = max(0, skip - index)
+                part = piece[begin:]
                 index += len(piece)
                 if part and remaining:
                     parts.append(part[:remaining])
+                    if with_origin:
+                        segments.extend(_fragment_origins(row, separator_length, begin,
+                                                          begin + min(len(part), remaining), PAGE_CHARS - remaining))
                 if len(part) > remaining:
                     within = index - len(part) + remaining
-                    return "".join(parts), [current["file"], current["group"], within, before_group, open_version]
+                    return "".join(parts), [current["file"], current["group"], within, before_group, open_version], segments
                 remaining -= len(part)
             if skip > index:
                 raise _stale()
             current, skip = following, 0
-    return "".join(parts), None
+    return "".join(parts), None, segments
 
 
-def _worker(manifest, out, progress, *, source, position, start):
+def _worker(manifest, out, progress, *, source, position, start, with_origin=False):
     try:
         with _dataset_folder(Path(source["directory"])) as folder:
             if source["files"] is None:
                 with folder.open(f"{source['split']}.txt", "rb") as file:
                     text, following = _legacy(file, position)
+                    segments = [{"start": 0, "end": len(text), "kind": "legacy"}] if text and with_origin else []
             elif source["files"]:
                 with folder.folder(records.DATA_FOLDER) as data:
-                    text, following = _records(data, source, position)
+                    text, following, segments = _records(data, source, position, with_origin=with_origin)
             else:
-                text, following = "", None
+                text, following, segments = "", None, []
         end = start + len(text)
         if (end > source["chars"] or (following is None) != (end == source["chars"])):
             raise _unavailable()
@@ -111,10 +134,13 @@ def _worker(manifest, out, progress, *, source, position, start):
         raise _unavailable() from error
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise _unavailable() from error
-    (out / "result.json").write_text(json.dumps({"text": text, "following": following}), encoding="utf-8")
+    result = {"text": text, "following": following}
+    if with_origin:
+        result["segments"] = segments
+    (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
 
 
-def read_page(data_dir, dataset_id, split, cursor):
+def read_page(data_dir, dataset_id, split, cursor, *, with_origin=False):
     """Read the first page or resume a position previously issued for this split."""
     info = get_dataset(data_dir, dataset_id)
     # Bind a continuation to the exact manifest representation. Conversion can
@@ -134,7 +160,7 @@ def read_page(data_dir, dataset_id, split, cursor):
         if not 0 < start < source["chars"]:
             raise _stale()
     try:
-        result = builds.read_split_in_child(_worker, dict(source=source, start=start, position=position),
+        result = builds.read_split_in_child(_worker, dict(source=source, start=start, position=position, with_origin=with_origin),
                                             busy_code="data_page_busy")
     except LabError as error:
         if error.code == "data_page_changed":
@@ -150,4 +176,7 @@ def read_page(data_dir, dataset_id, split, cursor):
     if following is not None:
         payload = json.dumps([start + len(text), following], separators=(",", ":"))
         next_cursor = f"{_signature(context, payload)}.{payload}"
-    return {"start": start, "text": text, "next": next_cursor}
+    page = {"start": start, "text": text, "next": next_cursor}
+    if with_origin:
+        page["segments"] = result["segments"]
+    return page

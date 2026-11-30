@@ -4,7 +4,7 @@ from collections import Counter
 from typing import Literal, TypedDict
 
 from modellab.tokenisers.base import Token, Tokeniser
-from modellab.tokenisers.bpe import BYTE_COUNT, BPETokeniser, Merge
+from modellab.tokenisers.bpe import BYTE_COUNT, CHUNK_PATTERN, BPETokeniser, Merge
 from modellab.tokenisers.char import CharTokeniser
 
 MAX_MERGES = 6
@@ -17,6 +17,16 @@ class Chunk(TypedDict):
 
     ids: tuple[int, ...]
     occurrences: int
+
+
+class SourceOccurrence(TypedDict):
+    """A source match with half-open code-point and UTF-8 byte ranges."""
+
+    group_index: int  # same zero-based row in each round and in final_chunks
+    char_start: int
+    char_end: int
+    byte_start: int
+    byte_end: int
 
 
 class Pair(TypedDict):
@@ -72,6 +82,8 @@ class Lesson(TypedDict):
     """Recorded fitting rounds, vocabulary and optional use on new text."""
 
     rounds: list[Round]
+    source_occurrences: list[SourceOccurrence]
+    final_chunks: list[Chunk]
     merges: list[Merge]
     outcome: Literal["merge_limit", "no_repeated_pair"]
     vocabulary: Vocabulary
@@ -80,6 +92,26 @@ class Lesson(TypedDict):
 
 def _tokens(tokeniser: Tokeniser, ids: range | list[int]) -> list[Token]:
     return [{"id": id, "text": tokeniser.token_text(id)} for id in ids]
+
+
+def _source_occurrences(corpus: str, initial_chunks: list[Chunk]) -> list[SourceOccurrence]:
+    groups = {chunk["ids"]: index for index, chunk in enumerate(initial_chunks)}
+    occurrences: list[SourceOccurrence] = []
+    byte_start = 0
+    # The trainer's pattern covers every character, so consecutive matches share
+    # a boundary. UTF-8 offsets advance by each match's bytes, even for whitespace.
+    for match in CHUNK_PATTERN.finditer(corpus):
+        data = match[0].encode("utf-8")
+        byte_end = byte_start + len(data)
+        occurrences.append({
+            "group_index": groups[tuple(data)],
+            "char_start": match.start(),
+            "char_end": match.end(),
+            "byte_start": byte_start,
+            "byte_end": byte_end,
+        })
+        byte_start = byte_end
+    return occurrences
 
 
 def _compare(char: CharTokeniser, bpe: BPETokeniser, text: str) -> Comparison:
@@ -118,17 +150,32 @@ def tokeniser_lesson(corpus: str, text: str | None) -> Lesson:
     char = CharTokeniser.train(corpus)
     outcome = "merge_limit" if len(bpe.merges) == MAX_MERGES else "no_repeated_pair"
 
+    initial_chunks = rounds[0]["chunks"]
+    frames = [round_["chunks"] for round_ in rounds]
+    final_chunks = frames[-1]
+    if outcome == "merge_limit":
+        # The observer records the state before each merge. At the cap, use the
+        # fitted encoder to apply all learned rules to each original group.
+        final_chunks = [
+            {
+                "ids": tuple(bpe.encode(bytes(chunk["ids"]).decode("utf-8"))),
+                "occurrences": chunk["occurrences"],
+            }
+            for chunk in initial_chunks
+        ]
+        frames.append(final_chunks)
+
     # Every join removes one piece. Counting across all copies records actual joins,
     # which can be fewer than the selected pair's count when two occurrences overlap.
-    lengths = [sum(len(chunk["ids"]) * chunk["occurrences"] for chunk in round_["chunks"]) for round_ in rounds]
-    if outcome == "merge_limit":
-        lengths.append(len(bpe.encode(corpus)))
+    lengths = [sum(len(chunk["ids"]) * chunk["occurrences"] for chunk in frame) for frame in frames]
     for round_, before, after in zip(rounds, lengths, lengths[1:]):
         round_["replacements"] = before - after
 
-    used_bytes = {id for chunk in rounds[0]["chunks"] for id in chunk["ids"]}
+    used_bytes = {id for chunk in initial_chunks for id in chunk["ids"]}
     return {
         "rounds": rounds,
+        "source_occurrences": _source_occurrences(corpus, initial_chunks),
+        "final_chunks": final_chunks,
         "merges": bpe.merges,
         "outcome": outcome,
         "vocabulary": {

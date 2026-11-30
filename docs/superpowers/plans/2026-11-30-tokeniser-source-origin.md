@@ -192,3 +192,69 @@ name alone.
   Text equality does not prove historical filenames. Test an altered
   opening and an alteration outside it, and show the limited verification
   coverage in the UI.
+
+## Implementation rulings and progress
+
+- The small lesson’s Task 1 is implemented by the exact server provenance and
+  visual workbench plan, not a new JavaScript replay algorithm. Source occurrence
+  spans come from the real Python chunk pattern; actual recorded frames remain
+  authoritative.
+- The optional partial-prefix fitting fingerprint is deferred. It would verify
+  only an opening, not a document’s historical identity. The current deliverable
+  labels current source examples and saved fitting counts separately; do not add
+  a misleading whole-dataset “verified” label.
+- The 512-character page-origin reader is implemented and independently reviewed.
+  It opt-in projects the stored source column and preserves the default API shape.
+  Focused source reconstruction tests include a separator spanning pages, Unicode,
+  multiple row groups, duplicate document names and legacy flattened splits.
+
+### Exact-search continuation contract
+
+Preserve existing case-insensitive request/response shapes without changes.
+`match_case: true` uses `exact_cursor?: string` (at most 512 characters), rejects
+an explicitly supplied legacy `cursor`, and returns `exact_next: string | null`
+instead of a forgeable next `{file,group}`. Exact modern matches add `source_index`
+and `doc_index`; legacy matches have no invented source positions. Counts are
+per-part observations, not a promise of one immutable corpus-wide scan.
+
+HMAC-sign compact `[file,group,next_file_version]` under a versioned exact-search
+domain and canonical context containing dataset ID, split, literal query, format,
+fingerprint and ordered shard path/size/row/hash metadata. Keep query text and
+paths out of the token. Validate in the server parent; the bounded child reader
+checks expected descriptor version before and after reading the continuation
+file. Preserve that error as structured 409 with a restart action. On a shard
+boundary use already guarded look-ahead evidence or one safe regular-file stat
+of only the next shard. No full corpus rehash or unbounded file scan.
+Use `split_source(..., stored=True)` for the validated representation and existing
+record/page readers and child limits. Empty valid splits finish with zero hits.
+
+Tests must cover query/split/dataset/representation swaps, tampering, same-size
+next-file replacement, exact Unicode and whitespace, overlaps, row-group crossings
+inside a document, no crossing between documents, partial coverage and unchanged
+legacy callers. New route models reject mixing the two cursor contracts.
+
+### Revision response contract (implemented and reviewed)
+
+`GET /api/tokenisers/{id}/vocab?with_revision=true` returns
+`{revision, tokens}`; `/merges?with_revision=true` returns `{revision, merges}`;
+`POST /api/tokenisers/{id}/encode?with_revision=true` adds `revision` to its
+normal `{tokens, unknown}` response. Each revision is the SHA-256 of the exact
+saved tokeniser bytes used for that response. Default shapes are unchanged.
+The interface must compare all revisions before joining encoding to vocabulary
+or rule ancestry. A digest identifies the tokeniser content, not a historical
+source document. Focused tokeniser suite: 62 passed, including the new response
+identity check and normal Character/BPE/lesson cases. Independent review approved.
+
+Page-origin verification: 9 tests passed. Independent review approved after adding
+the optional source column to the shared Parquet projection. Tests first reproduced
+the absent fields and then caught the missing projection; both are fixed.
+
+### Backend integration gate
+
+Exact search is implemented in `datasets/search.py` and independently approved.
+Its 28 focused checks include source pages and existing search callers. The full
+server suite on the frozen combined backend passed **2,441 tests, five skips**
+in 178.13 seconds (`/private/tmp/modellab-token-origin-server.log`). This covers
+the lesson’s exact occurrence spans/final frames, page origins, signed exact
+search and revision-aware tokeniser responses. Saved-origin UI integration and
+the completed lesson visual checks are separate pending deliverables.

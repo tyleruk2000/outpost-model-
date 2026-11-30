@@ -116,3 +116,75 @@ def test_missing_manifest_field_has_a_recoverable_response(lab):
     (directory / "info.json").write_text(json.dumps(made))
     response = _page(lab, made)
     assert response.status_code == 409 and response.json()["error"]["code"] == "split_unavailable"
+
+
+def test_origin_fragments_follow_exact_cleaned_documents_across_pages(lab, monkeypatch):
+    from modellab.datasets import records
+    monkeypatch.setattr(records, "ROW_GROUP_CHARS", 50)
+    monkeypatch.setattr(records, "PIECE_BYTES", 500)
+    texts = ["é" * 567, "🌙\n\n燕" * 180, "Z"]
+    made = _data(lab, texts)
+    for split in ("train", "val"):
+        cursor = None
+        assembled = []
+        while True:
+            params = {"split": split, "with_origin": True}
+            if cursor:
+                params["cursor"] = cursor
+            response = lab.client.get(f"/api/datasets/{made['id']}/data", params=params)
+            assert response.status_code == 200, response.text
+            page = response.json()
+            position = 0
+            for segment in page["segments"]:
+                assert segment["start"] == position
+                assert segment["end"] > position
+                part = page["text"][position:segment["end"]]
+                position = segment["end"]
+                if segment["kind"] == "separator":
+                    assert part in ("\n", "\n\n")
+                    assert "source_index" not in segment
+                else:
+                    assert segment["kind"] == "document"
+                    index = segment["doc_index"]
+                    assert segment["source_index"] == index
+                    assert segment["document"] == str(index)
+                    at = segment["document_start"]
+                    assert texts[index][at:at + len(part)] == part
+            assert position == len(page["text"])
+            assembled.append(page["text"])
+            cursor = page["next"]
+            if not cursor:
+                break
+        cuts = [len(text) - int(len(text) * 0.1) for text in texts]
+        expected = "\n\n".join(text[:cut] if split == "train" else text[cut:] for text, cut in zip(texts, cuts))
+        assert "".join(assembled) == expected
+
+
+def test_origin_keeps_same_named_sources_distinct_and_default_shape_unchanged(lab):
+    response = lab.client.post("/api/datasets", json={"name": "Distinct sources", "sources": [
+        {"type": "text", "title": "same", "text": "first"},
+        {"type": "text", "title": "same", "text": "second"},
+    ]})
+    assert response.status_code == 200, response.text
+    made = response.json()
+    assert set(_page(lab, made).json()) == {"start", "text", "next"}
+    page = lab.client.get(f"/api/datasets/{made['id']}/data", params={"with_origin": True}).json()
+    assert page["text"] == "first\n\nsecond"
+    docs = [segment for segment in page["segments"] if segment["kind"] == "document"]
+    assert [(doc["source_index"], doc["doc_index"], doc["document"]) for doc in docs] == [(0, 0, "same"), (1, 1, "same")]
+
+
+def test_legacy_origin_does_not_invent_document_locations(lab):
+    made = _data(lab, ["x" * 800])
+    directory = lab.data_dir / "datasets" / made["id"]
+    text = "🌙" * 511 + "\r\n終"
+    (directory / "info.json").write_text(json.dumps({**made, "format_version": 1, "train_chars": len(text), "val_chars": 0}))
+    (directory / "train.txt").write_bytes(text.encode())
+    (directory / "val.txt").touch()
+    route = f"/api/datasets/{made['id']}/data"
+    first = lab.client.get(route, params={"with_origin": True}).json()
+    assert first["segments"] == [{"start": 0, "end": 512, "kind": "legacy"}]
+    second = lab.client.get(route, params={"with_origin": True, "cursor": first["next"]}).json()
+    assert second["text"] == text[512:]
+    assert second["segments"] == [{"start": 0, "end": len(text) - 512, "kind": "legacy"}]
+    assert lab.client.get(route, params={"with_origin": True, "split": "val"}).json()["segments"] == []

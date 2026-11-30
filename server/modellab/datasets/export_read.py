@@ -51,7 +51,7 @@ def checked_parquet(file, row_budget):
     return parquet
 
 
-def record_groups(folder, files, split, cursor, *, batch_rows=32, guard=None):
+def record_groups(folder, files, split, cursor, *, batch_rows=32, guard=None, with_source=False):
     """Yield successive groups from verified regular files, without opening earlier groups."""
     file_number, group = cursor["file"], cursor["group"]
     if file_number >= len(files):
@@ -74,7 +74,8 @@ def record_groups(folder, files, split, cursor, *, batch_rows=32, guard=None):
                     following = {"file": index + 1, "group": 0}
                 else:
                     following = None
-                rows = table.iter_batches(row_groups=[number], columns=["doc_index", "doc", "position", "text"],
+                columns = ["doc_index", "doc", "position", "text"] + (["source"] if with_source else [])
+                rows = table.iter_batches(row_groups=[number], columns=columns,
                                           batch_size=batch_rows, use_threads=False)
                 yield (row for batch in rows for row in batch.to_pylist()), following
             group = 0

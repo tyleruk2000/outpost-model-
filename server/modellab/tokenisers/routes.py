@@ -12,7 +12,7 @@ from modellab.errors import LabError
 from modellab.tokenisers.base import Token
 from modellab.tokenisers.bpe import BPETokeniser, Merge
 from modellab.tokenisers.lesson import MAX_BODY_BYTES, MAX_TEXT_CHARS, Lesson, tokeniser_lesson
-from modellab.tokenisers.store import create_tokeniser, get_tokeniser, list_tokenisers, load_tokeniser
+from modellab.tokenisers.store import create_tokeniser, get_tokeniser, list_tokenisers, read_ready_tokeniser
 
 router = APIRouter()
 
@@ -85,25 +85,33 @@ def tokeniser(tokeniser_id: str, request: Request) -> dict:
 
 
 @router.get("/api/tokenisers/{tokeniser_id}/vocab")
-def vocab(tokeniser_id: str, request: Request) -> list[Token]:
+def vocab(tokeniser_id: str, request: Request, with_revision: bool = False) -> list[Token] | dict:
     """Every token in id order."""
-    tok = load_tokeniser(request.app.state.data_dir, tokeniser_id)
-    return [{"id": id, "text": tok.token_text(id)} for id in range(tok.vocab_size)]
+    ready = read_ready_tokeniser(request.app.state.data_dir, tokeniser_id)
+    tok = ready.tokeniser
+    tokens = [{"id": id, "text": tok.token_text(id)} for id in range(tok.vocab_size)]
+    return {"revision": ready.sha256, "tokens": tokens} if with_revision else tokens
 
 
 @router.get("/api/tokenisers/{tokeniser_id}/merges")
-def merges(tokeniser_id: str, request: Request) -> list[Merge]:
+def merges(tokeniser_id: str, request: Request, with_revision: bool = False) -> list[Merge] | dict:
     """The merges a byte-pair tokeniser learned, in order; a character tokeniser learns none."""
-    tok = load_tokeniser(request.app.state.data_dir, tokeniser_id)
-    return tok.merges if isinstance(tok, BPETokeniser) else []
+    ready = read_ready_tokeniser(request.app.state.data_dir, tokeniser_id)
+    tok = ready.tokeniser
+    rules = tok.merges if isinstance(tok, BPETokeniser) else []
+    return {"revision": ready.sha256, "merges": rules} if with_revision else rules
 
 
 @router.post("/api/tokenisers/{tokeniser_id}/encode")
-def encode(tokeniser_id: str, body: EncodeRequest, request: Request) -> dict:
+def encode(tokeniser_id: str, body: EncodeRequest, request: Request, with_revision: bool = False) -> dict:
     """The tokens of `text`, and the positions (indexes into `tokens`) that are the unknown token."""
-    tok = load_tokeniser(request.app.state.data_dir, tokeniser_id)
+    ready = read_ready_tokeniser(request.app.state.data_dir, tokeniser_id)
+    tok = ready.tokeniser
     ids = tok.encode(body.text)
-    return {
+    result = {
         "tokens": [{"id": id, "text": tok.token_text(id)} for id in ids],
         "unknown": [position for position, id in enumerate(ids) if id == tok.unknown_id],
     }
+    if with_revision:
+        result["revision"] = ready.sha256
+    return result
