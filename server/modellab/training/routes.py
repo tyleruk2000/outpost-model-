@@ -5,13 +5,17 @@ from dataclasses import asdict
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from modellab import hardware, locations
 from modellab.datasets import provenance
+from modellab.datasets.store import get_dataset
 from modellab.errors import LabError
+from modellab.kinds import registry
+from modellab.tokenisers.store import get_tokeniser
 from modellab.training import experiments, one_step
 from modellab.training.experiments import ExperimentStore
+from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION
 from modellab.training.runs import RunStore
 from modellab.training.worker import NewRun as WorkerRun
 from modellab.training.worker import TrainingWorker, check_can_train
@@ -24,6 +28,14 @@ class NewRun(BaseModel):
 
     kind: str
     config: dict
+
+
+class NewTrainingLessonRun(BaseModel):
+    """The saved inputs for the lesson. The run settings are fixed."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    dataset_id: str = Field(min_length=1)
+    tokeniser_id: str = Field(min_length=1)
 
 
 class CarryOn(BaseModel):
@@ -92,14 +104,45 @@ def new_run(body: NewRun, request: Request) -> dict:
     Everything is checked before the run's directory is made, so a refused run leaves
     nothing behind. Refused with `queue_full` when the queue has no room.
     """
-    worker = _worker(request)
-    # Refused before the inputs load, which can take a while for a big dataset.
-    worker.check_queue_room()
-    inputs = check_can_train(request.app.state.data_dir, body.kind, body.config)
+    _reject_lesson_marker(body.config)
+    _worker(request).check_queue_room()
+    return _admit_run(request, body.kind, body.config)
+
+
+def _reject_lesson_marker(config: dict) -> None:
+    if LESSON_MARKER in config:
+        raise LabError("bad_config", "The training lesson sets its own run marker.",
+                       "Start the guided training lesson from Train.", status=422)
+
+
+def _admit_run(request: Request, kind: str, config: dict) -> dict:
+    """Prepare the inputs and check room again when claiming a queue slot."""
+    inputs = check_can_train(request.app.state.data_dir, kind, config)
     # Checked again, with the run's creation, under the worker's lock: of two requests
     # that race, one run starts and the other waits behind it.
-    [run] = worker.create_runs([WorkerRun(body.kind, body.config, inputs)])
+    [run] = _worker(request).create_runs([WorkerRun(kind, config, inputs)])
     return _run(request, run.id)
+
+
+@router.post("/api/training-lesson/runs")
+def start_training_lesson(body: NewTrainingLessonRun, request: Request) -> dict:
+    """Start or queue one Tiny GPT lesson on a dataset and its own saved tokeniser."""
+    _worker(request).check_queue_room()
+    data_dir = request.app.state.data_dir
+    get_dataset(data_dir, body.dataset_id)
+    tokeniser = get_tokeniser(data_dir, body.tokeniser_id)
+    if tokeniser.dataset_id != body.dataset_id:
+        raise LabError("tokeniser_dataset_mismatch", "That tokeniser was fitted on a different dataset.",
+                       "Choose a tokeniser fitted on the selected dataset.", status=409)
+    # The ordinary input path also checks that the tokeniser is ready.
+    settings = registry.get("gpt").settings()
+    defaults = {field["name"]: field["default"] for field in settings["fields"]}
+    config = {
+        **defaults, **settings["presets"]["tiny"], **body.model_dump(), LESSON_MARKER: LESSON_VERSION,
+        "device": "cpu", "batch_size": 4, "block_size": 64, "steps": 24, "warmup_steps": 4,
+        "eval_interval": 12, "checkpoint_interval": 12, "snapshot_interval": 0,
+    }
+    return _admit_run(request, "gpt", config)
 
 
 @router.get("/api/runs/{run_id}")
@@ -258,6 +301,7 @@ def new_experiment(body: NewExperiment, request: Request) -> dict:
     Both runs' settings are checked before either is made; if either is refused,
     nothing is created. Returns the experiment's record with `runs`, the two runs.
     """
+    _reject_lesson_marker(body.overrides)
     entry = experiments.find(body.catalogue_id)
     if "variant_tokeniser" in entry["needs"] and body.variant_tokeniser_id is None:
         raise LabError(

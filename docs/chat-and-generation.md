@@ -71,6 +71,13 @@ point both the input and the temperature can affect the chances. A byte-pair
 piece can hold part of a character. The server decodes the pieces together for
 the finished reply.
 
+In the screenshot, the first piece has a **0.7%** original chance but a
+**100%** chance after the zero-temperature choice rule. This does not mean the
+model learned something or became certain that its answer was correct. It means
+we told the selector to take the highest-scoring piece every time. The saved
+weights and the original probabilities have not changed. Training is the separate
+process that updates those weights.
+
 ![The shared message and saved checkpoint lead to two different first choices. Both cards show the measured chances for their own chosen piece.](screenshots/chat-temperature.png)
 
 [See the same experiment in the phone layout.](screenshots/chat-temperature-phone.png)

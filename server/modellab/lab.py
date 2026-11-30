@@ -42,10 +42,24 @@ from modellab.model.edits import Edits
 from modellab.model.gpt import GPT, Capture, GPTConfig
 from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
+from modellab.training.lesson import is_training_lesson
 from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
 # Everything here runs on the CPU, as Explore does, so it gives the numbers Explore shows.
 DEVICE = "cpu"
+
+
+def trainer_checkpoint(run: RunInfo, step: int | None) -> int | None:
+    """Resolve a saved training start, with None for a fresh reconstruction.
+
+    Older callers passed 0 for fresh weights on ordinary runs. That still works
+    when there is no saved step 0. A lesson's step 0 refers to its saved weights.
+    """
+    if step == 0 and 0 not in run.steps_available and not is_training_lesson(run.config):
+        return None
+    if step is not None:
+        require_full_checkpoint(run, step)
+    return step
 
 
 @dataclass
@@ -197,10 +211,11 @@ class Lab:
         placement = {"location_id": location} if location != "local" else {}
         return token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split, **placement)
 
-    def trainer(self, run_id: str, step: int = 0) -> "Trainer":
-        """`run_id`'s model and optimiser as its full checkpoint at `step` left them, or,
-        for `step` 0, as the run started, with the batches the run would draw next: what
-        One step starts from. The model is a copy of its own, in training mode.
+    def trainer(self, run_id: str, step: int | None = None) -> "Trainer":
+        """`run_id`'s model and optimiser from its full checkpoint at `step`, with the
+        batches it would draw next. Pass None to reconstruct fresh weights from the seed.
+        Step 0 still reconstructs fresh weights on ordinary runs without a saved step 0.
+        The model is a copy of its own, in training mode.
 
         Raises `run_not_found`, `needs_full_checkpoint` for a step with only a snapshot
         (it holds no optimiser), and the errors of `text`.
@@ -217,8 +232,7 @@ class Lab:
         store.require_local(run_id)
         run = store.get(run_id, measure=False)
         config = run.config
-        if step:
-            require_full_checkpoint(run, step)
+        checkpoint = trainer_checkpoint(run, step)
         tokeniser = load_tokeniser(self.data_dir, config["tokeniser_id"])
         train_ids = self.text(run_id, "train")
         # Seeded as the training loop seeds a run, so the fresh weights are the run's own
@@ -227,15 +241,15 @@ class Lab:
         model = GPT(model_config(config, tokeniser.vocab_size))
         optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
         batches = torch.Generator().manual_seed(config["seed"])
-        if step:
-            with store.open_step(run, step, full_checkpoint=True) as saved, saved.for_kind() as path:
+        if checkpoint is not None:
+            with store.open_step(run, checkpoint, full_checkpoint=True) as saved, saved.for_kind() as path:
                 restore_checkpoint(path, model, optimiser, batches)
         model.train()  # dropout on, as in the loop
         epochs = None
         if config.get("sampling") == "epochs":
             epochs = EpochOrder(len(train_ids), config["block_size"], config["batch_size"], config["seed"])
-        return Trainer(run=run, step=step, model=model, optimiser=optimiser, tokeniser=tokeniser,
-                       train_ids=train_ids, _batches=batches, _epochs=epochs)
+        return Trainer(run=run, step=0 if checkpoint is None else checkpoint, model=model, optimiser=optimiser,
+                       tokeniser=tokeniser, train_ids=train_ids, _batches=batches, _epochs=epochs)
 
 
 @dataclass

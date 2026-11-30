@@ -21,7 +21,7 @@ from modellab.inspect.service import resolve_prompt, switch_off
 from modellab.kinds import registry
 from modellab.kinds.base import require_ability
 from modellab.kinds.gpt_kind import GPTAdapter
-from modellab.lab import Lab
+from modellab.lab import Lab, trainer_checkpoint
 from modellab.model.gpt import GPT
 from modellab.model.sampling import MAX_TEMPERATURE
 from modellab.snippets.templates import (
@@ -37,7 +37,7 @@ from modellab.tokenisers.prompt import prompt_ids
 from modellab.tokenisers.store import load_tokeniser
 from modellab.training import loop
 from modellab.training import one_step as stepping
-from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
+from modellab.training.runs import RunInfo, RunStore
 
 router = APIRouter()
 
@@ -332,12 +332,10 @@ def _timeline_steps(run: RunInfo, steps: list[int] | None) -> list[int]:
 
 
 def _fill_one_step(data_dir: Path, run: RunInfo, body: SnippetRequest, common: dict) -> Filled:
-    """One step: from a full checkpoint (step 0 or None: fresh weights), on the run's batches or a seed's."""
+    """One step from a full checkpoint or fresh weights, on the run's batches or a seed's."""
     RunStore(data_dir).require_local(run.id)
     stepping._ability(run)
-    step = body.step or 0
-    if step:
-        require_full_checkpoint(run, step)
+    checkpoint = trainer_checkpoint(run, body.step)
     config = run.config
     tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
     gpt_config = loop.model_config(config, tokeniser.vocab_size)
@@ -349,8 +347,8 @@ def _fill_one_step(data_dir: Path, run: RunInfo, body: SnippetRequest, common: d
             stepping._check_weight(GPT(gpt_config), weight)
     return Filled(
         **common,
-        step=step,
-        saved="checkpoint" if step else "fresh",
+        step=0 if checkpoint is None else checkpoint,
+        saved="fresh" if checkpoint is None else "checkpoint",
         n_layer=gpt_config.n_layer, n_head=gpt_config.n_head, n_embd=gpt_config.n_embd,
         block_size=gpt_config.block_size, vocab_size=gpt_config.vocab_size,
         use_position=gpt_config.use_position, use_causal_mask=gpt_config.use_causal_mask,

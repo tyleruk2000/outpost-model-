@@ -45,12 +45,16 @@ from modellab.kinds.base import TrainContext
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.model.sampling import generate
 from modellab.tokenisers.store import read_ready_tokeniser
+from modellab.training.lesson import (
+    EVAL_BATCHES,
+    EVAL_SEED_OFFSET,
+    OBSERVATION_VERSION,
+    is_training_lesson,
+    lesson_evaluation_recipe,
+)
 from modellab.training.schedule import lr_at
 from modellab.training.timing import Measure, PhaseTiming, untimed
 
-# How many batches each evaluation averages its losses over. One batch is a noisy
-# measure; twenty give a steadier curve at a modest cost.
-EVAL_BATCHES = 20
 # The evaluation sample: how long, how adventurous, and from which seed. A fixed seed
 # means samples from different steps differ only because the model has changed.
 SAMPLE_TOKENS = 200
@@ -270,7 +274,7 @@ def evaluate(ctx: TrainContext, model: GPT, step: int) -> dict:
     # A different seed from the training batches only means different random windows
     # of the same text: the training loss is still measured on text the model trains
     # on. Only the validation loss measures text it has never seen.
-    eval_seed = config["seed"] + 1
+    eval_seed = config["seed"] + EVAL_SEED_OFFSET
     train_loss = estimate_loss(model, ctx.train_ids, batch_size, block_size, eval_seed, ctx.device)
     val_loss = estimate_loss(model, ctx.val_ids, batch_size, block_size, eval_seed, ctx.device)
 
@@ -388,7 +392,8 @@ def verify_step_inputs(saved, run, step, expected_evidence) -> bytes:
 
 
 def save_checkpoint(
-    ctx: TrainContext, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator, step: int
+    ctx: TrainContext, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator, step: int,
+    *, lesson_evaluation: dict | None = None,
 ) -> None:
     """Save everything needed to explore the model at `step` or carry training on from it."""
     checkpoint = {
@@ -403,6 +408,10 @@ def save_checkpoint(
         # an uninterrupted run would have.
         "batch_rng": generator.get_state(),
     }
+    if lesson_evaluation is not None:
+        with GLOBAL_RNG_LOCK:
+            checkpoint["cpu_rng"] = torch.get_rng_state()
+        checkpoint["lesson_evaluation"] = lesson_evaluation
     # Save under a temporary name and rename, so a half-written file is never listed.
     ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
     # A run stopped just after a snapshot saves a checkpoint at the same step; the
@@ -553,7 +562,8 @@ class GPTTrainingState:
     optimiser: torch.optim.AdamW
     generator: torch.Generator
     completed: int
-    cpu_rng_after_init: Tensor
+    cpu_rng_at_start: Tensor
+    saved_evaluation: dict | None = None
 
 
 def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict | None = None) -> GPTTrainingState:
@@ -567,15 +577,53 @@ def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict
     optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
     generator = torch.Generator().manual_seed(config["seed"])
     completed = 0
+    saved_evaluation = None
     if saved is not None:
         try:
             completed = _restore(saved, model, optimiser, generator)
+            if is_training_lesson(config):
+                cpu_rng = torch.Generator().set_state(saved["cpu_rng"]).get_state()
+                saved_evaluation = saved.get("lesson_evaluation")
         except torch.OutOfMemoryError:
             raise
         except (KeyError, TypeError, ValueError, RuntimeError, IndexError, AttributeError) as error:
             raise LabError("checkpoint_unreadable", "The saved weights, optimiser or batch generator could not be restored.",
                            "Choose a run with a readable full checkpoint.", status=409) from error
-    return GPTTrainingState(model, optimiser, generator, completed, cpu_rng)
+    return GPTTrainingState(model, optimiser, generator, completed, cpu_rng, saved_evaluation)
+
+
+_EVALUATION_FIELDS = ("step", "train_loss", "val_loss", "sample", "sample_settings")
+
+
+def _save_training_checkpoint(ctx: TrainContext, state: GPTTrainingState, step: int, measure: Measure,
+                              recipe: dict | None) -> None:
+    """Save a checkpoint with its lesson measurement before publishing that row."""
+    evaluation = observation = None
+    if recipe is not None:
+        with measure("evaluation"):
+            evaluation = evaluate(ctx, state.model, step)
+        if not all(math.isfinite(evaluation[field]) for field in ("train_loss", "val_loss")):
+            raise LabError("loss_not_finite", f"The measured loss at step {step} is not a finite number.",
+                           "Check the training inputs or start a new run.")
+        observation = {"version": OBSERVATION_VERSION, "recipe": recipe,
+                       **{field: evaluation[field] for field in _EVALUATION_FIELDS}}
+    with measure("checkpoint"):
+        save_checkpoint(ctx, state.model, state.optimiser, state.generator, step, lesson_evaluation=observation)
+    if evaluation is not None:
+        ctx.report(evaluation)
+
+
+def _recover_initial_evaluation(ctx: TrainContext, state: GPTTrainingState) -> None:
+    """Restore the missing public row when step 0 was saved before publication stopped."""
+    if any(row.get("type") == "run.eval" and row.get("step") == 0 for row in ctx.store.read_metrics(ctx.run.id)):
+        return
+    record = state.saved_evaluation
+    if (not isinstance(record, dict) or record.get("version") != OBSERVATION_VERSION or record.get("step") != 0
+            or not all(field in record for field in _EVALUATION_FIELDS)):
+        raise LabError("checkpoint_unreadable", "The initial checkpoint has no readable lesson measurement.",
+                       "Start a new guided training lesson.", status=409)
+    ctx.report({"type": "run.eval", "run_id": ctx.run.id, "layers": layer_stats(state.model),
+                **{field: record[field] for field in _EVALUATION_FIELDS}})
 
 
 def train_gpt(ctx: TrainContext) -> None:
@@ -583,7 +631,8 @@ def train_gpt(ctx: TrainContext) -> None:
 
     Reports a `run.step` row after every step, a `run.eval` row every `eval_interval`
     steps and at the end, a `run.checkpoint` row whenever it saves a checkpoint and a
-    `run.snapshot` row whenever it saves a snapshot. Between steps
+    `run.snapshot` row whenever it saves a snapshot. A guided lesson also measures
+    and saves its initial weights. Between steps
     it waits while the run is paused, and on a stop it saves a checkpoint and returns.
     """
     _check_context_inputs(ctx)
@@ -592,6 +641,7 @@ def train_gpt(ctx: TrainContext) -> None:
     batch_size, block_size = config["batch_size"], config["block_size"]
     # 0 (or a run from before snapshots existed) saves none.
     snapshot_interval = config.get("snapshot_interval", 0)
+    recipe = lesson_evaluation_recipe(config) if is_training_lesson(config) else None
 
     state, ctx._restored_gpt = ctx._restored_gpt, None
     if state is None:
@@ -607,7 +657,7 @@ def train_gpt(ctx: TrainContext) -> None:
     completed = state.completed
     with GLOBAL_RNG_LOCK:
         torch.manual_seed(config["seed"])
-        torch.set_rng_state(state.cpu_rng_after_init)
+        torch.set_rng_state(state.cpu_rng_at_start)
     # Random windows, the lab's default: each starts anywhere, so in a short run some
     # text is seen many times and some never. A run that samples in epochs reads the
     # text as pretraining does instead: cut into sequences that do not overlap, each
@@ -616,21 +666,29 @@ def train_gpt(ctx: TrainContext) -> None:
     if config.get("sampling") == "epochs":
         epochs = EpochOrder(len(ctx.train_ids), block_size, batch_size, config["seed"])
 
-    # The step the latest checkpoint holds. A fresh run has nothing to save until it
-    # has taken a step, and a resumed run's starting point is already saved.
+    # A resumed run's starting point is already saved. An ordinary fresh run can
+    # first save after an update. The lesson's initial checkpoint is handled below.
     last_saved = completed
     timing = PhaseTiming(ctx, completed) if config.get("measure_phases") and ctx.report_phases else None
     measure = timing.measure if timing else untimed
 
     model.train()
+    if recipe is not None:
+        if ctx.resume_step is None:
+            ctx.wait_if_paused()
+            if ctx.should_stop():
+                return
+            with timing.active() if timing else untimed("step"):
+                _save_training_checkpoint(ctx, state, 0, measure, recipe)
+        elif ctx.resume_step == 0:
+            _recover_initial_evaluation(ctx, state)
     while completed < steps:
         # Pause and stop are honoured here, between steps, never half-way through one.
         ctx.wait_if_paused()
         if ctx.should_stop():
             if last_saved != completed:
                 with timing.active() if timing else untimed("step"):
-                    with measure("checkpoint"):
-                        save_checkpoint(ctx, model, optimiser, generator, completed)
+                    _save_training_checkpoint(ctx, state, completed, measure, recipe)
             if timing:
                 timing.flush(completed, force=True)
             return
@@ -668,13 +726,12 @@ def train_gpt(ctx: TrainContext) -> None:
                 row["epochs_done"] = epochs.epochs_done(step)  # passes so far, as a fraction
             ctx.report(row)
             is_last = step == steps
-            if step % config["eval_interval"] == 0 or is_last:
+            if recipe is None and (step % config["eval_interval"] == 0 or is_last):
                 with measure("evaluation"):
                     evaluation = evaluate(ctx, model, step)
                 ctx.report(evaluation)
             if step % config["checkpoint_interval"] == 0 or is_last:
-                with measure("checkpoint"):
-                    save_checkpoint(ctx, model, optimiser, generator, step)
+                _save_training_checkpoint(ctx, state, step, measure, recipe)
                 last_saved = step
             # A step with a full checkpoint needs no snapshot: the checkpoint holds the same weights.
             elif snapshot_interval > 0 and step % snapshot_interval == 0:

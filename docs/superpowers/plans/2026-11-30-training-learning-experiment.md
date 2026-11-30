@@ -34,12 +34,12 @@ Reuse the training queue, saved-step store, GPT inspection and browser fixture.
 **Files** — `server/modellab/training/{routes,loop}.py`,
 `server/modellab/kinds/gpt_kind.py` and `server/tests/test_training_lesson.py`.
 
-- [ ] Write failing tests for mismatched dataset/tokeniser, unready inputs,
+- [x] Write failing tests for mismatched dataset/tokeniser, unready inputs,
   queue capacity, one real run saving steps 0, 12 and 24, and an ordinary run
   keeping its previous save schedule. Assert that step 0 has the live
   initial weights with empty AdamW history and that at least one weight
   genuinely changes by the final step.
-- [ ] Add `POST /api/training-lesson/runs`, taking only `dataset_id` and
+- [x] Add `POST /api/training-lesson/runs`, taking only `dataset_id` and
   `tokeniser_id`. Require a ready tokeniser for the selected ready dataset.
   Apply the normal GPT defaults and Tiny preset, with CPU, batch size 4,
   context 64, 24 updates, warm-up 4, evaluation and checkpoint intervals
@@ -49,7 +49,7 @@ Reuse the training queue, saved-step store, GPT inspection and browser fixture.
   The ordinary run body accepts an arbitrary config dictionary, so reserve this
   marker at public admission paths (including experiment overrides); an ordinary
   request must not acquire lesson semantics by supplying an unchecked marker.
-- [ ] For a new lesson run only, check pause/stop, invoke the existing evaluator
+- [x] For a new lesson run only, check pause/stop, invoke the existing evaluator
   before the first update, and publish a full step-0 checkpoint. Include
   initial weights, empty optimiser history and the batch generator state.
   Keep a small versioned lesson evaluation record in each lesson checkpoint
@@ -61,7 +61,7 @@ Reuse the training queue, saved-step store, GPT inspection and browser fixture.
   are selected within each split at each saved step. If testing a changed
   recipe or split, withhold the matched-comparison claim. Include the extra
   checkpoint in the disk estimate.
-- [ ] Use evaluation mode and separate generators for loss and sampling.
+- [x] Use evaluation mode and separate generators for loss and sampling.
   Confirm that the actual initial measurement preserves training model state,
   CPU random state and training batch cursor. Resume from the committed step
   0 instead of recreating it. Republish a missing step-0 metrics row from
@@ -69,7 +69,7 @@ Reuse the training queue, saved-step store, GPT inspection and browser fixture.
   Failure before commit leaves no partial step. Audit step-0 truthiness in
   RunStore, worker/resume, public Lab/One step callers and Explore/Chat
   pickers. Preserve the explicit fresh reconstruction path.
-- [ ] Verify against an uninterrupted control from the same initial seed.
+- [x] Verify against an uninterrupted control from the same initial seed.
   Assert the same first batch, first update and final tensors, bit for bit,
   when stopped and resumed at 0. Include selected named storage, archive
   and restore, and a regression for ordinary run admission.
@@ -165,3 +165,38 @@ step reader in `server/modellab/kinds/gpt_kind.py` and
 - [ ] Run the server suite, web tests/typecheck/build and the real browser
   journey. Record the independent review and observed results in the phase
   ledger before committing explicit paths.
+
+## Implementation notes, task 1
+
+The initial measurement record is versioned under checkpoint key
+`lesson_evaluation`, with `version`, exact `step`, `train_loss`, `val_loss`,
+`sample`, `sample_settings` and `recipe`. The recipe contains
+`evaluator_version`, `window_selection`, `split_ids_sha256` (`train`/`val`),
+`seed`, `batches`, `batch_size`, `block_size` and `units`. The version-1 run marker
+is the exact integer `training_lesson: 1`. The shared recipe helper is in
+`training/lesson.py`; Task 2 validates this evidence with the immutable inputs
+stored in the checkpoints, without requiring the current dataset to be mounted.
+
+The step-zero audit found that the public Python trainer and snippet filler used
+truthiness to distinguish fresh from saved weights. Task 1 includes the minimal
+correction: `None` explicitly requests fresh reconstruction, while lesson step 0
+loads its real saved state. Preserve existing ordinary-run explicit 0-as-fresh
+compatibility when that ordinary run has no saved step 0. Tests must distinguish
+the two paths rather than merely checking that they return a model.
+
+Task 1 review round 1: the bare config marker is insufficient because older
+ordinary requests preserved arbitrary config keys. The recorded lesson must also
+carry a version stamped into the worker-generated `trained_on` provenance, which
+ordinary callers cannot preserve through admission. Backend classification and the
+future Run UI must use this recorded marker, not just a loose setting. A regression
+must preserve Continue and legacy fresh-step-zero behaviour for an ordinary saved
+run with a coincidentally matching custom key. The recipe and initial checkpoint
+logic otherwise passed scoped independent review; 355 targeted tests passed.
+
+Task 1 complete and independently approved after one fix round. Final targeted
+regressions: 357 passed in 43.44 seconds. Actual resumed-versus-uninterrupted
+first batches, first updates and final tensors match bit for bit. New lesson
+provenance is stamped by the worker; both the runtime classifier and downstream
+UI must require the recorded marker. Public Python and generated snippets now
+distinguish explicit saved zero from fresh reconstruction. Task 2 is in progress;
+full phase integration gates follow the comparison/UI work.

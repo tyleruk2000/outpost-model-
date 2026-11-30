@@ -670,14 +670,17 @@ def generate(f: Filled) -> tuple[str, str]:
 def one_step(f: Filled) -> tuple[str, str]:
     """One step: a training step from a checkpoint, by hand."""
     seed = "" if f.seed is None else f"seed={_int(f.seed)}"
+    if f.saved == "fresh":
+        start, description = "None", "the weights a new run starts from"
+    else:
+        start, description = _int(f.step), "the weights and AdamW as the checkpoint left them"
     lines = [
         RUN_THIS,
         "import torch",
         "from modellab.lab import open_lab",
         "",
         f"lab = open_lab({_str(f.data_dir)})",
-        f"trainer = lab.trainer({_str(f.run_id)}, step={_int(f.step)})"
-        + ("  # the weights and AdamW as the checkpoint left them" if f.step else "  # the weights a new run starts from"),
+        f"trainer = lab.trainer({_str(f.run_id)}, step={start})  # {description}",
         "model, optimiser = trainer.model, trainer.optimiser  # a copy of the model, in training mode",
         f"for k in range({_int(f.train_steps)}):",
         f"    inputs, targets = trainer.next_batch({seed})  # (B, T) each: targets are the inputs shifted by one",

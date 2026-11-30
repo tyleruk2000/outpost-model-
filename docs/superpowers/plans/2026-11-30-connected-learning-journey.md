@@ -111,3 +111,8 @@ comparison, UI and real training journey follow. Phases 4 and 5 remain pending.
 Follow-up `lab-jz6` records immutable fitting-input identity for future saved
 tokenisers. The released source UI remains explicit about current-source evidence;
 that follow-up is scheduled after this connected programme.
+
+Release: phase 2 committed as `465213e` and deployed as a frozen snapshot on the
+Mac. Signed-in LAN verification opened the experiment, found its input and start
+control, confirmed opening it sent no Chat generation request, and reported no
+page overflow or browser errors. User data and live Outpost remain unchanged.

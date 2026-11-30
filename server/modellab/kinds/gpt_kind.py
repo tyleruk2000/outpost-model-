@@ -30,6 +30,7 @@ from modellab.model.gpt import GPT, PRESETS, Capture
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser, tokeniser_from_bytes
+from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, read_checkpoint_with_version, train_gpt, verify_step_inputs, step_file_version
 from modellab.training.runs import RunInfo, RunStore
 
@@ -837,6 +838,11 @@ class GPTKind:
         per_checkpoint = 3 * weights + CHECKPOINT_BYTES_PER_ENTRY * entries + CHECKPOINT_FIXED_BYTES
         steps, checkpoint_interval = config["steps"], config["checkpoint_interval"]
         checkpoints = checkpoint_count(steps, checkpoint_interval)
+        if is_training_lesson(config):
+            checkpoints += 1
+            # Include the CPU random state, and budget a full checkpoint at step 0
+            # so the worker's per-checkpoint disk guard covers the larger later saves.
+            per_checkpoint += CHECKPOINT_FIXED_BYTES
         snapshots = snapshot_count(steps, checkpoint_interval, config.get("snapshot_interval", 0))
         checkpoint_bytes, snapshot_bytes = checkpoints * per_checkpoint, snapshots * per_snapshot
         return {

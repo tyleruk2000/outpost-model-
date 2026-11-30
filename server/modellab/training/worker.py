@@ -54,6 +54,7 @@ from modellab.kinds.base import ModelKind, TrainContext
 from modellab import locations
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import get_tokeniser, read_ready_tokeniser
+from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION, has_training_lesson_marker
 from modellab.training.loop import GPTTrainingState, prepare_gpt_state, read_checkpoint, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
 
@@ -163,6 +164,10 @@ def _recorded(data_dir: Path, new) -> dict:
                 or provenance["dataset_fingerprint"] != evidence["dataset_fingerprint"]):
             raise mismatch("The training inputs changed while the run was being prepared.")
         config["input_evidence"] = evidence
+        # The lesson admission route supplies the marker. Put it in the record
+        # made here too, so an old arbitrary setting cannot give a run lesson semantics.
+        if has_training_lesson_marker(new.config):
+            provenance[LESSON_MARKER] = LESSON_VERSION
     return config
 
 
