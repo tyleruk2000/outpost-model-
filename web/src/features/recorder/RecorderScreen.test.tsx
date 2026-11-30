@@ -23,6 +23,7 @@ function open(routes: Routes, path = "/recorder") {
   return requests;
 }
 beforeEach(fakeEventSource);
+beforeEach(() => sessionStorage.clear());
 it("can read and operate the loopback lab while the browser reports no internet connection", async () => {
   onlineManager.setOnline(false);
   try {
@@ -240,4 +241,37 @@ it.each([
   expect(screen.getByText(/incomplete or unreadable event/i)).toBeVisible();
   await userEvent.click(screen.getByText(/Raw response body/));
   expect(screen.getByRole("link", { name: "Download exact response bytes" })).toHaveAttribute("href", root + "/sessions/one/exchanges/" + x.id + "/response?download=true");
+});
+
+const assets = { model: "qwen3:0.6b", image: "ollama/ollama:latest", model_root: "/example/.ollama/models", verified: null, local_manifest: "missing" };
+it("downloads the curated model only on request and cancels the exact running job", async () => {
+  let running = false;
+  const job = { ...op, kind: "model_assets", id: "first", session_id: null, turn_id: null,
+    progress: { label: "Downloading model file", digest: "sha256:" + "c".repeat(64), completed: 2, total: 7 } };
+  const reads = open({ [root]: () => ({body:{...status,setup:{...setup, model_assets: assets}, operation:running ? job : null}}),
+    [`POST ${root}/model-assets`]: () => { running=true; return { body:{operation:job} }; },
+    [`POST ${root}/model-assets/first/cancel`]: () => { running=false; return {body:{operation:{...job,state:"cancelled"}}}; } });
+  const button = await screen.findByRole("button", { name: "Download Qwen3 0.6B and Ollama" });
+  expect(reads.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
+  await userEvent.click(button);
+  expect(await screen.findByText(/2 of 7 bytes/)).toBeVisible();
+  expect(screen.getByRole("progressbar", { name: "Current model file" })).toHaveAttribute("value", "2");
+  await userEvent.click(screen.getByRole("button", { name: "Cancel model download" }));
+  expect(reads.mock.calls.some(([url, init]) => url === root + "/model-assets/first/cancel" && init?.method === "POST")).toBe(true);
+});
+it("uses a previously verified curated tag and keeps manual selection available", async () => {
+  open({ [root]: {body:{...status, setup:{...setup,model_assets:{...assets, local_manifest:"matching", verified:{
+    checked_at:"2026-11-30T12:00:00Z", image_id:"fixture-image", model_digest:"fixture-digest" }}}}} });
+  const field = await screen.findByLabelText("Installed Ollama model tag");
+  expect(field).toHaveValue("qwen3:0.6b");
+  await userEvent.clear(field);
+  await userEvent.type(field,"different:local");
+  expect(field).toHaveValue("different:local");
+  expect(screen.getByRole("button",{name:"Check or restore Qwen3 and Ollama"})).toBeVisible();
+});
+
+it("shows an indeterminate runtime transfer while Docker reports no byte total", async () => {
+  open({ [root]: {body:{...status, setup:{...setup,model_assets:assets}, operation:{...op,kind:"model_assets",
+    progress:{label:"Downloading the official Ollama runtime image",digest:null,completed:null,total:null}}}} });
+  expect(await screen.findByRole("progressbar",{name:"Model preparation in progress"})).not.toHaveAttribute("value");
 });

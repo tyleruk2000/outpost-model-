@@ -117,6 +117,20 @@ def prepare(request: Request, body: Empty | None = None):
     return {"operation": request.app.state.recorder.submit("prepare")}
 
 
+@router.post("/model-assets", status_code=202)
+def install_assets(request: Request, body: Empty | None = None):
+    if request.query_params:
+        raise LabError("recorder_model_assets", "The curated model download accepts no options.", status=422)
+    return {"operation": request.app.state.recorder.submit("model_assets")}
+
+
+@router.post("/model-assets/{operation_id}/cancel", status_code=202)
+def cancel_assets(operation_id: str, request: Request, body: Empty | None = None):
+    if request.query_params:
+        raise LabError("recorder_model_assets", "Cancellation accepts only the running operation identity.", status=422)
+    return {"operation": request.app.state.recorder.cancel_assets(operation_id)}
+
+
 @router.post("/start", status_code=202)
 def start(body: Start, request: Request):
     return {"operation": request.app.state.recorder.submit("start", **body.model_dump())}

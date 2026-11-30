@@ -37,23 +37,32 @@ control socket and the raw Ollama port is blocked.
    macOS or Linux, the required Outpost source revision in a local checkout,
    prepared images, a Linux Ollama image and a local Ollama model store.
    [Runtime requirements and defaults](../runtime/recorder/README.md)
-2. Choose **Prepare** to prepare the Outpost and recorder images. This explicit
+2. Under **Get a local model**, choose **Download Qwen3 0.6B and Ollama**.
+   Qwen3 is already trained. Its weights are learned numbers used to predict the
+   next token. This download gets about 523 MB of model files. Ollama is the separate program that runs
+   them. Docker keeps its Linux runtime image on this machine. This image can
+   take several additional gigabytes, depending on the platform. Each new model
+   file temporarily needs space for both its download and the verified copy.
+   Read the local model folder shown on screen. The default is `~/.ollama/models`
+   on the machine running Model lab. You can also use an already installed model
+   by entering its full tag at **Start**.
+3. Choose **Prepare** to prepare the Outpost and recorder images. This explicit
    step can need downloads for Outpost's build dependencies. It builds from a
    pinned source archive, so edits in the working checkout are outside the build.
    A missing image or other asset is shown as a setup problem.
-3. Enter the full installed model name, including its tag, and choose **Start**.
+4. Enter the full installed model name, including its tag, and choose **Start**.
    Start checks that exact tag against the isolated Ollama inventory. It starts
    the prepared images with pulling disabled and mounts the model store read-only.
    Read the recorded Outpost revision, image IDs, Ollama version, model tag and
    digest. The digest identifies the artifact reported by Ollama. Keep it with
    your notes if you repeat a trial another day.
-4. Choose **Check** between turns to inspect what the session can reach. Read both
+5. Choose **Check** between turns to inspect what the session can reach. Read both
    sides' interfaces and routes, the public HTTP and DNS probe outcomes, Outpost's
    raw Ollama port check and the successful relay check. Treat unavailable checks
    as missing evidence. The network layout and probe results together establish
    whether the session can run. An Ollama address or a local-only setting supplies
    only part of that evidence.
-5. Choose **Stop setup** when you finish. This removes the owned runtime and its
+6. Choose **Stop setup** when you finish. This removes the owned runtime and its
    disposable Outpost database and library. Start again for a fresh library and
    conversation. Continue an earlier conversation while its session is running.
    Use saved captures to revisit an earlier experiment.
@@ -71,6 +80,35 @@ sides. Outpost could reach its relay while the raw Ollama port was blocked.
 The backend in that test supplied predetermined responses to check the boundary
 and the message flow. The trial with actual local Ollama weights remains to be
 run. [Runtime isolation and the Docker protocol test](../runtime/recorder/README.md)
+
+### Follow the model download
+
+The image transfer shows a stage name while Docker works. During the model
+transfer, Ollama reports bytes for one file at a time. A counter can start
+again when a different file begins. The lab checks each file's size and SHA-256
+digest before making the model tag available. A digest identifies the file by
+its contents. A completed download fills in `qwen3:0.6b` if you have not
+entered another tag. [Model size and files](https://ollama.com/library/qwen3:0.6b)
+
+Try leaving the recorder for **Downloads and tasks** while it works. Select its
+task to return to the recorder. Closing the page leaves the lab's worker running.
+**Cancel model download** stops the transfer and releases the temporary download
+process. **Retry model download** reuses whatever Ollama can resume from its
+private staging folder on the model drive. After verification the lab removes the
+extra copies of completed model files. It keeps a small ownership marker and the
+folder so another install can recognise it. An interrupted download can leave
+verified files and partial files there. Restarting the lab can recover an owned
+download process. If it reports that cleanup is needed, use **Stop setup**
+before trying again.
+
+A saved verification time tells you when the lab last checked the runtime and
+model contents. Opening this page reads the saved receipt and the small local
+tag manifest. **Check or restore Qwen3 and Ollama** checks the files again and
+can fetch missing assets. If a file with the same name contains different data
+or the existing tag identifies another model, the lab preserves it and reports
+the conflict. You can enter a different installed model tag for the experiment.
+Your shared weights stay in the model folder after **Stop setup** or a lab data
+reset. [Ollama download API](https://docs.ollama.com/api/pull)
 
 ### Setup exchanges and turn exchanges
 

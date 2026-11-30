@@ -1,8 +1,9 @@
 /** The recorder stores open-ended Outpost/Ollama data. Known display fields are read separately from the raw record. */
 export type Fields = Record<string, unknown>;
-export type OperationKind = "prepare" | "start" | "check" | "stop" | "import" | "turn";
+export type OperationKind = "model_assets" | "prepare" | "start" | "check" | "stop" | "import" | "turn";
 export interface RecorderOperation {
-  id: string; kind: OperationKind; state: "running" | "succeeded" | "failed"; session_id: string | null;
+  id: string; kind: OperationKind; state: "running" | "succeeded" | "failed" | "cancelled"; session_id: string | null;
+  progress?: { label: string; digest: string | null; completed: number | null; total: number | null };
   turn_id: string | null; cancel_requested: boolean; started_at: string; finished_at: string | null; error: string | null;
 }
 export interface Isolation {
@@ -12,8 +13,12 @@ export interface Summary {
   id: string; created_at: string; state: string; active_turn_id: string | null;
   metadata: Fields & { model: string; source_revision: string }; turn_count: number; exchange_count: number;
 }
+export interface ModelAssets {
+  model: string; image: string; model_root: string; local_manifest: "matching" | "missing" | "conflict";
+  verified: { checked_at: string; model_digest: string; image_id: string } | null;
+}
 export interface RecorderStatus {
-  setup: { source_revision: string; capture_root: string; prepared: Record<string, string>; missing_prepared_assets: string[] };
+  setup: { source_revision: string; capture_root: string; prepared: Record<string, string>; missing_prepared_assets: string[]; model_assets?: ModelAssets };
   runtime: { state: "running" | "stopped" | "cleanup_required"; session_id: string | null; isolation: Isolation | null; error: string | null };
   history: Summary[]; operation: RecorderOperation | null;
 }

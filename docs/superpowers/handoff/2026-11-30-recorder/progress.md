@@ -655,3 +655,66 @@ design agreement; neither answered. Embedding design is proposed and checked,
 not approved or built. All independent work in this checkpoint is complete.
 Owner app8321 remains stopped; promised protected Mac/LAN startup follows the
 remaining authorised work. No live Outpost calls/changes or model/image pulls.
+
+
+Owner explicitly approved Qwen3:0.6b plus official Ollama downloads and the
+proposed n-gram design, and requested a UI download action. Earlier pending
+approval/app-stopped notes are superseded. Recorder model-assets design/plan
+now being implemented by recorder_asset_ui; real model download will exercise
+that reviewed flow. Official arm64 Ollama image pull completed, identity
+sha256:34220ba7ee5f8a51e697dd24d80500aa2dc886baaceb6a1b96725e8f7d31f2fc;
+receipt /private/tmp/modellab-qwen-preparation/ollama-image.json.
+
+Owner preview running from frozen reviewed a338b00 snapshot at
+http://192.168.1.232:8321 (local http://127.0.0.1:8321). Protected LAN requests
+require the existing data/access-token; local requests bypass sign-in.
+Verified local200, LAN unauthenticated401 and authenticated200; a read-only
+request from another home computer reached the authentication boundary.
+Process metadata /private/tmp/modellab-owner-app/process.json. Preserve active
+owner work and restart only while idle when deploying a reviewed version.
+N-gram execution ledger is ../2026-11-30-ngram/progress.md.
+
+Model asset UI tracked in `lab-5rj.5.1.6`, in progress.
+
+Model asset feature frozen for review: 20 file hashes in
+/private/tmp/modellab-model-assets-sha256.json all match. Scoped report
+model-assets-report.md: 135 focused server passes/one opt-in skip, 38 frontend
+passes, typecheck and two mobile keyboard/theme checks; real offline native
+GET against the official Ollama image succeeded with exact temporary cleanup.
+Independent review_model_assets (astra/high) reviewing publication, lifecycle,
+UI and evidence. Real download remains a controller acceptance action.
+
+Model asset review found four Important lifecycle/selection issues, tracked in lab-5rj.5.1.6.1, lab-5rj.5.1.6.2, lab-5rj.5.1.6.3, lab-5rj.5.1.6.4. Fix round1/5 dispatched to original implementer with descriptor identity, interrupted publication, cancellation finalisation and navigation regression requirements. Reviewed copies preserved in /private/tmp/modellab-model-assets-pre-fix. Minor free-space copy included in the same wave.
+
+Ruling: retain a small private staging directory and owner marker after success;
+remove only its owned payload through the validated open directory — portable
+POSIX cannot conditionally remove a shared pathname by inode, so retaining this
+bookkeeping avoids a replacement-directory deletion race — a small documented
+metadata folder remains beside the model store. Publication temporaries also
+stay under that owned directory until complete no-replace links are published.
+
+Model asset correction1 product frozen. Author reports145 focused server/doc
+passes/one opt-in skip,38 frontend passes, typecheck, two mobile keyboard/theme
+checks including manual tag across progress navigation. Root full gates now
+running at /private/tmp/modellab-handoff-gates-gndx4vgf against frozen recorder
+and approved n-gram core. Scoped correction diff/model hashes saved under
+/private/tmp/modellab-model-assets-fix1.*. Re-review follows appended fix report.
+
+Model assets fix round1/5: four original findings addressed, two new recovery issues open (custom tag conflict locks recorder; missing idle stage blocks check). Parent remains open. Full gate gndx4vgf:2194server passes/5skip with4 fork warnings;1008web passes/1guide source allowlist failure. No typecheck/build or browser gate ran after that failure. Correction2/5 assigned same implementer, plus safe fresh-process crash tests and exact guide source allowlist. New Beads lab-5rj.5.1.6.5, lab-5rj.5.1.6.6, lab-5rj.5.1.6.7, lab-5rj.5.1.6.8. Existing four finding children closed after scoped verification; no completion claim for parent.
+
+Correction2 frozen, scoped re-review dispatched with21-file hash manifest.
+Report149 focusedserver/oneopt-in skip,34 modelasset tests with two workers and
+deprecation warnings as errors,69 recorder/guides web tests and typecheck.
+Fresh full gates /private/tmp/modellab-handoff-gates-2lunhh00 running. N-gram
+five-file approved hashes and recorder21-file hashes all match. No model pull
+or preview update until reviewed gates pass.
+
+Model asset fix round2/5: all remaining recovery, fork-warning and guide-source
+findings addressed; independent scoped verdict approved, all21 hashes matched,
+no new Critical/Important issue. model-assets-rereview-2.md records evidence.
+Closed finding children .6.5–.6.8. Parent .6 remains open for full gates and
+real UI-driven installation; actual recorder inference acceptance stays on Task5.
+
+Full post-correction gates passed at2lunhh00:2198server/5skips in138.31s (139.67s command), no warnings;1009web tests; typecheck and production build pass. Full browser suite now running at /private/tmp/modellab-model-assets-browser-my07hawd/.
+
+Controller complete gates green:2198server/5platform-or-opt-in skips,1009web, typecheck/build,19real browser journeys passed (52.6s). Browser temporary server shut down. All frozen product hashes match. Evidence2lunhh00 and modellab-model-assets-browser-my07hawd.

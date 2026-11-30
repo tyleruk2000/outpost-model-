@@ -977,8 +977,8 @@ export interface StorageInfo {
 export interface RecorderEvent {
   type: "recorder.operation";
   id: string;
-  kind: "prepare" | "start" | "check" | "stop" | "import" | "turn";
-  state: "running" | "succeeded" | "failed";
+  kind: "model_assets" | "prepare" | "start" | "check" | "stop" | "import" | "turn";
+  state: "running" | "succeeded" | "failed" | "cancelled";
   session_id: string | null;
   turn_id: string | null;
   cancel_requested: boolean;

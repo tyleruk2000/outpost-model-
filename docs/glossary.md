@@ -610,6 +610,13 @@ One request to the model server and its response. An exchange can be for setup
 or part of a turn. The recorder retains its own evidence about the request,
 response and outcome. See [the Outpost recorder](outpost-recorder.md).
 
+### Model file (blob)
+
+A file identified by a digest of its bytes. Ollama stores model weights and
+smaller files describing how to use them in its model store. The recorder
+download shows progress for the individual file Ollama is transferring.
+[Follow a model download](outpost-recorder.md#follow-the-model-download)
+
 ### Model kind (kind)
 
 One sort of model the lab can train, with its own settings, training loop and loader;

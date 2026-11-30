@@ -58,7 +58,7 @@ class RuntimeFailure(RuntimeError):
         self.details = details
 
 
-def _run(args, *, data=b"", timeout=30, env=None, include_stderr=False):
+def _run(args, *, data=b"", timeout=30, env=None, include_stderr=False, stream=None, checkpoint=None):
     """Bound both pipes, the whole process group and the elapsed time (including build plugins)."""
     with tempfile.TemporaryFile() as input_file:
         input_file.write(data)
@@ -72,14 +72,19 @@ def _run(args, *, data=b"", timeout=30, env=None, include_stderr=False):
                 poll.register(proc.stdout, selectors.EVENT_READ)
                 poll.register(proc.stderr, selectors.EVENT_READ)
                 while poll.get_map():
+                    if checkpoint:
+                        checkpoint()
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         raise TimeoutError("The local runtime command timed out.")
-                    for key, _ in poll.select(remaining):
+                    for key, _ in poll.select(min(remaining, 0.25) if checkpoint else remaining):
                         chunk = os.read(key.fd, 65536)
                         if not chunk:
                             poll.unregister(key.fileobj)
                         elif key.fileobj is proc.stdout:
+                            if stream:
+                                stream(chunk)
+                                continue
                             output.extend(chunk)
                             if len(output) > LIMIT + 1:
                                 raise RuntimeFailure("The local runtime response exceeded its size limit.")
@@ -229,7 +234,7 @@ class DockerRuntime:
         if not assets or not set(assets) <= {"outpost", "helper"}:
             raise ValueError("Choose the Outpost image, the helper image or both.")
         with self._locked(), tempfile.TemporaryDirectory(prefix="modellab-recorder-") as directory:
-            if (self.state/"active.json").exists():
+            if any(os.path.lexists(self.state / name) for name in ("active.json", "model-preparation.json")):
                 raise ValueError("Stop the owned recorder before preparing images.")
             temp = Path(directory)
             endpoint = self._endpoint()
@@ -435,7 +440,9 @@ class DockerRuntime:
         _sync(self.state)
 
     def recover(self):
+        from .model_assets import recover
         with self._locked():
+            recover(self)
             if (self.state/"active.json").exists():
                 self._cleanup(self._read_journal())
             elif self.capture_root.exists():
@@ -622,7 +629,7 @@ class DockerRuntime:
                 or not MODEL.fullmatch(model) or "//" in model or ".." in model or model.endswith(":cloud")):
             raise ValueError("A valid session ID and exact installed local model tag are required.")
         with self._locked():
-            if (self.state/"active.json").exists():
+            if any(os.path.lexists(self.state / name) for name in ("active.json", "model-preparation.json")):
                 raise ValueError("An owned runtime is already present. Stop or recover it first.")
             captures = self.capture_root.resolve()
             models = self.model_root.resolve(strict=True)
@@ -650,7 +657,8 @@ class DockerRuntime:
                        or labels.get(LABEL+"archive-sha256") != receipt["archive_sha256"])):
                     raise ValueError("The prepared image's identity does not match its receipt.")
                 images[role] = reference
-            images["ollama"] = self._inspect(endpoint, "image", self.ollama_image)["Id"]
+            from .model_assets import offline_image
+            images["ollama"] = self._inspect(endpoint, "image", offline_image(self, model, endpoint))["Id"]
             if not IMAGE.fullmatch(images["ollama"]):
                 raise ValueError("Expected a local Ollama image ID.")
             handle = RuntimeHandle(session_id, uuid.uuid4().hex)

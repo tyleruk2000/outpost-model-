@@ -2,6 +2,32 @@
 
 An explicit prepare action reads a pinned Git revision from the local Outpost checkout. The runtime compares the SHA-256 of its archive with the Outpost image labels. If an ordinary image tag is missing or unrelated, preparation builds an untagged image from the extracted archive. If an explicitly pinned image ID is missing or unrelated, preparation fails. Building Outpost can download its build dependencies. The helper image packages the lab’s Python standard-library recorder modules using an already installed Python base. Preparation preserves existing tags and the Outpost working tree.
 
+**Download Qwen3 0.6B and Ollama** in the recorder makes a separate, explicit
+internet request. The host accepts only the curated model and official image.
+An existing official Linux image can be reused. If it is missing the lab pulls
+the pinned registry digest. Installing by digest leaves mutable Docker tags in
+place. The verification receipt records the immutable image ID that the curated
+model uses at Start.
+
+The temporary preparation container has outbound registry access and a private
+loopback listener. Docker publishes no ports. The only writable bind mount is
+a private resumable staging directory on the model filesystem. The official
+Ubuntu-based image supplies Bash's `/dev/tcp` and `/bin/cat` for fixed HTTP/1.0
+requests to that loopback listener through Docker exec. The native pull stream
+supplies per-file progress and confirms completion. The host compares the
+installed tag digest, manifest bytes and SHA-256 of the files. It publishes
+shared files using atomic links that preserve an existing destination, writes
+the tag last and clears verified staged weights after success. A small private
+directory and owner marker remain for reuse. A separate host record binds the
+model drive and staging directory identities before any model data is written.
+The host records private copy identities before writing their payload. Restart
+can clean interrupted copies and finish cleanup after publication. The temporary
+container checks the mounted ownership marker before launching Ollama.
+Processing a new blob can
+temporarily require both the staged and destination copy. A private journal
+records temporary container ownership before creation. Shutdown and recovery
+use that journal to stop only its verified instance. [Ollama Docker image](https://docs.ollama.com/docker)
+
 Starting requires a local Unix Docker engine, both prepared images, a locally installed Linux Ollama image and a local Ollama model store containing its `blobs` and `manifests` directories. The server chooses those locations. Supply the full installed model name including its tag. An isolated, short-lived helper reads the native version and installed tags before a capture is created. Each container starts by image ID with pulling disabled. Missing models and images stop startup.
 
 ```mermaid

@@ -20,7 +20,7 @@ function taskLink({ kind, subject, stage }: BackgroundTask) {
 const stages: Record<string, string> = {
   read: "Reading files", decode: "Decoding text", rows: "Reading rows", download: "Fetching a source",
   convert: "Converting documents", train: "Training", encode: "Encoding", merges: "Learning merges",
-  preparing: "Preparing text", scanning: "Scanning windows",
+  model_assets: "Preparing model files", preparing: "Preparing text", scanning: "Scanning windows",
 };
 
 function TaskRow({ task }: { task: BackgroundTask }) {

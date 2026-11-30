@@ -1106,3 +1106,76 @@ def test_confirmed_receipt_and_export_agree_with_durable_binding(recorder, chang
     expected = 200 if change == "pending-assistant" else 409
     for suffix in (f"/turns/{tid}/result", "/export"):
         assert lab.client.get(BASE+f"/sessions/{sid}"+suffix).status_code == expected
+
+
+def test_model_assets_read_and_hostile_requests_are_inert(lab, monkeypatch):
+    from modellab.recorder import model_assets
+    rt = lab.client.app.state.recorder.runtime
+    monkeypatch.setattr(rt, "_endpoint", lambda: pytest.fail("A read contacted Docker"))
+    status = lab.client.get(BASE).json()
+    assert status["setup"]["model_assets"]["model"] == "qwen3:0.6b"
+    assert status["setup"]["model_assets"]["verified"] is None
+    for field in ("image", "model", "url", "model_root", "command"):
+        assert lab.client.post(BASE + "/model-assets", json={field:"untrusted"}).status_code == 422
+    assert lab.client.post(BASE + "/model-assets?image=untrusted", json={}).status_code == 422
+    assert not (rt.state / "model-preparation.json").exists()
+
+
+def test_model_job_serialises_reports_per_blob_and_cancels_its_exact_operation(lab, monkeypatch):
+    from modellab.recorder import model_assets
+    service = lab.client.app.state.recorder
+    begun = threading.Event()
+    def install(runtime, cancel, report, *, finalise):
+        report(model_assets.progress("Downloading model file", "sha256:"+"c"*64, 2, 7))
+        begun.set()
+        assert cancel.wait(4)
+        model_assets.check_cancel(cancel)
+    monkeypatch.setattr(model_assets, "install", install)
+    op = act(lab, "/model-assets")
+    assert begun.wait(2)
+    try:
+        assert service.reset_busy()
+        assert lab.client.post(BASE+"/prepare",json={}).status_code == 409
+        assert lab.client.post(BASE+"/model-assets/other/cancel",json={}).status_code == 409
+        task = service.task()
+        assert (task["done"],task["total"],task["unit"]) == (2,7,"bytes")
+        assert operation(lab)["progress"]["digest"] == "sha256:" + "c"*64
+    finally:
+        act(lab, "/model-assets/" + op["id"] + "/cancel")
+    assert settled(lab)["state"] == "cancelled"
+    assert not service.reset_busy()
+
+
+@pytest.mark.parametrize("when", ["before_finalisation", "during_receipt"])
+def test_model_cancel_boundary_agrees_with_settled_receipt(lab, monkeypatch, when):
+    from modellab.recorder import model_assets, runtime
+    service = lab.client.app.state.recorder
+    service.runtime.model_root = lab.data_dir.parent / "barrier-models"
+    root = service.runtime.model_root
+    root.mkdir(exist_ok=True)
+    arrived, release = threading.Event(), threading.Event()
+    def pause():
+        arrived.set()
+        assert release.wait(4)
+    def verify(*args):
+        if when == "before_finalisation":
+            pause()
+        return True
+    monkeypatch.setattr(service.runtime, "_endpoint", lambda: "unix:///fixture")
+    monkeypatch.setattr(model_assets, "_image", lambda *args: {"Id":"sha256:"+"f"*64})
+    monkeypatch.setattr(model_assets, "verify_store", verify)
+    save = runtime._save
+    def saving(path, value, **kwargs):
+        if path.name == "model-verified.json" and when == "during_receipt":
+            pause()
+        return save(path, value, **kwargs)
+    monkeypatch.setattr(runtime, "_save", saving)
+    op = act(lab, "/model-assets")
+    assert arrived.wait(2)
+    try:
+        reply = lab.client.post(BASE+"/model-assets/"+op["id"]+"/cancel", json={})
+        assert reply.status_code == (202 if when == "before_finalisation" else 409)
+    finally:
+        release.set()
+    assert settled(lab)["state"] == ("cancelled" if when == "before_finalisation" else "succeeded")
+    assert (service.runtime.state/"model-verified.json").exists() == (when == "during_receipt")

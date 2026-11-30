@@ -1,0 +1,10 @@
+# Recorder model preparation implementation plan
+
+The owner explicitly requested a UI download for the official Ollama runtime and Qwen3 0.6B. The staging, verification and transport details are implementation choices.
+
+Goal: install exactly the official Ollama image and `qwen3:0.6b` from the recorder screen and keep the running experiment offline. Design: `docs/superpowers/specs/2026-11-30-recorder-model-assets-design.md`.
+
+1. Add focused model-preparation tests and assert they fail before implementation. Simulate a Docker engine at the process boundary. Observe fixed image/model names, local-only control, install/already-ready outcomes, interrupted stream and wrong identities. Exercise real temporary model manifests and blob lengths. Implement the preparation journal/cleanup and API progress in `server/modellab/recorder/model_assets.py`; extend the runtime's bounded process runner for cancellation and streamed lines, and its recovery to honour the journal. Verify these tests alone.
+2. Test rejected extra arguments, stale cancellation, no Docker invocation or storage creation by status, reset exclusion, retry and task progress using `server/tests/test_recorder_service.py`. Implement empty-body endpoints in `recorder/routes.py` and a service operation `model_assets` in `recorder/service.py` using the existing worker, busy lock, task board and lifecycle. Keep model files outside lab reset.
+3. Add component tests for explicit install, errors, cancel/retry, known-local state, field selection and buttons disabled during other work. Extend `web/src/features/recorder/{RecorderSetup,RecorderScreen,types}` and keep permissions and sizes legible. Tests verify only a button click issues an install.
+4. Exercise actual browser keyboard actions and content at 390 px in both themes on a separate private port with fixture endpoints, without contacting registries. Document paths, size, source, progress semantics and cancellation in recorder guides. Run focused tests/typecheck; report evidence and changes to the controller for full gates and real artefact verification.

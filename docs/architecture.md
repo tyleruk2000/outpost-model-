@@ -139,9 +139,17 @@ half-made item is never listed.
 
 ### Isolated Outpost recorder
 
-Model lab launches an unchanged, disposable Outpost and a local Ollama in separate offline Docker network namespaces. Outpost’s relay accepts only its session’s fixed model routes. It crosses a private Unix socket to a recorder beside Ollama. The lab controls these processes through fixed local Docker commands. Opening the screen reads local status and saved evidence. Prepare, Start, Check, document import, questions, cancellation and Stop setup each require a user action. [Runtime layout](../runtime/recorder/README.md)
+Model lab launches an unchanged, disposable Outpost and a local Ollama in separate offline Docker network namespaces. Outpost’s relay accepts only its session’s fixed model routes. It crosses a private Unix socket to a recorder beside Ollama. The lab controls these processes through fixed local Docker commands. Opening the screen reads local status and saved evidence. Model downloads, Prepare, Start, Check, document import, questions, cancellation and Stop setup each require a user action. [Runtime layout](../runtime/recorder/README.md)
 
 The recorder writes its manifest and raw model exchange files in `captures/<session_id>/` inside the lab’s data directory. The host writes document records, turn bindings and independent confirmed Outpost rows there. The paired `recorder/` directory holds runtime ownership and preparation state. Stopping the temporary runtime preserves captures. Deleting a stopped capture removes its evidence. An idle data reset includes both directories in the preview. [Recorder guide](outpost-recorder.md)
+
+The explicit model preparation action uses `POST /api/recorder/model-assets`.
+It shares the recorder worker and task board with setup operations. Its temporary
+Ollama container can reach the registry and accepts fixed control requests
+only on its own loopback listener. The host verifies staged files, publishes
+the curated tag into the shared Ollama store and remembers the runtime image
+identity. The offline experiment uses the published files read-only.
+[Model preparation](../server/modellab/recorder/model_assets.py)
 
 The screen reads `GET /api/recorder` for status and history and `GET /api/recorder/sessions/{sid}` for one capture. Operation receipts carry an ID. Events named `recorder.operation` signal admission, cancellation requested and settlement. The task board lists active operations. The host’s confirmed Outpost result at `/turns/{tid}/result` beneath the session can survive an interrupted capture. The session’s `/exchanges/{eid}/{kind}` route supplies a bounded preview or exact attachment and `/export` supplies a settled session ZIP. [Recorder routes](../server/modellab/recorder/routes.py)
 

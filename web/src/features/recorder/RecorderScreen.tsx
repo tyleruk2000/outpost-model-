@@ -12,7 +12,7 @@ import type { OperationKind, RecorderOperation, RecorderStatus, SubmitAction } f
 import "./recorder.css";
 
 const jobs: Record<OperationKind, string> = {
-  prepare: "Preparing images", start: "Starting the instance", check: "Checking isolation", stop: "Stopping the instance",
+  model_assets: "Preparing Qwen3 and Ollama", prepare: "Preparing images", start: "Starting the instance", check: "Checking isolation", stop: "Stopping the instance",
   import: "Importing a document", turn: "Recording a turn",
 };
 

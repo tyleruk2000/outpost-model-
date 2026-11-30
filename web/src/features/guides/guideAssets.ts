@@ -13,7 +13,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../exercises/{solutions,train_model}.py",
   "../../../../scripts/start.sh",
   "../../../../runtime/recorder/README.md",
-  "../../../../server/modellab/recorder/{capture,protocol,proxy,routes,service}.py",
+  "../../../../server/modellab/recorder/{capture,model_assets,protocol,proxy,routes,service}.py",
   "../../../../server/tests/test_recorder_proxy.py",
   "../../../../server/modellab/chat/routes.py",
   "../../../../server/modellab/datasets/store.py",

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from modellab.errors import LabError
 from .capture import CaptureStore, FREE_RESERVE_BYTES, ID, MAX_MANIFEST_BYTES, read_metadata
+from . import model_assets
 from .runtime import DockerRuntime, RuntimeFailure
 from .worker import LIMIT, encode
 
@@ -29,7 +30,7 @@ RECONCILE_SECONDS = 5
 # One bounded Outpost response plus the host observation envelope.
 RESULT_LIMIT = LIMIT + 4096
 SHUTDOWN_SECONDS = 3
-TITLES = {"prepare": "Prepare recorder images", "start": "Start isolated Outpost",
+TITLES = {"model_assets": "Download Qwen3 and Ollama", "prepare": "Prepare recorder images", "start": "Start isolated Outpost",
           "check": "Check recorder isolation", "turn": "Record an Outpost reply",
           "import": "Import text into isolated Outpost", "stop": "Stop isolated Outpost"}
 # ECMAScript String.trim(), applied by the pinned Outpost send route.
@@ -182,7 +183,7 @@ class RecorderService:
                     raise _problem("The selected lab data paths overlap the Outpost source or the Ollama model store.")
 
     def _lease(self):
-        return os.path.lexists(self.runtime.state / "active.json")
+        return any(os.path.lexists(self.runtime.state / name) for name in ("active.json", "model-preparation.json"))
 
     def reset_busy(self):
         with self._lock:
@@ -338,7 +339,7 @@ class RecorderService:
                        "state": "cleanup_required" if self.cleanup_error else "running" if sid else "stopped"}
         prepared = self._prepared()
         return {"setup": {"source_revision": self.runtime.revision, "capture_root": str(self.runtime.capture_root),
-                          "model_selection": "exact_local_tag", "prepared": prepared,
+                          "model_selection": "exact_local_tag", "prepared": prepared, "model_assets": model_assets.status(self.runtime),
                           "missing_prepared_assets": [key for key in ("outpost", "helper") if key not in prepared]},
                 "runtime": runtime, "operation": op,
                 "history": self.store.list() if self.runtime.capture_root.exists() else []}
@@ -373,11 +374,16 @@ class RecorderService:
             op = self.operation
             if not op or op["state"] != "running":
                 return None
+            progress = op.get("progress") or {}
+            label = progress.get("label")
+            if progress.get("digest"):
+                label = f"{label} {progress['digest'][7:19]}"
             return {"id": "recorder:" + op["id"], "kind": "recorder", "title": TITLES[op["kind"]],
                     "state": "running", "stage": op["kind"],
                     "subject": {k: op[k] for k in ("session_id", "turn_id") if op[k] is not None},
-                    "started_at": op["started_at"], "updated_at": op["started_at"], "label": None,
-                    "done": None, "total": None, "unit": None, "rate_per_second": None, "eta_seconds": None}
+                    "started_at": op["started_at"], "updated_at": op.get("updated_at", op["started_at"]), "label": label,
+                    "done": progress.get("completed"), "total": progress.get("total"),
+                    "unit": "bytes" if progress.get("completed") is not None else None, "rate_per_second": None, "eta_seconds": None}
 
     def _publish(self):
         op = self.operation
@@ -400,7 +406,7 @@ class RecorderService:
             self._admit()
             if kind != "stop" and (self.cleanup_error or self._lease() and not self.handle):
                 raise _problem("Stop the recorder to retry cleanup before continuing.")
-            if kind in ("prepare", "start") and self.handle:
+            if kind in ("prepare", "model_assets", "start") and self.handle:
                 raise _problem("Stop the current recorder session first.")
             if kind in ("turn", "import", "check") or kind == "stop" and (self.handle or sid):
                 self._live(sid)
@@ -416,7 +422,7 @@ class RecorderService:
             op = {"id": uuid.uuid4().hex, "kind": kind, "session_id": sid, "turn_id": tid, "state": "running",
                   "started_at": _now(), "finished_at": None, "error": None, "cancel_requested": False}
             self._cancel.clear()
-            self._accept_cancel = kind == "turn"
+            self._accept_cancel = kind in ("turn", "model_assets")
             self.operation = op
             self._thread = threading.Thread(target=self._work, args=(op, fields), name="recorder-" + kind, daemon=False)
             result = dict(op)
@@ -440,6 +446,34 @@ class RecorderService:
             self._publish()
             return dict(op)
 
+    def cancel_assets(self, operation_id):
+        with self._lock:
+            op = self.operation
+            if (not op or op["kind"] != "model_assets" or op["id"] != operation_id
+                    or op["state"] != "running" or not self._accept_cancel):
+                raise _problem("That model download is no longer running.")
+            self._cancel.set()
+            op["cancel_requested"] = True
+            self._publish()
+            return dict(op)
+
+    def _install_assets(self, op):
+        # The status polls see each reading. Coalesce events that wake all task-board subscribers.
+        last_event = 0
+        def report(reading):
+            nonlocal last_event
+            with self._lock:
+                phase_changed = reading["label"] != (op.get("progress") or {}).get("label")
+                op.update(progress=reading, updated_at=_now())
+                if phase_changed or time.monotonic() - last_event >= 1:
+                    self._publish()
+                    last_event = time.monotonic()
+        def finalise():
+            with self._lock:
+                model_assets.check_cancel(self._cancel)
+                self._accept_cancel = False
+        model_assets.install(self.runtime, self._cancel, report, finalise=finalise)
+
     def _stop(self):
         try:
             if self.handle:
@@ -455,9 +489,12 @@ class RecorderService:
 
     def _work(self, op, fields):
         error = None
+        cancelled = False
         try:
             sid, kind = op["session_id"], op["kind"]
-            if kind == "prepare":
+            if kind == "model_assets":
+                self._install_assets(op)
+            elif kind == "prepare":
                 self.runtime.prepare()
             elif kind == "start":
                 self.runtime.tools_enabled = fields["tools_enabled"]
@@ -475,17 +512,22 @@ class RecorderService:
                 self._import(sid, **fields)
             elif kind == "stop":
                 self._stop()
+        except model_assets.Cancelled:
+            cancelled = True
         except Exception as cause:
             error = str(cause)
             if op["kind"] == "start" and isinstance(cause, FileNotFoundError):
                 error = ("A required local file or tool is missing. Check that Docker is installed, "
                          "prepare both recorder images and supply the exact tag of an installed Ollama model. "
                          + str(cause))
+            if op["kind"] == "model_assets" and self._lease():
+                self.cleanup_error = "Stop setup to retry cleanup of the temporary model download."
             if op["kind"] == "start" and (self.handle or self._lease()):
                 self.cleanup_error = "Startup did not finish. Stop the recorder to retry cleanup."
         finally:
             with self._lock:
-                op.update(state="failed" if error is not None else "succeeded", error=error, finished_at=_now())
+                op.update(state="cancelled" if cancelled else "failed" if error is not None else "succeeded",
+                          error=error, finished_at=_now())
                 self._publish()
 
     def _check(self):

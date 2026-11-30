@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { GuideDiagram } from "../guides/GuideDiagram";
 import { DataText, Facts, stateLabel } from "./Display";
 import { root } from "./queries";
@@ -36,9 +37,21 @@ export function IsolationReadings({ evidence, historic = false }: { evidence?: I
 }
 
 export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus; busy: boolean; submit: SubmitAction }) {
-  const [model, setModel] = useState("");
+  const draftKey = "modellab.recorder.modelTag:" + status.setup.capture_root;
+  const [manualModel, setManualModel] = useState<string | null>(() => {
+    try { return sessionStorage.getItem(draftKey); } catch { return null; }
+  });
+  const setModel = (tag: string) => {
+    setManualModel(tag);
+    try { sessionStorage.setItem(draftKey, tag); } catch { /* The field still works with browser storage disabled. */ }
+  };
   const [tools, setTools] = useState(false);
   const { runtime, setup } = status;
+  const assets = setup.model_assets;
+  const verifiedHere = assets?.verified && assets.local_manifest === "matching";
+  const model = manualModel ?? (verifiedHere ? assets.model : "");
+  const download = status.operation?.kind === "model_assets" ? status.operation : null;
+  const reading = download?.progress;
   const active = status.history.find(capture => capture.id === runtime.session_id);
   const missing = setup.missing_prepared_assets.map(asset => asset === "outpost" ? "Outpost" : asset);
   return <>
@@ -46,6 +59,37 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
       <p><strong>Outpost</strong> searches its copied documents and builds messages. <strong>Ollama</strong> runs the selected model. The <strong>recorder</strong> saves the requests and replies that pass between them. Model lab lets you inspect those files.</p>
       <p>This setup creates a separate Outpost library. Its private connection goes through the recorder to Ollama. Both run offline during the experiment.</p>
     </div><GuideDiagram text={diagram} /></section>
+    {assets && <section className="rec-section" aria-labelledby="rec-model-assets"><h2 id="rec-model-assets">Get a local model</h2>
+      <p>Qwen3 0.6B is an already-trained model. Its weights are learned numbers used to predict the next token.
+        This downloads about 523 MB of finished model files. Ollama runs them. Outpost uses your documents later as passages in a question.
+        Ollama’s official Linux image is a separate download stored in Docker. Its size depends on your platform. Allow about 1.1 GB of free space on the model drive for the download and its verified copy, plus space for the image in Docker.</p>
+      <p>The lab downloads over the internet only when you choose the button. It verifies the model files
+        and saves them in <code>{assets.model_root}</code>. Other local Ollama sessions can use this copy.</p>
+      {assets.verified && <p>Last verified on <time dateTime={assets.verified.checked_at}>{new Date(assets.verified.checked_at).toLocaleString("en-GB")}</time>.
+        Start checks the installed runtime and selected model again.</p>}
+      {assets.local_manifest === "conflict" && <p>The existing Qwen3 tag could not be matched to this model. A download preserves that tag.</p>}
+      {assets.local_manifest === "missing" && <p>The curated model tag is missing from the local store.</p>}
+      {assets.local_manifest === "matching" && <p>The local store contains the curated model tag. The download action checks its files and runtime.</p>}
+      {download?.state === "running" && <div aria-live="polite">
+        <p>{download.cancel_requested ? "Cancelling the download and stopping the temporary Ollama process…" : reading?.label ?? "Checking the local runtime…"}</p>
+        {reading?.digest && reading.completed !== null && reading.total !== null && reading.total > 0
+          ? <progress aria-label="Current model file" max={reading.total} value={reading.completed} />
+          : <progress aria-label="Model preparation in progress" />}
+        {reading?.digest && reading.completed !== null && reading.total !== null && <p>
+          Current model file <code>{reading.digest.slice(7, 19)}</code> · {reading.completed.toLocaleString("en-GB")} of {reading.total.toLocaleString("en-GB")} bytes. The bar measures this file only.
+        </p>}
+      </div>}
+      {download?.state === "cancelled" && <p>The download was cancelled. Retry can reuse the files already received.</p>}
+      <div className="rec-actions">
+        {download?.state === "running" ? <button className="button" disabled={download.cancel_requested}
+          onClick={() => submit(root + "/model-assets/" + encodeURIComponent(download.id) + "/cancel")}>Cancel model download</button> :
+          <button className="button" disabled={busy || runtime.state !== "stopped"} onClick={() => submit(root + "/model-assets")}>
+            {download?.state === "failed" || download?.state === "cancelled" ? "Retry model download" :
+              verifiedHere ? "Check or restore Qwen3 and Ollama" : "Download Qwen3 0.6B and Ollama"}
+          </button>}
+        <Link to="/downloads">Downloads and tasks</Link>
+      </div>
+    </section>}
     <section className="rec-section"><h2>Set up the isolated instance</h2>
       <p>Prepare builds the Outpost and recorder helper images on the lab machine. This explicit step can download build dependencies.
         Start requires Docker, a locally installed Linux Ollama image and model weights, including the full model tag. Start never pulls a model.</p>

@@ -81,3 +81,5 @@ slowest0.893460s; full count measurements unchanged. Report task-1-rereview-1.md
 Task1 awaits controller full gates and explicit-path commit before completion.
 
 Controller complete gates green:2198server/5platform-or-opt-in skips,1009web, typecheck/build,19real browser journeys passed (52.6s). Browser temporary server shut down. All frozen product hashes match. Evidence2lunhh00 and modellab-model-assets-browser-my07hawd.
+
+Task1: complete (commits a338b00..fd379f4, review clean). lab-4gh.1.1.1 closed. Task2 GPT input evidence is next; no n-gram page is claimed complete yet.
