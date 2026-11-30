@@ -81,11 +81,13 @@ measure a change.
 ## Compare Model lab and Outpost
 
 **Try in this lab.** Use [Chat](http://127.0.0.1:8321/chat) with a saved
-checkpoint. Type the rain question, inspect the candidates and open the
-same input in Explore. The lab lays out the conversation as token IDs and
-continues it. If the checkpoint is a Tiny model trained on sample text, this
-exercise shows the mechanics of continuation. The Chat path has no passage
-lookup. [Chat and generation](../chat-and-generation.md) ·
+checkpoint. Send the rain question, select a generated token and choose
+**Open this point in Explore** in Candidates. Explore opens Step through
+at the same checkpoint with the Chat script through that token, including
+prior input and generated text. The link carries the original token IDs
+when they fit in the address. Otherwise Explore tokenises the script
+again. A Tiny checkpoint trained on sample text shows how continuation
+works. Use the exercise below to see passage lookup. [Chat and generation](../chat-and-generation.md) ·
 [Model lab chat route](../../server/modellab/chat/routes.py)
 
 **Run outside the lab.** With Outpost and a local Ollama model already
@@ -101,10 +103,7 @@ server as well.
 [Outpost's model provider](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/answers/provider.ts) ·
 [Ollama's chat request and response](https://docs.ollama.com/api/chat)
 
-**Planned lab.** The Outpost chat recorder is under construction
-(`lab-5rj.5.1`). It is intended to expose what passes between an isolated
-Outpost and its Ollama runtime. Use the separate Outpost exercise above for
-the current worked comparison.
+**Try in this lab.** Open [Outpost recorder](http://127.0.0.1:8321/recorder), import a fictional document and ask a question. Follow the selected turn from its messages through Ollama's reply and Outpost's displayed citation blocks. [Recorder setup and experiments](../outpost-recorder.md)
 
 ## Find the stage that lost the answer
 

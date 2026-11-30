@@ -159,12 +159,16 @@ without a generation request.
 
 With those notes indexed in a local test Outpost, you can also inspect
 the assembled context without asking Ollama to generate. Adjust the port
-to your local instance if needed. The response includes the numbered
-text and citation objects. Try the unknown item next and compare.
+to your local instance if needed. Outpost requires the `X-Outpost-Request: 1`
+header on a script's API POST, including this read. On success, inspect
+`text` for numbered passages and `citations` for their source records.
+Check that at least one quote supports the dry-area rule, then try the
+unknown item and compare. Empty `text` means no passages matched.
 
 ```sh
 curl --noproxy 127.0.0.1 --silent --show-error --fail \
   http://127.0.0.1:8080/api/retrieval/context \
+  -H 'X-Outpost-Request: 1' \
   -H 'Content-Type: application/json' \
   --data '{"query":"PX-17 dry","limit":3,"maxChars":1000,"mode":"keyword"}'
 ```
@@ -175,6 +179,7 @@ gets longer. This shows the token budget for the lab's GPT. Use the
 outside-lab exercises above to observe retrieval.
 [How the lab lays out a conversation](../chat-and-generation.md)
 
+In [Outpost recorder](http://127.0.0.1:8321/recorder), ask the same question in two fresh conversations with library search on and off. Inspect the actual request for the passage that contains the answer. [Worked retrieval exercise](../outpost-recorder.md#try-the-same-question-with-and-without-a-passage)
+
 **Planned lab.** The knowledge-base lab and measured RAG comparison are
-tracked as `lab-djc` and `lab-djc.2`. The separate Outpost recorder
-(`lab-5rj.5.1`) is under construction.
+tracked as `lab-djc` and `lab-djc.2`.

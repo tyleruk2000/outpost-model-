@@ -258,3 +258,5 @@ conversations about one item do not offer these tools.
 
 **Planned lab.** The standalone agents lab and its pattern exercises
 are tracked as `lab-lsz` and `lab-lsz.2`.
+
+**Try in this lab.** Start an isolated [Outpost recorder](http://127.0.0.1:8321/recorder) session with tools enabled and a model that supports them. Look for tool definitions, a requested call and a result in the next request. Record which of these actually occurred. [Follow a tool round](../outpost-recorder.md#follow-a-tool-round)

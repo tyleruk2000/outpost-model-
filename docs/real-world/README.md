@@ -24,6 +24,20 @@ flowchart TD
   E --> H[Read a live record with a tool]
 ```
 
+## Start with a result you can repeat
+
+**See a model work.** Start with the [Model lab walkthrough](../walkthrough.md).
+A token is a piece of text with a numeric ID. Training adjusts the model's
+weights, the numbers it uses to predict the next token. A checkpoint saves
+those weights. The program that runs the saved model uses them to turn an
+input into a continuation.
+
+**Find a manual first.** Run the [manual finder](first-project.md#build-and-inspect-the-manual-finder)
+with Python 3. It works without a trained model. Then follow
+[Embeddings and search](search.md), [Chat with evidence](rag.md) and
+[Evaluation and experiments](evaluation.md) to see how you could add
+ranking, a cited draft and repeatable checks.
+
 ## Read in order or start with a job
 
 | Chapter | What you will follow |
@@ -37,6 +51,7 @@ flowchart TD
 | [7. Evaluation and experiments](evaluation.md) | Write labelled cases and locate a failure at the stage that caused it. |
 | [8. Serving and operations](serving.md) | Read a stream, manage busy workers and trace a slow request. |
 | [9. Build a small end-to-end project](first-project.md) | Put search, citations and an optional local model together in small increments. |
+| [10. AI-assisted coding](ai-assisted-coding.md) | Plan and verify changes, and audit integration, codebase health and product quality. |
 
 ## Where an exercise runs
 
@@ -46,15 +61,15 @@ flowchart TD
 - **Run outside the lab** points to code you can run separately, a small
   program to copy, or a documented feature in a separate local Outpost
   installation.
-- **Planned lab** names a tracked future exercise. Recorder work is under
-  construction at the time of writing. No route is needed to do the manual's
-  exercises.
+- **Planned lab** names a tracked future exercise. The [Outpost recorder](../outpost-recorder.md) is available for the local document, serving and tool investigations when its images and Ollama model are installed.
 
 Model lab can fetch a dataset or other asset when you choose a remote source.
-Use local examples if you want to work offline. In this manual, Outpost and
-Ollama inference stay offline, and Ollama is the only model runtime in the
-Outpost setup. Install software and fetch any model needed for the exercises
-as an explicit preparation step.
+Use local examples to work offline. In these exercises, Ollama runs chat
+for a local Outpost installation. For search by meaning, Outpost can use
+its built-in encoder. If you choose a separate embedding server for these
+exercises, use local Ollama for that too. Prepare software and needed model
+files in advance, then run the exercises offline.
+[Outpost's embedding options](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/docs/search-by-meaning.md#choosing-where-the-model-runs)
 
 To run a Python example, copy the code block into a plain-text file in
 a folder you can write to. Use the filename from the exercise if it
@@ -67,9 +82,7 @@ local service named in the exercise. The separate standard-tools exercise has it
 setup. The Ollama examples need an installed runtime and compatible
 weights prepared in advance.
 
-If you have never saved a checkpoint, make one with the
-[Model lab walkthrough](../walkthrough.md) before trying the exercises in
-Train, Runs or Explore. Use the [glossary](../glossary.md) for individual terms.
+The [glossary](../glossary.md) explains unfamiliar terms.
 
 External technical references were checked on 30 November 2026. Links into
 Outpost's source use revision `2ff2e7f1`, so you can follow the implementation

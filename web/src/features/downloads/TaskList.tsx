@@ -5,7 +5,13 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { stateLabel, timeLeft } from "./format";
 import { useTasks } from "./queries";
 
-function taskLink({ subject }: BackgroundTask) {
+function taskLink({ kind, subject, stage }: BackgroundTask) {
+  if (kind === "recorder") {
+    if (!subject.session_id || stage === "start") return "/recorder";
+    const selection = new URLSearchParams({ session: subject.session_id });
+    if (subject.turn_id) selection.set("turn", subject.turn_id);
+    return `/recorder?${selection}`;
+  }
   if (subject.run_id) return `/runs/${encodeURIComponent(subject.run_id)}`;
   if (subject.tokeniser_id) return `/tokenisers/${encodeURIComponent(subject.tokeniser_id)}`;
   if (subject.dataset_id) return `/datasets/${encodeURIComponent(subject.dataset_id)}`;

@@ -153,6 +153,12 @@ Eight bits. The Downloads page counts how many bytes of a file have arrived and 
 A tokeniser that starts from the 256 bytes and learns merges of frequent neighbouring
 pairs, so common words become one token. See [tokens](concepts/tokens.md).
 
+### Captured turn
+
+One question and Outpost's attempt to answer it within a recorder session. It
+can contain several model exchanges or none. See
+[the Outpost recorder](outpost-recorder.md).
+
 ### Carry on (continue)
 
 **Continue**: restarting a run that was stopped, failed or was interrupted, from its last
@@ -592,6 +598,18 @@ Reading a file through a range of virtual memory addresses. The lab can use a re
 One learned step of byte-pair encoding: a pair of neighbouring tokens that becomes a new
 token with id `256 + i`. See [tokens](concepts/tokens.md).
 
+### Model digest
+
+The identifier for the particular model artifact reported by the model server.
+Record it with the model tag because a tag can point to a different artifact
+later. See [the Outpost recorder](outpost-recorder.md).
+
+### Model exchange
+
+One request to the model server and its response. An exchange can be for setup
+or part of a turn. The recorder retains its own evidence about the request,
+response and outcome. See [the Outpost recorder](outpost-recorder.md).
+
 ### Model kind (kind)
 
 One sort of model the lab can train, with its own settings, training loop and loader;
@@ -653,6 +671,13 @@ A transformation that is not one straight-line relationship for all inputs. Neur
 
 The size of a vector or tensor: the square root of the sum of its numbers squared.
 See [the residual stream](concepts/residual-stream.md).
+
+### Observed first body byte
+
+The recorder's elapsed time from beginning an upstream connection after
+saving its request to observing the first bytes of the response body. Those
+bytes can arrive before there is any text to show. See
+[the Outpost recorder](outpost-recorder.md#read-a-stream-and-its-measurements).
 
 ### ODT (OpenDocument Text)
 
@@ -738,6 +763,12 @@ The positive and negative token scores in a simplified projection of one unit of
 neuron’s activation. With final layer norm, the lab centres its output column,
 applies the learned scale and holds the positive divisor at one. Without the norm,
 it projects the raw column. Later computations can change the actual prediction. See [the residual stream](concepts/residual-stream.md).
+
+### Recorder session
+
+One disposable Outpost setup, its selected Ollama model and the evidence the lab
+keeps. The recording stays available after the runtime stops. See
+[the Outpost recorder](outpost-recorder.md).
 
 ### Regression model
 
@@ -1033,16 +1064,32 @@ The [real-world systems manual](real-world/README.md) uses these additional term
 A system explicitly says it cannot answer or lacks the evidence required to
 answer. See [chat with evidence](real-world/rag.md).
 
+### Acceptance condition
+
+An observable result that tells a person when a proposed change meets its
+requirement. See [AI-assisted coding](real-world/ai-assisted-coding.md#turn-evidence-into-work-another-person-can-finish).
+
 ### Agent
 
 A system in which a model can choose what to do next, often by requesting
 tools in a loop. The surrounding application still sets permissions and
 limits. See [tool use and agents](real-world/agents.md).
 
+### AI-assisted coding (vibe coding)
+
+Using a language model to help read, plan, write or check software. Vibe coding
+is an informal name for building through successive plain-language requests.
+See [AI-assisted coding](real-world/ai-assisted-coding.md).
+
 ### Approximate nearest-neighbour index
 
 A data structure that reduces the work of finding nearby vectors and may
 miss items that an exact search would find. See [embeddings and search](real-world/search.md).
+
+### Beads
+
+An issue tracker used by Model lab to record work and the relationships
+between tasks. See [AI-assisted coding](real-world/ai-assisted-coding.md#turn-evidence-into-work-another-person-can-finish).
 
 ### Bi-encoder
 
@@ -1060,6 +1107,16 @@ An identifier in an answer that points to a supplied source. Checking that
 the source exists is separate from checking that it supports the claim.
 See [chat with evidence](real-world/rag.md).
 
+### Codebase
+
+The source of a software project, together with the tests and instructions
+needed to understand and change it. See [AI-assisted coding](real-world/ai-assisted-coding.md#codebase-health-audit).
+
+### Codebase health audit
+
+An evidence-based check of how easily maintainers can make a realistic next
+change correctly. See [AI-assisted coding](real-world/ai-assisted-coding.md#codebase-health-audit).
+
 ### Confusion matrix
 
 A table counting how often each expected category was assigned to each
@@ -1069,6 +1126,12 @@ predicted category. See [tool use and agents](real-world/agents.md#route-first-w
 
 A model that reads two inputs together. A search system can use it to
 score the relevance of a query and a candidate passage. See [embeddings and search](real-world/search.md).
+
+### Cross-feature integration audit
+
+A check that follows one user journey across parts of an application and
+examines whether they agree about requests, state and results. See
+[AI-assisted coding](real-world/ai-assisted-coding.md#cross-feature-integration-audit).
 
 ### Data leakage
 
@@ -1080,6 +1143,11 @@ See [the data workflow](real-world/data-workflow.md).
 
 Search that ranks items by similarity between their dense numerical
 representations and the query representation. See [embeddings and search](real-world/search.md).
+
+### Diff
+
+A display of what changed between two versions or states of files. See
+[AI-assisted coding](real-world/ai-assisted-coding.md#review-a-diff).
 
 ### Embedding index
 
@@ -1095,6 +1163,12 @@ it can turn a query or passage into a vector. See [embeddings and search](real-w
 
 Which of the required supporting facts are available in the exact inputs
 that reached the answering stage. See [evaluation and experiments](real-world/evaluation.md).
+
+### Fixture (test fixture)
+
+Inputs or prepared conditions a test uses to exercise a specific case. A
+fixture can provide a disposable local dataset or hold background work at a
+chosen point. See [AI-assisted coding](real-world/ai-assisted-coding.md#reproduce-and-diagnose-a-bug).
 
 ### Gradient accumulation
 
@@ -1132,6 +1206,12 @@ after rules such as stemming. See [embeddings and search](real-world/search.md).
 The average, over queries, of one divided by the first relevant result's
 rank. A query with no relevant returned result contributes zero.
 See [evaluation and experiments](real-world/evaluation.md).
+
+### Microbatch
+
+One smaller batch in a larger training update. The program accumulates
+gradients from the smaller batches before updating weights once. See
+[Training and fine-tuning](real-world/training.md#batch-measure-and-save-a-training-run).
 
 ### N-gram model (unigram, bigram)
 
@@ -1176,6 +1256,12 @@ A workflow that defines and checks a sequence of actions before carrying
 out its steps. Results or approvals can change what happens next.
 See [tool use and agents](real-world/agents.md).
 
+### Product-quality audit
+
+A review of whether a person can understand and complete a task in a
+product, including the controls, content and recovery steps they use.
+See [AI-assisted coding](real-world/ai-assisted-coding.md#product-quality-audit).
+
 ### Provenance
 
 Information about where an input or result came from, including the
@@ -1196,6 +1282,17 @@ first `k` results. See [evaluation and experiments](real-world/evaluation.md).
 Combining ranked lists by adding a contribution that decreases with each
 item's rank in each list. See [embeddings and search](real-world/search.md).
 
+### Refactor
+
+Change the structure of code while preserving its behaviour. See
+[AI-assisted coding](real-world/ai-assisted-coding.md#codebase-health-audit).
+
+### Regression
+
+A change that breaks behaviour that previously worked. A regression test
+checks that a specific working behaviour continues to work. See
+[AI-assisted coding](real-world/ai-assisted-coding.md#turn-evidence-into-work-another-person-can-finish).
+
 ### Reranking (reranker)
 
 Scoring an existing candidate list again, usually with a method that can
@@ -1205,6 +1302,11 @@ spend more work on each candidate. See [embeddings and search](real-world/search
 
 Giving a generator material retrieved from outside its weights at request
 time to help answer a question. See [chat with evidence](real-world/rag.md).
+
+### Revision
+
+A named version of a project used to identify exactly what was read, changed
+or checked. See [AI-assisted coding](real-world/ai-assisted-coding.md#give-the-assistant-a-job-you-can-check).
 
 ### Routing
 
@@ -1226,6 +1328,11 @@ Adjusting estimated probabilities to avoid assigning zero probability
 to plausible events that were absent from the training counts.
 See [training and fine-tuning](real-world/training.md).
 
+### Stale state
+
+An older value still used or displayed after a newer value has replaced it.
+See [AI-assisted coding](real-world/ai-assisted-coding.md#cross-feature-integration-audit).
+
 ### Streaming
 
 Sending a result in parts before the full response is ready. See [serving and operations](real-world/serving.md).
@@ -1244,3 +1351,9 @@ The host decides what can run and returns a result. See [tool use and agents](re
 
 A set of related records describing the path of one request and the time
 spent in its parts. See [serving and operations](real-world/serving.md).
+
+### Worker (background worker)
+
+The part of an application that carries out a job, which may continue after
+the original request or page closes. See
+[AI-assisted coding](real-world/ai-assisted-coding.md#cross-feature-integration-audit).

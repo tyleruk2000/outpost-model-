@@ -162,6 +162,7 @@ and portable dataset export.
 | [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |
 | [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |
 | [Chat](http://127.0.0.1:8321/chat) | Send the checkpoint a prompt, inspect each generated token and see how its context changes. |
+| [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
 | [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. |

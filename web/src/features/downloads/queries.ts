@@ -81,6 +81,7 @@ function taskProgress(event: LabEvent) {
 
 /** Terminal events and changes to the training queue can change which rows exist. */
 const boardChanges = new Set([
+  "recorder.operation",
   "run.status", "dataset.ready", "dataset.failed", "dataset.converted", "dataset.conversion_failed",
   "tokeniser.ready", "tokeniser.failed", "neurons.ready", "neurons.failed", "neurons.stopped",
 ]);

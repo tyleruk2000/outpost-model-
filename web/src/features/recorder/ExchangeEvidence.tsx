@@ -1,0 +1,105 @@
+import { ErrorState, Loading } from "../../components/StateViews";
+import { DataText, Facts, object } from "./Display";
+import { readReply, recognisePack, requestFields, unpack } from "./evidence";
+import { bodyPath, useBody } from "./queries";
+import type { BodyPreview, Exchange } from "./types";
+
+export type Stage = "question" | "passages" | "messages" | "rounds" | "answer";
+type Size = [string, number | null];
+const encoder = new TextEncoder();
+
+function Chart({ title, rows, unit }: { title: string; rows: Size[]; unit: string }) {
+  const max = Math.max(1, ...rows.map(([, value]) => value ?? 0));
+  return <figure className="rec-chart"><figcaption>{title}</figcaption>
+    <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt>
+      <dd>{value == null ? "Unavailable" : <>{value.toLocaleString("en-GB", { maximumFractionDigits: 6 })} {unit}
+        <svg aria-hidden="true" viewBox="0 0 100 5" preserveAspectRatio="none"><rect x="0" y="0" height="5" width={value * 100 / max} /></svg></>}</dd>
+    </div>)}</dl></figure>;
+}
+
+function Measurements({ x }: { x: Exchange }) {
+  const reported = x.backend_timings_ns;
+  const native = x.protocol === "native";
+  return <section className="rec-section"><h3>Measurements for this exchange</h3>
+    <Chart title="Recorded HTTP body sizes" rows={[["Request", x.request_bytes], ["Response", x.state === "recording" ? null : x.response_bytes]]} unit="bytes" />
+    <Chart title="Recorder clock" unit="ms" rows={[["First response body byte", x.first_byte_ms], ["Elapsed through body close", x.elapsed_ms]]} />
+    <p>The recorder starts this clock after saving the request. First body byte can include protocol data before a visible word. Elapsed includes writing the response.</p>
+    <Chart title="Durations reported by Ollama" unit="ns" rows={Object.entries({ Total: reported.total_duration, Loading: reported.load_duration,
+      "Evaluating the prompt": reported.prompt_eval_duration, "Generating the reply": reported.eval_duration }).map(([k, v]) => [k, v ?? null])} />
+    <h4>Token totals reported by the backend</h4>
+    <Facts rows={native ? [["Prompt (prompt_eval_count)", x.usage.prompt_eval_count], ["Generated (eval_count)", x.usage.eval_count]]
+      : [["Prompt (prompt_tokens)", x.usage.prompt_tokens], ["Generated (completion_tokens)", x.usage.completion_tokens], ["Total (total_tokens)", x.usage.total_tokens]]} />
+    <p>A token is a model input or output unit. One streamed piece may carry several, part of one, or only metadata. Per-message token counts, hidden reasoning, activations and the backend’s rendered template are unavailable from these measurements.</p>
+    {x.summary_unavailable && <p>Some response events could not be summarised. Inspect the saved body.</p>}
+  </section>;
+}
+
+function BodyDetails({ data, sid, x, kind }: { data: BodyPreview; sid: string; x: Exchange; kind: "request" | "response" }) {
+  const { text, completeText } = unpack(data);
+  return <details className="rec-raw"><summary>Raw {kind} body · {data.total_bytes.toLocaleString("en-GB")} bytes</summary>
+    <p>{data.shown_bytes} of {data.total_bytes} recorded bytes in this preview.{data.truncated && " The byte preview is truncated."}</p>
+    {!data.truncated && text !== null && !completeText && <p>Only the readable UTF-8 prefix can be displayed. The attachment retains all recorded bytes.</p>}
+    {text === null ? <p>This body cannot be previewed as UTF-8 text.</p> : <DataText value={text} label={`Raw ${kind} text`} />}
+    <a href={bodyPath(sid, x.id, kind) + "?download=true"} target="_blank" rel="noreferrer">Download exact {kind} bytes</a>
+  </details>;
+}
+
+export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: string; x: Exchange; stage: Stage; sourceRevision: string }) {
+  const request = useBody(sid, x.id, "request", false);
+  const response = useBody(sid, x.id, "response", x.state === "recording");
+  const req = request.data && unpack(request.data);
+  const body = req?.completeText ? requestFields(req.text) : undefined;
+  const messages = Array.isArray(body?.messages) ? body.messages : [];
+  const pack = recognisePack(messages, sourceRevision);
+  const res = response.data && unpack(response.data);
+  const reply = res?.text ? readReply(res.text, x.protocol, !res.completeText) : undefined;
+  const sizes: Size[] = [];
+  for (const [index, value] of messages.slice(0, 64).entries()) {
+    const message = object(value);
+    if (typeof message?.content === "string") sizes.push([`Message ${index + 1} · ${String(message.role)}`, encoder.encode(message.content).length]);
+  }
+  return <section className="rec-section">
+    <h3>{x.method} {x.path}</h3><p>{x.protocol === "native" ? "Native Ollama protocol" : "Compatibility protocol"} · {x.state} · HTTP {x.status ?? "status unavailable"}</p>
+    {x.status === null && <p>The recorder saves a request before connecting to Ollama. No returned HTTP status is recorded for this exchange.</p>}
+    {x.error && <p role="alert">{x.error}</p>}
+    {request.isLoading && <Loading label="Loading request bytes" />}
+    {request.isError && <ErrorState error={request.error} retry={() => void request.refetch()} />}
+    {response.isLoading && <Loading label="Loading response bytes" />}
+    {response.isError && <ErrorState error={response.error} retry={() => void response.refetch()} />}
+    {stage === "passages" && request.data && <>
+      <h4>Supplied passage pack in the model request</h4>
+      {pack !== undefined ? <><p>Inferred by the local Outpost source-envelope parser for revision <code>{sourceRevision}</code>. Headings inside quotations can look like new sources, so this is the whole pack.</p><DataText value={pack} /></>
+        : <p>No unique passage pack could be classified from this request preview. Read the original messages and the final Outpost source metadata.</p>}
+    </>}
+    {stage === "messages" && request.data && <>
+      <p>Outpost arranges the context as ordered messages. The system role carries instructions, user messages carry questions or supplied text, and assistant messages can carry earlier replies or requested tool calls. Tool messages carry returned data.</p>
+      {messages.length ? <ol className="rec-list">{messages.slice(0, 64).map((value, i) => {
+        const m = object(value);
+        return <li key={i}><details><summary>Message {i + 1} · {typeof m?.role === "string" ? m.role : "unclassified role"}</summary>
+          <h4>{m?.role === "system" ? "System instructions" : m?.role === "tool" ? "Tool result" : m?.role === "assistant" ? "Reply included in this request" : "Message content"}</h4>
+          <DataText value={m?.content} label={`Message ${i + 1} content`} />
+          {m?.tool_calls !== undefined && <><h4>Tool calls carried in this message</h4><DataText value={m.tool_calls} /></>}
+          <details><summary>All message fields</summary><DataText value={value} label={`Message ${i + 1} fields`} /></details></details></li>;
+      })}</ol> : <p>No complete message list is available in this preview.</p>}
+      {messages.length > 64 && <p>Showing the first 64 messages. Use the exact body for the remainder.</p>}
+      <h4>Tool definitions</h4><p>These describe actions the model was offered. A request for a tool and its result appear separately in the captured messages. Later rounds may repeat earlier messages.</p>
+      {body ? body.tools === undefined ? <p>No tools field in this request.</p> : <DataText value={body.tools} /> : <p>Unavailable</p>}
+      {!!sizes.length && <><Chart title="Message content encoded as UTF-8" rows={sizes} unit="bytes" />
+        <p>Each bar counts the text of that content field. JSON keys, escaping, roles, tools and other fields also occupy space in the full request.</p></>}
+    </>}
+    {(stage === "answer" || stage === "rounds") && <>
+      <h4>Visible model reply in this exchange</h4>
+      {reply?.choices.length ? reply.choices.map(choice => <div key={choice.index}>
+        {reply.choices.length > 1 && <p>Choice {choice.index}</p>}<DataText value={choice.text} label="Model reply text" />
+        {choice.tools.length > 0 && <><h4>Model tool-call fields in order</h4><DataText value={choice.tools} /></>}
+      </div>) : <p>No readable model reply in the available preview.</p>}
+      {response.data?.truncated ? <p>The byte preview is truncated. Only complete events in this preview can contribute text. Download the exact response bytes to inspect the rest.</p>
+        : reply?.incomplete && <p>The preview stops at an incomplete or unreadable event. Earlier complete events are retained. Open the raw response for the exact bytes.</p>}
+      {x.state !== "complete" && <p>This exchange is {x.state}. Visible words may be only part of a reply.</p>}
+      <Facts rows={[["Reported stop reason", x.stop_reason], ["Terminal model event observed", x.terminal_observed]]} />
+    </>}
+    {stage === "rounds" && <Measurements x={x} />}
+    {request.data && <BodyDetails data={request.data} kind="request" sid={sid} x={x} />}
+    {response.data && <BodyDetails data={response.data} kind="response" sid={sid} x={x} />}
+  </section>;
+}

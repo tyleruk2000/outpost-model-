@@ -10,24 +10,10 @@ requires two facts and a question whose answer changes during the day.
 
 ## Choose the simplest system that can answer
 
-```mermaid
-flowchart TD
-  accTitle: Pick a workflow by the kind of answer needed
-  accDescr: A known field goes to a lookup. A question about a document goes to search and may use a generator for a cited explanation. A task about model behaviour starts with an evaluation and training comparison.
-  A[Write a concrete question] --> B{What makes an answer correct}
-  B --> C[An exact current field]
-  B --> D[A passage from a document]
-  B --> E[A change in model behaviour]
-  C --> F[Build a direct lookup]
-  D --> G[Return search results with sources]
-  G --> H[Add a draft explanation if needed]
-  E --> I[Measure a baseline before training]
-```
-
 | User need | First version | Reason to add work |
 | --- | --- | --- |
 | Open the right manual for PX-17 | Find the item ID and show the current source | Add dense or hybrid search if paraphrases regularly miss useful results |
-| Explain the dry-use rule and its exception | Show the exact extracts first | Add a cited draft when users need facts combined across passages |
+| Explain the dry-use rule and what to do in a damp area | Show the exact extracts first | Add a cited draft when users need facts combined across passages |
 | Know whether PX-17 is free now | Read the current register | Add a tool description for chat only if the user benefits from asking in chat |
 | Write descriptions in a consistent style | Use a short prompt with examples | Consider fine-tuning if a held-out evaluation shows repeated failures that prompting fails to fix |
 
@@ -150,6 +136,42 @@ The sample script prints the draft for inspection. Automatic citation
 validation, permission checks and a public service are separate
 extensions. [Ollama's chat API](https://docs.ollama.com/api/chat)
 
+## Test two facts and a changing record
+
+For a question with two facts, add this entry inside the `records` list:
+
+```python
+    ("px17-2026-damp", "PX-17", True,
+     "In a damp work area, switch to the manual sanding block."),
+```
+
+```sh
+python3 manual_finder.py 'What is the PX-17 dry work rule after rain, and which block suits a damp area?'
+```
+
+The finder prints `px17-2026-dry` as source 1 and `px17-2026-damp` as
+source 2. A hand-written expected answer is “Use the PX-17 only in a
+dry work area after rain [1]. In a damp area, use the manual sanding
+block [2].” Run the query before adding the row as well. Only the
+dry-area passage is present then, so the second claim lacks support.
+Use these two sources to score case `q06` in
+[Evaluation and experiments](evaluation.md#write-cases-and-decide-what-counts).
+
+An availability check uses the same item and booking date in each read.
+Try the question “Is PX-17 free on Saturday, 5 December 2026?” with each
+of these fictional register snapshots. Treat the time in each row as
+the time of the test lookup.
+
+| Lookup time in UTC | Item | Booking date | Status | Expected reply |
+| --- | --- | --- | --- | --- |
+| 2 December 2026, 09:00 | PX-17 | 5 December 2026 | Available | PX-17 is available for 5 December, as of 09:00 UTC on 2 December. |
+| 2 December 2026, 14:00 | PX-17 | 5 December 2026 | Booked | PX-17 is booked for 5 December, as of 14:00 UTC on 2 December. |
+
+For case `q04`, match both item and booking date in the supplied
+snapshot. Then run the later case with the earlier answer on hand.
+A correct lookup still reports Booked at 14:00. Those times mark the
+state observed at each read. Availability can change after either.
+
 ## Turn misses into experiments
 
 ```mermaid
@@ -179,10 +201,9 @@ flowchart TD
    reference passage into the prompt by hand and compare. Check
    markers, then check whether the text supports the claims.
    [Chat with evidence](rag.md)
-4. If someone asks about today's availability, add a fixed local
-   record lookup with item and date. Show the value and lookup time.
-   Add a router or model tool after the direct lookup has tests.
-   [Tool use and agents](agents.md)
+4. If you add the register to another project, start with a direct
+   item-and-date lookup. Test it against both snapshots before adding a
+   router or a model tool. [Tool use and agents](agents.md)
 5. Keep the fixture, script, versioned inputs, exact command,
    results by case and unresolved misses. If you add Ollama,
    save the model identity and decide how you will record

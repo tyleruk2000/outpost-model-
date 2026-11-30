@@ -37,6 +37,7 @@
       "docs/the-stack.md",
       "docs/downloads-and-tasks.md",
       "docs/chat-and-generation.md",
+      "docs/outpost-recorder.md",
       "docs/experiments.md",
       "docs/export-for-ollama.md"
     ]
@@ -63,7 +64,8 @@
       "docs/real-world/agents.md",
       "docs/real-world/evaluation.md",
       "docs/real-world/serving.md",
-      "docs/real-world/first-project.md"
+      "docs/real-world/first-project.md",
+      "docs/real-world/ai-assisted-coding.md"
     ]
   },
   {

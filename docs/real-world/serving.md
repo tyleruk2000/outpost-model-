@@ -146,10 +146,25 @@ can often explain a slowdown without saving those contents.
 | Decode rate | Generated tokens divided by the runtime's matching decode time |
 | Completion rate | Successful completions divided by accepted requests, with stops and failures broken out |
 
-For a **computed example**, if Ollama reports 16 generated tokens and
-400,000,000 nanoseconds of generation duration, the decode rate is
-40 tokens per second. It excludes application queuing and is different
-from end-to-end performance. Use percentiles to describe the slow tail.
+This **illustrative request timeline** uses elapsed times from one
+submission. Imagine application and browser events matched by request ID.
+
+| Elapsed time | Event |
+| --- | --- |
+| 0 ms | Browser submits and application accepts the request |
+| 350 ms | Application worker starts |
+| 430 ms | Retrieval finishes and the model request begins |
+| 700 ms | Browser displays the first answer text |
+| 1,100 ms | Browser displays the completed reply |
+
+The queue accounts for 350 ms of the 700 ms before visible text. If the
+runtime reports 16 generated tokens in 400,000,000 nanoseconds of decode,
+its rate is 40 tokens per second. That rate leaves queueing and retrieval
+unmeasured. The 270 ms between the model request and the first visible
+text could include model preparation and delivery. Use additional timed
+events to tell them apart.
+
+Use percentiles to describe the slow tail.
 By the nearest-rank convention, 20 sorted illustrative latencies
 with 18 at 100 ms, one at 220 ms and one at 500 ms have a 95th
 percentile of 220 ms, the 19th result. State the sample size and
@@ -180,6 +195,4 @@ and remote download features are separate choices.
 [Model lab remote use](../running-on-another-machine.md) ·
 [Checkpoint export to Ollama](../export-for-ollama.md)
 
-**Planned lab.** The Outpost chat recorder is under construction
-(`lab-5rj.5.1`). The direct Ollama and current Model lab exercises above
-let you examine the two streaming formats today.
+**Try in this lab.** In [Outpost recorder](http://127.0.0.1:8321/recorder), compare the recorder's first body byte with the model server's reported timings. Stop a running reply, then inspect which bytes and terminal fields were saved. [Read a stream and its measurements](../outpost-recorder.md#read-a-stream-and-its-measurements)

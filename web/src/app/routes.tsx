@@ -74,6 +74,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading Chat" />,
           },
           {
+            path: "recorder",
+            lazy: async () => ({ Component: (await import("../features/recorder/RecorderScreen")).RecorderScreen }),
+            HydrateFallback: () => <Loading label="Loading the Outpost recorder" />,
+          },
+          {
             path: "downloads",
             lazy: async () => ({ Component: (await import("../features/downloads/DownloadsOverview")).DownloadsOverview }),
             HydrateFallback: () => <Loading label="Loading downloads" />,

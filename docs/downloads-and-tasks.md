@@ -243,6 +243,8 @@ next start.
 
 ## Tasks
 
+An active [Outpost recorder](outpost-recorder.md) operation appears here while the lab prepares images, starts or checks the instance, imports a document, records a turn or stops the setup. Follow its link for the operation or capture. Recorder rows have no measured percentage or time remaining. After settlement the row leaves Tasks and you can inspect the saved evidence in the recorder.
+
 `GET /api/tasks` lists the work under way and waiting, running first. Each task has its
 kind, a title, what it is about (dataset, tokeniser, run), its stage, how far it has
 got in what it counts (bytes, files, rows, documents, merges, characters, windows,

@@ -1,0 +1,35 @@
+.recorder { display: grid; gap: var(--space-5); min-width: 0; overflow-wrap: anywhere; }
+.rec-nav, .rec-actions, .rec-stages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.rec-nav { border-bottom: var(--line-width) solid var(--line-1); }
+.rec-nav a { padding: var(--space-3) var(--space-4); text-decoration: none; color: var(--ink-2); border-bottom: var(--focus-width) solid transparent; }
+.rec-nav a[aria-current] { color: var(--accent-ink); border-color: var(--accent); font-weight: var(--weight-bold); }
+.rec-section, .rec-intro, .rec-operation { min-inline-size: 0; display: grid; align-content: start; gap: var(--space-4); padding: var(--space-5);
+  border: var(--line-width) solid var(--line-1); background: var(--surface-panel); border-radius: var(--radius-lg); }
+.rec-section .rec-section { padding: var(--space-4); background: var(--surface-page); }
+.rec-intro { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+.rec-intro > div, .recorder form, .rec-field, .rec-experiment { display: grid; gap: var(--space-3); }
+.rec-experiment { border-inline-start: var(--focus-width) solid var(--accent); padding-inline-start: var(--space-4); justify-items: start; }
+.recorder h2 { font-size: var(--text-xl); } .recorder h3 { font-size: var(--text-lg); } .recorder h4 { font-size: var(--text-md); }
+.recorder p { max-inline-size: var(--measure); color: var(--ink-2); }
+.recorder input:not([type="checkbox"]), .recorder select, .recorder textarea { width: 100%; min-width: 0; padding: var(--space-3);
+  border: var(--line-width) solid var(--line-control); border-radius: var(--radius-md); background: var(--surface-page); }
+.rec-field { max-width: var(--measure); font-weight: var(--weight-medium); }
+.recorder form button, .rec-operation button { justify-self: start; }
+.recorder pre { white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; max-height: 24rem; border-radius: var(--radius-md);
+  background: var(--surface-sunken); padding: var(--space-4); margin-block: var(--space-2); }
+.recorder details > summary { cursor: pointer; color: var(--accent-ink); }
+.recorder .guide-diagram { margin: 0; }
+.recorder .guide-diagram img { max-width: 100%; height: auto; }
+.rec-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+.rec-facts, .rec-chart dl { margin: 0; }
+.rec-facts > div, .rec-chart dl > div { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr); gap: var(--space-4);
+  padding-block: var(--space-2); border-bottom: var(--line-width) solid var(--line-1); }
+.rec-facts dt, .rec-chart dt { color: var(--ink-2); } .rec-facts dd, .rec-chart dd { margin: 0; }
+.rec-list, .rec-timeline { display: grid; gap: var(--space-3); padding-inline-start: var(--space-6); }
+.rec-timeline li span { display: block; color: var(--ink-2); font-size: var(--text-sm); margin-block-start: var(--space-2); }
+.rec-stages button { border: var(--line-width) solid var(--line-control); background: var(--surface-page); padding: var(--space-3);
+  color: var(--ink-1); border-radius: var(--radius-md); cursor: pointer; }
+.rec-stages button[aria-current], .rec-timeline button[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-selected); }
+.rec-chart { max-width: var(--measure); margin: 0; } .rec-chart figcaption { font-weight: var(--weight-bold); }
+.rec-chart svg { display: block; width: 100%; height: var(--space-2); background: var(--surface-sunken); fill: var(--accent); }
+@media (max-width: 45rem) { .rec-intro, .rec-pair { grid-template-columns: minmax(0, 1fr); } .rec-section, .rec-intro { padding: var(--space-4); } }

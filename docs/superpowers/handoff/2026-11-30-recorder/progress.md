@@ -443,3 +443,121 @@ and those shared files until manual writer reports stable; then ownership transf
 No broadgates/build/browser while either writer changes files. Root coordinates
 focused checks and final combined gate. This avoids overlapping edits and duplicate
 manual content while allowing the approved UI implementation to progress.
+
+Task3 committed/pushed as4d4f16d98caf4ee7a52cc53591c6faf57ac25e13; remote namedbranch
+verified exactsame. Old untracked outpost-connection-design.md remains untouched.
+Recorder_ui released for Task4initialweb-only implementation. Coding_patterns_guide
+released to integrate final readerapproved9filecandidate +Guides/glossary wiring.
+Product-quality amendment approved independently, exacthashesmatched; privatefinal
+record /private/tmp/modellab-manual-product-quality-final-review.md. UI defersALLdocs
+and sharedGuides/glossary until manualwriterstable. Focusedchecksallowed perownership;
+no fulltests/build/browser untilcontroller coordinates stabletree. Rootmustrun
+renderedmanualQA and recorderbrowserQA beforeclaiming their publicationcomplete.
+
+Read-only embedding interface reconnaissance noticed sibling Outpost HEAD changed
+externally to c3d1af799ad3e4553be8629592f758d867764f5f (only .beads/interactions.jsonl
+currently modified). Do not revert or touch this work. Our recorder remains explicitly
+pinned to2ff2e7f16f9c621bedce2c154d15fdc171b2ce92 and prepared immutableimage; use gitshow
+for pinned source comparisons. Final unchanged-source claim must distinguish other
+owner/agent changes from this thread's no-write actions. No live services contacted.
+
+Manual integration stable: coding-manual-report.md lists8manualpages (newchapter+7
+corrected), glossary15entries and guideCatalogue oneentry.21serverdocs and21Guides
+focusedchecks pass. UI now owns all shared docs/Guides for recorder integration.
+Independent manual browser QA is using privatearchiveHEAD4d4f16d plus exactmanual
+overlay, no currentUI files. Preliminary report:10chapters+index×4profiles,22diagrams
+perprofile,9exactpromptcopychecksperprofile, keyboardfocus/routes and no horizontal
+overflow/errors/off-machine attempts. Final report/screenshots pending; mainapp
+stillstopped. Recorder_ui has reserved main-tree typecheck/build/browser window;
+no rootfullgates until it reportsstable.
+
+Later embedding read-only interface report ready at
+/private/tmp/modellab-embedding-contract-recon.md. It identifies unchanged in-process
+provider override and Fastify injection for isolated search A/B, no sourceediting;
+separatemodel-only/hybrid metrics required due built-in-ID threshold behavior. It
+kept protectedblindsets sealed. This is reconnaissance, no approveddesign or build.
+
+Manual rendered QA complete: /private/tmp/modellab-coding-manual-browser-report.md
+and screenshots under /private/tmp/modellab-coding-manual-browser.1LYvJIKU/.
+Privatearchive4d4f16d+tenmanualoverlayhashes; index+10chapters at1440×900/390×844 in
+light/dark,22diagrams/profile (88renders),9exactkeyboardpromptcopies/profile (36),
+chapter/outlinefocus, horizontal-region keyboard scrolling and2existingGuidescases
+passed. No console/pageerrors/warnings/off-machine attempts/horizontalpageoverflow.
+Verticalreading scroll is expected. Allprivateportsclosed. Root visually inspected
+product-dark-390 and diagram-2-dark-1440. Closed four readerfindingchildren; manual
+parent/newchapter quality tasks await finalcombinedgate/commit. UIreservedwindow
+continues; do not run rootgates until its stable report.
+
+Task4 review baseline can use immutable private QA archive
+/private/tmp/modellab-coding-manual-browser.1LYvJIKU/source/ (HEAD4d4f16d plus ten
+independently reviewed/manual-browser-tested overlays). This isolates recorder changes
+from the already-reviewed manual extension, including shared glossary/catalogue edits.
+When Task4 stable, build scoped patch against this composite baseline and freeze/hash
+its owned files, then independent UI review. Final whole-slice review still starts
+at original recorderbase c29a29a. Do not re-review the unchanged manual prose as newUI.
+
+Final-start plan (not executed): use documented token-protected network mode and a
+narrow lab-owned shared folder, keep access-token outside that shared root, identify
+actual LAN IPv4, and verify unauthenticated refusal/authenticated access without
+printing credentials. If needed, owner's already-authorised SSH host can make a
+read-only unauthenticated HTTP request to the Mac to prove another LAN machine can
+reach it; no Outpost app/settings/source changes or credentials sent there. Do not
+change router/firewall settings on speculation. Give actual verified address and
+local token retrieval instructions; owner port8321 remains stopped until finalstart.
+
+Task4stable:37files frozen, scopedpatch /private/tmp/modellab-recorder-task4-review.diff
+against4d4f16d+reviewedmanualoverlay; hashes /private/tmp/modellab-recorder-task4-sha256.json,
+originalreviewedcopies /private/tmp/modellab-recorder-task4-reviewed/. Independent
+review_recorder_ui (astra/high) dispatched forUI+newrecorderguide; no re-review of
+unchangedcodingmanual. Report has43focusedweb/23docs/typecheck and4fixturebrowser
+journeys10.9s, exactZIPbytes, all5guide diagrams perprofile andcleanup. Controller
+visuallyinspectedphoneSetup/desktopReplay. Realinference remainsTask5. Fullgatesnow
+running; noagenttestprocesses/probes permitted untiltheyend. Report's privateprepared
+wording corrected and final relative-link check passed.
+
+Task4 firstfullgate q8qsl1cp: servergreen; web994passed/onefailed. Existing Layout
+utility-nav exactlist needs the new Outpostrecorder entry (Layout.test.tsx118).
+No assertionweakening; originalauthorwillupdatewithreviewfixbatch. Independent
+reviewer notifiedgateended. Provisional teaching/evidence findings are capture
+admission not proof of question delivery, and session-wide protocoltransition
+context; awaitconsolidatedverdict beforefixing. Frozen37files unchanged.
+
+Task4 initialreview needs fourImportantfixes, savedtask-4-review.md +childBeads:
+questionadmissionvsdelivery, protocoltransitioncontext, retainingcompleteprefix
+beforepartialstream-event, navexpectation. OriginalUIauthor getsround1.
+Task4: minor(deferred): terminalexample shouldinspect survivingindependentresult
+whenadmittedoperationfails; .4.5. Task4: minor(deferred): naturalTabformjourney and
+widthchecks forAsk/passages; .4.6. Carryboth toTask5/finalreview withTask3.3.6.
+No productbytes changed sincefrozeninitialreview; baseline in task4-reviewed/.
+
+Task 4: fix round 1/5 (4 addressed, 0 Important open — question delivery,
+protocol context, partial-event prefix and exact navigation). Scoped independent
+review approved the seven-file correction, all 38 frozen hashes matched. Report:
+task-4-rereview-1.md. Covering evidence: nine initial failing regressions plus a
+malformed UTF-8 regression, then 48 focused tests, typecheck and four Chromium
+fixture journeys passed. Full gate is running at
+/private/tmp/modellab-handoff-gates-0gqf7kb6/. Two Minor findings stay assigned to
+Task 5/final review; actual inference acceptance remains open. No new commit yet.
+
+Task 5 preparation dispatched to recorder_acceptance (astra/high), read-only until
+Task 4 gate/commit release. It will propose minimal independent socket observation
+and a reproducible real-service acceptance script. No model or image pull, new
+production change, test process or runtime launch authorised in this preparation
+phase. Owner asset choice remains required by the approved plan.
+
+Task 4 complete: independent review clean after round 1. Full gates at
+/private/tmp/modellab-handoff-gates-0gqf7kb6/: server 2,060 passed, five skipped
+in 136.68 s (137.95 s command); web 1,006 passed; typecheck and build passed.
+All 17 Playwright journeys passed in 51.4 s, including four labelled recorder
+fixture journeys; temporary server shut down. Frozen 38-file hashes unchanged.
+Manual extension and quality review also complete: independent reader and private
+four-profile browser evidence above, combined gates green. Closed lab-4gh.3,
+.3.6 and .3.7 and Task 4; its two minor children stay open for final review.
+
+Task 5 acceptance proposal accepted in scope: opt-in lab-owned helper overlay
+observes both existing socket boundaries with successful-byte accounting and an
+independent bounded HTTP decoder. Linux abstract client identity may correlate
+connections without a new listener or modified HTTP payload. Record overlay
+identity and limitations; no production or Outpost changes. Read-only proposal:
+/private/tmp/modellab-recorder-task5-proposal.md. Implementation can begin after
+this checkpoint; actual inference still awaits explicit local asset selection.

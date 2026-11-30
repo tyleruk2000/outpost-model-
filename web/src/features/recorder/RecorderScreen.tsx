@@ -1,0 +1,67 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
+import { api } from "../../api/client";
+import { useLiveEvents } from "../../api/events";
+import { Page } from "../../components/Page";
+import { ErrorState, Loading } from "../../components/StateViews";
+import { CaptureDetail } from "./CaptureDetail";
+import { RecorderQuestion } from "./RecorderQuestion";
+import { RecorderSetup } from "./RecorderSetup";
+import { turnPath, useRecorderStatus } from "./queries";
+import type { OperationKind, RecorderOperation, RecorderStatus, SubmitAction } from "./types";
+import "./recorder.css";
+
+const jobs: Record<OperationKind, string> = {
+  prepare: "Preparing images", start: "Starting the instance", check: "Checking isolation", stop: "Stopping the instance",
+  import: "Importing a document", turn: "Recording a turn",
+};
+
+export function RecorderScreen() {
+  const client = useQueryClient();
+  const status = useRecorderStatus();
+  const [params] = useSearchParams();
+  const view = params.get("view") ?? (params.has("session") ? "captures" : "setup");
+  const refresh = () => void client.invalidateQueries({ queryKey: ["recorder"] });
+  useLiveEvents(event => {
+    if (event.type === "recorder.operation") refresh();
+  }, { onResync: refresh });
+  const action = useMutation({
+    networkMode: "always", retry: false,
+    mutationFn: ({ path, body }: { path: string; body?: unknown }) => api.post<{ operation: RecorderOperation }>(path, body),
+    onSuccess: ({ operation }) => {
+      client.setQueryData<RecorderStatus>(["recorder", "status"], old => old && { ...old, operation });
+      refresh();
+    },
+    onError: refresh,
+  });
+  const submit: SubmitAction = (path, body) => action.mutate({ path, body });
+  const current = status.data;
+  const operation = current?.operation;
+  const receipt = action.data?.operation;
+  const busy = action.isPending || operation?.state === "running";
+  return <Page title="Outpost recorder" lede="See what an isolated Outpost sends to its local model and how it turns the reply into an answer."
+    actions={<Link to="/guides/outpost-recorder">Recorder guide</Link>}>
+    <div className="recorder">
+      <nav className="rec-nav" aria-label="Recorder views">{[["setup", "Set up", "/recorder"], ["ask", "Ask Outpost", "/recorder?view=ask"],
+        ["captures", "Inspect captures", "/recorder?view=captures"]].map(([id, label, to]) =>
+          <Link key={id} aria-current={view === id ? "page" : undefined} to={to!}>{label}</Link>)}</nav>
+      {status.isPending && <Loading label="Loading the recorder" />}
+      {status.isError && <ErrorState error={status.error} retry={() => void status.refetch()} />}
+      {action.isError && <ErrorState error={action.error} />}
+      {receipt && receipt.id !== operation?.id && receipt.session_id && receipt.turn_id && <p>
+        The latest operation has changed. <Link to={`/recorder?session=${encodeURIComponent(receipt.session_id)}&turn=${encodeURIComponent(receipt.turn_id)}`}>Inspect the turn you submitted</Link>
+      </p>}
+      {current && <>{operation && <div className="rec-operation" aria-live="polite">
+        <strong>{jobs[operation.kind]} · {operation.state}</strong>
+        {operation.error && <p role="alert">{operation.error}</p>}
+        {operation.session_id && operation.turn_id && <Link to={`/recorder?session=${encodeURIComponent(operation.session_id)}&turn=${encodeURIComponent(operation.turn_id)}`}>Inspect this turn</Link>}
+        {operation.kind === "turn" && operation.state === "running" && operation.session_id && operation.turn_id && <>
+          <p>{operation.cancel_requested ? "Stop requested. Waiting for Outpost’s saved reply state." : "Stop reply asks Outpost to stop generation. Closing this page leaves the turn running."}</p>
+          <button className="button" disabled={operation.cancel_requested || action.isPending} onClick={() => submit(turnPath(operation.session_id!, operation.turn_id!) + "/cancel")}>Stop reply</button></>}
+      </div>}
+        {view === "ask" ? <RecorderQuestion sid={current.runtime.state === "running" ? current.runtime.session_id ?? "" : ""} busy={busy || status.isError} submit={submit} />
+          : view === "captures" ? <CaptureDetail status={current} /> : <RecorderSetup status={current} busy={busy || status.isError} submit={submit} />}
+      </>}
+    </div>
+  </Page>;
+}

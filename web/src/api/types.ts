@@ -974,7 +974,16 @@ export interface StorageInfo {
   transfers: StorageProgress[];
 }
 
-export type LabEvent = { type: "lab.reset" } | StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent;
+export interface RecorderEvent {
+  type: "recorder.operation";
+  id: string;
+  kind: "prepare" | "start" | "check" | "stop" | "import" | "turn";
+  state: "running" | "succeeded" | "failed";
+  session_id: string | null;
+  turn_id: string | null;
+  cancel_requested: boolean;
+}
+export type LabEvent = { type: "lab.reset" } | StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent | RecorderEvent;
 
 // ---------------------------------------------------------------- inspection
 
@@ -1890,10 +1899,10 @@ export interface DownloadDetailData {
 /** TaskBoard.tasks in tasks.py. Work that has finished drops off this board. */
 export interface BackgroundTask {
   id: string;
-  kind: "dataset_build" | "dataset_conversion" | "tokeniser_training" | "encoding" | "neuron_index" | "training";
+  kind: "dataset_build" | "dataset_conversion" | "tokeniser_training" | "encoding" | "neuron_index" | "training" | "recorder";
   title: string;
   state: "running" | "waiting" | "queued";
-  subject: { dataset_id?: string; tokeniser_id?: string; run_id?: string; split?: string; step?: number };
+  subject: { dataset_id?: string; tokeniser_id?: string; run_id?: string; split?: string; step?: number; session_id?: string; turn_id?: string };
   stage: string | null;
   label: string | null;
   done: number | null;

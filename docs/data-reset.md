@@ -17,6 +17,8 @@ This removes the lab's datasets, tokenisers, training runs and checkpoints,
 experiments, temporary uploads, downloads and saved lab settings. You cannot undo
 this in the app. Save anything you want to keep before confirming.
 
+For the Outpost recorder, the preview counts saved sessions in `captures/`. Reset removes their questions, supplied passages, model exchanges and saved Outpost answers, plus the paired `recorder/` preparation and ownership records. Stop the isolated setup and finish pending cleanup first. Configured Ollama model weights, the Outpost source checkout and the original documents supplied to the recorder are outside the recorder’s reset scope. [Export a capture before resetting](outpost-recorder.md#export-and-inspect-the-record-outside-the-lab)
+
 Your original source files outside the lab's data folder, external archive
 locations, the application code and a connected Outpost server are not deleted.
 Downloaded files, token files, checkpoints and snapshots on named external locations stay there. Reset removes the local catalogue and its connections to those files and to archived runs. Back up the local data folder before resetting if you want to reopen them later. Unrecognised files in the data folder are kept. Your browser's colour theme is

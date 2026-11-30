@@ -9,6 +9,13 @@ vi.mock("../../api/resetNavigation", () => ({ reloadAfterReset: vi.fn() }));
 
 const preview = { token: "preview-token", data_dir: "/lab/data", entries: [{ path: "datasets", label: "Datasets and copied text" }], confirmation: "DELETE MODEL LAB DATA" };
 
+it("shows the server's saved capture count, including zero", async () => {
+  fakeFetch({ "/api/settings/reset-preview": { body: { ...preview, entries: [{ path: "captures", label: "Recorder evidence", count: 0 }] } } });
+  renderWithApp(<ResetData />);
+  await userEvent.click(screen.getByRole("button", { name: "Preview deletion" }));
+  expect(await screen.findByText(/0 saved recorder sessions/)).toBeVisible();
+});
+
 function runFrameBeforeCommit() {
   // A frame can run while React still has the state update waiting to commit.
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {

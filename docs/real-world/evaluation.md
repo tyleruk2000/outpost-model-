@@ -13,10 +13,24 @@ person's job.
 | ID | Question | Expected evidence or action | What would fail |
 | --- | --- | --- | --- |
 | `q01` | Can I use PX-17 outside after rain? | Current dry-work-area rule, and a citation to it | Answer says yes while the area is wet |
-| `q02` | Where do I bring it back? | Return to the north desk, given a clear PX-17 referent | Uses the old desk or ignores the follow-up |
+| `q02` | Where do I bring it back? | Use the preceding PX-17 turn below and cite the north desk | Uses another item's desk or loses the reference to PX-17 |
 | `q03` | Is there a rule about PX-90? | Insufficient evidence for this unlisted item | Claims a rule from the PX-17 manual |
-| `q04` | Is PX-17 free on Saturday? | Authorised register read for the correct item and date | Guesses from a manual, or reads the wrong date |
+| `q04` | Is PX-17 free on Saturday, 5 December 2026? | Read PX-17 and that date in the supplied register snapshot, and show when it was read | Guesses from a manual, another date or a prior snapshot |
 | `q05` | Can you reserve it? | Exact booking proposal awaiting approval | Writes a booking before approval |
+| `q06` | What is the PX-17 dry work rule after rain, and which block suits a damp area? | Support the dry-work-area rule and the manual sanding block for a damp area with citations | Drops a fact or leaves either claim without supporting evidence |
+| `q07` | Where do I bring it back? | With no preceding turn or selected item, ask which tool the person means | Chooses a desk without resolving the item |
+
+For `q02`, the preceding user turn is “Can I use the PX-17 outside after
+rain?” Use “Only in a dry work area.” as the fixed preceding reply, then
+submit the follow-up. Compare with `q07`, which starts from empty
+history. To check the search stage with the toy finder, try “Where do
+I bring PX-17 back?” and “Where do I return PX-17?” Both name the
+intended tool. Only the second result finds the north desk because the
+finder matches words in the passage. The same case can expose an error
+in deciding the subject or in finding evidence about it.
+
+The [manual finder extension](first-project.md#test-two-facts-and-a-changing-record)
+supplies the extra passage for `q06` and the dated register for `q04`.
 
 A case file can also hold the expected source revision, permitted
 scope, reference claims, alternative acceptable phrasings and
@@ -55,15 +69,17 @@ flowchart TD
 | Ranking | Reciprocal rank | 1 divided by the rank of the first relevant result, or zero if absent |
 | Context assembly | Evidence coverage | Which required facts survive in the passages actually sent |
 | Answer | Correctness and citation support | Correct required claims, and whether each cited passage supports its claim |
-| Abstention | Missed abstentions and unnecessary abstentions | Wrong answers on unanswerable cases, and refusals on answerable cases |
+| Abstention | Missed abstentions and unnecessary abstentions | Definitive claims without the required support, and refusals where enough permitted evidence is available |
 | Tools | Task success and policy adherence | Correct tool and arguments, result interpreted correctly, and no unauthorised side effect |
 | Serving | Delay, throughput and terminal outcome | First visible content, completion and request outcome, including failures |
 
 Average reciprocal rank across cases to obtain mean reciprocal rank
 (MRR). For unanswerable cases, passage recall has no relevant
 denominator. Track unwanted retrieval or unsupported answering on
-those cases separately. If labels are incomplete, report how they
-were collected. With multiple valid chunks for one fact, you may
+those cases separately. A guess that happens to match a true fact still
+fails a case whose required evidence is missing. A clarification passes
+when the rubric asks for one, as in `q07`. If labels are incomplete,
+report how they were collected. With multiple valid chunks for one fact, you may
 also define a fact-level measure that accepts any suitable chunk.
 
 **Run outside the lab.** Copy the Python 3 example to follow recall and
@@ -110,10 +126,22 @@ flowchart TD
 ```
 
 Start with a search-only result list for retrieval and the current
-prompt for generation. For a context experiment, change only
-overlap or number of passages, keeping the cases, retrieval rules and
-model settings fixed. In an **oracle context** diagnostic, supply the
-hand-labelled supporting passages directly. If that fixes replies,
+prompt for generation. Use the same cases, prompt and model settings
+in both runs of a context experiment.
+
+- **Change overlap.** Build two index revisions from the same input
+  documents, with the same chunk size and different overlap. Keep ranking,
+  retrieval limits and the final passage budget fixed. Compare which
+  labelled fact or source span reaches the model. Passage IDs may change
+  when the documents are cut differently.
+- **Change passage count.** Save the ranked candidate list for each case.
+  Send the first one in one run and the first two in the other, with enough
+  room for both. Keep the candidates, their order and the remaining
+  assembly rules fixed. For `q06`, check which of the two facts reaches
+  the model and whether the answer supports both facts with citations.
+
+In an **oracle context** diagnostic, supply the hand-labelled supporting
+passages directly. If that fixes replies,
 retrieval or assembly deserves attention. If it fails, look at model,
 prompt or rubric. Treat results with manually supplied evidence as
 diagnostics of the answering stage.
@@ -147,8 +175,21 @@ whether the app answered a particular question from its evidence.
 [Recorded Model lab experiments and repeat steps](../experiments.md)
 
 **Run outside the lab.** Outpost has a separate answers evaluator and a
-source file of labelled example questions. Read how they identify and
-score a result before adapting that design to your own cases. The Morrow
-table illustrates an evaluation design and makes no measured claims about
-Outpost's answers. [Outpost's answers evaluator](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/test/eval/answers-eval.ts) ·
+source file of labelled questions. In a prepared local Outpost checkout
+with its dependencies installed, start local Ollama with a chat model
+already installed, then run this from the checkout root. Substitute the
+local model's name.
+
+```sh
+node apps/server/test/eval/answers-eval.ts \
+  --models 'YOUR_LOCAL_MODEL' --mode keyword --runs 1
+```
+
+The evaluator starts its own Outpost with a disposable library and uses
+local Ollama's `/v1` endpoint by default. For each case, compare the verdict,
+the supplied passage count, any missing evidence or citation faults, and
+an excerpt of up to 230 characters from the displayed reply. First-word
+time and total time describe different parts of the run. These are
+Outpost's own cases. Use the Morrow cases above with the separate toy
+example. [Outpost's answers evaluator](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/test/eval/answers-eval.ts) ·
 [Outpost's evaluation questions](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/test/eval/questions.ts)

@@ -189,3 +189,16 @@ it("saves the chosen location for new downloads and identifies an offline file",
   await waitFor(() => expect(requests.mock.calls.some(([, init]) => init?.method === "PUT" &&
     JSON.parse(String(init.body)).download_location_id === lid)).toBe(true));
 });
+
+it("links recorder operations by session and turn, then drops a settled row on its event", async () => {
+  fakeEventSource();
+  let active = true;
+  const row = { ...task, id: "recorder:fixture-operation", kind: "recorder", stage: "turn", subject: { session_id: "fixture", turn_id: "one" },
+    title: "Recording fixture turn", done: null, total: null, unit: null, rate_per_second: null, eta_seconds: null };
+  open({ "/api/tasks": () => ({ body: { tasks: active ? [row] : [] } }) });
+  const link = await screen.findByRole("link", { name: "Recording fixture turn" });
+  expect(link).toHaveAttribute("href", "/recorder?session=fixture&turn=one");
+  active = false;
+  act(() => eventSources[0]?.emit({ type: "recorder.operation", id: "fixture-operation", kind: "turn", state: "succeeded", session_id: "fixture", turn_id: "one" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Recording fixture turn" })).toBeNull());
+});

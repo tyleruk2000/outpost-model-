@@ -96,12 +96,14 @@ different questions.
 
 When memory limits the size of each batch, a training program can
 accumulate gradients over several smaller batches before one update.
-For equal-sized microbatches, scaling each mean loss by the reciprocal
-of the accumulation count computes the joint mean gradient if weights
-stay fixed through the accumulation. With uneven valid token counts,
-weight the microbatches by those counts. Training equivalence also
-depends on the model, randomness and numerical precision. The
-accumulation example describes an alternative workflow.
+Each smaller batch is a **microbatch**. Split the eight windows above
+into four microbatches of two windows, with 128 scored positions each.
+Backpropagate one quarter of each microbatch's mean loss, then take one
+optimiser step. Together those gradients give the mean over all 512
+positions when the weights stay fixed during accumulation. With uneven
+valid token counts, weight each mean by its share of all scored
+positions. Model behaviour, randomness and numerical precision can
+also affect comparisons between the two workflows.
 
 A **checkpoint** for continuation needs model weights, optimiser
 state, position in the schedule, step number and whatever random or
