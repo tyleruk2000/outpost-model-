@@ -1,3 +1,4 @@
+import { findChatPoint } from "../explore/chatPoint";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
@@ -185,13 +186,15 @@ describe("Chat", () => {
     await say("hi");
     const link = await screen.findByRole("link", { name: "Continue this text in Explore" });
     const params = new URL(link.getAttribute("href")!, "http://localhost").searchParams;
-    expect(params.get("ids")).toBe("7,8,9");
+    expect(params.has("ids") || params.has("text")).toBe(false);
     expect(params.get("step")).toBe("100");
     expect(params.get("panel")).toBe("step");
     expect(screen.getByText(/This is a work limit/)).toBeInTheDocument();
+    await userEvent.click(link);
+    expect(findChatPoint(params.get("chat")!, NEW, 100)?.ids).toEqual([7, 8, 9]);
   });
 
-  it("warns when a long continuation must be cut into tokens again", async () => {
+  it("carries a long continuation in memory without putting its contents in the address", async () => {
     fakeFetch(routes({ "POST /api/chat": () => streamResponse([
       data({ prompt: "You: hi\nModel:", ids: Array(3001).fill(7) }),
       data(step(0, " unfinished", 9)),
@@ -205,8 +208,9 @@ describe("Chat", () => {
     const link = await screen.findByRole("link", { name: "Continue this text in Explore" });
     const params = new URL(link.getAttribute("href")!, "http://localhost").searchParams;
     expect(params.has("ids")).toBe(false);
-    expect(params.get("text")).toBe("You: hi\nModel: unfinished");
-    expect(screen.getByText(/Explore will cut this text into tokens again/)).toBeInTheDocument();
+    expect(params.has("text")).toBe(false);
+    await userEvent.click(link);
+    expect(findChatPoint(params.get("chat")!, NEW, 100)?.ids).toHaveLength(3002);
   });
 
   it("posts the whole conversation each time, with the settings and a seed per reply", async () => {
@@ -358,8 +362,10 @@ describe("Chat", () => {
     expect(url.pathname).toBe("/explore");
     // The very tokens the model read and wrote: the prompt's ids, then the reply's first.
     const promptIds = [..."You: hi\nModel:"].map((char) => char.charCodeAt(0));
-    expect(Object.fromEntries(url.searchParams)).toEqual({ run: NEW, step: "200", text: "You: hi\nModel: ok", panel: "step", ids: [...promptIds, 1].join(",") });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ run: NEW, step: "200", panel: "step", chat: expect.any(String) });
     expect(side).toHaveTextContent("starting from exactly the tokens the model had read and written");
+    await userEvent.click(link);
+    expect(findChatPoint(url.searchParams.get("chat")!, NEW, 200)?.ids).toEqual([...promptIds, 1]);
   });
 
   it("shows a stream's error in place, keeps the conversation, and retries the reply", async () => {
@@ -684,4 +690,33 @@ it("requires the chosen run's named private-writing acknowledgement for Send and
   await openTeachingTools();
   await say("Next");
   expect(requests).toHaveLength(2);
+});
+
+it("opens a reply at the pre-draw window and calculates only the decision requested", async () => {
+  let queried: unknown;
+  fakeFetch(routes({
+    "POST /api/chat": () => streamResponse([
+      data({ prompt: "You: hi\nModel:", ids: [1, 2, 3, 4], segments: [], window: 3, total: 4, dropped: 1,
+        generation: { run_id: NEW, step: 200, revision: "f".repeat(64), top_k: 7, temperature: 0.8, seed: 2, use_cache: true, max_new_tokens: 2 } }),
+      data({ ...step(0, "A", 6), sampling_evidence: { logit: null, base_prob: 0.3, prob: 0.5, point: null } }), data(step(1, "B", 7)), data({ done: true, text: "AB", ids: [6, 7], total_ms: 1, stop_reason: "token_limit" }),
+    ]),
+    "POST /api/chat/inspect-token": init => {
+      queried = JSON.parse(String(init?.body));
+      return { body: { tokens: [{ id: 3, text: "x" }, { id: 4, text: "y" }, { id: 6, text: "A" }],
+        position: 2, steps: [], truncated: false } };
+    },
+  }));
+  renderAt(`/chat?run=${NEW}`);
+  await say("hi");
+  await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+  const view = screen.getByRole("region", { name: "Inside this reply" });
+  expect(within(view).getByText("2 3 4")).toBeInTheDocument();
+  expect(within(view).getByText("30.0%")).toBeInTheDocument();
+  expect(within(view).getByText(/random point and its interval are unavailable/)).toBeInTheDocument();
+  await userEvent.click(within(view).getByRole("button", { name: "Next token" }));
+  expect(within(view).getByText("3 4 6")).toBeInTheDocument();
+  expect(queried).toBeUndefined();
+  await userEvent.click(within(view).getByRole("button", { name: "Calculate this token’s path" }));
+  await waitFor(() => expect(queried).toMatchObject({ run_id: NEW, step: 200, ids: [3, 4, 6], revision: "f".repeat(64) }));
+  expect(within(view).getByText(/temperature 0.8/i)).toBeInTheDocument();
 });

@@ -4,11 +4,13 @@
 .learning-lesson { display: grid; gap: var(--space-5); }
 .learning-lesson h2 { font-size: var(--text-xl); }
 .learning-lesson__position { color: var(--ink-3); }
-.learning-lesson__text { display: grid; gap: var(--space-4); max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.learning-lesson__text { display: grid; gap: var(--space-4); max-inline-size: var(--measure); font-size: var(--text-lg); line-height: var(--leading-normal); overflow-wrap: anywhere; }
 .learning-lesson__text code { overflow-wrap: anywhere; }
 .learning-lesson > .button { justify-self: start; }
 .learning-lesson__next { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); }
 .learning-path__index summary { cursor: pointer; padding-block: var(--space-3); font-weight: var(--weight-medium); }
+.learning-lesson__reading > summary { width: fit-content; max-width: 100%; cursor: pointer; color: var(--section-accent); font-weight: var(--weight-medium); padding-block: var(--space-3); }
+.learning-lesson__reading[open] > summary { margin-block-end: var(--space-3); }
 
 .learning-lesson, .learning-lesson__text, .checkpoint-lesson, .neuron-result { min-inline-size: 0; }
 .checkpoint-lesson { padding: var(--space-5); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }

@@ -163,6 +163,8 @@ export type Ability = "surprise" | "components" | "neurons" | "timeline" | "walk
 
 /** One turn of the generation loop: `model/sampling.py` `GenStep`. */
 export interface GenStep {
+  /** The sampling evidence retained by an opted-in local Chat reply. */
+  sampling_evidence?: { point: number; lower: number; upper: number; sampled_id: number; forced: boolean; logit: number; base_prob: number; prob: number };
   /** 0 for the first new token. */
   index: number;
   token: Token;
@@ -1213,6 +1215,7 @@ export interface ChatMessage {
 
 /** `POST /api/chat` body. The last message must be the person's. */
 export interface ChatRequest extends GenerateOptions {
+  inspect_reply?: boolean;
   messages: ChatMessage[];
 }
 
@@ -1244,7 +1247,20 @@ export interface PromptContext {
 }
 
 /** First event of a chat stream: the exact text the model was given, and how much of it the model reads. */
+export interface ReplyGeneration {
+  run_id: string;
+  step: number | null;
+  revision: string | null;
+  temperature: number;
+  top_k: number | null;
+  seed: number;
+  use_cache: boolean;
+  max_new_tokens: number;
+  forced: Record<string, number>;
+}
+
 export interface PromptEvent extends Partial<PromptContext> {
+  generation?: ReplyGeneration;
   prompt: string;
   /** The prompt as the token ids the model read. */
   ids?: number[];
@@ -1252,6 +1268,7 @@ export interface PromptEvent extends Partial<PromptContext> {
 
 /** Last event of a successful stream. For chat, `text` is the reply alone and `ids` its own tokens, without the line's end. */
 export interface DoneEvent {
+  stop_reason?: "newline" | "token_limit";
   done: true;
   text: string;
   ids?: number[];

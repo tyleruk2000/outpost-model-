@@ -74,18 +74,23 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
           Log scale
         </label>
       </div>
-      <p className="run-chart__note">Read left to right for training steps (one weight update each). Height is loss: how much the model was penalised for its next-token guesses; lower is better on the text measured. Training uses text it learns from; validation uses text held back from updates. Neither is a percentage correct.</p>
+      <dl className="run-chart__reading-key" aria-label="How to read loss">
+        <div><dt>Across → training steps</dt><dd>One step updates the model’s numbers once.</dd></div>
+        <div><dt>Lower ↓ smaller prediction penalty</dt><dd>Loss measures the penalty for next-token guesses. It is not a percentage correct.</dd></div>
+        <div><dt>Compare the two sets of text</dt><dd>Training: practice text. Validation: text held back from updates.</dd></div>
+      </dl>
       <LineChart series={series} xLabel="Step" yLabel="Loss" logY={logY} markers={markers} references={references} height={260}
         onReadX={reproduceRunId ? (value) => setSelection({ run: reproduceRunId, step: value }) : undefined} />
-      <p className="run-chart__note">
+      <details className="run-chart__detail"><summary>Chart markers and scale</summary><p className="run-chart__note">
         {baseline !== null ? (
           <>
             The dashed line is <code>ln {vocabSize}</code> = {baseline.toFixed(2)}: the loss of a model that gives each of the {vocabSize} tokens the same
             chance. An untrained model is usually near it. Below it means better next-token predictions than uniform guessing on the measured text.{" "}
           </>
         ) : null}
-        {checkpoints.length > 0 ? "Dotted lines mark checkpoints: saved model weights and training state. Log scale spaces values by ratios instead of equal differences; it does not change the measurements." : null}
-      </p>
+        {checkpoints.length > 0 ? "Dotted lines mark checkpoints: saved model weights and training state. " : null}
+        Log scale spaces values by ratios instead of equal differences; it does not change the measurements.
+      </p></details>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}
       {reproduceRunId ? <>
         <p className="run-chart__note" aria-live="polite">{request ? `Python uses the recorded evaluation at step ${formatCount(request.step)}. Click a chart point or use the arrow keys on the chart to select another step.` : reason}</p>

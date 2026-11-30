@@ -31,17 +31,16 @@ import { ordinal, queuePlace, shortId } from "./queue";
 import { locationsQuery } from "../storage/locations";
 import { SettingRow } from "./SettingRow";
 
+const INPUT_GROUP = "What to learn from";
+
 /** How the GPT's settings are grouped on the form. Fields a kind has that are not here go last; switches go in their own group. */
 const GROUPS: { title: string; names: string[] }[] = [
-  { title: "What to learn from", names: ["dataset_id", "tokeniser_id"] },
+  { title: INPUT_GROUP, names: ["dataset_id", "tokeniser_id"] },
   { title: "The model", names: ["n_layer", "n_head", "n_embd", "block_size", "dropout"] },
   { title: "Training", names: ["batch_size", "steps", "learning_rate", "warmup_steps", "weight_decay", "grad_clip", "seed"] },
   { title: "Evaluations, checkpoints and snapshots", names: ["eval_interval", "checkpoint_interval", "snapshot_interval", "sample_prompt"] },
   { title: "Where it runs", names: ["device"] },
 ];
-
-/** The settings presets fill, so the preset buttons sit with them. */
-const PRESET_GROUP = "The model";
 
 /** How long the settings must stay unchanged before the server is asked for an estimate. */
 const ESTIMATE_DELAY_MS = 250;
@@ -338,36 +337,35 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
   const generalRefusal = start.isError && refusedField === null ? start.error : null;
   const { ahead, training, waiting } = queue;
 
+  const inputGroup = groups.find(group => group.title === INPUT_GROUP);
+  const fieldGroup = (group: typeof groups[number]) => (
+    <fieldset key={group.title} className="train__group">
+      <legend className="train__group-title">{group.title}</legend>
+      {group.fields.map((field) => (
+        <SettingRow key={field.name} field={field} {...ids(field.name)} problem={problems[field.name]} refusal={refusedField === field.name ? start.error : null}>
+          {control(field)}
+        </SettingRow>
+      ))}
+    </fieldset>
+  );
+
   return (
     <form className="train" ref={form} onSubmit={submit} noValidate>
-      <div className="train__orientation">
-        {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} values={values} />}
-        <p className="note">For a first run, choose Tiny and keep the other defaults. Start training opens the new run, where you can watch its progress. Change one setting on your next run to compare its effect.</p>
-      </div>
-      <div className="train__groups">
-        {groups.map((group) => (
-          <fieldset key={group.title} className="train__group">
-            <legend className="train__group-title">{group.title}</legend>
-            {group.title === PRESET_GROUP && Object.keys(presets).length > 0 ? (
-              <div className="presets">
-                <div className="presets__buttons" role="group" aria-label="Presets">
-                  {Object.entries(presets).map(([name, values]) => (
-                    <button key={name} type="button" className="button button--small" aria-pressed={preset === name} title={presetSummary(values)} onClick={() => applyPreset(name)}>
-                      {presetLabel(name)}
-                    </button>
-                  ))}
-                </div>
-                <p className="presets__help">A preset fills in the model's shape and a learning rate to suit it; every field can still be changed.</p>
-              </div>
-            ) : null}
-            {group.fields.map((field) => (
-              <SettingRow key={field.name} field={field} {...ids(field.name)} problem={problems[field.name]} refusal={refusedField === field.name ? start.error : null}>
-                {control(field)}
-              </SettingRow>
-            ))}
-          </fieldset>
-        ))}
-        <BreakIt fields={switches} values={values} onChange={change} idPrefix={formId} />
+      <div className="train__setup">
+        {inputGroup && fieldGroup(inputGroup)}
+        {Object.keys(presets).length > 0 && <fieldset className="train__group">
+          <legend className="train__group-title">Model preset</legend>
+          <div className="presets">
+            <div className="presets__buttons" role="group" aria-label="Presets">
+              {Object.entries(presets).map(([name, values]) => (
+                <button key={name} type="button" className="button button--small" aria-pressed={preset === name} title={presetSummary(values)} onClick={() => applyPreset(name)}>
+                  {presetLabel(name)}
+                </button>
+              ))}
+            </div>
+            <p className="presets__help">A preset fills in the model’s size and learning rate. You can change individual settings below.</p>
+          </div>
+        </fieldset>}
       </div>
       <div className="train__aside">
         <Estimate
@@ -395,6 +393,11 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
           {hasProblems ? <span className="train__blocked">Correct the settings marked first.</span> : null}
         </div>
         {generalRefusal ? <ErrorState error={generalRefusal} /> : null}
+      </div>
+      <div className="train__groups">
+        {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} values={values} />}
+        {groups.filter(group => group !== inputGroup).map(fieldGroup)}
+        <BreakIt fields={switches} values={values} onChange={change} idPrefix={formId} />
       </div>
     </form>
   );

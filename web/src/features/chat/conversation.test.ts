@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GenStep } from "../../api/types";
-import { exploreLink, howItEnded, MAX_LINK_IDS_CHARS, messagesBefore, promptUpTo, rankOf, type Reply, replyCount, replyText, type Turn } from "./conversation";
+import { howItEnded, messagesBefore, promptUpTo, rankOf, type Reply, replyCount, replyText, type Turn } from "./conversation";
 
 function step(index: number, text: string, id = index + 1): GenStep {
   return {
@@ -98,30 +98,8 @@ describe("one token of a reply", () => {
     expect(promptUpTo(answered, 2)).toBe("You: hi\nModel: Hi there\n");
   });
 
-  it("links to Explore's step-through at the very tokens read, with the text for the prompt box", () => {
-    const link = exploreLink("abc", 200, { ...answered, promptIds: [3, 4, 5] }, 1);
-    expect(link.exact).toBe(true);
-    const url = new URL(link.href, "http://lab");
-    expect(url.searchParams.get("ids")).toBe("3,4,5,7,8");
-    expect(url.searchParams.get("text")).toBe("You: hi\nModel: Hi there");
-  });
 
-  it("links by the text alone when the ids would make too long an address, and says so", () => {
-    const many = Array.from({ length: MAX_LINK_IDS_CHARS }, () => 1);
-    const link = exploreLink("abc", 200, { ...answered, promptIds: many }, 1);
-    expect(link.exact).toBe(false);
-    expect(new URL(link.href, "http://lab").searchParams.has("ids")).toBe(false);
-  });
 
-  it("links to Explore's step-through at that text", () => {
-    const link = exploreLink("abc", 200, answered, 1).href;
-    const url = new URL(link, "http://lab");
-    expect(url.pathname).toBe("/explore");
-    expect(url.searchParams.get("run")).toBe("abc");
-    expect(url.searchParams.get("step")).toBe("200");
-    expect(url.searchParams.get("text")).toBe("You: hi\nModel: Hi there");
-    expect(url.searchParams.get("panel")).toBe("step");
-  });
 
   it("has a rank among the candidates listed, or none if it is not among them", () => {
     expect(rankOf(step(0, "x", 90))).toBe(1);

@@ -60,9 +60,12 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
       <p>This setup creates a separate Outpost library. Its private connection goes through the recorder to Ollama. Both run offline during the experiment.</p>
     </div><GuideDiagram text={diagram} /></section>
     {assets && <section className="rec-section" aria-labelledby="rec-model-assets"><h2 id="rec-model-assets">Get a local model</h2>
-      <p>Qwen3 0.6B is an already-trained model. Its weights are learned numbers used to predict the next token.
-        This downloads about 523 MB of finished model files. Ollama runs them. Outpost uses your documents later as passages in a question.
-        Ollama’s official Linux image is a separate download stored in Docker. Its size depends on your platform. Allow about 1.1 GB of free space on the model drive for the download and its verified copy, plus space for the image in Docker.</p>
+      <p>Ollama runs Qwen3 0.6B, an already-trained model. Its weights are learned numbers used to predict the next token. Outpost can later add passages from your documents to a question.</p>
+      <Facts rows={[
+        ["Model download", "About 523 MB of finished model files."],
+        ["Model drive", "Allow about 1.1 GB of free space for the download and its verified copy."],
+        ["Docker storage", "Allow extra space for Ollama’s official Linux image. This separate download varies in size by platform."],
+      ]} />
       <p>The lab downloads over the internet only when you choose the button. It verifies the model files
         and saves them in <code>{assets.model_root}</code>. Other local Ollama sessions can use this copy.</p>
       {assets.verified && <p>Last verified on <time dateTime={assets.verified.checked_at}>{new Date(assets.verified.checked_at).toLocaleString("en-GB")}</time>.

@@ -441,6 +441,14 @@ def read_checkpoint(path: Path, *, max_checkpoint_bytes: int | None = None,
     A file cut short (the disk filled, the machine lost power) or not a checkpoint at
     all is a LabError saying so, rather than a crash deep inside PyTorch.
     """
+    saved, _ = read_checkpoint_with_version(path, max_checkpoint_bytes=max_checkpoint_bytes,
+                                            expected_version=expected_version)
+    return saved
+
+
+def read_checkpoint_with_version(path: Path, *, max_checkpoint_bytes: int | None = None,
+                                 expected_version: tuple[int, ...] | None = None) -> tuple[dict, tuple[int, ...] | None]:
+    """The saved dictionary and the stable identity of the very descriptor read by Torch."""
     path = Path(path)
 
     try:
@@ -450,13 +458,15 @@ def read_checkpoint(path: Path, *, max_checkpoint_bytes: int | None = None,
         with open(path, "rb", opener=storage.open_nonblocking) as stream:
             node = os.fstat(stream.fileno())
             storage.require_regular_step(path, node.st_mode)
-            if expected_version is not None and step_file_version(node) != expected_version:
+            opened_version = step_file_version(node)
+            if expected_version is not None and opened_version != expected_version:
                 raise mismatch("The selected checkpoint changed before it was opened.")
             if max_checkpoint_bytes is not None and node.st_size > max_checkpoint_bytes:
                 raise LabError("checkpoint_too_large", f"This saved step exceeds the {max_checkpoint_bytes}-byte limit.",
                                "Choose a smaller saved step.", status=413)
             saved = torch.load(stream, map_location="cpu", weights_only=True)
-            if expected_version is not None and step_file_version(os.fstat(stream.fileno())) != expected_version:
+            finished_version = step_file_version(os.fstat(stream.fileno()))
+            if expected_version is not None and finished_version != expected_version:
                 raise mismatch("The selected checkpoint changed while it was being read.")
     except FileNotFoundError:
         raise
@@ -479,7 +489,7 @@ def read_checkpoint(path: Path, *, max_checkpoint_bytes: int | None = None,
             f"The file {path.name} is not a checkpoint this lab saved.",
             "Open another checkpoint",
         )
-    return saved
+    return saved, opened_version if opened_version == finished_version else None
 
 
 def restore_checkpoint(

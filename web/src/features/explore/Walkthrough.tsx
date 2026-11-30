@@ -177,7 +177,11 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
           <p className="explore-panel__note">
             The prompt's tokens are on the left, the chosen token's stream runs along the bottom through every block, and the likeliest next tokens are on the right.
           </p>
-          <WidthKey {...widthKey} />
+          <ul className="walk__visual-key" aria-label="How to read the connecting lines">
+            <li><span className="walk__line-sample" aria-hidden="true" /><span><strong>Number lists</strong> Thicker means a greater vector length, not greater importance.</span></li>
+            <li><span className="walk__line-sample walk__line-sample--share" aria-hidden="true" /><span><strong>Attention and chances</strong> Thicker means a larger share. This uses a different scale.</span></li>
+            <li><span className="walk__line-sample walk__line-sample--dashed" aria-hidden="true" /><span><strong>Dashed</strong> Shows a connection; thickness does not represent a value.</span></li>
+          </ul>
           {layout.thinned ? (
             <p className="explore-panel__note">
               There are {layout.thinned.total} attention links of {formatPercent(ATTENTION_THRESHOLD)} or more; to keep the diagram smooth only the{" "}

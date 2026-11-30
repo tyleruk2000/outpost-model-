@@ -56,10 +56,33 @@ the model wrote.
 | You pressed **Stop** | The transcript keeps the part already received and marks it stopped. |
 | The stream failed | The message shows the failure. Use **Retry** after checking the selected checkpoint and connection. |
 
-The Explore link preserves the original IDs when they fit in the address. A
-longer link falls back to decoded text and retokenises it, which can change how
-it is cut into pieces. In **Step through** you can inspect candidates, choose a
-different next token and continue from that branch.
+### Follow one token of your reply
+
+Choose **Explain this reply**. **Previous token** and **Next token** move through
+its decisions. Each begins with the exact ids that still fitted in the context
+window before the selected token was written.
+
+- **Read the input** shows the formatted conversation, the ids still visible
+  and the number of earlier tokens that had fallen out of view.
+- **Score the next piece** compares the chosen token’s original probability
+  with its chance after the temperature and top-k settings.
+- **Choose and append** shows where the actual random point fell. The sampler
+  divides a line among the tokens in id order. A token’s interval is as wide
+  as its probability. A later step can draw from a different interval.
+
+Choose **Calculate this token’s path** to recompute one position using the
+saved model. The lookup vectors and attention weights are reconstructed. The
+sampled point and probabilities were recorded during generation. Cached and
+recomputed values can differ slightly through rounding. Attention measures
+how a head mixes input positions and cannot establish why a token won.
+
+**Explore attention at this decision** and **Open the full calculation** open
+the retained input before the draw. **Continue this text in Explore** includes
+the chosen output for the next prediction. The links carry conversation data
+in this tab’s memory. Reloading or opening a new tab loses that data. Older
+replies without ids use their text and report that it will be tokenised again.
+External Ollama captures belong in Outpost recorder. These calculations use
+the local training lab’s saved weights.
 
 **Try it.** Keep the same checkpoint and message. In separate new conversations,
 use the same seed and temperature with two different reply budgets. Read the

@@ -16,7 +16,12 @@ export function ResourceList({ entries, compact = false }: { entries: ResourceLi
             </a>{" "}
             {entry.checked === null ? <span className="elsewhere__checked">not checked</span> : (
               <>
-                <span className="elsewhere__what">{compact ? entry.look : [entry.what, entry.look, entry.when].join(" ")}</span>{" "}
+                <span className="elsewhere__what">{compact ? entry.look : entry.what}</span>{" "}
+                {!compact && <details>
+                  <summary>What to try<span className="visually-hidden"> in {entry.title}</span></summary>
+                  <p>{entry.look}</p>
+                  <p>{entry.when}</p>
+                </details>}
                 <span className="elsewhere__checked">Checked <time dateTime={entry.checked}>{entry.checked}</time>.</span>
               </>
             )}

@@ -968,3 +968,18 @@
   padding: var(--space-1) var(--space-2);
   inline-size: fit-content;
 }
+.run-chart__reading-key {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+.run-chart__reading-key div {
+  border-inline-start: var(--focus-width) solid var(--section-accent);
+  padding-inline-start: var(--space-3);
+  font-size: var(--text-sm);
+}
+.run-chart__reading-key dt { font-weight: var(--weight-medium); }
+.run-chart__reading-key dd { margin: 0; color: var(--ink-2); }
+.run-chart__detail summary { cursor: pointer; color: var(--section-accent); font-size: var(--text-sm); }
+.run-chart__detail[open] summary { margin-block-end: var(--space-3); }

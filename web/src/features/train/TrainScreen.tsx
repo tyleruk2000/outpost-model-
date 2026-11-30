@@ -92,8 +92,8 @@ export function TrainScreen() {
         path="experiments"
         element={
           <Page
-            title="Train" guide="train"
-            lede="Guided experiments: two runs that differ in one thing, trained one after the other, to compare what that one thing does."
+            title="Train"
+            lede="Choose a question. Train two models on the same text and compare what happens when you change one setting."
           >
             <Tabs />
             {experiments ?? form}
@@ -110,9 +110,9 @@ export function TrainScreen() {
         element={
           <Page title="Train" guide="train" lede="Set up and start a new experiment. Follow its progress and saved results in Runs.">
             <Tabs />
-            <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>
             {form}
             {kinds.data?.[0]?.id === "gpt" && datasets.isSuccess && !datasets.data.some(datasetIsUsable) && <TrainingDiagrams />}
+            <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>
             <SeeElsewhere topic="training" />
             <div className="explain-pair">
               <ExplainPanel topic="training_loop" />

@@ -24,7 +24,7 @@ is written at a time) and V is the vocabulary size.
 
 import time
 from collections.abc import Iterator
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import torch
 import torch.nn.functional as F
@@ -58,6 +58,7 @@ class Candidate(TypedDict):
 class GenStep(TypedDict):
     """Everything about one turn of the generation loop, as the browser shows it."""
 
+    sampling_evidence: NotRequired[dict]  # optional evidence from the draw made for a local Chat reply
     index: int  # 0 for the first new token, 1 for the next...
     token: Token  # the token that was picked
     candidates: list[Candidate]  # the likeliest tokens, most likely first
@@ -115,7 +116,7 @@ def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
 
 # [excerpt: sample]
 def sample(
-    probs: Tensor, generator: torch.Generator, *, draw_dtype: torch.dtype | None = None,
+    probs: Tensor, generator: torch.Generator, *, draw_dtype: torch.dtype | None = None, evidence: dict | None = None,
 ) -> int:
     """Pick one token id at random from `probs` (V,), each in proportion to its probability.
 
@@ -133,7 +134,11 @@ def sample(
     # keeps the point on the line even when rounding leaves the total a hair short.
     point = torch.rand((), generator=generator, dtype=draw_dtype) * ends[-1]  # a single number
     # The token whose stretch holds the point: the first one that ends beyond it.
-    return int(torch.searchsorted(ends, point, right=True))
+    picked = int(torch.searchsorted(ends, point, right=True))
+    if evidence is not None:
+        evidence.update(point=float(point), lower=float(ends[picked - 1]) if picked else 0.0,
+                        upper=float(ends[picked]), sampled_id=picked)
+    return picked
 
 
 # [/excerpt]
@@ -223,6 +228,7 @@ def generate(
     seed: int = 0,
     use_cache: bool = True,
     forced: dict[int, int] | None = None,
+    record_draw: bool = False,
 ) -> Iterator[GenStep]:
     """Continue the prompt `ids` by up to `max_new_tokens` tokens, one step at a time.
 
@@ -263,14 +269,15 @@ def generate(
 
         # 3. Pick one. The random draw is made even when the token is forced, so the
         # draws for later steps are the same as they would have been without forcing.
-        picked = sample(probs, generator)
+        draw = {} if record_draw else None
+        picked = sample(probs, generator, evidence=draw)
         picked = forced.get(index, picked)
 
         # 4. Append it; the next step reads it as part of the input.
         sequence.append(picked)
         ms = (time.perf_counter() - started) * 1000
 
-        yield GenStep(
+        step = GenStep(
             index=index,
             token=Token(id=picked, text=tokeniser.token_text(picked)),
             candidates=candidates(logits, probs, tokeniser),
@@ -279,4 +286,9 @@ def generate(
             computed_positions=computed,
             reused_positions=reused,
         )
+        if draw is not None:
+            draw.update(forced=index in forced, logit=float(logits[picked]), prob=float(probs[picked]),
+                        base_prob=float(F.softmax(logits, dim=-1)[picked]))
+            step["sampling_evidence"] = draw
+        yield step
     # [/excerpt]

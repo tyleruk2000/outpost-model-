@@ -6,6 +6,7 @@
  * baseline and variant runs, queued in order, and opens the experiment's page.
  */
 
+import { LearningFlow } from "../../components/LearningFlow";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -245,26 +246,6 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
           {entry.title}
         </h3>
         <p className="experiment__question">{entry.question}</p>
-        <p className="experiment__meta">
-          {needsLocation ? "Both runs use the same model, text, seed and checkpoint folder. Only the location of their token files changes."
-            : <>Baseline: {describeChanges(entry.base, fields)} Variant: {describeChanges(entry.variant, fields)}</>}
-        </p>
-      </div>
-      <div className="experiment__body">
-        <div className="experiment__look">
-          <h4 className="experiment__label">What to look for</h4>
-          <p>{entry.look_for}</p>
-          <details className="experiment__why">
-            <summary>Why it happens</summary>
-            <p>{entry.why}</p>
-          </details>
-          <p className="experiment__meta">Where to compare them: {entry.where}</p>
-        </div>
-        {entry.measured ? (
-          <MeasuredResult measured={entry.measured} titleId={`${id}-measured`} />
-        ) : (
-          <p className="experiment__meta">{needsLocation ? "Run the pair to measure these two locations on this machine." : "This experiment has not been measured yet."}</p>
-        )}
       </div>
       <div className="experiment__actions">
         {needsVariant ? (
@@ -303,6 +284,29 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
         </button>
       </div>
       {refusal ? <ErrorState error={refusal} /> : null}
+      <details className="experiment__details">
+        <summary>Compare settings and results</summary>
+        <div className="experiment__body">
+          <div className="experiment__look">
+            <p className="experiment__meta">
+              {needsLocation ? "Both runs use the same model, text, seed and checkpoint folder. Only the location of their token files changes."
+                : <>Baseline: {describeChanges(entry.base, fields)} Variant: {describeChanges(entry.variant, fields)}</>}
+            </p>
+            <h4 className="experiment__label">What to look for</h4>
+            <p>{entry.look_for}</p>
+            <details className="experiment__why">
+              <summary>Why it happens</summary>
+              <p>{entry.why}</p>
+            </details>
+            <p className="experiment__meta">Where to compare them: {entry.where}</p>
+          </div>
+          {entry.measured ? (
+            <MeasuredResult measured={entry.measured} titleId={`${id}-measured`} />
+          ) : (
+            <p className="experiment__meta">{needsLocation ? "Run the pair to measure these two locations on this machine." : "This experiment has not been measured yet."}</p>
+          )}
+        </div>
+      </details>
     </li>
   );
 }
@@ -369,10 +373,11 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
   return (
     <div className="experiments">
       <div className="experiments__pickers">
-        <p className="experiments__intro">
-          Each experiment trains a baseline and a variant from the Tiny preset, changing one thing. Both use the chosen dataset and the baseline runs first.
-          For the tokeniser comparison, choose a separate tokeniser for each run. The other experiments share the tokeniser chosen here.
-        </p>
+        <LearningFlow label="How to compare two runs" steps={[
+          { visual: "adjust", label: "Baseline", detail: "Train the starting setup first." },
+          { visual: "repeat", label: "Variant", detail: "Use the same text with one change." },
+          { visual: "compare", label: "Compare", detail: "See what changed in the results." },
+        ]} />
         <div className="experiments__fields">
           <label className="experiments__field" htmlFor={`${pickerId}-dataset`}>
             <span className="field__label">Dataset</span>
@@ -407,6 +412,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
             </p>
           )}
         </div>
+        <p className="field__help">The pairs start from the Tiny preset. For the tokeniser comparison, choose a separate tokeniser for each run. Other pairs use the tokeniser chosen here.</p>
         <p className="field__help">
           {ready.some((item) => item.type === "char")
             ? "The reference baseline uses a character tokeniser, so the shared picker starts with one when available."

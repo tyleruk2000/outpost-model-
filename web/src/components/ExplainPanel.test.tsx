@@ -33,8 +33,14 @@ describe("ExplainPanel", () => {
     renderWithApp(<ExplainPanel topic="the_model" />);
     const summary = await screen.findByText(/Read the Python.*3 lines/i);
     expect(summary.closest("details")).not.toHaveAttribute("open");
-    expect(screen.getByRole("link", { name: /application map/i })).toHaveAttribute("href", "/map");
     expect(screen.getByRole("figure", { name: /where this fits/i })).toBeVisible();
+    const lesson = screen.getByText("Read the explanation and worked example");
+    expect(lesson.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("Illustrative example")).not.toBeVisible();
+    await userEvent.click(lesson);
+    expect(screen.getByRole("heading", { name: "Illustrative example" })).toBeVisible();
+    expect(screen.getByRole("link", { name: /application map/i })).toHaveAttribute("href", "/map");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
     await userEvent.click(summary);
     expect(summary.closest("details")).toHaveAttribute("open");
     expect(screen.getByText("server/modellab/model/gpt.py")).toBeVisible();
@@ -47,8 +53,21 @@ describe("ExplainPanel", () => {
     const fetch = fakeFetch({});
     renderWithApp(<ExplainPanel topic="lab_overview" />);
     expect(await screen.findByRole("heading", { name: start.lab_overview.title })).toBeInTheDocument();
+    expect(screen.getByText("The screens follow the path text takes on its way to becoming a model, in order:")).toBeVisible();
+    expect(screen.getByRole("list")).not.toBeVisible();
+    await userEvent.click(screen.getByText("Read the full explanation"));
+    expect(screen.getByRole("list").children).toHaveLength(6);
     expect(screen.queryByText(/Where this happens in the code/)).not.toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps a plain opening sentence visible even when the text is one paragraph", async () => {
+    renderWithApp(<ExplainPanel topic="network_access" />);
+    expect(await screen.findByText("Your browser sends your choices to the computer running Model lab.")).toBeVisible();
+    const rest = screen.getByText(/^That computer reads the shared folders/);
+    expect(rest).not.toBeVisible();
+    await userEvent.click(screen.getByText("Read the full explanation"));
+    expect(rest).toBeVisible();
   });
 });
 

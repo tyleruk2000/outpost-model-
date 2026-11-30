@@ -7,12 +7,14 @@
  * in the text the model read.
  */
 
-import type { ChatMessage, GenStep, PromptContext } from "../../api/types";
+import type { ChatMessage, GenStep, PromptContext, ReplyGeneration } from "../../api/types";
 
 export type ReplyStatus = "streaming" | "done" | "stopped" | "failed";
 
 export interface Reply {
   status: ReplyStatus;
+  generation?: ReplyGeneration | undefined;
+  stopReason?: "newline" | "token_limit" | undefined;
   /** The exact text the model was given (the stream's first event); null until it arrives. */
   prompt: string | null;
   /** The token ids the model read, from the same event; null until it arrives. */
@@ -113,35 +115,6 @@ export function idsUpTo(reply: Reply, index: number): number[] | null {
   return [...reply.promptIds, ...reply.steps.slice(0, index + 1).map((step) => step.token.id)];
 }
 
-/**
- * The longest list of ids an Explore link carries, as written in the address. Past it
- * the address would be too long for some servers and browsers to take back (a reload),
- * so the link gives the text alone.
- */
-export const MAX_LINK_IDS_CHARS = 6000;
-
-export interface ExploreLink {
-  href: string;
-  /** Whether Explore receives the original prompt and reply IDs through the selected token. */
-  exact: boolean;
-}
-
-/**
- * Explore's step-through, on the same checkpoint, at that point: the token ids the
- * model had read and written (`ids`, which Explore uses as they are), with the text
- * for its prompt box. Too many ids for an address, or none yet, and only the text goes,
- * which Explore cuts into tokens again: then it may start from slightly different
- * tokens than the model read (a token holding part of a character, a pair byte-pair
- * encoding would merge), and `exact` is false.
- */
-export function exploreLink(runId: string, checkpoint: number, reply: Reply, index: number): ExploreLink {
-  const search = new URLSearchParams({ run: runId, step: String(checkpoint), text: promptUpTo(reply, index), panel: "step" });
-  const ids = idsUpTo(reply, index)?.join(",");
-  const exact = ids !== undefined && ids.length <= MAX_LINK_IDS_CHARS;
-  if (exact) search.set("ids", ids);
-  return { href: `/explore?${search.toString()}`, exact };
-}
-
 /** Where the drawn token stands among the candidates listed (1 for the likeliest), or null if it is not among them. */
 export function rankOf(step: GenStep): number | null {
   const index = step.candidates.findIndex((candidate) => candidate.id === step.token.id);
@@ -154,7 +127,16 @@ export function rankOf(step: GenStep): number | null {
  */
 export function howItEnded(reply: Reply): "newline" | "limit" | null {
   if (reply.status !== "done") return null;
+  if (reply.stopReason) return reply.stopReason === "newline" ? "newline" : "limit";
   const last = reply.steps.at(-1);
   if (last?.token.text.includes("\n")) return "newline";
   return reply.steps.length >= reply.maxNewTokens ? "limit" : null;
+}
+
+/** Only the ids that fit before this decision. The chosen output first enters the next window. */
+export function decisionWindow(reply: Reply, index: number): number[] | null {
+  if (!reply.promptIds || !reply.context || !reply.steps[index]) return null;
+  const promptLength = reply.promptIds.length;
+  const first = Math.max(0, promptLength + index - reply.context.window);
+  return [...reply.promptIds.slice(first), ...reply.steps.slice(Math.max(0, first - promptLength), index).map(step => step.token.id)];
 }

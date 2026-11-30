@@ -10,6 +10,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../../api/client";
 import type { TokeniserInfo } from "../../api/types";
 import { ExplainPanel } from "../../components/ExplainPanel";
+import { LearningFlow } from "../../components/LearningFlow";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -65,16 +66,18 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
       <section className="section" aria-labelledby="tokeniser-purpose">
         <h2 className="section__title" id="tokeniser-purpose">A bridge from text to numbers</h2>
         <p>A tokeniser cuts text into pieces called tokens and gives each piece a number, its token id. A model uses those numbers to look up the pieces. An id is a label, not a score or a meaning.</p>
-        <ol className="tokeniser-flow" aria-label="How text reaches a model">
-          <li><strong>Text</strong><span>The words you type</span></li>
-          <li><strong>Pieces</strong><span>Characters or groups of bytes</span></li>
-          <li><strong>Token ids</strong><span>A number for each piece</span></li>
-          <li><strong>Model</strong><span>Uses the ids to predict the next piece</span></li>
-        </ol>
+        <LearningFlow label="How text reaches a model" steps={[
+          { label: "Text", detail: "The words you type", visual: "text" },
+          { label: "Pieces", detail: "Characters or groups of bytes", visual: "pieces" },
+          { label: "Token ids", detail: "A number for each piece", visual: "lookup" },
+          { label: "Model", detail: "Uses the ids to predict the next piece", visual: "layers" },
+        ]} />
+        <details><summary>How this tokeniser learned its pieces</summary>
         <p>{tokeniser.type === "char"
           ? "This character tokeniser builds its list from characters in the dataset’s training text, with an extra unknown token for characters it has not seen. Spaces and punctuation count too."
           : "This byte-pair tokeniser starts with bytes, the small units used to store text. It learns to join frequent neighbouring pairs from the dataset’s training text. A piece can be part of a word, a whole word, or include a space; it need not be a word."}</p>
         <p>Its vocabulary is the complete list of pieces and their ids. Training a tokeniser builds that list and its splitting rules. It does not train a language model to predict text.</p>
+        </details>
       </section>
       <dl className="facts">
         <div>

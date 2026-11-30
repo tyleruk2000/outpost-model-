@@ -6,11 +6,11 @@
  */
 
 import { api, streamPost } from "../../api/client";
-import type { ChatEvent, ChatRequest, DoneEvent, GenStep, PromptContext, PromptEvent, Token } from "../../api/types";
+import type { ChatEvent, ChatRequest, DoneEvent, GenStep, PromptContext, PromptEvent, ReplyGeneration, Token } from "../../api/types";
 
 export interface ChatHandlers {
   /** The exact text the model was given, its token ids, and how it divides into parts against the model's context: always the stream's first event. */
-  onPrompt: (prompt: string, ids: number[] | null, context: PromptContext | null) => void;
+  onPrompt: (prompt: string, ids: number[] | null, context: PromptContext | null, generation?: ReplyGeneration) => void;
   /** One step of generation, as it is made. */
   onStep: (step: GenStep) => void;
 }
@@ -27,7 +27,7 @@ export async function chat(body: ChatRequest, { onPrompt, onStep }: ChatHandlers
     body,
     (event) => {
       // A server from before prompts carried ids, or their parts, sends none.
-      if ("prompt" in event) onPrompt(event.prompt, event.ids ?? null, promptContext(event));
+      if ("prompt" in event) onPrompt(event.prompt, event.ids ?? null, promptContext(event), event.generation);
       else if ("done" in event) done = event;
       else onStep(event);
     },

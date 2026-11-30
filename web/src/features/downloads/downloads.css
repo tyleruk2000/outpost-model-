@@ -57,3 +57,11 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+
+.dl-overview__activity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
+  align-items: start;
+  gap: var(--space-5);
+}
+.dl-overview__groups { display: grid; gap: var(--space-5); min-inline-size: 0; }

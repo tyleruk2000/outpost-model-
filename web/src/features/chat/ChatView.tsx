@@ -14,6 +14,8 @@ import { GenerationSettings } from "../../components/GenerationSettings";
 import { datasetQuery } from "../datasets/queries";
 import { CheckpointPicker } from "../explore/CheckpointPicker";
 import { writeParams } from "../explore/state";
+import { ReplyWalkthrough } from "./ReplyWalkthrough";
+import { forgetChatPoint } from "../explore/chatPoint";
 import { CandidatesPanel } from "./CandidatesPanel";
 import { Composer } from "./Composer";
 import { ContinuationNotice } from "./ContinuationNotice";
@@ -63,11 +65,13 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
 
   const changeCheckpoint = (runId: string, at: number | null) => {
     if (turns.length > 0 && !window.confirm("Start a new conversation with this checkpoint? The conversation on screen will be cleared.")) return;
+    forgetChatPoint();
     conversation.clear();
     setChosen(null);
     setSearch(writeParams(search, runId === run.id ? { step: at } : { run: runId, step: null }));
   };
   const startAgain = () => {
+    forgetChatPoint();
     conversation.clear();
     setChosen(null);
   };
@@ -130,16 +134,26 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           <Transcript
             runId={run.id}
             checkpoint={step}
+            confirmed={consent.confirmed}
             turns={turns}
             plain={plain}
             selection={selection}
             onSelect={(token) => setChosen({ key, token })}
+            onExplain={token => {
+              setPlain(false);
+              setChosen({ key, token });
+              requestAnimationFrame(() => document.querySelector<HTMLElement>(".reply-path h2")?.focus());
+            }}
             onRetry={conversation.streaming || consent.blocked ? null : retry}
           />
           <Composer blocked={consent.blocked} streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
         </section>
-        {!plain ? <CandidatesPanel runId={run.id} checkpoint={step} turns={turns} selection={selection} /> : null}
+        {!plain ? <CandidatesPanel confirmed={consent.confirmed} runId={run.id} checkpoint={step} turns={turns} selection={selection} /> : null}
       </div>
+      {!plain && selection && selectedTurn?.role === "model" && !consent.blocked &&
+        <ReplyWalkthrough key={`${key}/${selection.turn}/${selectedTurn.reply.seed}`}
+          reply={selectedTurn.reply} index={selection.step} runId={run.id} checkpoint={step} confirmed={consent.confirmed}
+          replyNumber={replyCount(turns, selection.turn) + 1} onChoose={at => setChosen({ key, token: { turn: selection.turn, step: at } })} />}
       <details className="chat-notice__more">
         <summary>How replies work and what the model reads</summary>
         <ContinuationNotice datasetName={dataset.data?.name ?? null} runId={run.id} checkpoint={step} turns={turns} shown={shown} />

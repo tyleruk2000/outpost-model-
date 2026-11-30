@@ -81,9 +81,12 @@
 }
 
 .guide-markdown {
+  font-size: var(--text-lg);
   line-height: var(--leading-normal);
   overflow-wrap: anywhere;
 }
+
+.guide-markdown :is(table, pre) { font-size: var(--text-md); }
 
 .guide-markdown :is(h1, h2, h3, h4, h5, h6),
 .guide-reader,

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SeeElsewhere, ResourceList } from "../../components/SeeElsewhere";
@@ -37,6 +38,12 @@ describe("Resources", () => {
       expect(within(group).getByRole("link", { name: resource.title })).toHaveAttribute("href", resource.href);
     }
     expect(screen.getAllByRole("link").filter(link => link.getAttribute("target") === "_blank")).toHaveLength(resources.length);
+    const row = screen.getByRole("link", { name: "TensorFlow Playground" }).closest("li")!;
+    expect(within(row).getByText(/A small neural network learns/)).toBeVisible();
+    const experiment = within(row).getByText(/Change the learning rate/);
+    expect(experiment).not.toBeVisible();
+    await userEvent.click(within(row).getByText("What to try"));
+    expect(experiment).toBeVisible();
     expect(screen.getByRole("link", { name: "Start from zero: the learning path" })).toHaveAttribute("href", "/learn");
     await screen.findByRole("complementary", { name: "Where to look next" });
     expect(fetch).not.toHaveBeenCalled();

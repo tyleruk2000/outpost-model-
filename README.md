@@ -35,6 +35,7 @@ for a task.
 - [Requirements](#requirements)
 - [Install and first run](#install-and-first-run)
 - [A first model in five minutes](#a-first-model-in-five-minutes)
+- [Learn by following the data](#learn-by-following-the-data)
 - [Training on Outpost's guides](#training-on-outposts-guides)
 - [The screens](#the-screens)
 - [Experiments and practice](#experiments-and-practice)
@@ -130,6 +131,44 @@ Cie enow sin a not enothere cintaid curt. If hous writh of hounde on waters.
 It has familiar spacing and punctuation alongside invented words. Follow
 the [walkthrough](docs/walkthrough.md) for the calculations behind those results.
 
+## Learn by following the data
+
+Start in **Learning path** if the terms are new. Each lesson has a visual sequence,
+a short explanation and a link to try it. Open **Read the full lesson and try the
+exercises** for the deeper explanation. The main screens follow this sequence:
+
+```mermaid
+flowchart LR
+    accTitle: From example text to a model you can inspect
+    accDescr: Collect text in Datasets, turn it into numbered pieces in Tokenisers, train a model, then open its saved results in Explore or Chat.
+    D["Datasets: collect text"] --> T["Tokenisers: text into numbered pieces"]
+    T --> L["Train: predict, check, adjust"]
+    L --> R["Runs: measurements and saved models"]
+    R --> E["Explore: follow a calculation"]
+    R --> C["Chat: choose a token, append, repeat"]
+```
+
+| What you want to understand | Try this |
+| --- | --- |
+| What was actually saved? | Open a dataset's **View data** tab. Browse the training text and the held-back validation text. Creating a dataset prepares examples; it does not train a model. |
+| Why are tokens sometimes letters? | Open a tokeniser and edit **Try it**. Character tokenisers use individual characters; byte-pair tokenisers can join frequent pieces. **View dataset as tokens** uses that tokeniser on a page of the saved text. |
+| What are layers, and what changes during training? | Choose a dataset, tokeniser and preset on **Train**. Its diagram follows an illustrative input through the model. Open **Look inside one layer** or **Follow one training step**, then use a run's real one-step view to inspect actual calculations. |
+| Is training improving its predictions? | Open **Runs**, then choose an individual run. Its loss chart compares prediction penalties on practice text and held-back text. Read samples too; a lower loss does not establish factual accuracy. |
+| How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
+
+The desktop layout keeps the first action near the process diagram. Full explanations,
+worked examples and colour-highlighted Python are available in labelled expandable
+sections. Diagrams use text labels as well as colour; their controls work by keyboard.
+Guides retain the longer lessons and links to standard tools for working outside the lab.
+
+Chat distinguishes evidence **recorded while generating** from calculations
+**reconstructed afterwards**. The recorded choice includes its generation settings;
+internal reconstruction checks that the saved weights and vocabulary still match.
+Rounding can differ when replaying a cached calculation. Older replies or other model
+types may lack this evidence, and the screen says so. These are calculations, not a
+record of thoughts. [Chat and generation](docs/chat-and-generation.md) explains the
+context window, sampling and stopping behaviour.
+
 ## Training on Outpost's guides
 
 For another small local corpus, use [Outpost’s documentation](https://github.com/tyleruk2000/outpost).
@@ -156,13 +195,13 @@ and portable dataset export.
 
 | Screen | What you can do there |
 | --- | --- |
-| [Datasets](http://127.0.0.1:8321/datasets) | Add text, inspect its source and splits, search it and open the pipeline. |
-| [Tokenisers](http://127.0.0.1:8321/tokenisers) | Learn a character or byte-pair vocabulary and try it on a prompt. |
+| [Datasets](http://127.0.0.1:8321/datasets) | Add text, browse the saved training and validation text, inspect its source and open the pipeline. |
+| [Tokenisers](http://127.0.0.1:8321/tokenisers) | Learn a character or byte-pair vocabulary, try your own text and view a page of the dataset as tokens. |
 | [N-gram lab](http://127.0.0.1:8321/ngram) | Count which tokens follow a short history, generate from a saved table and compare it with a GPT on the same held-back targets. [Worked lesson](docs/concepts/ngram-baseline.md) |
 | [Train](http://127.0.0.1:8321/train) | Choose a preset or change settings, then start one run or a paired experiment. |
 | [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |
 | [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |
-| [Chat](http://127.0.0.1:8321/chat) | Send the checkpoint a prompt, inspect each generated token and see how its context changes. |
+| [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision and follow its retained input through a saved model. |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |

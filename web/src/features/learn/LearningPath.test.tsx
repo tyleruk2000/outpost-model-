@@ -15,9 +15,16 @@ describe("learning path", () => {
     expect(screen.getByRole("link", { name: "Try this in Explore" })).toHaveAttribute("href", "/explore?panel=embeddings");
   });
 
-  it("falls back to the introduction for an unknown lesson", () => {
+  it("falls back to the introduction with its diagram, first action and optional full lesson", async () => {
     renderWithApp(<LearningPath />, { path: "/learn?lesson=missing" });
     expect(screen.getByRole("heading", { name: "Start here", level: 2 })).toBeVisible();
+    const flow = screen.getByRole("figure", { name: "The idea in pictures" });
+    expect(flow.querySelectorAll("li svg[aria-hidden=true]")).toHaveLength(4);
+    expect(screen.getByRole("link", { name: "Try this in Datasets" })).toBeVisible();
+    const reading = screen.getByText("What this lab teaches.");
+    expect(reading).not.toBeVisible();
+    await userEvent.click(screen.getByText("Read the full lesson and try the exercises"));
+    expect(reading).toBeVisible();
   });
 
   it("opens a real checkpoint lesson or explains how to obtain the first saved model", async () => {

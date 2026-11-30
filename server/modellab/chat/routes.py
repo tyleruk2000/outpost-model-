@@ -38,7 +38,10 @@ from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
 from modellab.training.runs import RunStore
 
+from modellab.chat.inspector import generation_record, router as inspector_router
+
 router = APIRouter()
+router.include_router(inspector_router)
 
 DEVICE = "cpu"
 # torch.Generator would take seeds up to 2**64 - 1. The bound is the largest signed
@@ -96,6 +99,7 @@ class ChatRequest(GenerateOptions):
     """A conversation that ends with the person's message, for the model to answer."""
 
     messages: list[Message]
+    inspect_reply: bool = False
 
 
 def _empty_prompt() -> LabError:
@@ -146,6 +150,10 @@ def _steps(
     # Only an adapter that can switch parts off takes an ablation (`require_ability`
     # has checked it is one).
     extra = {} if ablation is None else {"ablation": ablation}
+    if isinstance(options, ChatRequest) and options.inspect_reply:
+        from modellab.kinds.gpt_kind import GPTAdapter
+        if isinstance(adapter, GPTAdapter):
+            extra["record_draw"] = True
     return adapter.generate(
         ids,
         **extra,
@@ -437,7 +445,10 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     read = context(segments, adapter.describe()["block_size"])
 
     def events() -> Iterator[str]:
-        yield _event({"prompt": prompt, "ids": ids, **read})
+        first = {"prompt": prompt, "ids": ids, **read}
+        if body.inspect_reply:
+            first["generation"] = generation_record(adapter, body)
+        yield _event(first)
         try:
             new_ids: list[int] = []
             total_ms = 0.0
@@ -446,7 +457,10 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
                 total_ms += step["ms"]
                 yield _event(_rounded(step))
             reply, reply_ids = reply_of(adapter.tokeniser, new_ids)
-            yield _event({"done": True, "text": reply, "ids": reply_ids, "total_ms": round(total_ms, 3)})
+            done = {"done": True, "text": reply, "ids": reply_ids, "total_ms": round(total_ms, 3)}
+            if body.inspect_reply:
+                done["stop_reason"] = "newline" if len(reply_ids) < len(new_ids) else "token_limit"
+            yield _event(done)
         except Exception as error:
             yield _error_event(error)
 

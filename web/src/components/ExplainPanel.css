@@ -1,14 +1,15 @@
-/* The teaching panel carries the screen's accent and a soft tint. */
-
 .explain {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  min-inline-size: 0;
+  gap: var(--space-4);
   padding: var(--space-5);
   background: var(--section-surface);
   border: var(--line-width) solid var(--line-1);
   border-block-start: var(--focus-width) solid var(--section-accent);
   border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
 }
 
 .explain__eyebrow {
@@ -18,11 +19,105 @@
   color: var(--section-accent);
 }
 
+.explain__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
 .explain__title {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
 }
+
+.explain__header a,
+.explain-flow__links { font-size: var(--text-sm); }
+
+.explain-flow {
+  --connector-space: var(--space-6);
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.explain-flow figcaption,
+.explain-flow__next { color: var(--ink-2); }
+
+.explain-flow figcaption strong,
+.explain-flow__next strong {
+  margin-inline-end: var(--space-2);
+  color: var(--ink-1);
+}
+
+.explain-flow__path {
+  display: grid;
+  gap: var(--connector-space);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explain-flow__path li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-5);
+  border-inline-start: var(--focus-width) solid var(--flow-ink);
+  border-radius: var(--radius-md);
+  background: var(--flow-wash);
+}
+
+.explain-flow__path strong {
+  font-size: var(--text-lg);
+  color: var(--flow-ink);
+}
+
+.explain-flow__input { --flow-ink: var(--diagram-input); --flow-wash: var(--diagram-input-wash); }
+.explain-flow__operation { --flow-ink: var(--diagram-operation); --flow-wash: var(--diagram-operation-wash); }
+.explain-flow__output { --flow-ink: var(--diagram-output); --flow-wash: var(--diagram-output-wash); }
+
+/* Keep each connecting arrow in the space between the two stages. */
+.explain-flow__path li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: 100%;
+  inline-size: var(--space-3);
+  block-size: var(--connector-space);
+  background: var(--ink-3);
+  clip-path: polygon(40% 0, 60% 0, 60% 70%, 100% 70%, 50% 100%, 0 70%, 40% 70%);
+}
+
+@container (min-width: 28rem) {
+  .explain-flow__path { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr); }
+  .explain-flow__path li { border-inline-start: 0; border-block-start: var(--focus-width) solid var(--flow-ink); }
+  .explain-flow__path li:not(:last-child)::after {
+    inset-inline-start: 100%;
+    inset-block-start: 50%;
+    inline-size: var(--connector-space);
+    block-size: var(--space-3);
+    clip-path: polygon(0 40%, 70% 40%, 70% 0, 100% 50%, 70% 100%, 70% 60%, 0 60%);
+  }
+}
+
+.explain__details {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+.explain__details > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: var(--space-2);
+  color: var(--section-accent);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.explain__details[open] > summary { margin-block-end: var(--space-3); }
 
 .explain__body {
   display: flex;
@@ -30,7 +125,11 @@
   gap: var(--space-3);
   max-inline-size: var(--measure);
   color: var(--ink-1);
+  font-size: var(--text-lg);
+  line-height: var(--leading-normal);
 }
+
+.explain__body h3 { margin-block-start: var(--space-3); font-size: var(--text-lg); }
 
 .explain__body ul,
 .explain__body ol {
@@ -46,100 +145,6 @@
   padding: 0 var(--space-1);
   background: var(--surface-sunken);
   border-radius: var(--radius-sm);
-}
-
-.explain__code {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-block-start: var(--space-3);
-}
-
-.explain {
-  container-type: inline-size;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.explain__layout {
-  display: grid;
-  gap: var(--space-6);
-  align-items: start;
-}
-
-@container (min-width: 48rem) {
-  .explain__layout--context {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    column-gap: var(--space-7);
-  }
-}
-
-.explain__example code {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.explain-flow {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: var(--space-5);
-  border: var(--line-width) solid var(--line-2);
-  border-radius: var(--radius-lg);
-  background: var(--surface-page);
-}
-
-.explain-flow figcaption,
-.explain__example h3 {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
-}
-
-.explain-flow__path {
-  display: grid;
-  gap: var(--space-5);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.explain-flow__path li {
-  position: relative;
-  border-inline-start: var(--space-2) solid var(--flow-ink);
-  border-radius: var(--radius-md);
-  background: var(--flow-wash);
-  padding: var(--space-3) var(--space-4);
-}
-
-.explain-flow__path li + li::before {
-  content: "";
-  position: absolute;
-  inset-block-start: calc(-1 * var(--space-4));
-  inset-inline-start: var(--space-4);
-  width: var(--space-3);
-  height: var(--space-3);
-  border-inline-end: var(--focus-width) solid var(--ink-3);
-  border-block-end: var(--focus-width) solid var(--ink-3);
-  transform: rotate(45deg);
-}
-
-.explain-flow__path strong { color: var(--flow-ink); }
-.explain-flow__input { --flow-ink: var(--diagram-input); --flow-wash: var(--diagram-input-wash); }
-.explain-flow__operation { --flow-ink: var(--diagram-operation); --flow-wash: var(--diagram-operation-wash); }
-.explain-flow__output { --flow-ink: var(--diagram-output); --flow-wash: var(--diagram-output-wash); }
-
-.explain__example {
-  max-inline-size: var(--measure);
-}
-
-.explain__example h3 {
-  margin-block-end: var(--space-2);
-  font-size: var(--text-md);
-}
-
-.explain__example code {
-  background: var(--code-surface);
-  padding-inline: var(--space-1);
 }
 
 .explain-flow__links {

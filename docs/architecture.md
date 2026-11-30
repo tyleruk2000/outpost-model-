@@ -323,10 +323,9 @@ it starts nothing and does not import the app.
   generated from. Chat does the same: `/api/chat` builds the script as token ids, line
   by line, and a finished earlier reply is sent back with its own `ids` (from its `done`
   event), which go into the script exactly as the model wrote them; the `prompt` event
-  carries the ids the model read. Its link into Explore carries those ids in the
-  address (`ids=`, which Explore uses instead of `text`), up to a length an address can
-  safely hold; past that the link carries the text alone and says that Explore cuts it
-  into tokens again. With a character tokeniser ids and text give the same tokens.
+  carries the ids the model read. Its link into Explore keeps the retained ids in this tab’s memory, with a reference
+  in the address. A reload requires reopening the Chat point. A reply from an older
+  server that supplied only text identifies the re-encoding. With a character tokeniser ids and text give the same tokens.
 - **Local access by default.** The server checks Host and Origin before
   serving pages or APIs. The loopback listener accepts loopback names, for
   example `127.0.0.1` or `localhost`. In opt-in network mode the configured

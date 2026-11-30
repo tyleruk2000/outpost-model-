@@ -35,6 +35,30 @@
   font-size: var(--text-sm);
 }
 
+.walk__visual-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.walk__visual-key li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex: 1 1 15rem;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.walk__visual-key strong { display: block; color: var(--ink-1); }
+.walk__line-sample {
+  flex: 0 0 var(--space-7);
+  border-block-start: var(--space-2) solid var(--section-accent);
+}
+.walk__line-sample--share { border-block-start-width: var(--focus-width); }
+.walk__line-sample--dashed { border-block-start: var(--line-width) dashed var(--ink-2); }
+
 .walk__words ol {
   margin: var(--space-2) 0 0;
   padding-inline-start: var(--space-5);

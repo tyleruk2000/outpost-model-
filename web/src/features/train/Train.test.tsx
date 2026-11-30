@@ -187,6 +187,20 @@ describe("Train", () => {
     expect(diagram.queryByText("Layer 4")).toBeNull();
   });
 
+  it("offers the inputs, presets and start action before the model walkthrough", async () => {
+    fakeFetch(routes());
+    renderTrain();
+    const diagram = await screen.findByRole("region", { name: "How a layer fits into a prediction" });
+    for (const control of [
+      screen.getByRole("combobox", { name: "Dataset" }),
+      screen.getByRole("combobox", { name: "Tokeniser" }),
+      screen.getByRole("button", { name: "Tiny" }),
+      screen.getByRole("button", { name: "Start training" }),
+    ]) {
+      expect(control.compareDocumentPosition(diagram) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
   it("shows a field for every setting the kind lists, with its help", async () => {
     fakeFetch(routes());
     renderTrain();

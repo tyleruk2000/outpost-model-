@@ -127,6 +127,9 @@ describe("Guided experiments", () => {
     expect(within(screen.getByRole("list", { name: "Guided experiments" })).getAllByRole("listitem")).toHaveLength(catalogue.length);
     const entry = entryOf(noPosition.title);
     expect(entry).toHaveTextContent(noPosition.question);
+    expect(within(entry).getByRole("button", { name: "Run both" })).toBeVisible();
+    expect(within(entry).getByText(noPosition.look_for)).not.toBeVisible();
+    await userEvent.click(within(entry).getByText("Compare settings and results"));
     expect(within(entry).getByText(noPosition.look_for)).toBeInTheDocument();
     expect(within(entry).getByText(noPosition.why)).toBeInTheDocument();
     const measured = within(entry).getByRole("region", { name: "What happened when this was run" });
@@ -147,7 +150,9 @@ describe("Guided experiments", () => {
     fakeFetch(routes());
     renderExperiments();
     await screen.findByRole("heading", { name: "No residual connections" });
-    const table = within(entryOf("No residual connections")).getByRole("table");
+    const entry = within(entryOf("No residual connections"));
+    await userEvent.click(entry.getByText("Compare settings and results"));
+    const table = entry.getByRole("table");
     const first = within(table).getByRole("row", { name: /First block's gradient/ });
     expect(first).toHaveTextContent("0.475 (0.289 to 0.614)");
     expect(first).toHaveTextContent("<0.00001 (<0.00001 to <0.00001)");

@@ -183,6 +183,18 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
     const reply = messages.getByRole("listbox", { name: "Reply 1, token by token" });
     await expect(reply.getByRole("option").first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Conversation" }).getByRole("status")).toHaveText(/^Model: \S/);
+    await page.getByRole("button", { name: "Explain this reply" }).press("Enter");
+    const path = page.getByRole("region", { name: "Inside this reply" });
+    await path.getByRole("button", { name: "Calculate this token’s path" }).press("Enter");
+    await expect(path.getByText("Reconstructed from the saved weights", { exact: true })).toBeVisible();
+    await path.getByText("Follow each calculation", { exact: true }).press("Enter");
+    await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toBeVisible();
+    await path.getByRole("button", { name: "Next calculation" }).press("Enter");
+    await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toHaveValue("1");
+    await path.getByRole("link", { name: "Open the full calculation" }).press("Enter");
+    await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue(/hello/);
+    expect(new URL(page.url()).searchParams.has("text")).toBe(false);
+    expect(new URL(page.url()).searchParams.has("ids")).toBe(false);
   });
 });
 

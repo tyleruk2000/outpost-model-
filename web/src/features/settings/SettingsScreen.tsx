@@ -143,13 +143,16 @@ export function SettingsScreen() {
       {typeof network === "boolean" && <section className="section settings-card" aria-labelledby="settings-outpost">
         <h2 className="section__title" id="settings-outpost">Connect Outpost’s Chat</h2>
         {settings.data?.openai_api === false && <p className="note">Turn on the chat API here first to see the model names and use one in Outpost.</p>}
-        <ol className="settings-steps">
-          <li>Run Outpost’s server and the lab directly on the same computer. Outpost’s server sends the request to the saved address. Inside a container, its loopback address points back into that container.{network && " To use loopback in network mode, the lab must be listening on a loopback address."}</li>
-          <li>In Outpost, open <strong>Settings</strong>, then <strong>Answers from your library</strong>. Expand <strong>More options</strong>.</li>
-          <li>Paste {network ? <>the loopback address the lab is listening on, with its port and <code>/v1</code></> : "the lab address above"} into <strong>Server address</strong> and press Enter. Under <strong>Model</strong>, choose or type the exact name from the lab. Press Enter if you typed it.</li>
-          <li>Turn on <strong>Write answers</strong> if it is off. In <strong>Chat</strong>, send a message. The lab can continue text. Keep <strong>Looking things up in Outpost</strong> off for this model.</li>
-        </ol>
-        <p>The replies are continuations of a script. A model trained to predict the next token can produce text that sounds like an answer even when it has the facts wrong.</p>
+        <details className="settings-connection">
+          <summary>How to connect Outpost to the lab</summary>
+          <ol className="settings-steps">
+            <li>Run Outpost’s server and the lab directly on the same computer. Outpost’s server sends the request to the saved address. Inside a container, its loopback address points back into that container.{network && " To use loopback in network mode, the lab must be listening on a loopback address."}</li>
+            <li>In Outpost, open <strong>Settings</strong>, then <strong>Answers from your library</strong>. Expand <strong>More options</strong>.</li>
+            <li>Paste {network ? <>the loopback address the lab is listening on, with its port and <code>/v1</code></> : "the lab address above"} into <strong>Server address</strong> and press Enter. Under <strong>Model</strong>, choose or type the exact name from the lab. Press Enter if you typed it.</li>
+            <li>Turn on <strong>Write answers</strong> if it is off. In <strong>Chat</strong>, send a message. The lab can continue text. Keep <strong>Looking things up in Outpost</strong> off for this model.</li>
+          </ol>
+          <p>The replies are continuations of a script. A model trained to predict the next token can produce text that sounds like an answer even when it has the facts wrong.</p>
+        </details>
       </section>}
       <ResetData />
       <ExplainPanel topic="chat_api" />

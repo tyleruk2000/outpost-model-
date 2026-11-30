@@ -27,10 +27,12 @@ it("reads the saved switch, shows the loopback address with this page's port and
   expect(await screen.findByRole("switch", { name: "Chat API" })).not.toBeChecked();
   expect(screen.getByText("http://127.0.0.1:9074/v1")).toBeInTheDocument();
   expect(screen.getByText(/turn on the chat api/i)).toBeInTheDocument();
+  expect(screen.getByText("Write answers")).not.toBeVisible();
+  await userEvent.click(screen.getByText("How to connect Outpost to the lab"));
   expect(screen.getByText(/answers from your library/i)).toBeInTheDocument();
   expect(screen.getByText(/more options/i)).toBeInTheDocument();
   expect(screen.getByText("Server address")).toBeInTheDocument();
-  expect(screen.getByText("Write answers")).toBeInTheDocument();
+  expect(screen.getByText("Write answers")).toBeVisible();
   expect(screen.getByText(/continuations/i)).toBeInTheDocument();
   expect(net.mock.calls.some(([path]) => String(path).startsWith("/v1"))).toBe(false);
 });

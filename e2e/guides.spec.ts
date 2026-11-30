@@ -32,12 +32,16 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Tab");
     const readme = page.getByRole("navigation", { name: "Guide contents" }).getByRole("link", { name: "Model lab", exact: true });
     await expect(readme).toBeFocused();
+    // The index is prose-only; opening the README now loads its learning-flow diagram.
+    expect(requests.some(url => url.includes("mermaid.core") || /\/diagram-[^/]+\.js/.test(url))).toBe(false);
     await page.keyboard.press("Enter");
 
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { name: "Model lab", level: 1 })).toBeFocused();
     const screenshot = main.getByRole("img", { name: /^Explore: one checkpoint opened up/ });
     await expect.poll(() => screenshot.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const learningFlow = main.getByRole("img", { name: "From example text to a model you can inspect" });
+    await expect.poll(() => learningFlow.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
     const outline = main.getByText("On this page", { exact: true });
     await outline.focus();
@@ -68,7 +72,6 @@ for (const theme of ["light", "dark"] as const) {
     const paneWidth = await main.getByRole("region", { name: "Source of gpt.py" }).evaluate(pane => pane.scrollWidth);
     expect(paneWidth).toBeLessThan(10_000);
     expect(await main.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
-    expect(requests.some(url => url.includes("mermaid.core") || /\/diagram-[^/]+\.js/.test(url))).toBe(false);
 
     await page.goto("/guides/concepts-following-one-token");
     const diagram = main.getByRole("img", { name: "One forward pass" });

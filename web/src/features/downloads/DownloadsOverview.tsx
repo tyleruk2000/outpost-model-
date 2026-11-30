@@ -15,11 +15,13 @@ export function DownloadsOverview() {
   return <Page guide="downloads" title="Downloads and tasks" lede="Follow files being fetched for datasets and work running on this machine.">
     {query.isPending && <Loading label="Loading downloads" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
-    {query.data && <DownloadPlanPanel />}
-    <TaskList />
+    <div className="dl-overview__activity">
+      {query.data && <div className="dl-overview__groups"><DownloadGroups lists={query.data} /></div>}
+      <TaskList />
+    </div>
     {query.data && <>
+      <DownloadPlanPanel />
       <DownloadSettingsPanel lists={query.data} />
-      <DownloadGroups lists={query.data} />
     </>}
     <ExplainPanel topic="downloads" />
   </Page>;

@@ -40,6 +40,7 @@ import { TokensPanel } from "./TokensPanel";
 import { Walkthrough } from "./Walkthrough";
 
 export interface ExploreViewProps {
+  onMemoryPrompt?: (text: string) => void;
   run: RunInfo;
   runs: RunInfo[];
   params: ExploreParams;
@@ -120,19 +121,23 @@ function canSwitchOff(arch: ArchInfo | undefined): boolean {
   return arch?.abilities?.includes("components") ?? false;
 }
 
-export function ExploreView({ run, runs, params }: ExploreViewProps) {
+export function ExploreView({ run, runs, params, onMemoryPrompt }: ExploreViewProps) {
   const [search, setSearch] = useSearchParams();
-  const update = (changes: Partial<ExploreParams>, replace = false) => setSearch(writeParams(search, changes), { replace });
+  const update = (changes: Partial<ExploreParams>, replace = false) => {
+    const next = writeParams(search, changes);
+    if ("text" in changes || "ids" in changes || "run" in changes || "step" in changes) next.delete("chat");
+    setSearch(next, { replace });
+  };
   const kinds = useQuery(kindsQuery);
   const step = chooseStep(run, params.step) as number;
 
   // With no prompt in the address and no words in the run's sample prompt, the first
   // words of its training text make the default.
   const datasetId = typeof run.config.dataset_id === "string" ? run.config.dataset_id : null;
-  const needsPreview = params.text === null && !hasWords(run.config.sample_prompt) && datasetId !== null;
+  const needsPreview = params.ids === null && params.text === null && !hasWords(run.config.sample_prompt) && datasetId !== null;
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: needsPreview });
   const choosingPrompt = needsPreview && dataset.isPending;
-  const text = params.text ?? defaultPrompt(run, dataset.data?.preview);
+  const text = params.text ?? (params.ids ? "" : defaultPrompt(run, dataset.data?.preview));
   // Token ids in the address (a link from Chat) are the prompt as they are; the text
   // stays for the prompt box, and for a second checkpoint with another tokeniser.
   const givenIds = params.ids;
@@ -221,7 +226,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
 
   const form = (
     <>
-      <PromptForm key={text} text={text} onSubmit={(next) => update({ text: next, pos: null, ids: null })} busy={prompt.isFetching && !choosingPrompt} />
+      <PromptForm key={text} text={text} onSubmit={next => onMemoryPrompt ? onMemoryPrompt(next) : update({ text: next, pos: null, ids: null })} busy={prompt.isFetching && !choosingPrompt} />
       {givenIds ? (
         <p className="note">
           This prompt is the <span className="num">{formatCount(givenIds.length)}</span> token ids the link gave, read exactly as they are, not cut from the text

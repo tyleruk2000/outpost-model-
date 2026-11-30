@@ -30,7 +30,7 @@ from modellab.model.gpt import GPT, PRESETS, Capture
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser, tokeniser_from_bytes
-from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, train_gpt, verify_step_inputs, step_file_version
+from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, read_checkpoint_with_version, train_gpt, verify_step_inputs, step_file_version
 from modellab.training.runs import RunInfo, RunStore
 
 # The step size suits the model's size: a bigger model is knocked off course by a
@@ -894,7 +894,7 @@ class GPTKind:
 
     def load(self, run: RunInfo, checkpoint: Path, data_dir: Path, device: str) -> GPTAdapter:
         """Load the step's model and frozen tokeniser. Older steps use their lab tokeniser."""
-        saved = read_checkpoint(checkpoint)
+        saved, version = read_checkpoint_with_version(checkpoint)
         if "input_evidence" in run.config:
             match = re.fullmatch(r"step_(\d+)\.pt", checkpoint.name)
             step = int(match[1]) if match else saved.get("step")
@@ -902,7 +902,11 @@ class GPTKind:
             tokeniser = _saved_tokeniser(saved, raw)
         else:
             tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
-        return _rebuild(saved, tokeniser, device, checkpoint)
+        adapter = _rebuild(saved, tokeniser, device, checkpoint)
+        adapter.checkpoint_version = version
+        marker = re.fullmatch(r"step_(\d+)\.pt", checkpoint.name)
+        adapter.checkpoint_step = int(marker[1]) if marker else saved.get("step")
+        return adapter
 
 
 def _saved_tokeniser(saved, raw):

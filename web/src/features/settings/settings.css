@@ -14,6 +14,9 @@
   padding-inline-start: var(--space-6);
 }
 
+.settings-connection summary { cursor: pointer; color: var(--section-accent); font-weight: var(--weight-medium); }
+.settings-connection[open] > :not(summary) { margin-block-start: var(--space-3); }
+
 .settings-reply {
   margin-block-start: var(--space-2);
   padding: var(--space-3);

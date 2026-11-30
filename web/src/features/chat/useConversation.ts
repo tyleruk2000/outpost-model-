@@ -93,6 +93,7 @@ export function useConversation(runId: string, checkpoint: number, consent: { sc
     };
     const body: ChatRequest = {
       run_id: runId,
+      inspect_reply: true,
       ...(consent.confirmed ? { confirm_private: true } : {}),
       step: checkpoint,
       messages: messagesBefore(base, index),
@@ -105,7 +106,7 @@ export function useConversation(runId: string, checkpoint: number, consent: { sc
     chat(
       body,
       {
-        onPrompt: (prompt, promptIds, context) => patch((current) => ({ ...current, prompt, promptIds, context })),
+        onPrompt: (prompt, promptIds, context, generation) => patch((current) => ({ ...current, prompt, promptIds, context, generation })),
         onStep: (step) => patch((current) => ({ ...current, steps: [...current.steps, step] })),
       },
       control.signal,
@@ -113,7 +114,7 @@ export function useConversation(runId: string, checkpoint: number, consent: { sc
       .then((done) =>
         patch((current) =>
           done
-            ? { ...current, status: "done", text: done.text, ids: done.ids ?? null }
+            ? { ...current, status: "done", text: done.text, stopReason: done.stop_reason, ids: done.ids ?? null }
             : // The stream ended without its last event: the server stopped part-way.
               { ...current, status: "failed", error: new ApiError({ status: 200, code: "generation_failed", message: "The reply ended before the server finished it.", hint: "Retry it; if it happens again, the lab's log in the terminal has the details." }) },
         ),
