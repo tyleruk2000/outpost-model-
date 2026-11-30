@@ -42,6 +42,7 @@
       "docs/outpost-recorder.md",
       "docs/embedding-lab.md",
       "docs/embedding-training.md",
+      "docs/pretrained-encoders.md",
       "docs/experiments.md",
       "docs/export-for-ollama.md"
     ]

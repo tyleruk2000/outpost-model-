@@ -2,7 +2,7 @@
 
 Current continuation: Phase 4A is reviewed and live at `7c61940`; scratch
 arithmetic is reviewed and committed at `d62495b`. Phase 4B backend integration
-is in correction round 1 following independent review. Its UI is next, then
+is reviewed and committed at `ac24df0`. Its visual UI is in progress, then
 the remaining embedding, RAG, comparison and tuning phases. The entries below
 are chronological; their earlier statuses are retained as history.
 
@@ -274,3 +274,21 @@ share prefix `/private/tmp/modellab-scratch-integration-final-`. All 17 backend
 files and six learner-document/registry files match the tested candidate
 byte for byte. This backend increment is ready to commit, but remains off the
 live app until the scratch UI passes its own review and acceptance.
+
+Scratch backend and learner guide committed at `ac24df0` with explicit paths;
+ongoing UI, optional-reader work and Beads changes were left out. The live app
+remains `7c61940`. `lab-lf3.2` stays in progress for visual acceptance;
+`lab-lf3.3` records the isolated optional-reader preparation, with all training
+and product integration still pending.
+
+A separate pretrained-encoder chapter is drafted and independently approved
+after one correction round. Its eight diagrams distinguish document storage,
+vocabulary fitting, encoded IDs, random/copied weights, input processing,
+pooling, adaptation and rebuilding a passage index. No MiniLM measurements or
+unbuilt interface actions are claimed. The two new glossary entries and Guide
+registration are included. Frozen guide candidate
+`/private/tmp/modellab-pretrained-guide-ngd4sphu` passed 23 documentation/API
+checks, three catalogue checks, and all eight diagrams in both themes at
+1,440/390 px with no overflow (7.1 seconds). Desktop images fit their columns;
+the rendered overview was inspected. Reports are pretrained-docs-review.md
+and pretrained-docs-rereview.md. These docs await the next release commit.

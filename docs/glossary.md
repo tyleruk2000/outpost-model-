@@ -797,6 +797,13 @@ embeddings builds a model without the table. See [embeddings](concepts/embedding
 A starting point for the model's shape and learning rate: Tiny, Small or Medium. Every
 field can still be changed. See [the optimiser](concepts/optimiser-and-learning-rate.md).
 
+### Pretrained model
+
+A model whose saved weights were learned in an earlier training process. You
+can use those weights as they are or start a further training run from them.
+Its previous training does not establish performance on your own task. See
+[starting from an existing encoder](pretrained-encoders.md).
+
 ### Private dataset
 
 A dataset marked as containing private writing. The lab records the mark on runs trained on it so it can warn before sharing. A model can reproduce words from its training data.
@@ -914,6 +921,14 @@ on from it. A step that saves a checkpoint saves no snapshot. See
 
 Turning scores into probabilities: `exp(zᵢ) / Σ exp(zⱼ)`, each between 0 and 1, all
 summing to 1. See [sampling](concepts/sampling.md).
+
+### Special token
+
+A reserved token used by a model's input or output format, such as a sequence
+marker. Its meaning and ID belong to that model's tokeniser and conventions.
+A special marker can be a real contributing input even though it is not an
+ordinary word; padding is separately identified by the mask. See
+[matching the model and tokeniser](pretrained-encoders.md#the-model-and-tokeniser-must-travel-together).
 
 ### Speed limit
 
