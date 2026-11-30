@@ -292,3 +292,43 @@ checks, three catalogue checks, and all eight diagrams in both themes at
 1,440/390 px with no overflow (7.1 seconds). Desktop images fit their columns;
 the rendered overview was inspected. Reports are pretrained-docs-review.md
 and pretrained-docs-rereview.md. These docs await the next release commit.
+
+
+### Optional MiniLM reader: correction 1 approved
+
+The isolated pinned-model reader passed independent review after correcting
+ambient CPU autocast and bounding command-line UTF-8 input retention. It now
+keeps the promised FP32 policy under a caller's BF16 autocast while preserving
+autograd. The CLI checks the entire stream, retaining at most 50,000 UTF-16
+units and reporting omitted units. Verified JavaScript controls match 20 of
+22 cases; Greek final sigma and supplementary CJK remain explicit policy
+differences. No actual ONNX-worker parity is claimed.
+
+Controller repeated all 47 optional tests against freshly imported actual
+pinned weights and the verified JavaScript reference, with macOS denying
+outbound connections and a fresh Hugging Face cache remaining empty: 47
+passed in 2.61 seconds. All nine source hashes match the corrected report.
+Evidence: `/private/tmp/modellab-minilm-reader-controller-final.log` and
+`/private/tmp/modellab-minilm-reader-offline.favWHebM`. Independent review,
+correction review and implementation report are retained beside this ledger.
+This completes only the standalone reader; full adaptation training, parent
+worker integration, pretrained UI and export remain open under `lab-lf3.3`.
+No core dependency or running owner application changed.
+
+### Additional teaching and optional data tools authorised
+
+The owner expanded the manual-running requirement to every playground: explain
+the application, working directory, file, dependencies, shell commands, inputs,
+outputs and why each stage exists. `lab-tu7` tracks the route/snippet audit and
+its staged implementation. Deep details remain collapsible, with visual input,
+process and output near the primary action.
+
+The owner also requested optional real Spark processing and useful open-source
+tools associated with the wider data/ML lifecycle. `lab-4gh.4` tracks PySpark,
+`.5` Delta Lake dataset versioning, `.6` local MLflow tracking, and `.7` a visual
+Databricks lifecycle explanation. These are opt-in additions, not mandatory
+core dependencies. Hosted features will be explained without requiring an
+account or cloud spend. The controller will settle compatible pinned tools
+after local/runtime preflight. Outpost remains unchanged and offline. This
+additional work does not replace the remaining connected-learning programme
+or delay release of the reviewed scratch encoder screens.
