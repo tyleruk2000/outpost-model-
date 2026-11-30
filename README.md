@@ -1,7 +1,7 @@
 # Model lab
 
 A local web app for learning how language models work by making one. Gather some text,
-cut it into tokens, train a small GPT from nothing and watch its loss fall, then open
+cut it into tokens, train a small GPT from nothing and measure its predictions, then open
 the trained model and follow a prompt through every layer, token by token, and chat
 with it. Every screen explains what it shows, down to the arithmetic, and shows the
 code that does it.
@@ -155,6 +155,7 @@ flowchart LR
 | What does “parameters” mean? | Read the definition beside the count on **Train**, then follow **What are parameters?** to a diagram showing how adjustable numbers change a calculation. The guide links to actual saved weights. |
 | What are layers, and what changes during training? | Choose a dataset, tokeniser and preset on **Train**. Its diagram follows an illustrative input through the model. Open **Look inside one layer** or **Follow one training step**, then use a run's real one-step view to inspect actual calculations. |
 | Is training improving its predictions? | Open **Runs**, then choose an individual run. Its loss chart compares prediction penalties on practice text and held-back text. Read samples too; a lower loss does not establish factual accuracy. |
+| What actually changes during training? | Open **Train → Short training experiment**. Keep a saved dataset and its tokeniser fixed while a real CPU model makes 24 updates. Compare its actual saved starting weights with steps 12 and 24: identical input IDs, changed next-piece chances, one learned number, matched losses and recorded samples. |
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
 | Why does the same model answer differently? | In **Chat → Try a temperature experiment**, enter one message and choose **Run both replies**. The lab holds the saved model, message and seed fixed, then changes temperature. Compare the recorded first pieces and their own chances; **Explain this reply** opens the real decision inspector. |
 
@@ -186,6 +187,39 @@ currently lack a separate copy of their original fitting text: current source
 matches are labelled accordingly. The [tokens guide](docs/concepts/tokens.md)
 connects source preparation, fitting, new-input encoding and the matching
 tokeniser a saved model needs.
+
+### Watch training change a model
+
+The **Short training experiment** saves the actual starting model before any
+update, then saves steps 12 and 24. Compare the same prompt on two of those
+saved states. The aligned bars show how its next-piece probabilities changed;
+the weight view follows one adjustable number. The tokeniser's pieces and IDs
+stay fixed throughout the run.
+[See the setup and its visual stages](docs/screenshots/training-setup.png).
+
+```mermaid
+flowchart LR
+    accTitle: Follow a real model through a short training experiment
+    accDescr: Keep the dataset and tokeniser fixed, save the initial model, practise on training text and save later models. Compare the same input and measured text at the selected steps.
+    D["Saved text + fixed tokeniser"] --> A["Step 0: starting weights"]
+    A --> U["24 updates: predict, check, adjust"]
+    U --> B["Saved steps 12 and 24"]
+    A --> C["Same prompt and measured text"]
+    B --> C
+    C --> R["Compare odds, weights, losses and samples"]
+```
+
+Loss measures the probability assigned to the actual next pieces. It is not
+percent accuracy. A short run can keep the same favourite piece, produce
+unreadable text or increase validation loss; the lesson displays those actual
+results. Read [one training step](docs/concepts/one-training-step.md) for why
+each stage exists and how to repeat the experiment with standard tools.
+
+![The same real input compared at steps 0 and 24, with aligned next-piece chances, an actual changed weight, measured losses and saved samples](docs/screenshots/training-comparison.png)
+
+This recorded lesson uses a small authored river notebook and a Character
+tokeniser. Its values belong to that run; your text can produce different
+results. [View the comparison in the light theme](docs/screenshots/training-comparison-light.png).
 
 ### Compare two ways to choose the next piece
 

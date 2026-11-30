@@ -16,6 +16,7 @@ import { Experiments } from "./Experiments";
 import { kindsQuery } from "./queries";
 import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";
+import { TrainingLesson } from "./TrainingLesson";
 import "./train.css";
 
 function Tabs() {
@@ -23,6 +24,9 @@ function Tabs() {
     <nav className="train-tabs" aria-label="Train">
       <NavLink className="train-tabs__tab" to="/train" end>
         A run of your own
+      </NavLink>
+      <NavLink className="train-tabs__tab" to="/train/lesson">
+        Short training experiment
       </NavLink>
       <NavLink className="train-tabs__tab" to="/train/experiments">
         Guided experiments
@@ -32,6 +36,18 @@ function Tabs() {
 }
 
 export function TrainScreen() {
+  return <Routes>
+    <Route path="lesson" element={
+      <Page title="Watch training change a model" lede="Train one small model and compare its actual starting numbers with what it saves later.">
+        <Tabs />
+        <TrainingLesson />
+      </Page>
+    } />
+    <Route path="*" element={<TrainSettings />} />
+  </Routes>;
+}
+
+function TrainSettings() {
   const kinds = useQuery(kindsQuery);
   const datasets = useQuery(datasetsQuery);
   const tokenisers = useQuery(tokenisersQuery);

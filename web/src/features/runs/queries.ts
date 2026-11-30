@@ -56,6 +56,11 @@ export function deleteSnapshots(id: string): Promise<RunInfo> {
 
 export type RunAction = "pause" | "resume" | "stop" | "continue";
 
+/** Shared so that views opening saved weights can wait for a run action. */
+export function runActionKey(id: string) {
+  return ["runs", id, "action"] as const;
+}
+
 /** Ask the server to pause, resume, stop or carry on a run; answers with the run as it now is. */
 export function runAction(id: string, action: RunAction): Promise<RunInfo> {
   return api.post<RunInfo>(`${runPath(id)}/${action}`);

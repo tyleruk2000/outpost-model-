@@ -117,27 +117,27 @@ step reader in `server/modellab/kinds/gpt_kind.py` and
 `web/src/features/runs/{RunView,TrainingLessonResult}.tsx`,
 `web/src/features/learn/LearningPath.tsx`, API types and focused web tests.
 
-- [ ] Start with a clear prediction prompt, the ready dataset/tokeniser
+- [x] Start with a clear prediction prompt, the ready dataset/tokeniser
   selectors and the fixed run settings. The tiny tokeniser lesson is ephemeral;
   explain that training here needs a saved dataset and its saved tokeniser.
   Accept existing saved IDs from catalogue links, never invent IDs for the
   lesson’s in-memory example. An explicit action starts one run. Show unready,
   validation and queue states. Navigate to the admitted Run.
-- [ ] Put the guided panel above the full dashboard. Use the shared
+- [x] Put the guided panel above the full dashboard. Use the shared
   `LearningFlow` for saved initial weights, updates on training text, and
   evaluation on the same held-back windows. Compare selected saved step
   numbers explicitly. Default to 0 and the last settled evaluated lesson
   checkpoint, with 12 available as an alternative. Explain progress and
   missing frames. Keep ordinary Timeline/Compare available and label
   an older run's earliest saved point with its positive update count.
-- [ ] On deliberate Compare, show shared token pieces and IDs, two candidate
+- [x] On deliberate Compare, show shared token pieces and IDs, two candidate
   bar series on one probability scale, actual before/after weight values,
   two train/held-back loss values and the samples. Under the numbers, explain
   that a weight is a learned number, lower loss means better next-token
   probabilities on measured text, and the sample is one drawn continuation.
   Recognise unchanged candidates and rising validation loss as possible
   outcomes. Link out to the existing deeper visualisations.
-- [ ] Test disabled duplicate launch, pending/empty/error states, removed
+- [x] Test disabled duplicate launch, pending/empty/error states, removed
   run/step, offline archive and retry. Require existing run-scoped private
   consent before comparison. Keep prompt, IDs and answers in view memory.
   On selection or consent change abort the request and clear stale results.
@@ -148,7 +148,7 @@ step reader in `server/modellab/kinds/gpt_kind.py` and
 
 ## Task 4 — Verify the full trip
 
-- [ ] Add `e2e/training-lesson.spec.ts`. Use authored local data, a freshly
+- [x] Add `e2e/training-lesson.spec.ts`. Use authored local data, a freshly
   fitted tokeniser and the existing isolated built-app browser server.
   Reject off-origin page and socket requests. Start the real CPU run from
   Train with the keyboard. Await completion and compare 0 to 24. Cross-check
@@ -156,13 +156,13 @@ step reader in `server/modellab/kinds/gpt_kind.py` and
   Verify one real weight movement and finite odds on the same retained
   IDs. Avoid expecting lower loss or fluent text. Switch to 0/12, edit the
   prompt, and verify the old result is gone.
-- [ ] Check keyboard navigation, error/recovery, private consent and no page
+- [x] Check keyboard navigation, error/recovery, private consent and no page
   overflow at 390 px. Capture the actual lesson in both themes. Update the
   README and walkthrough with the connection from Tokenisers and Chat and
   the difference between a saved before-training model and a reconstructed
   one. Link the [standard-tools guide](../../standard-tools.md) and update
   teaching references and glossary where required.
-- [ ] Run the server suite, web tests/typecheck/build and the real browser
+- [x] Run the server suite, web tests/typecheck/build and the real browser
   journey. Record the independent review and observed results in the phase
   ledger before committing explicit paths.
 
@@ -222,3 +222,37 @@ The complete server rerun passed **2,498 tests, five skips**, in 185.80 seconds.
 The two corrected failure doubles now exercise their intended exceptions.
 No production change was needed for those integration failures. The comparison
 backend is ready; phase completion still requires the visual UI and browser gates.
+
+### Task 3/4 independent review, round 1
+
+The first UI gate passed 1,111 web tests, type checking/build and one real
+Chromium journey in 7.3 seconds. That journey starts a real CPU run from a
+saved private tokeniser, checks consent/recovery and independently verifies
+matched input, odds, weight, losses and samples at steps 0/24 and 0/12.
+Root inspected the actual light/dark desktop and narrow screenshots.
+
+Review found recovery and edge-input cases beyond that character-token fixture:
+the initial selection could latch step 12 before delayed step-24 measurements;
+an ambiguous lost admission receipt could invite a duplicate start; a long
+BPE piece could overflow the narrow strip; and an empty queued run showed a
+contradictory missing-selection hint. These are assigned to the original
+implementer with focused regressions and scoped re-review. The setup will also
+show the brief's weight/update definitions at first use, above the disclosures.
+The earlier chart-track geometry failure was already corrected and verified
+with a browser measurement. No live deployment until these fixes pass.
+
+### Phase 3 complete
+
+Fix round 1 addressed all five findings and passed scoped independent re-review.
+The exact long BPE case reproduced a 1,042 px page at a 390 px viewport before
+the fix and fits afterwards. The final frozen candidate passed 1,117 web tests,
+type checking, production build, 21 documentation checks and all 29 browser
+journeys. A separate built-guide check rendered all four training diagrams in
+both themes at 1,440 and 390 px, opened the new source listing and passed.
+The unchanged backend passed 2,498 tests, five skips. README and learner guides
+include the actual authored-fixture screenshots and links to standard tools.
+
+Candidate: `/private/tmp/modellab-training-lesson-final-9jhpu2ne`. Browser log:
+`/private/tmp/modellab-training-lesson-combined-browser.log`; guide check:
+`/private/tmp/modellab-training-lesson-guide-browser.log`. Reviewed source and
+all lesson evidence are complete; rollout uses this frozen build.

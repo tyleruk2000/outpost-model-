@@ -25,7 +25,7 @@
 - [x] 1. Tokeniser lesson: follow a small editable corpus through real fitting, counts and rules, vocabulary, encoding and decoding; compare spelling changes and Character/BPE on matching source text. Explain building versus using a tokeniser. Acceptance: the learner can account for a selected output piece and predict how changing the text or fitting data changes the result.
 - [x] Foundation alongside 1: explain parameters directly in Train's estimate, distinguish learned numbers from chosen settings, show labelled arithmetic, and link to a deeper parameter lesson and actual neuron calculations.
 - [x] 2. Guided Chat experiments: connect the chosen tokeniser and checkpoint to retained input, candidate scores, sampling and repeat; let the learner predict, change one setting and compare actual outputs. Reuse the revision-checked explorer rather than duplicating it.
-- [ ] 3. Connected training experiment: fix the corpus/tokeniser, inspect initial and later saved weights, compare measured training/validation loss and samples. Explain what changed, what stayed fixed and what the evidence cannot show.
+- [x] 3. Connected training experiment: fix the corpus/tokeniser, inspect initial and later saved weights, compare measured training/validation loss and samples. Explain what changed, what stayed fixed and what the evidence cannot show.
 - [ ] 4. Embedding then knowledge-base lab: implement the existing detailed embedding design in reviewed increments, then connect chunking/search/context/citations to measured retrieval and answer evaluation in isolated Outpost-compatible fixtures.
 - [ ] 5. Comparison then tuning: fixed questions and evidence across compatible local models, followed by real supported fine-tuning/export and matched base-versus-tuned evaluation. Hardware, model licences/downloads and irreversible live adoption remain explicit boundaries.
 
@@ -126,3 +126,20 @@ uses identical retained IDs and reports real probabilities and weight changes.
 The visual Train/Run lesson and full browser journey are in progress. Training
 guide diagrams and definitions now distinguish fixed token IDs from changing
 weights, saved initial models from reconstructions, and matched loss from accuracy.
+
+### Phase 3 complete; phase 4 next
+
+The visual training experiment is independently reviewed after one correction
+round. It starts one real CPU run with actual saved states at 0/12/24 and
+compares identical retained IDs, full-distribution odds, a measured weight,
+matched losses and recorded samples. The final gate passed 2,498 server tests
+(five skips), 1,117 web tests, type checking/build, 21 docs checks and all 29
+browser journeys. An additional guide check rendered all new diagrams at
+desktop/390 px in both themes and opened the actual source. Screenshots and
+README are updated. The phase plan records recovery and long-BPE corrections.
+
+Phase 4A preparation has a concrete immutable-corpus brief and an independently
+reviewed pinned Outpost selection. It reads only ten eligible documentation
+blobs and the original MIT notice; actual chunk/negative eligibility is still
+to be measured. No live or sibling Outpost changes are authorised. Embedding
+training, RAG, comparison and tuning remain unfinished.

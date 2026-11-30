@@ -29,6 +29,9 @@ import { LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
 import { RunHeader } from "./RunHeader";
 import { SampleViewer } from "./SampleViewer";
 import { timelinePath } from "./Timeline";
+import { TrainingLessonResult } from "./TrainingLessonResult";
+import { isTrainingLesson } from "./trainingLessonModel";
+import { savedSteps } from "../explore/state";
 
 /** The teaching topics of the run view, in the order of the sections they explain. */
 const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints", "hardware", "bottlenecks"];
@@ -117,14 +120,14 @@ export function RunView() {
   const refetchError = metrics.isError && metrics.data !== undefined ? <ErrorState error={metrics.error} retry={() => void metrics.refetch()} /> : null;
   if (metrics.data === undefined) {
     body = metrics.isError ? <ErrorState error={metrics.error} retry={() => void metrics.refetch()} /> : <Loading label="Loading the metrics" />;
-  } else if (metrics.data.steps.length === 0) {
+  } else if (metrics.data.steps.length === 0 && metrics.data.evals.length === 0) {
     body = (
       <Empty
         title="No steps yet"
         hint={
           isActive(info)
-            ? "The first step appears here as soon as it is taken; the first evaluation and sample follow after the evaluation interval."
-            : "This run ended before it took a step."
+            ? "The first update and any saved evaluations appear here as they are recorded."
+            : "This run ended without an update or recorded evaluation."
         }
       />
     );
@@ -143,12 +146,14 @@ export function RunView() {
             savedSteps={info.steps_available}
           />
         </RunSection>
-        <RunSection title="Learning rate" topic="learning_rate">
-          <LearningRateChart steps={steps} />
-        </RunSection>
-        <RunSection title="Speed and gradient norm" topic="training_loop">
-          <SpeedCharts steps={steps} gradClip={numberSetting(config, "grad_clip")} />
-        </RunSection>
+        {steps.length > 0 && <>
+          <RunSection title="Learning rate" topic="learning_rate">
+            <LearningRateChart steps={steps} />
+          </RunSection>
+          <RunSection title="Speed and gradient norm" topic="training_loop">
+            <SpeedCharts steps={steps} gradClip={numberSetting(config, "grad_clip")} />
+          </RunSection>
+        </>}
         <RunSection title="Samples" topic="checkpoints">
           <h2 className="section__title">Samples</h2>
           <SampleViewer evals={evals} prompt={prompt} />
@@ -161,9 +166,13 @@ export function RunView() {
     );
   }
 
+  const lesson = isTrainingLesson(info);
+  const earliest = savedSteps(info)[0];
+
   return (
     <Page title={title} lede={lede}>
       <RunHeader run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
+      {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
       {refetchError}
       {body}
       <RunSection title="Hardware" topic="hardware">
@@ -174,6 +183,8 @@ export function RunView() {
       </RunSection>
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
+        {!lesson && earliest !== undefined && earliest > 0 &&
+          <p className="run-chart__note">Earliest saved step {earliest} follows {earliest} {earliest === 1 ? "update" : "updates"}.</p>}
         {!archiveOffline(info) && kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("timeline") ? (
           <p className="run-chart__note">
             <Link to={timelinePath(info.id)}>Open the timeline</Link>: the run's saved steps played in order, to watch the model learn.

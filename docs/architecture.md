@@ -60,6 +60,26 @@ port 5173 to serve the browser and forward API calls to port 8321.
    exact script and retained context. Settings can expose a separate
    OpenAI-compatible chat API under `/v1`.
 
+The **short training experiment** uses the ordinary run queue with a fixed Tiny
+CPU recipe: 24 updates and full saved states at 0, 12 and 24. Admission is
+`POST /api/training-lesson/runs`, with a ready dataset ID and matching tokeniser
+ID. The server stamps the lesson version into both settings and recorded
+provenance. Each saved state includes its exact loss/sample observation and
+evaluation recipe; publication follows the atomic checkpoint save. Step 0
+contains the real initial weights and random state, so continuing it restores
+that saved state rather than rebuilding a new model.
+
+`POST /api/runs/{id}/training-lesson` compares two ordered saved steps from a
+settled lesson run. It captures both file versions before reading either,
+checks the opened files and rechecks both versions before returning. With one
+model in memory at a time, it runs identical retained input IDs through each
+model and returns actual next-token probabilities, one embedding coordinate
+and available exact-step observations. It checks the stored private-data flag
+before loading weights. Missing measurements stay unavailable, and a matched
+loss claim requires matching saved evaluation recipes and immutable input
+evidence. The original dataset need not still be mounted to inspect this
+recorded comparison.
+
 **Guides** renders the repository’s learner Markdown and known source links
 from bundled files. Code panels use `GET /api/source/{name}` for marked
 regions in the running server. Reproduce this supplies bounded Python

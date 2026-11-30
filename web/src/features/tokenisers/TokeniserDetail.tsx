@@ -194,6 +194,10 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
       <section className="section" aria-labelledby="tokeniser-project">
         <h2 className="section__title" id="tokeniser-project">Where this fits in a real project</h2>
         <p>Applications that use an existing model use its matching tokeniser: changing the list would change what its numbers refer to. Text goes in as ids; predicted ids turn back into text. In this lab you make both parts yourself, so the next step after a tokeniser is ready is choosing it with its dataset on <Link to="/train">Train</Link>.</p>
+        {tokeniser.status === "ready" && dataset.data && datasetIsUsable(dataset.data) &&
+          <Link className="button" to="/train/lesson" state={{ dataset_id: dataset.data.id, tokeniser_id: tokeniser.id }}>
+            Try the short training experiment with this tokeniser
+          </Link>}
         <p className="section__note">Self-check: if two tokenisers give a piece different ids, why can’t you swap them under the same trained model?</p>
         <OtherTokenisers />
       </section>

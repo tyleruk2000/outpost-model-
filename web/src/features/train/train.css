@@ -217,9 +217,10 @@ div.setting__limits {
   font-size: var(--text-sm);
 }
 
-/* The two tabs of the screen: a run of your own, and the guided experiments. */
+/* The tabs for own runs, the short training lesson and two-run experiments. */
 .train-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-5);
   border-block-end: var(--line-width) solid var(--line-2);
 }

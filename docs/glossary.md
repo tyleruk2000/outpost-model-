@@ -865,6 +865,10 @@ and use each once per pass (an *epoch*), in a shuffled order, as pretraining rea
 data. Not to be confused with sampling a model's next token ([sampling](concepts/sampling.md)).
 See [the data pipeline](data-pipeline.md#5-the-loader).
 
+### Sampling with replacement
+
+Drawing an item without removing it from the available choices, so it can be drawn again. In the training lesson, a window of source text can appear in more than one batch. A count of processed positions therefore includes repeats. See [one training step](concepts/one-training-step.md).
+
 ### Save every (`checkpoint_interval`)
 
 *(setting)* How many steps between checkpoints; one is also saved at the last step and

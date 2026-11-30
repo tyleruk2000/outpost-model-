@@ -17,7 +17,7 @@ import { ArchiveNotice } from "../storage/ArchiveNotice";
 import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
-import { isActive, RESUMABLE, type RunAction, runAction } from "./queries";
+import { isActive, RESUMABLE, type RunAction, runAction, runActionKey } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
@@ -61,6 +61,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   // Set when Stop is accepted: the run saves a checkpoint before it stops.
   const [stopAsked, setStopAsked] = useState(false);
   const action = useMutation({
+    mutationKey: runActionKey(run.id),
     mutationFn: (name: RunAction) => runAction(run.id, name),
     onSuccess: (updated, name) => {
       client.setQueryData(["runs", run.id], updated);

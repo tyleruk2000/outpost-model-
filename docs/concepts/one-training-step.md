@@ -2,25 +2,162 @@
 
 ## The idea
 
-Training is a loop. The model reads a batch, guesses the next token at every
-position and computes a loss from the true next tokens. Backpropagation works out
-how changing each weight would affect that loss near its present value. The
-optimiser uses those gradients, its running averages and a learning rate to move
-the weights. The next batch gets the changed model.
+Training repeats **predict → check → adjust**. A token is one piece of text
+represented by a number; a **batch** is a group of short stretches of those
+pieces. The model predicts the next piece at each position, then checks its
+predictions against the pieces that really followed in the text.
+
+That check gives a penalty called **loss**. The model has adjustable numbers,
+its **weights**. Backpropagation works out how a small change to each weight
+would affect the loss; those sensitivities are **gradients**. The **optimiser**
+uses them and its running history to adjust the weights. The next batch gets
+the changed model. The sections below connect these names to actual calculations.
 
 ```mermaid
 flowchart TD
   accTitle: One optimiser update
-  A[Input windows and next-token targets] --> B[Forward pass]
-  B --> C[Cross-entropy loss]
-  C --> D[Backward pass and gradient clipping]
-  D --> E[AdamW update]
-  E --> F[Updated weights]
-  F --> G[Measure the same batch again]
+  accDescr: Read a batch to get examples, predict the next pieces, check them against the actual text, calculate how weights affect the penalty, apply an update and measure the same batch again.
+  A["Read examples: a batch of text pieces"] --> B["Predict: give next pieces chances"]
+  B --> C["Check: compare with actual next pieces"]
+  C --> D["Work out how each weight affects the penalty"]
+  D --> E["Adjust: apply an optimiser update"]
+  E --> F["The same model with changed weights"]
+  F --> G["Check again: measure this batch after the update"]
 ```
 
 **One step** runs the lab’s training functions on a copy in memory. It also scores
 the same batch after the update so you can see the change from that update.
+
+## What changes, and what stays fixed?
+
+A **parameter**, also called a weight, is an adjustable number inside the model.
+A training step changes these numbers. A token ID is a label for a piece of text;
+training the model does not give that piece a new ID. Keep the saved tokeniser
+with the model so its labels continue to select the correct rows.
+
+```mermaid
+flowchart LR
+  accTitle: Training changes weights while the vocabulary stays fixed
+  accDescr: Saved text uses a fixed tokeniser to supply input IDs and target IDs. The current weights produce predictions. Comparing predictions with targets supplies an update to the weights, while the text and tokeniser stay fixed.
+  S["Saved training text"] --> T["Fixed tokeniser: pieces and IDs"]
+  T --> B["A batch: inputs and true next pieces"]
+  W["Current weights: adjustable numbers"] --> P["Predict next-piece chances"]
+  B --> P
+  P --> L["Compare with the true next pieces"]
+  B --> L
+  L --> U["Work out and apply an update"]
+  U --> W
+```
+
+**Why predict an answer already present in the text?** It gives the training
+process something to check. In the illustrative text `the cat sat`, the text
+`the cat` is followed by a space and then `sat`. The tokeniser determines how
+that text is cut into pieces. Training predicts the next **piece**, which need
+not be a whole word. The real batch checks a next piece at every position,
+not just the end of a sentence.
+
+**Why separate validation text?** An update practises on the training examples.
+Validation measures predictions on the held-back split without making another
+update. The lab holds back part of each source document by default; that is not a
+promise of independent documents or unseen topics. See the
+[data pipeline](../data-pipeline.md) and [evaluation guide](../real-world/evaluation.md).
+
+### A saved starting model versus a reconstructed one
+
+The guided training run saves its actual initial weights at **step 0**, then
+makes 24 updates and saves measurements at **steps 12 and 24**. These are full
+checkpoints: weights, optimiser state and the batch generator's position. Step 0
+has no previous optimiser updates. The small fixed run makes the changes practical
+to inspect on a CPU; it is not a promise that 24 updates produce useful language.
+
+```mermaid
+flowchart LR
+  accTitle: Three actual saved states in one training run
+  accDescr: Save the real initial model at step zero, make twelve updates and save step twelve, then make twelve more and save step twenty-four. The same evaluation recipe and held-back windows measure each saved state.
+  A["Step 0: save before any update"] --> B["12 updates on training text"]
+  B --> C["Step 12: save and measure"]
+  C --> D["12 more updates"]
+  D --> E["Step 24: save and measure"]
+  R["Same evaluation recipe and text windows"] -.-> A
+  R -.-> C
+  R -.-> E
+```
+
+### What one update processes in this lesson
+
+| Part | Fixed lesson setting | What it means |
+| --- | --- | --- |
+| One input window | 64 tokens | A short stretch cut from the prepared training text. |
+| One batch | 4 windows | The model checks 256 next-piece predictions together. |
+| Whole short run | 24 updates | 6,144 training prediction positions, including repeated source text. |
+| Each loss measurement | 20 batches per split | 5,120 checked positions in training and 5,120 in validation. |
+
+The windows are sampled with replacement, so the same passage can appear again.
+These totals count work, not unique tokens or distinct facts learned. The fixed
+evaluation seed selects the same window sequence at each measured step when the
+encoded data and recipe match.
+
+The initial measurement is saved with the starting weights. Measuring does not
+advance the training batches or update the weights. Each later measurement is
+saved with its own step. Matching the evaluation recipe and encoded data lets us
+compare prediction loss on the same windows in each split.
+
+Ordinary training runs may have no saved step 0. **Fresh weights** in the One step
+explorer reconstructs a model from its settings and seed in memory. That is a
+useful experiment, but it is not a historical saved checkpoint. In Python,
+`lab.trainer(run_id, step=None)` requests that fresh reconstruction;
+`step=0` loads a guided run's actual initial checkpoint. Older ordinary runs
+without a saved zero retain their earlier `step=0`-means-fresh behaviour.
+
+### Read a comparison without guessing what the numbers mean
+
+The comparison asks both saved models the same question: **given these exact
+input IDs, what piece might come next?** It shows the IDs that actually fit in
+the model's input window. If your prompt is longer, the earliest IDs are dropped;
+both models still receive the same remaining IDs.
+
+```mermaid
+flowchart LR
+  accTitle: The same input tested against two saved models
+  accDescr: One prompt is encoded once with the saved tokeniser. Identical retained IDs go through the earlier and later weights. Each model returns chances for the next token, which are aligned by token ID for comparison.
+  P["Your prompt"] --> T["Saved tokeniser"]
+  T --> I["Same retained IDs"]
+  I --> A["Earlier saved weights"]
+  I --> B["Later saved weights"]
+  A --> C["Earlier next-piece chances"]
+  B --> D["Later next-piece chances"]
+  C --> E["Compare the same token IDs"]
+  D --> E
+```
+
+| Evidence | What to look for | What it cannot establish |
+| --- | --- | --- |
+| Next-piece bars | The same piece can gain or lose probability after training. Both bars use the same scale. | A higher chance does not make a statement true. |
+| One weight | An actual adjustable number in the input lookup table, before and after the updates. | This one number does not explain the whole change; many weights act together. |
+| Training loss | How much penalty the saved model received for predictions on sampled practice text. Lower means it assigned greater probability to the actual next pieces overall. | It is not a percentage of correct answers. |
+| Validation loss | The same kind of measurement on the held-back split. | It does not prove the model can handle new topics or reliably answer questions. |
+| Recorded sample | One continuation drawn from that exact saved model using its recorded prompt and settings. | A fluent-looking sample does not replace evaluation. |
+
+The bars include the leading five pieces from each model. A piece can appear in
+only one model's leading five and still have a non-zero probability under the
+other. The displayed probabilities come from the whole vocabulary; the small
+visible selection does not have to add up to 100%.
+
+**Why compare matched windows?** If you changed both the model and the test text,
+you would not know which change caused a different loss. The lesson checks the
+saved recipe and input identity before claiming the losses use matching windows.
+An unavailable measurement stays unavailable. A sample or loss from a nearby
+step is not a substitute for the selected step.
+
+**Try to predict first.** Choose a short phrase from your training text. Before
+comparing, name the piece you expect to become more likely. Check whether it
+did, then try different text. Keeping the same top choice, producing nonsense,
+or increasing validation loss are all possible results of a short real run.
+
+To repeat this outside the app, see the [standard-tools guide](../standard-tools.md)
+for a separate PyTorch and Transformers project. Keep the data split, tokeniser,
+saved weights and evaluation settings together there too. The mechanism being
+tested is the same: actual optimiser updates followed by measured predictions.
 
 ## The arithmetic
 
@@ -53,6 +190,11 @@ sums.
 
 ## See it
 
+For a short run with permanent saved results, open
+[Short training experiment](http://127.0.0.1:8321/train/lesson). Its run page
+compares actual saved models. This is separate from **One step**, which lets you
+inspect and change a working copy in memory.
+
 Open a [run](http://127.0.0.1:8321/runs) and choose **One step**. Start from **Fresh
 weights** or choose a full checkpoint. A snapshot carries the weights for
 inspection and lacks the optimiser state needed to resume that saved step. The
@@ -71,6 +213,8 @@ the gradients. Use **Reproduce this** to get the current calculation as code.
 - [`server/modellab/training/loop.py`](../../server/modellab/training/loop.py), excerpt `training_step`, clears gradients, computes new ones, clips them and updates weights.
 - [`server/modellab/training/loop.py`](../../server/modellab/training/loop.py), excerpt `optimiser`, defines the AdamW weight groups.
 - [`one_step`](../../server/modellab/training/one_step.py) reuses those operations and keeps the session in memory.
+- [`training/lesson.py`](../../server/modellab/training/lesson.py) defines the saved evaluation recipe used by the training loop. The loop stores each observation with its checkpoint.
+- [`inspect/training_lesson.py`](../../server/modellab/inspect/training_lesson.py) is the server's comparison operation: it opens the selected saved states, checks their identities and measures the same input with each. The browser draws the returned probabilities and weights; it does not invent them.
 
 ## Common misunderstandings
 

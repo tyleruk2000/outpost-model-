@@ -59,6 +59,30 @@ See [Tokens](concepts/tokens.md).
 
 ## 3. Train: the model's settings
 
+**Start with a short experiment.** Open
+[Short training experiment](http://127.0.0.1:8321/train/lesson) to watch one real
+model change. Choose your saved dataset and matching tokeniser. The lesson uses
+24 CPU updates and saves the actual initial model at step 0, then steps 12 and
+24. An **update** is one cycle of predicting, checking against the text and
+adjusting the model's numbers. A **checkpoint** is a saved state of that model.
+
+```mermaid
+flowchart LR
+  accTitle: Why each stage of the short training experiment exists
+  accDescr: Saved text supplies examples. A fixed tokeniser gives their pieces consistent IDs. Training adjusts weights after checking predictions, and saved states let you compare what changed.
+  A["Text: supplies examples"] --> B["Tokeniser: gives pieces stable IDs"]
+  B --> C["Training: checks predictions and adjusts weights"]
+  C --> D["Saved states: let you compare the change"]
+```
+
+The tokeniser's tiny practice lesson does not create a saved dataset or tokeniser.
+Use the saved entries from steps 1 and 2 here. When the run finishes, compare
+the same prompt at 0 and 24, then at 0 and 12. Read the next-piece bars, one
+actual weight, losses and samples together. A changed number is evidence of an
+update; useful language needs its own tests. The
+[training lesson](concepts/one-training-step.md) explains each measurement and
+links to [standard tools outside the app](standard-tools.md).
+
 **Do.** Open [Train](http://127.0.0.1:8321/train), pick a ready dataset and its
 tokeniser, select **Tiny**, then choose **Start training**. Tiny sets 500 steps.
 If another run already owns the training slot, the new run waits in the queue.
@@ -122,11 +146,12 @@ Watch the queue and the step count. Use Pause, Resume or Stop as needed.
 
 ![A run's samples and per-layer statistics](screenshots/runs-samples.png)
 
-**Why.** Each step cuts 32 random windows from the training text, asks the model to
-predict every next token in them, measures how wrong it was (the loss), and moves every
-weight a little to make it less wrong. No rule about words is given; everything comes
-from repeating that. The samples show what the loss means: here is the Tiny run's at
-step 50, 250 and 500:
+**Why.** This example's settings use 32 random windows per update; the short
+training lesson uses 4. The model predicts the next token at each position,
+measures a loss against the actual next pieces and uses gradients to adjust its
+weights. The update aims to reduce that penalty; a later measurement can still
+rise. Patterns in the examples supply the training signal. The Tiny run's
+recorded samples at steps 50, 250 and 500 show its continuations changing:
 
 ```
 step 50:  El ad lrele A d socefs tchr an waie bthfe p aern nry os r agen sind tt flrtre

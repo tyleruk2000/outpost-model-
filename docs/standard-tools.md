@@ -25,6 +25,14 @@ To see these stages in the lab first, use
 [Explore](http://127.0.0.1:8321/explore). The example creates its own files.
 [Script and environment reference](../examples/standard_tools/README.md)
 
+The lab's [Short training experiment](http://127.0.0.1:8321/train/lesson) is a
+visual starting point: it holds the text and tokeniser fixed, saves the actual
+initial model and compares later predictions after 24 real updates. The program
+below uses its own architecture, tokeniser and document split, so its numerical
+results are separate. Both routes let you inspect the same idea: fixed examples
+supply targets, an optimiser changes weights, and held-back text measures how
+those predictions changed. [Read the comparison](concepts/one-training-step.md)
+
 ## Set up the separate environment
 
 Use a terminal on an Apple Silicon Mac or a Linux x86-64 or AArch64 machine

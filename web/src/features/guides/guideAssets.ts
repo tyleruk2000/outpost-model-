@@ -20,12 +20,12 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/hardware.py",
   "../../../../server/modellab/locations.py",
   "../../../../server/modellab/storage.py",
-  "../../../../server/modellab/inspect/{attribution,neuron_lesson,neurons,service,surprise,trace}.py",
+  "../../../../server/modellab/inspect/{attribution,neuron_lesson,neurons,service,surprise,trace,training_lesson}.py",
   "../../../../server/modellab/kinds/{base,gpt_kind,registry}.py",
   "../../../../server/modellab/model/{edits,gpt,sampling}.py",
   "../../../../server/modellab/openai/routes.py",
   "../../../../server/modellab/tokenisers/{base,bpe,char,prompt}.py",
-  "../../../../server/modellab/training/{loop,one_step,schedule,timing}.py",
+  "../../../../server/modellab/training/{lesson,loop,one_step,schedule,timing}.py",
   "../../../../server/tests/{test_examples,test_kinds}.py",
 ], { query: "?raw", import: "default" });
 
