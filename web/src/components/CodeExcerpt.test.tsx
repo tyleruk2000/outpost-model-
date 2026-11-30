@@ -11,6 +11,8 @@ describe("CodeExcerpt", () => {
     fakeFetch({ "/api/source/sample": { body: { name: "sample", file: "server/modellab/model/sampling.py", start_line: 40, code: "a = 1\nb = 2" } } });
     renderWithApp(<CodeExcerpt name="sample" />);
     const code = await screen.findByRole("region", { name: /sampling\.py/ });
+    expect(within(code).getByText("This is part of Model lab’s source.")).toBeVisible();
+    expect(screen.getByText("server/modellab/model/sampling.py")).toBeVisible();
     expect(within(code).getByText("40")).toBeInTheDocument();
     expect(within(code).getByText("41")).toBeInTheDocument();
     expect(code.querySelectorAll(".code-excerpt__text")[1]?.textContent).toBe("b = 2");
@@ -99,6 +101,7 @@ describe("CodeExcerpt", () => {
     });
     renderWithApp(<CodeExcerpt name="sample" />);
     expect(await screen.findByRole("alert")).toHaveTextContent("There is no excerpt called 'sample'.");
+    expect(screen.queryByText("This is part of Model lab’s source.")).not.toBeInTheDocument();
   });
 });
 

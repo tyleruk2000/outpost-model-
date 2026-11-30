@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import TINY_RUN_CONFIG
+from conftest import TINY_RUN_CONFIG, copy_trained_run, running_lab
 from test_runs_api import start, wait_for_status
 
 from modellab.inspect import neurons
@@ -138,13 +138,20 @@ def stream(lab, body: dict) -> list[dict]:
 # panel's route and compares.
 
 
+def tokens_output(shown):
+    ids = [token["id"] for token in shown["tokens"]]
+    position = shown["position"]
+    return {
+        "ids": ids,
+        "tokens": (len(ids), shown["arch"]["block_size"]),
+        "chosen": (position, ids[position], shown["tokens"][position]["text"]),
+    }
+
+
 def check_tokens(printed, lab, run, body):
     shown = post(lab, "/api/inspect", {**body, "parts": []})
-    ids = [token["id"] for token in shown["tokens"]]
-    close(printed["ids"], ids)
-    close(printed["tokens"], (len(ids), shown["arch"]["block_size"]))
-    p = shown["position"]
-    close(printed["chosen"], (p, ids[p], shown["tokens"][p]["text"]))
+    for label, value in tokens_output(shown).items():
+        close(printed[label], value)
 
 
 def check_embeddings(printed, lab, run, body):
@@ -549,9 +556,31 @@ def test_snippets_are_short_and_import_only_the_lab_torch_and_math(executed):
         assert imported <= ALLOWED_IMPORTS, (case, imported)
         lines = code.splitlines()
         assert len(lines) <= 30, (case, len(lines), code)
-        assert code.startswith("# Run in the repository's server folder: `cd server && uv run python`"), case
-        assert "MODELLAB_DATA" in code.splitlines()[0]
+        preamble = lines[0]
+        assert preamble.startswith("# In Terminal, from the server folder of this Model lab checkout,"), case
+        assert "run uv run --offline --no-sync python <filename>.py." in preamble, case
+        assert "This program opens the lab data folder named below." in preamble, case
         assert answer["expects"].startswith("Prints"), case
+
+
+def test_generated_tokens_run_as_a_saved_file(tmp_path, trained_files):
+    with running_lab(tmp_path / "learner's lab data") as lab:
+        run = copy_trained_run(trained_files, lab)
+        body = {"run_id": run["id"], "step": run["steps_available"][-1], "text": PROMPT, "position": 6}
+        snippet = post(lab, "/api/snippets/tokens", body)
+        expected = tokens_output(post(lab, "/api/inspect", {**body, "parts": []}))
+
+    practice = tmp_path / "learner's practice files"
+    practice.mkdir()
+    programme = practice / "tokens.py"
+    programme.write_bytes(snippet["code"].encode("utf-8"))
+    env = {key: value for key, value in os.environ.items() if key != "MODELLAB_DATA"}
+    done = subprocess.run(
+        [sys.executable, str(programme)], cwd=SERVER, env=env,
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert parse(done.stdout) == expected
 
 
 # Hostile and odd requests.

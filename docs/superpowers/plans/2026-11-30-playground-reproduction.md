@@ -71,7 +71,7 @@ They can land independently once their file owners release their paths.
   `api/types.ts`, the route, request and result JSON stay as they are.
   No new file or general recipe abstraction is needed.
 
-- [ ] **Start with failing tests.** In `ReproduceThis.test.tsx`, add
+- [x] **Start with failing tests.** In `ReproduceThis.test.tsx`, add
   `shows a saved-file workflow for the requested programme`. Assert the
   collapsed panel makes no request. Open with Enter, assert a
   **Run this yourself** heading, separate Terminal/editor/Python instructions,
@@ -85,11 +85,11 @@ They can land independently once their file owners release their paths.
   and missing-source behaviour. Adapt the existing preamble assertion in
   `test_snippets.py` to require the saved-file command, with `<filename>.py`
   as a deliberate comment placeholder, and the embedded lab folder explanation.
-- [ ] **Run red.** From `web/`, `pnpm exec vitest run src/components/ReproduceThis.test.tsx src/components/CodeExcerpt.test.tsx src/features/guides/Guides.test.tsx`.
+- [x] **Run red.** From `web/`, `pnpm exec vitest run src/components/ReproduceThis.test.tsx src/components/CodeExcerpt.test.tsx src/features/guides/Guides.test.tsx`.
   From `server/`, `uv run pytest tests/test_snippets.py -q`.
   Confirm the assertions fail for the former paste instructions and absent
   reading cues, rather than an unrelated build failure.
-- [ ] **Implement the saved-file presentation.** Put the working directory,
+- [x] **Implement the saved-file presentation.** Put the working directory,
   one-time setup, two shell blocks and editor cue where the old REPL directions
   appeared. Use the exact quoted expansion in the design. Explain the optional
   absolute checkout path entry and tell the learner to keep the terminal open
@@ -100,14 +100,14 @@ They can land independently once their file owners release their paths.
   for `loss_curve` and `one_step`. Explain that snapshots lack optimiser
   state, and direct the learner to reselect a still-available compatible step
   if access fails. Keep the shell and Python copying clearly labelled.
-- [ ] **Align the generated file and source readers.** Keep the comment a
+- [x] **Align the generated file and source readers.** Keep the comment a
   single line because template size tests cover complete listings. Use
   `# In Terminal, from the server folder of this Model lab checkout, run uv run --offline --no-sync python <filename>.py. This program opens the lab data folder named below.`
   Excerpt cue **This is part of Model lab’s source.** Place it with the
   source in the existing disclosure. Guide Source cue **Read this file from
   the Model lab checkout. Use the guide for instructions to run an example.**
   Keep all fetch, focus, highlighted line and exact-path allowlist behaviour.
-- [ ] **Save and execute one real programme.** Extend `test_snippets.py`
+- [x] **Save and execute one real programme.** Extend `test_snippets.py`
   with `test_generated_tokens_run_as_a_saved_file`. Start the existing
   `running_lab(data_dir)` test fixture under a fresh path containing a space
   and an apostrophe. Make a real small trained GPT or copy the existing real
@@ -123,7 +123,7 @@ They can land independently once their file owners release their paths.
   a path containing those characters. Use the normal test fixture and
   installed server runtime. No public practice server infrastructure is
   needed in this batch.
-- [ ] **Run green and independently review.** Repeat focused commands.
+- [x] **Run green and independently review.** Repeat focused commands.
   In the built app, open a real Tokens disclosure via keyboard from disposable
   data and verify order, the two distinguishable code kinds and 390 px layout.
   Check both themes and one desktop viewport. Re-run the shared gates below.

@@ -53,6 +53,8 @@ it("follows a table-of-contents link to a focusable heading", async () => {
 it("opens known source and focuses the selected line", async () => {
   open("/guides/source/server/modellab/model/gpt.py#L8-L12");
   expect(await screen.findByRole("heading", { name: "gpt.py", level: 1 })).toBeVisible();
+  expect(screen.getByText("server/modellab/model/gpt.py")).toBeVisible();
+  expect(screen.getByText("Read this file from the Model lab checkout. Use the guide for instructions to run an example.")).toBeVisible();
   expect(document.getElementById("L8")).toHaveFocus();
   expect(document.getElementById("L12")).toHaveAttribute("data-selected", "true");
   expect(document.querySelector("#L8 .source-string")).toBeVisible();
@@ -65,5 +67,6 @@ it("opens known source and focuses the selected line", async () => {
 it("explains an unknown source path and links back to Guides", () => {
   open("/guides/source/server/modellab/config.py");
   expect(screen.getByText("Source unavailable")).toBeVisible();
+  expect(screen.queryByText(/Read this file from the Model lab checkout/)).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Guide contents" })).toHaveAttribute("href", "/guides");
 });

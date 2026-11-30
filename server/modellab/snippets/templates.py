@@ -3,9 +3,8 @@
 Each template takes a `Filled` (every value already checked by `routes.py`) and
 returns `(code, expects)`: the program, about 25 lines or fewer, and a sentence saying
 what it prints. A program
-- starts with a comment saying how to run it (from the repository's `server` folder
-  with `uv run python`) and opens the data folder the lab is using (its
-  `MODELLAB_DATA`), named in the code;
+- starts with a comment saying how to run it as a saved file from the repository's
+  `server` folder and opens the data folder the lab is using, named in the code;
 - imports only `modellab.lab`, `torch` and `math`, and reaches everything else through
   the loaded model (`gpt.blocks[0].attn`...), so it shows the model's own code at work;
 - does the panel's arithmetic in the panel's order, with one comment per idea, and
@@ -129,8 +128,8 @@ def _what(f: Filled) -> str:
 
 
 RUN_THIS = (
-    "# Run in the repository's server folder: `cd server && uv run python`, then paste. "
-    "It opens the lab's data folder (MODELLAB_DATA), named below."
+    "# In Terminal, from the server folder of this Model lab checkout, run uv run --offline --no-sync python <filename>.py. "
+    "This program opens the lab data folder named below."
 )
 
 

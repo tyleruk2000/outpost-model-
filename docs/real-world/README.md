@@ -52,6 +52,7 @@ ranking, a cited draft and repeatable checks.
 | [8. Serving and operations](serving.md) | Read a stream, manage busy workers and trace a slow request. |
 | [9. Build a small end-to-end project](first-project.md) | Put search, citations and an optional local model together in small increments. |
 | [10. AI-assisted coding](ai-assisted-coding.md) | Plan and verify changes, and audit integration, codebase health and product quality. |
+| [11. Data platforms and open-source tools](data-platforms.md) | Place Spark, Delta Lake, MLflow and managed Databricks features in a real data-to-model workflow. |
 
 ## Where an exercise runs
 

@@ -74,6 +74,7 @@ function SourceCode({ path, text }: { path: string; text: string }) {
     {hash && !selection && <p role="status">That source line or section is unavailable in this version.</p>}
     <details className="source-disclosure" key={hash} open>
       <summary>Read {name} · {count} {count === 1 ? "line" : "lines"}</summary>
+      <p className="code-excerpt__header">Read this file from the Model lab checkout. Use the guide for instructions to run an example.</p>
       <SourceListing source={text} language={name.split(".").at(-1) ?? ""}
         selected={selection ? first : undefined} selectedEnd={selection ? last : undefined}
         guideFile label={`Source of ${name}`} />

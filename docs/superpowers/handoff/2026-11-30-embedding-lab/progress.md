@@ -407,3 +407,14 @@ independent review. The MiniLM adaptation plan is now durable at
 `docs/superpowers/plans/2026-11-30-minilm-adaptation.md`; it is a controller
 implementation proposal and has not yet run training. Keep its numerical,
 queue/RunStore and UI completion boundaries explicit.
+
+
+Controller combined manual/docs gate passed on the frozen candidate: 2,613
+server tests and five skips (205.61 seconds), 1,161 web tests in 93 files,
+TypeScript, production build, and all 36 Chromium journeys (1.8 minutes),
+including the additional seven-diagram layout check. All 15 product and
+learner-document paths match the tested candidate byte for byte. The independent
+README review passed, including its actual screenshot and availability caveats.
+Batch 1 is complete; Batches 2–4 remain pending. The hosted-platform explanatory
+chapter is complete, while Spark, Delta and MLflow integration tickets remain
+open until their own actual workflows pass. This increment is ready to release.

@@ -48,6 +48,7 @@ export function CodeExcerpt({ name, highlightLine, disclosureTitle }: { name: Ex
       </summary>
       {visibleSelection === selection && excerpt && <section className="code-excerpt" aria-label={`${excerpt.file}, from line ${excerpt.start_line}`}>
         <header className="code-excerpt__header">
+          <span>This is part of Model lab’s source.</span>
           <span className="code-excerpt__line-ref">from line {excerpt.start_line}{marked ? ` · line ${highlightLine} marked` : ""}</span>
         </header>
         <SourceListing source={excerpt.code} language="python" start={excerpt.start_line} lineNumbers={excerpt.line_numbers} selected={highlightLine} />

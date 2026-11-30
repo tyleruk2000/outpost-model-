@@ -406,6 +406,22 @@ Each file opens with a plain account of what it does. The rest of the server (ro
 storage, the training worker, inspection) is ordinary application code; the
 [architecture guide](docs/architecture.md) maps it.
 
+### Run a displayed calculation yourself
+
+On a supported GPT inspection panel, open **Reproduce this in Python**. The
+expanded instructions show three stages: prepare the tools in Terminal, save
+the complete programme in a plain-text editor, then run that file in Terminal.
+It names the working folder, setup command, filename, expected output and
+recovery steps. The generated programme uses the selected run and inputs.
+
+![The three-stage Terminal and editor workflow for running a real selected-token calculation](docs/screenshots/run-this-yourself.png)
+
+Use the machine that can read the data paths written in the programme. The
+lab server can be stopped while the file runs. Some calculations also need
+the saved dataset splits and may prepare encoded token files. Implementation
+excerpts are labelled as source to read; they are not automatically complete
+programmes. The wider playground-specific terminal lessons remain in progress.
+
 ## Documentation
 
 - [Walkthrough](docs/walkthrough.md) follows a first model and shows the app.
@@ -413,6 +429,9 @@ storage, the training worker, inspection) is ordinary application code; the
   their code and screens.
 - [Real-world AI systems](docs/real-world/README.md) follows documents through
   search and cited chat, with examples for training, tools, evaluation and serving.
+- [Data platforms](docs/real-world/data-platforms.md) uses seven diagrams to
+  explain Spark, Delta Lake, MLflow and managed Databricks features. It marks
+  the optional local integrations still being built.
 - [Data pipeline](docs/data-pipeline.md), [Downloads and tasks](docs/downloads-and-tasks.md)
   and [Storage and training time](docs/storage-and-timing.md) explain the path from
   source files to saved weights.

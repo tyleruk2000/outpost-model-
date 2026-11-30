@@ -47,6 +47,10 @@ The parts that work together to make an application, from the weights that score
 
 A folder for a run’s saved checkpoints and snapshots. The run’s charts and settings stay in the lab’s data folder. The lab records an identifier in a marker file so it can tell whether the configured folder is on the expected archive.
 
+### Artifact
+
+A file deliberately saved with an experiment, such as a chart, report or model. An artifact is different from a numeric metric. See [data platforms](real-world/data-platforms.md).
+
 ### Artificial intelligence (AI)
 
 A broad name for systems that perform tasks such as recognition, prediction or generation. Machine learning is one approach to building such systems. This lab focuses on a small text-generating model. See [the learning path](learning-path.md).
@@ -198,6 +202,13 @@ A continuation generated from the messages a program sends to a model. The lab r
 
 A rule that converts a list of messages and roles into the sequence of text or tokens a particular model expects. The lab can read a supported conversation column as text when building a dataset.
 
+### Checkout
+
+A local copy of a project's files at a particular version. Running a saved
+Model lab example needs the matching checkout and its installed packages,
+as well as access to the data files named in the example. See
+[development setup](../CONTRIBUTING.md#set-up).
+
 ### Checkpoint
 
 A saved copy of a run at one step: the weights, the optimiser's running averages and
@@ -228,6 +239,10 @@ A model that predicts a category for an input, such as a topic label for a docum
 ### Cleaning funnel
 
 The passage counts before and after each selected cleaning step, in the order the lab applied them. A step can change text while leaving the number of passages unchanged.
+
+### Compute
+
+The processing resources that execute a program: for example CPU cores, memory or GPUs. A hosted platform can provide and manage these resources for a job. See [data platforms](real-world/data-platforms.md).
 
 ### Configuration (configurations)
 
@@ -287,6 +302,14 @@ A platform used by PyTorch to run supported operations on NVIDIA GPUs. Availabil
 
 Running copies of a model on different devices with different parts of a training batch, then combining the gradients for an update. Other techniques can also divide the model and its saved training state. Model lab does not run distributed training. See [GPU infrastructure](concepts/gpu-infrastructure.md).
 
+### Databricks
+
+A managed platform for data processing and AI development. It can host workflows using tools such as Spark, Delta Lake and MLflow; those open-source projects can also run independently. See [data platforms](real-world/data-platforms.md).
+
+### DataFrame
+
+A table with named columns and defined types. PySpark lets a Python program describe operations on these tables for Spark to execute. See [data platforms](real-world/data-platforms.md).
+
 ### Dataset (`dataset_id`)
 
 *(setting)* A collection of text with training and validation splits. A dataset can
@@ -321,6 +344,10 @@ optimiser's running averages. See [the optimiser](concepts/optimiser-and-learnin
 
 Detecting and removing repeated material. The lab can check for exact or near-duplicate passages when you choose those cleaning steps. The cleaning counts show how many passages each selected step kept.
 
+### Delta Lake
+
+An open-source table format and tools that use a transaction log to identify committed table states. Older versions can be read while the required history and files remain available. See [data platforms](real-world/data-platforms.md).
+
 ### Device (`device`)
 
 *(setting)* Where the arithmetic is done: `cpu`, `mps` (a Mac's graphics processor) or
@@ -354,6 +381,10 @@ A tool for building application images and running them as containers. It is an 
 
 A word-processing document format. The lab reads the document text inside the file and keeps paragraph breaks.
 
+### Driver and executor (Spark)
+
+The driver coordinates a Spark application. Executors perform assigned work. Local mode can run the work on one computer; cluster mode uses assigned machines. See [data platforms](real-world/data-platforms.md).
+
 ### Dropout (`dropout`)
 
 *(setting)* The fraction of values zeroed at random during training, so the model cannot
@@ -364,6 +395,12 @@ lean on any single one; it is off when evaluating and generating. See
 
 A vector of `C` numbers standing for a token or a position, looked up from a learned
 table. See [embeddings](concepts/embeddings.md).
+
+### Encoded cache
+
+Saved token IDs calculated from a dataset using a particular tokeniser. Reusing
+these files avoids converting the same text again. They are prepared data,
+not model weights. See [the data pipeline](data-pipeline.md).
 
 ### Entropy (attention entropy)
 
@@ -461,6 +498,10 @@ For *N* held-back targets, multiply the probabilities assigned to their actual n
 
 A file format for storing model weights and details a runtime needs to read them, including the token vocabulary. See the [checkpoint export experiment](export-for-ollama.md).
 
+### Governance
+
+Rules and records for who can access data or models, how they may be used and where they came from. A catalogue can help enforce access and record lineage, but people still choose the policies. See [data platforms](real-world/data-platforms.md).
+
 ### GPU
 
 A processor suited to many parallel numerical calculations. It can speed up suitable model workloads; it does not automatically improve prediction quality. See [the learning path](learning-path.md).
@@ -535,10 +576,18 @@ A text file with a separate JSON value on each line. The lab reads lines contain
 The vector a token offers to be matched against queries in attention: "what do I
 contain?". See [attention](concepts/attention.md).
 
+### JVM (Java virtual machine)
+
+The program that runs Java-compatible code. Spark’s execution engine uses a JVM, including when its instructions come from a PySpark program. See [data platforms](real-world/data-platforms.md).
+
 ### Key-value cache (KV cache)
 
 The keys and values attention made for earlier tokens, kept between generation steps so
 each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
+
+### Lakeflow Jobs
+
+Databricks’ service for scheduling and coordinating tasks and their dependencies. A task can run code; the job defines when it runs and what must happen first. See [data platforms](real-world/data-platforms.md).
 
 ### Largest gradient (the weight with the largest gradient)
 
@@ -626,6 +675,10 @@ A record describing a set of files. The dataset manifest lists the split, byte c
 
 A protocol through which applications can discover and call tools. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
 
+### Medallion architecture
+
+A data-design pattern separating retained source records, validated records and outputs prepared for particular uses. These stages are often called bronze, silver and gold; the names alone do not establish data quality. See [data platforms](real-world/data-platforms.md).
+
 ### Memory mapping
 
 Reading a file through a range of virtual memory addresses. The lab can use a read-only mapping for large token shards so the loader can request windows of token IDs without first reading the entire split into an array.
@@ -634,6 +687,14 @@ Reading a file through a range of virtual memory addresses. The lab can use a re
 
 One learned step of byte-pair encoding: a pair of neighbouring tokens that becomes a new
 token with id `256 + i`. See [tokens](concepts/tokens.md).
+
+### Metric
+
+A recorded measurement, such as loss or a search success rate. Its meaning depends on the evaluation examples, calculation and denominator. See [data platforms](real-world/data-platforms.md).
+
+### MLflow
+
+Open-source tools for recording experiments, evaluating models and managing model-related information. It can run locally or as part of a hosted service. See [data platforms](real-world/data-platforms.md).
 
 ### Model digest
 
@@ -719,6 +780,10 @@ A transformation that is not one straight-line relationship for all inputs. Neur
 
 The size of a vector or tensor: the square root of the sum of its numbers squared.
 See [the residual stream](concepts/residual-stream.md).
+
+### Notebook
+
+A document containing executable code cells and their outputs, often mixed with explanation. The attached runtime executes those cells; the document itself is not a model. See [data platforms](real-world/data-platforms.md).
 
 ### Observed first body byte
 
@@ -807,6 +872,10 @@ Its previous training does not establish performance on your own task. See
 ### Private dataset
 
 A dataset marked as containing private writing. The lab records the mark on runs trained on it so it can warn before sharing. A model can reproduce words from its training data.
+
+### PySpark
+
+The Python interface to Apache Spark. Python describes the operations; Spark executes the data-processing work. See [data platforms](real-world/data-platforms.md).
 
 ### Query
 
@@ -963,6 +1032,10 @@ OpenAI-compatible API puts any system messages first, as plain lines. See
 
 Testing a model on the job an application needs it to perform, using suitable examples and measures. Low next-token loss alone does not establish correct answers, good retrieval or reliable instruction following. See [standard tools](standard-tools.md).
 
+### Spark (Apache Spark)
+
+An open-source engine for data processing, including table operations. It can execute locally or across a cluster. Using Spark to prepare examples does not itself train a language model. See [data platforms](real-world/data-platforms.md).
+
 ### Temperature
 
 A positive number used to divide scores before softmax: below 1 sharpens the
@@ -975,9 +1048,19 @@ and [encoder training](embedding-training.md).
 
 Dividing a tensor operation, such as a large matrix multiplication, across devices. The devices must exchange intermediate results, so communication bandwidth and latency matter as well as arithmetic speed. See [GPU infrastructure](concepts/gpu-infrastructure.md).
 
+### Terminal
+
+An application where you type commands and read their output. Shell commands
+can start Python, which then executes a saved `.py` file. A Terminal command
+and Python code belong in different places. See [development setup](../CONTRIBUTING.md#set-up).
+
 ### Test set
 
 Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. This lab records training and validation splits; it does not automatically create a separate final test split. See [the learning path](learning-path.md).
+
+### Time travel (tables)
+
+Reading a particular earlier table version. It requires that version’s necessary log and data files to remain available; it is not an unlimited backup. See [data platforms](real-world/data-platforms.md).
 
 ### Timeline
 
@@ -1034,6 +1117,10 @@ is trained on. See [loss and gradients](concepts/loss-and-gradients.md).
 
 The files of token numbers a run reads for its training and validation batches. Putting these files on a second drive leaves the original text where it was.
 
+### Transaction log
+
+A record of committed changes. Delta Lake uses its transaction log to identify the data files and metadata that belong to each table version. See [data platforms](real-world/data-platforms.md).
+
 ### Unembedding (output projection, `head`)
 
 The last step of the model: the final layer norm, then a projection from `C` numbers to
@@ -1062,6 +1149,10 @@ A visible character can involve more than one code point, such as a letter
 followed by a combining accent. A Unicode number, a byte value and a learned
 token ID are different labels even when some of their numbers coincide.
 
+### Unity Catalog
+
+A catalogue and governance system for data and AI assets. Databricks provides a managed service, and a separate open-source implementation is available. Their capabilities and setup are not interchangeable. See [data platforms](real-world/data-platforms.md).
+
 ### Unknown token
 
 Id 0 of the character tokeniser, shown as `�`: any character not seen in the training
@@ -1070,6 +1161,13 @@ text. BPE has none. See [tokens](concepts/tokens.md).
 ### UTF-8
 
 A way to encode Unicode text as bytes. A Unicode code point uses one to four bytes, so a byte-pair token can hold only part of it. Decoding the complete sequence of token bytes can recover a character even when an individual piece shows a replacement mark. See [tokens](concepts/tokens.md).
+
+### uv
+
+A tool for installing a project's Python packages and running its Python
+commands. `uv sync --locked` prepares the versions recorded in its lockfile;
+`uv run --offline --no-sync` uses the prepared environment without installing
+packages. See [development setup](../CONTRIBUTING.md#set-up).
 
 ### Validation split (validation)
 
