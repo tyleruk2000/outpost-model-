@@ -1,0 +1,1247 @@
+{
+  "selection_version": "outpost-docs-selection-v1",
+  "review_status": "agent_reviewed_pending_independent_review",
+  "source": {
+    "namespace": "outpost-docs",
+    "git_revision": "2ff2e7f16f9c621bedce2c154d15fdc171b2ce92",
+    "document_root": "docs",
+    "licence": {
+      "spdx_id": "MIT",
+      "path": "LICENSE",
+      "oid": "c02b0d0c04f3a1fa4643d630c44995f3517389a4",
+      "bytes": 1068,
+      "sha256": "3d131d62d2aed44f17893f325cfda6c2028c2c2cb395e75a7584df284f42c018",
+      "notice": "MIT License\n\nCopyright (c) 2026 tyleruk2000\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+    }
+  },
+  "policy": {
+    "revision_resolution": "Explicit local staging only. Resolve paths from this exact commit; never read the working tree, follow links, fetch missing objects or substitute another revision. Verify a regular .md tree entry and all three pinned values before preserving its original bytes. Use fixed argv, bounded reads and a local Git environment with network protocols, replacement objects, hooks and lazy fetch disabled. Keep the whole unchanged LICENSE with the source records and in exports that copy them.",
+    "excluded_inputs": "Every path outside the exact retained list is ineligible. No globs, linked targets, sibling data, content library, development notes, tests, benchmark assets, evaluation write-ups, sealed questions, prompt suites, scores, images or books. Of the planned 91 pinned docs Markdown paths, 77 were excluded by allowlist before reading, and four more failed whole-blob review. Unlisted paths outside that inventory were not enumerated.",
+    "section_boundaries": "Match the full case-sensitive ATX heading path on its exact pinned file. Occurrence is 1-based for identical full paths in document order, outside fenced code; every selected entry presently uses 1. The direct body ends before the next ATX heading at any depth. Selecting a parent does not select a descendant; selecting a child does not require selecting the parent’s body. Preserve original byte spans and make headings available only as query/provenance, outside positive model input.",
+    "weak_heading_version": "weak-heading-v1",
+    "positive_provenance": "weak_heading",
+    "positive_grade": 2,
+    "positive_policy": "Use the leaf heading as the single weak query for the selected section. Drop heading lines and the standalone normalised document title/current heading from positive model text. Reject any proposed positive whose whole heading phrase survives or whose trimmed body is under 40 UTF-8 bytes. Grade only chunks that support the query on their own and retain multiple such chunks as positives. Keep queries without a supported body out of scoring. Keep each family in its assigned split, verify source/text hashes and check flaggable near matches and duplicates before freezing rows.",
+    "evaluation_policy": "Keep validation and final query/passage inventories separate and mark coverage partial. Missing grades do not assign relevance or establish a no-answer. Hold final out of model and setting selection.",
+    "review_provenance": "Agent source and section review for Phase 4A. These decisions require independent manifest and scope review before staging. Section selections and negative candidates are not independent human judgements. The review opened the candidate blobs and LICENSE only, with no access to external linked sources. This is source eligibility review.",
+    "measurement_policy": "The counts here concern exact source bytes, files and selected headings. Measuring chunks, skipped candidate passages, scored queries and eligible training examples belongs to the implemented run."
+  },
+  "counts": {
+    "pinned_docs_metadata_from_planning": {
+      "markdown_files": 91,
+      "bytes": 1289315
+    },
+    "opened_document_candidates": {
+      "files": 14,
+      "bytes": 82754
+    },
+    "retained_documents": {
+      "files": 10,
+      "bytes": 57592,
+      "selected_headings": 34,
+      "unselected_headings": 43
+    },
+    "excluded_candidate_documents": {
+      "files": 4,
+      "bytes": 25162,
+      "headings": 34
+    },
+    "excluded_unlisted_markdown": {
+      "files": 77,
+      "bytes": 1206561
+    },
+    "excluded_pinned_docs_markdown_total": {
+      "files": 81,
+      "bytes": 1231723
+    },
+    "retained_by_split": {
+      "train": {
+        "files": 4,
+        "bytes": 20987,
+        "families": [
+          "maps",
+          "reading",
+          "household-records"
+        ],
+        "selected_headings": 9
+      },
+      "validation": {
+        "files": 5,
+        "bytes": 32711,
+        "families": [
+          "maintenance",
+          "orientation"
+        ],
+        "selected_headings": 22
+      },
+      "final": {
+        "files": 1,
+        "bytes": 3894,
+        "families": [
+          "messages"
+        ],
+        "selected_headings": 3
+      }
+    }
+  },
+  "retained_files": [
+    {
+      "path": "docs/map-getting-around.md",
+      "oid": "303763888d090e65ca41886d063b85f6f0902199",
+      "bytes": 6306,
+      "sha256": "82eea6394c679c7dd20111ad9124f249dea1d804d6fde875d5a8e230ff25a400",
+      "family": "maps",
+      "split": "train",
+      "provenance_review": "Original product instructions and example road labels. Tobler is cited as the name of the method; the text describes the app’s pace calculations and limitations, with no source passage or coefficients copied from a cited publication detected.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Road routes, reach, walking and cycling"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "positive_basis": "The opening describes directions, travel modes and areas accessible within a time limit."
+        },
+        {
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here",
+            "On foot, over the terrain"
+          ],
+          "occurrence": 1,
+          "heading_line": 47,
+          "positive_basis": "The body explains how terrain, slope, paths and assumed pace shape the estimated walking area and its printed rings."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Road routes"
+          ],
+          "occurrence": 1,
+          "heading_line": 5,
+          "reason": "The section repeats its title in the body and in a documentation link."
+        },
+        {
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here"
+          ],
+          "occurrence": 1,
+          "heading_line": 21,
+          "reason": "The body repeats the full control label in its opening and link, creating a direct heading match."
+        },
+        {
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Walking and cycling"
+          ],
+          "occurrence": 1,
+          "heading_line": 66,
+          "reason": "The full title recurs in control labels and status messages."
+        }
+      ]
+    },
+    {
+      "path": "docs/epub.md",
+      "oid": "41c077b7f34dc7f33a0f21a4e385acc383de7ec1",
+      "bytes": 3445,
+      "sha256": "6854b6117b094094ff2fbaca082fcb8a9dd64705ebdacc8572363a507f3afa31",
+      "family": "reading",
+      "split": "train",
+      "provenance_review": "Original reader instructions and limits. There is no book text, cover image or external example in the blob.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Reading EPUB books",
+            "What you see, and what you do not"
+          ],
+          "occurrence": 1,
+          "heading_line": 23,
+          "positive_basis": "The reader preserves document structures while substituting its own layout and omitting unsupported content."
+        },
+        {
+          "heading_path": [
+            "Reading EPUB books",
+            "Books that cannot be read"
+          ],
+          "occurrence": 1,
+          "heading_line": 60,
+          "positive_basis": "The body describes behaviour for protected, damaged and irregular archives, including recovery of available plain text."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Reading EPUB books"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "reason": "The title has no direct body."
+        },
+        {
+          "heading_path": [
+            "Reading EPUB books",
+            "Using it"
+          ],
+          "occurrence": 1,
+          "heading_line": 3,
+          "reason": "An identical generic heading occurs in OCR and Compass."
+        },
+        {
+          "heading_path": [
+            "Reading EPUB books",
+            "Limits"
+          ],
+          "occurrence": 1,
+          "heading_line": 46,
+          "reason": "An identical generic heading occurs in OCR and Messages."
+        }
+      ]
+    },
+    {
+      "path": "docs/ocr.md",
+      "oid": "acf86edcf3a83e7fe915b32f910c68cb4a7ce581",
+      "bytes": 2858,
+      "sha256": "b8defb348047b56e5308c81d93f0c9d9482341fe7507cf3c5a50000ecbecf386",
+      "family": "reading",
+      "split": "train",
+      "provenance_review": "Original product prose and a local settings example. Tesseract links name the sources of optional language data. No language file or external instructions were retrieved.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Scanned pages and images (OCR)"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "positive_basis": "The opening explains local text extraction from image-only material, its default setting and its trade-offs."
+        },
+        {
+          "heading_path": [
+            "Scanned pages and images (OCR)",
+            "Other languages"
+          ],
+          "occurrence": 1,
+          "heading_line": 45,
+          "positive_basis": "The body explains the English default and how extra local recognition data is configured."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Scanned pages and images (OCR)",
+            "Using it"
+          ],
+          "occurrence": 1,
+          "heading_line": 9,
+          "reason": "An identical generic heading occurs in the EPUB and Compass guides."
+        },
+        {
+          "heading_path": [
+            "Scanned pages and images (OCR)",
+            "What to expect"
+          ],
+          "occurrence": 1,
+          "heading_line": 24,
+          "reason": "The heading is too general without the document title."
+        },
+        {
+          "heading_path": [
+            "Scanned pages and images (OCR)",
+            "Limits"
+          ],
+          "occurrence": 1,
+          "heading_line": 30,
+          "reason": "An identical generic heading occurs in EPUB and Messages."
+        }
+      ]
+    },
+    {
+      "path": "docs/household-papers.md",
+      "oid": "819aaa802677b7963b5347372b79064559a71d59",
+      "bytes": 8378,
+      "sha256": "c9530ce97387358eaa73b7dac0b63b14fce9747fe0a9d83921f03c642873d641",
+      "family": "household-records",
+      "split": "train",
+      "provenance_review": "Original product descriptions and illustrative UI examples. No identifiable household record, actual medical details or copied external prose was detected.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Medical sheets",
+            "Who can read a sheet"
+          ],
+          "occurrence": 1,
+          "heading_line": 27,
+          "positive_basis": "The body explains access from the network, optional search and model access, and the behaviour of locked records."
+        },
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Several households"
+          ],
+          "occurrence": 1,
+          "heading_line": 118,
+          "positive_basis": "The body describes per-household scoping for plans, printed records and copies saved on a device."
+        },
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "On paper together"
+          ],
+          "occurrence": 1,
+          "heading_line": 139,
+          "positive_basis": "The body explains how to assemble and print multiple preparedness records in a single binder."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "reason": "The introduction only points to three screens and gives little standalone support."
+        },
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Medical sheets"
+          ],
+          "occurrence": 1,
+          "heading_line": 6,
+          "reason": "The body repeats the label and includes an illustrative countdown whose numbers do not demonstrate the stated rate."
+        },
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Medical sheets",
+            "Encrypting a sheet"
+          ],
+          "occurrence": 1,
+          "heading_line": 42,
+          "reason": "The title appears as a sentence opening in the body."
+        },
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Medical sheets",
+            "On a phone"
+          ],
+          "occurrence": 1,
+          "heading_line": 66,
+          "reason": "The heading describes a device without identifying what the passage explains."
+        },
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Keeping in touch"
+          ],
+          "occurrence": 1,
+          "heading_line": 76,
+          "reason": "The heading is repeated as the feature label."
+        },
+        {
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Grab cards"
+          ],
+          "occurrence": 1,
+          "heading_line": 97,
+          "reason": "The heading is repeated as the feature label."
+        }
+      ]
+    },
+    {
+      "path": "docs/downloads-and-tasks.md",
+      "oid": "0fcd33c662c8a72cf58376d6eded5f10bb6828e5",
+      "bytes": 4204,
+      "sha256": "227c278a54368fe6420ff180e57819ef1be7bd77e5e75491fe4a16eba61c7606",
+      "family": "maintenance",
+      "split": "validation",
+      "provenance_review": "Original screen and behaviour descriptions, including examples of first-party states. References to search jobs describe task administration.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Downloads and tasks",
+            "Tasks",
+            "A task's page"
+          ],
+          "occurrence": 1,
+          "heading_line": 46,
+          "positive_basis": "The body explains the progress, timing, history and retry information on the detail view."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Downloads and tasks"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "reason": "The body repeats the screen label."
+        },
+        {
+          "heading_path": [
+            "Downloads and tasks",
+            "Downloads"
+          ],
+          "occurrence": 1,
+          "heading_line": 16,
+          "reason": "The heading is a generic word repeated in the body."
+        },
+        {
+          "heading_path": [
+            "Downloads and tasks",
+            "Tasks"
+          ],
+          "occurrence": 1,
+          "heading_line": 32,
+          "reason": "The heading is a generic word repeated in the body."
+        }
+      ]
+    },
+    {
+      "path": "docs/storage.md",
+      "oid": "f1bfee145db9d69fb78db386b1fbf3dca470158e",
+      "bytes": 17195,
+      "sha256": "e41c9f4e9ff4cdf1d226f1d7b68ccf80b4f53bf305854f4379506ca2efce0ab7",
+      "family": "maintenance",
+      "split": "validation",
+      "provenance_review": "Original storage documentation. The raw examples use illustrative paths, addresses and variable names; no credentials, third-party source block or user record was detected. Sections containing deployment recipes are excluded from extraction.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Storage",
+            "Two kinds of place"
+          ],
+          "occurrence": 1,
+          "heading_line": 3,
+          "positive_basis": "The body distinguishes the database and application files from content folders on storage roots."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Adding a location"
+          ],
+          "occurrence": 1,
+          "heading_line": 19,
+          "positive_basis": "The body covers setup, overlap checks, default placement and when a location can be removed."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "The marker file and reconnecting"
+          ],
+          "occurrence": 1,
+          "heading_line": 38,
+          "positive_basis": "The body explains how identifiers recognise moved storage and what happens when a copy or different drive is found."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "The marker file and reconnecting",
+            "Moving a library to another disk or folder"
+          ],
+          "occurrence": 1,
+          "heading_line": 55,
+          "positive_basis": "The steps describe preserving the hidden identifier while moving the folder under a configured root."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "What happens when a drive is unplugged"
+          ],
+          "occurrence": 1,
+          "heading_line": 63,
+          "positive_basis": "The body explains the effect of an unavailable disk on opening documents, transfers and deletion."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "What happens when a drive is unplugged",
+            "A network share whose server is switched off"
+          ],
+          "occurrence": 1,
+          "heading_line": 72,
+          "positive_basis": "The body gives timeout, isolation and recovery behaviour when a share stops answering."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Connecting a network share"
+          ],
+          "occurrence": 1,
+          "heading_line": 85,
+          "positive_basis": "The body distinguishes the Mac connection action from instructions to mount elsewhere."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "External USB drives"
+          ],
+          "occurrence": 1,
+          "heading_line": 149,
+          "positive_basis": "The body describes making removable storage visible and notes differences between installations."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Moving collections and documents"
+          ],
+          "occurrence": 1,
+          "heading_line": 158,
+          "positive_basis": "The body explains the checked transfer, overwrite and interruption behaviour for content moves."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Checking files"
+          ],
+          "occurrence": 1,
+          "heading_line": 180,
+          "positive_basis": "The body gives the collection checksum outcomes and what each means."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Checking files",
+            "What is written is read back"
+          ],
+          "occurrence": 1,
+          "heading_line": 186,
+          "positive_basis": "The body explains how transfers verify the recorded bytes and retry when a drive silently loses data."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Managing and cleaning up"
+          ],
+          "occurrence": 1,
+          "heading_line": 212,
+          "positive_basis": "The body explains how to find, preview, move or remove stored items and identify leftovers."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Backing up"
+          ],
+          "occurrence": 1,
+          "heading_line": 247,
+          "positive_basis": "The body describes the archive’s contents and the restore lifecycle, including storage location handling."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Backing up",
+            "Protecting backups with a passphrase"
+          ],
+          "occurrence": 1,
+          "heading_line": 262,
+          "positive_basis": "The body describes encrypted archive setup, the recovery dependency on the phrase and the scope of protection."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Storage"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "reason": "The title has no direct body."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "What happens when a drive is unplugged",
+            "Keeping the map on the device and the library on a NAS"
+          ],
+          "occurrence": 1,
+          "heading_line": 78,
+          "reason": "This map-focused recipe could overlap the train maps family."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Connecting a network share",
+            "On a Mac"
+          ],
+          "occurrence": 1,
+          "heading_line": 91,
+          "reason": "The broadly worded heading depends on its parent for meaning; the network access recipe is also outside the narrow section selection."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Connecting a network share",
+            "In Docker and on Linux"
+          ],
+          "occurrence": 1,
+          "heading_line": 110,
+          "reason": "The broadly worded heading depends on its parent for meaning."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "NAS set-up examples"
+          ],
+          "occurrence": 1,
+          "heading_line": 116,
+          "reason": "The direct body is context for installation examples, rather than a standalone explanation."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "NAS set-up examples",
+            "A share mounted by the host, then bind-mounted"
+          ],
+          "occurrence": 1,
+          "heading_line": 122,
+          "reason": "The section is a deployment recipe with an example mount configuration."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "NAS set-up examples",
+            "A share mounted by Docker"
+          ],
+          "occurrence": 1,
+          "heading_line": 142,
+          "reason": "The section is a deployment recipe with configuration and service commands."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Offline maps"
+          ],
+          "occurrence": 1,
+          "heading_line": 165,
+          "reason": "The section covers the train maps family and repeats its title."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "The database"
+          ],
+          "occurrence": 1,
+          "heading_line": 196,
+          "reason": "The title is generic and repeated in the body."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Managing and cleaning up",
+            "Clean up"
+          ],
+          "occurrence": 1,
+          "heading_line": 231,
+          "reason": "The short heading would duplicate the adjacent maintenance overview and is less specific about the actions covered."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Backing up",
+            "Automatic backups"
+          ],
+          "occurrence": 1,
+          "heading_line": 282,
+          "reason": "The title recurs as a settings label in the body."
+        },
+        {
+          "heading_path": [
+            "Storage",
+            "Taking everything out"
+          ],
+          "occurrence": 1,
+          "heading_line": 303,
+          "reason": "The inventory includes household papers, weather and messages; scope it away from held-out family crossover."
+        }
+      ]
+    },
+    {
+      "path": "docs/updating.md",
+      "oid": "4d24923b360da1275e8011da2995601671260e00",
+      "bytes": 3153,
+      "sha256": "35efe27a0df8b8f737373c49f2d937b88cc3d1f74273513a2052f430cfae8b93",
+      "family": "maintenance",
+      "split": "validation",
+      "provenance_review": "Original Outpost release and installation instructions. The code and examples refer to local Outpost operations.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Updating Outpost"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "positive_basis": "The opening identifies where to find version and update information and who can start an update."
+        },
+        {
+          "heading_path": [
+            "Updating Outpost",
+            "What each kind of installation allows"
+          ],
+          "occurrence": 1,
+          "heading_line": 8,
+          "positive_basis": "The body explains the update options and responsibility for each installation type."
+        },
+        {
+          "heading_path": [
+            "Updating Outpost",
+            "Getting a release"
+          ],
+          "occurrence": 1,
+          "heading_line": 17,
+          "positive_basis": "The body describes obtaining a release and the checks used to accept its package."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Updating Outpost",
+            "Installing"
+          ],
+          "occurrence": 1,
+          "heading_line": 32,
+          "reason": "The single-word heading is broad; keep the more specific version and release scopes above."
+        },
+        {
+          "heading_path": [
+            "Updating Outpost",
+            "Docker without the update service"
+          ],
+          "occurrence": 1,
+          "heading_line": 51,
+          "reason": "The fallback deployment recipe contains shell commands and depends on prior steps."
+        }
+      ]
+    },
+    {
+      "path": "docs/tools-compass.md",
+      "oid": "08e11c0c72c91fd67d65499c693d516c14ef2957",
+      "bytes": 3534,
+      "sha256": "dcd4a3855e88113fd36612719cbd81187a3cb2731b6ec73f82dadd49879c66ad",
+      "family": "orientation",
+      "split": "validation",
+      "provenance_review": "The worked figures are introduced as an app example. The text identifies the external magnetic model, agencies and caution zones, with no coefficient table, source passage or source warning copied detected.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Tools: Compass",
+            "The live compass"
+          ],
+          "occurrence": 1,
+          "heading_line": 37,
+          "positive_basis": "The body explains the phone sensor display, permission and HTTPS needs, and what can disturb the reading."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Tools: Compass"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "reason": "The full tool label is repeated in the opening."
+        },
+        {
+          "heading_path": [
+            "Tools: Compass",
+            "Using it"
+          ],
+          "occurrence": 1,
+          "heading_line": 8,
+          "reason": "The heading is shared with EPUB and OCR and the body includes a worked example that can be left outside the weak selection."
+        },
+        {
+          "heading_path": [
+            "Tools: Compass",
+            "How accurate it is"
+          ],
+          "occurrence": 1,
+          "heading_line": 52,
+          "reason": "The heading is shared with Solar clock and the body is focused on a named external model’s validity and limitations."
+        }
+      ]
+    },
+    {
+      "path": "docs/tools-solar-clock.md",
+      "oid": "99c389523f277075c68d7ab41a38f8fea6787546",
+      "bytes": 4625,
+      "sha256": "503b247699c915a8de132df5f0751c4af0bedd36ed1216419885431ebc8eea5f",
+      "family": "orientation",
+      "split": "validation",
+      "provenance_review": "Original descriptions of app features and ordinary methods, with a clearly marked bibliography of references. No reproduced third-party passage, table or diagram was detected in the bytes. The references alone do not bring the linked works into scope.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Solar clock",
+            "Clock recovery"
+          ],
+          "occurrence": 1,
+          "heading_line": 18,
+          "positive_basis": "The body describes offline time estimation from measured shadows, with uncertainty and equipment in view."
+        },
+        {
+          "heading_path": [
+            "Solar clock",
+            "Make a sundial"
+          ],
+          "occurrence": 1,
+          "heading_line": 41,
+          "positive_basis": "The body describes generating a latitude-specific printable instrument and an equatorial alternative."
+        },
+        {
+          "heading_path": [
+            "Solar clock",
+            "Make a nocturnal"
+          ],
+          "occurrence": 1,
+          "heading_line": 49,
+          "positive_basis": "The body describes using a star angle to estimate time and the limitations of the printable instrument."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Solar clock"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "reason": "The full tool label is repeated in the opening."
+        },
+        {
+          "heading_path": [
+            "Solar clock",
+            "Now"
+          ],
+          "occurrence": 1,
+          "heading_line": 11,
+          "reason": "The single-word tab label supplies little query context."
+        },
+        {
+          "heading_path": [
+            "Solar clock",
+            "How accurate it is"
+          ],
+          "occurrence": 1,
+          "heading_line": 60,
+          "reason": "The heading is shared with Compass and the body is focused on a named reference comparison."
+        },
+        {
+          "heading_path": [
+            "Solar clock",
+            "Sources"
+          ],
+          "occurrence": 1,
+          "heading_line": 67,
+          "reason": "The bibliography names third-party materials, some with uncertain underlying usage rights. Its citation strings have no weak-answer role and are excluded from extraction."
+        }
+      ]
+    },
+    {
+      "path": "docs/messages.md",
+      "oid": "ecfc6925e487338947e96da48c89580d9d28e413",
+      "bytes": 3894,
+      "sha256": "3aed8a8ae19d22c707a32ac69ec081f18e137f2d96d018a3a0c616b5947626a5",
+      "family": "messages",
+      "split": "final",
+      "provenance_review": "Original product descriptions and illustrative short display names and example messages. No actual contact record, file or external article was detected.",
+      "selected_sections": [
+        {
+          "heading_path": [
+            "Messages: the household board"
+          ],
+          "occurrence": 1,
+          "heading_line": 1,
+          "positive_basis": "The opening describes a shared offline board for short posts, status and file hand-offs."
+        },
+        {
+          "heading_path": [
+            "Messages: the household board",
+            "Who is who"
+          ],
+          "occurrence": 1,
+          "heading_line": 9,
+          "positive_basis": "The body explains how display names are chosen and the limits of attribution and edit rights on a shared network."
+        },
+        {
+          "heading_path": [
+            "Messages: the household board",
+            "Sending a file to another device"
+          ],
+          "occurrence": 1,
+          "heading_line": 40,
+          "positive_basis": "The body describes adding a file, saving it on another device, and size and retention controls."
+        }
+      ],
+      "section_exclusions": [
+        {
+          "heading_path": [
+            "Messages: the household board",
+            "Check-ins"
+          ],
+          "occurrence": 1,
+          "heading_line": 23,
+          "reason": "The feature label is copied into the opening of its body."
+        },
+        {
+          "heading_path": [
+            "Messages: the household board",
+            "New messages"
+          ],
+          "occurrence": 1,
+          "heading_line": 55,
+          "reason": "The full heading is used as the opening of the first sentence."
+        },
+        {
+          "heading_path": [
+            "Messages: the household board",
+            "What is kept"
+          ],
+          "occurrence": 1,
+          "heading_line": 61,
+          "reason": "The generic heading and discussion of backups broaden the scope towards the validation maintenance family."
+        },
+        {
+          "heading_path": [
+            "Messages: the household board",
+            "Limits"
+          ],
+          "occurrence": 1,
+          "heading_line": 69,
+          "reason": "The heading is shared with EPUB and OCR."
+        }
+      ]
+    }
+  ],
+  "excluded_candidate_files": [
+    {
+      "path": "docs/map-styles.md",
+      "oid": "7e31a110bbf062757439283216e282296e50f618",
+      "bytes": 4084,
+      "sha256": "812a129319cb016642c98583fa14d194a0148637f1d6df0b52bf592aa1e3e9d2",
+      "family": "maps",
+      "split": "train",
+      "observed_heading_count": 9,
+      "reason": "The guide embeds the exact form of a third-party map attribution in its credit instructions. Because staging and export keep the whole blob, drop the file conservatively instead of assuming that provenance or reuse is covered by Outpost’s notice.",
+      "concerns": [
+        {
+          "heading_path": [
+            "Map styles, contours and layers",
+            "Where the data comes from",
+            "Attribution you must keep"
+          ],
+          "occurrence": 1,
+          "heading_line": 55,
+          "reason": "The guide embeds the exact form of a third-party map attribution in its credit instructions. Because staging and export keep the whole blob, drop the file conservatively instead of assuming that provenance or reuse is covered by Outpost’s notice."
+        }
+      ]
+    },
+    {
+      "path": "docs/weather.md",
+      "oid": "4fc97d120e25334ca1742490d6f61dd92c4290de",
+      "bytes": 11242,
+      "sha256": "3da3190d12c69c7ac76858410431fd30be25e594d33dc6572f59ff0d4d68dded",
+      "family": "weather",
+      "split": "train",
+      "observed_heading_count": 11,
+      "reason": "The source section directly quotes the Environment Agency. Other sections describe named publishers’ terms and standard wordings. The direct quotation’s permission for the retained blob was not established.",
+      "concerns": [
+        {
+          "heading_path": [
+            "Weather and hazards",
+            "The sources"
+          ],
+          "occurrence": 1,
+          "heading_line": 66,
+          "reason": "The source section directly quotes the Environment Agency. Other sections describe named publishers’ terms and standard wordings. The direct quotation’s permission for the retained blob was not established."
+        }
+      ]
+    },
+    {
+      "path": "docs/contacts.md",
+      "oid": "80bd53d9d05fd79929ce758f5d715e99965891eb",
+      "bytes": 7250,
+      "sha256": "bc61f1a5d4a844f08eec7aa35c0cabbf5d72ee3bcca768d53faccfc12588097b",
+      "family": "messages",
+      "split": "final",
+      "observed_heading_count": 10,
+      "reason": "The phone-export procedure explicitly derives from Apple and Google help pages. The narrow read did not establish the provenance or reuse conditions of the embedded procedural wording.",
+      "concerns": [
+        {
+          "heading_path": [
+            "Contacts",
+            "Bringing contacts in from a phone",
+            "Making the file on a phone"
+          ],
+          "occurrence": 1,
+          "heading_line": 75,
+          "reason": "The phone-export procedure explicitly derives from Apple and Google help pages. The narrow read did not establish the provenance or reuse conditions of the embedded procedural wording."
+        }
+      ]
+    },
+    {
+      "path": "docs/garden.md",
+      "oid": "209a12028627a9a2877a480f6f9ee5bc104491a5",
+      "bytes": 2586,
+      "sha256": "071bf304acc303a46f739e7a6b01b46ca03cbf6271977f9736b03055751c9f7e",
+      "family": "garden",
+      "split": "final",
+      "observed_heading_count": 4,
+      "reason": "The guide incorporates the Royal Horticultural Society’s calendar-derived descriptions and relays a Met Office explanation. It is unclear how much wording or selection is carried through from those sources, so exclude the original bytes as a whole.",
+      "concerns": [
+        {
+          "heading_path": [
+            "Tools: Garden",
+            "The month"
+          ],
+          "occurrence": 1,
+          "heading_line": 11,
+          "reason": "The guide incorporates the Royal Horticultural Society’s calendar-derived descriptions and relays a Met Office explanation. It is unclear how much wording or selection is carried through from those sources, so exclude the original bytes as a whole."
+        },
+        {
+          "heading_path": [
+            "Tools: Garden",
+            "Your last frost"
+          ],
+          "occurrence": 1,
+          "heading_line": 24,
+          "reason": "This section describes information from the named calendar and attributes a close paraphrase to the Met Office."
+        }
+      ]
+    }
+  ],
+  "negative_review": {
+    "version": "agent-reviewed-section-candidates-v1",
+    "provenance": "agent reviewed, development evidence",
+    "candidate_grade": 0,
+    "approved_directional_family_pairs": [
+      {
+        "query_family": "maps",
+        "candidate_family": "reading"
+      },
+      {
+        "query_family": "reading",
+        "candidate_family": "maps"
+      },
+      {
+        "query_family": "household-records",
+        "candidate_family": "maps"
+      }
+    ],
+    "policy": "Only consider the explicitly listed directed section candidates. The family table permits consideration; it does not assign zeroes. Once chunking runs, record grade 0 with agent-reviewed provenance only for candidates from the named section that remain unrelated to the query, survive overlap/deduplication checks, and contain no ambiguous or uncertain material. Decline each train row without a usable reviewed negative. Keep unjudged material out of the negative pool.",
+    "candidates": [
+      {
+        "query_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling"
+          ],
+          "occurrence": 1,
+          "heading_line": 1
+        },
+        "candidate_section": {
+          "path": "docs/epub.md",
+          "heading_path": [
+            "Reading EPUB books",
+            "Books that cannot be read"
+          ],
+          "occurrence": 1,
+          "heading_line": 60
+        },
+        "query_family": "maps",
+        "candidate_family": "reading",
+        "review_basis": "Archive readability does not explain finding routes or travel reach."
+      },
+      {
+        "query_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here",
+            "On foot, over the terrain"
+          ],
+          "occurrence": 1,
+          "heading_line": 47
+        },
+        "candidate_section": {
+          "path": "docs/epub.md",
+          "heading_path": [
+            "Reading EPUB books",
+            "Books that cannot be read"
+          ],
+          "occurrence": 1,
+          "heading_line": 60
+        },
+        "query_family": "maps",
+        "candidate_family": "reading",
+        "review_basis": "Archive recovery gives no information about estimating terrain-limited walking distance."
+      },
+      {
+        "query_section": {
+          "path": "docs/epub.md",
+          "heading_path": [
+            "Reading EPUB books",
+            "What you see, and what you do not"
+          ],
+          "occurrence": 1,
+          "heading_line": 23
+        },
+        "candidate_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here",
+            "On foot, over the terrain"
+          ],
+          "occurrence": 1,
+          "heading_line": 47
+        },
+        "query_family": "reading",
+        "candidate_family": "maps",
+        "review_basis": "Terrain modelling is unrelated to EPUB rendering and format support."
+      },
+      {
+        "query_section": {
+          "path": "docs/epub.md",
+          "heading_path": [
+            "Reading EPUB books",
+            "Books that cannot be read"
+          ],
+          "occurrence": 1,
+          "heading_line": 60
+        },
+        "candidate_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here",
+            "On foot, over the terrain"
+          ],
+          "occurrence": 1,
+          "heading_line": 47
+        },
+        "query_family": "reading",
+        "candidate_family": "maps",
+        "review_basis": "A walking-area calculation gives no information about opening an unreadable archive."
+      },
+      {
+        "query_section": {
+          "path": "docs/ocr.md",
+          "heading_path": [
+            "Scanned pages and images (OCR)"
+          ],
+          "occurrence": 1,
+          "heading_line": 1
+        },
+        "candidate_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here",
+            "On foot, over the terrain"
+          ],
+          "occurrence": 1,
+          "heading_line": 47
+        },
+        "query_family": "reading",
+        "candidate_family": "maps",
+        "review_basis": "A terrain surface used to estimate foot travel does not describe extracting text from scans."
+      },
+      {
+        "query_section": {
+          "path": "docs/ocr.md",
+          "heading_path": [
+            "Scanned pages and images (OCR)",
+            "Other languages"
+          ],
+          "occurrence": 1,
+          "heading_line": 45
+        },
+        "candidate_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here",
+            "On foot, over the terrain"
+          ],
+          "occurrence": 1,
+          "heading_line": 47
+        },
+        "query_family": "reading",
+        "candidate_family": "maps",
+        "review_basis": "Travel pace and terrain provide no information about OCR language files."
+      },
+      {
+        "query_section": {
+          "path": "docs/household-papers.md",
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Medical sheets",
+            "Who can read a sheet"
+          ],
+          "occurrence": 1,
+          "heading_line": 27
+        },
+        "candidate_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling"
+          ],
+          "occurrence": 1,
+          "heading_line": 1
+        },
+        "query_family": "household-records",
+        "candidate_family": "maps",
+        "review_basis": "An introduction to planning travel does not address who may access household medical records."
+      },
+      {
+        "query_section": {
+          "path": "docs/household-papers.md",
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "Several households"
+          ],
+          "occurrence": 1,
+          "heading_line": 118
+        },
+        "candidate_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling",
+            "Reachable from here",
+            "On foot, over the terrain"
+          ],
+          "occurrence": 1,
+          "heading_line": 47
+        },
+        "query_family": "household-records",
+        "candidate_family": "maps",
+        "review_basis": "The walking-area calculation does not explain how records are scoped to households."
+      },
+      {
+        "query_section": {
+          "path": "docs/household-papers.md",
+          "heading_path": [
+            "Medical sheets, keeping in touch and grab cards",
+            "On paper together"
+          ],
+          "occurrence": 1,
+          "heading_line": 139
+        },
+        "candidate_section": {
+          "path": "docs/map-getting-around.md",
+          "heading_path": [
+            "Road routes, reach, walking and cycling"
+          ],
+          "occurrence": 1,
+          "heading_line": 1
+        },
+        "query_family": "household-records",
+        "candidate_family": "maps",
+        "review_basis": "The opening deals with planning travel and does not explain assembling or printing a preparedness binder. The walking terrain section contains printing instructions and is deliberately outside this candidate scope."
+      }
+    ]
+  }
+}

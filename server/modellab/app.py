@@ -10,6 +10,7 @@ from functools import cache
 import psutil
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
+from threading import Lock
 from pathlib import Path
 
 import torch
@@ -26,6 +27,7 @@ from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
 from modellab.downloads import service as downloads
+from modellab.embeddings import routes as embeddings_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import TrustedHostMiddleware
@@ -214,6 +216,7 @@ def create_app(
     app.state.network = network
     app.state.access = access.Access(data_dir) if network.enabled else None
     app.state.data_dir = data_dir
+    app.state.embedding_corpus_lock = Lock()
     app.state.threads = threads
     app.state.bus = EventBus()
     app.state.ngram = NgramService(data_dir)
@@ -264,6 +267,7 @@ def create_app(
     # Every router is registered here.
     app.include_router(system_router)
     app.include_router(ngram_routes.router)
+    app.include_router(embeddings_routes.router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)
     app.include_router(export_routes.router)

@@ -32,6 +32,7 @@ COLLECTIONS = {
     "ngram": "Saved N-gram lab models and frozen tokenisers",
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "experiments": "Saved experiment records",
+    "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "uploads": "Uploaded copies",
     "downloads": "Downloads, partial files, history and download settings",
     "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
