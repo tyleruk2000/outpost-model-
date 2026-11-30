@@ -1,6 +1,6 @@
 # N-gram baseline lesson
 
-Status: proposed, pending owner agreement. Ticket `lab-4gh.1.1`, after the
+Status: approved by the owner on 30 November 2026. Ticket `lab-4gh.1.1`, after the
 Outpost recorder and before the embedding lab. This is a real saved counting
 language model, not a simulated transformer or a generated-output fixture.
 

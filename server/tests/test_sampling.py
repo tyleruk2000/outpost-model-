@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from modellab.model.gpt import GPT, PRESETS, GPTConfig
-from modellab.model.sampling import adjust, candidates, generate
+from modellab.model.sampling import adjust, candidates, generate, sample
 from modellab.tokenisers.char import CharTokeniser
 
 TEXT = "the quick brown fox jumps over the lazy dog. THE END!"
@@ -82,6 +82,27 @@ def test_same_seed_same_text_different_seed_differs():
     model = tiny_model()
     assert token_ids(run(model, seed=1)) == token_ids(run(model, seed=1))
     assert token_ids(run(model, seed=1)) != token_ids(run(model, seed=2))
+
+
+def test_default_draw_retains_the_existing_seeded_sampling():
+    generator = torch.Generator().manual_seed(0)
+    probabilities = torch.tensor([0.6, 0.4], dtype=torch.float64)
+
+    # The existing default draw is about 0.496, inside the first interval.
+    assert sample(probabilities, generator) == 0
+
+
+def test_double_precision_draw_can_hit_an_interval_between_default_grid_points():
+    seed = 0
+    draw = float(torch.rand((), dtype=torch.float64, generator=torch.Generator().manual_seed(seed)))
+    # Centre a 1e-9-wide interval on this real draw, between adjacent float32 values.
+    half_width = 5e-10
+    low = draw - half_width
+    high = draw + half_width
+    assert float(torch.tensor(draw, dtype=torch.float32)) > high
+    probabilities = torch.tensor([low, high - low, 1 - high], dtype=torch.float64)
+
+    assert sample(probabilities, torch.Generator().manual_seed(seed), draw_dtype=torch.float64) == 1
 
 
 def test_steps_are_numbered_and_described():

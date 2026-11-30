@@ -114,19 +114,24 @@ def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
 
 
 # [excerpt: sample]
-def sample(probs: Tensor, generator: torch.Generator) -> int:
+def sample(
+    probs: Tensor, generator: torch.Generator, *, draw_dtype: torch.dtype | None = None,
+) -> int:
     """Pick one token id at random from `probs` (V,), each in proportion to its probability.
 
     Think of the tokens laid end to end along a line from 0 to 1, each taking up as
     much of the line as its probability. A random point on the line lands on a
     token: likely tokens are long, so they are hit often; a token with probability 0
     takes up no room and can never be hit.
+
+    A caller can request a higher-precision draw to hit narrower intervals.
+    The default uses PyTorch's usual random precision.
     """
     # Where each token's stretch of the line ends.
     ends = probs.cumsum(dim=-1)  # (V,), rising from probs[0] to (about) 1
     # A random point on the line. Scaling by the last end, rather than assuming 1,
     # keeps the point on the line even when rounding leaves the total a hair short.
-    point = torch.rand((), generator=generator) * ends[-1]  # a single number
+    point = torch.rand((), generator=generator, dtype=draw_dtype) * ends[-1]  # a single number
     # The token whose stretch holds the point: the first one that ends beyond it.
     return int(torch.searchsorted(ends, point, right=True))
 
