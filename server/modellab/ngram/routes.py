@@ -10,6 +10,7 @@ from modellab.datasets.provenance import require_private_training_confirmation
 from modellab.errors import LabError
 from modellab.ngram import limits, store
 from modellab.ngram.core import DEFAULT_NEW_TOKENS, continuation
+from modellab.ngram.evaluation import evaluate_saved
 from modellab.ngram.service import limit
 from modellab.tokenisers.prompt import prompt_ids
 
@@ -27,6 +28,15 @@ class Fit(Body):
     token_location_id: str = Field(default="local", pattern=r"^(local|[0-9a-f]{32})$")
     order: int = Field(default=2, ge=2, le=3)
     alpha: float = Field(default=1, gt=0)
+
+
+class Reference(Body):
+    run_id: CatalogueId
+    step: int = Field(ge=0)
+
+
+class Evaluate(Body):
+    reference: Reference | None
 
 
 class Prompt(Body):
@@ -95,6 +105,18 @@ def job_status(job_id: str, request: Request):
 @router.post("/jobs/{job_id}/cancel")
 def cancel(job_id: str, request: Request):
     return request.app.state.ngram.status(job_id, cancel=True)
+
+
+@router.post("/models/{model_id}/evaluate")
+def evaluate_model(model_id: str, body: Evaluate, request: Request):
+    svc = request.app.state.ngram
+    reference = body.reference.model_dump() if body.reference else None
+
+    def work(job):
+        result = evaluate_saved(svc.data_dir, model_id, reference, progress=job.progress, should_stop=job.stop.is_set)
+        job.complete(result)
+
+    return {"job_id": svc.start("opening_model", work, model_id=model_id)}
 
 
 @router.post("/models/{model_id}/inspect")

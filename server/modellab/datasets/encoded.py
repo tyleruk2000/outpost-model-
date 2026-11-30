@@ -43,7 +43,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from queue import Empty
@@ -268,6 +268,77 @@ def _opening_split(key, identity):
                 del _opening[key]
             else:
                 _opening[key] = (identity, remaining - 1)
+
+
+def open_saved_split(data_dir, dataset, ready, split, *, location_id, expected, checked_text, check_stop):
+    """Reopen an admitted split without creating a cache or writing its manifest.
+
+    Copy bounded reads into immutable byte buffers. The evidence digest and every
+    later scoring window then see the same IDs, including on a mutable volume.
+    The caller has already bounded the expected token count and logical text.
+    """
+    import numpy as np
+
+    from modellab.downloads.safefs import Folder
+
+    def read_record(folder, name, limit):
+        with folder.open(name, "rb") as source:
+            raw = source.read(limit + 1)
+        if len(raw) > limit:
+            hint = ("Choose a model fitted to a smaller dataset or one with fewer source files."
+                    if name == sh.MANIFEST else "Choose another saved model or fit a new one using local token storage.")
+            raise LabError("ngram_evaluation_budget", f"The token record {name} exceeds the {limit:,}-byte "
+                           "evaluation limit.", hint, 413)
+        return json.loads(raw)
+
+    dtype = sh.dtype_for(ready.tokeniser.vocab_size)
+    kind = np.dtype("<u2" if dtype == "uint16" else "<u4")
+    split_name = SPLIT_NAMES[split]
+    root = Path(data_dir).resolve() / "datasets" / dataset.id
+    path = (root / "encoded" / ready.id if location_id == "local" else
+            root / "token-locations" / location_id / ready.id)
+    try:
+        with ExitStack() as stack:
+            local = stack.enter_context(Folder.registered(path))
+            manifest = read_record(local, sh.MANIFEST, 4 * 1024**2)
+            if (manifest["version"] != CACHE_VERSION or manifest["dataset_id"] != dataset.id
+                    or manifest.get("location_id", "local") != location_id
+                    or manifest["tokeniser"] != {"id": ready.id, "sha256": ready.sha256,
+                                                 "vocab_size": ready.tokeniser.vocab_size, "dtype": dtype}):
+                raise token_location.unavailable()
+            entry = manifest["splits"][split_name]
+            if entry["tokens"] != expected["tokens"] or entry["made_from"]["text_sha256"] != checked_text.sha256:
+                raise token_location.unavailable()
+            folder = local
+            if location_id != "local":
+                placement = {"data_dir": data_dir, "dataset_id": dataset.id, "tokeniser_id": ready.id,
+                             "location_id": location_id, "identity": read_record(local, "placement.json", 256)}
+                folder = stack.enter_context(token_location.opened(placement))
+            token_location.check_split(split_name, entry, dtype, folder if location_id != "local" else None,
+                                       expected_chars=checked_text.chars)
+            chunks = []
+            for shard in entry["shards"]:
+                check_stop()
+                with folder.open(shard["file"], "rb") as source:
+                    before = os.fstat(source.fileno())
+                    version = token_location.version(before)
+                    remaining = shard["tokens"] * kind.itemsize
+                    if before.st_size != remaining or (location_id != "local" and version != shard["identity"]):
+                        raise token_location.unavailable()
+                    while remaining:
+                        check_stop()
+                        chunk = source.read(min(remaining, 64 * 1024))
+                        if not chunk or len(chunk) % kind.itemsize:
+                            raise token_location.unavailable()
+                        chunks.append(np.frombuffer(chunk, dtype=kind))
+                        remaining -= len(chunk)
+                    if version != token_location.version(os.fstat(source.fileno())):
+                        raise token_location.unavailable()
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise token_location.unavailable() from exc
+    reader = sh.TokenSource(chunks)
+    reader.identity = sh.SourceIdentity(dataset.id, ready.id, ready.sha256, split, checked_text.sha256, location_id)
+    return reader
 
 
 def token_source(

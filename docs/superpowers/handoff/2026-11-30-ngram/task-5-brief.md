@@ -23,3 +23,24 @@ labels to reconstruct an answer. Byte tokens can split a Unicode character.
 Preserve the original prompt and exact sampled IDs for subsequent inspection
 and continuation; do not re-encode the displayed continuation. Include the
 service's split-byte Unicode regression in a UI flow.
+
+## Integration with the reviewed teaching interface
+
+The code-context and colour work is now committed in `a98a652`. Use its existing
+`ExplainPanel`, source disclosure and theme tokens. Each new explanation that
+links an excerpt must also have an accurate entry in
+`web/src/content/explain/contexts.ts`: the learner's action, where the operation
+runs, its input, operation, output and what uses that output next. Keep the
+plain-language explanation and visual arithmetic visible while the source can
+be folded. Do not add a second source renderer.
+
+Model selection and navigation may load metadata only. Inspection, fitting,
+continuation and evaluation need their own explicit actions. Preserve a saved
+model's unavailable/error entry so the learner can understand and remedy it;
+do not silently remove damaged choices. Do not reconstruct output from the
+labels used to make spaces and individual byte tokens visible.
+
+The current palette gives routes outside the six main sections a utility
+accent. Add the planned Train and Learning path links without changing the
+existing six-step navigation contract. A route link opens the lesson; it does
+not start a fit or a GPT run.

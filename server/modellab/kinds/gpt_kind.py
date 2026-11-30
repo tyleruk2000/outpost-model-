@@ -22,6 +22,7 @@ from typing import ClassVar, Self
 import torch
 from torch import Tensor, nn
 
+from modellab.datasets.input_evidence import mismatch
 from modellab.errors import LabError
 from modellab.kinds.base import ArchInfo, TrainContext
 from modellab.model.edits import Ablation, Edits
@@ -484,6 +485,16 @@ class _AblatedGPT(nn.Module):
         return self.model(idx, edits=self.edits)
 
 
+MAX_EVALUATION_WINDOWS = 8
+MAX_EVALUATION_ELEMENTS = 2_000_000
+
+
+def evaluation_batch_capacity(config, length):
+    """How many windows of this length fit both logit and per-layer attention budgets."""
+    return min(MAX_EVALUATION_WINDOWS, MAX_EVALUATION_ELEMENTS // (length * config.vocab_size),
+               MAX_EVALUATION_ELEMENTS // (config.n_head * length * length))
+
+
 class GPTAdapter:
     """Explore's and Chat's way into one loaded GPT checkpoint: a `ComponentAdapter`."""
 
@@ -584,7 +595,7 @@ class GPTAdapter:
             out["resid"] = [stream[0] for stream in capture.resid]  # n_layer + 1 of (T, C)
         return out
 
-    def forward_logits_batch(self, batch: list[list[int]]) -> list[Tensor]:
+    def forward_logits_batch(self, batch: list[list[int]], *, bounded_cpu: bool = False) -> list[Tensor]:
         """The logits (T_i, V) of each prompt in `batch`, as `forward(ids, set())`
         gives them, with prompts of one length run through the model together.
 
@@ -593,8 +604,16 @@ class GPTAdapter:
         a fifth faster than one window after another (a Medium model, 20,000 tokens).
         Raises `bad_prompt` for an empty prompt or one longer than the context.
         """
+        if bounded_cpu:
+            self._check_eval()
+            if self._device().type != "cpu" or not self.model.config.use_causal_mask:
+                raise ValueError("The held-back comparison requires a causal CPU GPT.")
+            if not batch or len(batch) > MAX_EVALUATION_WINDOWS:
+                raise ValueError("The number of evaluation windows is outside the batch limit.")
         for ids in batch:
             self._check_ids(ids)
+        if bounded_cpu and len(batch) > evaluation_batch_capacity(self.model.config, max(map(len, batch))):
+            raise ValueError("The evaluation batch exceeds the logit or attention size limit.")
         by_length: dict[int, list[int]] = {}  # length -> indexes into `batch`
         for index, ids in enumerate(batch):
             by_length.setdefault(len(ids), []).append(index)
@@ -898,18 +917,38 @@ def _saved_tokeniser(saved, raw):
 
 
 def load_verified_gpt(store: RunStore, run: RunInfo, step: int, *, expected_evidence: dict,
-                      max_checkpoint_bytes: int) -> GPTAdapter:
+                      max_checkpoint_bytes: int, preflight=None) -> GPTAdapter:
     """Open one causal GPT step on the CPU, bound to the comparison's exact inputs."""
     if run.kind != "gpt" or type(step) is not int or step not in run.steps_available:
         raise LabError("checkpoint_not_found", "Choose a saved step of a GPT run.", status=404)
     if type(max_checkpoint_bytes) is not int or max_checkpoint_bytes < 1:
         raise ValueError("The checkpoint byte limit must be a positive integer.")
-    with store.open_step(run, step) as entry, entry.for_kind() as path:
+    with store.open_step(run, step, require_settled=True) as entry, entry.for_kind() as path:
         saved = read_checkpoint(path, max_checkpoint_bytes=max_checkpoint_bytes, expected_version=step_file_version(entry.stat()))
         raw = verify_step_inputs(saved, run, step, expected_evidence)
         if saved["config"].get("use_causal_mask", True) is not True:
             raise _unavailable(NO_CAUSAL_MASK)
-        return _rebuild(saved, _saved_tokeniser(saved, raw), "cpu", path)
+        if preflight is not None:
+            preflight(saved["config"])
+        tokeniser = _saved_tokeniser(saved, raw)
+        # A new head count, residual switch or mask can change the computation
+        # without changing any saved tensor's shape. Compare effective settings
+        # using the same defaults as reconstruction, including older switches.
+        try:
+            catalogue = model_config(run.config, run.config.get("vocab_size", tokeniser.vocab_size))
+            checkpoint = model_config(saved["config"], saved["config"]["vocab_size"])
+        except (KeyError, TypeError) as exc:
+            raise mismatch("The run or checkpoint is missing a GPT architecture setting.") from exc
+        for field, value in vars(checkpoint).items():
+            recorded = getattr(catalogue, field)
+            if field == "dropout":
+                # JSON permits both 0 and 0.0 for this continuous rate.
+                compatible_types = type(recorded) in (int, float) and type(value) in (int, float)
+            else:
+                compatible_types = type(recorded) is type(value)
+            if not compatible_types or recorded != value:
+                raise mismatch(f"The GPT architecture setting {field} differs between the run and its saved step.")
+        return _rebuild(saved, tokeniser, "cpu", path)
 
 
 def _rebuild(saved: dict, tokeniser: Tokeniser, device: str, checkpoint: Path) -> GPTAdapter:

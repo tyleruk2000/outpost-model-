@@ -175,11 +175,22 @@ def _finish(run, record, folder):
     _write(run, record)
 
 
-def available(run, record):
-    """Check the saved folder and finish an interrupted publication when it is reachable."""
+def require_settled(record):
+    """A read-only comparison cannot settle a pending weight operation."""
+    if record.get("pending") or record.get("staging"):
+        raise LabError("placed_weights_pending", "A saved-weight operation is still pending for this run.",
+                       "Wait for any active save to finish, then open Runs with the original location connected "
+                       "to recover an interrupted operation before comparing.", 409)
+
+
+def available(run, record, *, recover=True):
+    """Check the saved folder. Ordinary run browsing can finish interrupted work."""
+    if not recover:
+        require_settled(record)
     try:
         with root(run, record) as folder:
-            _finish(run, record, folder)
+            if recover:
+                _finish(run, record, folder)
         return True
     except LabError:
         return False

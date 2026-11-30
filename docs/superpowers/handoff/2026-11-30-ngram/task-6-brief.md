@@ -28,3 +28,20 @@ stress inputs; do not imply a general machine-independent capacity result.
 Task3's persistence measurements set the final UI limits and take precedence over
 Task1's provisional values. Describe 256 as a configurable generation budget,
 not a learned context length, vocabulary size, or limit on training data.
+
+## Parallel documentation and UI ownership
+
+After Task 4's independent review is approved, the controller may run the
+example/documentation part of this task alongside Task 5. Those parts use the
+reviewed Python/API contracts. The browser journey waits for Task 5's rendered
+controls and final labels. Task 5 owns the source region markers, excerpt
+registry, frontend types and explanation contexts; this task owns the guide,
+example, example tests, guide catalogue, glossary and documentation links.
+Agree the three excerpt names with the Task 5 implementer before linking them.
+Do not overwrite either implementer's files.
+
+Include the new Outpost MCP source in the real-world data discussion: it captures
+selected returned passages from a running server, with their saved provenance,
+rather than claiming to export or keep synchronised the whole library. The
+existing local-folder source and Outpost documentation corpus are different
+inputs. The importer is reviewed and documented in `docs/data-pipeline.md`.

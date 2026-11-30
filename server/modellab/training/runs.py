@@ -28,6 +28,7 @@ import shutil
 import stat
 import threading
 import uuid
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -311,18 +312,20 @@ class RunStore:
         )
         return self.get(run_id)
 
-    def get(self, run_id: str, measure: bool = True) -> RunInfo:
+    def get(self, run_id: str, measure: bool = True, *, recover_placed: bool = True) -> RunInfo:
         """The run with this id; raises `run_not_found` if there is none.
 
         With `measure` False its folder is not walked to measure it (`disk_bytes` is
         None): for callers that only need its status and steps, such as the worker and
-        Explore's loader. A queued run's place in the queue is found either way.
+        Explore's loader. Read-only comparisons set `recover_placed` to False
+        so inspecting an interrupted weight operation cannot finish it.
+        A queued run's place in the queue is found either way.
         """
         directory = self._run_dir(run_id)
         try:
             stored = _read_json(directory / "config.json")
             status = _read_json(directory / "status.json")
-            info = self._info(directory, stored, status, measure)
+            info = self._info(directory, stored, status, measure, recover_placed=recover_placed)
         except FileNotFoundError as error:
             if not directory.exists():
                 # Deleted while being read (a delete moves the folder aside first).
@@ -441,7 +444,7 @@ class RunStore:
             return []
         return [path.name for path in self.root.iterdir() if _ID_PATTERN.fullmatch(path.name)]
 
-    def _info(self, directory: Path, stored: dict, status: dict, measure: bool) -> RunInfo:
+    def _info(self, directory: Path, stored: dict, status: dict, measure: bool, *, recover_placed=True) -> RunInfo:
         """A RunInfo from a run's two JSON files (without its queue position)."""
         if stored["id"] != directory.name:
             raise ValueError("The run id does not match its folder.")
@@ -468,7 +471,7 @@ class RunStore:
             placement_connected = None
             if stored["config"].get("checkpoint_location_id", "local") != "local":
                 placed = self._placed(directory)
-                placement_connected = placed_weights.available(directory, placed)
+                placement_connected = placed_weights.available(directory, placed, recover=recover_placed)
                 checkpoints, snapshots = (placed_weights.steps(placed, k) for k in ("checkpoints", "snapshots"))
                 if measure:
                     disk_bytes += sum(version[2] for files in placed["files"].values() for version in files.values())
@@ -700,13 +703,27 @@ class RunStore:
             storage.require_local(self._run_dir(run_id))
             self.checkpoint_disk(run_id)
 
-    def open_step(self, run: RunInfo, step: int, *, full_checkpoint: bool = False):
-        """Open a readable step, keeping an archived file pinned until the reader finishes."""
+    def open_step(self, run: RunInfo, step: int, *, full_checkpoint: bool = False, require_settled: bool = False):
+        """Pin the selected file. A comparison also needs a settled placement journal."""
         folder = "checkpoints" if full_checkpoint or step in run.checkpoints else "snapshots"
         if run.config.get("checkpoint_location_id", "local") != "local":
             directory = self._run_dir(run.id)
+            if require_settled:
+                return self._open_settled_placement(directory, folder, step)
             return placed_weights.open_step(directory, self._placed(directory), folder, step)
         return storage.open_step(self._run_dir(run.id), folder, step)
+
+    @contextmanager
+    def _open_settled_placement(self, directory, folder, step):
+        with ExitStack() as stack:
+            # Inspect the current journal and pin the exact version under the
+            # same lock used to begin a publication or deletion. Release the
+            # lock before the caller decodes a potentially large checkpoint.
+            with storage.transfer_lock:
+                record = self._placed(directory)
+                placed_weights.require_settled(record)
+                saved = stack.enter_context(placed_weights.open_step(directory, record, folder, step))
+            yield saved
 
     def checkpoint_path(self, run_id: str, step: int) -> Path:
         """Where the checkpoint after `step` is (or would be) saved."""
