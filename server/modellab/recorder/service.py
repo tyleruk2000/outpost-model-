@@ -273,7 +273,7 @@ class RecorderService:
             # A later oversized observation cannot erase a previously saved full reply.
             with self.store.directory(sid) as directory:
                 try:
-                    previous = self._read_result(directory, sid, tid)[1]
+                    previous = self._read_result(directory, sid, tid, {"conversation_id":cid, "assistant_id":row["id"]})[1]
                 except FileNotFoundError:
                     previous = None
             if previous and previous["message"] is not None:
@@ -283,7 +283,7 @@ class RecorderService:
         self._save_file(sid, tid + ".outpost.json", data)
 
     @staticmethod
-    def _read_result(directory, sid, tid):
+    def _read_result(directory, sid, tid, binding):
         data = read_metadata(directory, _identifier(tid) + ".outpost.json", RESULT_LIMIT)
         result = json.loads(data)
         if (not isinstance(result, dict) or result.get("schema_version") != 1
@@ -294,6 +294,9 @@ class RecorderService:
                 or not all(isinstance(result.get(key), str) and ID.fullmatch(result[key])
                            for key in ("conversation_id", "assistant_id"))):
             raise ValueError("The confirmed Outpost result does not match this turn.")
+        if not isinstance(binding, dict) or any(binding.get(key) is not None and binding[key] != result[key]
+                                                for key in ("conversation_id", "assistant_id")):
+            raise ValueError("The confirmed Outpost result contradicts the saved turn binding.")
         row = result.get("message")
         if row is None:
             if not isinstance(result.get("result_error"), str) or not result["result_error"]:
@@ -309,7 +312,8 @@ class RecorderService:
         if not self.runtime.capture_root.is_dir() or not any(t["id"] == tid for t in self.store.get(sid)["turns"]):
             raise FileNotFoundError(tid)
         with self.store.directory(sid) as directory:
-            return self._read_result(directory, sid, tid)[1]
+            binding = self._session(sid)["turns"].get(tid, {})
+            return self._read_result(directory, sid, tid, binding)[1]
 
     def _prepared(self):
         assets = {}
@@ -719,8 +723,9 @@ class RecorderService:
                         except FileNotFoundError:
                             sidecar = json.dumps(detail["session"]).encode()
                         writer.member(archive, "session.json", sidecar)
+                        bindings = json.loads(sidecar)["turns"]
                         for tid in detail["session"]["confirmed_turn_ids"]:
-                            data, _ = self._read_result(directory, sid, tid)
+                            data, _ = self._read_result(directory, sid, tid, bindings.get(tid, {}))
                             writer.member(archive, tid + ".outpost.json", data)
                     for exchange in detail["capture"]["exchanges"]:
                         for kind in ("request", "response"):

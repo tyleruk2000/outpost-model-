@@ -84,8 +84,17 @@ def local_fixture_image(rt, endpoint, source, base):
             assert item["Image"] == base and item["Config"]["Labels"][key] == nonce
             docker("container", "rm", item["Id"])
         if image:
-            assert rt._inspect(endpoint, "image", image)["Config"]["Labels"][key] == nonce
-            docker("image", "rm", image)
+            remove_fixture_image(rt, endpoint, docker, image, nonce)
+
+
+def remove_fixture_image(rt, endpoint, docker, image, nonce):
+    item = rt._inspect(endpoint, "image", image, optional=True)
+    if item is None:
+        return
+    if (not re.fullmatch(r"sha256:[0-9a-f]{64}", image) or item["Id"] != image or item.get("RepoTags")
+            or (item["Config"].get("Labels") or {}).get("io.modellab.recorder.test") != nonce):
+        raise ValueError("Cannot verify exclusive ownership of the untagged protocol fixture image.")
+    docker("image", "rm", "--no-prune", image)
 
 
 def assert_role_mounts(item, expected, tmpfs, mac_desktop):
@@ -535,3 +544,28 @@ def test_negative_fixture_assertion_recovers_runtime_before_releasing_image(tmp_
     with pytest.raises(pytest.fail.Exception, match="DID NOT RAISE"):
         test_real_docker_topology_control_and_restart_cleanup(tmp_path)
     assert events == ["unexpected successful start", "recover owned runtime", "release fixture image"]
+
+
+@pytest.mark.parametrize("mutation", ["none", "tagged", "foreign", "different-id"])
+def test_disposable_fixture_removal_preserves_its_untagged_parent(mutation):
+    base, child = "sha256:" + "a"*64, "sha256:" + "b"*64
+    images = {base, child}
+    owner = "io.modellab.recorder.test"
+    calls = []
+    class Engine:
+        def _inspect(self, *args, **kwargs):
+            return {"Id":base if mutation == "different-id" else child,
+                    "Config":{"Labels":{owner:"other" if mutation == "foreign" else "ours"}},
+                    "RepoTags":["kept:tag"] if mutation == "tagged" else []}
+    def docker(*args):
+        calls.append(args)
+        images.remove(args[-1])
+        if "--no-prune" not in args:
+            images.discard(base)
+    if mutation == "none":
+        remove_fixture_image(Engine(), "local", docker, child, "ours")
+        assert calls == [("image","rm","--no-prune",child)] and images == {base}
+    else:
+        with pytest.raises(ValueError):
+            remove_fixture_image(Engine(), "local", docker, child, "ours")
+        assert not calls and images == {base, child}

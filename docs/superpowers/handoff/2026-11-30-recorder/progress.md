@@ -561,3 +561,97 @@ connections without a new listener or modified HTTP payload. Record overlay
 identity and limitations; no production or Outpost changes. Read-only proposal:
 /private/tmp/modellab-recorder-task5-proposal.md. Implementation can begin after
 this checkpoint; actual inference still awaits explicit local asset selection.
+
+Task 4 and manual extension committed 79a7665a1152f8094aa1e70f119a3f3319bdae55;
+remote named branch verified at the same hash. Old untracked connection design
+left untouched. Task 5 implementer released to its scripts/tests/browser/report
+scope after gates finished. No other product writer is active. An independent
+embedding design-only agent is preparing a private proposal from existing
+reconnaissance; no later-project implementation or blind-data inspection.
+
+Embedding design prepared, independently checked and amended: proposed spec at
+docs/superpowers/specs/2026-11-30-embedding-lab-design.md; four resolved findings
+and recheck in embedding-design-check.md. Decisions fix the own-entity evaluation
+fixture, declared no-answer versus missing judgements, diagnostic tensor source,
+and embedding-specific public APIs/complete resumable checkpoints. Owner agreement
+is still pending; no embedding implementation or protected evaluation reads.
+
+Task 5 first fixture rehearsal exposed two harness issues: Docker cp cannot read
+helper tmpfs on this engine, and deleting the new untagged overlay auto-pruned its
+pre-existing untagged parent helper17c0a9. Source, Outpost image/tags, containers and
+volumes were unchanged. Author is fixing bounded exec readback and --no-prune with
+a regression. Root is attempting exact local cached helper restoration; report
+will retain the initial failure and final inventory evidence. No model download.
+
+Pending owner questions sent asynchronously after the reviewed UI/manual checkpoint:
+select explicit Qwen3:0.6b (523 MB) plus official Ollama image preparation, and
+approve the n-gram design. No answers received yet; neither download nor n-gram
+implementation may proceed on elapsed time alone. Fresh local inventory: empty
+default model manifests, no ollama/ollama:latest, pinned Outpost arm64 image present.
+
+Task 5 cache recovery attempt: rebuilding exact e4338e3 helper source with original
+args/labels from installed base, --pull=false and --network=none, hit every build
+cache step and returned the already-present d4922b0 image. It did not restore the
+removed17c0a9 identity. No extra image/tag was created. Preserve this limitation;
+original source and a usable source-equivalent helper remain available. Evidence
+/private/tmp/modellab-restore-helper-3u8gpvt4/. Cleanup defect tracked in
+lab-5rj.5.1.5.1; corrected fixture before/after inventory matches. Author finishing
+optional tools-enabled fixture path. Actual Ollama acceptance remains open.
+
+Task 5 harness stable: nine new files frozen at
+/private/tmp/modellab-recorder-task5-sha256.json, scope patch task5-review.diff
+under /private/tmp/modellab-recorder-. Report has 19 focused tests plus two
+completed synthetic rehearsals. Final rehearsal 41+19 exchanges/two sessions,
+12 offered tools/zero chosen, same101-byte stopped prefix, four-profile replay
+and exact attachments/ZIP, unchanged inventories. No real inference performed.
+
+Whole-slice technical review dispatched to review_recorder_final (astra/xhigh),
+including new harness, cross-component contracts and all three deferred minors.
+This is code/evidence review with actual inference acceptance explicitly pending;
+it cannot close Task 5 or the recorder parent. Full gates now running at
+/private/tmp/modellab-handoff-gates-pkoj_ch9/. All product files frozen.
+
+Task 5 pre-fix full gates passed: 2,079 server tests/five skips in135.80s
+(137.10s command), web1,006, typecheck/build. Logs pkoj_ch9 above.
+Whole-slice technical review found four Important items plus two carried Minors:
+false inference acceptance, evidence-write failure bypassing cleanup, older fixture
+image pruning, acceptance SSE projection, confirmed-result binding identities and
+terminal-example surviving answer. Exact review final-technical-review.md. New
+Beads lab-5rj.5.1.5.2–.5 track the Important findings; existing .3.6 and .4.5
+remain open. Reviewer resolved .4.6 natural Tab/width and .5.1 overlay cleanup.
+
+One consolidated final technical fix wave dispatched to recorder_acceptance, with
+all six findings, covering tests and expanded narrow file ownership. Frozen
+pre-wave copies/hashes: /private/tmp/modellab-recorder-final-reviewed/ and
+/private/tmp/modellab-recorder-final-reviewed-sha256.json. Root owns one scoped
+recheck, post-fix full gates and two browser runs. Actual real-model acceptance
+is still blocked only on the explicit owner asset choice and later observed run;
+never close the recorder parent on fixture evidence.
+
+Final technical fix wave stable: nine changed files, scoped819-line diff at
+/private/tmp/modellab-recorder-final-fix.diff and79-file final hashes at
+/private/tmp/modellab-recorder-final-fix-sha256.json. Report records18 failing
+regressions plus already-passing crash-window case, then197 focused tests with
+one opt-in skip. Latest labelled fixture rehearsal0c3gp0z3 verifies successful
+technical generation checks, two sessions/60 exchanges, cancellation prefix,
+four browser replays and unchanged inventories. No real model assets supplied.
+One scoped recheck dispatched to original final reviewer. Root post-fix full
+gates running at /private/tmp/modellab-handoff-gates-rz_9qu62/, then two complete
+browser passes via /private/tmp/modellab-recorder-browser-gates.py.
+
+Final technical recheck approved all six findings, with no new breakage; all79
+frozen hashes matched. Report final-technical-rereview.md. Closed four Important
+final findings (.5.2–.5.5) and carried .3.6/.4.5; .4.6 and .5.1 already closed.
+Final gates rz_9qu62: 2,099 server tests passed/five skipped in137.55s
+(139.14s command), web1,006 passed, typecheck/build passed. Full browser suite
+passed17 journeys twice, each51.2s test time, logs at
+/private/tmp/modellab-recorder-browser-gates-bojkmcky/. Both temporary apps shut
+down fully. No product changes after the reviewed freeze.
+
+Checkpoint status: implemented recorder and manual code reviewed and green.
+Task5 and recorder parent remain open for actual Ollama/model acceptance. Pending
+async owner choices are the Qwen3:0.6b+official Ollama preparation and n-gram
+design agreement; neither answered. Embedding design is proposed and checked,
+not approved or built. All independent work in this checkpoint is complete.
+Owner app8321 remains stopped; promised protected Mac/LAN startup follows the
+remaining authorised work. No live Outpost calls/changes or model/image pulls.

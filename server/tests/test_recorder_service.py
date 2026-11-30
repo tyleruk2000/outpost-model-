@@ -1079,3 +1079,30 @@ def test_detail_reopens_published_host_sidecar_after_replacement(recorder, monke
     assert response.status_code == 200, (response.status_code, response.text)
     assert response.json()["session"]["source_archive_sha256"] == "a"*64
     assert len(opened) == 2
+
+
+@pytest.mark.parametrize("change", ["different-conversation", "different-assistant", "pending-assistant"])
+def test_confirmed_receipt_and_export_agree_with_durable_binding(recorder, change):
+    lab, rt = recorder
+    sid = start(lab)
+    tid = ask(lab, sid)["turn_id"]
+    settled(lab)
+    act(lab, "/stop", {"session_id":sid})
+    settled(lab)
+    folder = rt.capture_root / sid
+    if change == "pending-assistant":
+        sidecar = folder / "session.json"
+        meta = json.loads(sidecar.read_bytes())
+        meta["turns"][tid]["assistant_id"] = None
+        sidecar.write_text(json.dumps(meta))
+    else:
+        receipt = folder / (tid + ".outpost.json")
+        result = json.loads(receipt.read_bytes())
+        if change == "different-assistant":
+            result["assistant_id"] = result["message"]["id"] = "different"
+        else:
+            result["conversation_id"] = "different"
+        receipt.write_text(json.dumps(result))
+    expected = 200 if change == "pending-assistant" else 409
+    for suffix in (f"/turns/{tid}/result", "/export"):
+        assert lab.client.get(BASE+f"/sessions/{sid}"+suffix).status_code == expected

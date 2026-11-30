@@ -464,7 +464,7 @@ different bytes or reply wording.
 
 ### Run a question from a terminal
 
-This Python 3 exercise controls the same isolated runtime through the lab's loopback API. Run it on the lab machine with prepared images and an exact installed model tag. Choose a small local UTF-8 text or Markdown file using a plain filename, such as the fictional return-desk document above. The script starts a fresh session, records its ID, checks isolation, imports the copy, asks one library question and waits for that turn. Press Ctrl-C while waiting for the answer to request cancellation. A reply can finish before the first poll. Compare the capture outcome with the separately confirmed Outpost state.
+This Python 3 exercise controls the same isolated runtime through the lab's loopback API. Run it on the lab machine with prepared images and an exact installed model tag. Choose a small local UTF-8 text or Markdown file using a plain filename, such as the fictional return-desk document above. The script starts a fresh session, records its ID, checks isolation, imports the copy, asks one library question and waits for that turn. Press Ctrl-C while waiting for the answer to request cancellation. A reply can finish before the first poll. Compare the capture outcome with the separately confirmed Outpost state. If the admitted turn operation fails, the example prints its error, inspects the evidence that survived and exits with a failure status.
 
 Save the following as `record-question.py`. Run `python3 record-question.py MODEL:TAG return-desk.md "When does the return desk open?"`, substituting your installed tag and filename. Add `--prepare` to authorise image preparation, which can download build dependencies. The other steps use local assets. Add `--port NUMBER` if your lab uses a different loopback port. The example creates a ZIP in the current directory when the run settles. You can reopen that session through **Inspect captures**.
 
@@ -513,15 +513,18 @@ def admit(path, body=None):
     print("Accepted:", job["kind"], job["id"], "session", job["session_id"], "turn", job["turn_id"], flush=True)
     return job
 
-def wait(job):
+def wait(job, inspect_failure=False):
     while True:
         latest = call("GET")["operation"]
         if not latest or latest["id"] != job["id"]:
             raise RuntimeError("Another operation replaced the receipt. Inspect the saved capture before repeating anything.")
         if latest["state"] == "failed":
+            print("Operation failed", latest["id"], latest["error"])
+            if inspect_failure:
+                return latest
             raise RuntimeError(latest["error"])
         if latest["state"] == "succeeded":
-            return
+            return latest
         time.sleep(0.5)
 
 # Read and validate UTF-8 before starting. Preserve the file's original line endings.
@@ -529,10 +532,10 @@ text = args.document.read_bytes().decode("utf-8")
 if args.prepare:
     wait(admit("/prepare"))
 start = admit("/start", {"model": args.model, "tools_enabled": False})
-wait(start)
 sid = start["session_id"]
 session = "/sessions/" + sid
 try:
+    wait(start)
     wait(admit("/check", {"session_id": sid}))
     print("Isolation reading:", call("GET")["runtime"]["isolation"])
     wait(admit(session + "/documents", {"name": args.document.name, "text": text}))
@@ -542,23 +545,25 @@ try:
     turn = admit(session + "/turns", {"text": args.question, "use_library": True})
     tid = turn["turn_id"]
     try:
-        wait(turn)
+        receipt = wait(turn, inspect_failure=True)
     except KeyboardInterrupt:
         # A concurrent completion can cause the server to refuse a late stop.
         try:
             admit(session + "/turns/" + tid + "/cancel")
         except RuntimeError as error:
             print("Stop response:", error)
-        wait(turn)
+        receipt = wait(turn, inspect_failure=True)
     detail = call("GET", session)
-    captured = next(row for row in detail["capture"]["turns"] if row["id"] == tid)
-    print("Capture outcome:", captured["state"])
+    captured = next((row for row in detail["capture"]["turns"] if row["id"] == tid), None)
+    print("Capture outcome:", captured["state"] if captured else "No captured turn was saved.")
     if tid in detail["session"]["confirmed_turn_ids"]:
         final = call("GET", session + "/turns/" + tid + "/result")
         print("Outpost observation:", final["state"], final["source"], final["observed_at"])
         print(final["message"]["text"] if final["message"] else final["result_error"])
     else:
-        print("Manifest result:", captured.get("outpost_result"), captured.get("result_error"))
+        print("No independent Outpost row was confirmed for this turn.")
+        if captured:
+            print("Manifest result:", captured.get("outpost_result"), captured.get("result_error"))
 finally:
     state = call("GET")
     if state["runtime"]["session_id"] == sid and state["operation"]["state"] != "running":
@@ -568,6 +573,8 @@ finally:
 output = Path(f"recorder-{sid}.zip")
 call("GET", session + "/export", output=output)
 print("Saved", output)
+if receipt["state"] == "failed":
+    raise SystemExit(1)
 ```
 
 The ZIP includes `manifest.json`, `session.json`, the exact recorded request and response files, and any independently saved `<turn_id>.outpost.json`. Reading an archive works after shutdown. If the lab loses contact after a question is submitted, inspect its saved turn before sending anything again. A later repetition is a new model request. [Recorder service](../server/modellab/recorder/service.py) · [Local control routes](../server/modellab/recorder/routes.py)
