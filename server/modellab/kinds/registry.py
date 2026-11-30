@@ -59,9 +59,11 @@ def all() -> list[ModelKind]:
 def register_builtin() -> None:
     """Register the kinds that come with the lab."""
     # Imported here so that importing the registry does not pull in every kind.
+    from modellab.kinds.embedding_kind import EmbeddingKind
     from modellab.kinds.gpt_kind import GPTKind
 
     register(GPTKind())
+    register(EmbeddingKind())
 
 
 # Others that keep something in memory from a run's checkpoints (One step's stepped
@@ -98,9 +100,10 @@ class _PluginAdapter:
 
 
 def _load(kind: ModelKind, run: RunInfo, saved: SavedStep, data_dir: Path, device: str):
+    from modellab.kinds.embedding_kind import EmbeddingKind
     from modellab.kinds.gpt_kind import GPTKind
 
-    if saved.file is None or type(kind) is GPTKind:
+    if saved.file is None or type(kind) in (GPTKind, EmbeddingKind):
         with saved.for_kind() as path:
             return kind.load(run, path, data_dir, device)
 
@@ -125,6 +128,10 @@ def _load(kind: ModelKind, run: RunInfo, saved: SavedStep, data_dir: Path, devic
 def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=False) -> ModelAdapter:
     """Use the selected step's verified file throughout the kind load, including on retries."""
     kind = get(run.kind)
+    if kind.id == "embedding":
+        from modellab.training.embedding_saved import require_privacy
+        require_privacy(run, False)
+        cached = False
     for attempt in (1, 2):
         with store.open_step(run, step) as saved:
             key = (run.id, saved.path, device)

@@ -18,7 +18,7 @@ from modellab.training.experiments import ExperimentStore
 from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION
 from modellab.training.runs import RunStore
 from modellab.training.worker import NewRun as WorkerRun
-from modellab.training.worker import TrainingWorker, check_can_train
+from modellab.training.worker import TrainingWorker, admit_run, check_can_train
 
 router = APIRouter()
 
@@ -105,7 +105,6 @@ def new_run(body: NewRun, request: Request) -> dict:
     nothing behind. Refused with `queue_full` when the queue has no room.
     """
     _reject_lesson_marker(body.config)
-    _worker(request).check_queue_room()
     return _admit_run(request, body.kind, body.config)
 
 
@@ -117,10 +116,7 @@ def _reject_lesson_marker(config: dict) -> None:
 
 def _admit_run(request: Request, kind: str, config: dict) -> dict:
     """Prepare the inputs and check room again when claiming a queue slot."""
-    inputs = check_can_train(request.app.state.data_dir, kind, config)
-    # Checked again, with the run's creation, under the worker's lock: of two requests
-    # that race, one run starts and the other waits behind it.
-    [run] = _worker(request).create_runs([WorkerRun(kind, config, inputs)])
+    run = admit_run(_worker(request), kind, config, prepare=check_can_train)
     return _run(request, run.id)
 
 
@@ -154,11 +150,16 @@ def run(run_id: str, request: Request) -> dict:
 @router.get("/api/runs/{run_id}/metrics")
 def metrics(run_id: str, request: Request) -> dict:
     """Every `run.step` row as `steps` and every `run.eval` row as `evals`, in order."""
-    rows = _store(request).read_metrics(run_id)
-    return {
+    store = _store(request)
+    run = store.get(run_id, measure=False)
+    rows = store.read_metrics(run_id)
+    result = {
         "steps": [row for row in rows if row.get("type") == "run.step"],
         "evals": [row for row in rows if row.get("type") == "run.eval"],
     }
+    if run.kind == "embedding":
+        result["embedding_evals"] = [row for row in rows if row.get("type") == "run.embedding_eval"]
+    return result
 
 
 @router.get("/api/runs/{run_id}/losses")
@@ -168,7 +169,11 @@ def losses(run_id: str, request: Request) -> dict:
     and `tokens_per_step` (batch size times context length; None for a kind without
     them), to put runs on a tokens-seen axis."""
     store = _store(request)
-    config = store.get(run_id, measure=False).config
+    run = store.get(run_id, measure=False)
+    if run.kind == "embedding":
+        raise LabError("ability_unavailable", "A scratch encoder cannot supply next-token loss or samples.",
+                       f"Open Evaluate in Embeddings for run {run_id}.")
+    config = run.config
     rows = store.read_metrics(run_id)
     batch_size, block_size = config.get("batch_size"), config.get("block_size")
     return {
@@ -260,6 +265,9 @@ def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
 def run_trained_on(run_id: str, request: Request) -> dict:
     """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
     run = _store(request).get(run_id, measure=False)
+    if run.kind == "embedding":
+        raise LabError("ability_unavailable", "A scratch encoder trains on its saved passage and question bundle.",
+                       f"Open the corpus for run {run_id} in Embeddings.")
     return {"run_id": run.id, **provenance.check_trained_on(request.app.state.data_dir, run.config, run.step)}
 
 

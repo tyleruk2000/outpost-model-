@@ -26,9 +26,13 @@ Importing this module starts no server, no thread and no process, and reads noth
 the data directory is read only when runs are listed or loaded.
 """
 
+import threading
+import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import torch
 from torch import Tensor
@@ -37,6 +41,7 @@ from modellab.config import default_data_dir
 from modellab.datasets.shards import TokenSource
 from modellab.errors import LabError
 from modellab.kinds import registry
+from modellab.kinds.base import EmbeddingAdapter
 from modellab.kinds.gpt_kind import GPTAdapter
 from modellab.model.edits import Edits
 from modellab.model.gpt import GPT, Capture, GPTConfig
@@ -45,8 +50,15 @@ from modellab.tokenisers.base import Tokeniser
 from modellab.training.lesson import is_training_lesson
 from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
+if TYPE_CHECKING:
+    from modellab.training.worker import TrainingWorker
+
 # Everything here runs on the CPU, as Explore does, so it gives the numbers Explore shows.
 DEVICE = "cpu"
+
+# The offline worker and its recovery own a canonical data root for the whole call.
+_OFFLINE_ROOT_LOCK = threading.Lock()
+_OFFLINE_ROOTS: set[Path | tuple[int, int]] = set()
 
 
 def trainer_checkpoint(run: RunInfo, step: int | None) -> int | None:
@@ -154,12 +166,28 @@ class Loaded:
         return Edits(ablation, self.config)
 
 
+class EmbeddingRunError(LabError):
+    """A training or Continue failure after the worker knows the actual run ID."""
+
+    def __init__(self, run_id: str, error: LabError):
+        super().__init__(error.code, error.message, error.hint, error.status)
+        self.run_id = run_id
+
+
+def _reject_embedding_for_gpt(run: RunInfo) -> None:
+    if run.kind == "embedding":
+        raise LabError("not_a_gpt", f"The run {run.id} is a {registry.get(run.kind).name} model.",
+                       "Load a run of the GPT kind.")
+
+
 class Lab:
     """The runs in one data directory."""
 
-    def __init__(self, data_dir: Path):
-        """Open `data_dir`; nothing is read until runs are listed or loaded."""
+    def __init__(self, data_dir: Path, *, worker: "TrainingWorker | None" = None, explicit_data_dir: bool = True):
+        """Open `data_dir`, optionally using the worker owned by this app."""
         self.data_dir = Path(data_dir)
+        self._worker = worker
+        self._explicit_data_dir = explicit_data_dir
 
     def runs(self) -> list[RunInfo]:
         """Every run, newest first."""
@@ -173,6 +201,7 @@ class Lab:
         """
 
         run = RunStore(self.data_dir).get(run_id, measure=False)
+        _reject_embedding_for_gpt(run)
         # The latest step is fixed first, so the step reported is the one loaded even
         # if a training run saves another meanwhile.
         if step is None and run.steps_available:
@@ -185,6 +214,113 @@ class Lab:
                 "Load a run of the GPT kind.",
             )
         return Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)
+
+    @contextmanager
+    def _training_worker(self):
+        if self._worker is not None:
+            yield self._worker
+            return
+        if not self._explicit_data_dir:
+            raise LabError("embedding_offline_root_required", "Choose an explicit offline working data folder.",
+                           "Pass the separate folder to open_lab before starting an encoder.")
+        from modellab.config import apply_torch_threads, torch_threads
+        from modellab.events import EventBus
+        from modellab.training.worker import TrainingWorker, mark_interrupted_runs
+
+        root = self.data_dir.resolve()
+        try:
+            directory = root.stat()
+        except FileNotFoundError:
+            identity = root
+        else:
+            identity = (directory.st_dev, directory.st_ino)
+        with _OFFLINE_ROOT_LOCK:
+            if identity in _OFFLINE_ROOTS:
+                raise LabError("embedding_offline_root_busy", "This offline lab already has an active training call.",
+                               "Wait for the current call to finish before using the same folder.", status=409)
+            _OFFLINE_ROOTS.add(identity)
+        try:
+            apply_torch_threads(torch_threads())
+            store = RunStore(root)
+            bus = EventBus()
+            worker = TrainingWorker(root, bus, store)
+            try:
+                mark_interrupted_runs(store)
+                yield worker
+            finally:
+                worker.shutdown()
+                bus.close()
+        finally:
+            with _OFFLINE_ROOT_LOCK:
+                _OFFLINE_ROOTS.remove(identity)
+
+    @staticmethod
+    def _settle_embedding(worker: "TrainingWorker", run_id: str) -> str:
+        try:
+            while True:
+                run = worker.store.get(run_id, measure=False)
+                if run.status in {"finished", "stopped", "failed", "interrupted"}:
+                    break
+                time.sleep(0.03)
+        except KeyboardInterrupt:
+            try:
+                worker.stop(run_id)
+            except LabError:
+                # It may have settled before the Stop reached the worker.
+                if worker.store.get(run_id, measure=False).status not in {"finished", "stopped", "failed"}:
+                    raise
+            return Lab._settle_embedding(worker, run_id)
+
+        if run.status in {"finished", "stopped"} and not run.error:
+            return run_id
+        details = run.error or {"code": "embedding_run_failed", "message": "The encoder did not finish this session."}
+        raise EmbeddingRunError(run_id, LabError(details["code"], details["message"], details.get("hint"), status=409))
+
+    def train_embedding(self, pair_bundle_id: str, config: dict) -> str:
+        """Admit an encoder on the shared worker and return its actual settled run ID."""
+        from modellab.training.worker import admit_run
+
+        if "pair_bundle_id" in config:
+            raise LabError("bad_config", "Choose the bundle in the pair_bundle_id argument.",
+                           "Supply only encoder settings in config.", status=422)
+        with self._training_worker() as worker:
+            run = admit_run(worker, "embedding", {**config, "pair_bundle_id": pair_bundle_id})
+            return self._settle_embedding(worker, run.id)
+
+    def resume_embedding(self, run_id: str) -> str:
+        """Continue the exact latest full encoder step through the same worker."""
+        from modellab.training.embedding_saved import require_embedding_kind
+
+        with self._training_worker() as worker:
+            try:
+                require_embedding_kind(worker.store.get(run_id, measure=False))
+                worker.start(run_id, resume=True)
+            except LabError as error:
+                raise EmbeddingRunError(run_id, error) from error
+            return self._settle_embedding(worker, run_id)
+
+    def load_embedding(self, run_id: str, step: int | None = None, *, confirm_private: bool = False) -> EmbeddingAdapter:
+        """Load one exact saved encoder on CPU for embedding manual text."""
+        from modellab.kinds.embedding_kind import ScratchEmbeddingAdapter
+        from modellab.training.embedding_saved import (
+            capture_versions, read_embedding_step, recheck_versions, require_embedding_kind, require_privacy,
+        )
+
+        store = RunStore(self.data_dir)
+        run = store.get(run_id, measure=False, recover_placed=False)
+        require_embedding_kind(run)
+        require_privacy(run, confirm_private)
+        if step is None:
+            if not run.checkpoints:
+                raise LabError("checkpoint_not_found", "This run has no full saved steps.", status=404)
+            step = run.checkpoints[-1]
+        if type(step) is not int:
+            raise LabError("invalid_embedding_input", "Choose a whole saved step number.")
+        steps = (step,)
+        versions = capture_versions(store, run, steps)
+        verified = read_embedding_step(store, run, step, expected_version=versions[0])
+        recheck_versions(store, run, steps, versions)
+        return ScratchEmbeddingAdapter(verified.state.model, verified.inputs.data.tokeniser)
 
     def evaluation(self, run_id: str, step: int | None = None) -> dict:
         """Read a saved evaluation row. Without a step, read the latest evaluation."""
@@ -206,7 +342,9 @@ class Lab:
         """
         from modellab.datasets.encoded import token_source
 
-        config = RunStore(self.data_dir).get(run_id, measure=False).config
+        run = RunStore(self.data_dir).get(run_id, measure=False)
+        _reject_embedding_for_gpt(run)
+        config = run.config
         location = config.get("token_location_id", "local")
         placement = {"location_id": location} if location != "local" else {}
         return token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split, **placement)
@@ -229,8 +367,9 @@ class Lab:
         )
 
         store = RunStore(self.data_dir)
-        store.require_local(run_id)
         run = store.get(run_id, measure=False)
+        _reject_embedding_for_gpt(run)
+        store.require_local(run_id)
         config = run.config
         checkpoint = trainer_checkpoint(run, step)
         tokeniser = load_tokeniser(self.data_dir, config["tokeniser_id"])
@@ -298,6 +437,6 @@ def open_lab(data_dir: Path | str | None = None) -> Lab:
     """The lab's runs in `data_dir`, or by default in `MODELLAB_DATA` (if set) or the
     repository's `data` folder: the same place the app keeps them."""
     # Registered here rather than on import; registering again only replaces the entry.
-    if not any(kind.id == "gpt" for kind in registry.all()):
+    if not {"gpt", "embedding"} <= {kind.id for kind in registry.all()}:
         registry.register_builtin()
-    return Lab(Path(data_dir) if data_dir is not None else default_data_dir())
+    return Lab(Path(data_dir) if data_dir is not None else default_data_dir(), explicit_data_dir=data_dir is not None)

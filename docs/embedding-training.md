@@ -1,0 +1,376 @@
+# Teach a model to compare a question and a passage
+
+A search system needs to decide which passages might help with a question.
+A **passage encoder** turns text into a list of numbers called a **vector**.
+It applies the same calculation to a question and to each passage, then compares
+their vectors. Each text goes through separately; both passes use the same
+saved weights. This pattern is a **bi-encoder**. Training adjusts that
+calculation using your recorded answers.
+
+Start with the [corpus lesson](embedding-lab.md). Its source passages, questions
+and grades give this model something concrete to practise. Keep the source
+inspector available: a high score only tells you what the model preferred.
+Reading the passage tells you whether it contains useful evidence.
+
+```mermaid
+flowchart TD
+  accTitle: The encoder's job in search
+  accDescr: Apply the same encoder weights to a question and to each passage. Compare the resulting vectors to rank passages, then inspect the original text to check whether they help answer the question.
+  Q["Question text"] --> EQ["Encode the question separately"]
+  P["Passage text"] --> EP["Encode the passage separately"]
+  W["One shared set of saved weights"] -.-> EQ
+  W -.-> EP
+  EQ --> QV["Question vector"]
+  EP --> PV["Passage vector"]
+  QV --> C["Compare the two vectors"]
+  PV --> C
+  C --> R["Rank passages, then check their text"]
+```
+
+**Why use numbers?** A model needs a calculation that training can change.
+Vectors give it a numerical representation and a way to calculate similarity.
+The numbers become useful only if the learned calculation helps on the task.
+Random starting weights already produce vectors; that alone establishes no
+search quality.
+
+## 1. Start with the actual text the model will read
+
+The scratch encoder uses character tokens: each learned character has an ID.
+Its character table is fitted on every full train-split passage, including
+passages unused by updates, and the full questions selected for updates.
+This happens before taking the 64-piece prefixes.
+Validation and final text cannot add characters to that table. An unseen
+character becomes the separate unknown token.
+
+A token is one piece of text. An **ID** is the number used to look that piece up.
+The ID itself is not a meaning or a similarity score. ID 20 is not twice as
+meaningful as ID 10. Read [where tokens come from](concepts/tokens.md) if
+this link from text to numbered pieces is still unfamiliar.
+
+```mermaid
+flowchart TD
+  accTitle: Text selects rows of learned numbers
+  accDescr: The frozen character table turns the text into IDs. Each ID selects a row of 32 adjustable numbers from the encoder's embedding table. Position rows also mark where pieces occur.
+  S["Original question or passage"] --> T["Frozen character table"]
+  T --> I["Character IDs"]
+  I --> R["Look up one learned row per ID"]
+  O["Position within the input"] --> PR["Look up a position row"]
+  R --> A["Add the two rows for each piece"]
+  PR --> A
+```
+
+### What the 64-piece boundary means
+
+This small encoder reads at most the first **64 character IDs** of each input.
+It reports how many pieces were retained and how many were left out. A relevance
+grade describes the full passage; the model may see only its beginning.
+Inspect that boundary before interpreting a result. A model cannot use an
+instruction that fell beyond the part it was given.
+
+**Why keep this visible?** Real models also have input limits. The extraction
+size in bytes, the number of token IDs and the text actually supplied to a model
+are separate measurements. The scratch limit makes these effects inspectable
+on a CPU. Larger encoders can use different tokenisers and longer inputs.
+
+## 2. Follow the pieces through one layer
+
+A **parameter** is an adjustable number saved in the model. A **layer** is a
+stage of its calculation that uses those numbers. This encoder has one layer,
+with two attention heads, and 32 numbers for each piece as it passes through.
+The heads are two separate comparisons inside that layer.
+
+```mermaid
+flowchart TD
+  accTitle: One encoder layer changes the piece representations
+  accDescr: Token and position rows enter one layer. Two attention heads mix information from the current and other real retained pieces in both directions. Residual additions preserve the running representation, a small neural network transforms each position, and a final normalisation prepares the rows for pooling.
+  A["One row per piece: 32 numbers"] --> N["Normalise each row"]
+  N --> H["Two attention heads: read all real retained pieces"]
+  H --> R["Add the heads' contribution to the running rows"]
+  R --> M["Normalise, then apply a small neural network"]
+  M --> U["Add its contribution to the running rows"]
+  U --> F["Final normalisation"]
+  A -. "kept for the first addition" .-> R
+  R -. "kept for the second addition" .-> U
+```
+
+An attention head calculates weights over the real retained positions and uses
+them to mix information. Here it can read the current position as well as
+earlier and later positions. This is **bidirectional attention**. The whole
+retained input is available when making its search representation.
+
+**Why read other positions?** The same character can occur in many words and
+contexts. Context lets the representation at a position depend on the rest of
+the input. An attention weight shows a part of this calculation; a bright cell
+by itself does not prove which fact caused a search result.
+
+Follow [attention](concepts/attention.md) and
+[the residual stream](concepts/residual-stream.md) for the individual operations.
+The [parameters lesson](concepts/parameters.md) explains what can change.
+
+## 3. Combine the rows into one passage vector
+
+After the layer there is still one row for each retained piece. Search needs
+one representation of the whole input. **Mean pooling** adds the real rows
+and divides each coordinate by the number of real pieces.
+
+A **coordinate** is one position in a vector: its first number, second number,
+and so on. Averaging coordinate 7 means combining coordinate 7 from every real
+row. It does not mix coordinate 7 with coordinate 8.
+
+```mermaid
+flowchart TD
+  accTitle: Mean pooling combines corresponding coordinates
+  accDescr: Check whether any real pieces remain. If none remain, the result is invalid and has no rank. Otherwise sum the real rows and divide by their count. A near-zero mean is also invalid. A valid mean is scaled by its measured length.
+  R["Final rows and their real-piece mask"] --> C{"Any real pieces?"}
+  C -->|No| I["Invalid vector: no rank"]
+  C -->|Yes| S["Add matching coordinates of real rows"]
+  S --> M["Divide each sum by the real-piece count"]
+  M --> N{"Mean vector length above 0.000000000001?"}
+  N -->|No| I
+  N -->|Yes| U["Divide each mean coordinate by its length"]
+  U --> V["Valid vector of length 1"]
+```
+
+The result has **32 coordinates**. There is no built-in rule that coordinate 1
+means radio, coordinate 2 means weather, or coordinate 3 means a device name.
+The coordinates work together. Their usefulness is judged through the results
+of the complete calculation.
+
+### Why add padding, then ignore it?
+
+When several inputs run together, the computer arranges them in a rectangular
+table. A shorter input needs empty slots to reach the chosen width. These slots
+are **padding**. A mask records which slots contain real text.
+
+| Slot | Does attention read it as content? | Does it enter the mean? |
+| --- | --- | --- |
+| Retained character | Yes | Yes |
+| Unknown character token | Yes | Yes |
+| Padding | No | No |
+
+The scratch encoder reserves a padding ID separately from the unknown ID.
+Adding empty slots must not change what text an input represents. Check this
+by running the same input with and without extra padding, then measuring the
+actual difference between its vectors. Small floating-point differences can
+occur, so the check records its tolerance.
+
+Empty text has no real rows to average. A retained input can also produce a
+zero or near-zero mean. In both cases the scratch encoder reports an invalid
+vector with no numerical rank. If a calculation produces infinity or an
+undefined number, the lab reports an error. A valid nonzero vector is
+scaled to length 1 before comparison. That length scaling is called **L2
+normalisation**.
+
+**Why normalise length?** Here length is calculated from the numbers; it is
+separate from the number of coordinates or letters. An illustrative vector
+`[3, 4]` contains two numbers. Its length is the square root of `3×3 + 4×4`,
+which is 5. Dividing both numbers by 5 gives `[0.6, 0.8]`, with length 1.
+The ratio between the coordinates stays the same.
+
+The actual encoder does this with all 32 coordinates. Normalising lets the
+following dot product compare their direction without rewarding a vector merely
+for having larger-magnitude coordinates. Training determines which directions
+help match the questions.
+
+## 4. See how one similarity score is calculated
+
+The model compares two unit-length vectors using their **dot product**: multiply
+their matching coordinates, then add the products. For unit-length vectors,
+this is also their **cosine similarity**.
+
+```mermaid
+flowchart TD
+  accTitle: Every coordinate contributes to the similarity score
+  accDescr: Multiply coordinate 1 of the question by coordinate 1 of the passage, repeat for every matching coordinate, and add all 32 products. The full-space result determines ranking.
+  Q["Question: 32 coordinates"] --> P["Multiply each matching pair"]
+  D["Passage: 32 coordinates"] --> P
+  P --> S["Add all 32 products"]
+  S --> C["Full-vector similarity score"]
+  C --> R["Sort passages by score"]
+```
+
+| Score | Geometric meaning | What still needs checking |
+| --- | --- | --- |
+| Near 1 | Similar direction | Does the passage actually answer this question? |
+| Near 0 | Nearly perpendicular | The geometry alone does not establish irrelevance. |
+| Near −1 | Opposite direction | The learned system and its task determine usefulness. |
+
+**Why inspect an individual product?** It makes the sum tangible. One coordinate
+is only one contribution; the complete 32-coordinate sum determines this
+ranking. A two-dimensional picture can help you navigate, but it cannot replace
+that full calculation. A projection can make points look closer or farther apart.
+Read [search by terms and vectors](real-world/search.md#search-by-terms-and-by-vectors)
+to see where this fits in a retrieval system.
+
+## 5. Give the model a training question with useful alternatives
+
+Return to the saved grades. A training question needs useful passages and
+reviewed unrelated passages. Several passages can answer the same question.
+The training calculation keeps all those known positives.
+
+```mermaid
+flowchart TD
+  accTitle: Build the allowed choices for each training question
+  accDescr: A selected training question includes its eligible grade 2 or 3 passages and reviewed grade 0 passages from other eligible training families. Related, ungraded, weak zero and held-back passages are excluded. Each question has its own allowed choices.
+  Q["One training question"] --> P["Keep all eligible grade 2 or 3 answers"]
+  Q --> N["Keep reviewed, eligible grade 0 alternatives"]
+  P --> A["Allowed choices for this question"]
+  N --> A
+  X["Related, ungraded, weak zero or held-back"] --> E["Excluded from its training choices"]
+```
+
+Two questions in a batch can have different allowed choices. A passage that is
+irrelevant for one question can help answer another. Sharing a batch must not
+turn it into an automatic wrong answer for every other question.
+
+**Why keep exclusions?** Training on a false negative teaches the model to push
+away a passage it should find. Unknown relevance is not evidence of irrelevance.
+The [corpus lesson](embedding-lab.md) explains the eligibility checks and where
+the labels came from.
+
+## 6. Turn scores into a penalty, then change the weights
+
+For one question, convert its allowed similarity scores into shares of one
+whole. These shares add to 1. Add the shares belonging to all known useful
+passages. This **positive probability mass** is how much of that whole the
+model assigned to the useful choices in this particular training comparison.
+
+If the positive share is large, the penalty is small. If the model puts almost
+all the share on unrelated alternatives, the penalty is large. The mathematical
+penalty is the negative natural logarithm of that positive share. It is called
+a **contrastive loss** here. The average across the sampled questions is the
+batch's training loss.
+
+| Share on useful passages | Penalty under this rule | Read it as |
+| --- | --- | --- |
+| 100% (limiting case) | 0 | All the share would go to known useful choices. |
+| 50% | About 0.69 | Half went to useful choices; half went elsewhere. |
+| 1% | About 4.61 | Almost all went to unrelated alternatives. |
+
+These are mathematical examples of the rule, not measured results from your
+run. The penalty is neither a percentage nor a count of wrong answers. The
+natural-log rule gives a smooth penalty that becomes much larger as the
+positive share approaches zero. A finite mathematical comparison with a
+required negative still gives that negative some share.
+
+### The exact calculation, when you want it
+
+Divide each allowed cosine score by the chosen temperature. Softmax turns
+these scaled scores into the shares above. Add every positive passage's share
+before taking the negative natural logarithm. For example, two positive shares
+of 0.3 and 0.2 together give 0.5; choosing only one would change the objective.
+
+The code computes the equivalent expression:
+
+```text
+loss = logsumexp(allowed scores / temperature)
+     - logsumexp(positive scores / temperature)
+```
+
+**Logsumexp** computes the logarithm of a sum of exponentials in a numerically
+stable way. The first term covers all the allowed choices. The second covers
+all the useful ones. Excluded passages enter neither term. Read the recorded
+shares and selected passages alongside the formula.
+
+
+```mermaid
+flowchart TD
+  accTitle: A training update follows the penalty back to the adjustable numbers
+  accDescr: Scores become shares over each question's allowed choices. Add the useful passages' shares, calculate a penalty, differentiate it through the actual encoder, and let AdamW update its parameters. The next update runs the changed calculation.
+  S["Scores over allowed choices"] --> P["Shares that add to 1"]
+  P --> K["Add the shares on known answers"]
+  K --> L["Penalty: how little went to useful choices?"]
+  L --> G["Gradients: how parameters affect this penalty"]
+  G --> A["AdamW changes the parameters"]
+  A --> N["Next update uses those changed numbers"]
+```
+
+**Why use a penalty?** It connects the judgement about a passage to changes in
+actual model weights. **Backpropagation** calculates gradients through the
+encoder. **AdamW**, the optimiser, uses these gradients, its saved history and
+weight decay to choose the update. It changes many parameters together.
+A gradient's sign at one instant alone does not describe AdamW's whole update.
+Follow [loss and gradients](concepts/loss-and-gradients.md) and
+[the optimiser](concepts/optimiser-and-learning-rate.md) for those operations.
+The [NumPy exercise](../examples/embeddings/embedding_numpy.py) reproduces the
+mean, norm, cosine and loss from an exported real trace; its separate hand
+example uses explicitly illustrative numbers.
+
+Temperature changes how sharply the scores are converted into shares. Compare
+two replays from the same saved state to isolate this effect: keep the selected
+questions, allowed passages, weights and random draws identical, and change only
+temperature. A replay is a calculation on a separate copy; the saved run remains
+available for the original continuation.
+
+A new update can draw different questions. Its training loss can rise simply
+because that batch is harder. Compare saved states on fixed evaluation inputs
+to see what changed on those inputs; an adjacent pair of batch losses does not
+isolate the effect of one update.
+
+These probabilities describe competition among the allowed candidates. They
+are not calibrated chances that a passage is factually correct. Adding or
+removing candidates can change them even if the model's weights stay fixed.
+
+## 7. Judge the result on questions kept out of updates
+
+A **checkpoint** stores the weights and state needed to resume a run. Compare
+an actual initial checkpoint with a later one on the same question and the same
+passage inventory. Keep their source and grade versions fixed too.
+
+```mermaid
+flowchart TD
+  accTitle: Compare saved states on the same question and passages
+  accDescr: Initial and later weights encode the identical evaluation inputs and rank the same inventory. Compare known-answer ranks and inspect the returned passages. Record both gains and regressions, keeping final questions out of training-time choices.
+  I["Fixed question and passage text"] --> B["Initial saved weights"]
+  I --> A["Later saved weights"]
+  B --> R["Initial ranking"]
+  A --> S["Later ranking"]
+  R --> C["Which known useful passages moved? Inspect their text"]
+  S --> C
+  G["Fixed recorded grades: judge the rankings"] --> C
+```
+
+**Success at 3** asks whether any passage with recorded grade 2 or 3 appeared
+in the first three results. The display needs its numerator and denominator:
+questions that succeeded, out of questions eligible for this measurement.
+A question declared to have no answer is a different case. A split with no
+eligible questions has no success rate to report.
+
+With partial grades, this measurement tracks a **known** answer. A returned
+ungraded passage might also help, but the records do not establish that.
+Training-time checks use training and validation questions. Final questions
+are reserved for an explicit later comparison after choosing what to compare.
+
+**Why read the results as well as the chart?** A model can improve the average
+while making one important query worse. Small authored examples show how the
+process works; they do not establish reliability on a real library. Keep wins,
+ties, regressions, clipping and missing evidence visible. Use the
+[evaluation guide](real-world/evaluation.md) to plan a broader measurement.
+
+## Follow the same calculation outside the app
+
+The [terminal walkthrough](../examples/embeddings/README.md#train-a-real-encoder-on-the-example)
+prepares the example, trains the real PyTorch encoder, opens a saved step in a
+new process, compares its ranks and checks its arithmetic with NumPy. It uses
+the lab's implementation and file format. The command entry point is
+[scratch.py](../examples/embeddings/scratch.py). Reading the code gives you the
+individual operations that a larger training system also needs.
+
+| Part of this lesson | What you need in a larger search project | Why keep it? |
+| --- | --- | --- |
+| Saved source passages and grades | Versioned documents, questions and relevance judgements | A score needs an identifiable task and evidence. |
+| Train-only character table | The chosen model's matching tokeniser and preprocessing rules | Token IDs must select the rows that model expects. |
+| One small encoder | An encoder with a suitable input length, representation and starting weights | Architecture and starting weights change what can be learned efficiently. |
+| Allowed alternatives and all known answers | A training objective and carefully selected positive and negative examples | Incorrect negatives can teach the opposite of the intended task. |
+| Full saved states | Weights, optimiser state, random state and input versions | Continuing training needs more than an inference weight file. |
+| Initial and later ranks | Fixed development and later evaluation questions | A decreasing training penalty does not prove better search. |
+| Inspectable vector calculation | A consistent tokenisation, pooling and normalisation contract at deployment | The search service must calculate compatible vectors. |
+
+The small character encoder makes its operations visible. A pretrained encoder
+starts with weights learned from other material; adapting it still needs a
+defined task, compatible inputs and measured results. Replacing the tokeniser
+or taking a different mean at deployment can change the representation even
+when the model file is unchanged. See [search systems](real-world/search.md)
+and [working with standard tools](standard-tools.md) for the surrounding
+workflow. The standard-tools examples train language models; this chapter's
+terminal example trains a passage encoder. Their objectives are different.

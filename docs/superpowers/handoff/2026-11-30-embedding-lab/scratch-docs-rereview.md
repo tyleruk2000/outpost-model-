@@ -1,0 +1,9 @@
+# Encoder learner chapter correction 1
+
+**Approved.** The corrected chapter and glossary resolve all review findings. No additional required changes.
+
+- The first diagram now shows separate question and passage passes using one set of weights. The last diagram routes fixed recorded grades to judging ranks, with fixed question and passage text feeding both rankings. The attention explanation includes the current position and limits both directions to retained characters. Vocabulary fitting explicitly uses full training text before taking the encoder prefixes.
+- Pooling shows separate invalid branches for empty inputs and means at or below `1e-12`. The prose distinguishes the structured nonfinite error. The new illustrative example is numerically correct. `[3, 4]` has two coordinates and Euclidean length 5, and `[0.6, 0.8]` has the same direction and length 1. The explanation gives a practical reason for length normalisation before the dot product.
+- The glossary distinguishes per-question loss from a batch average and probability over the allowed set from its positive subset. It scopes zero-temperature greedy choice to GPT generation, defines backpropagation and describes the retained prefix as trace evidence. The loss table labels its 100 percent limiting case as arithmetic. The stable drill-downs point to the search, loss and optimiser lessons and to the whitelisted NumPy source file.
+
+I compared the current eight Mermaid blocks with the frozen draft. They are byte-identical to the browser-tested diagrams. The frozen browser log covers both themes at 1440 px and 390 px and the frozen logs record 23 Python documentation checks and three guide catalogue checks passing. I separately reran the current documentation checks with the parallel backend docstring gate excluded. All 20 selected checks passed. The last added unit-length prose was reviewed directly. No product files were edited during the review.

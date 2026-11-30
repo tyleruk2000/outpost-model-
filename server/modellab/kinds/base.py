@@ -28,6 +28,9 @@ from modellab.tokenisers.base import Tokeniser
 from modellab.training.runs import RunInfo, RunStore
 
 if TYPE_CHECKING:
+    from modellab.model.encoder import EncoderOutput
+    from modellab.training.embedding import EmbeddingTrainingState
+    from modellab.training.embedding_input import EmbeddingInputs
     from modellab.training.loop import GPTTrainingState
 
 # The optional views a kind may offer, and what each is, as a refusal names it.
@@ -73,6 +76,8 @@ class TrainContext:
     # Consumed once by the fresh context the worker creates for this launch.
     _worker_prepared_inputs: bool = False
     _restored_gpt: "GPTTrainingState | None" = None
+    embedding_inputs: "EmbeddingInputs | None" = None
+    _restored_embedding: "EmbeddingTrainingState | None" = None
 
 
 class ArchInfo(TypedDict):
@@ -130,6 +135,22 @@ class ModelAdapter(Protocol):
     def embedding_table(self) -> Tensor:
         """The token embedding table (V, C): one row per token id."""
         ...
+
+
+class EmbeddingAdapter(ModelAdapter, Protocol):
+    """An adapter that embeds new text in its saved encoder's vector space."""
+
+    def embed(self, text: str, *, trace: bool = False) -> "EncoderOutput":
+        """Return the pooled vector and its validity, optionally with a measured trace."""
+        ...
+
+
+def require_embedding(adapter: ModelAdapter) -> EmbeddingAdapter:
+    """Return an adapter with the optional text embedding capability."""
+    if not callable(getattr(adapter, "embed", None)):
+        raise LabError("ability_unavailable", "This model cannot embed text.",
+                       "Open a scratch encoder in Embeddings.")
+    return adapter  # type: ignore[return-value]
 
 
 class GeneratingAdapter(ModelAdapter, Protocol):

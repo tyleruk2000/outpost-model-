@@ -54,6 +54,12 @@ from modellab.kinds.base import ModelKind, TrainContext
 from modellab import locations
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import get_tokeniser, read_ready_tokeniser
+from modellab.training.embedding import EmbeddingTrainingState
+from modellab.training.embedding_input import (
+    CHECKPOINT_LIMIT, INPUT_EVIDENCE, EmbeddingInputs, checkpoint_destination, encoder_settings, recorded_settings,
+    resolve_embedding_inputs,
+)
+from modellab.training.embedding_saved import checkpoint_changed, entry_version, read_embedding_step, unreadable
 from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION, has_training_lesson_marker
 from modellab.training.loop import GPTTrainingState, prepare_gpt_state, read_checkpoint, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
@@ -84,6 +90,7 @@ class TrainInputs:
 
     tokeniser_bytes: bytes | None = None
     evidence: dict | None = None
+    embedding: EmbeddingInputs | None = None
 
     def close(self) -> None:
         """Release the opened shard readers, including after a refused admission."""
@@ -140,10 +147,34 @@ def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool]
         raise
 
 
+def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
+                            should_stop: Callable[[], bool] | None = None, *, recorded=False) -> TrainInputs:
+    """Choose checked corpus inputs before the legacy tokeniser/dataset path."""
+    if kind_id != "embedding":
+        return prepare_inputs(data_dir, config, should_stop)
+    settings = recorded_settings(config) if recorded else encoder_settings(config)
+    inputs = resolve_embedding_inputs(data_dir, settings.pair_bundle_id, should_stop=should_stop)
+    return TrainInputs(None, None, None, embedding=inputs)
+
+
+def _check_input_kind(kind_id: str, inputs: TrainInputs) -> None:
+    compatible = (kind_id == "embedding") == (inputs.embedding is not None)
+    if not compatible or (inputs.embedding is not None and any(value is not None for value in
+            (inputs.tokeniser, inputs.train_ids, inputs.val_ids, inputs.tokeniser_bytes, inputs.evidence))):
+        raise LabError("bad_config", "The prepared inputs do not belong to this model kind.",
+                       "Use only the settings and inputs of the selected model kind.", status=422)
+
+
 def _recorded(data_dir: Path, new) -> dict:
     """The config a new run is stored with: its settings, and what it trains on, so a
     result can be traced to the exact data (`provenance.trained_on`). Worked out here,
     when the run is made, and never again."""
+    if new.kind == "embedding":
+        settings = encoder_settings(new.config)
+        if new.inputs.embedding.evidence["bundle_id"] != settings.pair_bundle_id:
+            raise unreadable("The admitted prepared corpus belongs to a different run.")
+        return {**settings.model_dump(), **checkpoint_destination(data_dir, settings.checkpoint_location_id),
+                INPUT_EVIDENCE: new.inputs.embedding.evidence}
     if new.inputs is None or new.inputs.train_ids is None:
         return new.config
     try:
@@ -185,7 +216,8 @@ def model_parameters(kind: ModelKind, config: dict, inputs: TrainInputs) -> int 
     count = getattr(kind, "parameter_count", None)
     if count is None:
         return None
-    vocab_size = inputs.tokeniser.vocab_size if inputs.tokeniser is not None else None
+    vocab_size = (inputs.embedding.data.tokeniser.vocab_size if inputs.embedding is not None
+                  else inputs.tokeniser.vocab_size if inputs.tokeniser is not None else None)
     return count(config, vocab_size)
 
 
@@ -210,17 +242,29 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInp
     kind = registry.get(kind_id)
     with ExitStack() as opened:
         if inputs is None:
-            inputs = prepare_inputs(data_dir, config)
+            inputs = prepare_training_inputs(data_dir, kind_id, config)
             opened.callback(inputs.close)
+        _check_input_kind(kind_id, inputs)
         kind.validate(config, *inputs.sizes())
         resolve_device(config, model_parameters(kind, config, inputs))
         opened.pop_all()
     return inputs
 
 
+def admit_run(worker: "TrainingWorker", kind: str, config: dict, *,
+              prepare: Callable[[Path, str, dict], TrainInputs] = check_can_train) -> RunInfo:
+    """The shared HTTP and Python admission path, with queue capacity checked twice."""
+    worker.check_queue_room()
+    inputs = prepare(worker.data_dir, kind, config)
+    [run] = worker.create_runs([NewRun(kind, config, inputs)])
+    return run
+
+
 def checkpoint_estimate(kind: ModelKind, config: dict, inputs: TrainInputs) -> int | None:
     """The bytes one full checkpoint of a run of `kind` with `config` takes, from the
     kind's `disk_estimate` if it has one; None otherwise."""
+    if inputs.embedding is not None:
+        return inputs.embedding.checkpoint_estimate()
     estimate = getattr(kind, "disk_estimate", None)
     if estimate is None:
         return None
@@ -351,9 +395,9 @@ def _interrupted_summary(store: RunStore, run: RunInfo, active: str | None, devi
 
 @dataclass
 class _PreparedCheckpoint:
-    state: GPTTrainingState
+    state: GPTTrainingState | EmbeddingTrainingState | None
     run_config: dict
-    version: tuple[int, ...]
+    version: tuple[int, ...] | None
 
 
 @dataclass
@@ -442,6 +486,9 @@ class TrainingWorker:
             latest = self.store.latest_checkpoint_bytes(run.id)
             if latest:
                 return latest
+            if run.kind == "embedding":
+                # No read or re-fit is needed just to keep a queued run's disk space free.
+                return CHECKPOINT_LIMIT
             tokeniser_id = run.config.get("tokeniser_id")
             vocab_size = get_tokeniser(self.data_dir, tokeniser_id).vocab_size if tokeniser_id else None
             estimate = getattr(registry.get(run.kind), "disk_estimate", None)
@@ -531,6 +578,16 @@ class TrainingWorker:
             registry.forget_adapters(run_id)
             self.store.delete_snapshots(run_id)
 
+    def _latest_continue_step(self, run: RunInfo) -> int | None:
+        """Guard a scratch run's committed history even when its files disappear."""
+        latest = run.checkpoints[-1] if run.checkpoints else None
+        if run.kind == "embedding":
+            recorded = self.store.latest_recorded_embedding_checkpoint(run.id)
+            if recorded is not None and (latest is None or latest < recorded):
+                raise LabError("embedding_checkpoint_missing", f"The encoder's latest committed step {recorded} is missing.",
+                               "Restore that exact checkpoint before continuing this run.", status=409)
+        return latest
+
     def _startable(self, run_id: str, resume: bool, step: int | None = None) -> tuple[RunInfo, int | None]:
         """The run, if it can start now, and the step it carries on from (None to start
         afresh); raises `run_not_found` or `run_not_resumable`, and for a `step` given
@@ -547,7 +604,7 @@ class TrainingWorker:
                 "Only an interrupted, stopped or failed run can carry on.",
                 status=409,
             )
-        latest = run.checkpoints[-1] if run.checkpoints else None
+        latest = self._latest_continue_step(run)
         if step is None or step == latest:
             return run, latest
         # A snapshot has no optimiser state to carry on with.
@@ -562,7 +619,18 @@ class TrainingWorker:
         )
 
     def _prepare_continuation(self, run, step, inputs, device, should_stop=None):
-        """Verify the inputs and restore the chosen full GPT step before rewinding."""
+        """Verify immutable inputs and restore the selected full step before rewinding."""
+        if run.kind == "embedding":
+            _check_input_kind(run.kind, inputs)
+            if inputs.embedding.evidence != run.config.get(INPUT_EVIDENCE):
+                raise unreadable("The current bundle evidence differs from the run's admitted inputs.")
+            if step is None:
+                return _PreparedCheckpoint(None, run.config, None)
+            if step >= run.total_steps:
+                raise LabError("run_not_resumable", "This encoder completed all its scheduled updates.",
+                               "Start a new encoder run to try different settings.", status=409)
+            verified = read_embedding_step(self.store, run, step, inputs=inputs.embedding)
+            return _PreparedCheckpoint(verified.state, run.config, verified.version)
         if run.kind != "gpt":
             return None
         if "input_evidence" in run.config:
@@ -581,6 +649,23 @@ class TrainingWorker:
         return _PreparedCheckpoint(state, run.config, version)
 
     def _rewind_verified(self, run, step, inputs, checkpoint):
+        if run.kind == "embedding" or inputs.embedding is not None:
+            _check_input_kind(run.kind, inputs)
+            if (checkpoint is None or checkpoint.run_config != run.config
+                    or inputs.embedding.evidence != run.config.get(INPUT_EVIDENCE)):
+                raise unreadable("The run or its admitted inputs changed before it could start.")
+            if step is None:
+                if checkpoint.state is not None or checkpoint.version is not None:
+                    raise checkpoint_changed(checkpoint.state.completed if checkpoint.state else 0)
+                self.store.rewind(run.id, 0)
+                return
+            if not isinstance(checkpoint.state, EmbeddingTrainingState) or checkpoint.state.completed != step:
+                raise checkpoint_changed(step)
+            with self.store.open_step(run, step, full_checkpoint=True, require_settled=True) as entry:
+                if entry_version(entry, step) != checkpoint.version:
+                    raise checkpoint_changed(step)
+                self.store.rewind(run.id, step)
+            return
         if run.kind == "gpt":
             if inputs.evidence != run.config.get("input_evidence"):
                 raise mismatch("The run's recorded inputs changed before it could start.")
@@ -633,6 +718,8 @@ class TrainingWorker:
         # queue) does not wait for the inputs to load.
         with self._changed:
             run, selected = self._startable(run_id, resume, step)
+            if inputs is not None:
+                _check_input_kind(run.kind, inputs)
             if self._busy():
                 self.check_queue_room()
                 self._queue(run)
@@ -646,8 +733,8 @@ class TrainingWorker:
             return
         kind = registry.get(run.kind)
         with ExitStack() as readers:
-            if inputs is None:
-                inputs = prepare_inputs(self.data_dir, run.config)
+            if inputs is None or run.kind == "embedding":
+                inputs = prepare_training_inputs(self.data_dir, run.kind, run.config, recorded=True)
                 readers.callback(inputs.close)
             device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
             checkpoint = self._prepare_continuation(run, selected, inputs, device)
@@ -693,7 +780,12 @@ class TrainingWorker:
             for inputs in {id(new.inputs): new.inputs for new in runs if new.inputs is not None}.values():
                 owner = first if inputs is runs[0].inputs else readers
                 owner.callback(inputs.close)
-            for dataset_id in dict.fromkeys(new.config["dataset_id"] for new in runs if isinstance(new.config.get("dataset_id"), str)):
+            for new in runs:
+                _check_input_kind(new.kind, new.inputs)
+            for dataset_id in dict.fromkeys(
+                new.config["dataset_id"] for new in runs
+                if new.kind != "embedding" and isinstance(new.config.get("dataset_id"), str)
+            ):
                 readers.enter_context(using_dataset(self.data_dir, dataset_id))
             return self._create_runs(runs, first)
 
@@ -781,15 +873,16 @@ class TrainingWorker:
                     self.store.require_local(run_id)
                     run = self.store.get(run_id, measure=False)
                     kind = registry.get(run.kind)
+                    resume_step = self._latest_continue_step(run)
 
                     # The same run can rejoin at the back while its old encode is waiting.
                     def abandoned() -> bool:
                         return self._closing or not self._still_claimed(run_id, queued_at)
 
-                    inputs = prepare_inputs(self.data_dir, run.config, abandoned)
+                    inputs = prepare_training_inputs(self.data_dir, run.kind, run.config, abandoned, recorded=True)
                     readers.callback(inputs.close)
-                    resume_step = run.checkpoints[-1] if run.checkpoints else None
-                    kind.validate(run.config, *inputs.sizes())
+                    if run.kind != "embedding":
+                        kind.validate(run.config, *inputs.sizes())
                     device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
                     checkpoint = self._prepare_continuation(run, resume_step, inputs, device, abandoned)
                 except Exception as caught:  # whatever stops this run, the next may still start
@@ -809,7 +902,7 @@ class TrainingWorker:
                         continue  # stopped (and perhaps queued again) while its inputs loaded
                     try:
                         run = self.store.get(run_id, measure=False)
-                        resume_step = run.checkpoints[-1] if run.checkpoints else None
+                        resume_step = self._latest_continue_step(run)
                         # As for a run carried on: rows and snapshots after the checkpoint go
                         # (a fresh run has none), and no model loaded from them is kept.
                         self._rewind_verified(run, resume_step, inputs, checkpoint)
@@ -865,7 +958,7 @@ class TrainingWorker:
 
     def _launch(
         self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, resume_step: int | None,
-        *, restored: GPTTrainingState | None = None,
+        *, restored: GPTTrainingState | EmbeddingTrainingState | None = None,
     ) -> None:
         """Mark `run` running and start its thread. Call with `_changed` held, with no run active.
 
@@ -894,16 +987,19 @@ class TrainingWorker:
             tokeniser_bytes=inputs.tokeniser_bytes,
             input_evidence=inputs.evidence,
             _worker_prepared_inputs=inputs.evidence is not None,
-            _restored_gpt=restored,
+            _restored_gpt=restored if isinstance(restored, GPTTrainingState) else None,
+            embedding_inputs=inputs.embedding,
+            _restored_embedding=restored if isinstance(restored, EmbeddingTrainingState) else None,
         )
         # Claimed before the thread starts, so the thread never runs as a run the
         # worker does not know about. The thread cannot finish (and clear it) before
         # this returns, because recording the end takes `_changed`, which is held here.
         self._run_id = run_id
         dropout = run.config.get("dropout")
-        # The handwritten GPT fences its CPU dropout draws. Other kinds may use
-        # the shared generator while One step is borrowing it.
-        self._run_uses_cpu_dropout = kind.id != "gpt" and device == "cpu" and isinstance(dropout, int | float) and dropout > 0
+        # Both built-ins fence their CPU dropout draws. Plugins may use the shared
+        # generator while One step is borrowing it.
+        self._run_uses_cpu_dropout = (kind.id not in {"gpt", "embedding"} and device == "cpu"
+                                      and isinstance(dropout, int | float) and dropout > 0)
         self._paused = False
         self._stop_requested = False
         self._stop_seen = False

@@ -10,6 +10,7 @@ from modellab.datasets.shards import sampling_plan
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.tokenisers.store import load_tokeniser
+from modellab.training.embedding_input import encoder_settings, resolve_embedding_inputs
 from modellab.training.worker import resolve_device
 
 router = APIRouter()
@@ -66,6 +67,18 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
     say, or the tokeniser is not known yet.
     """
     kind = registry.get(kind_id)
+    if kind_id == "embedding":
+        settings = encoder_settings(body.config, allow_missing_bundle=True)
+        result = {"parameters": None, "device": "cpu", "disk": None, "data": None,
+                  "vocab_size": None, "embedding_input_evidence": None}
+        if settings.pair_bundle_id is not None:
+            inputs = resolve_embedding_inputs(request.app.state.data_dir, settings.pair_bundle_id)
+            vocab_size = inputs.data.tokeniser.vocab_size
+            config = settings.model_dump()
+            result.update(parameters=kind.parameter_count(config, vocab_size), vocab_size=vocab_size,
+                          disk=kind.disk_estimate(config, vocab_size, checkpoint_bytes=inputs.checkpoint_estimate()),
+                          embedding_input_evidence=inputs.evidence)
+        return result
     # Every split is taken to be long enough: only the settings are checked here.
     kind.validate(body.config, sys.maxsize, sys.maxsize)
     vocab_size = _vocab_size(request, body.config)

@@ -1,4 +1,10 @@
-# Embedding corpus progress
+# Embedding lab progress
+
+Current continuation: Phase 4A is reviewed and live at `7c61940`; scratch
+arithmetic is reviewed and committed at `d62495b`. Phase 4B backend integration
+is in correction round 1 following independent review. Its UI is next, then
+the remaining embedding, RAG, comparison and tuning phases. The entries below
+are chronological; their earlier statuses are retained as history.
 
 Phase 4A of [the connected implementation](../../plans/2026-11-30-connected-later-labs.md).
 Phase 3 was released at `dde4bf0`; the app remains on that reviewed snapshot.
@@ -171,3 +177,100 @@ in 187.60 seconds, frozen at
 files match their independently reviewed copies. Worker, checkpoints, HTTP and
 CLI integration is now being implemented in separate files against that stable
 API. The running app remains the Phase 4A release `7c61940`.
+
+Scratch arithmetic is committed at `d62495b`. The frozen backend integration
+has 244 focused checks and real authored/pinned runs, including fresh-process
+continuation, archive/restore, named storage and actual NumPy traces. Independent
+review requests five fixes: offline-root worker ownership; refusing Continue
+when previously committed files disappear; binding observations to their exact
+labelled bundle; final-query inspection gating; and checkpoint publication
+revision binding. All five enter correction round 1/5 with the original
+implementer. See [the review](scratch-integration-review.md). UI implementation
+waits for backend rereview; [its readiness audit](scratch-ui-readiness.md) is
+complete. The owner's live app remains the reviewed `7c61940` corpus release.
+
+The eight-diagram scratch training chapter passed independent teaching review
+and scoped rereview. A subsequent layout-only change makes its flowcharts
+vertical so each fits its desktop reading column. All eight rendered at 1,440
+and 390 px in both themes without page overflow; the desktop image widths fit
+their containing panels. The terminal walkthrough and wider-project mapping
+are now drafted for scoped review and actual command verification after the
+backend corrections. These documents are not yet released.
+
+The preliminary integration snapshot passed the complete server suite:
+2,598 passed, five skipped, 207.27 seconds. Candidate
+`/private/tmp/modellab-scratch-integration-review-227tx0uw`, log
+`/private/tmp/modellab-scratch-integration-review-full-server.log`. This gate
+predates the five independent review corrections, so it is regression evidence,
+not approval of those defects. The corrected snapshot still needs its gate.
+
+Clarification of the 32 MiB checkpoint ruling: the frozen bundle is retained
+inside each saved state, but the approved integration contract still verifies
+the lab catalogue bundle for Continue, query/passage inspection, replay and
+evaluation. The original external source folder can be offline. Only manual
+text embedding can proceed from the saved weights/token table when the
+catalogue bundle is missing; its HTTP response omits rank observations. The
+earlier wording about not requiring the live catalogue was too broad and does
+not authorise a missing-bundle continuation fallback.
+
+Backend correction round 1 is frozen with 268 affected tests passing in
+42.34 seconds. Five original findings have targeted failing-then-passing
+regressions. The original implementer repeated actual fresh-process CPU
+continuation on local, restored archive and named storage, preserving all 20
+weights, 20 AdamW slots, both random states and earlier checkpoint files.
+Authored and pinned final ranks match CLI and HTTP; stage removal affected only
+the disposable original source. See [the updated report](scratch-integration-report.md)
+and [wire contract](scratch-api.md). Scoped independent rereview is in progress.
+The final controller candidate is
+`/private/tmp/modellab-scratch-integration-final-g9brlrpf`; full regression gates
+and the exact terminal-doc recipe are running on this frozen copy.
+
+Terminal teaching review corrections now distinguish up-to-two-question batches,
+measured whole-run storage, returned passage IDs versus inspecting their text,
+and the selected pooling example versus the independent replay batch. The
+architecture and chapter explicitly say the character table fits every train
+passage, including unused passages, plus eligible training questions before
+prefix truncation. The standalone guard covers train and resume within one
+process; the separate offline-root requirement remains.
+
+Backend correction round 1/5: all five findings addressed, zero open.
+Independent scoped rereview approved the fix and passed all 48 scratch
+integration tests (8.32 seconds), reproducing the five original cases. See
+[the rereview](scratch-integration-rereview.md). The visual Train/Inspect/
+Evaluate work is now dispatched against that approved contract while the
+controller finishes the frozen release gate. No backend changes are permitted
+during that gate.
+
+The exact documented terminal sequence passed in fresh processes at
+`/private/tmp/modellab-encoder-docs-recipe-ocivmtsh`: authored preparation,
+24 real updates, complete states 0/12/24, initial selected-query inspection,
+NumPy arithmetic check, validation comparison, result passage inspection and
+two-clone temperature replay from step 12. Query `align-noon-shadow` moved
+from rank 3 to 4 in this default run; this is a measured regression, not an
+improvement claim. Both replay arms performed step 13 without changing the
+saved run. The trace and command receipts are in `recipe-result.json`.
+Web gate passed 1,129 tests, typecheck and production build; complete server
+and existing browser regression gates are still running.
+
+Ruling: after scratch backend rereview, prepare the isolated actual MiniLM
+reader alongside the scratch UI. It owns only the optional project and has no
+server/UI/training dependencies on unfinished work. Its prerequisite model
+files are the exact public pinned assets in the authorised connected plan;
+prepare them separately, keep runtime offline, and leave Outpost untouched.
+This advances independent work without treating the unfinished scratch UI as
+complete. If the task boundary is wrong, only the optional reader API needs
+adaptation before its independently reviewed training integration.
+
+Corrected scratch backend controller gates all pass on frozen candidate
+`/private/tmp/modellab-scratch-integration-final-g9brlrpf`: 2,612 server tests
+with five skips (202.64 seconds), 1,129 web tests, TypeScript, production build
+and all 32 existing Chromium journeys (1.6 minutes). The additional guide
+check renders all eight diagrams in both themes at 1,440 and 390 px, verifies
+desktop diagrams fit the reading column, and opens the actual linked command
+source without page overflow (8.7 seconds). Its first attempt used a generic
+code selector before navigation completed; correcting the temporary test to
+wait for the source heading fixed that check without product changes. Logs
+share prefix `/private/tmp/modellab-scratch-integration-final-`. All 17 backend
+files and six learner-document/registry files match the tested candidate
+byte for byte. This backend increment is ready to commit, but remains off the
+live app until the scratch UI passes its own review and acceptance.

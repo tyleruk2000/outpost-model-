@@ -1,4 +1,4 @@
-# Prepare a search corpus in the terminal
+# Prepare and train a search encoder in the terminal
 
 Run these commands from the Model lab checkout after installing the lab. They use
 the same corpus reader and exact lookup as **Embeddings → Prepare**. Use an empty
@@ -85,3 +85,99 @@ If the lab reports a damaged stage, open the lab data folder you supplied with
 `--data-dir`. Move its `embedding_corpora/staged/outpost-docs` folder to a new
 backup location outside the lab data folder. Run `stage-outpost` again with
 the same lab data folder and the trusted checkout.
+
+## Train a real encoder on the example
+
+Preparation saved text and judgements. This next command changes actual model
+parameters. Use the separate `lab_data` folder created above, with no app or
+other training process using it. Keep this terminal open so its variables remain
+available. Replace the quoted placeholder with the `bundle_id` printed by
+`authored`.
+
+```sh
+encoder_bundle='paste the printed bundle_id here'
+uv run --project server --offline --no-sync python examples/embeddings/scratch.py \
+  --data-dir "$lab_data" train --bundle "$encoder_bundle"
+```
+
+The default recipe makes 24 updates on the CPU and saves full states at 0, 12
+and 24. **Step 0** has random initial weights; it lets you measure what changed.
+Each update uses up to two selected questions, their known answers and permitted
+reviewed alternatives. A smaller batch can finish a pass through the questions.
+The result prints a `run_id`, status, saved steps, measured run storage and
+recorded elapsed time. Use those actual values; a quick run does not
+establish that its search is good.
+
+### Follow a saved question through the numbers
+
+Set `encoder_run` to that printed run ID. This opens the initial saved state,
+encodes a question and records the next update on a separate copy. It writes
+one new trace file; choose another filename if that file already exists.
+
+```sh
+encoder_run='paste the printed run_id here'
+uv run --project server --offline --no-sync python examples/embeddings/scratch.py \
+  --data-dir "$lab_data" inspect --run "$encoder_run" --step 0 \
+  --query prime-brine-pump --coordinate 7 \
+  --trace-output "$lab_data/initial-encoder-trace.json"
+uv run --project server --offline --no-sync python examples/embeddings/embedding_numpy.py \
+  --trace "$lab_data/initial-encoder-trace.json" --coordinate 7
+```
+
+Inspect returns the retained character pieces, real-piece mask, attention,
+hidden rows and pooled vector for your selected question. The replay uses the
+next batch chosen by the saved sampler, which can contain different questions.
+The trace file contains both calculations: `--query` selects the pooling
+example, and `--coordinate` selects the coordinate to examine, without changing
+that batch. The NumPy exercise independently calculates the mean, length,
+cosine scores and contrastive loss from that recorded trace. It
+reports measured differences and checks its stated numerical tolerance. It
+does not retrain the model or recreate an entire encoder in NumPy.
+
+### Compare what training changed
+
+```sh
+uv run --project server --offline --no-sync python examples/embeddings/scratch.py \
+  --data-dir "$lab_data" evaluate --run "$encoder_run" \
+  --earlier 0 --later 24 --query align-noon-shadow
+```
+
+This command ranks the same passages for one validation question with
+each saved model. Compare the first known answer's rank, passage IDs, grade
+coverage and omitted input pieces. The first-known rank is measured over the
+full candidate list; only the top three rows are printed by default. A smaller
+rank number is better for that question; it can also stay unchanged or get worse.
+To read a result's actual text, copy its passage ID into this command:
+
+```sh
+encoder_passage='paste a returned passage_id here'
+uv run --project server --offline --no-sync python examples/embeddings/scratch.py \
+  --data-dir "$lab_data" inspect --run "$encoder_run" --step 24 \
+  --passage "$encoder_passage"
+```
+
+### Change temperature without changing the saved run
+
+```sh
+uv run --project server --offline --no-sync python examples/embeddings/scratch.py \
+  --data-dir "$lab_data" next-update --run "$encoder_run" --step 12 \
+  --alternate-temperature 0.4
+```
+
+This command replays the next update from step 12 twice, changing only
+the temperature in the alternate copy. Neither replay advances the saved run.
+Compare the allowed choices, positive probability mass, loss, gradient and
+actual AdamW change. It cannot replay beyond the final scheduled step.
+
+For a stopped run with work remaining, `resume --run "$encoder_run"` continues
+from its latest complete saved state. A completed run has nothing left to
+resume. Keep the saved corpus bundle in this working folder: query inspection,
+comparison, replay and continuation verify it. Its original source folder need
+not remain mounted. Manual text embedding can use the saved weights and token
+table independently of that catalogue bundle.
+
+The command entry point is [scratch.py](scratch.py). These commands exercise
+the lab's hand-written PyTorch encoder without the browser. They use the lab's
+saved format and are not an exported model for Outpost.
+The [visual encoder lesson](../../docs/embedding-training.md) explains
+each calculation and links it to the wider workflow.

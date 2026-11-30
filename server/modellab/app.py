@@ -28,11 +28,13 @@ from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
 from modellab.downloads import service as downloads
 from modellab.embeddings import routes as embeddings_routes
+from modellab.embeddings import scratch_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import TrustedHostMiddleware
 from modellab.inspect import neurons
 from modellab.inspect import routes as inspect_routes
+from modellab.lab import Lab
 from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
 from modellab.ngram import routes as ngram_routes
@@ -217,6 +219,7 @@ def create_app(
     app.state.access = access.Access(data_dir) if network.enabled else None
     app.state.data_dir = data_dir
     app.state.embedding_corpus_lock = Lock()
+    app.state.embedding_inspect_lock = Lock()
     app.state.threads = threads
     app.state.bus = EventBus()
     app.state.ngram = NgramService(data_dir)
@@ -230,6 +233,7 @@ def create_app(
     storage_routes.clear_interrupted_deletes(data_dir)
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
+    app.state.lab = Lab(data_dir, worker=app.state.worker)
     install_error_handler(app)
     app.state.reset_gate = reset_data.ResetGate()
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
@@ -268,6 +272,7 @@ def create_app(
     app.include_router(system_router)
     app.include_router(ngram_routes.router)
     app.include_router(embeddings_routes.router)
+    app.include_router(scratch_routes.router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)
     app.include_router(export_routes.router)

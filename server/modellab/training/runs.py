@@ -595,6 +595,20 @@ class RunStore:
             return []
         return [row for _, row in _parse_metrics(run_id, path.read_text(encoding="utf-8"))]
 
+    def latest_recorded_embedding_checkpoint(self, run_id: str) -> int | None:
+        """Read the published checkpoint receipt independently of files still on disk."""
+        status = _read_json(self._run_dir(run_id) / "status.json")
+        if "embedding_latest_checkpoint" in status:
+            step = status["embedding_latest_checkpoint"]
+            if type(step) is int and step >= 0:
+                return step
+            raise LabError("embedding_unreadable", "The encoder's last saved step record is damaged.",
+                           "Restore a verified copy of the run's saved state.", status=409)
+        # Earlier records may already have reported a checkpoint, with no receipt.
+        steps = [row["step"] for row in self.read_metrics(run_id)
+                 if row.get("type") == "run.checkpoint" and type(row.get("step")) is int]
+        return max(steps, default=None)
+
     def rewind(self, run_id: str, step: int) -> None:
         """Forget every reported row and snapshot after `step` (and the neuron index of
         any step that goes), and make `step` the run's latest.

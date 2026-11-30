@@ -247,16 +247,21 @@ elsewhere; the lab does none of it. See [context](concepts/context.md).
 
 ### Context length (`block_size`, context, context window)
 
-*(setting)* The most tokens the model can read at once: there is one position embedding
-per position and no more. Longer text is cut to its last `block_size` tokens: in Chat,
+*(setting)* The most tokens a model reads in one input. The scratch GPT has one
+position embedding per position. Its longer inputs keep the last `block_size`
+tokens: in Chat,
 the start of a long conversation is dropped, and the bar above it shows what. The
 context is everything the model can see when it picks the next token, and it has no
-other memory. See [context](concepts/context.md) and [embeddings](concepts/embeddings.md).
+other memory. The scratch passage encoder instead keeps the first 64 character
+IDs; its trace records the retained prefix. See [context](concepts/context.md),
+[embeddings](concepts/embeddings.md) and [encoder inputs](embedding-training.md).
 
 ### Cosine similarity
 
-How alike two vectors' directions are: 1 for the same, 0 for unrelated, -1 for opposite.
-Explore's nearest neighbours use it on rows of the token embedding table. See
+How alike two nonzero vectors’ directions are: 1 for the same, 0 for
+perpendicular, −1 for opposite. These geometric relationships do not by
+themselves establish semantic relevance. Explore’s nearest neighbours use it
+on rows of the token embedding table. See
 [embeddings](concepts/embeddings.md).
 
 ### CPU
@@ -265,8 +270,9 @@ The computer’s general-purpose processor. Small models can be quicker on a CPU
 
 ### Cross-entropy
 
-The loss: minus the natural log of the probability the model gave to the right next
-token, averaged over every position. See
+For the lab’s GPT next-token objective: minus the natural log of the
+probability assigned to the actual next token, averaged over the scored
+positions. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
 ### CSV (comma-separated values)
@@ -602,8 +608,11 @@ A fine-tuning method that keeps the original weights fixed and learns a smaller 
 
 ### Loss
 
-One number for how wrong the model's guesses were on a batch; here, cross-entropy.
-Training pushes it down. See [loss and gradients](concepts/loss-and-gradients.md).
+A penalty calculated by the chosen training objective. The GPT uses next-token
+cross-entropy; the scratch encoder uses a contrastive penalty over passages.
+Training seeks to reduce its objective, but every individual update need not
+reduce a reported batch loss. See [loss and gradients](concepts/loss-and-gradients.md)
+and [encoder training](embedding-training.md).
 
 ### Machine learning
 
@@ -941,8 +950,11 @@ Testing a model on the job an application needs it to perform, using suitable ex
 
 ### Temperature
 
-The number scores are divided by before softmax: below 1 sharpens the probabilities,
-above 1 flattens them, 0 is greedy. See [sampling](concepts/sampling.md).
+A positive number used to divide scores before softmax: below 1 sharpens the
+shares and above 1 flattens them. GPT generation also offers 0 as a separate
+greedy choice that takes the highest score directly. Scratch encoder training
+accepts 0.05 through 1, always positive. See [sampling](concepts/sampling.md)
+and [encoder training](embedding-training.md).
 
 ### Tensor parallelism
 
@@ -1483,3 +1495,94 @@ spent in its parts. See [serving and operations](real-world/serving.md).
 The part of an application that carries out a job, which may continue after
 the original request or page closes. See
 [AI-assisted coding](real-world/ai-assisted-coding.md#cross-feature-integration-audit).
+
+### Coordinate
+
+One position in a vector and the number stored there. The first coordinate is
+its first number. A model’s individual coordinates need not correspond to
+human-named concepts. See [passage encoding](embedding-training.md).
+
+### Bidirectional attention
+
+Attention that can use both earlier and later real positions in the same input.
+The scratch encoder has the whole retained passage available when making its
+search representation. Padding remains masked. See [passage encoding](embedding-training.md).
+
+### Padding
+
+Extra slots that make different-length inputs fit in a rectangular batch.
+The scratch encoder uses a separate padding ID and a mask so these slots do not
+contribute content to attention or pooling. An unknown text character is still
+content. See [passage encoding](embedding-training.md).
+
+### Mean pooling
+
+Combining several vectors by averaging their matching coordinates. The scratch
+encoder averages the final rows at real input positions, excluding padding.
+The result represents the retained input as one vector. See
+[passage encoding](embedding-training.md).
+
+### L2 normalisation
+
+Scaling a nonzero vector by dividing its coordinates by its Euclidean length,
+so its new length is 1. The scratch encoder marks an empty or near-zero result
+invalid instead of assigning a search rank. See [passage encoding](embedding-training.md).
+
+### Dot product
+
+Multiply each coordinate of one vector by the matching coordinate of the other,
+then add the products. For unit-length vectors the result is cosine similarity.
+See [passage encoding](embedding-training.md).
+
+### Positive probability mass
+
+The sum of the shares assigned to all known useful candidates in a particular
+training comparison. All the allowed shares sum to 1; the positive subset
+usually sums to less than 1. These shares are not calibrated probabilities of
+factual correctness.
+See [training a passage encoder](embedding-training.md).
+
+### Contrastive loss
+
+A training penalty that compares related and unrelated examples. The scratch
+encoder uses minus the natural logarithm of the probability mass on all of a
+question’s eligible positive passages, among its allowed candidates. A lower
+loss for one question means a larger positive share for that question. Averaging
+these losses over a batch does not mean every question improved. See
+[training a passage encoder](embedding-training.md).
+
+### False negative
+
+An example wrongly treated as negative. For search training, labelling a useful
+passage as an unrelated alternative can teach the model to move its score in
+the wrong direction. Missing grades do not establish negatives. See
+[preparing search data](embedding-lab.md).
+
+### Success at 3 (success@3)
+
+Whether at least one passage with recorded grade 2 or 3 occurs in the first
+three results. Report successes out of eligible questions with a known answer
+in the measured inventory, and keep the judgement coverage visible. A zero
+eligible count has no rate. See [training a passage encoder](embedding-training.md).
+
+### Natural logarithm
+
+The function written `ln`. In a negative-log probability penalty, a probability
+of 1 gives 0, 0.5 gives about 0.69, and 0.01 gives about 4.61. The penalty grows
+as the probability approaches zero; it is not a percentage. See
+[training a passage encoder](embedding-training.md).
+
+### Logsumexp
+
+The logarithm of a sum of exponentials, calculated with a stable method that
+avoids first forming unnecessarily large values. In the scratch contrastive
+loss, subtracting the positive-candidate term from the allowed-candidate term
+is equivalent to minus the log of the positive probability mass. See
+[training a passage encoder](embedding-training.md).
+
+### Backpropagation
+
+Working backwards through the recorded model operations to calculate gradients.
+The gradients describe how small changes to the parameters would affect the
+current loss. The optimiser then uses them to choose an update. See
+[loss and gradients](concepts/loss-and-gradients.md).

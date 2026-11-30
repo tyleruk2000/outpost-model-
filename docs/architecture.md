@@ -80,6 +80,40 @@ loss claim requires matching saved evaluation recipes and immutable input
 evidence. The original dataset need not still be mounted to inspect this
 recorded comparison.
 
+The **scratch passage encoder** is the `embedding` model kind. It uses the same
+run queue and storage controls, with a typed corpus input instead of a GPT
+dataset/tokeniser pair. Its character table is fitted on all train-split
+passages and eligible training questions, before taking input prefixes.
+One bidirectional layer produces hidden rows, masked mean pooling
+combines real positions, and unit normalisation produces a 32-coordinate
+vector. A shared encoder reads each question and passage separately. Training
+uses all permitted positives and reviewed negatives for each selected question.
+
+Each full encoder checkpoint retains its immutable corpus and judgements,
+token table, training manifest, weights, optimiser and random state. The
+bounded reader verifies these against the run before restoring it. Train and
+validation rank observations are saved with the weights; `run.embedding_eval`
+is only a refresh hint carrying the exact saved revision and safe counts.
+Encoder observations do not populate GPT loss/perplexity measurements.
+
+The three explicit POST operations under `/api/runs/{id}/embedding/` are
+`inspect`, `next-update` and `evaluate`. They share a bounded inspection slot,
+require run-scoped acknowledgement for private evidence, and recheck selected
+file revisions before returning. Replay changes an isolated clone. Evaluate
+compares two exact full states on a fixed question and candidate inventory;
+final questions require a deliberate post-run measurement. Missing saved
+observations stay unavailable. Query/passage inspection, replay, evaluation
+and Continue verify the lab's saved corpus bundle. Manual text embedding can
+use the checkpoint's weights and token table without that catalogue bundle;
+it then returns no corpus rank observation.
+
+The terminal encoder example uses an explicitly separate offline data folder
+and the ordinary worker. Its in-process ownership guard prevents concurrent
+standalone train and resume calls on the same canonical folder from
+interrupting one another.
+The offline folder must not also be used by another app or training process.
+[Encoder calculations and workflow](embedding-training.md)
+
 **Guides** renders the repository’s learner Markdown and known source links
 from bundled files. Code panels use `GET /api/source/{name}` for marked
 regions in the running server. Reproduce this supplies bounded Python
