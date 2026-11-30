@@ -24,7 +24,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   const client = useQueryClient();
   const datasets = useQuery(datasetsQuery);
   const [chosenDataset, setChosenDataset] = useState<string | null>(datasetId ?? null);
-  const [type, setType] = useState<TokeniserType>("char");
+  const [type, setType] = useState<TokeniserType>("bpe");
   const [vocabSize, setVocabSize] = useState(String(BPE_VOCAB.default));
   const titleId = useId();
   const sizeHelpId = useId();
@@ -90,26 +90,12 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
         <h2 className="form-panel__title" id={titleId}>
           New tokeniser
         </h2>
-        <p className="section__note">Use Character for your first experiment. It gives each character a number. Byte-pair can group common pieces together, so the same text may use fewer tokens. Both learn their vocabulary from the training part of the dataset, leaving validation out.</p>
+        <p className="section__note">For a new language model, try Byte-pair to see how words become pieces. Choose Character to follow one character at a time. Both learn from the training split. Existing models keep their original tokeniser.</p>
         {datasetField}
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">
           <legend className="field__label">Type</legend>
           <div className="choices">
-            <label className="choice">
-              <input
-                type="radio"
-                name="type"
-                checked={type === "char"}
-                onChange={() => {
-                  setType("char");
-                  edited();
-                }}
-              />
-              <span>
-                Character <span className="choice__help">One token per distinct character. Ready at once; the simplest choice for a first model.</span>
-              </span>
-            </label>
             <label className="choice">
               <input
                 type="radio"
@@ -121,7 +107,21 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
                 }}
               />
               <span>
-                Byte-pair <span className="choice__help">Learns which bytes go together, merge by merge. Trains in the background.</span>
+                Byte-pair <span className="choice__help">Starts with every byte, then joins frequent pairs. A token can include a leading space, a word fragment or punctuation. Trains in the background.</span>
+              </span>
+            </label>
+            <label className="choice">
+              <input
+                type="radio"
+                name="type"
+                checked={type === "char"}
+                onChange={() => {
+                  setType("char");
+                  edited();
+                }}
+              />
+              <span>
+                Character <span className="choice__help">One ID per training character, plus an unknown ID. Ready at once.</span>
               </span>
             </label>
           </div>

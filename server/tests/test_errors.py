@@ -78,3 +78,34 @@ def test_a_damaged_dataset_is_an_error_naming_it(lab):
     response = lab.client.get(f"/api/datasets/{dataset['id']}")
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "dataset_unreadable"
+
+@pytest.mark.parametrize(("failure", "code"), [
+    (PermissionError("private/path"), "checkpoint_access_denied"),
+    (MemoryError("private/path"), "out_of_memory"),
+    (OSError("private/path"), "checkpoint_read_failed"),
+])
+def test_checkpoint_resource_errors_do_not_blame_the_file(lab, stored_run, monkeypatch, failure, code):
+    import torch
+
+    run, _ = stored_run
+    RunStore(lab.data_dir).checkpoint_path(run.id, 5).touch()
+    def unavailable(*args, **kwargs):
+        raise failure
+    monkeypatch.setattr(torch, "load", unavailable)
+    response = lab.client.post("/api/inspect", json={"run_id": run.id, "step": 5, "text": "the"})
+    error = response.json()["error"]
+    assert error["code"] == code and error["hint"]
+    assert "damaged" not in response.text and "private/path" not in response.text
+
+
+def test_truncated_legacy_checkpoint_gets_a_recoverable_error(lab, stored_run):
+    import io
+    import torch
+
+    run, _ = stored_run
+    saved = io.BytesIO()
+    torch.save({"model": {}, "config": {}}, saved, _use_new_zipfile_serialization=False)
+    RunStore(lab.data_dir).checkpoint_path(run.id, 5).write_bytes(saved.getvalue()[:30])
+    response = lab.client.post("/api/inspect", json={"run_id": run.id, "step": 5, "text": "the"})
+    error = response.json()["error"]
+    assert error["code"] == "checkpoint_unreadable" and error["hint"] == "Open another checkpoint"

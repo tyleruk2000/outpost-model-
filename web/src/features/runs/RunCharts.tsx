@@ -123,7 +123,8 @@ export interface SpeedChartsProps {
 export const SpeedCharts = memo(function SpeedCharts({ steps, gradClip }: SpeedChartsProps) {
   const speed = useMemo(() => [{ name: "Tokens per second", points: steps.map((row) => ({ x: row.step, y: row.tokens_per_s })), colour: 4 }], [steps]);
   const norm = useMemo(() => [{ name: "Gradient norm", points: steps.map((row) => ({ x: row.step, y: row.grad_norm })), colour: 7 }], [steps]);
-  const references = useMemo(() => (gradClip === null ? [] : [{ y: gradClip, label: `clipped above ${formatValue(gradClip)}` }]), [gradClip]);
+  const limit = gradClip !== null && gradClip > 0 ? gradClip : null;
+  const references = useMemo(() => (limit === null ? [] : [{ y: limit, label: `Clipping limit ${formatValue(limit)}` }]), [limit]);
   return (
     <div className="run-chart-pair">
       <div className="run-chart">
@@ -135,8 +136,10 @@ export const SpeedCharts = memo(function SpeedCharts({ steps, gradClip }: SpeedC
         <h2 className="section__title">Gradient norm before clipping</h2>
         <LineChart series={norm} xLabel="Step" yLabel="Gradient norm" logY references={references} height={180} />
         <p className="run-chart__note">
-          Gradients describe how changes to weights would change loss. This is their combined size, before the clipping limit is applied. Above the dashed line the gradients are scaled down to it before the optimiser uses them, which keeps a
-          sudden spike from outweighing the batches around it; it does not shrink the step itself.
+          This is the combined size of the gradients before any clipping.{" "}
+          {limit !== null
+            ? "Above the dashed limit, the lab reduces the gradients together before AdamW uses them. The weight update also depends on earlier gradients and weight decay."
+            : gradClip === 0 ? "Clipping was switched off." : "There is no recorded clipping limit for this run."}
         </p>
       </div>
     </div>

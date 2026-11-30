@@ -8,6 +8,7 @@ import { renderWithApp } from "../../test/render";
 import { RunsScreen } from "./RunsScreen";
 import { FRAME_MS } from "./Scrubber";
 import { snapshotAddress } from "./Timeline";
+import { thin } from "./timelineHelpers";
 
 const RUN = "abcdef123456";
 const STEPS = Array.from({ length: 15 }, (_, index) => (index + 1) * 10); // 15 steps: a dozen, then three
@@ -45,6 +46,7 @@ const meanAt = (step: number) => 4 - step / 100;
 const fitAt = (step: number) => (step === 150 ? 0 : 1 / step);
 
 interface Server {
+  runReads: number;
   snippets: { name: string; body: Record<string, unknown> }[];
   attention: { body: Record<string, unknown> }[];
   map: URLSearchParams[];
@@ -52,7 +54,7 @@ interface Server {
 }
 
 interface Options {
-  run?: RunInfo;
+  run?: RunInfo | (() => RunInfo);
   kinds?: KindInfo[];
   /** Steps the server reports missing when asked for them. */
   gone?: number[];
@@ -62,14 +64,21 @@ interface Options {
   referenceGone?: () => boolean;
   /** Holds every timeline answer until the promise resolves. */
   hold?: Promise<void>;
-  /** Holds the answers to requests for particular steps (all but each view's first). */
+  /** Holds the answers to requests after each view's first. */
   holdLater?: Promise<void>;
+  /** Holds responses for the second attention head. */
+  holdHead?: Promise<void>;
+  /** Holds the run response while the person is reading updated steps. */
+  holdRunRefresh?: Promise<void>;
   /** Answer the first attention request with this error. */
   attentionError?: { status: number; code: string; message: string };
+  /** Answer the first map request with this error. */
+  mapError?: { status: number; code: string; message: string };
 }
 
-function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = () => STEPS, hold, holdLater, attentionError, referenceGone }: Options = {}): Server {
-  const seen: Server = { attention: [], map: [], surprise: [], snippets: [] };
+function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = () => STEPS, hold, holdLater, holdHead, holdRunRefresh, attentionError, mapError, referenceGone }: Options = {}): Server {
+  const seen: Server = { runReads: 0, attention: [], map: [], surprise: [], snippets: [] };
+  const currentRun = () => typeof run === "function" ? run() : run;
   const answer = (steps: number[] | null) => {
     const all = covered(steps);
     const wanted = steps ?? all.slice(0, 12);
@@ -87,7 +96,11 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
         seen.snippets.push({ name, body });
         return jsonResponse(200, { name, code: "print(1)", expects: "The selected frame's numbers." });
       }
-      if (path === `/api/runs/${RUN}`) return jsonResponse(200, run);
+      if (path === `/api/runs/${RUN}`) {
+        seen.runReads++;
+        if (seen.runReads > 1) await holdRunRefresh;
+        return jsonResponse(200, currentRun());
+      }
       if (path === "/api/kinds") return jsonResponse(200, kinds);
       if (path === "/api/datasets/ds") return jsonResponse(200, { id: "ds", preview: "To be or not" });
       if (path === `/api/runs/${RUN}/losses`) {
@@ -97,11 +110,12 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
       if (path === `/api/runs/${RUN}/timeline/attention` && method === "POST") {
         seen.attention.push({ body });
         await hold;
-        if (body.steps) await holdLater;
+        if (seen.attention.length > 1) await holdLater;
+        if (body.head === 1) await holdHead;
         if (attentionError && seen.attention.length === 1) return jsonResponse(attentionError.status, { error: { ...attentionError, hint: "Choose another." } });
         const steps = answer((body.steps as number[] | null) ?? null);
         const position = typeof body.position === "number" ? body.position : TOKENS.length - 1;
-        const visible = run.config.use_causal_mask === false ? TOKENS.length : position + 1;
+        const visible = currentRun().config.use_causal_mask === false ? TOKENS.length : position + 1;
         const reply: TimelineAttention = {
           ...steps,
           tokens: TOKENS,
@@ -120,7 +134,8 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
       if (path === `/api/runs/${RUN}/timeline/vocab-map`) {
         seen.map.push(url.searchParams);
         await hold;
-        if (url.searchParams.has("steps")) await holdLater;
+        if (mapError && seen.map.length === 1) return jsonResponse(mapError.status, { error: { ...mapError, hint: "Try reading the map again." } });
+        if (seen.map.length > 1) await holdLater;
         if (url.searchParams.has("reference_step") && referenceGone?.()) {
           return jsonResponse(400, { error: { code: "bad_reference_step", message: "The run has no saved step 150 to turn the map's frames to match.", hint: null } });
         }
@@ -135,14 +150,14 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
           shown: 5,
           of: 5,
           chosen_by: "all",
-          reference_step: Number(url.searchParams.get("reference_step") ?? 150),
+          reference_step: Number(url.searchParams.get("reference_step") ?? steps.all_steps.at(-1)),
         };
         return jsonResponse(200, reply);
       }
       if (path === `/api/runs/${RUN}/timeline/surprise` && method === "POST") {
         seen.surprise.push({ body });
         await hold;
-        if (body.steps) await holdLater;
+        if (seen.surprise.length > 1) await holdLater;
         const steps = answer((body.steps as number[] | null) ?? null);
         const reply: TimelineSurprise = {
           ...steps,
@@ -225,12 +240,14 @@ describe("Timeline", () => {
     const seen = fakeServer();
     renderAt();
     await loaded();
-    expect(seen.attention.map((one) => one.body.steps)).toEqual([null, [130, 140, 150]]);
+    expect(seen.attention.map((one) => one.body.steps)).toEqual([STEPS.slice(0, 12), [130, 140, 150]]);
     expect(seen.attention[0]?.body).toMatchObject({ text: "To b", position: null, layer: 0, head: 0 });
     // Later requests send the token ids the first answer read, and the token it chose.
     expect(seen.attention[1]?.body).toMatchObject({ ids: [1, 2, 3, 4], position: 3 });
-    expect(seen.map.map((params) => params.toString())).toEqual(["", "steps=130&steps=140&steps=150&reference_step=150"]);
-    expect(seen.surprise[0]?.body).toMatchObject({ text: "To be or not", steps: null });
+    expect(seen.map.map((params) => params.getAll("steps").map(Number))).toEqual([STEPS.slice(0, 12), [130, 140, 150]]);
+    expect(seen.map[0]?.has("reference_step")).toBe(false);
+    expect(seen.map[1]?.get("reference_step")).toBe("150");
+    expect(seen.surprise[0]?.body).toMatchObject({ text: "To be or not", steps: STEPS.slice(0, 12) });
     expect(seen.surprise[1]?.body).toMatchObject({ ids: [1, 2, 3, 4], steps: [130, 140, 150] });
   });
 
@@ -260,6 +277,27 @@ describe("Timeline", () => {
     act(() => release());
     await waitFor(() => expect(screen.queryByText(/Read \d+ of 15 steps/)).not.toBeInTheDocument());
     expect(shownStep()).toBe("Step 10, 1 of 15");
+  });
+
+  it("explains why a view is still loading when the scrubber already has every step", async () => {
+    let release = () => undefined as void;
+    const holdHead = new Promise<void>((resolve) => { release = resolve; });
+    fakeServer({ holdHead });
+    renderAt();
+    await loaded();
+    fireEvent.change(screen.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
+    const waiting = "All 15 steps are on the scrubber. Waiting for the remaining views.";
+    expect(await screen.findByText(waiting)).toBeVisible();
+    act(() => release());
+    await waitFor(() => expect(screen.queryByText(waiting)).not.toBeInTheDocument());
+  });
+
+  it("keeps a missing step out of the ready count while another view loads", async () => {
+    fakeServer({ gone: [140], holdHead: new Promise<void>(() => undefined) });
+    renderAt();
+    await waitFor(() => expect(shownStep()).toMatch(/of 14/));
+    fireEvent.change(screen.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
+    expect(await screen.findByText("14 steps are on the scrubber. Waiting for the remaining views.")).toBeVisible();
   });
 
   it.each([true, false])("uses the measured weights and uniform reference when the causal mask is %s", async (masked) => {
@@ -344,12 +382,12 @@ describe("Timeline", () => {
     await loaded();
     fireEvent.change(screen.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
     await waitFor(() => expect(seen.attention.at(-1)?.body).toMatchObject({ layer: 0, head: 1, steps: [130, 140, 150] }));
-    expect(seen.attention.at(-2)?.body).toMatchObject({ head: 1, steps: null });
+    expect(seen.attention.at(-2)?.body).toMatchObject({ head: 1, steps: STEPS.slice(0, 12) });
     fireEvent.change(screen.getByRole("combobox", { name: "Layer" }), { target: { value: "1" } });
     await waitFor(() => expect(seen.attention.at(-1)?.body).toMatchObject({ layer: 1, head: 1, steps: [130, 140, 150] }));
     // Choosing a token sends the prompt's ids with it.
     await userEvent.click(within(await screen.findByRole("listbox", { name: /choose the token/ })).getAllByRole("option")[1] as HTMLElement);
-    await waitFor(() => expect(seen.attention.at(-2)?.body).toMatchObject({ ids: [1, 2, 3, 4], position: 1, steps: null }));
+    await waitFor(() => expect(seen.attention.at(-2)?.body).toMatchObject({ ids: [1, 2, 3, 4], position: 1, steps: STEPS.slice(0, 12) }));
     // The map and surprise were read once only.
     expect(seen.map).toHaveLength(2);
     expect(seen.surprise).toHaveLength(2);
@@ -359,35 +397,189 @@ describe("Timeline", () => {
     fakeServer({ gone: [140] });
     renderAt();
     await waitFor(() => expect(shownStep()).toMatch(/of 14/));
-    expect(screen.getByText(/step 140 could not be opened: its file was removed/)).toBeInTheDocument();
+    expect(screen.getByText(/step 140 could not be opened/)).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: "End" });
     fireEvent.keyDown(document.body, { key: "ArrowLeft" });
     expect(shownStep()).toBe("Step 130, 13 of 14");
   });
 
   it("keeps its steps while the run saves more, and reads the new ones when asked", async () => {
-    // The first answer lists 15 steps; every later one, 16.
-    const seen = fakeServer({ covered: (asked) => (asked === null ? STEPS : [...STEPS, 160]) });
+    // The second batch sees a new save before the run's live list has caught up.
+    let listed = STEPS;
+    const seen = fakeServer({ run: () => makeRun(listed), covered: (asked) => asked?.includes(130) ? [...STEPS, 160] : listed });
     renderAt();
     await loaded();
-    expect(screen.getByText(/reading them would change 1 of its 15 steps/)).toBeInTheDocument();
+    const notice = screen.getByText(/The new list includes 1 step outside this timeline/);
+    expect(notice).not.toHaveTextContent("more than 60 saves");
+    listed = [...STEPS, 160];
     await userEvent.click(screen.getByRole("button", { name: "Read the new steps" }));
     await waitFor(() => expect(shownStep()).toMatch(/of 16/));
     // Still turned to match the first answer's reference.
     expect(seen.map.at(-1)?.toString()).toContain("reference_step=150");
     expect(seen.map.at(-1)?.getAll("steps")).toEqual(["160"]);
+    expect(screen.getByText(/Every frame is turned/)).not.toHaveTextContent("150, the last");
+    expect(screen.queryByText(/more than 60 saves/)).not.toBeInTheDocument();
   });
 
-  it("says when the map's reference step has gone, and reads the map again against the latest", async () => {
+  it("uses one list for all views when added snapshots would change thinning, even after head and token changes", async () => {
+    const initial = Array.from({ length: 65 }, (_, index) => index + 1);
+    const newer = Array.from({ length: 78 }, (_, index) => index + 1);
+    let listed = initial;
+    const seen = fakeServer({ run: () => makeRun(listed), covered: () => thin(listed) });
+    renderAt();
+    await waitFor(() => expect(shownStep()).toMatch(/of 60/));
+    listed = newer;
+    fireEvent.change(screen.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
+    await waitFor(() => expect(seen.attention.filter(({ body }) => body.head === 1)).toHaveLength(5));
+    const asks = (where: (body: Record<string, unknown>) => boolean) => seen.attention.filter(({ body }) => where(body)).flatMap(({ body }) => body.steps);
+    expect(asks((body) => body.head === 1)).toEqual(thin(initial));
+    const strip = screen.getByRole("listbox", { name: /choose the token/ });
+    await userEvent.click(within(strip).getAllByRole("option")[1]!);
+    await waitFor(() => expect(seen.attention.filter(({ body }) => body.position === 1)).toHaveLength(5));
+    expect(asks((body) => body.position === 1)).toEqual(thin(initial));
+    expect(shownStep()).toMatch(/of 60/);
+    await userEvent.click(await screen.findByRole("button", { name: "Read the new steps" }));
+    const table = screen.getByRole("table");
+    await waitFor(() => {
+      const row = within(table).getByRole("button", { name: "Show step 78" }).closest("tr")!;
+      expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["3.22", "0.78", "0.01", "50.0%"]);
+    });
+    expect(shownStep()).toMatch(/of 60/);
+  });
+
+  it("clears the old missing-step notice when the person adopts the newly listed steps", async () => {
+    const gone = [140];
+    let listed = STEPS;
+    fakeServer({ run: () => makeRun(listed), gone, covered: () => listed });
+    renderAt();
+    expect(await screen.findByText(/step 140 could not be opened/)).toBeVisible();
+    listed = STEPS.filter((step) => step !== 140).concat(160);
+    fireEvent.change(screen.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
+    await userEvent.click(await screen.findByRole("button", { name: "Read the new steps" }));
+    await waitFor(() => expect(screen.queryByText(/step 140 could not be opened/)).not.toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: "Show step 160" })).toBeVisible();
+  });
+
+  it.each([
+    { removed: 140, action: "Read the timeline again" },
+    { removed: 150, action: "Read the timeline again" },
+    { removed: 150, action: "Read the updated steps" },
+  ])("rereads the authoritative list after removing step $removed and choosing $action", async ({ removed, action }) => {
+    let listed = STEPS;
+    const gone: number[] = [];
+    const seen = fakeServer({ run: () => makeRun(listed), gone, covered: () => listed });
+    renderAt();
+    await loaded();
+    listed = STEPS.filter((step) => step !== removed);
+    gone.push(removed);
+    fireEvent.change(screen.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
+    const notice = `step ${removed} could not be opened`;
+    expect(await screen.findByText(new RegExp(notice))).toBeVisible();
+    expect(screen.getByRole("button", { name: "Read the updated steps" })).toBeInTheDocument();
+    expect(seen.runReads).toBe(1);
+    await userEvent.click(screen.getByRole("button", { name: action }));
+    await waitFor(() => expect(shownStep()).toMatch(/of 14/));
+    expect(seen.runReads).toBe(2);
+    expect(screen.queryByText(new RegExp(notice))).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: `Show step ${removed}` })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Read the updated steps" })).not.toBeInTheDocument();
+    await waitFor(() => expect(seen.map.slice(-2).flatMap((params) => params.getAll("steps").map(Number))).toEqual(listed));
+    expect(seen.map.at(-1)?.get("reference_step")).toBe(String(listed.at(-1)));
+  });
+
+  it("rereads a missing frame that returns before reading the updated steps", async () => {
+    let listed = STEPS;
+    const gone: number[] = [];
+    let release = () => undefined as void;
+    const holdLater = new Promise<void>((resolve) => { release = resolve; });
+    const seen = fakeServer({ run: () => makeRun(listed), gone, covered: () => listed, holdLater });
+    renderAt();
+    await waitFor(() => {
+      expect(seen.attention).toHaveLength(2);
+      expect(seen.map).toHaveLength(2);
+      expect(seen.surprise).toHaveLength(2);
+    });
+    listed = STEPS.filter((step) => step !== 140);
+    gone.push(140);
+    act(() => release());
+    const missing = /step 140 could not be opened/;
+    expect(await screen.findByText(missing)).toBeVisible();
+    const refresh = screen.getByRole("button", { name: "Read the updated steps" });
+    const table = screen.getByRole("table");
+    await waitFor(() => expect(shownStep()).toMatch(/of 14/));
+    expect(within(table).queryByRole("button", { name: "Show step 140" })).not.toBeInTheDocument();
+
+    listed = STEPS;
+    gone.length = 0;
+    await userEvent.click(refresh);
+    expect(seen.runReads).toBe(2);
+    await waitFor(() => {
+      const row = within(table).getByRole("button", { name: "Show step 140" }).closest("tr")!;
+      expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["2.60", "1.40", "0.01", "50.0%"]);
+    });
+    expect(shownStep()).toMatch(/of 15/);
+    expect(screen.queryByText(missing)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The available steps have changed/)).not.toBeInTheDocument();
+    expect(seen.attention.at(-1)?.body.steps).toEqual([140]);
+    expect(seen.map.at(-1)?.getAll("steps")).toEqual(["140"]);
+    expect(seen.surprise.at(-1)?.body.steps).toEqual([140]);
+  });
+
+  it("finishes reading a head chosen while the run's step list is being refreshed", async () => {
+    const gone = [140];
+    let releaseRun = () => undefined as void;
+    let releaseHead = () => undefined as void;
+    const holdRunRefresh = new Promise<void>((resolve) => { releaseRun = resolve; });
+    const holdHead = new Promise<void>((resolve) => { releaseHead = resolve; });
+    const seen = fakeServer({ gone, covered: () => STEPS.filter((step) => !gone.includes(step)), holdRunRefresh, holdHead });
+    renderAt();
+    const refresh = await screen.findByRole("button", { name: "Read the updated steps" });
+    await waitFor(() => expect(shownStep()).toMatch(/of 14/));
+    await userEvent.click(refresh);
+    expect(seen.runReads).toBe(2);
+    const attention = within(screen.getByRole("region", { name: "Attention" }));
+    fireEvent.change(attention.getByRole("combobox", { name: "Head" }), { target: { value: "1" } });
+    const headRequests = () => seen.attention.filter(({ body }) => body.head === 1).map(({ body }) => body.steps);
+    await waitFor(() => expect(headRequests()).toEqual([STEPS.slice(0, 12)]));
+    expect(attention.getByText(/Reading the head's attention/)).toBeVisible();
+
+    gone.length = 0;
+    act(() => releaseRun());
+    await waitFor(() => expect(seen.map.at(-1)?.getAll("steps")).toEqual(["140"]));
+    act(() => releaseHead());
+    await waitFor(() => expect(headRequests()).toEqual([STEPS.slice(0, 12), [130, 140, 150]]));
+    const table = screen.getByRole("table");
+    await waitFor(() => {
+      const row = within(table).getByRole("button", { name: "Show step 140" }).closest("tr")!;
+      expect(within(row).getAllByRole("cell")[1]).toHaveTextContent("1.40");
+    });
+    expect(attention.queryByText(/Reading the head's attention/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { status: 400, code: "bad_reference_step", message: "The map could not find the requested reference." },
+    { status: 404, code: "timeline_reference_unavailable", message: "The last five saved steps could not be opened as a reference." },
+    { status: 503, code: "checkpoint_read_failed", message: "The server could not read from the disk." },
+  ])("preserves a first-request $code error without assuming a previous reference or missing frames", async (mapError) => {
+    fakeServer({ mapError });
+    renderAt();
+    const map = await screen.findByRole("region", { name: "The vocabulary map" });
+    expect(await within(map).findByRole("alert")).toHaveTextContent(mapError.message);
+    expect(within(map).getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByText(/is no longer saved|files were removed|file was removed/)).not.toBeInTheDocument();
+  });
+
+  it("says when the map's reference step has gone, and reads the map again with a new reference", async () => {
     let gone = true;
     const seen = fakeServer({ referenceGone: () => gone });
     renderAt();
-    expect(await screen.findByText(/The step every frame of the map is turned to match \(step 150\) is no longer saved/)).toBeInTheDocument();
-    expect(screen.queryByText(/removed after the timeline listed/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/The frames read so far still use reference step 150/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("The run has no saved step 150");
+    expect(screen.queryByText(/Each view shows the steps it could open/)).not.toBeInTheDocument();
     gone = false;
-    await userEvent.click(screen.getByRole("button", { name: "Read the map again against the latest step" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the map again with a new reference" }));
     await waitFor(() => expect(seen.map.at(-1)?.toString()).toBe("steps=130&steps=140&steps=150&reference_step=150"));
-    expect(seen.map.filter((params) => params.toString() === "")).toHaveLength(2);
+    expect(seen.map.filter((params) => !params.has("reference_step"))).toHaveLength(2);
   });
 
   it("takes the step keys with a button or the main area focused, and leaves them to boxes and the slider", async () => {
@@ -414,6 +606,15 @@ describe("Timeline", () => {
     fireEvent.keyDown(screen.getByRole("slider", { name: "Step" }), { key: "ArrowRight" });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Prompt" }), { key: "ArrowRight" });
     expect(shownStep()).toBe("Step 10, 1 of 15");
+    const nested = document.createElement("button");
+    const owner = document.createElement("div");
+    owner.dataset.ownArrows = "";
+    owner.append(nested);
+    main.append(owner);
+    nested.focus();
+    for (const key of ["ArrowRight", "End"]) fireEvent.keyDown(nested, { key });
+    expect(shownStep()).toBe("Step 10, 1 of 15");
+    owner.remove();
   });
 
   it("explains how to save more steps when a run has fewer than three, with the Train form filled in", async () => {
@@ -426,6 +627,7 @@ describe("Timeline", () => {
     expect(address.pathname).toBe("/train");
     expect(address.searchParams.get("snapshot_interval")).toBe("25");
     expect(address.searchParams.get("n_layer")).toBe("2");
+    expect(address.hash).toBe("#train-field-snapshot_interval");
     expect(screen.getByRole("link", { name: "How snapshots work" })).toHaveAttribute("href", "#explain-snapshots");
     expect(snapshotAddress(makeRun([500]))).toContain("snapshot_interval=25");
   });

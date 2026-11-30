@@ -96,7 +96,7 @@ export function replyCount(turns: Turn[], before = turns.length): number {
   return turns.slice(0, before).filter((turn) => turn.role === "model").length;
 }
 
-/** The text the model had read once it wrote step `index` of `reply`: the prompt, then the reply up to and including that token. */
+/** Text for the prediction after step `index`: the prompt and the reply including that step's token. */
 export function promptUpTo(reply: Reply, index: number): string {
   return (
     (reply.prompt ?? "") +
@@ -107,7 +107,7 @@ export function promptUpTo(reply: Reply, index: number): string {
   );
 }
 
-/** The token ids the model had read once it wrote step `index` of `reply`, or null before the prompt's ids arrived. */
+/** IDs for the prediction after step `index`, or null before the prompt's IDs arrive. */
 export function idsUpTo(reply: Reply, index: number): number[] | null {
   if (reply.promptIds === null) return null;
   return [...reply.promptIds, ...reply.steps.slice(0, index + 1).map((step) => step.token.id)];
@@ -122,7 +122,7 @@ export const MAX_LINK_IDS_CHARS = 6000;
 
 export interface ExploreLink {
   href: string;
-  /** Whether the link carries the token ids, so Explore starts from exactly what the model read. */
+  /** Whether Explore receives the original prompt and reply IDs through the selected token. */
   exact: boolean;
 }
 

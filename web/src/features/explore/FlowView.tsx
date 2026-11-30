@@ -30,8 +30,8 @@ function pathOf(link: FlowLink): string {
   return curve([link.from, link.to] as unknown as never) ?? "";
 }
 
-/** The smallest the diagram is first shown, so a phone does not see it as a speck: it pans instead. */
-const MIN_FIT = 0.2;
+const NARROW_FRAME = 480;
+const MIN_READABLE_SCALE = 0.8;
 const MAX_VIEW_HEIGHT = 560;
 /** About how long the diagram takes to draw itself in, in milliseconds. */
 const DRAW_IN_MS = 2400;
@@ -178,12 +178,13 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
   const keysId = useId();
   const { nodes, links } = layout;
 
-  // The whole diagram in the frame: as wide as the frame, and no taller than the frame can be.
-  const fit = Math.max(MIN_FIT, Math.min(1, (viewWidth - 16) / layout.width, (MAX_VIEW_HEIGHT - 16) / layout.height));
-  const viewHeight = Math.round(Math.max(MIN_VIEW_HEIGHT, Math.min(MAX_VIEW_HEIGHT, layout.height * fit + 16)));
+  // On a narrow screen start with a readable part of the drawing. Fit overview
+  // still gives the wider view, and the person can pan within the frame.
+  const fit = Math.max(0.01, Math.min(1, (viewWidth - 16) / layout.width, (MAX_VIEW_HEIGHT - 16) / layout.height));
+  const startScale = viewWidth <= NARROW_FRAME ? Math.max(fit, MIN_READABLE_SCALE) : fit;
+  const viewHeight = Math.round(Math.max(MIN_VIEW_HEIGHT, Math.min(MAX_VIEW_HEIGHT, layout.height * startScale + 16)));
 
-  /** The whole diagram as wide as the frame (no smaller than `MIN_FIT`), in the middle of its height. */
-  const fitted = () => zoomIdentity.translate(8, Math.max(8, (viewHeight - layout.height * fit) / 2)).scale(fit);
+  const atScale = (scale: number) => zoomIdentity.translate(8, Math.max(8, (viewHeight - layout.height * scale) / 2)).scale(scale);
 
   // The diagram's shape: the view is fitted again only when this or the frame's size
   // changes, never when only the numbers do (another head or token, the attention
@@ -195,7 +196,7 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     const svg = svgRef.current;
     if (!svg) return;
     const behaviour = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.1, 3])
+      .scaleExtent([Math.min(fit, 0.1), 3])
       .extent([
         [0, 0],
         [viewWidth, viewHeight],
@@ -215,12 +216,12 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     zoomRef.current = behaviour;
     const selection = select(svg);
     selection.call(behaviour);
-    selection.call(behaviour.transform, fitted());
+    selection.call(behaviour.transform, atScale(startScale));
     return () => {
       selection.on(".zoom", null);
     };
-    // `fitted` reads only the frame's size and the diagram's shape, which these name.
-  }, [viewWidth, viewHeight, shape]);
+    // `atScale` reads only the diagram's height and the frame's dimensions.
+  }, [viewWidth, viewHeight, shape, fit, startScale]);
 
   const zoomBy = (factor: number) => {
     const svg = svgRef.current;
@@ -228,19 +229,23 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
   };
   const zoomFit = () => {
     const svg = svgRef.current;
-    if (svg && zoomRef.current) select(svg).call(zoomRef.current.transform, fitted());
+    if (svg && zoomRef.current) select(svg).call(zoomRef.current.transform, atScale(fit));
   };
 
   /** Pan so `node` is in view, if it is not. */
-  const reveal = (node: FlowNode) => {
+  const reveal = useCallback((node: FlowNode) => {
     const svg = svgRef.current;
     const behaviour = zoomRef.current;
     if (!svg || !behaviour) return;
     const t = transformRef.current;
     const x = t.applyX(node.x);
     const y = t.applyY(node.y);
-    if (x < 0 || x > viewWidth || y < 0 || y > viewHeight) select(svg).call(behaviour.translateTo, node.x, node.y);
-  };
+    const halfWidth = node.w * t.k / 2;
+    const halfHeight = node.h * t.k / 2;
+    if (x - halfWidth < 0 || x + halfWidth > viewWidth || y - halfHeight < 0 || y + halfHeight > viewHeight) {
+      select(svg).call(behaviour.translateTo, node.x, node.y);
+    }
+  }, [viewHeight, viewWidth]);
 
   // What the active part is joined to: lit, while the rest fades.
   const lit = useMemo(() => {
@@ -262,6 +267,11 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
   const litLinks = useMemo(() => (active ? links.filter((link) => link.source === active || link.target === active) : []), [active, links]);
 
   const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const onFocusPart = useCallback((id: string) => {
+    setFocusId(id);
+    const node = byId.get(id);
+    if (node) reveal(node);
+  }, [byId, reveal]);
   const tabbable = focusId && byId.has(focusId) ? focusId : (nodes.find((node) => node.step === currentStep && (node.head === null || node.head === head))?.id ?? nodes[0]?.id);
 
   const move = (from: FlowNode, key: string): FlowNode | undefined => {
@@ -297,10 +307,8 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     if (!next && !event.key.startsWith("Arrow")) return;
     event.preventDefault();
     if (!next) return;
-    setFocusId(next.id);
     const element = svgRef.current?.querySelector<SVGGElement>(`[data-node-id="${next.id}"]`);
     element?.focus();
-    reveal(next);
   };
 
   // Handed to every part through stable functions, so a part redraws only when its own props change.
@@ -316,7 +324,7 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
     <div className="flow">
       <div className="flow__toolbar">
         <span className="flow__keys" id={keysId}>
-          Drag to pan (two fingers on a touch screen); Ctrl or ⌘ and scroll, or pinch, to zoom. With the keyboard: the arrow keys move between parts, Enter opens one, + and − zoom.
+          Drag to pan (two fingers on a touch screen). Ctrl or ⌘ and scroll, or pinch, to zoom. Use the arrow keys to move between parts, Enter to open one, and + or − to zoom.
         </span>
         <span className="flow__buttons">
           <button type="button" className="button button--small" onClick={() => zoomBy(1.25)}>
@@ -326,7 +334,7 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
             Zoom out
           </button>
           <button type="button" className="button button--small" onClick={zoomFit}>
-            Fit
+            Fit overview
           </button>
           {still ? null : (
             <button type="button" className="button button--small" onClick={() => setPlay((value) => value + 1)}>
@@ -362,7 +370,7 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
                   current={node.step === currentStep}
                   lit={lit?.has(node.id) ?? false}
                   onActivate={setActive}
-                  onFocusPart={setFocusId}
+                  onFocusPart={onFocusPart}
                   onChoose={choose}
                   onKeyDown={onKeyDown}
                 />
@@ -392,7 +400,7 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
                   current={node.step === currentStep && (node.head === null || node.head === head) && node.kind !== "token"}
                   lit={lit?.has(node.id) ?? false}
                   onActivate={setActive}
-                  onFocusPart={setFocusId}
+                  onFocusPart={onFocusPart}
                   onChoose={choose}
                   onKeyDown={onKeyDown}
                 />

@@ -20,7 +20,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
       "4. **Runs**: the measured loss during training and the checkpoints the run saves.",
       "5. **Explore**: one checkpoint opened up, a prompt followed through every layer to the next-token odds.",
       "6. **Chat**: the model continuing a conversation, one token at a time.",
-      "Every screen says what it shows and where in the code it happens.",
+      "The Learning path connects the steps. Guides holds the same articles and source links available in the repository. Choosing a remote dataset source can send a request to that service. The built-in sample and local files work offline after installation.",
     ].join("\n\n"),
   },
   data_formats: {
@@ -83,10 +83,10 @@ export const entries: Record<StartTopic, ExplainEntry> = {
   the_model: {
     title: "A transformer block",
     body: [
-      "The model is a stack of identical *blocks*. Each block reads the *residual stream* `x`, one vector of width `C` per token, shape `(T, C)`, and adds two things to it:",
-      "- **Attention** lets each token gather information from the tokens before it.",
-      "- **The feed-forward layer** works on each token's vector on its own.",
-      "Each is applied to a normalised copy of `x`, and its result is added back: `x = x + attn(ln_1(x))`, then `x = x + mlp(ln_2(x))`. Adding instead of replacing means every block refines what earlier blocks wrote, and the gradient has a straight path back through the sums during training.",
+      "The model is a stack of *blocks* with the same structure and separate weights. Each block reads the *residual stream* `x`, one vector of width `C` per token, shape `(T, C)` for one prompt.",
+      "- **Attention** mixes information between positions. With the causal mask on, each position can read itself and earlier positions.",
+      "- **The feed-forward layer** transforms each position's vector separately.",
+      "With the default settings the block normalises the vectors before each calculation and adds the result to the stream. First `x = x + attn(ln_1(x))`, then `x = x + mlp(ln_2(x))`. The sums carry the earlier vectors and give gradients a direct path back. Break it can change these operations.",
     ].join("\n\n"),
     excerpt: "block",
   },

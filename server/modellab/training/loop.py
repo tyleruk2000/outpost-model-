@@ -23,13 +23,19 @@ window length (`block_size`), V the vocabulary size.
 """
 
 import math
+import os
+import pickle
+import struct
 import threading
 import time
+from collections.abc import Callable
+from contextlib import contextmanager
 from pathlib import Path
 
 import torch
 from torch import Tensor, nn
 
+from modellab import storage
 from modellab.datasets.shards import EpochOrder, TokenSource
 from modellab.errors import LabError
 from modellab.kinds.base import TrainContext
@@ -53,8 +59,7 @@ HIST_BUCKETS = 30
 # model draws its starting weights from it, and `torch.manual_seed` resets it. Whoever
 # seeds it or builds a model holds this lock (a run starting, a checkpoint loading, the
 # "One step" view), so each gets the weights its seed promises and nobody else's
-# stream is disturbed. Dropout while training draws from it too, and cannot be held
-# off this way; `one_step.py` says when that may have happened.
+# stream is disturbed. CPU dropout holds the same lock during the forward pass.
 GLOBAL_RNG_LOCK = threading.RLock()
 
 
@@ -113,12 +118,9 @@ def model_config(config: dict, vocab_size: int) -> GPTConfig:
 def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) -> torch.optim.AdamW:
     """AdamW, with weight decay on the matrices (and embedding tables) only.
 
-    Weight decay pulls every weight a little towards zero at each step, so the model
-    keeps only the large weights it really needs, which helps it generalise. That
-    makes sense for matrices, which mix numbers together. Biases and layer-norm
-    scales and shifts (the one-dimensional parameters) only move or scale values;
-    pulling them to zero would fight their job (a layer-norm scale of zero wipes its
-    output out) and buys nothing, so they are left alone.
+    PyTorch multiplies each decayed parameter by 1 - learning_rate * weight_decay
+    separately from the adaptive update. Here the decay applies to tensors with
+    at least two dimensions. Biases and layer-norm scales and shifts get zero decay.
     """
     decayed = [p for p in model.parameters() if p.dim() >= 2]
     not_decayed = [p for p in model.parameters() if p.dim() < 2]
@@ -135,13 +137,10 @@ def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) 
 def clip_gradients(model: nn.Module, max_norm: float) -> float:
     """Shrink all the gradients together if their combined size is over `max_norm`.
 
-    Now and then a batch unlike the others gives a huge gradient. AdamW keeps running
-    averages of every weight's gradients and their squares, and one huge gradient
-    would swamp them for many steps. Clipping keeps the gradients' direction but caps
-    their combined size, so that batch counts no more than an ordinary one. (It does
-    not make AdamW's steps smaller: AdamW scales each step to about the learning rate
-    whatever the size of the gradients.) Returns the combined size (the norm) before
-    clipping. A `max_norm` of 0 switches clipping off: the norm is still measured.
+    Clipping preserves the direction of the combined gradient and bounds the
+    gradient values entering AdamW's running averages. The weight update also
+    depends on earlier gradients and weight decay. Returns the norm before
+    clipping. A `max_norm` of 0 switches clipping off and still measures the norm.
     """
     grads = [p.grad for p in model.parameters() if p.grad is not None]
     # The norm of all the gradients as if they were one long vector: the square root
@@ -183,8 +182,26 @@ def training_step(
     return loss.item(), grad_norm
 
 
+@contextmanager
+def _dropout_stream(model: Callable, inputs: Tensor, generator: torch.Generator | None):
+    """Only CPU dropout draws from the shared stream. One step brings its own
+    saved position and returns the training stream to where it was."""
+    if inputs.device.type != "cpu" or not isinstance(model, GPT) or not model.training or not model.config.dropout:
+        yield
+        return
+    with GLOBAL_RNG_LOCK:
+        if generator is None:
+            yield  # ordinary training advances the shared generator
+        else:
+            with torch.random.fork_rng(devices=[]):
+                torch.set_rng_state(generator.get_state())
+                yield
+                generator.set_state(torch.get_rng_state())
+
+
 def compute_gradients(
-    model: GPT, optimiser: torch.optim.Optimizer, inputs: Tensor, targets: Tensor, measure: Measure = untimed
+    model: Callable[[Tensor, Tensor], tuple[Tensor, Tensor]], optimiser: torch.optim.Optimizer, inputs: Tensor, targets: Tensor, measure: Measure = untimed,
+    dropout_rng: torch.Generator | None = None,
 ) -> tuple[Tensor, Tensor]:
     """The first half of a training step: the forward pass, then backpropagation.
 
@@ -195,7 +212,7 @@ def compute_gradients(
     optimiser.zero_grad(set_to_none=True)
 
     # Forward: the model's guesses and how wrong they were.
-    with measure("forward"):
+    with _dropout_stream(model, inputs, dropout_rng), measure("forward"):
         logits, loss = model(inputs, targets)  # (B, T, V) and a single number
 
     # Backward: the gradient of the loss with respect to every weight.
@@ -315,6 +332,16 @@ def layer_stats(model: GPT) -> list[dict]:
     return stats
 
 
+def _save_tensors(saved: dict, target) -> None:
+    """Pass a Python file to torch.save so a failed write keeps the system's
+    error (including a user's disk quota on a volume with free space)."""
+    if isinstance(target, Path):
+        with target.open("wb") as stream:
+            torch.save(saved, stream)
+    else:
+        torch.save(saved, target)  # the storage location already opened and pinned it
+
+
 def save_checkpoint(
     ctx: TrainContext, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator, step: int
 ) -> None:
@@ -331,7 +358,7 @@ def save_checkpoint(
         "batch_rng": generator.get_state(),
     }
     # Save under a temporary name and rename, so a half-written file is never listed.
-    ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: torch.save(checkpoint, target))
+    ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
     # A run stopped just after a snapshot saves a checkpoint at the same step; the
     # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
     ctx.store.discard_snapshot(ctx.run.id, step)
@@ -351,7 +378,7 @@ def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:
         "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
     }
     # Under a temporary name and renamed, as a checkpoint is.
-    ctx.store.save_step(ctx.run.id, "snapshots", step, lambda target: torch.save(snapshot, target))
+    ctx.store.save_step(ctx.run.id, "snapshots", step, lambda target: _save_tensors(snapshot, target))
     ctx.report({"type": "run.snapshot", "run_id": ctx.run.id, "step": step})
 
 
@@ -361,14 +388,28 @@ def read_checkpoint(path: Path) -> dict:
     A file cut short (the disk filled, the machine lost power) or not a checkpoint at
     all is a LabError saying so, rather than a crash deep inside PyTorch.
     """
+    path = Path(path)
+
     try:
-        saved = torch.load(path, map_location="cpu", weights_only=True)
+        storage.require_regular_step(path, path.stat().st_mode)
+        # A step can be replaced after selection. Check the descriptor that Torch will
+        # actually read; opening a replacement pipe must never wait for its writer.
+        with open(path, "rb", opener=storage.open_nonblocking) as stream:
+            storage.require_regular_step(path, os.fstat(stream.fileno()).st_mode)
+            saved = torch.load(stream, map_location="cpu", weights_only=True)
     except FileNotFoundError:
         raise
-    except Exception as error:
+    except (MemoryError, torch.OutOfMemoryError) as error:
+        raise storage.checkpoint_memory_error(path) from error
+    except OSError as error:
+        raise storage.checkpoint_io_error(path, error) from error
+    except (EOFError, pickle.UnpicklingError, struct.error, RuntimeError, ValueError, IndexError, KeyError) as error:
+        if isinstance(error, RuntimeError) and any(message in str(error).lower()
+                for message in ("out of memory", "can't allocate memory", "cannot allocate memory")):
+            raise storage.checkpoint_memory_error(path) from error
         raise LabError(
             "checkpoint_unreadable",
-            f"The checkpoint {path.name} cannot be read ({type(error).__name__}); the file is damaged or incomplete.",
+            f"The lab could not decode {path.name} ({type(error).__name__}).",
             "Open another checkpoint",
         ) from error
     if not isinstance(saved, dict) or not {"model", "config"} <= saved.keys():

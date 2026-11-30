@@ -22,7 +22,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { capitalised, describeCheck, measureName, spread } from "../train/Experiments";
 import { catalogueQuery } from "../train/queries";
 import { ordinal } from "../train/queue";
-import { brokenMeasureOf, checkHolds, measureOf } from "./compare";
+import { brokenMeasureOf, checkHolds, isRiseMeasure, measureOf } from "./compare";
 import { ComparePhases } from "./WhereTimeGoes";
 import { CompareView } from "./CompareRuns";
 import { experimentQuery, formatLoss, lossesQuery, shortId } from "./queries";
@@ -61,7 +61,7 @@ function unfinished(run: RunInfo, role: Role, calibrated: boolean): string | nul
     const why = run.error ? `: ${run.error.message}` : ".";
     const meaning =
       calibrated && run.error?.code === "loss_not_finite"
-        ? "Breaking down can be the result itself. When this experiment was measured, a run that broke down was judged by the evaluations it made before it did, and a number it never reached counted as infinitely high; your pair is judged the same way below."
+        ? "Breaking down can be the result itself. The calibration uses the losses recorded before the failure. The same rules are used for your pair below."
         : "The comparison covers only the completed work it recorded.";
     return `${who} failed at step ${formatCount(run.step)}${why.endsWith(".") ? why : `${why}.`} ${meaning}`;
   }
@@ -141,9 +141,15 @@ function YourResult({ measured, baseline, variant, broken }: YourResultProps) {
     const variantLosses = v.data as RunLosses;
     const ofBaseline = (metric: string) => (broken === "baseline" ? brokenMeasureOf : measureOf)(metric, baseLosses);
     const ofVariant = (metric: string) => (broken === "variant" ? brokenMeasureOf : measureOf)(metric, variantLosses);
-    const yours = (value: number | null) => {
+    const yours = (role: Role, metric: string) => {
+      const losses = role === "baseline" ? baseLosses : variantLosses;
+      const value = (role === "baseline" ? ofBaseline : ofVariant)(metric);
       if (value === null) return <span className="data-table__meta">not worked out here</span>;
-      return value === Number.POSITIVE_INFINITY ? <span className="data-table__meta">infinite (none before it broke down)</span> : formatLoss(value);
+      if (value === Number.POSITIVE_INFINITY) return <span className="data-table__meta">No evaluation (∞ in the calibration check)</span>;
+      if (broken === role && isRiseMeasure(metric) && losses.steps.length < 2) {
+        return <span className="data-table__meta">{formatLoss(value)} by convention ({losses.steps.length === 0 ? "no step losses" : "one step loss"})</span>;
+      }
+      return formatLoss(value);
     };
     const brokenRun = broken === "baseline" ? baseline : broken === "variant" ? variant : null;
     const checks = checksOf(measured);
@@ -152,8 +158,8 @@ function YourResult({ measured, baseline, variant, broken }: YourResultProps) {
       <>
         {brokenRun ? (
           <p>
-            The {broken} broke down at step {formatCount(brokenRun.step)}. As when this was measured, its numbers are from the evaluations it made before
-            then, and a number it never reached counts as infinitely high.
+            The {broken} broke down at step {formatCount(brokenRun.step)}. The calibration counts a missing evaluation measure as infinite for the check.
+            A rise takes two step losses to observe. The calibration returns zero when there are fewer.
           </p>
         ) : null}
         <TableScroll label="Measured and your results">
@@ -184,8 +190,8 @@ function YourResult({ measured, baseline, variant, broken }: YourResultProps) {
                   <th scope="row">{capitalised(measureName(metric))}</th>
                   <td className="data-table__num">{spread(metric, pair.baseline)}</td>
                   <td className="data-table__num">{spread(metric, pair.variant)}</td>
-                  <td className="data-table__num">{yours(ofBaseline(metric))}</td>
-                  <td className="data-table__num">{yours(ofVariant(metric))}</td>
+                  <td className="data-table__num">{yours("baseline", metric)}</td>
+                  <td className="data-table__num">{yours("variant", metric)}</td>
                 </tr>
               ))}
             </tbody>

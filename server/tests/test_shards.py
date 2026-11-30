@@ -489,6 +489,60 @@ def test_two_waiters_on_one_encode_get_sources_of_their_own(lab, monkeypatch):
     assert len(got[0]) == 0 and got[1].tensor().tolist() == expected  # the other is untouched
 
 
+def test_deletion_while_the_last_waiter_opens_its_shards(lab, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    _, tokeniser_id = char_split(lab)
+    dataset_id = create_dataset(lab.data_dir, "another training dataset", None).id
+    small_shards(monkeypatch)
+    expected = load_tokeniser(lab.data_dir, tokeniser_id).encode(load_split(lab.data_dir, dataset_id, "train"))
+    writing, write, opening, open_file = (threading.Event() for _ in range(4))
+    encode = encoded._encode_here
+    open_source = TokenSource.open
+    local = threading.local()
+
+    def held_encode(*args):
+        writing.set()
+        assert write.wait(10)
+        return encode(*args)
+
+    def held_open(*args):
+        if local.hold:
+            opening.set()
+            assert open_file.wait(10)
+        return open_source(*args)
+
+    def read(hold):
+        local.hold = hold
+        return encoded.token_source(lab.data_dir, dataset_id, tokeniser_id, "train")
+
+    def joined():
+        with encoded._jobs_lock:
+            return any(job.key[:2] == (lab.data_dir, dataset_id) and job.waiters == 2 for job in encoded._jobs.values())
+
+    monkeypatch.setattr(encoded, "_encode_here", held_encode)
+    monkeypatch.setattr(TokenSource, "open", staticmethod(held_open))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(read, False)
+        try:
+            assert writing.wait(10)
+            last = pool.submit(read, True)
+            wait_for(joined, timeout=5)
+            write.set()
+            first_source = first.result(10)
+            assert opening.wait(5) and first_source.mapped
+            removed = pool.submit(lab.client.delete, f"/api/datasets/{dataset_id}").result(5)
+            assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+        finally:
+            write.set()
+            open_file.set()
+        last_source = last.result(5)
+    first_source.close()
+    assert last_source.tensor().tolist() == expected
+    last_source.close()
+    assert lab.client.delete(f"/api/datasets/{dataset_id}").status_code == 200
+
+
 def test_one_step_still_works_after_a_run_on_the_same_dataset_has_ended(lab):
     config = sample_config(lab, steps=2, warmup_steps=1, eval_interval=2, checkpoint_interval=2)
     first = start(lab, config)

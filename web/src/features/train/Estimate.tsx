@@ -53,6 +53,15 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
       </div>
     );
   } else if (!estimate) body = <p className="estimate__note">Working it out…</p>;
+  else if (updating) {
+    body = (
+      <>
+        <p className="estimate__note">Previous estimate</p>
+        {estimate.parameters !== null && <p className="estimate__number"><span className="num">{formatCount(estimate.parameters)}</span> parameters</p>}
+        {estimate.disk && <DiskLine disk={estimate.disk} />}
+      </>
+    );
+  }
   else if (estimate.parameters === null) body = <p className="estimate__note">The server cannot yet say how big this model will be.</p>;
   else {
     const tokensPerStep = shape.batch_size * shape.block_size;
@@ -77,7 +86,7 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
         ) : null}
         {estimate.data?.summary ? (
           <p className="estimate__line" data-testid="estimate-data">
-            Against the training text: {estimate.data.summary}
+            {estimate.data.summary}
           </p>
         ) : null}
         {autoNote ? <p className="estimate__line">{autoNote}</p> : null}
@@ -86,7 +95,7 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
     );
   }
   return (
-    <section className="estimate" data-testid="estimate" aria-label="What this will train" aria-busy={updating}>
+    <section className="estimate" data-testid="estimate" aria-label="What this will train">
       <div className="estimate__head">
         <h2 className="estimate__title">What this will train</h2>
         {/* Said in words as well as by the fading, so a screen reader hears it too. The
@@ -95,7 +104,7 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
           {updating ? "Updating…" : ""}
         </span>
       </div>
-      <div className={updating ? "estimate__body estimate__body--stale" : "estimate__body"}>{body}</div>
+      <div className={updating ? "estimate__body estimate__body--stale" : "estimate__body"} aria-busy={updating}>{body}</div>
     </section>
   );
 }

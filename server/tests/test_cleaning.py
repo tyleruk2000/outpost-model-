@@ -213,9 +213,48 @@ def test_a_retry_reads_a_request_kept_with_every_option_on_every_step(lab, monke
     assert wait_built(lab, made["id"]).status == "failed"
     request = lab.data_dir / "datasets" / made["id"] / "request.json"
     kept = json.loads(request.read_text())
-    kept["cleaning"] = [{"name": "exact_duplicates", "min_chars": 20, "threshold": 0.8, "script": "latin", "min_share": 0.5}]
+    names = ["whitespace", "min_length", "exact_duplicates"]
+    kept["cleaning"] = [{"name": name, "min_chars": 2, "threshold": 0.8, "script": "latin", "min_share": 0.5} for name in names]
     request.write_text(json.dumps(kept))  # as an earlier version of the lab kept it
     monkeypatch.undo()
     monkeypatch.setattr(builds, "IN_REQUEST_BYTES", 1)
     assert lab.client.post(f"/api/datasets/{made['id']}/retry").status_code == 200
-    assert wait_built(lab, made["id"]).cleaning["steps"][0]["name"] == "exact_duplicates"
+    steps = wait_built(lab, made["id"]).cleaning["steps"]
+    assert [step["name"] for step in steps] == names
+    assert steps[1]["options"]["min_chars"] == 2
+
+
+@pytest.mark.parametrize("stored", [
+    [{"name": "nfc"}, {}], [{"name": "nfc"}, "whitespace"], [{"name": ["nfc"]}],
+    [{"name": "no_such_step"}], {"name": "nfc"}, [{"name": "nfc", "mystery": True}], None,
+])
+def test_invalid_saved_cleaning_refuses_retry_before_starting(lab, monkeypatch, stored):
+    import json
+
+    from modellab.datasets import builds
+    from test_datasets import wait_built
+
+    monkeypatch.setattr(builds, "IN_REQUEST_BYTES", 1)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("failed first build")
+
+    monkeypatch.setattr(builds, "READ", fail)
+    made = post(lab, "training text", [{"name": "nfc"}]).json()
+    assert wait_built(lab, made["id"]).status == "failed"
+    request = lab.data_dir / "datasets" / made["id"] / "request.json"
+    kept = json.loads(request.read_text())
+    request.write_text(json.dumps({**kept, "cleaning": stored}))
+    attempts = []
+    start_build = builds._start
+
+    def observed_start(*args):
+        attempts.append(args[1].id)
+        return start_build(*args)
+
+    monkeypatch.setattr(builds, "_start", observed_start)
+    response = lab.client.post(f"/api/datasets/{made['id']}/retry")
+    assert response.status_code == 409 and response.json()["error"]["code"] == "dataset_not_retryable"
+    assert "cleaning" in response.json()["error"]["message"].lower()
+    assert attempts == []
+    assert read_dataset(lab.data_dir, made["id"]).status == "failed"

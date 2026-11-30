@@ -1,11 +1,9 @@
 # Loss and gradients: how a model learns
 
-A new model's weights are random numbers, so its guesses are noise. Training is one
-small correction repeated thousands of times: show the model some real text, measure
-how wrong its guesses at the next token were (the **loss**), work out which way every
-weight should move to make that a little less wrong (its **gradient**), and move it a
-little. No rule about spelling or words is ever given to the model; everything it ends
-up knowing comes from repeating those steps.
+A new model starts with untrained weights. Training shows it some real text and
+measures its next-token guesses using the **loss**. The **gradient** measures how that
+loss would change with a small change to each weight. The optimiser uses the
+gradients to adjust the weights and the run repeats the process.
 
 ## The idea
 
@@ -17,11 +15,11 @@ is 64 guesses to learn from, all made at once.
 **The loss** is **cross-entropy**: at every position, minus the natural log of the
 probability the model gave to the right next token, averaged over every position of the
 batch. A model that is sure and right scores 0. Giving the right token a probability of
-0.5 costs `-ln 0.5 ≈ 0.69`; a probability of 0.01 costs `4.6`. A model that knows
-nothing spreads its probability evenly, `1 / V` per token, and scores `ln V`. That is
-where training starts: about 4.0 for the built-in sample's 57 characters, 5.2 for the
-174 of Outpost's guides. `e` to the power of the loss is how many tokens the model is,
-in effect, still choosing between: a loss of 1.5 is like a fair choice among about 4.5.
+0.5 costs `-ln 0.5 ≈ 0.69`. A probability of 0.01 costs about `4.6`. The uniform
+reference gives every token `1 / V` and scores `ln V`. Fresh weights can produce
+unequal probabilities. A loss below the uniform reference means better predictions
+than equal probabilities on the examples measured. A loss of 1.5 is equivalent to
+the loss of a uniform choice among about 4.5 tokens.
 
 **The gradient.** `loss.backward()` works out, for every one of the model's numbers,
 how much the loss would change if that number changed a little: which way to move it
@@ -30,19 +28,18 @@ through every operation of the forward pass; nothing in the lab's code computes 
 derivative by hand.
 
 **Clipping.** The size of all the gradients together, the **gradient norm**, is the
-square root of the sum of every gradient number squared. If it is above the limit
-(`grad_clip`, 1.0 by default), every gradient is scaled by `grad_clip / norm` before
-the optimiser sees it, so one unusual batch cannot swamp the optimiser's running
-averages. (Clipping shrinks the gradient, not the step: see
-[the optimiser](optimiser-and-learning-rate.md) for why.)
+square root of the sum of every gradient number squared. If the limit is positive
+(`grad_clip`, 1.0 by default) and the norm is above it, every gradient is scaled by
+`grad_clip / (norm + 1e-6)` before the optimiser sees it. This limits how much a large
+gradient can influence the running averages. Set `grad_clip` to 0 to switch clipping
+off. The actual weight update also depends
+on past gradients and weight decay. See [the optimiser](optimiser-and-learning-rate.md).
 
-**Two splits.** The loss on one random batch jumps about, and the loss on text the
-model trains on always falls with enough steps, even if it only memorises. So every
-`eval_interval` steps the lab **evaluates**: it averages the loss over 20 batches of the
-training split and 20 of the validation split, text from the same documents the model
-never trains on. Validation loss falls only while the model learns something that
-carries over. When training loss keeps falling and validation loss turns upwards, the
-model has started learning its text by heart (**overfitting**).
+**Two splits.** The per-step loss can vary because each batch contains different
+examples. Evaluations reuse 20 batches each from the training and held-back
+validation splits. Repeated phrases may occur in both. A falling training loss with a
+rising validation loss is a reason to check for **overfitting**, where the model's
+improvements on practice examples carry over poorly to new examples.
 
 ## The arithmetic
 
@@ -79,9 +76,9 @@ grad_norm = clip_gradients(model, grad_clip)
 optimiser.step()                        AdamW moves every weight, at this step's learning rate
 ```
 
-`clip_gradients`: `norm = sqrt(Σ grad²)` over every gradient tensor; if
-`norm > max_norm`, multiply every gradient by `max_norm / (norm + 1e-6)`. It returns the
-norm *before* clipping, which is what the run's chart shows.
+`clip_gradients` computes `norm = sqrt(Σ grad²)` over every gradient tensor. If
+`max_norm > 0` and `norm > max_norm`, it multiplies every gradient by
+`max_norm / (norm + 1e-6)`. It returns the norm *before* clipping for the run's chart.
 
 `estimate_loss` makes its own random generator from the `seed` it is given, and
 `evaluate` always gives it the run's seed plus 1, so every evaluation measures the very
@@ -89,32 +86,30 @@ same windows and the points are fair to compare,
 and the training batches are not disturbed. It runs under `torch.no_grad()` with the
 model in evaluation mode (dropout off).
 
-If the loss or the gradient norm stops being a finite number (the weights overshot so
-far that the arithmetic overflowed), `check_finite` stops the run with a message
-suggesting a lower learning rate or a longer warm-up.
+If the loss or the gradient norm stops being a finite number, `check_finite` stops the
+run with a message suggesting a lower learning rate or a longer warm-up.
 
 ## See it
 
 **Runs**, a run's page:
 
-- **Loss**: the faint line is each step's loss on its own batch; the two lines with dots
-  are the evaluations, training and validation. The dashed line is `ln V`, the loss of
-  a model that knows nothing. Try the log scale: late changes are easier to see.
-- **Gradient norm before clipping**, with the clipping limit dashed. Early in training
-  the norm is usually large and falls; spikes later show batches the model found
-  surprising.
+- **Loss** shows each step's batch as a faint line and the two split evaluations as
+  lines with dots. The dashed `ln V` line gives the uniform reference. Try the log
+  scale to read changes at low losses.
+- **Gradient norm before clipping** uses a dashed line for a positive clipping limit.
+  A spike records a larger norm. Use the batch and loss readings to investigate why.
 - **Weights and gradients, layer by layer**: each parameter tensor's weight and gradient
   norm at every evaluation, and histograms of its numbers.
 - **Samples**: the text written at each evaluation, 200 tokens at temperature 0.8 from
   the same seed, so samples differ only because the model has changed.
 
-How to read the two loss lines together:
+Compare the loss lines on the measured windows.
 
-- both falling: the model is learning patterns that hold beyond its training text;
-- training falling, validation flat or rising: overfitting; more text, more dropout or a
-  smaller model help;
-- both flat and high: steps too small, model too small, or run too short;
-- jumping about or shooting up: the learning rate is too high.
+- Both falling shows improvement on both sets of windows.
+- If training loss falls while validation loss rises, test against more held-back
+  text to investigate overfitting.
+- If loss stalls or jumps, change one setting in another run and compare across
+  several evaluations.
 
 ![A run's page: the loss curves and the gradient norm](../screenshots/run.png)
 
@@ -133,14 +128,14 @@ the same file.
 - **"The model learns one next token per window."** It learns from every position at
   once: a batch of 32 windows of 64 tokens is 2,048 guesses, all scored in one forward
   pass. The causal mask is what makes this honest.
-- **"Lower training loss means a better model."** Only the validation loss says whether
-  what was learned carries over. A small model on a small text can drive training loss
-  down by memorising.
+- **"Lower training loss means a better model."** That result measures predictions on
+  practice text. Use held-back text and a test suited to your application to measure
+  what carries over.
 - **"The gradient says how big a step to take."** It says which way, and how sensitive
   the loss is; the optimiser decides the step, and AdamW in particular rescales it.
-- **"Clipping makes training steps smaller."** It shrinks the gradient. Under AdamW the
-  step is about the learning rate's size either way; clipping caps one outlier batch so
-  it cannot dominate the running averages.
+- **"Clipping makes every AdamW update smaller by the clipping factor."** Clipping
+  scales the current gradients. AdamW uses the resulting gradients alongside its
+  previous averages and a separate weight decay term.
 - **"A loss of 2 means two mistakes."** It is an average of `-ln p`: a loss of 2 means
   the right token got, in a geometric-average sense, a probability of `e⁻² ≈ 0.14`.
 

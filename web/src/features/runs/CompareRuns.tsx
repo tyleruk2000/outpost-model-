@@ -21,12 +21,12 @@ import { LineChart } from "../../components/LineChart";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { switchIsOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { type LossAxis, lossSeries, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
 import { formatLoss, isActive, lossesQuery, runQuery } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
-import { TableScroll } from "../../components/TableScroll";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
@@ -337,9 +337,10 @@ export function CompareView({ ids }: CompareViewProps) {
       ) : null}
       {lossParts}
       <ComparePhases runs={runs} />
-      <Section title="Settings that differ">
+      <section className="compare-section">
+        <h2 className="section__title">Settings that differ</h2>
         <SettingsThatDiffer runs={runs} fields={fields} />
-      </Section>
+      </section>
     </div>
   );
 }

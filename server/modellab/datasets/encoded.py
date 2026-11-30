@@ -52,7 +52,7 @@ from torch import Tensor
 
 from modellab.datasets import shards as sh
 from modellab.datasets import token_location
-from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256
+from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256, using_dataset
 from modellab.errors import LabError
 from modellab.tokenisers import encode_process
 from modellab.tokenisers.store import Publisher, get_tokeniser, load_tokeniser
@@ -257,10 +257,15 @@ def token_source(
     stops waiting and `EncodeStopped` is raised. Raises `dataset_not_found`,
     `tokeniser_not_found`, `tokeniser_not_ready`, or `encoding_failed`.
     """
+    data_dir = Path(data_dir)
+    with using_dataset(data_dir, dataset_id) as dataset:
+        return _open_or_encode(data_dir, dataset, tokeniser_id, split, should_stop, on_progress, location_id)
+
+
+def _open_or_encode(data_dir: Path, dataset: DatasetInfo, tokeniser_id: str, split: Split, should_stop, on_progress, location_id: str) -> sh.TokenSource:
     from modellab.datasets.builds import _builds_lock
 
-    data_dir = Path(data_dir)
-    dataset = get_dataset(data_dir, dataset_id)  # raises dataset_not_found
+    dataset_id = dataset.id
     info = get_tokeniser(data_dir, tokeniser_id)  # raises tokeniser_not_found
     source = split_source(data_dir, dataset, split)
     key = (data_dir, dataset_id, tokeniser_id, split, location_id)
@@ -290,8 +295,13 @@ def token_source(
             dataset_dir(data_dir, dataset_id)
             job = _jobs.get(key)
             if job is None:
-                job = _jobs[key] = probe
-                threading.Thread(target=_make, args=(job, tokeniser, info.type, source), name="encode", daemon=True).start()
+                job = probe
+                try:
+                    threading.Thread(target=_make, args=(job, tokeniser, info.type, source), name="encode", daemon=True).start()
+                except Exception as error:
+                    raise LabError("encoding_failed", "The lab could not start the token encoder.",
+                                   "Check that the machine can start another thread, then try again.", status=503) from error
+                _jobs[key] = job  # _make needs the same lock to retire it
             job.waiters += 1
             job.cancel.clear()  # someone wants it again, if it was about to be stopped
         stopped = False

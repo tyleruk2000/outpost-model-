@@ -1,12 +1,13 @@
 # Walkthrough: from an empty lab to chatting with your own model
 
-This walks through the six screens in the order a first model is made, saying at each
-step what to do, what you will see, and why it is so. Have the lab open beside it
+Follow the six model-making screens in order. Use the [Learning path](learning-path.md)
+for short lessons with a saved checkpoint, and [Guides](http://127.0.0.1:8321/guides)
+to search these documents inside the app. Have the lab open beside it
 (`scripts/start.sh`, then <http://127.0.0.1:8321>; see the [README](../README.md#install-and-first-run)).
 
-The screenshots come from a real run: the Small preset trained for 600 steps on
-Outpost's guides with a character tokeniser, on a CPU. Your first run, Tiny on the
-built-in sample, will look the same with different numbers.
+The original screenshots show the Small preset after training on Outpost’s
+guides with a character tokeniser on a CPU. A first Tiny run on the built-in
+sample has its own measurements and outputs.
 
 Every screen has a **What you are looking at** panel, which explains it down to the
 arithmetic, and a **Where this happens in the code** panel, which shows the source that
@@ -15,56 +16,59 @@ versions.
 
 ## 1. Datasets: the text to learn from
 
-**Do.** On **Datasets**, choose **New dataset**, give it a name, choose **Use the
-built-in sample**, and **Make dataset**. (Or name a folder: every Markdown, plain text, HTML
-and PDF file under it is read. See [using Outpost's guides](../README.md#training-on-outposts-guides).)
+**Do.** Open [Datasets](http://127.0.0.1:8321/datasets). Choose **New dataset**,
+give it a name, select **Use the built-in sample**, add it as a source and choose
+**Make dataset**. You can also add local text, upload a file or explicitly select
+a remote source. Open the dataset when it is ready.
 
-**See.** The dataset's files and their sizes, a bar showing the split between training
-and validation, and the start of the text. The sample is about 20,000 characters; the
-Outpost guides about 1.1 million, from 80 files.
+**See.** Check its source files, held-out split and preview. Open **Pipeline**
+to see what the reader took from the source and what it saved. The screenshot
+shows an Outpost guides dataset from a folder of Markdown files.
 
 ![A dataset: its files and the split between training and validation](screenshots/datasets.png)
 
-**Why.** Each file is cut in two: the first 90% goes to **training**, the text the model
-learns from, and the last 10% to **validation**, text it never trains on. Loss on the
-training text always falls with enough steps, even if the model only memorises it; loss
-on the validation text falls only while it learns something that carries over. The text
-is kept exactly as written, Markdown marks and all, because they are part of what the
-model will learn to write. Your folder is only ever read: the lab copies the text into
-its own data folder.
+**Why.** For a typical new text dataset the lab holds back the last part of
+each file for validation. It uses the training part to learn tokeniser rules
+and train the model. A portable dataset import can bring its own splits.
+Loss on the held-back text measures next-token predictions on that text.
+The [data pipeline](data-pipeline.md) explains linked and copied sources,
+optional cleaning and the exact split maintained by the app.
 
 ## 2. Tokenisers: cutting the text into numbered pieces
 
-**Do.** On **Tokenisers**, choose **New tokeniser**, pick your dataset, choose
-**Character**, and **Make tokeniser**. It is ready at once. (A **Byte-pair** tokeniser
-trains in the background; on 1 MB of text, 768 merges take a minute or two.)
+**Do.** Open [Tokenisers](http://127.0.0.1:8321/tokenisers), choose **New
+tokeniser** and select your dataset. **Byte-pair** starts from bytes and learns
+frequent pieces such as a space with part of a word. **Character** assigns an
+ID to each training character and reserves an unknown ID. It makes it easy to
+see single-character predictions. Use Character if you want to follow the
+same route as the measured first-run example in the [README](../README.md).
+Use Byte-pair to see how subword vocabularies are learned.
 
-**See.** The vocabulary: every token with its id. For the sample, 57 tokens in all: the
-56 distinct characters of its training text, and id 0 for the unknown token `�`. Type
-into **Try it** to see any text as tokens; a character the training text never had is
-marked unknown.
-
-For a byte-pair tokeniser there is also **Merge replay**: move the slider and watch the
-vocabulary being built, from single bytes to frequent pairs (`" a"`, `" t"`, `"he"`) to
-whole words (`" the"`, `" and"`).
+**See.** Open the trained tokeniser and type a word with a space, punctuation
+or an accented letter in **Try it**. Note the exact IDs and pieces returned.
+For Byte-pair, use **Merge replay** to see which adjacent pieces joined. A
+piece that contains only part of a character may display as bytes or a
+replacement mark by itself. Several pieces can decode together into the
+original character.
 
 ![A byte-pair tokeniser after 40 merges, with the merge replay](screenshots/tokenisers-bpe.png)
 
-**Why.** A model works only with numbers, so text has to become a list of ids before it
-can learn anything. The character tokeniser is the simplest that works, and the right
-first choice: its vocabulary is tiny, so a small model learns its tokens quickly. Byte-
-pair encoding gives shorter sequences at the price of more ids to learn. See
-[tokens](concepts/tokens.md).
+**Why.** Training uses the IDs to look up the model’s learned rows. A model
+and its tokeniser need the same mapping each time that model is opened.
+See [Tokens](concepts/tokens.md).
 
 ## 3. Train: the model's settings
 
-**Do.** On **Train**, pick your dataset and tokeniser, press **Tiny**, and leave the rest
-as it is (500 steps). Press **Start training**.
+**Do.** Open [Train](http://127.0.0.1:8321/train), pick a ready dataset and its
+tokeniser, select **Tiny**, then choose **Start training**. Tiny sets 500 steps.
+If another run already owns the training slot, the new run waits in the queue.
 
-**See.** The settings in five groups: what to learn from, the model, training,
-evaluations and checkpoints, and where it runs. Beside every field is what it does and
-what goes wrong if it is too low or too high. **What this will train** counts the
-parameters (Tiny on the sample: about 108,000) and estimates the time.
+**See.** The form groups the choices by job, from data and model through
+training, evaluation and placement. **What this will train** estimates
+parameters, time and storage for the current settings. **Break it** shows
+what changes if part of the model is disabled. Open
+[Guided experiments](http://127.0.0.1:8321/train/experiments) to queue a
+baseline and a variant with their differences explained.
 
 ![The Train screen with the Small preset](screenshots/train.png)
 
@@ -78,25 +82,24 @@ CPU. Each preset also sets a learning rate suited to its size. Change one settin
 time and compare runs to see what it does. See
 [the optimiser and learning rate](concepts/optimiser-and-learning-rate.md).
 
-**Where it runs.** The Device setting starts at **Auto**, and the form says which
-device that means for the current settings: the CPU for a model of under 1,000,000
-parameters (Tiny and Small with a character tokeniser), and the Mac's GPU (`mps`) or an
-NVIDIA card (`cuda`) for a bigger one (Medium). For a small model each step is many
-small sums, and a GPU usually spends about as long launching them and copying data as
-doing them. "Usually": this was not measured on a Mac. Choose a device by hand to try
-both.
+**Where it runs.** The Device setting starts at **Auto**. Read the proposed
+device on the form. Runs reports the recorded device for that run. When you
+have an available GPU, compare it with the CPU using the same settings and
+batch size. GPU work also has launch and data costs that can matter for small
+models. [GPU infrastructure](concepts/gpu-infrastructure.md)
 
 ## 4. Runs: watching it learn
 
-**Do.** Starting a run opens its page. Watch; pause, resume or stop it if you like. The
-header shows the run training from any screen.
+**Do.** Starting a run opens its page in [Runs](http://127.0.0.1:8321/runs).
+Watch the queue and the step count. Use Pause, Resume or Stop as needed.
 
 **See.** Live charts, step by step:
 
 - **Loss**: a faint line for each step's loss on its own batch, and two lines with dots
-  from the evaluations, on training and validation text. The dashed line is `ln V`, the
-  loss of a model that knows nothing. Tiny on the sample starts at about 4.04 (`ln 57`),
-  and after 500 steps is near 1.8 on training text and 1.9 on validation text.
+  from the evaluations, on training and validation text. The dashed line is
+  `ln V`, the loss for equal probability on all `V` tokens. The measured Tiny
+  character run on the sample starts near that 4.04 reference, and after
+  500 steps scored near 1.8 on training text and 1.9 on validation text.
 - **Learning rate**: climbing during warm-up, then falling along a cosine to a tenth.
 - **Speed and gradient norm**: tokens per second, and the size of the gradients before
   clipping.
@@ -105,7 +108,15 @@ header shows the run training from any screen.
   text.
 - **Weights and gradients, layer by layer**: every parameter tensor's size and a
   histogram of its numbers at each evaluation.
-- **Checkpoints**, each with a link to open it in Explore.
+- **Saved steps** open in Explore. A checkpoint also lets you continue from
+  the saved optimiser and batch state. A snapshot serves inspection and
+  generation.
+- **One step** follows one real update on a working copy.
+  [One training step](concepts/one-training-step.md)
+- **Hardware** and **Where the time goes** show recorded measurements when
+  available. Enable **Measure training phases** on Train to get phase durations.
+  Compare runs by milliseconds per step when the workloads match.
+  [Storage and training time](storage-and-timing.md)
 
 ![A run's page: the loss falling towards the validation loss, and the learning rate](screenshots/run.png)
 
@@ -133,9 +144,9 @@ The lab has a light theme too (the buttons at the top right, or your system sett
 
 ## 5. Explore: inside one checkpoint
 
-**Do.** From the run, **Open step 500 in Explore** (or the newest checkpoint opens on its
-own). Type a prompt and **Run the prompt**. Choose a token in the strip to make it the
-one every panel shows.
+**Do.** Open a saved step in [Explore](http://127.0.0.1:8321/explore). Enter a
+prompt, choose **Run the prompt** and select a token from the prompt strip.
+In the panels for this position the predictions are for the next token.
 
 **See.** At the top, the checkpoint and the prompt; then a strip of the prompt's tokens,
 and a row of the model's stages (Text, Tokens, Embeddings, Blocks, Final norm and
@@ -177,38 +188,61 @@ per stage, in the order data flows:
 
   ![The inference view and the race between the cache and recomputing](screenshots/explore-inference.png)
 
-- **Compare**: the same prompt on a second checkpoint, side by side: an early and a
-  late one of a run, or two runs. Early checkpoints spread their odds almost evenly;
-  late ones are confident, and their attention heads sharper.
+- **Walkthrough** follows each operation from embeddings to probabilities.
+  Select a position and head, then step through the actual arrays.
+  [Following one token](concepts/following-one-token.md)
+- **Which parts made the answer** shows one candidate’s direct score contributions.
+  Switch off a part to measure how the new pass changes the odds. The bars
+  still describe the original pass.
+  [Attribution and ablation](concepts/attribution-and-ablation.md)
+- **Surprise** scores the actual following tokens of a supplied text using the
+  checkpoint. Compare the same tokenised text across saved steps.
+  [Surprise](concepts/surprise.md)
+- **Neurons** shows active units and the option to build an index from sampled
+  training windows. The [neuron guide](concepts/neurons.md) starts with one
+  neuron’s learned weight row and actual inputs.
+- **Compare** opens a second saved step side by side. Try the same prompt
+  before and after training and read how the reported scores changed.
+- **Timeline** compares an observation across saved steps. Follow one attention
+  head, vocabulary map or text score where the checkpoint supports that view.
 
-**Why.** Every number here is computed by one real forward pass on the server, with the
-model's insides captured as it goes. Nothing is simulated.
+**Why.** The panels read the chosen saved weights and run the required
+calculations over the chosen prompt. A panel that needs a disabled part
+explains the missing capability. Use **Reproduce this** where offered to
+open a runnable version of the calculation.
 
 ## 6. Chat: the model continuing a conversation
 
-**Do.** On **Chat**, pick the run, type a message and **Send**.
+**Do.** On [Chat](http://127.0.0.1:8321/chat), pick the run and a saved step,
+type a message and choose **Send**.
 
-**See.** A reply appearing token by token, each token a box you can choose to see its
-candidates in the side panel, and **Open this point in Explore**. Expect babble with the
-look of the training text: a few real words, Markdown marks, punctuation in roughly the
-right places.
+**See.** The reply appears token by token. Choose one to see the candidates
+and follow it into Explore. The text may include recognisable words, punctuation
+and invented continuations.
 
 ![Chat with a model trained on Outpost's guides: babble in the guides' style](screenshots/chat.png)
 
-**Why.** This is not an assistant. The lab writes the conversation out as a script,
+**Why.** Chat formats your messages as a script and asks the checkpoint to
+continue after `Model:`. Check the actual script and retained context in
+**How replies work and what the model reads**. The context is what fits for
+each prediction. The reply can stop at a newline, at its work limit, by
+request or on error. Try sending the same message from a new conversation
+with a smaller budget. [Chat and generation](chat-and-generation.md)
 
-```
-You: How do I store water?
-Model:
-```
+## Other screens to try
 
-and the model does the only thing it can: continue the text, one token at a time, until
-it writes a new line (the script's next line would be yours) or reaches the token limit.
-The model has never seen a conversation, so "You:" and "Model:" are just text to it; it
-cannot remember, look anything up or understand a question. **Show the exact text sent
-to the model** shows the script. The assistants you have used work the same way
-underneath, but are vastly larger and are trained further on conversations. See
-[sampling](concepts/sampling.md).
+- Open [Downloads and tasks](http://127.0.0.1:8321/downloads) after explicitly
+  requesting a download or larger build. Find the queued task and its progress.
+  [Downloads and tasks guide](downloads-and-tasks.md)
+- Open [Storage](http://127.0.0.1:8321/storage), read the stored items and
+  measure a local location if you have space. See where it supplies bytes to
+  the run. [Storage and training time](storage-and-timing.md)
+- Pick a layer in [Map](http://127.0.0.1:8321/map) and follow its lab links.
+  Use [Resources](http://127.0.0.1:8321/resources) for examples and further reading.
+  [Application stack](the-stack.md) · [Resources guide](resources.md)
+- Open [Settings](http://127.0.0.1:8321/settings) to enable a local chat API
+  and try it with a saved model. The reset panel previews the records it can
+  remove. [Chat and generation](chat-and-generation.md) · [Reset guide](data-reset.md)
 
 ## Where next
 
@@ -216,4 +250,6 @@ underneath, but are vastly larger and are trained further on conversations. See
   the Small preset.
 - Change one setting at a time: ten times the learning rate, no warm-up, more dropout,
   a byte-pair tokeniser. Compare the runs' loss curves and samples.
-- Read the [concept guides](concepts/README.md) in order, then the code they point to.
+- Read the [concept guides](concepts/README.md), then work through
+  [Build your own](build-your-own.md) or train a model outside the app with
+  [standard tools](standard-tools.md).

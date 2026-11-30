@@ -8,26 +8,36 @@ code that does it.
 
 ![Explore: one checkpoint opened up, a prompt followed through the model](docs/screenshots/explore.png)
 
-**What it is:** a learning tool. The model, tokenisers, training loop and sampler are
-written out by hand in plain, commented Python and PyTorch, with no ready-made
-transformer, trainer or tokeniser, so every number on screen can be traced to a few
-lines of code. It runs entirely on your machine, on a CPU, with no GPU, account or
-download beyond installing it. It goes online only when you ask it to (to fetch a text
-or a dataset you chose; a large one is downloaded in the background, resumably, and
-carries on after a restart until it is finished, paused or cancelled).
+The model, tokenisers, training loop and sampler are written out in Python and
+PyTorch. You can trace a number on screen to the calculation that produced it.
+The lab runs on your machine, and its small GPT models train on a CPU. After
+installation, browsing the lab and working with local text can run offline.
+Downloads begin when you choose a remote source and can continue in the
+background.
 
-**What it is not:** a way to get a good model. The models here are tiny (0.1 to 6
-million parameters, against billions for the assistants you may have used) and trained
-for minutes on a megabyte of text. They learn the look of their text, not its meaning.
-That is enough to see every part of how a language model works, which is the point.
+The built-in models are small enough to train and inspect while you experiment.
+Their output usually resembles the source text's punctuation, spacing and word
+patterns. These short training runs provide a way to examine how text generation
+works. Use measured tests on suitable data to judge whether a model is useful
+for a task.
+
+## Ways to run it
+
+| Way | When to choose it |
+| --- | --- |
+| **Directly on your machine** | Recommended on Apple Silicon macOS or Linux. Use `scripts/start.sh`. On a Mac, direct installation gives the lab access to the Apple GPU. [Install and first run](#install-and-first-run) |
+| **In Docker** | Choose a container if you already use Docker and want its own environment and data volume. The lab uses the CPU on a Mac. An NVIDIA GPU is an option on Linux with the GPU override. [Docker guide](docs/docker.md) |
+| **On another machine, used from this one** | Connect to a lab already running on the other machine through an SSH tunnel. On a trusted home network you can also start it in network mode and sign in with its token. [Remote use guide](docs/running-on-another-machine.md) |
 
 ## Contents
 
+- [Ways to run it](#ways-to-run-it)
 - [Requirements](#requirements)
 - [Install and first run](#install-and-first-run)
 - [A first model in five minutes](#a-first-model-in-five-minutes)
 - [Training on Outpost's guides](#training-on-outposts-guides)
 - [The screens](#the-screens)
+- [Experiments and practice](#experiments-and-practice)
 - [Reading the code](#reading-the-code)
 - [Documentation](#documentation)
 - [Roadmap](#roadmap)
@@ -37,21 +47,27 @@ That is enough to see every part of how a language model works, which is the poi
 
 ## Requirements
 
-- macOS 14 (Sonoma) or later on Apple Silicon, or Linux. The macOS PyTorch wheels the
-  lab is locked to need macOS 14. No GPU needed. On a Mac, the Device setting's
-  **Auto** trains models of 1,000,000 parameters or more on the Mac's GPU (`mps`) and
-  smaller ones on the CPU, where for a model that small the GPU usually gains nothing.
-  The lab was built and tested without a Mac: the `mps` path has not been run or timed,
-  so if a run fails there, choose **cpu** as the device (the error says so too).
-- Python 3.13, through [uv](https://docs.astral.sh/uv/) (uv fetches Python for you).
-- [Node.js](https://nodejs.org/) 22 or later and [pnpm](https://pnpm.io/), to build the
-  web app.
-- About 1 to 2 GB of disk, mostly for PyTorch.
+For a direct installation:
 
-On a Mac with Homebrew: `brew install uv node pnpm`. On Linux, see each tool's install
-page; with Node.js installed, `corepack enable pnpm` gives you pnpm.
+- Apple Silicon with macOS 14 or later, or Linux. A CPU is enough for the
+  exercises and Tiny runs. Train shows which device **Auto** would choose for
+  those settings. Runs shows the device actually recorded.
+- Python through [uv](https://docs.astral.sh/uv/). The start script checks
+  the Python environment and uv can fetch a supported interpreter.
+- [Node.js](https://nodejs.org/) 22 or later and [pnpm](https://pnpm.io/) for the
+  web application build.
+- About 1 to 2 GB for the tools, plus space for datasets and saved steps.
 
 ## Install and first run
+
+On an Apple Silicon Mac with Homebrew:
+
+```sh
+brew install uv node pnpm
+```
+
+On Linux, install uv, Node.js and pnpm using their instructions above. In a
+terminal on the lab machine, clone the repository and start the lab:
 
 ```bash
 git clone https://github.com/tyleruk2000/outpost-model-.git
@@ -65,102 +81,92 @@ starts the lab. Open <http://127.0.0.1:8321>. **Ctrl-C** stops it; a run in prog
 saves a checkpoint if it can within two seconds, and can carry on next time (see
 [Troubleshooting](#troubleshooting)).
 
-The first start downloads PyTorch and the web app's packages, which takes a few
-minutes. Later starts are quick, and the lab itself never needs the
-network.
+The first start can download PyTorch and the web app’s packages. Once installed,
+you can use the lab with local datasets and checkpoints offline.
 
-Everything you make is kept as plain files in `data/` in the repository (git-ignored).
-Set `MODELLAB_DATA` to keep it somewhere else, `PORT` to serve on another port, and
-`MODELLAB_THREADS` to choose how many CPU threads PyTorch uses (half the CPUs by
-default):
+The local catalogue and default outputs live in the repository’s git-ignored
+`data/` folder. `MODELLAB_DATA` selects a different folder, `PORT` changes the
+port, and `MODELLAB_THREADS` sets the CPU thread count for PyTorch. The default
+thread count is half the CPU’s logical cores.
 
 ```bash
 MODELLAB_DATA=~/model-lab-data PORT=9000 scripts/start.sh
 ```
 
-The server listens on `127.0.0.1` only, so nothing outside your machine can connect to
-it. It also answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]` (any
-port) and, when the browser says which page sent a request, only pages on those names.
-That stops a web page you visit from renaming itself to your machine ("DNS rebinding")
-and reading your files through the lab.
+The default server listens locally at `127.0.0.1`. It checks the address and
+origin of requests. To reach it from another machine, use an SSH tunnel or
+enable the separate token-protected network mode described in the
+[remote use guide](docs/running-on-another-machine.md). To choose where
+encoded tokens and weights go, see [Storage and training time](docs/storage-and-timing.md).
 
-New to models? Open **Learning path** in the app for a visual, step-by-step introduction, or read [the same guide](docs/learning-path.md). It starts with datasets and tokens, then covers training, inference and how a real document assistant fits together.
+Start with **Learning path** for a visual introduction from tokens to a
+real saved checkpoint, or read [the learning path](docs/learning-path.md).
+Open **Guides** in the app to search the same documents and their source links.
 
 ## A first model in five minutes
 
-The screens are numbered in the order a model is made. With the built-in sample text
-(about 20,000 characters of plain prose about being prepared for emergencies):
+1. Open **Datasets → New dataset**. Name it, choose the built-in sample and
+   make the dataset. Wait for **Ready**, then read its training and validation
+   split.
+2. Open **Tokenisers → New tokeniser** and choose that dataset. Choose
+   **Character** to reproduce the example below. Try **Byte-pair** to learn
+   common subword pieces and follow the merge replay.
+3. Open **Train**. Choose the dataset and tokeniser, select **Tiny** and
+   **Start training**. The preset uses 500 updates. The time depends on the
+   computer, tokeniser and settings.
+4. In **Runs**, watch the loss on training batches and held-out text. Compare
+   samples from two steps. Open a saved step in **Explore**, enter a prompt
+   and choose a token.
+5. Use **Walkthrough** to follow the calculation or **Step through** to
+   generate a continuation. In **Chat**, send a short message and inspect
+   the candidates as the reply appears.
 
-1. **Datasets → New dataset.** Name it, choose **Use the built-in sample**, **Make
-   dataset**. You see the text split 90% for training and 10% held back for validation.
-2. **Tokenisers → New tokeniser.** Choose the dataset and **Character**. It is ready at
-   once: 57 tokens in all, one for each of the 56 distinct characters in the sample's
-   training text and one (id 0) for unknown characters.
-3. **Train.** Choose the dataset and tokeniser, press **Tiny** (2 layers, width 64,
-   about 108,000 parameters) and **Start training**. It trains for 500 steps: roughly a
-   minute or two on a laptop's CPU, though it depends on the machine; the Train screen
-   shows its own estimate.
-4. **Runs.** The run's page opens and updates live. The loss starts at about 4.0 (a
-   model that knows nothing, guessing evenly among 57 characters) and falls to about
-   1.9 on the validation text. Under **Samples**, move the slider: the text goes from
-   random letters to word-shaped groups with spaces, then to common short words.
-5. **Explore.** From the run, open the last checkpoint. Type a prompt and follow it
-   through the model: its tokens, their vectors, what each attention head looks at,
-   what the model would guess after each block, and the odds of every next token. Under
-   **Step through**, press **Next token** a few times, then click a less likely
-   candidate to branch the text.
-6. **Chat.** Choose the run and send a message. The reply is babble in the sample's
-   style: the model is continuing a script, not answering you, and the screen says so.
+One Tiny run with character tokens on the sample generated this continuation:
 
-What you will see from a model this size: after 500 steps, sample text such as
-
-```
+```text
 Cie enow sin a not enothere cintaid curt. If hous writh of hounde on waters.
 ```
 
-Real short words, spaces and full stops in sensible places, invented longer words, no
-meaning. The [walkthrough](docs/walkthrough.md) goes through each screen in detail,
-with pictures.
+It has familiar spacing and punctuation alongside invented words. Follow
+the [walkthrough](docs/walkthrough.md) for the calculations behind those results.
 
 ## Training on Outpost's guides
 
-The lab was made to learn from [Outpost](https://github.com/tyleruk2000/outpost)'s
-documentation: about 1.1 MB of Markdown in 80 guides. Clone Outpost beside this
-repository:
+For another small local corpus, use [Outpost’s documentation](https://github.com/tyleruk2000/outpost).
+If you want to download a copy, run this from the folder above this repository:
 
-```bash
-cd ..                       # the folder that holds outpost-model-
+```sh
 git clone https://github.com/tyleruk2000/outpost.git
 ```
 
-so that `outpost/` sits next to `outpost-model-/`. **New dataset** then offers
-`../outpost/docs` as its folder (the screen says so if it is not there). Any folder of
-`.md` or `.txt` files works the same way; the lab only reads it.
+In **Datasets → New dataset → Folder**, choose `../outpost/docs` if Outpost is
+next to the lab. The path must be available to the server. An earlier run
+trained the **Small** preset for 600 steps on about 1.1 MB of Outpost Markdown
+with a character tokeniser. Validation loss moved from about 5.2 to about
+2.3 nats per character token. The samples picked up Markdown headings and
+fragments of words. Evaluate actual answers separately if the goal is a
+document assistant.
 
-With a character tokeniser (174 tokens for those guides) and the **Small** preset (4
-layers, width 128, about 0.8 M parameters), 600 steps bring the validation loss from 5.2
-to about 2.3. How long that takes depends on the machine (the Train screen estimates
-it); on an otherwise idle 4-core cloud CPU it took about 80 seconds. Expect text with
-the *look* of the guides: Markdown headings and bold marks, tables and code spans,
-indented lines, common words (`the`, `and`, `this`, `in`) between invented ones. Do not
-expect sentences that mean anything, facts about the guides, or answers to questions. A
-megabyte is a speck beside the tens of gigabytes large models read, and a model of a
-million parameters has room for spelling and rhythm, not knowledge. A character-level
-model can now and then write its unknown token, shown as `�`: that id is in its
-vocabulary, though it never appears in the training text. Longer runs, the Medium preset
-and a byte-pair tokeniser can make the text more word-like; none of them makes it
-reliable.
+To use other data, add a local folder, upload a file, paste text or explicitly
+choose a remote source. The [data pipeline guide](docs/data-pipeline.md) explains
+linked and copied text, supported file formats, Hub datasets, cleaning, search
+and portable dataset export.
 
 ## The screens
 
-| Screen | What you do | What you see |
-| --- | --- | --- |
-| **1 Datasets** | Make a dataset from a folder of text or the built-in sample. | Files, sizes, the training and validation split. |
-| **2 Tokenisers** | Train a character or byte-pair tokeniser. | The vocabulary, any text as tokens, and BPE's merges replayed one by one. |
-| **3 Train** | Choose a preset, adjust any setting, start a run. | Every setting explained, with what happens when it is too low or too high; the model's size. |
-| **4 Runs** | Watch, pause, resume, stop or carry on a run. | Live loss, learning rate, gradient norm and speed; samples at each evaluation; per-layer weights and gradients; checkpoints. |
-| **5 Explore** | Open a checkpoint, type a prompt, choose a token. | Tokens, embeddings, attention, the residual stream and logit lens, next-token odds, step-by-step generation with the key-value cache, and two checkpoints compared. |
-| **6 Chat** | Talk to a checkpoint. | The reply token by token, each token's candidates, and a way into Explore at any token. |
+| Screen | What you can do there |
+| --- | --- |
+| [Datasets](http://127.0.0.1:8321/datasets) | Add text, inspect its source and splits, search it and open the pipeline. |
+| [Tokenisers](http://127.0.0.1:8321/tokenisers) | Learn a character or byte-pair vocabulary and try it on a prompt. |
+| [Train](http://127.0.0.1:8321/train) | Choose a preset or change settings, then start one run or a paired experiment. |
+| [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |
+| [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |
+| [Chat](http://127.0.0.1:8321/chat) | Send the checkpoint a prompt, inspect each generated token and see how its context changes. |
+| [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
+| [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
+| [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. |
+| [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together and find exercises and further reading. |
+| [Settings](http://127.0.0.1:8321/settings) | Enable the local chat API, see the Outpost connection steps or preview a data reset. |
 
 | | |
 | --- | --- |
@@ -168,6 +174,23 @@ reliable.
 | ![Train](docs/screenshots/train.png) | ![Runs: a run's loss and learning rate](docs/screenshots/run.png) |
 | ![Explore: attention](docs/screenshots/explore-attention.png) | ![Explore: step through](docs/screenshots/explore-step-through.png) |
 | ![Chat](docs/screenshots/chat.png) | ![Runs, in the light theme](docs/screenshots/run-light.png) |
+
+## Experiments and practice
+
+Open **Train → Guided experiments** to choose a question and run a baseline
+beside one change. **Break it** on the regular Train form exposes architecture
+switches, including the causal mask and residual connections. Keep the seed,
+data and relevant settings fixed, then read both loss and samples. The
+[experiment guide](docs/experiments.md) records results and their conditions.
+
+To write parts yourself, open [Build your own](docs/build-your-own.md) and
+the [Python examples](examples/README.md). To train and reload an independent
+GPT-2 on a small local corpus with Tokenizers, Transformers and PEFT, follow
+[the standard-tools guide](docs/standard-tools.md).
+
+To call a saved model from another program, enable **Local chat API** in
+Settings and use the shown base URL and exact model name. The same page describes
+how to configure Outpost on a compatible local setup. [Chat and generation](docs/chat-and-generation.md)
 
 ## Reading the code
 
@@ -190,47 +213,40 @@ storage, the training worker, inspection) is ordinary application code; the
 
 ## Documentation
 
-- [Clear the lab](docs/data-reset.md): preview and delete local learning data from Settings.
-
-- [Walkthrough](docs/walkthrough.md): from an empty app to chatting, screen by screen.
-- [Concept guides](docs/concepts/README.md): [tokens](docs/concepts/tokens.md),
-  [embeddings](docs/concepts/embeddings.md), [attention](docs/concepts/attention.md),
-  [the residual stream](docs/concepts/residual-stream.md),
-  [loss and gradients](docs/concepts/loss-and-gradients.md),
-  [the optimiser and learning rate](docs/concepts/optimiser-and-learning-rate.md),
-  [sampling](docs/concepts/sampling.md), [the key-value cache](docs/concepts/kv-cache.md)
-  and [context](docs/concepts/context.md).
-  Each has the idea in plain words, the arithmetic with shapes, where to see it in the
-  app and where to read it in the code.
-- [The guided experiments, measured](docs/experiments.md): what each experiment shows
-  at Tiny size on a CPU, with the numbers, and how to measure them again.
-- [Use your trained checkpoint outside the lab](docs/export-for-ollama.md) and see what the Ollama export experiment measured.
-- [Glossary](docs/glossary.md): every term the app uses.
-- [Architecture](docs/architecture.md): processes, data on disk, the API, and why.
-- [Contributing](CONTRIBUTING.md): set-up, tests, and the rules for teaching code.
-- [Adding a model kind](docs/adding-a-model-kind.md): how a new kind of model plugs in.
-- [The design](docs/superpowers/specs/2026-11-28-model-lab-design.md) the lab was built
-  from.
+- [Walkthrough](docs/walkthrough.md) follows a first model and shows the app.
+- [Concept guides](docs/concepts/README.md) show the calculations and link to
+  their code and screens.
+- [Data pipeline](docs/data-pipeline.md), [Downloads and tasks](docs/downloads-and-tasks.md)
+  and [Storage and training time](docs/storage-and-timing.md) explain the path from
+  source files to saved weights.
+- [Clear the lab](docs/data-reset.md) explains the preview and reset scope.
+- [Ollama export experiment](docs/export-for-ollama.md) records what the tested
+  runtime did with exported checkpoints.
+- [Glossary](docs/glossary.md), [architecture](docs/architecture.md),
+  [contributing](CONTRIBUTING.md) and [adding a model kind](docs/adding-a-model-kind.md)
+  explain terms and interfaces.
 
 ## Roadmap
 
-This repository is the first of several projects sharing one framework and one app.
-**Only the first is built.**
+1. **Deeper look and scratch GPT.** Built in this lab, with tokenisers,
+   hand-written training, inspection and text generation.
+2. **Other models and comparison.** Planned. Load or connect to other model
+   runtimes and compare their outputs, supported inspections and costs.
+3. **A fleet of machines.** Planned. Run jobs on several lab machines and compare
+   training and resource measurements.
+4. **Embedding model lab.** Planned. Train and inspect an embedding model,
+   adapt one for retrieval, export it in Outpost’s expected ONNX format and
+   compare retrieval against the shipped model with Outpost’s own search tests.
+5. **Tuning lab.** Planned. Compare full fine-tuning, low-rank adaptation, merges,
+   quantisation and export for serving.
+6. **Knowledge-base lab.** Planned. Measure retrieval, cited answers and the
+   effect of prompting and tuning on Outpost documents.
+7. **Agents lab.** Planned. Inspect operations a model can request, how tools
+   respond and how a complete task is evaluated.
 
-1. **Scratch lab: a text-generating model.** *Built: this.* Tokenisers, a hand-written
-   GPT, training, Explore, inference step by step, and Chat.
-2. **Embedding model.** *Not built yet.* A hand-written encoder trained on Outpost's text
-   to turn passages into vectors, with a view of the vector space and a search by
-   meaning over the guides.
-3. **Tuning lab.** *Not built yet.* Load a small open model, fine-tune it on Outpost's
-   text, compare before and after, and chat with it.
-4. **Further kinds.** *Not built yet; order to be agreed.* A masked-word model
-   (BERT-shaped), a classifier, an encoder-decoder (for example, summarising a section to
-   its heading).
-
-The socket they will plug into, model kinds and adapters, is in place and tested with a
-dummy second kind; see [adding a model kind](docs/adding-a-model-kind.md). Models of
-images and sound are out of scope.
+The [model-kind interface](docs/adding-a-model-kind.md) supports future adapter
+work. The optional [standard-tools example](docs/standard-tools.md) trains
+and adapts a real GPT-2 outside the app using a separate environment.
 
 ## Troubleshooting
 
@@ -241,14 +257,24 @@ badly. Set `MODELLAB_THREADS` to choose the number yourself:
 
 ```bash
 MODELLAB_THREADS=1 scripts/start.sh   # a busy computer: one thread is plenty for a tiny model
-MODELLAB_THREADS=8 scripts/start.sh   # an idle one with 8 or more cores: train faster
+MODELLAB_THREADS=8 scripts/start.sh   # try more threads, then compare the measured time
 ```
 
-The device in the header shows the number in use when you point at it.
+The device in the header is the preferred processor. Point at it to see the
+thread count. Open a run's hardware or timing panel for its recorded device.
+
+**CPU or Apple GPU?** Both completed a real 100-step Tiny GPT check on an Apple
+Silicon Mac with 32 GiB memory, Python 3.15.2 and PyTorch 2.15.0 on 30 November
+2026. With one CPU thread, batch size 4 and context length 64, elapsed time from
+starting the run to observing completion was 1.51 seconds on CPU and 5.27 seconds
+on MPS. This was one short run per device, CPU first, including preparation,
+evaluation and saving; it is not a general benchmark or a measured crossover
+point. A small model can be faster on CPU because accelerator setup and dispatch
+have a cost. Compare your own workload in the hardware and timing panels.
 
 **A run fails on the Mac's GPU (`mps`).** Apple's GPU backend does not implement
-every PyTorch operation, and this lab has not been tested on it. Choose **cpu** as the
-device on the Train screen and start the run again.
+every PyTorch operation. The Tiny check does not cover every model or setting.
+Choose **cpu** as the device on the Train screen and start the run again.
 
 **Ctrl-C in the middle of a run.** The lab gives the run two seconds to save a
 checkpoint and stop. If it has not finished by then, the lab stops anyway, and the run

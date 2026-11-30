@@ -8,14 +8,14 @@
  */
 
 import type { SettingField } from "../../api/types";
-import { type FormValues, switchIsOn, switchValue } from "./form";
+import { type FormValues, switchIsOn, switchValue, trainFieldId } from "./form";
 
 export interface BreakItProps {
   /** The kind's "switch" fields, in the form's order. */
   fields: SettingField[];
   values: FormValues;
   onChange: (name: string, value: string) => void;
-  /** Prefix for the controls' ids, unique to the form. */
+  /** Prefix for the help ids, unique to the form. */
   idPrefix: string;
 }
 
@@ -37,8 +37,8 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
       </p>
       <ul className="break-it__list">
         {fields.map((field) => {
-          const inputId = `${idPrefix}-${field.name}`;
-          const helpId = `${inputId}-help`;
+          const inputId = trainFieldId(field.name);
+          const helpId = `${idPrefix}-${field.name}-help`;
           const on = switchIsOn(field, values[field.name] ?? "");
           return (
             <li key={field.name} className={`switch${on ? " switch--on" : ""}`}>

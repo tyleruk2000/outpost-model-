@@ -427,18 +427,15 @@ describe("Chat", () => {
     expect(screen.queryByText("hi")).not.toBeInTheDocument();
   });
 
-  it("says what the model is, and that it has only read its training text", async () => {
+  it("identifies the run's training text and links to its local chat guide", async () => {
     fakeFetch(routes());
     renderAt(`/chat?run=${NEW}`);
     await openTeachingTools();
     const notice = await screen.findByRole("region", { name: "What you are talking to" });
     await waitFor(() => expect(notice).toHaveTextContent("Outpost docs"));
-    expect(notice).toHaveTextContent("does not understand questions");
-    expect(notice).toHaveTextContent("maximum new tokens");
-    expect(notice).toHaveTextContent("does not look anything up or change its saved weights");
-    expect(notice).toHaveTextContent("Earlier messages can affect the reply only while they fit in the context");
-    expect(notice).toHaveTextContent("Training changes those weights; chatting here does not teach the model");
     expect(within(notice).getByRole("heading", { name: "A model continuing a script" })).toBeInTheDocument();
+    expect(within(notice).getByRole("link", { name: "Read how Chat continues a script" }))
+      .toHaveAttribute("href", "/guides/chat-and-generation");
   });
 
   it("shows the empty state, with a link to Train, when there is no model to talk to", async () => {
@@ -523,9 +520,9 @@ describe("Chat's context", () => {
 
     // Step 0 read the script's 14 and wrote " a", which no step has read yet.
     stream.send(stepReading(0, " a", 14));
-    await waitFor(() => expect(within(contextBar()).getByRole("list", { name: "Written, not read: 1 token" })).toBeInTheDocument());
+    await waitFor(() => expect(within(contextBar()).getByRole("list", { name: "Written by this step: 1 token" })).toBeInTheDocument());
     expect(within(contextBar()).getByRole("list", { name: "In the window: 14 tokens of 16" })).toBeInTheDocument();
-    expect(contextBar()).toHaveTextContent("the token that step wrote is not read yet, and the next step reads it");
+    expect(contextBar()).toHaveTextContent("The latest step wrote one more token. Another prediction can read it.");
     stream.send(stepReading(1, "b", 15));
     // Step 2 read 14 + 2 = 16: the window exactly, nothing dropped.
     stream.send(stepReading(2, "c", 16));
@@ -535,9 +532,9 @@ describe("Chat's context", () => {
     // Step 3 read 17: one token pushed off the front.
     stream.send(stepReading(3, "d", 16));
     await waitFor(() => expect(within(contextBar()).getByRole("list", { name: "Dropped from the front: 1 token the model cannot see" })).toBeInTheDocument());
-    expect(contextBar()).toHaveTextContent("the first token, the first of the 8 tokens of your 1st message, is no longer visible to it");
-    expect(within(contextBar()).getByRole("img", { name: '2 Model, the cue "Model:" and reply 1: 9 tokens, at 8 to 16 of the 16 the model reads. It holds "Model:" (6 tokens) and the 3 tokens of the reply read so far.' })).toBeInTheDocument();
-    expect(within(contextBar()).getByRole("img", { name: '2 Model, the cue "Model:" and reply 1: the latest token written, not read yet: the next step reads it.' })).toBeInTheDocument();
+    expect(contextBar()).toHaveTextContent("the first token, the first of the 8 tokens of your 1st message, is outside this step’s input");
+    expect(within(contextBar()).getByRole("img", { name: '2 Model, the cue "Model:" and reply 1: 9 tokens, at 8 to 16 of the 16 the model reads. The full segment contains "Model:" (6 tokens) and 3 tokens written earlier in this reply.' })).toBeInTheDocument();
+    expect(within(contextBar()).getByRole("img", { name: '2 Model, the cue "Model:" and reply 1: the latest token written, available to the next prediction.' })).toBeInTheDocument();
   });
 
   it("marks what no longer fits, and names what was lost, part by part", async () => {
@@ -550,19 +547,18 @@ describe("Chat's context", () => {
     await say("more");
     await waitFor(() => expect(replyTokens(2)).toHaveLength(2));
     // You: hi↵ (8), Model: and the reply's ids and ↵ (6 + 1 + 1), You: more↵ (10), Model: (6): 32 tokens. The new reply's
-    // last step read those and its first token, 33; the token it wrote (↵) was never read. In a window of 20, 13 are dropped.
+    // last step read those and its first token, 33; the token it wrote (↵) was written by that step. In a window of 20, 13 are dropped.
     const bar = contextBar();
-    expect(bar).toHaveTextContent("What the model reads for reply 2: 20 tokens of its 20, 100% full, 13 dropped; 1 written, not read.");
+    expect(bar).toHaveTextContent("What the model reads for reply 2: 20 tokens of its 20, 100% full, 13 dropped (drawn shorter). +1 written by this step.");
     expect(within(bar).getByRole("list", { name: "Dropped from the front: 13 tokens the model cannot see" })).toBeInTheDocument();
     expect(
       within(bar).getByText(
-        "The model can see 20 tokens. This conversation is 33, so the first 13, all of your 1st message and the first 5 of the 8 tokens of reply 1, are no longer visible to it. It cannot know they were ever said. That counts what its last step read; the token that step wrote, the reply's last, was written but never read.",
+        "The model can see 20 tokens. This conversation is 33, so the first 13, all of your 1st message and the first 5 of the 8 tokens of reply 1, are outside this step’s input. The last step wrote one more token after reading its input. A later turn can read that token if its script includes it and it fits.",
       ),
     ).toBeInTheDocument();
     // More is dropped than half the window, so that part is drawn shorter than to scale, and says so.
-    expect(within(bar).getByText(/^13 dropped/)).toHaveTextContent("13 dropped (drawn shorter)");
     const rows = within(within(bar).getByRole("table")).getAllByRole("row").map((row) => row.textContent);
-    expect(rows).toEqual(["PartTokensThe model sees", "1 You: your 1st message8none", "2 Model: reply 18the last 3", "3 You: your 2nd message10all", '4 Model: the cue "Model:" and reply 27all', "In all3320 of a window of 20", "Written, not read: the reply's latest token1none, ever"]);
+    expect(rows).toEqual(["PartTokensThe model sees", "1 You: your 1st message8none", "2 Model: reply 18the last 3", "3 You: your 2nd message10all", '4 Model: the cue "Model:" and reply 27all', "In all3320 of a window of 20", "Token written by this step1outside this step’s input"]);
   });
 
   it("reads each part on focus, and the arrow keys move between them", async () => {
@@ -580,10 +576,10 @@ describe("Chat's context", () => {
     expect(bar.querySelector(".context-bar__readout")).toHaveTextContent("1 You, your 1st message: 8 tokens, at 1 to 8 of the 20 the model reads.");
     await userEvent.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(parts[1]?.querySelector(".context-bar__box"));
-    // "Model:" and the reply's first token, read by its last step; then the newline it wrote, never read.
+    // "Model:" and the reply's first token, read by its last step; then the newline it wrote.
     expect(bar.querySelector(".context-bar__readout")).toHaveTextContent('2 Model, the cue "Model:" and reply 1: 7 tokens, at 9 to 15 of the 20 the model reads.');
     await userEvent.keyboard("{End}");
-    expect(document.activeElement).toHaveAccessibleName('2 Model, the cue "Model:" and reply 1: the latest token written, never read: the reply ended with it.');
+    expect(document.activeElement).toHaveAccessibleName('2 Model, the cue "Model:" and reply 1: the latest token written, written after the last prediction read its input.');
   });
 
   it("opens the exact tokens the model read, the dropped ones apart", async () => {
@@ -594,16 +590,16 @@ describe("Chat's context", () => {
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     await userEvent.click(screen.getByRole("button", { name: "Show the tokens the model read" }));
-    // "You: hi↵Model:" (14) and the reply's first token: the last step read 15, so the first 5 were dropped; the ↵ it wrote was never read.
+    // "You: hi↵Model:" (14) and the reply's first token: the last step read 15, so the first 5 were dropped; the ↵ it wrote was written by that step.
     const gone = await screen.findByRole("list", { name: "Dropped tokens of reply 1" });
     expect(within(gone).getAllByRole("listitem").map((item) => item.querySelector(".token__text")?.textContent)).toEqual(["Y", "o", "u", ":", "␣"]);
     const seen = screen.getByRole("list", { name: "Tokens the model reads for reply 1" });
     expect(within(seen).getAllByRole("listitem").filter((item) => item.querySelector(".token__text"))).toHaveLength(10);
     expect(screen.getByText("Dropped: the first 5 tokens, which the model cannot see")).toBeInTheDocument();
     expect(screen.getByText("In the window: 10 tokens of 10")).toBeInTheDocument();
-    const unread = screen.getByRole("list", { name: "Written, not read, in reply 1" });
+    const unread = screen.getByRole("list", { name: "Written at the latest step of reply 1" });
     expect(within(unread).getAllByRole("listitem").map((item) => item.querySelector(".token__text")?.textContent)).toEqual(["↵"]);
-    expect(screen.getByText("Written, never read: the reply's last token")).toBeInTheDocument();
+    expect(screen.getByText("Final token of this reply")).toBeInTheDocument();
   });
 
   it("says so when the server does not send the parts", async () => {
@@ -613,6 +609,39 @@ describe("Chat's context", () => {
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     expect(screen.getByText(/This server did not say how the script divides into parts/)).toBeInTheDocument();
+  });
+
+  it("keeps generated marks when the window cuts through generated output", async () => {
+    const stream = liveStream();
+    const vocab = Array.from({ length: 128 }, (_, id) => ({ id, text: String.fromCharCode(id) }));
+    const nextTurn: ChatRequest[] = [];
+    fakeFetch(routes({
+      "POST /api/chat": (init) => {
+        const body = JSON.parse(String(init?.body)) as ChatRequest;
+        return body.messages.length === 1 ? stream.response : chatWithContext(2, nextTurn)(init);
+      },
+      [`/api/runs/${NEW}/vocab?step=200`]: { body: vocab },
+    }));
+    renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
+    await say("hi");
+    const prompt = "You: hi\nModel:";
+    const segments = [{ kind: "you", turn: 0, tokens: 8, start: 0 }, { kind: "cue", turn: 1, tokens: 6, start: 8 }];
+    stream.send({ prompt, ids: [...prompt].map(char => char.charCodeAt(0)), segments, window: 2, total: 14, dropped: 12 });
+    ["a", "b", "c", "d", "e"].forEach((piece, index) => stream.send(stepReading(index, piece, 2)));
+    stream.send({ done: true, text: "abcde", ids: [1, 2, 3, 4, 5], total_ms: 2 });
+    stream.close();
+    await waitFor(() => expect(replyTokens(1)).toHaveLength(5));
+    await userEvent.click(screen.getByRole("button", { name: "Show the tokens the model read" }));
+    const seen = await screen.findByRole("list", { name: "Tokens the model reads for reply 1" });
+    const dropped = screen.getByRole("list", { name: "Dropped tokens of reply 1" });
+    const unread = screen.getByRole("list", { name: "Written at the latest step of reply 1" });
+    const generated = (strip: HTMLElement) => [...strip.querySelectorAll(".token--generated .token__text")].map(element => element.textContent);
+    expect(generated(seen)).toEqual(["c", "d"]);
+    expect(generated(dropped)).toEqual(["a", "b"]);
+    expect(generated(unread)).toEqual(["e"]);
+    await say("again");
+    await waitFor(() => expect(nextTurn.at(0)?.messages[1]).toMatchObject({ role: "model", ids: [1, 2, 3, 4, 5] }));
   });
 
   it("says the request failed when it fails before the first event", async () => {

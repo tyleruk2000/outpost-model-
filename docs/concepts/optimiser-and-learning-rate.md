@@ -1,10 +1,9 @@
 # The optimiser and the learning rate: from gradient to step
 
 A gradient says which way each weight should move to make the loss smaller. It does
-not say how far. The **optimiser** decides the step, and the **learning rate** sets its
-size. The lab uses **AdamW**, the optimiser most transformer training uses, from
-PyTorch (`torch.optim.AdamW`); the schedule that changes the learning rate over a run
-is written out in the lab.
+not say how far. The **optimiser** calculates the update, and the **learning rate**
+scales it. The lab uses PyTorch's **AdamW** (`torch.optim.AdamW`) and implements its own
+schedule for changing the learning rate over a run.
 
 ## The idea
 
@@ -15,28 +14,22 @@ for some weights and too small for others.
 
 **AdamW** keeps two running averages for every weight: of its gradients (which way it
 has tended to want to move) and of its squared gradients (how big those gradients
-tend to be). It steps by the first divided by the square root of the second. A weight
-whose gradient is consistently large and a weight whose gradient is consistently tiny
-both move by about the learning rate per step. So the learning rate is close to how far
-a weight moves in one step, whatever the size of its gradient.
+tend to be). AdamW corrects both averages for their zero start, then divides the first
+by the square root of the second plus a small constant. When gradients have a steady
+size and sign and that size is large beside the constant, the adaptive part of the
+update can approach the learning rate. Changes in sign or size can change that ratio.
 
-**Weight decay** (the "W") also pulls every matrix a little towards zero at each step,
-so the model keeps only the large weights it really needs. In the lab it applies to the
-parameters with two or more dimensions: the linear layers' weight matrices and the
-embedding tables. Biases and layer-norm scales and shifts only move or scale values;
-pulling them to zero would fight their job (a layer-norm scale of zero wipes its output
-out), so they are left alone.
+**Weight decay** (the "W") multiplies each affected parameter by `1 − learning rate ×
+weight_decay`. It applies to parameters with two or more dimensions, including the
+linear layers' weight matrices and the embedding tables. Biases and layer-norm scales
+and shifts get zero decay in this lab.
 
 **The schedule** changes the learning rate over the run, in two parts:
 
-- **Warm-up**: for the first `warmup_steps` steps it climbs in a straight line from 0 to
-  the rate you set. At the start the weights are random, the gradients large and
-  inconsistent, and AdamW has seen too few of them to scale its steps well; big steps
-  then can throw the model somewhere it never recovers from.
-- **Decay**: from there to the last step it falls along half a cosine wave to a tenth
-  of the rate: flat at first, steepest in the middle, flat again at the end. Big steps
-  make quick progress early; small steps near the end let the weights settle into a low
-  point instead of bouncing around it.
+- **Warm-up** uses a smaller learning rate for early updates and rises in a straight
+  line to the configured rate at `warmup_steps`.
+- **Decay** follows half a cosine to a tenth of the configured rate when there are
+  steps left after warm-up.
 
 ## The arithmetic
 
@@ -74,8 +67,7 @@ The loop sets each parameter group's `lr` to `lr_at(step, …)` just before
 the full rate is reached at step `warmup_steps`.
 
 The presets pair each size with a learning rate: Tiny `3e-3`, Small `1e-3`, Medium
-`6e-4`. A bigger model is knocked off course by a step that a small one takes in its
-stride.
+`6e-4`.
 
 ## See it
 
@@ -84,10 +76,9 @@ stride.
 - **Train**: the learning rate, warm-up steps and weight decay fields, each with what
   happens when it is too low or too high.
 
-Try a run with ten times the learning rate: the loss falls faster at first, then jumps
-about or shoots up. A tenth of it: the loss falls very slowly. A run that broke down
-because its loss stopped being a finite number offers a button to start a copy with a
-tenth of the learning rate.
+Try the guided experiments that vary the learning rate. Look at the loss for both
+runs and compare it with the result measured in the lab's reference experiment. A run
+that ended because its loss stopped being finite offers a smaller-rate retry.
 
 ![The Train screen: the settings form with each setting's explanation](../screenshots/train.png)
 
@@ -102,9 +93,9 @@ PyTorch's: the one ready-made piece of training the lab allows, alongside autogr
 
 ## Common misunderstandings
 
-- **"The learning rate is the step size for the gradient."** Under plain gradient
-  descent, yes. Under AdamW the step is roughly the learning rate itself, per weight,
-  because the gradient is divided by its own running size.
+- **"Each weight moves by the learning rate."** The learning rate scales the
+  adaptive term and decay. The actual change depends on the two gradient averages,
+  the denominator's small constant and the weight's decay setting.
 - **"Weight decay is the same as an L2 penalty in the loss."** With Adam those differ:
   an L2 penalty's gradient would be rescaled along with the rest. AdamW applies the
   decay directly to the weights, separately ("decoupled"), which is the point of the W.

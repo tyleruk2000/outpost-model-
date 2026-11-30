@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
-from modellab.inspect import attribution, neurons, service, surprise, timeline, trace
+from modellab.inspect import attribution, neuron_lesson, neurons, service, surprise, timeline, trace
 from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
@@ -108,6 +108,13 @@ class ActiveNeuronsRequest(BaseModel):
     layer: int = 0
 
 
+class NeuronCalculationRequest(ActiveNeuronsRequest):
+    """A single hidden neuron's complete calculation at the chosen token."""
+
+    layer: int
+    neuron: int
+
+
 class EncodeRequest(BaseModel):
     """Text to cut into tokens with a run's own tokeniser."""
 
@@ -202,9 +209,21 @@ def neurons_build(run_id: str, body: NeuronsBuildRequest, request: Request) -> d
     return neurons.build(request.app.state.data_dir, request.app.state.bus, run_id, body.step)
 
 
+@router.post("/api/runs/{run_id}/neurons/stop")
+def neurons_stop(run_id: str, body: NeuronsBuildRequest, request: Request) -> dict:
+    """Stop this checkpoint’s build at its next boundary and return its status."""
+    return neurons.stop(request.app.state.data_dir, run_id, body.step)
+
+
+@router.get("/api/runs/{run_id}/neurons/layer")
+def neurons_layer(run_id: str, layer: int, request: Request, step: int | None = None) -> dict:
+    """Read every measured firing count in one layer of the selected index."""
+    return neurons.layer_rates(request.app.state.data_dir, run_id, step, layer)
+
+
 @router.get("/api/runs/{run_id}/neurons/status")
 def neurons_status(run_id: str, request: Request, step: int | None = None) -> dict:
-    """`{"state": "none" | "building" | "ready", "done", "total", "windows", "error"}`."""
+    """`{"state": "none" | "building" | "stopping" | "ready", "done", "total", "windows", "error"}`."""
     return neurons.status(request.app.state.data_dir, run_id, step)
 
 
@@ -220,6 +239,12 @@ def neurons_active(run_id: str, body: ActiveNeuronsRequest, request: Request) ->
     return neurons.active(
         request.app.state.data_dir, run_id, body.step, body.text, body.ids, body.position, body.layer
     )
+
+
+@router.post("/api/runs/{run_id}/neurons/calculation")
+def neuron_calculation(run_id: str, body: NeuronCalculationRequest, request: Request) -> dict:
+    """Read one real input vector and weight row, their products, bias and GELU result."""
+    return neuron_lesson.calculate(request.app.state.data_dir, run_id, **body.model_dump())
 
 
 @router.post("/api/runs/{run_id}/encode")

@@ -38,17 +38,15 @@ each, and was only ever trained on windows that long), so generation cuts any lo
 text to its last `block_size` tokens.
 
 **When the script does not fit**, nothing is refused and nothing is summarised: the
-model reads only the last `block_size` tokens and the oldest fall off the front. The cut
-is made by tokens, not by lines, so it can fall in the middle of a message, even inside
-"You:", and the first thing the model sees may be half a word. After that, nothing it
-writes can depend on what was dropped.
+model reads only the last `block_size` tokens. The cut can fall inside a message or a
+word. Tokens outside the window are absent from that prediction's direct input.
 
-**The reply joins the context as it is written.** Each token the model picks is added
-to the end of the sequence, and the next step reads it. So the token just written has
-not been read yet, and a finished reply's last token is never read at all; Chat's bar
-shows it apart, to the right of the window. Once the text is longer than the window,
-every new token, as it is read, pushes one more off the front: the window slides along
-as the reply is written.
+**The reply joins the context as it is written.** Each prediction adds one token
+after reading its input. Chat's bar shows that new token to the right of the window.
+A later turn can read the final token of a reply if it is carried in the script and
+fits. Chat omits a generated token that ends the line and inserts the script's line
+break. Once the window is full, each new token read by a following prediction pushes
+one off the front. The maximum new tokens setting bounds how much the reply writes.
 
 ## The arithmetic
 
@@ -130,8 +128,8 @@ not built yet.
 
 ## See it
 
-**Chat**, in the notice above the conversation, under **What the model reads: its
-context**:
+In **Chat**, expand **How replies work and what the model reads** below the
+conversation. Find these views under **What the model reads: its context**.
 
 - A bar the length of the model's window, with one segment per line of the script, in
   order, sized by its tokens and labelled with its turn and who wrote it, and the limit
@@ -142,12 +140,14 @@ context**:
   count, and a sentence saying which turns were lost.
 - The bar growing as a reply streams, and, once the window is full, more falling off
   the front. The bar shows what the latest step read; the token that step wrote sits
-  apart, to the right of the window, marked written but not read.
+  apart, to the right of the window as the new token for this prediction.
 - **Show the tokens the model read**: the exact tokens, with their ids, the dropped ones
   shown apart.
 
-Try it on a Tiny model: chat until the bar is full, then ask about something from your
-first message.
+![Chat context after one token was generated from a long script. The latest step used 64 tokens from the script and dropped 115 earlier positions. The +1 box shows the generated token.](../screenshots/chat-context-phone-light.png)
+
+Try it on a Tiny model. Send a longer message and use the bar and the exact token
+display to find the first token the last step could read.
 
 ## Read it
 

@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -174,32 +175,36 @@ def _scan(directory: Path) -> tuple[list[int], list[int], int]:
                 if entry.is_dir(follow_symlinks=False):
                     pending.append(Path(entry.path))
                     continue
-                total += entry.stat(follow_symlinks=False).st_size
+                node = entry.stat(follow_symlinks=False)
+                total += node.st_size
             except FileNotFoundError:
                 continue
             parent = Path(entry.path).parent
             match = _STEP_FILE_PATTERN.fullmatch(entry.name)
             if match and parent.parent == directory and parent.name in steps:
-                steps[parent.name].append(int(match.group(1)))
+                mode = storage.local_step_mode(Path(entry.path)) if stat.S_ISLNK(node.st_mode) else node.st_mode
+                if mode is not None and stat.S_ISREG(mode):
+                    steps[parent.name].append(int(match.group(1)))
     return sorted(steps["checkpoints"]), sorted(steps["snapshots"]), total
 
 
 def _list_steps(directory: Path) -> tuple[list[int], list[int]]:
     """The checkpoint steps and the snapshot steps of a run's folder, from its two step
-    folders alone: no walk of the rest, and no file measured."""
+    folders alone, checking the type of each candidate without walking the rest."""
     found: dict[str, list[int]] = {}
     for name in ("checkpoints", "snapshots"):
         folder = directory / name
-        # A link in place of the folder is not followed, as in `_scan`.
-        if folder.is_symlink() or not folder.is_dir():
-            found[name] = []
-            continue
+        found[name] = []
         try:
-            names = [path.name for path in folder.iterdir() if not path.is_dir()]
+            # A link in place of the folder is not followed, as in `_scan`.
+            if stat.S_ISDIR(folder.lstat().st_mode):
+                for path in folder.iterdir():
+                    match = _STEP_FILE_PATTERN.fullmatch(path.name)
+                    if match and stat.S_ISREG(storage.local_step_mode(path) or 0):
+                        found[name].append(int(match.group(1)))
         except FileNotFoundError:
-            names = []  # removed while being listed (its snapshots being deleted, say)
-        matches = (_STEP_FILE_PATTERN.fullmatch(name) for name in names)
-        found[name] = sorted(int(match.group(1)) for match in matches if match)
+            pass  # removed while being listed (its snapshots being deleted, say)
+        found[name].sort()
     return found["checkpoints"], found["snapshots"]
 
 
@@ -353,14 +358,43 @@ class RunStore:
 
     def runs_using_tokeniser(self, tokeniser_id: str) -> list[str]:
         """The stored run ids using this tokeniser, from their local settings alone."""
+        return self.runs_using("tokeniser_id", tokeniser_id)
+
+    def runs_using(self, field: Literal["dataset_id", "tokeniser_id"], identifier: str) -> list[str]:
+        """Check published references even if other run files are missing or unreadable."""
         users = []
-        for run_id in self._ids():
+        checking = "the runs folder"
+        try:
             try:
-                config = _read_json(self._run_dir(run_id) / "config.json")["config"]
-                if config.get("tokeniser_id") == tokeniser_id:
-                    users.append(run_id)
-            except (LabError, OSError, ValueError, KeyError, TypeError, AttributeError):
-                continue
+                directories = list(self.root.iterdir())
+            except FileNotFoundError:
+                return []
+            for directory in directories:
+                if not _ID_PATTERN.fullmatch(directory.name):
+                    continue
+                checking = f"the settings of run {directory.name}"
+                path = directory / "config.json"
+                try:
+                    if not stat.S_ISREG(path.stat().st_mode):
+                        raise ValueError("The saved config is not a regular file.")
+                    with open(path, encoding="utf-8", opener=storage.open_nonblocking) as stream:
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise ValueError("The saved config is not a regular file.")
+                        record = json.load(stream)
+                except FileNotFoundError:
+                    if path.is_symlink():
+                        raise  # a published link whose target is unavailable
+                    continue  # not yet published, or the run has been removed
+                if not isinstance(record, dict) or record.get("id") != directory.name or not isinstance(config := record.get("config"), dict):
+                    raise ValueError("The saved config does not describe this run.")
+                for name in ("dataset_id", "tokeniser_id"):
+                    if name in config and not (isinstance(config[name], str) and _ID_PATTERN.fullmatch(config[name])):
+                        raise ValueError(f"The saved {name} is not a lab ID.")
+                if config.get(field) == identifier:
+                    users.append(directory.name)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise LabError("run_references_unknown", f"The lab could not check {checking} before deleting this item.",
+                           "Check the run settings and their read permissions, then try again.", status=409) from error
         return users
 
     def queue(self) -> list[str]:
@@ -473,6 +507,12 @@ class RunStore:
                 current = _read_json(directory / "status.json")
                 _write_json(directory / "status.json", {**current, "step": row["step"], **_losses_of(row)})
 
+    def hardware_session(self, run_id: str) -> tuple[str | None, str | None]:
+        """The sampler session and resolved device recorded together at launch, when available."""
+        with _status_lock:
+            status = _read_json(self._run_dir(run_id) / "status.json")
+            return status.get("hardware_session"), status.get("hardware_device")
+
     def update_status(self, run_id: str, fields: dict) -> None:
         """Set `fields` in the run's status.json (its hardware summary or warning),
         leaving the rest as it is."""
@@ -549,13 +589,21 @@ class RunStore:
                 os.replace(temporary, path)
                 for _, row in kept:
                     losses.update(_losses_of(row))
+            counted_session = None
             if hardware.is_file():
                 # The machine's readings for the steps being redone go with them.
                 rows = _parse_metrics(run_id, hardware.read_text(encoding="utf-8"), "hardware.jsonl")
                 temporary = hardware.with_name(f".{hardware.name}.tmp")
-                temporary.write_text("".join(f"{line}\n" for line, row in rows if row.get("step", 0) <= step), encoding="utf-8")
+                kept = [(line, row) for line, row in rows if row.get("step", 0) <= step]
+                counted_session = next((row.get("session") for _, row in reversed(kept)
+                                        if row.get("type") == "run.hardware"), None)
+                temporary.write_text("".join(f"{line}\n" for line, _ in kept), encoding="utf-8")
                 os.replace(temporary, hardware)
             current = _read_json(directory / "status.json")
+            # All elapsed time in the saved summary still counts. Mark the last
+            # retained sample so a live reader does not add its session a second time.
+            if isinstance(current.get("hardware_summary"), dict):
+                current["hardware_summary"]["session"] = counted_session
             _write_json(directory / "status.json", {**current, "step": step, **losses})
         for later in self.get(run_id, measure=False).snapshots:
             if later > step:

@@ -1,12 +1,14 @@
 # Learning AI by making and inspecting a small model
 
-Use this guide inside the lab through Learning path. You can read it without running an experiment. The diagrams in the app show the same sequence as the text. The examples labelled illustrative are teaching examples, not measurements from your model.
+Open the [Learning path](http://127.0.0.1:8321/learn) for diagrams and hands-on experiments. You can also read this guide before running the lab.
 
 ## Start here
 
 **What is AI?** Artificial intelligence is a broad name for systems that perform tasks such as recognising images, predicting values or generating language. Machine learning is one approach: a program learns useful patterns from examples rather than having every rule written by a person. A model is the resulting calculation together with its learned numbers.
 
 **What this lab teaches.** You will make a small language model: a model that predicts the next piece of text. You can follow the examples it practises on, watch its prediction errors change, then inspect the calculations behind a reply. The model is intentionally small enough to examine. Expect fragments and nonsense, not a knowledgeable assistant.
+
+**What you will be able to explain.** Follow text becoming tokens, tokens becoming embeddings, and one neuron's weights becoming an output. Watch attention mix information between positions. Measure prediction error with loss, then follow backpropagation to a weight update. Identify the processor and memory a run uses. Finally, watch inference turn saved weights and a prompt into a continuation.
 
 **The journey.** Datasets collects text. Tokenisers turns it into numbered pieces. Train starts an experiment that adjusts a model. Runs records the experiment and saves versions of the model. Explore opens a saved version. Chat uses one to produce text. You can revisit any step.
 
@@ -34,11 +36,11 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **A token is a piece of text represented by a number.** A tokeniser is the program that chooses the pieces and translates between text and token IDs. A vocabulary is its list of known pieces. An ID is a label, not a score or meaning.
 
-**Character example.** A character tokeniser splits `cat` into `c`, `a`, `t`. If an illustrative vocabulary labels them 4, 2 and 9, the encoded sequence is `[4, 2, 9]`. Your tokeniser has its own actual IDs. Repeating `c` repeats its ID. Spaces and punctuation are pieces too.
+**One character per token.** A character tokeniser learns a number for each distinct character in its training text. A repeated character gets the same number wherever it appears. Spaces and punctuation count. Unseen characters share the unknown ID.
 
 **Byte-pair encoding, or BPE.** This lab starts with the bytes used to store text and repeatedly joins frequent neighbouring pieces. Common text can become longer tokens. A word is not guaranteed to be one token. A non-English character can span several byte tokens. Decode the sequence together to recover the text.
 
-**Try it.** Make a Character tokeniser for your dataset. Open it and edit the Try it text. Select a token and compare the displayed character with its ID. Later make a Byte-pair tokeniser for the same dataset and compare the number of pieces for the same sentence. The merge replay shows how its pieces were joined.
+**Try it.** Open [Tokenisers](http://127.0.0.1:8321/tokenisers) and make a Byte-pair tokeniser on the built-in sample with the default vocabulary size. In Try it, enter the text inside these quotes, including its first space: `" the kettle, café!"`. Read the ID and text of each box. Compare against a Character tokeniser on the same dataset. In Merge replay, move from the original bytes to the final pieces. The [token guide](concepts/tokens.md) records the actual pieces from this experiment, including the two bytes for é.
 
 **Build it yourself.** A character tokeniser needs a text-to-ID lookup and the reverse lookup. Save the mapping with the model. For an existing model, use its matching tokeniser: swapping mappings would give learned numbers the wrong labels. The lab’s `server/modellab/tokenisers/char.py` implements the character version.
 
@@ -48,11 +50,11 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **An embedding is a list of numbers used to represent something.** Here, each token ID selects one row of a learned table. That row is a vector: an ordered list of numbers the rest of the model can calculate with. Its width is the number of entries in the list.
 
-**Illustrative example.** ID 4 might select `[0.2, -0.7, 0.1]`. ID 9 selects a different row. These coordinates do not have fixed human labels such as animal, positive or important. Training changes them to help with the prediction task.
+**What the numbers mean.** Tokens used in similar contexts can learn similar rows because training adjusts those rows to improve prediction. Individual coordinates have no fixed human labels such as animal or important. Two nearby points on a flattened map are a clue to investigate.
 
 **Why this step exists.** Token IDs alone only distinguish pieces. Learned vectors give the model adjustable representations it can combine. Position information can also tell it where pieces appear, because word order matters.
 
-**Try it.** After training, open Explore → Embeddings. Select two tokens and compare their rows. A map may project a wide vector into two visible coordinates; that picture loses information. Nearby points in the picture are not proof of identical meanings.
+**Try it.** In [Explore → Embeddings](http://127.0.0.1:8321/explore?panel=embeddings), type a word twice and choose the same token ID at two positions. Compare the token row, position row and sum. When the model uses position embeddings, the same token row can enter the first block with a different sum. Read [Embeddings](concepts/embeddings.md) for the lookup and shapes.
 
 **Build it yourself.** Create a table with one row per vocabulary item and one column per chosen width. Select rows by token ID and include the table in training. Whole-document search needs representations for passages or documents and a way to compare them with a query. This token table alone is not a document search system.
 
@@ -62,11 +64,11 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **A neuron is a small calculation.** It multiplies inputs by adjustable weights, adds them together and adds a bias, another adjustable number. A nonlinear function then changes that result. Nonlinear means it cannot be described by one straight line for every input.
 
-**Illustrative example.** With one input `x = 2`, weight `w = 0.5` and bias `b = 0.1`, the weighted sum is `x × w + b = 1.1`. A simple function called ReLU keeps positive numbers and replaces negative ones with zero. The interactive example in this lesson uses ReLU to make the arithmetic visible; this lab’s GPT uses GELU, a different function.
+**Follow one real neuron.** In the [checkpoint experiment](http://127.0.0.1:8321/learn?lesson=neurons-and-neural-networks), type a short prompt and press Calculate. Read one row of the full table: an input times its weight gives its contribution. Positive products raise the sum, negative ones lower it. The saved bias shifts the sum. GELU bends that result with a smooth curve, keeping much of a large positive value and shrinking a large negative one towards zero.
 
 **A network combines many such calculations.** A layer groups calculations together. Later layers take earlier results as inputs. The weights are parameters: numbers that training can adjust. More parameters allow more adjustable behaviour but also need storage, computation and suitable examples.
 
-**Try it.** Change the weight and bias in the toy neuron below. Predict the output before editing a number. Then open Explore → Neurons on a saved model to see measured behaviour in its larger feed-forward calculations.
+**Try it.** Change the last word in the prompt and calculate again with the same step, layer and neuron. Compare the input, the weight and their product. The saved weight stays fixed while the input can change. All neurons in this layer read the same inputs with different weight rows. The next layer mixes their outputs back to the model's width. In the usual GPT block the result is added to the running list of numbers for this token. Read [Neurons](concepts/neurons.md) and inspect the [Neurons panel](http://127.0.0.1:8321/explore?panel=neurons) for its activity across passages.
 
 **Build it yourself.** Start with arrays, multiplication, addition and a nonlinear function. Connect several outputs to the next layer. The next lessons explain how to measure errors and update these weights. A framework such as PyTorch supplies array operations and derivatives; your model code chooses how to combine them.
 
@@ -80,7 +82,7 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **A transformer block combines attention and a feed-forward calculation.** The feed-forward part transforms each position’s numbers. Residual connections add a block’s contribution back to the running representation rather than replacing it. Normalisation controls the scale of values used in these calculations. Several blocks repeat this process.
 
-**Try it.** In Explore → Attention, select a position, layer and head. Look along that position’s row. A larger weight means more contribution to that head’s mixture, not that the model consciously focused on a word. With the usual causal mask, later positions are blocked. Experimental models can deliberately remove that mask, so inspect the settings.
+**Try it.** In [Explore → Attention](http://127.0.0.1:8321/explore?panel=attention), select a position, layer and head. Read the row for that position, then change the head and compare the weights. A larger weight gives a value more influence in that head's mixture. A model with the usual causal mask blocks later positions. Experimental runs can switch it off. Read [Attention](concepts/attention.md) for the arithmetic.
 
 **Build it yourself.** Follow the query, key and value shapes in `server/modellab/model/gpt.py`. Check which dimension represents positions and which represents features before multiplying arrays. The lab’s runnable NumPy examples let you practise these operations without training a complete model.
 
@@ -90,7 +92,7 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **Loss is a numerical penalty for a prediction.** For this model, the true next token is known from the example. The loss is larger when the model gives that token a smaller probability. The lab averages this penalty over the positions it evaluates. Lower loss is better prediction on those measured examples.
 
-**Illustrative arithmetic.** For one position the penalty is `-ln(p)`, where `p` is the probability given to the actual next token and `ln` is the natural logarithm. If that chance is 0.5, the penalty is about 0.69. If it is 0.1, the penalty is about 2.30. These are illustrative calculations, not results from your run.
+**Read one loss.** In [Explore → Surprise](http://127.0.0.1:8321/explore?panel=surprise), choose a passage and select a token after its first one. Read the probability the checkpoint assigned to the token that actually followed. The penalty is `-ln(p)`, where `p` is that probability and `ln` is the natural logarithm. Compare a likely and an unlikely token. Which received the larger penalty? Read [Loss and gradients](concepts/loss-and-gradients.md).
 
 **Read the chart.** The horizontal axis is training step: how many updates have happened. The vertical axis is loss. Training loss checks practice material; validation loss checks the held-back part. A falling training line alongside a rising validation line can suggest overfitting: fitting the practice examples without improving the held-back check. One noisy measurement cannot establish the cause.
 
@@ -104,11 +106,11 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **Training changes weights to reduce error.** A forward pass makes predictions. A loss calculation measures error. Backpropagation works backwards through the calculation to find gradients: how a small change to each weight would affect the loss locally. An optimiser uses those gradients to choose updates.
 
-**Illustrative update.** In simple gradient descent, `new weight = old weight - learning rate × gradient`. With a weight of 0.5, gradient of 0.2 and learning rate of 0.1, the new weight is 0.48. This lab uses AdamW, which also keeps running statistics and applies weight decay; its exact update is more involved than this introductory rule.
+**Follow one update.** A positive gradient means that increasing the weight slightly on its own would locally raise this batch's loss. The optimiser moves weights using the gradients. AdamW, the lab's optimiser, also uses running summaries of gradients and a separate weight decay term. Read the actual old and new weight before attributing a change to the current gradient alone.
 
 **A batch is a group of examples used for one update.** A step is that update. The learning rate sets the update scale. Too large a rate can make learning unstable; too small can make progress slow. A checkpoint saves weights and information needed to continue training later.
 
-**Try it.** Start with the Tiny preset and leave other settings unchanged. Watch Runs. Later use a guided experiment that changes one setting, or open One step on a suitable saved run to follow a real update. The page explains when a recalculation can differ from what the original run recorded.
+**Try it.** In [Runs](http://127.0.0.1:8321/runs), open a GPT with a full local checkpoint. In Checkpoints choose One step and follow a batch through its predictions, loss and gradients. Select a weight and compare its before and after values. Step again to use another batch. The experiment works on a private copy. Read [One training step](concepts/one-training-step.md) for what can differ from the original run.
 
 **Build it yourself.** The loop is: load a batch, compute predictions, compute loss, calculate gradients, update weights, clear old gradients and repeat. Periodically evaluate without weight updates and save a checkpoint. Read `server/modellab/training/loop.py` alongside a run’s measurements.
 
@@ -122,9 +124,9 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **On this lab’s supported devices.** CPU means the computer’s general processor. MPS is the PyTorch path for supported Apple GPUs. CUDA is the path for supported NVIDIA GPUs. Available devices are detected by this installation. A displayed capability is not proof that every model configuration has been tested on it.
 
-**Try it.** Read the estimated size and device on Train before starting. Compare recorded speed and memory on Runs. If you compare devices, use the same model and settings and account for other work on the computer. A larger number of tokens per second means faster processing, not better predictions.
+**Try it.** Read the device choice on [Train](http://127.0.0.1:8321/train) before starting. Open the run's hardware section in [Runs](http://127.0.0.1:8321/runs) to find the device actually used, the available memory readings and the measured tokens per second. A missing meter means there is no reading. The speed measures work done per second.
 
-**Build it yourself.** Start on one device. Measure where time is spent: reading data, transferring it, computing, evaluating or saving. Move work only when a measurement shows a reason. Ensure data and model arrays are on compatible devices; handle out-of-memory failures without corrupting saved results.
+**From one device to several.** Bandwidth is the amount of data a link can move each second. A processor can wait for memory even when there is arithmetic left to do. Larger systems may split the examples between cards and exchange gradients, or split the model and send intermediate results between devices. The lab trains on one device per run. Read [GPU infrastructure](concepts/gpu-infrastructure.md) for the difference between local readings and multi-machine designs.
 
 **Check your understanding.** Does a GPU make a model more accurate automatically? No. It can change how fast calculations run; model quality still depends on the data, model, training and evaluation.
 
@@ -134,9 +136,9 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **Temperature changes how concentrated the probabilities are.** Lower positive values usually emphasise the highest-scoring choices; higher ones spread probability more widely. At temperature zero this lab takes a highest-scoring token. Top-k restricts selection to the k highest-scoring candidates. These settings do not add knowledge or train the model.
 
-**Context is what the model can read for this prediction.** It has a finite window of token positions. That input limit is different from the reply budget, which limits how many new tokens a request may generate. A budget prevents an endless local computation when a model never produces a stop condition. The UI should name the actual reason it stopped.
+**Context is what the model can read for this prediction.** It has a finite window of token positions. That input limit is different from the reply budget, which limits how many new tokens a request may generate. A budget prevents an endless local computation when a model never produces a stop condition. The stop message tells you which limit or other condition ended this reply.
 
-**Try it.** In Explore → Step through, watch one token at a time. Compare the candidate probabilities with the token chosen. In Chat, compare two replies at different temperatures while keeping the saved model and prompt the same. A random choice can differ even without changing settings unless the random state is controlled.
+**Try it.** In [Explore → Step through](http://127.0.0.1:8321/explore?panel=step), add one token and read the candidates and their probabilities. Choose a different candidate to branch the continuation and inspect the next set of chances. In [Chat](http://127.0.0.1:8321/chat), read the reason the reply stopped. Read [Sampling](concepts/sampling.md) and [Chat and generation](chat-and-generation.md) for the generation loop.
 
 **Build it yourself.** Load matching weights and tokeniser, encode the prompt, run the model, sample a token and decode the growing sequence. Check cancellation, errors and stop conditions. A key-value cache can reuse certain earlier attention calculations during generation; it is not a permanent memory of facts.
 
@@ -168,7 +170,7 @@ Use this guide inside the lab through Learning path. You can read it without run
 
 **Image and audio models.** They need representations for pixels or sound rather than only text pieces. Some generate step by step, while diffusion models learn to reverse a noising process. Multimodal models combine different input or output types. Those mechanisms are not implemented or demonstrated by this text lab.
 
-**A practical next experiment.** Once the text flow is clear, build a small classifier with labelled examples, a held-out evaluation and an error review. Then try passage embeddings and search. Compare a simple baseline with a more complex model. A baseline is a reference system that makes improvement measurable.
+**A practical next experiment.** Follow [Standard tools outside the lab](standard-tools.md) to train and reload a small model on local files. Compare next-token predictions on held-back documents. The guide also shows how to adapt an existing checkpoint with its matching tokeniser. Later you can test a classifier with labelled examples, or try passage embeddings for search.
 
 **The next level of understanding.** Work through vectors and matrices, probability, derivatives, numerical optimisation, dataset design and software testing. Reproduce a small result, explain its failure cases and measure a change. The code excerpts, NumPy examples and exercises in this repository are places to practise; the learning path is a foundation rather than a claim to cover all of AI.
 

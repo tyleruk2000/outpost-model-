@@ -30,7 +30,7 @@ function run(id: string): RunInfo {
 
 const kind: KindInfo = { id: "gpt", name: "Text generator (GPT)", capabilities: ["generate"], explore_panels: [], abilities: [], settings: { presets: {}, fields: [] } };
 
-const ARCH = { kind: "gpt", n_layer: 2, n_head: 2, n_embd: 4, block_size: 8, vocab_size: 10, parameters: 1234, abilities: ["neurons"], unavailable: {}, has_mlp: true };
+const ARCH = { kind: "gpt", n_layer: 2, n_head: 2, n_embd: 4, block_size: 8, vocab_size: 10, parameters: 1234, abilities: ["neurons"], unavailable: {}, has_mlp: true, mlp_width: 10 };
 
 function inspectRoute(arch: Record<string, unknown> = ARCH) {
   return (init: RequestInit | undefined) => {
@@ -89,6 +89,11 @@ function routes(recorded: Recorded, status: () => NeuronsStatus, overrides: Fake
       recorded.builds.push(JSON.parse(String(init?.body)));
       return { body: PREPARING };
     },
+    ...Object.fromEntries([0, 1].map(layer => [`/api/runs/${NEW}/neurons/layer?step=200&layer=${layer}`, {
+      body: { run_id: NEW, step: 200, layer, tokens: 80, neurons: Array.from({ length: 10 }, (_, neuron) => ({
+        neuron, fires: neuron === 8 ? 0 : neuron + 1, firing_rate: (neuron === 8 ? 0 : neuron + 1) / 80,
+      })) },
+    }])),
     [`POST /api/runs/${NEW}/neurons/active`]: (init) => {
       const body = JSON.parse(String(init?.body)) as ActiveNeuronsRequest;
       recorded.active.push(body);
@@ -295,15 +300,52 @@ describe("Neurons", () => {
     expect(await within(view).findByRole("region", { name: "Layer 2, neuron 7" })).toBeInTheDocument();
     expect(recorded.neurons).toEqual(["1:7"]);
     // Width 4: 16 neurons a layer, numbered 0 to 15.
-    expect(view).toHaveTextContent("Each layer's 16 neurons are numbered 0 to 15");
+    expect(view).toHaveTextContent("Each layer's 10 neurons are numbered 0 to 9");
     const box = within(view).getByRole("textbox", { name: "Neuron number" });
-    await userEvent.type(box, "16");
+    await userEvent.type(box, "10");
     expect(box).toHaveAttribute("aria-invalid", "true");
     expect(within(view).getByRole("button", { name: "Open" })).toBeDisabled();
     await userEvent.click(within(view).getByRole("button", { name: "Neuron 5" }));
     await within(view).findByRole("region", { name: "Layer 2, neuron 5" });
     expect(address().get("neuron")).toBe("5");
     expect(address().get("nlayer")).toBe("1");
+  });
+
+  it("sorts all the indexed neurons by measured rate and opens a zero-count neuron", async () => {
+    fakeFetch(routes(recorder(), () => READY));
+    renderAt(`/explore?run=${NEW}`);
+    const view = within(await panel());
+    const list = await view.findByRole("listbox", { name: /All neurons in layer 1/ });
+    let options = within(list).getAllByRole("option");
+    expect(options).toHaveLength(10);
+    expect(options[0]).toHaveValue("9");
+    await userEvent.selectOptions(view.getByLabelText("Order by firing rate"), "ascending");
+    options = within(list).getAllByRole("option");
+    expect(options[0]).toHaveValue("8");
+    expect(options[0]).toHaveTextContent("0 of 80");
+    await userEvent.selectOptions(list, "8");
+    expect(await view.findByRole("region", { name: "Layer 1, neuron 8" })).toBeInTheDocument();
+    await userEvent.selectOptions(view.getByLabelText("Layer", { exact: true }), "1");
+    expect(await view.findByRole("listbox", { name: /All neurons in layer 2/ })).toBeInTheDocument();
+  });
+
+  it("stops the selected checkpoint cooperatively and offers to build again", async () => {
+    let state: NeuronsStatus = PREPARING;
+    const calls: unknown[] = [];
+    fakeFetch(routes(recorder(), () => state, {
+      [`POST /api/runs/${NEW}/neurons/stop`]: init => {
+        calls.push(JSON.parse(String(init?.body)));
+        return { body: { ...PREPARING, state: "stopping" } };
+      },
+    }));
+    renderAt(`/explore?run=${NEW}`);
+    const view = within(await panel());
+    await userEvent.click(await view.findByRole("button", { name: "Stop building" }));
+    expect(calls).toEqual([{ step: 200 }]);
+    expect(await view.findByText(/Stopping the index build/)).toBeInTheDocument();
+    state = NONE;
+    act(() => eventSources.at(-1)?.emit({ type: "neurons.stopped", run_id: NEW, step: 200 }));
+    expect(await view.findByRole("button", { name: "Build the index" })).toBeInTheDocument();
   });
 
   it("says why the last build failed and offers to build again", async () => {

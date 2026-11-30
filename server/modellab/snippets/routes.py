@@ -269,9 +269,11 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
         if body.candidate is not None:
             _check_range("token", body.candidate, vocab, "Choose a candidate from the vocabulary.", "bad_token")
         values.update(candidate=body.candidate, measure=body.measure)
-    if name == "neuron":
+    if name in ("neuron", "neuron_calculation"):
         require_ability(adapter, "neurons")
         _check_range("layer", body.layer, gpt_config.n_layer, "Choose one of the model's layers.", "bad_neuron")
+        if name == "neuron_calculation" and body.neuron is None:
+            raise _refuse("bad_neuron", "Choose one neuron for this calculation.", "Send its index as neuron.")
         if body.neuron is not None:
             _check_range("neuron", body.neuron, 4 * gpt_config.n_embd, "Choose one of the layer's neurons.", "bad_neuron")
         values["neuron"] = body.neuron

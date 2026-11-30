@@ -10,9 +10,9 @@
  * or by the Start button when it is about the run as a whole.
  */
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useId, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { runsQuery, systemQuery } from "../../api/queries";
 import type { DatasetInfo, Device, KindInfo, RunInfo, SettingField, TokeniserInfo } from "../../api/types";
@@ -24,7 +24,7 @@ import { useDebounced } from "../tokenisers/useDebounced";
 import { BreakIt } from "./BreakIt";
 import { Estimate } from "./Estimate";
 import { autoReason, type TrainingShape } from "./estimateHelpers";
-import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, twentySnapshots } from "./form";
+import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, trainFieldId, twentySnapshots } from "./form";
 import { estimateQuery, startRun } from "./queries";
 import { ordinal, queuePlace, shortId } from "./queue";
 import { locationsQuery } from "../storage/locations";
@@ -74,8 +74,20 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
   const system = useQuery(systemQuery);
   const runs = useQuery(runsQuery);
   const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const { hash } = useLocation();
   const { fields, presets } = kind.settings;
   const locations = useQuery({ ...locationsQuery, enabled: fields.some((field) => field.name === "token_location_id" || field.name === "checkpoint_location_id") });
+  // The route can open before its dataset, tokeniser and model-kind data arrive.
+  // Resolve the bookmark once the form has mounted, and when a new bookmark opens.
+  useEffect(() => {
+    const field = fields.find(({ name }) => `#${encodeURIComponent(trainFieldId(name))}` === hash);
+    if (!field) return;
+    const control = document.getElementById(trainFieldId(field.name));
+    if (!control || !form.current?.contains(control)) return;
+    control.focus({ preventScroll: true });
+    control.scrollIntoView?.({ block: "center" });
+  }, [fields, hash]);
   // A field named in the address (`/train?learning_rate=0.0003`, as a failed run links
   // here) starts with that value; every other field with its default.
   const [params] = useSearchParams();
@@ -112,15 +124,21 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
 
   // The server estimates the settings as they are, once they have stopped changing for
   // a moment, and only when every one of them is valid.
-  const configText = hasProblems ? null : JSON.stringify(buildConfig(fields, values));
+  const config = hasProblems ? null : buildConfig(fields, values);
+  const configText = config === null ? null : JSON.stringify(config);
   const settledText = useDebounced(configText, ESTIMATE_DELAY_MS);
   const settled = useMemo(() => (settledText === null ? null : JSON.parse(settledText)), [settledText]);
+  const settledEstimate = estimateQuery(kind.id, settled ?? {});
   const estimate = useQuery({
-    ...estimateQuery(kind.id, settled ?? {}),
-    enabled: settled !== null,
+    ...settledEstimate,
+    enabled: config !== null && settled !== null,
     // The last answer stays up while the next is fetched, so the panel does not flicker.
     placeholderData: keepPreviousData,
   });
+  const updatingEstimate = config !== null && (
+    estimate.isPlaceholderData ||
+    hashKey(estimateQuery(kind.id, config).queryKey) !== hashKey(settledEstimate.queryKey)
+  );
 
   const change = (name: string, value: string) => {
     setTyped((current) => ({ ...current, [name]: value }));
@@ -157,13 +175,14 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
   // "Auto" means the CPU for a small model and the machine's best device otherwise, as
   // the server decides it (`training/worker.py` `resolve_device`) and the estimate says.
   const best: Device = system.data?.device ?? "cpu";
-  const estimated = estimate.isError ? undefined : estimate.data;
-  const parameters = estimated?.parameters ?? null;
+  const estimated = config === null || estimate.isError ? undefined : estimate.data;
+  const currentEstimate = updatingEstimate ? undefined : estimated;
+  const parameters = currentEstimate?.parameters ?? null;
   const auto = !values.device || values.device === "auto";
-  const device: Device | null = auto ? (estimated?.device ?? null) : (values.device as Device);
+  const device: Device | null = auto ? (currentEstimate?.device ?? null) : (values.device as Device);
 
   const ids = (name: string) => ({
-    inputId: `${formId}-${name}`,
+    inputId: trainFieldId(name),
     helpId: `${formId}-${name}-help`,
     problemId: `${formId}-${name}-problem`,
   });
@@ -203,7 +222,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     if (field.name === "tokeniser_id") {
       if (ready.length === 0) {
         return (
-          <p className="note" id={inputId}>
+          <p className="note" id={inputId} tabIndex={-1}>
             This dataset has no ready tokeniser. <Link to={`/tokenisers?dataset=${encodeURIComponent(dataset?.id ?? "")}`}>Make a tokeniser for it</Link>.
           </p>
         );
@@ -229,11 +248,11 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
           <select className="field__input field__input--mono" {...common} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
             {available.map((choice) => (
               <option key={choice} value={choice}>
-                {field.name === "device" && choice === "auto" ? `Auto (${estimated?.device ?? "decided by size"})` : choice}
+                {field.name === "device" && choice === "auto" ? `Auto (${currentEstimate?.device ?? "decided by size"})` : choice}
               </option>
             ))}
           </select>
-          {field.name === "device" && auto && system.data ? (
+          {field.name === "device" && auto && system.data && currentEstimate ? (
             <span className="field__help" data-testid="auto-device">
               {autoReason(parameters, best)}
             </span>
@@ -319,7 +338,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
   const { ahead, training, waiting } = queue;
 
   return (
-    <form className="train" onSubmit={submit} noValidate>
+    <form className="train" ref={form} onSubmit={submit} noValidate>
       <div className="train__orientation">
         <p className="note">Train sets up a new model-learning attempt. Runs keeps each attempt’s progress, measurements and saved models. Start training creates a run and opens it there; changing these settings does not change an existing run.</p>
         <ol className="train__process" aria-label="One training step">
@@ -360,10 +379,10 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
           shape={shape}
           vocabSize={tokeniser?.vocab_size ?? null}
           estimate={estimated}
-          error={estimate.isError ? estimate.error : null}
+          error={estimate.isError && !updatingEstimate ? estimate.error : null}
           device={device}
-          autoNote={auto && system.data && estimated ? autoReason(parameters, best) : null}
-          updating={estimate.isPlaceholderData && estimate.isFetching}
+          autoNote={auto && system.data && currentEstimate ? autoReason(parameters, best) : null}
+          updating={updatingEstimate}
         />
         {ahead ? (
           <p className="note">

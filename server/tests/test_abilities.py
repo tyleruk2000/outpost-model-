@@ -100,7 +100,8 @@ def test_a_model_says_why_it_lacks_an_ability_and_require_ability_refuses_with_i
         require_ability(gpt, ability)
     assert caught.value.code == "ability_unavailable"
     assert caught.value.message == reason
-    assert "every part" in caught.value.hint
+    assert "offers this view" in caught.value.hint
+    assert "switched on" not in caught.value.hint
 
 
 def test_require_ability_returns_an_adapter_that_has_it():
@@ -115,7 +116,7 @@ def test_require_ability_refuses_a_kind_that_lacks_it_naming_the_kind(dummy):
         require_ability(dummy, "components")
     assert caught.value.code == "ability_unavailable"
     assert caught.value.message == (
-        "A Counting dummy model cannot show how much each part of the model added to an answer, "
+        "Models of kind “Counting dummy” cannot show how much each part of the model added to an answer, "
         "or what happens when parts are switched off."
     )
     assert "Text generator (GPT)" in caught.value.hint

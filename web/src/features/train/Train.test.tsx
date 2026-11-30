@@ -1,8 +1,8 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
 import { Layout } from "../../app/Layout";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
@@ -205,6 +205,19 @@ describe("Train", () => {
     expect(screen.getByRole("combobox", { name: "Tokeniser" })).toHaveValue("aaaaaaaaaaaa");
   });
 
+  it.each([
+    { name: "snapshot_interval", label: "Snapshot every", value: "10" },
+    { name: "use_causal_mask", label: "No causal mask", value: "false" },
+  ])("focuses the bookmarked $name control after loading the form", async ({ name, label, value }) => {
+    fakeFetch(routes());
+    renderTrain(`/train?${name}=${value}#train-field-${name}`);
+    expect(screen.getByText("Loading the settings…")).toBeInTheDocument();
+    const target = await screen.findByLabelText(label, { exact: true });
+    expect(target).toHaveAttribute("id", `train-field-${name}`);
+    expect(document.querySelectorAll(`[id="train-field-${name}"]`)).toHaveLength(1);
+    expect(target).toHaveFocus();
+  });
+
   it("lists only ready tokenisers of the chosen dataset", async () => {
     const user = userEvent.setup();
     fakeFetch(routes());
@@ -239,7 +252,7 @@ describe("Train", () => {
     // Tiny, the default: well under a million parameters, so the CPU.
     await waitFor(() => expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (cpu)"));
     expect(screen.getByTestId("auto-device")).toHaveTextContent(/Auto uses the cpu for these settings: .* is under 1,000,000/);
-    expect(screen.getByTestId("estimate")).toHaveTextContent("on the cpu");
+    await waitFor(() => expect(screen.getByTestId("estimate")).toHaveTextContent("on the cpu"));
     await user.click(screen.getByRole("button", { name: "Medium" }));
     await waitFor(() => expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (mps)"));
     expect(screen.getByTestId("auto-device")).toHaveTextContent(/Auto uses the mps for these settings/);
@@ -247,7 +260,31 @@ describe("Train", () => {
     // Chosen by hand, the device is used whatever the size, and Auto's reason goes.
     await user.selectOptions(picker, "cpu");
     expect(screen.queryByTestId("auto-device")).toBeNull();
-    expect(screen.getByTestId("estimate")).toHaveTextContent("on the cpu");
+    await waitFor(() => expect(screen.getByTestId("estimate")).toHaveTextContent("on the cpu"));
+  });
+
+  it("withdraws a known Auto device while settings are invalid, including after the debounce", async () => {
+    const seen: RunConfig[] = [];
+    fakeFetch(routes({ "POST /api/kinds/gpt/estimate": estimateRoute("cpu", seen) }));
+    renderTrain();
+    const picker = await screen.findByRole("combobox", { name: "Device" });
+    await waitFor(() => expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (cpu)"));
+    const layers = screen.getByRole("textbox", { name: /^Layers$/ });
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(layers, { target: { value: "13" } });
+      const expectNoAnswer = () => {
+        expect(within(picker).getAllByRole("option")[0]).toHaveTextContent("Auto (decided by size)");
+        expect(screen.queryByTestId("auto-device")).not.toBeInTheDocument();
+        expect(screen.getByTestId("estimate")).not.toHaveTextContent("parameters");
+        expect(seen).toHaveLength(1);
+      };
+      expectNoAnswer();
+      await act(async () => vi.advanceTimersByTimeAsync(300));
+      expectNoAnswer();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("checks each value against its limits as it is typed", async () => {
@@ -336,7 +373,7 @@ describe("Train", () => {
     const plan = { mode: "random", train_tokens: 17_802, tokens_per_step: 2048, tokens_per_epoch: 17_802, steps_per_epoch: 9, epochs: 57.52, summary: "About 57.52 times the training text, with repeats." };
     fakeFetch(routes({ "POST /api/kinds/gpt/estimate": (init) => ({ body: { ...(estimateRoute()(init) as { body: KindEstimate }).body, data: plan } }) }));
     renderTrain();
-    expect(await screen.findByTestId("estimate-data")).toHaveTextContent("Against the training text: About 57.52 times the training text, with repeats.");
+    expect(await screen.findByTestId("estimate-data")).toHaveTextContent("About 57.52 times the training text, with repeats.");
   });
 
   it("shows the server's refusal of the settings in place of the estimate", async () => {
@@ -371,9 +408,15 @@ describe("Train", () => {
     await waitFor(() => expect(estimate).toHaveTextContent("110,336 parameters"));
     expect(within(estimate).getByRole("status")).toHaveTextContent("");
     await user.click(screen.getByRole("button", { name: "Small" }));
-    await waitFor(() => expect(within(estimate).getByRole("status")).toHaveTextContent("Updating…"));
-    expect(estimate).toHaveAttribute("aria-busy", "true");
+    const status = within(estimate).getByRole("status");
+    expect(calls).toBe(1);
+    expect(status).toHaveTextContent("Updating…");
+    expect(status.closest('[aria-busy="true"]')).toBeNull();
+    expect(estimate.querySelector(".estimate__body")).toHaveAttribute("aria-busy", "true");
     expect(estimate).toHaveTextContent("110,336 parameters");
+    expect(screen.getByRole("combobox", { name: "Device" })).toHaveTextContent("Auto (decided by size)");
+    expect(screen.queryByTestId("auto-device")).not.toBeInTheDocument();
+    await waitFor(() => expect(release).toBeDefined());
     act(() => release?.());
     await waitFor(() => expect(estimate).toHaveTextContent("822,016 parameters"));
     expect(within(estimate).getByRole("status")).toHaveTextContent("");

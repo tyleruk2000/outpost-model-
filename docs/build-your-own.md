@@ -3,7 +3,9 @@
 Start with text and end with a model that learns to predict its next token. Each
 exercise takes its inputs as arguments, so you can check a piece in isolation before
 you connect it to the rest. All twelve use the server's Python environment and run on
-a CPU. [Set-up instructions](../CONTRIBUTING.md#set-up)
+a CPU. Follow the built model in [Explore](http://127.0.0.1:8321/explore) or
+start an app run in [Train](http://127.0.0.1:8321/train).
+[Set-up instructions](../CONTRIBUTING.md#set-up)
 
 ## Work on one piece
 
@@ -36,11 +38,11 @@ EXERCISE_SOLUTIONS=lab uv run pytest ../exercises/04_one_attention_head
 | [4. One attention head](../exercises/04_one_attention_head/exercise.py) | Score the match between queries and keys, turn scores into weights and mix the values. | Explore → Attention | [Attention](concepts/attention.md) |
 | [5. Causal mask](../exercises/05_causal_mask/exercise.py) | Set the scores for future tokens to minus infinity so their attention weights are zero. | Explore → Attention, open one head | [Attention](concepts/attention.md) |
 | [6. Multi-head attention](../exercises/06_multi_head_attention/exercise.py) | Divide queries, keys and values between heads, then join and project their results. | Explore → Walkthrough, follow the heads | [Attention](concepts/attention.md) |
-| [7. MLP](../exercises/07_mlp/exercise.py) | Widen each token's vector, apply GELU and project back to the model width. | Explore → Walkthrough, follow the MLP | [Residual stream](concepts/residual-stream.md) |
+| [7. MLP](../exercises/07_mlp/exercise.py) | Widen each token's vector, apply GELU and project back to the model width. | Learning path → one neuron; Explore → Walkthrough | [Neurons](concepts/neurons.md) |
 | [8. Block](../exercises/08_block/exercise.py) | Normalise the stream before each branch and add each branch's result back. | Explore → Layers | [Residual stream](concepts/residual-stream.md) |
 | [9. Full model](../exercises/09_full_model/exercise.py) | Carry embeddings through the blocks, then score every possible next token at every position. | Explore → Walkthrough | [Residual stream](concepts/residual-stream.md) |
 | [10. Loss](../exercises/10_loss/exercise.py) | Compare each prediction with the actual next ID and average over the batch and positions. | Runs → Loss | [Loss and gradients](concepts/loss-and-gradients.md) |
-| [11. Training step](../exercises/11_training_step/exercise.py) | Clear the previous gradients, compute new ones and let the optimiser update the weights. | Runs → One step | [Optimiser and learning rate](concepts/optimiser-and-learning-rate.md) |
+| [11. Training step](../exercises/11_training_step/exercise.py) | Clear the previous gradients, compute new ones and let the optimiser update the weights. | Runs → One step | [One training step](concepts/one-training-step.md) |
 | [12. Sampling](../exercises/12_sampling/exercise.py) | Adjust the scores for temperature and top-k, then pick an ID from the resulting probabilities. | Explore → Step through | [Sampling](concepts/sampling.md) |
 
 ## How the reference answers work
@@ -83,3 +85,13 @@ are still unfinished, run the same script with the lab answers.
 ```bash
 EXERCISE_SOLUTIONS=lab uv run python ../exercises/train_model.py
 ```
+
+## Repeat the workflow with standard tools
+
+The exercises expose the sums and let you change individual pieces. The
+[standalone training guide](standard-tools.md) uses maintained libraries for
+the same stages, with a real byte-level tokeniser, a saved GPT-2 and a second
+program reopening the files. You can map the exercises on target IDs, the
+loss and weight updates to what those libraries call inside a training step.
+The separate adaptation example freezes that GPT’s weights while training
+a LoRA adapter on different documents.

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LayerStat, RunEvalRow, RunInfo, RunMetrics, RunStepRow, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
@@ -154,6 +154,29 @@ describe("Runs list", () => {
     expect(row).toHaveTextContent("Archived · archive not connected");
   });
 
+  it("keeps focus on the same run controls when switching between table and phone layouts", async () => {
+    const match = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", () => match);
+    const resize = (matches: boolean) => act(() => {
+      match.matches = matches;
+      match.dispatchEvent(new Event("change"));
+    });
+    fakeFetch(routes());
+    renderAt("/runs");
+    const desktop = await screen.findByRole("link", { name: RUN_ID });
+    desktop.focus();
+    resize(true);
+    const mobile = screen.getByRole("link", { name: RUN_ID });
+    expect(mobile.closest("li")).not.toBeNull();
+    expect(mobile).toHaveFocus();
+    const choose = screen.getByRole("checkbox", { name: `Compare run ${RUN_ID}` });
+    choose.focus();
+    resize(false);
+    const desktopChoose = screen.getByRole("checkbox", { name: `Compare run ${RUN_ID}` });
+    expect(desktopChoose.closest("tr")).not.toBeNull();
+    expect(desktopChoose).toHaveFocus();
+  });
+
   it("marks a run built with parts removed", async () => {
     const kinds = (await import("../train/fixtures/kinds.json")).default;
     const broken = run({ id: "fedcba987654", config: { ...run().config, use_mlp: false, use_position: true } });
@@ -236,6 +259,17 @@ describe("Run view", () => {
     expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Training loss (each step) 4.3 at step 2");
     expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Validation loss 3.9 at step 2");
     await waitFor(() => expect(within(chart).getByText("ln 96 = 4.56")).toBeInTheDocument());
+  });
+
+  it("shows measured gradient norms without a clipping reference when the limit is zero", async () => {
+    const info = run();
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: { ...info, config: { ...info.config, grad_clip: 0 } } } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const section = await screen.findByRole("region", { name: "Speed and gradient norm" });
+    const chart = within(section).getByRole("figure", { name: "Gradient norm against step" });
+    expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Gradient norm 1.5 at step 2");
+    expect(chart.querySelector(".chart__reference")).toBeNull();
+    expect(chart.closest(".run-chart")).toHaveTextContent("Clipping was switched off");
   });
 
   it("appends a live training step to the loss chart", async () => {

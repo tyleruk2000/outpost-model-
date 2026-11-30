@@ -51,6 +51,35 @@ def checked_parquet(file, row_budget):
     return parquet
 
 
+def record_groups(folder, files, split, cursor, *, batch_rows=32):
+    """Yield successive groups from verified regular files, without opening earlier groups."""
+    file_number, group = cursor["file"], cursor["group"]
+    if file_number >= len(files):
+        raise ValueError("Stored split does not match the requested file or row group.")
+    for index in range(file_number, len(files)):
+        entry = files[index]
+        leaf = f"{records.FILE_SPLITS[split]}-{index:05d}-of-{len(files):05d}.parquet"
+        if entry["path"] != f"data/{leaf}":
+            raise ValueError("Stored split does not match the requested file or row group.")
+        with folder.open(leaf, "rb") as file:
+            if os.fstat(file.fileno()).st_size != entry["bytes"]:
+                raise ValueError("Stored split does not match the requested file or row group.")
+            table = checked_parquet(file, entry["rows"])
+            if group >= table.num_row_groups:
+                raise ValueError("Stored split does not match the requested file or row group.")
+            for number in range(group, table.num_row_groups):
+                if number + 1 < table.num_row_groups:
+                    following = {"file": index, "group": number + 1}
+                elif index + 1 < len(files):
+                    following = {"file": index + 1, "group": 0}
+                else:
+                    following = None
+                rows = table.iter_batches(row_groups=[number], columns=["doc_index", "doc", "position", "text"],
+                                          batch_size=batch_rows, use_threads=False)
+                yield (row for batch in rows for row in batch.to_pylist()), following
+            group = 0
+
+
 def batches(file, row_budget):
     """Read bounded batches from a portable shard."""
     yield from checked_parquet(file, row_budget).iter_batches(batch_size=64, use_threads=False)

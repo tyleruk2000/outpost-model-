@@ -258,6 +258,8 @@ describe("Guided experiments", () => {
     const entry = entryOf(bytePairs.title);
     expect(within(entry).getByRole("button", { name: "Run both" })).toBeDisabled();
     expect(within(entry).getByRole("link", { name: "Make a character tokeniser" })).toBeInTheDocument();
+    expect(screen.getByText(/No character tokeniser is ready for this dataset/)).toBeVisible();
+    expect(screen.getByText(/choose a separate tokeniser for each run/)).toBeVisible();
   });
 
   it("offers to make a tokeniser when the dataset has none ready", async () => {

@@ -101,3 +101,18 @@
 .neurons__help {
   flex-basis: 100%;
 }
+
+.neurons__rates {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.neurons__rates select {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.neurons__rates select[size] {
+  height: auto;
+}

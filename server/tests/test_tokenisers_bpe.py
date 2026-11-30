@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -14,6 +15,60 @@ from modellab.tokenisers.bpe import BPETokeniser
 from modellab.tokenisers.store import create_tokeniser, get_tokeniser, load_tokeniser
 
 SAMPLE_TEXT = SAMPLE_PATH.read_bytes().decode("utf-8")
+
+
+@pytest.mark.parametrize("failure", ["char_thread", "bpe_child", "bpe_child_after_start", "bpe_watcher"])
+def test_tokeniser_start_failure_is_persisted_and_releases_owned_workers(lab, monkeypatch, failure):
+    from multiprocessing.context import SpawnProcess
+
+    dataset = create_dataset(lab.data_dir, "training text", None)
+    monkeypatch.setattr(store, "CHAR_IN_REQUEST_CHARS", 0)
+    started = []
+    queues = []
+    context = store.bpe_process.multiprocessing.get_context("spawn")
+    make_queue = context.Queue
+    start_process, start_thread = SpawnProcess.start, threading.Thread.start
+
+    def track_queue(*args, **kwargs):
+        queue = make_queue(*args, **kwargs)
+        queues.append(queue)
+        return queue
+
+    def child(process):
+        if process.name == "modellab-bpe":
+            if failure == "bpe_child":
+                raise OSError("no process")
+            start_process(process)
+            started.append(process)
+            if failure == "bpe_child_after_start":
+                raise OSError("child started but could not be handed off")
+            return
+        return start_process(process)
+
+    def thread(worker):
+        if worker.name.startswith("tokeniser-"):
+            raise RuntimeError("no watcher or training thread")
+        return start_thread(worker)
+
+    kind = "char" if failure == "char_thread" else "bpe"
+    with monkeypatch.context() as patch:
+        patch.setattr(SpawnProcess, "start", child)
+        patch.setattr(context, "Queue", track_queue)
+        patch.setattr(threading.Thread, "start", thread)
+        response = lab.client.post("/api/tokenisers", json={"dataset_id": dataset.id, "type": kind, "vocab_size": 257})
+    assert response.status_code == 200, response.text
+    failed = response.json()
+    assert failed["status"] == "failed" and failed["error"]["code"] == "tokeniser_start_failed"
+    assert lab.client.get(f"/api/tokenisers/{failed['id']}").json()["error"] == failed["error"]
+    assert failed["id"] not in store._children and failed["id"] not in store._char_training
+    assert len(started) == (1 if failure in {"bpe_child_after_start", "bpe_watcher"} else 0)
+    assert all(process.exitcode is not None for process in started)
+    assert len(queues) == (0 if kind == "char" else 1)
+    for queue in queues:
+        with pytest.raises(ValueError, match="closed"):
+            queue.get_nowait()
+    assert lab.client.delete(f"/api/tokenisers/{failed['id']}").status_code == 200
+    assert lab.client.delete(f"/api/datasets/{dataset.id}").status_code == 200
 
 
 class RecordingBus:

@@ -96,7 +96,7 @@ class CleaningStep(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _only_its_own_options(cls, value):
-        if isinstance(value, dict) and value.get("name") in LABELS:
+        if isinstance(value, dict) and isinstance(value.get("name"), str) and value["name"] in LABELS:
             unused = sorted(set(value) - {"name", *_OPTIONS.get(value["name"], [])})
             if unused:
                 raise ValueError(f"the step {value['name']!r} takes no option {unused[0]!r}")
@@ -107,15 +107,18 @@ class CleaningStep(BaseModel):
         return {key: getattr(self, key) for key in _OPTIONS.get(self.name, [])}
 
 
-def stored_steps(steps: list | None) -> list[dict]:
-    """Cleaning steps as a kept request holds them, read leniently: a request kept by an
-    earlier version of the lab held every option on every step, so each step keeps only
-    its name and the options it uses."""
-    return [
-        {"name": step["name"], **{key: step[key] for key in _OPTIONS.get(step.get("name"), []) if key in step}}
-        for step in steps or []
-        if isinstance(step, dict) and "name" in step
-    ]
+def stored_steps(steps) -> list[dict]:
+    """Read the ordered list exactly, allowing older records that kept every known option."""
+    if not isinstance(steps, list):
+        raise ValueError("The saved cleaning steps must be a list.")
+    result = []
+    for step in steps:
+        if not isinstance(step, dict) or not isinstance(name := step.get("name"), str) or name not in LABELS:
+            raise ValueError("A saved cleaning step has no recognised name.")
+        if step.keys() - CleaningStep.model_fields.keys():
+            raise ValueError("A saved cleaning step has an unknown option.")
+        result.append({"name": name, **{key: step[key] for key in _OPTIONS.get(name, []) if key in step}})
+    return result
 
 
 # The options each step uses; a step not listed takes none.

@@ -8,8 +8,24 @@
 .learning-lesson__text code { overflow-wrap: anywhere; }
 .learning-lesson > .button { justify-self: start; }
 .learning-lesson__next { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); }
-.toy-neuron { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--surface-panel); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); }
-.toy-neuron__inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.toy-neuron__inputs input { inline-size: 100%; min-inline-size: 0; }
-
 .learning-path__index summary { cursor: pointer; padding-block: var(--space-3); font-weight: var(--weight-medium); }
+
+.learning-lesson, .learning-lesson__text, .checkpoint-lesson, .neuron-result { min-inline-size: 0; }
+.checkpoint-lesson { padding: var(--space-5); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
+.checkpoint-lesson, .neuron-form, .neuron-result, .neuron-bars { display: grid; gap: var(--space-4); }
+.checkpoint-lesson p, .neuron-bars figcaption { max-inline-size: var(--measure); }
+.neuron-form > .button { justify-self: start; }
+.neuron-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-3); }
+.checkpoint-lesson .field__input { min-inline-size: 0; max-inline-size: 100%; }
+.neuron-result { border-top: var(--line-width) solid var(--line-2); padding-top: var(--space-5); }
+.neuron-result summary { cursor: pointer; font-weight: var(--weight-medium); padding-block: var(--space-3); }
+.neuron-result td { font-family: var(--font-mono); white-space: nowrap; }
+.neuron-bars { margin: 0; }
+.neuron-bars ol { list-style: none; padding: 0; margin: 0; }
+.neuron-bars li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 7rem; align-items: center; gap: var(--space-2); font: var(--text-sm) var(--font-mono); }
+.neuron-bars li > :last-child { text-align: end; }
+.neuron-bars__track { position: relative; display: block; height: 1.15rem; background: var(--surface-sunken); }
+.neuron-bars__track::before { content: ""; position: absolute; left: 50%; height: 100%; border-left: var(--line-width) solid var(--ink-2); }
+.neuron-bars__track i { position: absolute; top: 20%; height: 60%; }
+.neuron-bars__track .positive { left: 50%; background: var(--diverge-pos-4); }
+.neuron-bars__track .negative { right: 50%; background: var(--diverge-neg-4); }

@@ -8,10 +8,6 @@
   min-inline-size: 0;
 }
 
-.surprise__result--stale {
-  opacity: 0.6;
-}
-
 .surprise-form {
   display: flex;
   flex-direction: column;

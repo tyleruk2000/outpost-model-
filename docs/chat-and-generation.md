@@ -1,0 +1,93 @@
+# Chat and generation
+
+Open [Chat](http://127.0.0.1:8321/chat), choose a checkpoint and send a short
+message. The lab’s model learned by predicting the next token in a text. The
+Chat screen writes the conversation as a script and asks the model to continue
+after `Model:`. It uses saved weights. This use of an already trained model
+is called **inference**.
+
+A model can learn instruction-following behaviour by training on examples of
+requests and suitable answers. A chat template formats those messages the way
+its particular model expects. The lab’s scratch model only learns from the
+text and next-token targets supplied in its run. The interface and API put its
+generation in a chat-shaped conversation. A fluent-looking continuation can
+still get the answer wrong.
+[Transformers chat templates](https://huggingface.co/docs/transformers/v4.57.1/en/chat_templating)
+
+```mermaid
+flowchart TD
+  accTitle: How one lab reply is written
+  A[Your messages and earlier replies] --> B[Format and tokenise the script]
+  B --> C[Take the last tokens that fit]
+  C --> D[Predict and pick the next token]
+  D --> E[Append the token]
+  E --> C
+  E --> F[Finish after newline, reply budget or Stop]
+```
+
+## Context and reply budget
+
+The **context window** is how many tokens the model can use for one next-token
+prediction. The server keeps the most recent tokens that fit. As a reply grows,
+new tokens can push old prompt tokens out at the front. With the lab’s learned
+position embeddings, the model recomputes the window when it slides instead
+of reusing a key-value cache made with the old positions.
+
+The **maximum new tokens** setting limits how many tokens one reply may
+write. It counts pieces rather than words. The lab allows up to 500. A smaller
+budget can stop a reply even if most of the context window is free. A longer
+reply can keep writing while the window slides. One limit controls work for a
+reply and the other controls how much goes into each prediction.
+
+Use **Show the exact text sent to the model** and **Show the tokens the model
+read** to see the script, its token count and which earlier tokens fell
+outside the first context window. A generated token is read only when another
+prediction uses it. The last generated token in one reply might be included in
+a later turn if it is carried into that turn's script and fits. The server
+carries finished reply IDs where available so it can use exactly the pieces
+the model wrote.
+
+## Why a reply ended
+
+| What happened | What to look for |
+| --- | --- |
+| The model wrote a newline | Chat stops at that token. The text of the reply ends before the newline. |
+| The reply reached the budget first | The transcript reports the limit. Use **Continue this text in Explore** to generate more directly from the script and reply. Extra turns in Chat add new script lines. |
+| You pressed **Stop** | The transcript keeps the part already received and marks it stopped. |
+| The stream failed | The message shows the failure. Use **Retry** after checking the selected checkpoint and connection. |
+
+The Explore link preserves the original IDs when they fit in the address. A
+longer link falls back to decoded text and retokenises it, which can change how
+it is cut into pieces. In **Step through** you can inspect candidates, choose a
+different next token and continue from that branch.
+
+**Try it.** Keep the same checkpoint and message. In separate new conversations,
+use the same seed and temperature with two different reply budgets. Read the
+actual ending in both cases. If the smaller budget ends first, continue the text
+in Explore and compare the shown context with the Chat display. Which limit
+stopped the first reply? Which limit decides whether the oldest message is
+still in view?
+
+## Call the chat API
+
+Under [Settings → Local chat API](http://127.0.0.1:8321/settings), turn on the
+chat API and choose a model name from **Available models**. The Settings
+preview lets you send a test message. An external client can list names at
+`GET /v1/models` and send messages to `POST /v1/chat/completions`. The API
+follows the same text continuation and reports `length` at the reply maximum,
+or `stop` for a newline or requested stop string. Check the return value
+before assuming which reason applied. See [API and network access](architecture.md#the-api-in-outline)
+and the [network guide](running-on-another-machine.md).
+
+The Settings page also shows how to point Outpost’s chat client to the lab
+address. Use a compatible local setup as described there and keep retrieval
+off for this model. A local checkpoint can continue a script through that API.
+An application that searches documents and grounds answers in them also needs
+retrieval and evaluation. [Application stack](the-stack.md)
+
+## Read it
+
+- [`server/modellab/chat/routes.py`](../server/modellab/chat/routes.py), excerpt `chat_context`, builds the script and its token IDs.
+- [`server/modellab/model/sampling.py`](../server/modellab/model/sampling.py), excerpt `generate_loop`, predicts and chooses each token.
+- [`reply_pieces`](../server/modellab/openai/routes.py) implements API stop strings and finish reasons.
+- [Context](concepts/context.md) · [Sampling](concepts/sampling.md) · [The key-value cache](concepts/kv-cache.md)

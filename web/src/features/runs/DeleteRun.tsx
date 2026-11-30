@@ -61,7 +61,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
     mutationFn: () => deleteRun(run.id),
     onSuccess: () => {
       // The list changes once the server has confirmed; the run's own page is left first.
-      navigate("/runs");
+      navigate("/runs", { state: { deletedRun: run.id } });
       void client.invalidateQueries({ queryKey: ["runs"], exact: true });
       void client.invalidateQueries({ queryKey: ["runs", "experiments"] });
     },
@@ -140,8 +140,8 @@ export function DeleteRun({ run }: { run: RunInfo }) {
       {active ? (
         <p className="delete-run__why" id={`${run.id}-delete-why`}>
           {run.status === "queued"
-            ? "This run is waiting in the queue: stop it to take it out of the queue, then it can be deleted."
-            : "This run is training, so its files are in use: stop it first, then it can be deleted."}
+            ? "This run is waiting in the queue. Stop it to take it out of the queue, then it can be deleted."
+            : `This run is ${run.status === "paused" ? "paused" : "training"}, so its files are in use. You can stop it first, then delete it.`}
         </p>
       ) : null}
       {done && asking === null ? (

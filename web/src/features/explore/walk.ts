@@ -130,10 +130,12 @@ export function removedParts(steps: TraceStep[], untied = false): string[] {
   const blocks = blockCount(steps) > 0;
   const mlp = has("mlp_up");
   const parts: string[] = [];
-  if (!has("pos_emb"))
-    parts.push(
-      "No position embeddings: the stream starts as the token's own vector, with no position vector added; the model is left only indirect hints of order (with the causal mask, what a token can see depends on where it is).",
-    );
+  if (!has("pos_emb")) {
+    const context = has("mask")
+      ? " The causal mask still limits each token to itself and earlier tokens, so its place changes which tokens it can see."
+      : blocks ? " With the mask off, every position can see the same tokens. Attention has no position signal." : "";
+    parts.push(`No position embeddings: the stream starts as the token's own vector.${context}`);
+  }
   if (blocks && !has("ln1")) parts.push("No layer norm: each layer reads the stream as it is, and the final layer norm is left out too.");
   if (blocks && !has("mask")) parts.push("No causal mask: every token may look at the tokens after it as well, so no score is masked.");
   if (blocks && !mlp) parts.push("No MLP: each block is attention alone.");

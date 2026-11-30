@@ -291,6 +291,14 @@ def check_neuron(printed, lab, run, body):
     close(printed["lowers"], [(t["text"], t["logit"]) for t in one.json()["lowers"]])
 
 
+def check_calculation(printed, lab, run, body):
+    shown = post(lab, f"/api/runs/{run['id']}/neurons/calculation", {
+        **prompt_of(body, run_id=False), "layer": body["layer"], "neuron": body["neuron"],
+    })
+    for name in ("inputs", "weights", "products", "weighted_sum", "bias", "pre_activation", "activation"):
+        assert printed[name] == pytest.approx(shown[name], abs=1e-6)
+
+
 def check_trace_step(printed, lab, run, body):
     shown = post(lab, "/api/inspect/trace", {**prompt_of(body), "head": body.get("head", 0)})
     op = body["operation"]
@@ -422,6 +430,8 @@ CASES = [
     ("surprise", "full", {"text": PROMPT}, check_surprise),
     ("surprise", "full", {"text": LONG_TEXT}, check_surprise),
     ("surprise", "bare", {"ids": IDS * 12}, check_surprise),
+    ("neuron_calculation", "full", {"text": PROMPT, "layer": 1, "neuron": 7, "position": 3}, check_calculation),
+    ("neuron_calculation", "small", {"ids": [1, 2], "layer": 0, "neuron": 1}, check_calculation),
     ("neuron", "full", {"text": PROMPT, "layer": 1, "neuron": 7, "position": 3}, check_neuron),
     *[("trace_step", "full", {"text": PROMPT, "operation": op, "layer": 1, "head": 1, "position": 5}, check_trace_step)
       for op in OPERATIONS if not op.startswith("replace")],

@@ -177,15 +177,19 @@ class _Tracer:
         """A token named as a note names it: its text and its index."""
         return f"{_quoted(self.labels[index])} (token {index})"
 
-    def layer_norm(self, step_id: str, formula: str, before: Tensor, after: Tensor, layer: int | None) -> None:
+    def layer_norm(
+        self, step_id: str, formula: str, before: Tensor, after: Tensor, layer: int | None, eps: float
+    ) -> None:
         """A layer norm step, from the stream `before` (C,) to `after` (C,)."""
         mean, spread = _spread(before)
+        centred_spread = spread / math.sqrt(spread**2 + eps)
         new_mean, new_spread = _spread(after)
         title = "Final layer norm" if layer is None else "Layer norm"
         self.add(
             step_id, title, formula, [_vector("stream", before)], _vector("normalised", after),
-            f"The stream had mean {mean:.2f} and spread {spread:.2f}; layer norm scales it to mean 0 and "
-            f"spread 1, and its learned scale and shift then give mean {new_mean:.2f} and spread {new_spread:.2f}.",
+            f"The stream had mean {mean:.2f} and spread {spread:.2f}. Layer norm subtracts the mean and divides "
+            f"by the square root of variance plus epsilon ({eps:g}), giving spread {centred_spread:.2f} before "
+            f"the learned scale and shift. The output has mean {new_mean:.2f} and spread {new_spread:.2f}.",
             layer,
         )
 
@@ -269,7 +273,7 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
             # Attention, as `Block.forward` and `CausalSelfAttention.forward` do it.
             h = block.ln_1(x)  # (1, T, C)
             if config.use_layer_norm:
-                tracer.layer_norm("ln1", "self.ln_1(x)", x[0, p], h[0, p], layer)
+                tracer.layer_norm("ln1", "self.ln_1(x)", x[0, p], h[0, p], layer, block.ln_1.eps)
 
             q, k, v = attn.qkv(h).split(C, dim=-1)  # each (1, T, C)
             q = q.view(1, T, H, D).transpose(1, 2)  # (1, H, T, D)
@@ -384,7 +388,7 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
                 # The MLP, as `Block.forward` and `MLP.forward` do it.
                 h = block.ln_2(x)  # (1, T, C)
                 if config.use_layer_norm:
-                    tracer.layer_norm("ln2", "self.ln_2(x)", x[0, p], h[0, p], layer)
+                    tracer.layer_norm("ln2", "self.ln_2(x)", x[0, p], h[0, p], layer, block.ln_2.eps)
                 up = block.mlp.fc(h)  # (1, T, 4C)
                 up_value = _vector("widened", up[0, p])
                 above = sum(number > 0 for number in up_value["values"])
@@ -422,7 +426,7 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
         # The unembedding, as `GPT.unembed` does it, then softmax at temperature 1.
         final = model.ln_f(x)  # (1, T, C)
         if config.use_layer_norm:
-            tracer.layer_norm("ln_f", "x = self.ln_f(resid)", x[0, p], final[0, p], None)
+            tracer.layer_norm("ln_f", "x = self.ln_f(resid)", x[0, p], final[0, p], None, model.ln_f.eps)
         logits = model.head(final)[0, p]  # (V,)
         probs = F.softmax(logits, dim=-1)  # (V,)
 

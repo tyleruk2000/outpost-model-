@@ -25,14 +25,13 @@
  * - from a token to a head: that head's attention weight;
  * - to a candidate: its probability.
  * Lengths share one square-root scale (`lengthWidth`: 0 to the largest length, 1 to
- * 12 pixels, so a zero is still a hairline), so a thick add next to a thin stream means
+ * 12 drawing units, so a zero is still a hairline), so a thick add next to a thin stream means
  * a big change; shares (attention weights, probabilities) are on a straight one
- * (`shareWidth`: 0 to 1, 0.75 to 8 pixels). The panel's key (`WidthKey` in
+ * (`shareWidth`: 0 to 1, 0.75 to 8 drawing units). The panel's key (`WidthKey` in
  * `Walkthrough.tsx`) says the same; change both together.
- * The lines from the heads into the attention output, from the stream into the MLP,
- * the other tokens' streams, and a stream a block replaces (residual connections off)
- * carry no weight: the trace follows only the chosen token and one head, so it holds
- * no number for the first three, and nothing of the last goes on.
+ * The other tokens' streams and individual head outputs have no width measurement
+ * in the trace. The MLP read and any stream a block replaces also use fixed-width
+ * dashed lines to show where those operations happen.
  */
 
 import { scaleLinear, scaleSqrt } from "d3-scale";

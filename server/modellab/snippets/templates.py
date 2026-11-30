@@ -471,6 +471,35 @@ def surprise(f: Filled) -> tuple[str, str]:
     )
 
 
+def neuron_calculation(f: Filled) -> tuple[str, str]:
+    """The selected neuron's complete input and weight row at one token."""
+    lines = [
+        *_prompt(f),
+        f"layer, neuron = {_int(f.layer)}, {_int(f.neuron)}  # counted from zero",
+        "_, capture = loaded.forward(ids)",
+        "block = gpt.blocks[layer]",
+        "stream = capture.resid[layer]  # (1, T, C): what entered this block",
+        "attention = block.attn(block.ln_1(stream))[0]",
+        "features = block.ln_2(stream + attention if block.residual else attention)",
+        "inputs = features[0, p]",
+        "weights = block.mlp.fc.weight[neuron]",
+        "products = inputs * weights",
+        "linear = block.mlp.fc(features)",
+        "activated = torch.nn.functional.gelu(linear)",
+        'print("inputs:", inputs.tolist())',
+        'print("weights:", weights.tolist())',
+        'print("products:", products.tolist())',
+        'print("weighted_sum:", products.sum().item())',
+        'print("bias:", block.mlp.fc.bias[neuron].item())',
+        'print("pre_activation:", linear[0, p, neuron].item())',
+        'print("activation:", activated[0, p, neuron].item())',
+    ]
+    return _inspection(f, lines), (
+        f"Prints all {f.n_embd} inputs, weights and products for neuron {f.neuron} in layer {f.layer}, "
+        "then the product sum, bias, actual linear result and GELU output."
+    )
+
+
 def neuron(f: Filled) -> tuple[str, str]:
     """Neurons: the MLP neurons most active at the chosen token, and what one of them writes."""
     add = "x + " if f.use_residual else ""
@@ -776,6 +805,7 @@ TEMPLATES: dict[str, Callable[[Filled], tuple[str, str]]] = {
     "attribution": attribution,
     "surprise": surprise,
     "neuron": neuron,
+    "neuron_calculation": neuron_calculation,
     "trace_step": trace_step,
     "generate": generate,
     "one_step": one_step,

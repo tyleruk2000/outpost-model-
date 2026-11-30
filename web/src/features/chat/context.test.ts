@@ -132,26 +132,28 @@ describe("contextSentence", () => {
 
   it("names what was lost: whole parts, and the part that was cut", () => {
     expect(contextSentence(layout(segments, 31, 41), segments, names, 31, 41)).toBe(
-      "The model can see 31 tokens. This conversation is 41, so the first 10, all of your 1st message, are no longer visible to it. It cannot know they were ever said.",
+      "The model can see 31 tokens. This conversation is 41, so the first 10, all of your 1st message, are outside this step’s input.",
     );
     expect(contextSentence(layout(segments, 25, 41), segments, names, 25, 41)).toBe(
-      "The model can see 25 tokens. This conversation is 41, so the first 16, all of your 1st message and the first 6 of the 20 tokens of reply 1, are no longer visible to it. It cannot know they were ever said.",
+      "The model can see 25 tokens. This conversation is 41, so the first 16, all of your 1st message and the first 6 of the 20 tokens of reply 1, are outside this step’s input.",
     );
     expect(contextSentence(layout(segments, 6, 41), segments, names, 6, 41)).toBe(
-      "The model can see 6 tokens. This conversation is 41, so the first 35, all of turns 1 to 3, are no longer visible to it. It cannot know they were ever said.",
+      "The model can see 6 tokens. This conversation is 41, so the first 35, all of turns 1 to 3, are outside this step’s input.",
     );
   });
 
-  it("says when the latest token written has not been read", () => {
+  it("distinguishes the token just written from the current input and future predictions", () => {
     expect(contextSentence(layout(segments, 64, 41), segments, names, 64, 41, { count: 1, streaming: true })).toBe(
-      "The model can see 64 tokens. This conversation is 41, so all of it is visible to it, with room for 23 more. That counts what its latest step read; the token that step wrote is not read yet, and the next step reads it.",
+      "The model can see 64 tokens. This conversation is 41, so all of it is visible to it, with room for 23 more. The latest step wrote one more token. Another prediction can read it.",
     );
-    expect(contextSentence(layout(segments, 64, 41), segments, names, 64, 41, { count: 1, streaming: false })).toMatch(/the token that step wrote, the reply's last, was written but never read\.$/);
+    expect(contextSentence(layout(segments, 64, 41), segments, names, 64, 41, { count: 1, streaming: false })).toMatch(
+      /The last step wrote one more token after reading its input\. A later turn can read that token if its script includes it and it fits\.$/,
+    );
   });
 
   it("speaks of a single token in the singular", () => {
     expect(contextSentence(layout(segments, 40, 41), segments, names, 40, 41)).toBe(
-      "The model can see 40 tokens. This conversation is 41, so the first token, the first of the 10 tokens of your 1st message, is no longer visible to it. It cannot know it was ever said.",
+      "The model can see 40 tokens. This conversation is 41, so the first token, the first of the 10 tokens of your 1st message, is outside this step’s input.",
     );
   });
 });

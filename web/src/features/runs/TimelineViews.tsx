@@ -168,7 +168,7 @@ export const SurpriseView = memo(function SurpriseView({ snippetRunId, meta, fra
     () => [{ name: "Mean surprise", points: frames.flatMap(({ step: x, frame }) => (frame.mean === null ? [] : [{ x, y: frame.mean }])), dots: true }],
     [frames],
   );
-  const references = useMemo(() => [{ y: meta.uniform_loss, label: "ln V: knowing nothing" }], [meta.uniform_loss]);
+  const references = useMemo(() => [{ y: meta.uniform_loss, label: "Uniform guess, ln V" }], [meta.uniform_loss]);
   const markers = useMemo(() => [{ x: step, label: `step ${formatCount(step)}` }], [step]);
   const marks = useMemo(() => Object.fromEntries(meta.unknown.map((index) => [index, "unknown" as const])), [meta.unknown]);
   return (
@@ -176,8 +176,8 @@ export const SurpriseView = memo(function SurpriseView({ snippetRunId, meta, fra
       {at ? (
         <p className="timeline__figures" aria-live="polite">
           Step <span className="num">{formatCount(step)}</span>: mean surprise{" "}
-          <span className="num">{at.frame.mean === null ? "none" : formatNats(at.frame.mean)}</span> nats over {formatCount(meta.tokens.length - 1)} predicted tokens (knowing
-          nothing, it would be <span className="num">{formatNats(meta.uniform_loss)}</span>).
+          <span className="num">{at.frame.mean === null ? "none" : formatNats(at.frame.mean)}</span> nats over {formatCount(meta.tokens.length - 1)} predicted tokens.
+          Equal probabilities across the vocabulary give a reference of <span className="num">{formatNats(meta.uniform_loss)}</span> nats.
         </p>
       ) : (
         <Absent step={step} missing={missing} what="surprise" />

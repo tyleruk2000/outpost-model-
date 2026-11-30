@@ -28,6 +28,21 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the learning path" />,
           },
           {
+            path: "guides",
+            lazy: async () => ({ Component: (await import("../features/guides/Guides")).Guides }),
+            HydrateFallback: () => <Loading label="Loading guides" />,
+          },
+          {
+            path: "guides/:slug",
+            lazy: async () => ({ Component: (await import("../features/guides/Guides")).GuideReader }),
+            HydrateFallback: () => <Loading label="Loading the guide" />,
+          },
+          {
+            path: "guides/source/*",
+            lazy: async () => ({ Component: (await import("../features/guides/Guides")).GuideSource }),
+            HydrateFallback: () => <Loading label="Loading the source" />,
+          },
+          {
             path: "datasets/*",
             lazy: async () => ({ Component: (await import("../features/datasets/DatasetsScreen")).DatasetsScreen }),
             HydrateFallback: () => <Loading label="Loading datasets" />,

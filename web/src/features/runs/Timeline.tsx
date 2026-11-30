@@ -30,7 +30,7 @@ import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetQuery } from "../datasets/queries";
 import { defaultPrompt } from "../explore/state";
-import { twentySnapshots } from "../train/form";
+import { trainFieldId, twentySnapshots } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { isActive, lossesQuery, runQuery, shortId } from "./queries";
 import { FRAME_MS, Scrubber, type Speed } from "./Scrubber";
@@ -47,8 +47,11 @@ import {
   surpriseKey,
   surpriseSource,
   type TimelineText,
-  adoptLatest,
+  adoptTimelineSteps,
+  MAX_STEPS,
   newSteps,
+  thin,
+  timelineReadKey,
   useTimeline,
 } from "./timelineHelpers";
 import { TimelineMap } from "./TimelineMap";
@@ -73,11 +76,15 @@ export function snapshotAddress(run: RunInfo): string {
   }
   const steps = typeof run.config.steps === "number" ? run.config.steps : run.total_steps;
   params.set("snapshot_interval", String(twentySnapshots(steps)));
-  return `/train?${params}`;
+  return `/train?${params}#${trainFieldId("snapshot_interval")}`;
 }
 
 function sortedUnion(lists: number[][]): number[] {
   return [...new Set(lists.flat())].sort((a, b) => a - b);
+}
+
+function sameSteps(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((step, index) => step === b[index]);
 }
 
 function explainId(topic: ExplainTopic): string {
@@ -125,7 +132,7 @@ function FewSteps({ run }: { run: RunInfo }) {
       }
       action={
         <Link className="button button--primary" to={snapshotAddress(run)}>
-          Train again with a snapshot every {formatCount(interval)} steps
+          Train again with a snapshot every {interval === 1 ? "step" : `${formatCount(interval)} steps`}
         </Link>
       }
     />
@@ -259,12 +266,18 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
   const [chosen, setChosen] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
+  const [refreshingSteps, setRefreshingSteps] = useState(false);
 
-  const passageText: TimelineText = { text: passage };
   const listed = run.steps_available ?? run.checkpoints;
-  const attention = useTimeline(attentionKey(run.id, ask), attentionSource(run.id, ask), listed);
-  const map = useTimeline(mapKey(run.id), mapSource(run.id), listed);
-  const surprise = useTimeline(surpriseKey(run.id, passageText), surpriseSource(run.id, passageText), listed);
+  const [selection, setSelection] = useState(() => ({ covered: thin(listed), listed }));
+  const { covered } = selection;
+  const passageText: TimelineText = { text: passage };
+  const aKey = attentionKey(run.id, ask);
+  const mKey = mapKey(run.id);
+  const sKey = surpriseKey(run.id, passageText);
+  const attention = useTimeline(aKey, attentionSource(run.id, ask), covered);
+  const map = useTimeline(mKey, mapSource(run.id), covered);
+  const surprise = useTimeline(sKey, surpriseSource(run.id, passageText), covered);
   const losses = useQuery(lossesQuery(run.id));
   const views = [attention, map, surprise];
 
@@ -287,47 +300,76 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
 
   // The views read the same steps side by side: a step counts as read once any view has it.
   const working = views.filter((query) => !(query.isError && query.data === undefined));
-  const covered = sortedUnion(working.map((query) => query.data?.covered ?? []));
   const doneIn = (query: (typeof views)[number], at: number) => query.data !== undefined && (at in query.data.frames || query.data.missing.includes(at));
   const read = covered.filter((at) => working.some((query) => doneIn(query, at))).length;
   const loading = working.some((query) => !query.isError && (query.data === undefined || !query.data.complete)) ? { read, of: covered.length } : null;
 
   const missing = sortedUnion(views.map((query) => query.data?.missing ?? []));
   const unreadable = sortedUnion(views.map((query) => query.data?.unreadable ?? []));
-  const gone = missing.filter((at) => !unreadable.includes(at));
-  // What reading the run's newest list would change: steps it reads that this timeline does not
-  // (from the latest answer), and steps saved since (from the run, kept live by its events).
-  const last = covered.at(-1);
-  const savedSince = last === undefined ? 0 : listed.filter((at) => at > last).length;
-  const changed = Math.max(0, ...views.map((query) => (query.data ? newSteps(query.data) : 0)));
-  const newer = savedSince > 0 || changed > 0;
+  const unavailable = missing.filter((at) => !unreadable.includes(at));
+  // A frame request can discover additions or removals before any run update.
+  // If the run list has changed since we pinned the steps, use it for the notice.
+  const reported = views.reduce((latest, query) => {
+    if (!query.data || query.dataUpdatedAt < latest.at) return latest;
+    if (query.dataUpdatedAt === latest.at && !sameSteps(latest.steps, covered)) return latest;
+    return { steps: query.data.latest, at: query.dataUpdatedAt };
+  }, { steps: covered, at: 0 });
+  const nextSteps = sameSteps(listed, selection.listed) ? reported.steps : thin(listed);
+  const added = newSteps({ covered, latest: nextSteps });
+  const changed = !sameSteps(covered, nextSteps);
+  const capped = listed.length > MAX_STEPS || (covered.length === MAX_STEPS && nextSteps.length === MAX_STEPS && added > 0);
 
-  // Static queries are left alone by the client's refetch and reset, so each view's own refetch reads again.
-  const keys = [attentionKey(run.id, ask), mapKey(run.id), surpriseKey(run.id, passageText)];
-  const readAgain = (fresh: boolean) => {
+  const readSteps = async (fresh: boolean) => {
     setPlaying(false);
-    for (const key of keys) {
-      // From the start (the map's reference too), or taking on the run's newest list of steps.
-      if (fresh) void client.resetQueries({ queryKey: key, exact: true });
-      else adoptLatest(client, key);
+    setRefreshingSteps(true);
+    try {
+      // An all_steps reply can go out of date while another view is reading it.
+      // Recheck the run before choosing the steps for every view.
+      // The run query displays a fetch refusal with its own retry.
+      const current = await client.fetchQuery({ ...runQuery(run.id), staleTime: 0 }).catch(() => null);
+      if (!current) return;
+      const available = current.steps_available ?? current.checkpoints;
+      const selected = thin(available);
+      const different = !sameSteps(covered, selected);
+      if (fresh) {
+        await client.resetQueries({ queryKey: ["runs", run.id, "timeline"] });
+        // Reset does not automatically refetch static queries that keep their key.
+        if (!different) for (const query of views) void query.refetch();
+      } else {
+        // When reusing the same keys, stop pending reads for the entries about to
+        // be reconciled. A view chosen during the run refresh has its own key.
+        if (!different) {
+          await Promise.all(
+            [aKey, mKey, sKey].map((key) => client.cancelQueries({ queryKey: timelineReadKey(key, covered), exact: true })),
+          );
+        }
+        adoptTimelineSteps(client, aKey, covered, selected);
+        adoptTimelineSteps(client, sKey, covered, selected);
+        if (map.data?.meta && !available.includes(map.data.meta.reference_step)) {
+          await client.resetQueries({ queryKey: timelineReadKey(mKey, selected), exact: true });
+          if (!different) void map.refetch();
+        } else {
+          adoptTimelineSteps(client, mKey, covered, selected);
+        }
+      }
+      setSelection({ covered: selected, listed: available });
+    } finally {
+      setRefreshingSteps(false);
     }
-    for (const query of views) void query.refetch();
   };
-  const mapAgain = () => {
+  const mapAgain = async () => {
     setPlaying(false);
-    void client.resetQueries({ queryKey: mapKey(run.id), exact: true });
+    await client.resetQueries({ queryKey: timelineReadKey(mKey, covered), exact: true });
     void map.refetch();
   };
-  /** The map's reference step was removed while it was read: trying again cannot mend that. */
+  /** A pinned reference must be changed for the map to read more frames. */
   const referenceGone = (error: unknown) =>
-    error instanceof ApiError && error.code === "bad_reference_step" ? (
-      <div className="note timeline__missing" role="alert">
-        <p>
-          The step every frame of the map is turned to match{map.data?.meta ? ` (step ${formatCount(map.data.meta.reference_step)})` : ""} is no longer saved, so the rest of the
-          map cannot be turned to match it. The frames read so far are kept.
-        </p>
-        <button type="button" className="button button--small" onClick={mapAgain}>
-          Read the map again against the latest step
+    map.data?.meta && error instanceof ApiError && ["bad_reference_step", "timeline_reference_unavailable"].includes(error.code) ? (
+      <div className="timeline__missing">
+        <ErrorState error={error} />
+        <p>The frames read so far still use reference step {formatCount(map.data.meta.reference_step)}.</p>
+        <button type="button" className="button button--small" onClick={() => void mapAgain()}>
+          Read the map again with a new reference
         </button>
       </div>
     ) : null;
@@ -350,24 +392,25 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
       {missing.length > 0 ? (
         <div className="note timeline__missing">
           <p>
-            {gone.length > 0 ? `${listSteps(gone, formatCount)} could not be opened: ${gone.length === 1 ? "its file was" : "their files were"} removed after the timeline listed ${gone.length === 1 ? "it" : "them"}. ` : ""}
-            {unreadable.length > 0 ? `${listSteps(unreadable, formatCount)} could not be read: the file is there but damaged, or from a version of the lab that cannot rebuild it. ` : ""}
-            The scrubber passes over {missing.length === 1 ? "it" : "them"}.
+            {unavailable.length > 0 ? `${listSteps(unavailable, formatCount)} could not be opened. ` : ""}
+            {unreadable.length > 0 ? `${listSteps(unreadable, formatCount)} could not be read. The file may be damaged or use a format this lab cannot read. ` : ""}
+            Each view shows the steps it could open.
           </p>
-          <button type="button" className="button button--small" onClick={() => readAgain(true)}>
+          <button type="button" className="button button--small" disabled={refreshingSteps} onClick={() => void readSteps(true)}>
             Read the timeline again
           </button>
         </div>
       ) : null}
-      {newer ? (
+      {changed ? (
         <div className="note timeline__missing">
           <p>
-            The run has saved {savedSince > 0 ? `${formatCount(savedSince)} more ${savedSince === 1 ? "step" : "steps"}` : "more steps"} since the timeline's steps were listed
-            {changed > 0 ? `; reading them would change ${formatCount(changed)} of its ${formatCount(covered.length)} steps (past 60 saved steps, the timeline spreads its 60 evenly over all of them)` : ""}.
-            The timeline keeps the steps it started with until you ask.
+            The available steps have changed.{" "}
+            {added > 0 ? `The new list includes ${formatCount(added)} ${added === 1 ? "step" : "steps"} outside this timeline. ` : ""}
+            {capped ? `With more than ${MAX_STEPS} saves, the timeline spreads its ${MAX_STEPS} steps evenly over the list. ` : ""}
+            The timeline keeps its current list until you ask.
           </p>
-          <button type="button" className="button button--small" onClick={() => readAgain(false)}>
-            Read the new steps
+          <button type="button" className="button button--small" disabled={refreshingSteps} onClick={() => void readSteps(false)}>
+            {added > 0 ? "Read the new steps" : "Read the updated steps"}
           </button>
         </div>
       ) : null}
@@ -379,6 +422,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
               <TimelineMap
                 snippetRunId={snippetRunId}
                 meta={data.meta}
+                lastCoveredStep={covered.at(-1)}
                 frames={mapFrames}
                 step={step}
                 missing={data.missing.includes(step)}
@@ -479,8 +523,8 @@ export function Timeline() {
       </Page>
     );
   }
-  if (run.isError) {
-    const gone = run.error instanceof ApiError && run.error.code === "run_not_found";
+  const gone = run.error instanceof ApiError && run.error.code === "run_not_found";
+  if (run.isError && (run.data === undefined || gone)) {
     return (
       <Page title={title}>
         <ErrorState error={run.error} retry={gone ? undefined : () => void run.refetch()} />
@@ -509,7 +553,7 @@ export function Timeline() {
     body = (
       <Empty
         title="Not for this kind of model"
-        hint={`A ${kind?.name ?? runInfo.kind} model does not offer the timeline: it needs to open each saved step and read its attention, embeddings and losses, which this kind does not report.`}
+        hint={`Models of kind “${kind?.name ?? runInfo.kind}” do not offer the timeline, which reads attention, embeddings and losses at saved steps.`}
       />
     );
   } else if (few) body = <FewSteps run={runInfo} />;
@@ -520,6 +564,7 @@ export function Timeline() {
   return (
     <Page title={title} lede={lede}>
       <ArchiveNotice run={runInfo} />
+      {run.isRefetchError ? <ErrorState error={run.error} retry={() => void run.refetch()} /> : null}
       {body}
       <SeeElsewhere topic="timeline" />
       <section className="run-explain" aria-label="What you are looking at">

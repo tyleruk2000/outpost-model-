@@ -80,6 +80,7 @@ def test_describe_embedding_table_and_generate(lab, ctx_factory):
         "abilities": ["surprise", "components", "neurons", "timeline", "walkthrough", "one_step"],
         "unavailable": {},
         "has_mlp": True,
+        "mlp_width": adapter.model.blocks[0].mlp.fc.out_features,
     }
     assert arch["parameters"] > 0
     assert adapter.embedding_table().shape == (vocab, 64)
@@ -333,6 +334,24 @@ def dummy_kind():
     registry.register(kind)
     yield kind
     registry.unregister(kind.id)
+
+
+def test_train_field_help_reports_actual_settings_and_calibration(lab):
+    gpt = next(kind for kind in lab.client.get("/api/kinds").json() if kind["id"] == "gpt")
+    fields = {field["name"]: field for field in gpt["settings"]["fields"]}
+    decay = fields["weight_decay"]
+    assert decay["default"] == 0.1
+    assert "Biases and layer-norm parameters are left out" in decay["help"]
+    clip = fields["grad_clip"]
+    assert clip["default"] == 1.0
+    assert "about three steps in four" in clip["too_low"]
+    assert "Lower limits were not measured" in clip["too_low"]
+    assert "about 0.2 higher in two of three seeds" in clip["too_high"]
+    sampling = fields["sampling"]
+    assert sampling["default"] == "random" and sampling["choices"] == ["random", "epochs"]
+    assert sampling["group"] == "Training"
+    assert "leftover sequences are skipped" in sampling["too_high"]
+    assert "can suggest overfitting" in sampling["look_for"]
 
 
 def test_a_second_kind_plugs_into_the_socket(lab, ctx_factory, dummy_kind):

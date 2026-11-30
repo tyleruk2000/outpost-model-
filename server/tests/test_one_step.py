@@ -4,7 +4,6 @@ numbers add up."""
 import math
 import shutil
 import threading
-import time
 
 import pytest
 import torch
@@ -471,7 +470,19 @@ def test_many_steps_of_a_big_model_at_once_are_refused(lab):
 
     error = response.json()["error"]
     assert error["code"] == "too_many_steps" and "one at a time" in error["hint"]
-    assert one_step._session is None
+
+
+def test_refused_request_keeps_the_previous_dropout_session(trained_lab, dropout_run, count_steps, monkeypatch):
+    one_step.forget_session()
+    run_id = dropout_run["id"]
+    ok(trained_lab, run_id, step=1, steps=1)
+    monkeypatch.setattr(one_step, "BIG_MODEL", 0)
+    refused = take(trained_lab, run_id, step=1, steps=7, seed=91)
+    assert refused.json()["error"]["code"] == "too_many_steps"
+    continued = ok(trained_lab, run_id, step=1, steps=2)
+    assert len(count_steps) == 2
+    one_step.forget_session()
+    assert ok(trained_lab, run_id, step=1, steps=2) == continued
 
 
 def test_the_session_is_forgotten_when_its_run_is_continued_or_deleted(lab, ctx_factory):
@@ -527,8 +538,7 @@ def test_the_session_is_forgotten_when_the_lab_shuts_down(tmp_path):
 
 
 class Held:
-    """Holds One step inside its window on the shared generator (at its first
-    training step) until released."""
+    """Hold the request between drawing the batch and starting the forward pass."""
 
     def __init__(self, monkeypatch) -> None:
         self.inside = threading.Event()
@@ -559,19 +569,6 @@ class Held:
 def test_a_run_started_during_one_step_gets_its_own_first_weights_and_loss(trained_lab, run, monkeypatch):
     alone = train_by_hand(trained_lab, dropout=0.1, steps=1, checkpoint_interval=1, snapshot_interval=0)
 
-    # Hold the run after it is built and before its first batch, so it would draw its
-    # first dropout after One step puts the generator back.
-    from modellab.training import loop
-
-    first_batch = threading.Event()
-    real_batch = loop.get_batch
-
-    def held_batch(*args, **kwargs):
-        if threading.current_thread().name == "trainer":
-            assert first_batch.wait(30)
-        return real_batch(*args, **kwargs)
-
-    monkeypatch.setattr(loop, "get_batch", held_batch)
     held = Held(monkeypatch)
     sandbox, _ = held.run(trained_lab.data_dir, run["id"], step=2)
     result: dict = {}
@@ -582,11 +579,13 @@ def test_a_run_started_during_one_step_gets_its_own_first_weights_and_loss(train
         name="trainer",
     )
     trainer.start()
-    time.sleep(0.3)  # the run, unfenced, would seed and build now
-    held.release.set()
-    sandbox.join(30)
-    first_batch.set()
-    trainer.join(30)
+    try:
+        trainer.join(5)
+        assert not trainer.is_alive(), "A dropout-free sandbox blocked independent training"
+    finally:
+        held.release.set()
+        sandbox.join(30)
+        trainer.join(30)
 
     assert result["losses"][1] == alone["losses"][1]
     for name, tensor in saved_weights(alone, 1).items():
@@ -604,10 +603,13 @@ def test_loading_a_model_during_one_step_does_not_change_its_answer(trained_lab,
     sandbox, answer = held.run(trained_lab.data_dir, dropout_run["id"], step=None)
     loader = threading.Thread(target=lambda: registry.load_adapter(trained_lab.data_dir, run["id"], 2))
     loader.start()
-    time.sleep(0.3)  # the load, unfenced, would build its model (drawing numbers) now
-    held.release.set()
-    sandbox.join(30)
-    loader.join(30)
+    try:
+        loader.join(5)
+        assert not loader.is_alive(), "Loading was blocked outside the dropout forward pass"
+    finally:
+        held.release.set()
+        sandbox.join(30)
+        loader.join(30)
 
     assert answer == expected
 
@@ -649,3 +651,68 @@ def test_with_clipping_off_the_arithmetic_says_so(lab):
     assert result["backward"]["clipped"] is False
     line = result["update"]["arithmetic"][0]
     assert "switched off" in line["expression"] and "within" not in line["expression"]
+
+def test_loading_cold_checkpoint_preserves_the_training_rng(trained_lab, run):
+    from modellab.kinds import registry
+
+    registry.forget_adapters(run["id"])
+    before = torch.get_rng_state()
+    registry.load_adapter(trained_lab.data_dir, run["id"], 2)
+    assert torch.equal(torch.get_rng_state(), before)
+
+
+def test_active_dropout_training_and_one_step_keep_both_streams(trained_lab, dropout_run, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from modellab.training import loop
+
+    settings = dict(dropout=0.2, steps=1, checkpoint_interval=1, snapshot_interval=0)
+    baseline = train_by_hand(trained_lab, **settings)
+    def sandbox():
+        one_step.forget_session()
+        return one_step.one_step(trained_lab.data_dir, dropout_run["id"], 1, None, 1, "largest")
+    expected_step = sandbox()
+    trainer_ready, start_batch = threading.Event(), threading.Event()
+    attempting, entered = threading.Event(), threading.Event()
+    sandbox_forward, finish_forward = threading.Event(), threading.Event()
+    batch, compute, forward = loop.get_batch, loop.compute_gradients, GPT.forward
+
+    def held_batch(*args, **kwargs):
+        if threading.current_thread().name.startswith("trainer"):
+            trainer_ready.set()
+            assert start_batch.wait(10)
+        return batch(*args, **kwargs)
+
+    def training_gradients(*args, **kwargs):
+        if threading.current_thread().name.startswith("trainer"):
+            attempting.set()
+        return compute(*args, **kwargs)
+
+    def held_forward(model, *args, **kwargs):
+        if model.training and threading.current_thread().name.startswith("sandbox"):
+            sandbox_forward.set()
+            assert finish_forward.wait(10)
+        if model.training and threading.current_thread().name.startswith("trainer"):
+            entered.set()
+        return forward(model, *args, **kwargs)
+
+    monkeypatch.setattr(loop, "get_batch", held_batch)
+    monkeypatch.setattr(loop, "compute_gradients", training_gradients)
+    monkeypatch.setattr(GPT, "forward", held_forward)
+    with ThreadPoolExecutor(1, "trainer") as trainer, ThreadPoolExecutor(1, "sandbox") as viewer:
+        training = trainer.submit(train_by_hand, trained_lab, **settings)
+        try:
+            assert trainer_ready.wait(10)
+            step = viewer.submit(sandbox)
+            assert sandbox_forward.wait(10)
+            start_batch.set()
+            assert attempting.wait(10)
+            assert not entered.wait(0.2), "Training drew dropout from the borrowed session stream"
+        finally:
+            finish_forward.set()
+            start_batch.set()
+        actual = training.result(timeout=10)
+        assert step.result(timeout=10) == expected_step
+    assert actual["losses"] == baseline["losses"]
+    weights = saved_weights(actual, 1)
+    for name, tensor in saved_weights(baseline, 1).items():
+        assert torch.equal(tensor, weights[name]), name

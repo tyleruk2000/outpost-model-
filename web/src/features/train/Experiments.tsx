@@ -197,7 +197,7 @@ function TokeniserPick({ label, choices, value, onChange, missing, make }: Token
 interface EntryProps {
   entry: CatalogueEntry;
   fields: SettingField[];
-  /** The dataset and tokeniser both runs train on; undefined while none is ready. */
+  /** The shared dataset and default tokeniser, when ready. */
   datasetId: string | undefined;
   tokeniserId: string | undefined;
   /** The ready tokenisers of the dataset, for the variant of an experiment that compares two. */
@@ -337,7 +337,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
 
   const dataset = datasets.find((item) => item.id === chosenDataset) ?? datasets[0];
   const ready = tokenisers.filter((item) => item.dataset_id === dataset?.id && item.status === "ready");
-  // Every experiment was measured with a character tokeniser, so one is chosen first.
+  // Prefer the reference tokeniser when one is ready.
   const tokeniser = ready.find((item) => item.id === chosenTokeniser) ?? ready.find((item) => item.type === "char") ?? ready[0];
   const { ahead } = queuePlace(runs.data);
 
@@ -370,8 +370,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
     <div className="experiments">
       <div className="experiments__pickers">
         <p className="experiments__intro">
-          Each experiment trains two runs from the Tiny preset that differ in one thing: a baseline and a variant. Both train on the dataset and
-          tokeniser chosen here, the baseline first.
+          Each experiment trains a baseline and a variant from the Tiny preset, changing one thing. Both use the chosen dataset and the baseline runs first.
+          For the tokeniser comparison, choose a separate tokeniser for each run. The other experiments share the tokeniser chosen here.
         </p>
         <div className="experiments__fields">
           <label className="experiments__field" htmlFor={`${pickerId}-dataset`}>
@@ -408,8 +408,9 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
           )}
         </div>
         <p className="field__help">
-          The reference runs use a character tokeniser, so a character one is chosen first. The experiment that compares characters
-          with byte pairs has a picker for each of its runs.
+          {ready.some((item) => item.type === "char")
+            ? "The reference baseline uses a character tokeniser, so the shared picker starts with one when available."
+            : "No character tokeniser is ready for this dataset. The reference baseline uses characters."}
         </p>
         <UnavailableDatasets items={notReady} />
         <p className={ahead ? "note" : "field__help"}>

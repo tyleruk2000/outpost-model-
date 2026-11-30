@@ -4,21 +4,24 @@
  * each item stacked instead. False where the browser cannot say (no `matchMedia`).
  */
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 export const NARROW_QUERY = "(max-width: 48rem)";
-
-function subscribe(notify: () => void): () => void {
-  if (typeof window.matchMedia !== "function") return () => undefined;
-  const list = window.matchMedia(NARROW_QUERY);
-  list.addEventListener("change", notify);
-  return () => list.removeEventListener("change", notify);
-}
 
 function narrowNow(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches;
 }
 
-export function useNarrowScreen(): boolean {
+export function useNarrowScreen(beforeChange: () => void): boolean {
+  const subscribe = useCallback((notify: () => void) => {
+    if (typeof window.matchMedia !== "function") return () => undefined;
+    const list = window.matchMedia(NARROW_QUERY);
+    const changed = () => {
+      beforeChange();
+      notify();
+    };
+    list.addEventListener("change", changed);
+    return () => list.removeEventListener("change", changed);
+  }, [beforeChange]);
   return useSyncExternalStore(subscribe, narrowNow, () => false);
 }

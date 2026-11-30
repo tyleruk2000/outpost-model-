@@ -11,6 +11,11 @@ import type { Preset, RunConfig, SettingField } from "../../api/types";
 /** What is typed in each field, by field name: always text, so a half-typed number stays as typed. */
 export type FormValues = Record<string, string>;
 
+/** The stable fragment and control id for a field on the Train page. */
+export function trainFieldId(name: string): string {
+  return `train-field-${name}`;
+}
+
 export type Parsed = { ok: true; value: number | string | boolean } | { ok: false; problem: string };
 
 const WHOLE = /^[+-]?\d+$/;

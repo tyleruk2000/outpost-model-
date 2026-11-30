@@ -20,6 +20,7 @@ from modellab.datasets.store import (
     list_datasets,
     read_dataset,
     remove_old_files,
+    split_sample,
 )
 from modellab.datasets.uploads import receive_upload
 from modellab.errors import LabError
@@ -179,6 +180,13 @@ class TextSearch(BaseModel):
     query: str = Field(min_length=1, max_length=200)
     split: Literal["train", "val"] = "train"
     cursor: SearchPage = Field(default_factory=SearchPage)
+
+
+@router.get("/api/datasets/{dataset_id}/sample")
+def sample(dataset_id: str, request: Request, split: Literal["train", "val"] = "val",
+           chars: int = Query(512, ge=1, le=4096)) -> dict:
+    """A bounded prefix of the stored split in Unicode characters."""
+    return split_sample(request.app.state.data_dir, dataset_id, split, chars)
 
 
 @router.post("/api/datasets/{dataset_id}/search")

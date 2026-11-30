@@ -118,9 +118,10 @@ describe("mergeHardware", () => {
     // Carried on a day later: 4 s so far.
     const later = [reading(5, 1000 + day, { elapsed_s: 0, session: "two" }), reading(8, 1004 + day, { elapsed_s: 4, session: "two" })];
     expect(trainingSeconds([...earlier, ...later], 10, "one")).toBe(14);
-    // Readings without elapsed_s: gaps between readings, each at most a few intervals.
+    // Old wall-clock readings cannot separate elapsed session time from downtime.
     const old = [reading(0, 1000), reading(5, 1002), reading(5, 1002 + day), reading(8, 1004 + day)];
-    expect(trainingSeconds(old, 0)).toBe(10);
+    expect(trainingSeconds(old, 0)).toBe(0);
+    expect(summariseSoFar(old, [], "cpu", 9)).toMatchObject({ duration_s: 9, duration_incomplete: true });
   });
 
   it("says what 100% of the processor is on this machine", () => {
@@ -132,10 +133,10 @@ describe("mergeHardware", () => {
   });
 
   it("works out the summary so far like the server does", () => {
-    const summary = summariseSoFar([reading(0, 10), reading(4, 14, { gpu: mps })], [stepRow(1, 100), stepRow(2, 300)], "mps");
+    const summary = summariseSoFar([reading(0, 10, { elapsed_s: 0 }), reading(4, 14, { gpu: mps, elapsed_s: 4 })], [stepRow(1, 100), stepRow(2, 300)], "mps");
     expect(summary).toEqual({ peak_rss_bytes: 0.5 * GB + 4e6, peak_gpu_bytes: 0.3 * GB, mean_tokens_per_s: 150, duration_s: 4, device: "mps" });
     const carriedOn = summariseSoFar([reading(4, 100, { elapsed_s: 0 }), reading(9, 103, { elapsed_s: 3 })], [], "cpu", 60);
-    expect(carriedOn.duration_s).toBe(63);
+    expect(carriedOn).toMatchObject({ duration_s: 60, duration_incomplete: true });
   });
 });
 
@@ -160,7 +161,7 @@ describe("Hardware section", () => {
     renderRun();
     const section = await hardwareSection();
     expect(await section.findByRole("heading", { name: "No hardware readings" })).toBeInTheDocument();
-    expect(section.getByText(/trained before the lab recorded/)).toBeInTheDocument();
+    expect(section.getByText(/did not record any hardware samples/)).toBeInTheDocument();
   });
 
   it("shows the server's error", async () => {
@@ -235,6 +236,28 @@ describe("Hardware section", () => {
     renderRun();
     section = await hardwareSection();
     expect(await section.findByRole("note")).toHaveTextContent("nvidia-smi program, which was not found or did not answer");
+  });
+
+  it("shows unavailable time for legacy readings without a session clock", async () => {
+    fakeFetch(routes([reading(0, 10), reading(1, 86410)]));
+    renderRun();
+    expect(await (await hardwareSection()).findByText("Time unavailable")).toBeInTheDocument();
+  });
+
+  it.each([
+    [75, "At least 75 seconds recorded"],
+    [0.25, "At least 250 milliseconds recorded"],
+    [1, "At least 1 second recorded"],
+    [0.0001, "Under 1 millisecond recorded"],
+  ])("labels an interrupted duration of %s as a lower bound", async (seconds, label) => {
+    const stopped = run({ status: "interrupted", hardware_summary: {
+      device: "cpu", peak_gpu_bytes: null, peak_rss_bytes: null, mean_tokens_per_s: null,
+      duration_s: Number(seconds), duration_incomplete: true,
+    } });
+    fakeFetch(routes([reading(0, 10)], stopped));
+    renderRun();
+    const section = await hardwareSection();
+    expect(await section.findByText(String(label))).toBeInTheDocument();
   });
 
   it("shows the summary kept with a finished run", async () => {

@@ -6,9 +6,9 @@
  * Pure functions, checked against the server: `model/sampling.py` `_next_logits`
  * reads only the last `block_size` tokens of the sequence, so a longer script loses
  * its front. Step n of a reply (from 0) reads the script and the n tokens written
- * before it, then picks a token and appends it, so the token a step picks is read only
- * by the next step: the latest token written has not been read (and a finished reply's
- * last token never is). As a reply streams, the last part (the cue "Model:" that the
+ * before it that fit, then picks a token and appends it for a possible next step.
+ * A finished reply may also supply its final token to a future turn. As a reply
+ * streams, the last part (the cue "Model:" that the
  * reply follows) grows by each token once it is read, and once the window is full each
  * one pushes one more off the front.
  */
@@ -66,7 +66,7 @@ export interface ReplyContext {
   dropped: number;
   /** How many tokens the script itself is, before the reply. */
   scriptTotal: number;
-  /** How many of the reply's tokens were read: all but the latest. */
+  /** Earlier reply tokens before cropping to the window. */
   readWritten: number;
   /** Tokens written but not read: the latest one (0 before any is written). */
   unread: number;
@@ -182,7 +182,7 @@ function lostParts(found: ContextLayout, segments: ContextSegment[], names: Part
 }
 
 /**
- * One sentence, in plain words, on what the model can see of the conversation: the
+ * Explain what the model can see of the conversation: the
  * window, how long the conversation is, and what no longer fits (`segments` are the
  * parts as laid out, `names` theirs).
  */
@@ -203,11 +203,11 @@ export function contextSentence(
     const lost = lostParts(found, segments, names);
     said =
       dropped === 1
-        ? `${opening} the first token, ${lost}, is no longer visible to it. It cannot know it was ever said.`
-        : `${opening} the first ${formatCount(dropped)}, ${lost}, are no longer visible to it. It cannot know they were ever said.`;
+        ? `${opening} the first token, ${lost}, is outside this step’s input.`
+        : `${opening} the first ${formatCount(dropped)}, ${lost}, are outside this step’s input.`;
   }
   if (unread.count === 0) return said;
   return unread.streaming
-    ? `${said} That counts what its latest step read; the token that step wrote is not read yet, and the next step reads it.`
-    : `${said} That counts what its last step read; the token that step wrote, the reply's last, was written but never read.`;
+    ? `${said} The latest step wrote one more token. Another prediction can read it.`
+    : `${said} The last step wrote one more token after reading its input. A later turn can read that token if its script includes it and it fits.`;
 }

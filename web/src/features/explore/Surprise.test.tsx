@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -6,10 +6,12 @@ import type { InspectRequest, KindInfo, RunInfo, SurpriseRequest, SurpriseToken 
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
-import { changeShades, chooseSource, directionOf, formatChance, hardest, NOTHING_BEFORE, PAGE_TOKENS, surpriseShades } from "./Surprise";
+import { changeShades, directionOf, formatChance, hardest, NOTHING_BEFORE, PAGE_TOKENS, surpriseShades } from "./Surprise";
 
 const NEW = "aaaaaaaaaaaa";
 const PREVIEW = "To be, or not";
+const SAMPLE = "/api/datasets/dddddddddddd/sample?split=val&chars=512";
+const TRAIN = "A training passage";
 
 function run(id: string): RunInfo {
   return {
@@ -95,7 +97,9 @@ function routes(requests: SurpriseRequest[], overrides: FakeRoutes = {}): FakeRo
     "/api/source/loss": { body: { name: "loss", file: "server/modellab/model/gpt.py", start_line: 1, code: "# loss" } },
     "/api/runs": { body: [run(NEW)] },
     "/api/kinds": { body: [kind] },
-    "/api/datasets/dddddddddddd": { body: { id: "dddddddddddd", preview: PREVIEW } },
+    "/api/datasets/dddddddddddd": { body: { id: "dddddddddddd", preview: "mixed preview" } },
+    [SAMPLE]: { body: { dataset_id: "dddddddddddd", split: "val", text: PREVIEW, truncated: true } },
+    "/api/datasets/dddddddddddd/sample?split=train&chars=512": { body: { dataset_id: "dddddddddddd", split: "train", text: TRAIN, truncated: false } },
     "POST /api/inspect": inspectRoute(),
     "POST /api/inspect/surprise": surpriseRoute(requests),
     ...overrides,
@@ -139,7 +143,7 @@ describe("Surprise", () => {
     fakeEventSource();
   });
 
-  it("scores the opening of the training text at first, shading each token by its surprise and drawing the first as having nothing to predict it from", async () => {
+  it("scores the opening of the validation split at first, shading each token by its surprise and drawing the first as having nothing to predict it from", async () => {
     const requests: SurpriseRequest[] = [];
     fakeFetch(routes(requests));
     renderAt(`/explore?run=${NEW}`);
@@ -155,7 +159,31 @@ describe("Surprise", () => {
     const view = await panel();
     expect(view).toHaveTextContent("Mean surprise: this is the loss6.50 nats = 9.38 bits");
     expect(view).toHaveTextContent("Uniform guess, ln Vln 10 = 2.30 nats");
-    expect(view).toHaveTextContent("read in 3 windows of 8 tokens starting every 4");
+    expect(view).toHaveTextContent("read in 3 overlapping windows of 8 tokens");
+    expect(view).toHaveTextContent("Tokens scored" + (tokens.length - 1) + " of " + tokens.length);
+  });
+
+  it("keeps the last target when the last scoring window starts before the nominal stride", async () => {
+    const passage = "abcdefghi";
+    fakeFetch(routes([]));
+    renderAt(`/explore?run=${NEW}&ssrc=own&stext=${passage}`);
+    const tokens = within(await strip()).getAllByRole("option");
+    expect(tokens).toHaveLength(9);
+    expect(tokens[0]).toHaveClass("token--unscored");
+    expect(tokens[8]).toHaveAccessibleDescription(/surprise 8\.00 nats/);
+    expect(await panel()).toHaveTextContent("read in 2 overlapping windows of 8 tokens");
+  });
+
+  it("restores the selected sample after an unsubmitted edit", async () => {
+    fakeFetch(routes([]));
+    renderAt(`/explore?run=${NEW}`);
+    await strip();
+    const view = within(await panel());
+    const box = view.getByRole("textbox", { name: "Text to score" });
+    await userEvent.clear(box);
+    await userEvent.type(box, "pending edit");
+    await userEvent.click(view.getByRole("button", { name: "Use the validation text's opening" }));
+    expect(box).toHaveValue(PREVIEW);
   });
 
   it("posts text typed into the box and shades its tokens by surprise", async () => {
@@ -175,13 +203,13 @@ describe("Surprise", () => {
     expect(tokens[4]).toHaveClass("token--heat-8");
     // The two texts are listed with their means, to set side by side.
     const scoredTexts = await within(await panel()).findByRole("table", { name: /Texts scored here/ });
-    expect(scoredTexts).toHaveTextContent("Training text");
+    expect(scoredTexts).toHaveTextContent("Validation text");
     expect(scoredTexts).toHaveTextContent("Your own");
   });
 
   it("uses the prompt when the dataset is gone", async () => {
     const requests: SurpriseRequest[] = [];
-    fakeFetch(routes(requests, { "/api/datasets/dddddddddddd": { status: 404, body: { error: { code: "dataset_not_found", message: "Gone.", hint: null } } } }));
+    fakeFetch(routes(requests, { [SAMPLE]: { status: 404, body: { error: { code: "dataset_not_found", message: "Gone.", hint: null } } } }));
     renderAt(`/explore?run=${NEW}`);
     await strip();
     expect(requests[0]?.text).toBe("Hi!");
@@ -240,14 +268,92 @@ describe("Surprise", () => {
     expect(view).toHaveTextContent("Change in the mean, step 200 less step 100−0.50 nats");
     // The comparison is in the address.
     expect(address().get("scmp")).toBe(`${NEW}:100`);
-    await userEvent.selectOptions(within(view).getByRole("combobox", { name: "Second checkpoint" }), "200");
-    await waitFor(() => expect(requests.at(-1)?.step2).toBe(200));
-    const legend = within(view).getByRole("list", { name: "Latest values" });
-    await waitFor(() => expect(legend).toHaveTextContent("step 200 (comparison)"));
-    expect(within(legend).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(within(view).getByRole("combobox", { name: "Second checkpoint" })).queryByRole("option", { name: /step 200/ })).toBeNull();
     await userEvent.click(within(view).getByRole("button", { name: "Stop comparing" }));
     await strip();
     expect(address().get("scmp")).toBeNull();
+  });
+
+  it.each([`${NEW}:123`, `${NEW}:200`, "deleted:200"])("ignores an unavailable or identical comparison %s", async (choice) => {
+    const requests: SurpriseRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt(`/explore?run=${NEW}&scmp=${choice}`);
+    await strip();
+    expect(requests.at(-1)).toEqual({ run_id: NEW, step: 200, text: PREVIEW });
+    expect(within(await panel()).getByRole("combobox", { name: "Second run" })).toHaveValue("");
+  });
+
+  it("removes unavailable selections after a refreshed run list and a change of first checkpoint", async () => {
+    const requests: SurpriseRequest[] = [];
+    fakeFetch(routes(requests));
+    const { client } = renderAt(`/explore?run=${NEW}&step=200&scmp=${NEW}:100`);
+    await strip("Tokens of the text, shaded by the change in surprise");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checkpoint" }), "100");
+    await strip();
+    expect(requests.at(-1)).toEqual({ run_id: NEW, step: 100, text: PREVIEW });
+    act(() => client.setQueryData(["runs"], [{ ...run(NEW), checkpoints: [200] }]));
+    const view = within(await panel());
+    expect(await view.findByText(/This saved step is no longer available/)).toBeInTheDocument();
+    expect(view.queryByRole("listbox")).toBeNull();
+  });
+
+  it("hides the previous comparison while waiting for another checkpoint", async () => {
+    const other = "bbbbbbbbbbbb";
+    const requests: SurpriseRequest[] = [];
+    fakeFetch(routes(requests, {
+      "/api/runs": { body: [run(NEW), run(other)] },
+      "POST /api/inspect/surprise": (init) => JSON.parse(String(init?.body)).run2 === other
+        ? new Promise(() => undefined) : surpriseRoute(requests)(init),
+    }));
+    renderAt(`/explore?run=${NEW}&scmp=${NEW}:100`);
+    await strip("Tokens of the text, shaded by the change in surprise");
+    const view = within(await panel());
+    await userEvent.selectOptions(view.getByRole("combobox", { name: "Second run" }), other);
+    expect(await view.findByText(/Scoring every token/)).toBeInTheDocument();
+    expect(view.queryByText(/Change in the mean/)).toBeNull();
+    expect(view.queryByRole("listbox")).toBeNull();
+  });
+
+  it("ignores a delayed comparison if its second checkpoint disappears", async () => {
+    const requests: SurpriseRequest[] = [];
+    const other = "bbbbbbbbbbbb";
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    fakeFetch(routes(requests, {
+      "/api/runs": { body: [run(NEW), run(other)] },
+      "POST /api/inspect/surprise": async (init) => {
+        const answer = surpriseRoute(requests)(init);
+        if (requests.at(-1)?.run2 === other) await wait;
+        return answer;
+      },
+    }));
+    const { client } = renderAt(`/explore?run=${NEW}`);
+    await strip();
+    const view = within(await panel());
+    await userEvent.selectOptions(view.getByLabelText("Second run"), other);
+    expect(await view.findByText(/Scoring every token/)).toBeInTheDocument();
+    act(() => client.setQueryData(["runs"], [run(NEW), { ...run(other), checkpoints: [100] }]));
+    await strip();
+    await act(async () => release());
+    expect(view.getByLabelText("Second run")).toHaveValue("");
+    expect(view.queryByText(/Change in the mean/)).toBeNull();
+    expect(view.getByRole("listbox", { name: "Tokens of the text, shaded by surprise" })).toBeInTheDocument();
+  });
+
+  it("shows a failed validation read and retries the same source", async () => {
+    const requests: SurpriseRequest[] = [];
+    let broken = true;
+    fakeFetch(routes(requests, { [SAMPLE]: () => broken
+      ? { status: 409, body: { error: { code: "source_offline", message: "Drive unavailable.", hint: "Reconnect it." } } }
+      : { body: { dataset_id: "dddddddddddd", split: "val", text: PREVIEW, truncated: false } } }));
+    renderAt(`/explore?run=${NEW}`);
+    const view = within(await panel());
+    expect(await view.findByRole("alert")).toHaveTextContent("Reconnect it.");
+    expect(requests).toHaveLength(0);
+    broken = false;
+    await userEvent.click(view.getByRole("button", { name: /try again/i }));
+    await strip();
+    expect(requests[0]?.text).toBe(PREVIEW);
   });
 
   it("sends another run as run2", async () => {
@@ -271,6 +377,44 @@ describe("Surprise", () => {
     expect(await panel()).toHaveTextContent("The prompt is scored as the token ids the panels above read.");
   });
 
+  it("reopens an earlier prompt's exact ids and original text for scoring and reproduction", async () => {
+    const requests: SurpriseRequest[] = [];
+    const snippets: unknown[] = [];
+    fakeFetch(routes(requests, {
+      "POST /api/inspect/surprise": init => {
+        const body = JSON.parse(String(init?.body)) as SurpriseRequest;
+        const encoded = body.ids ? "ab" : body.text;
+        const result = surpriseRoute([])({ body: JSON.stringify({ ...body, text: encoded }) });
+        requests.push(body);
+        result.body.tokens.forEach((item, index) => { item.token.id = body.ids?.[index] ?? 9; });
+        return result;
+      },
+      "POST /api/snippets/surprise": init => {
+        snippets.push(JSON.parse(String(init?.body)));
+        return { body: { name: "surprise", code: "print(1)", expects: "Prints the score." } };
+      },
+    }));
+    renderAt(`/explore?run=${NEW}&text=ab&ids=6,7&ssrc=prompt`);
+    await strip();
+    const prompt = screen.getByRole("textbox", { name: "Prompt" });
+    await userEvent.clear(prompt);
+    await userEvent.type(prompt, "Hello");
+    await userEvent.click(screen.getByRole("button", { name: "Run the prompt" }));
+    await waitFor(() => expect(requests.at(-1)?.text).toBe("Hello"));
+    // Changing checkpoint also ensures the reopened measurement needs its own request.
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checkpoint" }), "100");
+    const view = within(await panel());
+    const old = within(await view.findByRole("table", { name: /Texts scored here/ })).getByRole("row", { name: /^ab / });
+    await userEvent.click(within(old).getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 100, ids: [6, 7] }));
+    expect(view.getByLabelText("Text to score")).toHaveValue("ab");
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("Hello");
+    await userEvent.click(view.getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(snippets.at(-1)).toMatchObject({ ids: [6, 7], step: 100 }));
+    await userEvent.click(view.getByRole("button", { name: "Use the prompt" }));
+    await waitFor(() => expect(view.getByLabelText("Text to score")).toHaveValue("Hello"));
+  });
+
   it("keeps a text of one's own in the address, and the scored texts when the checkpoint changes", async () => {
     const requests: SurpriseRequest[] = [];
     fakeFetch(routes(requests));
@@ -278,11 +422,11 @@ describe("Surprise", () => {
     await waitFor(() => expect(requests[0]).toEqual({ run_id: NEW, step: 200, text: "Hello" }));
     await strip();
     await userEvent.click(within(await panel()).getByRole("button", { name: "Use the training text's opening" }));
-    await waitFor(() => expect(requests.at(-1)?.text).toBe(PREVIEW));
+    await waitFor(() => expect(requests.at(-1)?.text).toBe(TRAIN));
     expect(address().get("ssrc")).toBe("training");
     expect(address().get("stext")).toBeNull();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checkpoint" }), "100");
-    await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 100, text: PREVIEW }));
+    await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 100, text: TRAIN }));
     const scoredTexts = await within(await panel()).findByRole("table", { name: /Texts scored here/ });
     await waitFor(() => expect(within(scoredTexts).getAllByRole("row")).toHaveLength(4));
     expect(scoredTexts).toHaveTextContent("step 100");
@@ -297,7 +441,7 @@ describe("Surprise", () => {
     const tokens = within(await strip()).getAllByRole("option");
     expect(tokens).toHaveLength(PAGE_TOKENS);
     const view = await panel();
-    expect(view).toHaveTextContent("so it was read in 374 windows of 8 tokens starting every 4");
+    expect(view).toHaveTextContent("read in 374 overlapping windows of 8 tokens");
     expect(view).toHaveTextContent("Tokens 1–1,000 of 1,500");
     await userEvent.click(within(view).getByRole("button", { name: "Next tokens" }));
     expect(view).toHaveTextContent("Tokens 1,001–1,500 of 1,500");
@@ -344,8 +488,6 @@ describe("Surprise's arithmetic", () => {
     expect(changeShades(tokens, second, 1, { ...later, sign: -1 }).map((shade) => shade.step)).toEqual([null, 0, 0, 0]);
     expect(directionOf("r", 200, { runId: "r", step: 100 }, "x")).toMatchObject({ sign: -1, from: "step 100", to: "step 200" });
     expect(directionOf("r", 100, { runId: "r", step: 200 }, "x")).toMatchObject({ sign: 1, from: "step 100", to: "step 200" });
-    expect(chooseSource("own", null, "p")).toBe("training");
-    expect(chooseSource("training", null, null)).toBe("prompt");
     expect(hardest(tokens)).toEqual([3, 2, 1]);
     expect(formatChance(0.123)).toBe("12.3%");
     expect(formatChance(0.00001)).toBe("1 in 100,000");

@@ -323,7 +323,7 @@ def resolve_inside(root: Path, relative: str) -> Path:
 
 # Names Windows keeps for devices, with or without an extension: a file named so cannot
 # be made there, and copying the dataset folder to Windows would fail.
-_RESERVED_NAME = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?", re.IGNORECASE)
+_RESERVED_NAME = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]) *(\..*)?", re.IGNORECASE)
 _LONGEST_NAME = 100
 
 

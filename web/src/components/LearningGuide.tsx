@@ -4,6 +4,20 @@ import { learningSteps, type LearningTopic } from "../content/learning";
 import "./LearningGuide.css";
 import { LearningFlow } from "./LearningFlow";
 import { learningFlows } from "../content/learningFlows";
+import { guideForScreen } from "../features/guides/guideSlugs";
+
+const guideLabels = {
+  datasets: "Read how to prepare your first dataset",
+  tokenisers: "Read how to make and try a tokeniser",
+  train: "Read how to set up your first run",
+  runs: "Read how to compare saved steps and runs",
+  explore: "Read how to explore one checkpoint",
+  chat: "Read how Chat generates a reply",
+  map: "Read the application stack guide",
+  downloads: "Read the downloads and tasks guide",
+  storage: "Read the storage and training time guide",
+  resources: "Read about the tools by topic",
+} satisfies Record<Exclude<LearningTopic, "settings">, string>;
 
 /** Orientation stays visible; optional depth does not bury the playground controls. */
 export function LearningGuide({ topic }: { topic: LearningTopic }) {
@@ -27,5 +41,6 @@ export function LearningGuide({ topic }: { topic: LearningTopic }) {
       <summary>Understand the steps, try an experiment and connect it to a real app</summary>
       <div className="learning-guide__detail">{explanation}</div>
     </details> : explanation}
+    {topic === "settings" ? null : <Link to={guideForScreen[topic]}>{guideLabels[topic]}</Link>}
   </section>;
 }

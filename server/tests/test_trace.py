@@ -239,6 +239,19 @@ def test_notes_are_built_from_the_numbers():
     assert f"{active} of the 256" in gelu["note"]
 
 
+def test_layer_norm_of_a_constant_stream_reports_zero_spread_before_learned_adjustment():
+    gpt = adapter(use_position=False)
+    layer_norm = gpt.model.blocks[0].ln_1
+    with torch.no_grad():
+        gpt.model.tok_emb.weight.fill_(2)
+        layer_norm.bias.fill_(0.25)
+    step = by_id(trace(gpt, ids(), 0, 0), "ln1")[0]
+    assert step["inputs"][0]["values"] == [2.0] * gpt.model.config.n_embd
+    assert step["output"]["values"] == [0.25] * gpt.model.config.n_embd
+    assert "square root of variance plus epsilon" in step["note"]
+    assert "spread 0.00 before the learned scale and shift" in step["note"]
+
+
 @pytest.mark.serial
 def test_large_values_are_capped_and_rounded():
     medium = GPTAdapter(GPT(GPTConfig(vocab_size=TOKENISER.vocab_size, **PRESETS["medium"])).eval(), TOKENISER)
@@ -359,7 +372,9 @@ def test_a_token_that_sees_only_itself_is_described_plainly(prompt, position):
 def test_the_mask_note_counts_what_is_masked_and_what_remains(length, position, expected):
     prompt = ids()[:length]
     assert len(prompt) == length
-    for step in by_id(trace(adapter(), prompt, position, 0), "mask"):
+    masks = by_id(trace(adapter(), prompt, position, 0), "mask")
+    assert masks
+    for step in masks:
         assert step["note"] == expected
 
 

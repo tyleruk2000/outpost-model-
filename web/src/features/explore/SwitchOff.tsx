@@ -34,12 +34,14 @@ const MODE_WORDS: Record<AblationMode, string> = { zero: "zeros", mean: "its ave
 export interface SwitchOffControlsProps {
   arch: ArchInfo;
   off: SwitchedOff[];
+  /** The server's odds response confirms the selected edits were applied. */
+  applied: boolean;
   mode: AblationMode;
   onChange: (off: SwitchedOff[]) => void;
   onMode: (mode: AblationMode) => void;
 }
 
-export function SwitchOffControls({ arch, off, mode, onChange, onMode }: SwitchOffControlsProps) {
+export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }: SwitchOffControlsProps) {
   const name = useId();
   // Shown at once: the address, which holds the mode, catches up a moment later.
   const [shownMode, setShownMode] = useState(mode);
@@ -50,21 +52,23 @@ export function SwitchOffControls({ arch, off, mode, onChange, onMode }: SwitchO
   const hasMlp = arch.has_mlp !== false;
 
   const cell = (part: SwitchedOff) => {
-    const pressed = isOff(off, part);
-    // A part inside a block that is off goes back on with the block.
+    const selected = isOff(off, part);
+    const effect = selected && applied;
+    const state = effect ? "now off" : selected ? "selected, still on" : "now on";
+    // Remove a whole-block selection using its own control.
     const inBlock = part.kind !== "block" && off.some((one) => one.kind === "block" && one.layer === part.layer);
     return (
       <td key={`${part.kind}-${part.kind === "head" ? part.head : ""}`}>
         <button
           type="button"
-          className={pressed ? "switch-grid__toggle switch-grid__toggle--off" : "switch-grid__toggle"}
+          className={`switch-grid__toggle${effect ? " switch-grid__toggle--off" : selected ? " switch-grid__toggle--selected" : ""}`}
           // The visible state is in the name too ("…, now off"), and why a toggle cannot be used.
-          aria-label={`${switchName(part)}, now ${pressed ? "off" : "on"}${inBlock ? `, with block ${part.layer + 1}` : ""}`}
-          aria-pressed={pressed}
+          aria-label={`${switchName(part)}, ${state}${inBlock ? `, with block ${part.layer + 1}` : ""}`}
+          aria-pressed={selected}
           disabled={inBlock}
           onClick={() => onChange(toggle(off, part))}
         >
-          {pressed ? "off" : "on"}
+          {effect ? "off" : selected ? "Selected" : "on"}
         </button>
       </td>
     );
@@ -103,8 +107,8 @@ export function SwitchOffControls({ arch, off, mode, onChange, onMode }: SwitchO
       </TableScroll>
       {blocksOff.length ? (
         <p className="explore-panel__note">
-          The heads{hasMlp ? " and MLP" : ""} of {blocksOff.length === 1 ? "block" : "blocks"} {listed(blocksOff.map(String))} are off with the whole block, so they
-          cannot be chosen one by one; switch the block back on and every part of it comes back.
+          The heads{hasMlp ? " and MLP" : ""} of {blocksOff.length === 1 ? "block" : "blocks"} {listed(blocksOff.map(String))}
+          {applied ? " are off with the whole block. Switch the block back on to restore them." : " are selected with the whole block. Remove the block selection to choose them one by one."}
         </p>
       ) : null}
       {hasMlp ? null : (
@@ -154,24 +158,25 @@ export function DamagedBanner({ inputs, position, ablation, notes, onPutBack }: 
   // The odds panel shares this request while its sampling controls are at their defaults.
   const query = useQuery({ ...oddsQuery(inputs, position, 1, null, ablation), placeholderData: keepPreviousData });
   const asked = ablation.components.length;
-  const echo = query.data?.result.ablation;
+  const echo = query.isPlaceholderData || query.isError ? undefined : query.data?.result.ablation;
   const effect = echo ? appliedEffect(echo) : null;
 
   return (
     <section className="damaged" aria-labelledby={heading}>
       <div className="damaged__top">
         <h2 className="damaged__title" id={heading}>
-          The model is damaged
+          {echo ? "The model is damaged" : "Requested model edits"}
         </h2>
         <button type="button" className="button button--small" onClick={onPutBack}>
           Put everything back
         </button>
       </div>
       <p>
-        <span className="num">{formatCount(asked)}</span> {asked === 1 ? "part" : "parts"} switched off, each replaced by {MODE_WORDS[ablation.mode]}. The next-token odds and Step
-        through use the damaged model; the other panels, the attribution bars and Compare show the whole model.
+        <span className="num">{formatCount(asked)}</span> {asked === 1 ? "part" : "parts"} {echo ? "switched off" : "selected"}, each {echo ? "replaced" : "to be replaced"} by {MODE_WORDS[ablation.mode]}.
+        {echo ? "The next-token odds and Step through use these edits. " : ""}
+        The other panels, the attribution bars and Compare show the whole model.
       </p>
-      <ul className="damaged__parts" aria-label="Switched off">
+      <ul className="damaged__parts" aria-label={echo ? "Switched off" : "Requested edits"}>
         {ablation.components.map((part) => (
           <li key={partName(part)} className="damaged__part">
             {partName(part)}
@@ -183,12 +188,12 @@ export function DamagedBanner({ inputs, position, ablation, notes, onPutBack }: 
           {note}
         </p>
       ))}
-      {query.isPending ? (
+      {query.isPending || query.isPlaceholderData ? (
         <Loading label="Asking the server what it switched off" />
       ) : query.isError ? (
         <ErrorState error={query.error} retry={() => void query.refetch()} />
       ) : echo && effect ? (
-        <div className={query.isPlaceholderData ? "damaged__echo damaged__echo--stale" : "damaged__echo"}>
+        <div className="damaged__echo">
           <p>
             {echo.mode === "mean" ? "The server replaced " : "The server switched off "}
             {countApplied(effect.changed)} (<span className="num">{formatCount(effect.changed.length)}</span> {effect.changed.length === 1 ? "part" : "parts"})

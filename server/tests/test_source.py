@@ -62,6 +62,16 @@ def test_dataset_reader_shows_how_files_are_routed(lab):
     assert "table_text(data, kind, encoding, text_column)" in code
 
 
+def test_timeline_alignment_excerpt_contains_the_rotation_calculation(lab):
+    response = lab.client.get("/api/source/timeline_align")
+    assert response.status_code == 200
+    excerpt = response.json()
+    assert excerpt["file"] == "server/modellab/inspect/timeline.py"
+    assert excerpt["code"].startswith("def align(")
+    assert "torch.linalg.svd(cross)" in excerpt["code"]
+    assert "points @ (u @ vt)" in excerpt["code"]
+
+
 def test_unknown_name_is_not_found(lab):
     response = lab.client.get("/api/source/no_such_thing")
     assert response.status_code == 404

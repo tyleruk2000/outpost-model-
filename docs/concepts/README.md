@@ -17,10 +17,17 @@ commonly have.
 | 7 | [Sampling](sampling.md) | How a trained model writes: temperature, top-k, one random pick. | Explore, Next-token odds and Step through; Chat | `model/sampling.py` |
 | 8 | [The key-value cache](kv-cache.md) | Keeping earlier keys and values so each step runs one token. | Explore, Step through | `model/sampling.py`, `model/gpt.py` |
 | 9 | [Context](context.md) | Everything the model can see, re-sent each time; what does not fit is dropped. | Chat | `chat/routes.py`, `model/sampling.py` |
+| 10 | [Following one token](following-one-token.md) | Follow a saved checkpoint’s real calculations in order. | Explore → Walkthrough | `inspect/trace.py`, `model/gpt.py` |
+| 11 | [Neurons, layers and the MLP](neurons.md) | Multiply one input vector by a neuron’s weights and apply GELU. | Learning path; Explore → Neurons | `inspect/neuron_lesson.py`, `model/gpt.py` |
+| 12 | [One training step](one-training-step.md) | Follow one batch through loss, gradients and a weight update. | Runs → One step | `training/one_step.py`, `training/loop.py` |
+| 13 | [Attribution and ablation](attribution-and-ablation.md) | Split up a score or recompute after switching a component off. | Explore → Which parts made the answer | `inspect/attribution.py`, `model/edits.py` |
+| 14 | [Surprise](surprise.md) | Read the probability the model gave each actual next token. | Explore → Surprise | `inspect/surprise.py` |
+| 15 | [GPU infrastructure](gpu-infrastructure.md) | Relate arrays and processor work to memory, bandwidth and timing. | Runs → Hardware and Where the time goes | `hardware.py`, `training/timing.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside
 them.
 
-New to all of it? Read the [walkthrough](../walkthrough.md) first, with the app open,
-then these in order. Unfamiliar words are in the [glossary](../glossary.md).
+Start with the [Learning path](http://127.0.0.1:8321/learn) or follow the
+[walkthrough](../walkthrough.md) with the app open. Use the
+[glossary](../glossary.md) to look up new terms.

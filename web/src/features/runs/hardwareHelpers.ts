@@ -90,31 +90,17 @@ export function useRunHardware(id: string) {
   return query;
 }
 
-/** The longest gap between two readings counted as training time: a few sample intervals. */
-const MAX_GAP_S = 6;
-
-/**
- * Seconds spent training: the earlier sessions' time as the server kept it
- * (`earlierSeconds`, from the summary it wrote when the run last ended, which took in
- * up to `countedSession`), plus the current session's, from the latest reading's
- * `elapsed_s`. Just after a carry-on, before the new session's first reading, the
- * latest reading is from the session already counted, and adds nothing. Readings
- * from before `elapsed_s` was recorded fall back to adding the gaps between
- * readings, each at most `MAX_GAP_S`, so time a run sat stopped is never counted.
- */
-export function trainingSeconds(rows: RunHardwareRow[], earlierSeconds: number, countedSession: string | null = null): number {
+/** The elapsed time added by the latest sample. Legacy rows can lack a clock
+ * or the session id needed to tell whether a stored summary already counted it. */
+function additionalSeconds(rows: RunHardwareRow[], earlierSeconds: number, countedSession: string | null): number | null {
   const last = rows[rows.length - 1];
-  if (last === undefined) return earlierSeconds;
-  if (last.elapsed_s !== undefined) {
-    const counted = last.session !== undefined && last.session === countedSession;
-    return earlierSeconds + (counted ? 0 : last.elapsed_s);
-  }
-  let total = 0;
-  for (let index = 1; index < rows.length; index++) {
-    const gap = (rows[index] as RunHardwareRow).t - (rows[index - 1] as RunHardwareRow).t;
-    if (gap > 0) total += Math.min(gap, MAX_GAP_S);
-  }
-  return total;
+  if (!last || last.session === countedSession) return 0;
+  if (last.elapsed_s === undefined || (!last.session && earlierSeconds > 0)) return null;
+  return last.elapsed_s;
+}
+
+export function trainingSeconds(rows: RunHardwareRow[], earlierSeconds: number, countedSession: string | null = null): number {
+  return earlierSeconds + (additionalSeconds(rows, earlierSeconds, countedSession) ?? 0);
 }
 
 /**
@@ -128,6 +114,7 @@ export function summariseSoFar(
   device: string,
   earlierSeconds = 0,
   countedSession: string | null = null,
+  durationIncomplete = false,
 ): HardwareSummary {
   let peakRss: number | null = null;
   let peakGpu: number | null = null;
@@ -146,11 +133,13 @@ export function summariseSoFar(
       counted += 1;
     }
   }
+  const additional = additionalSeconds(rows, earlierSeconds, countedSession);
   return {
     peak_rss_bytes: peakRss,
     peak_gpu_bytes: peakGpu,
     mean_tokens_per_s: counted > 0 ? counted / secondsPerToken : null,
-    duration_s: trainingSeconds(rows, earlierSeconds, countedSession),
+    ...(durationIncomplete || additional === null ? { duration_incomplete: true } : {}),
+    duration_s: earlierSeconds + (additional ?? 0),
     device,
   };
 }

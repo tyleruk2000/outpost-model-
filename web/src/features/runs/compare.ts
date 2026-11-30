@@ -196,6 +196,10 @@ function largestRise(losses: number[]): number {
 /** The measured numbers the losses can give; the rest need the text, the gradients or the time. */
 export const LOSS_MEASURES = new Set(["val_loss", "train_loss", "first_val_loss", "best_val_loss", "val_rise_from_best", "largest_rise", "early_rise"]);
 
+export function isRiseMeasure(metric: string): boolean {
+  return metric === "largest_rise" || metric === "early_rise";
+}
+
 /** Four decimals, as the calibration keeps every number before checking it. */
 function fourDecimals(value: number | null): number | null {
   return value === null ? null : Math.round(value * 1e4) / 1e4;
@@ -213,12 +217,13 @@ export function measureOf(metric: string, losses: RunLosses): number | null {
 
 /**
  * A run's number as the calibration judges a run that broke down (`metric`): from the
- * evaluations it made before it did, and infinitely high where it never got as far as
- * one. Numbers the losses cannot give stay null.
+ * losses recorded before failure. Calibration counts absent evaluation measures as
+ * infinite, and starts the largest-rise calculation at zero even with no step losses.
+ * Numbers the losses cannot give stay null.
  */
 export function brokenMeasureOf(metric: string, losses: RunLosses): number | null {
   if (!LOSS_MEASURES.has(metric)) return null;
-  return measureOf(metric, losses) ?? Number.POSITIVE_INFINITY;
+  return measureOf(metric, losses) ?? (isRiseMeasure(metric) ? 0 : Number.POSITIVE_INFINITY);
 }
 
 function rawMeasure(metric: string, losses: RunLosses): number | null {

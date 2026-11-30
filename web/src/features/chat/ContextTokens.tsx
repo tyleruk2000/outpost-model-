@@ -2,7 +2,7 @@
  * The exact tokens the model read for one reply, at its latest step: the prompt's ids,
  * as the server gave them, then the reply's tokens written before that step, split
  * where the window starts (the tokens before it are shown apart, as no longer visible
- * to the model); and apart again, the token that step wrote, which no step has read.
+ * to the model); and apart again, the token written by that step.
  *
  * The prompt event gives ids without their text, so the model's vocabulary is fetched
  * once (per checkpoint) to show each id as the token it is.
@@ -45,7 +45,7 @@ export function ContextTokens({ runId, checkpoint, reply, replyNumber, context }
 
   const table = vocab.data;
   const named = (id: number): Token => table[id] ?? { id, text: "�" };
-  // The latest step read every token written before it; the one it wrote, no step has.
+  // Include all earlier tokens before taking the part of the sequence that fit.
   const readWritten = Math.max(0, reply.steps.length - 1);
   const all: Token[] = [...reply.promptIds.map(named), ...reply.steps.slice(0, readWritten).map((step) => step.token)];
   const unread = reply.steps.slice(readWritten).map((step) => step.token);
@@ -58,7 +58,7 @@ export function ContextTokens({ runId, checkpoint, reply, replyNumber, context }
   return (
     <div className="chat-context-tokens">
       <p className="chat-prompt__caption">
-        Every token the model read for reply {formatCount(replyNumber)} at its latest step, each with its id: the script, then the reply's own tokens (marked generated) written before that step. Spaces are drawn as ␣, new lines as ↵.
+        The script and earlier reply tokens for the latest step of reply {formatCount(replyNumber)}, with each token's ID. The window shows the part used in that prediction. Spaces are drawn as ␣ and new lines as ↵.
       </p>
       {gone.length > 0 ? (
         <div className="chat-context-tokens__part chat-context-tokens__part--gone">
@@ -76,8 +76,8 @@ export function ContextTokens({ runId, checkpoint, reply, replyNumber, context }
       </div>
       {unread.length > 0 ? (
         <div className="chat-context-tokens__part">
-          <h3 className="chat-context-tokens__title">{streaming ? "Written, not read yet: the next step reads it" : "Written, never read: the reply's last token"}</h3>
-          <TokenStrip tokens={unread} marks={generatedMarks(0, unread.length)} label={`Written, not read, in reply ${formatCount(replyNumber)}`} />
+          <h3 className="chat-context-tokens__title">{streaming ? "Token just written by this step" : "Final token of this reply"}</h3>
+          <TokenStrip tokens={unread} marks={generatedMarks(0, unread.length)} label={`Written at the latest step of reply ${formatCount(replyNumber)}`} />
         </div>
       ) : null}
     </div>

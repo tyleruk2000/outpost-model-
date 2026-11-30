@@ -50,6 +50,18 @@ teaching code has its docstrings and no black boxes.
 
 Before proposing a change, run all three, plus `cd web && pnpm build`.
 
+For changes to the optional standard-tools examples, run their separate
+suite as well. Install and run from the repository root:
+
+```sh
+(cd examples/standard_tools && uv sync --locked --python 3.13)
+(cd examples/standard_tools && uv run --locked --offline pytest -q)
+```
+
+The first install can download Python packages. Keep this environment separate
+from the server. The tests exercise from-scratch training and adaptation with
+local files in fresh processes. [Standard-tools guide](docs/standard-tools.md)
+
 ## No black boxes
 
 The model (`server/modellab/model`), the tokenisers (`tokenisers`) and the training
@@ -62,6 +74,10 @@ every step. PyTorch may supply tensors, autograd, `nn.Linear`, `nn.Embedding`,
 
 Readability beats speed everywhere in this code. A faster version that a learner cannot
 follow is not an improvement here.
+
+The independent [standard-tools project](examples/standard_tools/README.md)
+uses standard model and tokeniser libraries as its teaching subject. The
+hand-written server keeps its existing dependency and teaching boundaries.
 
 ## The comment standard for teaching code
 
@@ -83,6 +99,12 @@ In `model/`, `tokenisers/` and `training/`:
   "optimiser", "colour"), sentence case in headings and labels.
 
 ## Source excerpts
+
+Learner documents under `docs/` and the project's reader documents appear in
+**Guides** from bundled Markdown. Add new learner documents to the catalogue
+and include links back to the screen and the actual code. Use simple Mermaid
+flowcharts with a text description and leave measured results tied to a
+saved run or a recorded experiment. Add any new teaching term to the glossary.
 
 Each screen shows the code that does what it explains. The code is marked in place:
 

@@ -71,6 +71,17 @@ function lastOf<T>(rows: RunHardwareRow[], read: (row: RunHardwareRow) => T | nu
   return null;
 }
 
+function sessionTime(summary: HardwareSummary): string {
+  const seconds = summary.duration_s;
+  if (!summary.duration_incomplete) return formatDuration(seconds);
+  if (seconds <= 0) return "Time unavailable";
+  const subsecond = seconds < 1;
+  const value = Math.floor(subsecond ? seconds * 1000 : seconds);
+  if (value === 0) return "Under 1 millisecond recorded";
+  const unit = subsecond ? "millisecond" : "second";
+  return `At least ${formatCount(value)} ${unit}${value === 1 ? "" : "s"} recorded`;
+}
+
 function Figures({ summary, live, rows }: { summary: HardwareSummary; live: boolean; rows: RunHardwareRow[] }) {
   const peak = (what: string) => (live ? `${what[0]?.toUpperCase()}${what.slice(1)}, peak so far` : `Peak ${what}`);
   const threads = lastOf(rows, (row) => row.threads);
@@ -83,8 +94,8 @@ function Figures({ summary, live, rows }: { summary: HardwareSummary; live: bool
         <dd>{trainingDeviceName(summary.device)}</dd>
       </div>
       <div>
-        <dt>{live ? "Training for" : "Time training"}</dt>
-        <dd className="num">{formatDuration(summary.duration_s)}</dd>
+        <dt>{live ? "Session time so far" : "Session time"}</dt>
+        <dd className="num">{sessionTime(summary)}</dd>
       </div>
       <div>
         <dt>Mean speed</dt>
@@ -241,7 +252,7 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
         <div className="run-chart">
           <h3 className="hardware__title">Free disk</h3>
           <LineChart series={disk} xLabel="Step" yLabel={`Free disk (${diskUnit.unit})`} formatY={formatFine} height={150} />
-          <p className="run-chart__note">Free space on the disk holding {externalWeights ?? "Lab data folder"}, where this run saves its checkpoints and snapshots. The lab warns below three checkpoints’ worth of space and saves one last checkpoint before stopping below two.</p>
+          <p className="run-chart__note">Free space on the disk holding {externalWeights ?? "Lab data folder"}, where this run saves its checkpoints and snapshots. Once it knows a checkpoint’s size, the lab warns below three checkpoints’ worth of space and requests a stop below two. The GPT tries to save any unsaved steps.</p>
         </div>
       </div>
     </>
@@ -268,6 +279,7 @@ export function Hardware({ run, steps }: HardwareProps) {
             run.hardware_summary?.device ?? device,
             run.hardware_summary?.duration_s ?? 0,
             run.hardware_summary?.session ?? null,
+            run.hardware_summary?.duration_incomplete,
           )),
     [live, run.hardware_summary, rows, steps, device],
   );
@@ -277,10 +289,13 @@ export function Hardware({ run, steps }: HardwareProps) {
     body = hardware.isError ? <ErrorState error={hardware.error} retry={() => void hardware.refetch()} /> : <Loading label="Loading the hardware readings" />;
   } else if (rows.length === 0) {
     body = (
-      <Empty
-        title={live ? "No readings yet" : "No hardware readings"}
-        hint={live ? "The first arrives within two seconds of the run starting, and one every two seconds after." : "This run was trained before the lab recorded what the machine was doing."}
-      />
+      <>
+        {run.hardware_summary && <Figures summary={summary} live={live} rows={rows} />}
+        <Empty
+          title={live ? "No readings yet" : "No hardware readings"}
+          hint={live ? "While the sampler is running, it takes a reading every two seconds." : "The lab did not record any hardware samples for this run."}
+        />
+      </>
     );
   } else {
     body = (

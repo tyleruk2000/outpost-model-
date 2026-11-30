@@ -11,7 +11,7 @@
  * here with the very tokens the model read and wrote, which the text would not always
  * cut back into (`text` comes too, for the prompt box).
  *
- * Surprise keeps what it scores and what it compares with: `ssrc=training|prompt|own`,
+ * Surprise keeps what it scores and what it compares with: `ssrc=validation|training|prompt|own|history`,
  * `stext=<text>` for a text of one's own (short enough for an address), and
  * `scmp=<run>:<step>` for the second checkpoint. Neurons keeps the open one:
  * `nlayer=<n>&neuron=<n>`, both counted from 0 as the server counts them.
@@ -45,7 +45,7 @@ export interface ExploreParams {
   off: string | null;
   /** What replaces them: "mean" for their average; null for zeros, the default. */
   mode: "mean" | null;
-  /** What Surprise scores: the training text's opening, the prompt, or a text of one's own (`stext`); null for the default. */
+  /** What Surprise scores: a validation or training sample, the prompt, or a text of one's own (`stext`); null for the default. */
   ssrc: SurpriseSource | null;
   stext: string | null;
   /** The checkpoint Surprise compares with, as `<run>:<step>`; null for none. */
@@ -55,7 +55,7 @@ export interface ExploreParams {
   neuron: number | null;
 }
 
-export const SURPRISE_SOURCES = ["training", "prompt", "own"] as const;
+export const SURPRISE_SOURCES = ["validation", "training", "prompt", "own", "history"] as const;
 export type SurpriseSource = (typeof SURPRISE_SOURCES)[number];
 
 /** `run:step` as its parts; null unless it is an id, a colon and a whole number. */

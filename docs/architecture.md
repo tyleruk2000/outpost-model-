@@ -8,84 +8,73 @@ made along the way, is in
 
 ## Processes and data flow
 
-```
-Browser: React + TypeScript web app (web/), built by Vite
-   │   HTTP JSON for actions and inspection
-   │   one SSE stream (/api/events) for live events
-   │   SSE responses from /api/generate and /api/chat
-   ▼
-One Python process, bound to 127.0.0.1 (server/modellab/)
-   ├── FastAPI app (app.py): every route, error handling, and the built web app
-   ├── event bus (events.py): in-process publish/subscribe, fanned out to SSE streams
-   ├── training worker thread (training/worker.py): at most one run at a time
-   ├── download threads (downloads/service.py): a queue, and one thread per transfer
-   └── tokeniser processes (tokenisers/bpe_process.py): one child process per byte-pair
-       tokeniser being trained, each watched by a thread (tokenisers/store.py)
-          │
-          ▼
-   data directory: plain files (MODELLAB_DATA, default <repo>/data)
+```mermaid
+flowchart TD
+  accTitle: Model lab processes and files
+  A[Browser and bundled guides] --> B[FastAPI server]
+  B --> C[Training worker and saved run queue]
+  B --> D[Background data, token and download work]
+  B --> E[CPU inspection and generation]
+  C --> F[Local run records and selected file locations]
+  D --> F
+  F --> E
 ```
 
-There is one server process (plus a short-lived child while a byte-pair tokeniser
-trains). `scripts/start.sh` builds the web app into `web/dist` and starts the server,
-which serves both the API (under `/api`) and the built app on `http://127.0.0.1:8321`
-(or `PORT`). Three environment variables configure it: `MODELLAB_DATA` (the data
-folder), `PORT` (8321 by default) and `MODELLAB_THREADS` (how many CPU threads PyTorch
-may use; half the CPUs by default). In development, `scripts/dev.sh` runs the server and
-Vite's dev server on `:5173`, which forwards `/api` to the server, so the browser only
-ever talks to one origin on this machine.
+`scripts/start.sh` builds the React and TypeScript web app into `web/dist`.
+FastAPI serves it with the JSON API at `/api` and a shared server-sent event
+stream at `/api/events`. Generation and Chat have their own response streams.
+The default listener is `127.0.0.1:8321`. `PORT` changes the port,
+`MODELLAB_DATA` selects the catalogue folder and `MODELLAB_THREADS` controls
+the PyTorch CPU thread budget. In development, `scripts/dev.sh` uses Vite on
+port 5173 to serve the browser and forward API calls to port 8321.
 
-A typical journey through the code:
+1. **Datasets.** The source request can name folders, uploads, pasted text,
+   the sample, a URL, public texts, Hub Parquet rows, a bounded site crawl,
+   an Outpost library, a Model lab dataset export or a ZIM archive. The
+   pipeline extracts text, records skips, optionally cleans it, and writes
+   or links training and validation records. Local folder text can be read
+   in place or copied. Large or remote builds run in background work, with
+   a child process for file reading and decoding where needed. Only ready
+   datasets can supply training. A build can be cancelled or retried.
+   [Data pipeline](data-pipeline.md)
+2. **Tokenisers.** The character tokeniser learns its IDs in the request
+   for training splits of up to 50 million characters. A larger split
+   returns a tokeniser in the training state while a background thread
+   finishes it. Byte-pair tokeniser training runs in a child process, watched
+   by a server thread. It reports progress and writes the finished rules.
+   The dataset and tokeniser pair can also produce reusable encoded shards.
+3. **Training.** The worker validates settings, prepares the token sources and
+   hands a `TrainContext` to the run’s model kind. One run owns the training
+   slot at a time. A paused run still owns it. Waiting runs are persisted
+   as `queued` and start in queue order when the worker can run them. Kept
+   checkpoints supply optimiser and batch state for continuing. The worker
+   records step, evaluation, checkpoint and status events. Hardware and
+   optional phase timings have their own readings.
+4. **Explore.** Inspection opens a saved step through the model kind’s
+   CPU adapter. Requests ask for specific captured values or run a bounded
+   calculation such as Walkthrough, attribution, ablation, Surprise or
+   Timeline. The neuron index is a separate background task. The Learning
+   path’s neuron arithmetic follows one real MLP row from one saved GPT.
+5. **Generation.** Step through and Chat reuse a saved model. Each event
+   supplies one token, candidates and work done. Chat also returns the
+   exact script and retained context. Settings can expose a separate
+   OpenAI-compatible chat API under `/v1`.
 
-1. **Datasets.** `POST /api/datasets` reads its sources (`datasets/sources.py`): folders
-   (`.md`, `.txt`, `.html`, `.htm` and `.pdf`, and any other extension named, as plain
-   text), files sent to `POST /api/uploads`, pasted text, the built-in
-   `datasets/sample.txt`, a web address (`fetch.py`), one of a few public texts, or one
-   split of a dataset on the Hugging Face Hub (`hub.py`: the text columns of its rows,
-   from the Hub's own Parquet conversion, a file at a time, decoded with `pyarrow` in
-   the child process, stopping at `max_bytes` and recording "first N rows of M"). HTML
-   keeps its text; a PDF's text layer is read (a scan is skipped with that reason);
-   anything that is not text is skipped with a reason (`extract.py`). Each file is split
-   90/10, and characters, words and lines are counted. Source folders are only ever
-   read. A small dataset (no PDF, no download, at most 5 MB) is made in the request
-   (`builds.py`); any other is listed at once as "building", downloads on a background
-   thread and reads its files in a child process (`build_process.py`: a memory cap of
-   about 2 GB where the system allows one, ended after 120 seconds), with
-   `dataset.progress` events, ending in `dataset.ready` or `dataset.failed`. Only a
-   ready dataset can be used. A building dataset can be cancelled, a failed one retried,
-   and one nothing uses deleted. *Changed with this:* an older request that names only
-   `source_dir` now also reads the `.html`, `.htm` and `.pdf` files in that folder.
-2. **Tokenisers.** `POST /api/tokenisers` trains a character tokeniser at once, or
-   starts a byte-pair tokeniser in a child process of its own (byte-pair training is
-   plain Python, which would otherwise hold the server's interpreter for minutes); a
-   watcher thread relays its progress as `tokeniser.progress` events, stores the
-   result and ends with `tokeniser.ready` or `tokeniser.failed`.
-3. **Training.** `POST /api/runs` checks the settings against the model kind, loads the
-   tokeniser, encodes both splits into id tensors, creates the run directory and hands
-   a `TrainContext` to the kind's `train` on the worker thread. Every row the loop
-   reports (`run.step`, `run.eval`, `run.checkpoint`) is appended to `metrics.jsonl`
-   *and* published; status changes are written to `status.json` and published as
-   `run.status`. The web app draws the charts from `GET /api/runs/{id}/metrics` and
-   appends live rows as they arrive.
-4. **Explore.** `POST /api/inspect` loads a checkpoint through the run's kind as an
-   adapter, runs one forward pass with a `Capture`, and returns only the parts asked for
-   (embeddings, an attention row or one head's pattern, the residual stream and logit
-   lens, the odds).
-5. **Step through and Chat.** `POST /api/generate` and `POST /api/chat` stream one
-   event per generated token, each with its candidates and timings.
-
-Every screen's "Where this happens in the code" panel reads `GET /api/source/{name}`:
-the server scans its own source for regions marked `# [excerpt: name]` (see
-[CONTRIBUTING](../CONTRIBUTING.md#source-excerpts)).
+**Guides** renders the repository’s learner Markdown and known source links
+from bundled files. Code panels use `GET /api/source/{name}` for marked
+regions in the running server. Reproduce this supplies bounded Python
+and JSON snippets from known templates. [Source excerpts](../CONTRIBUTING.md#source-excerpts)
 
 ## The data directory, on disk
 
-All state is files under the data directory: `MODELLAB_DATA` if set, else `data/` in
-the repository (git-ignored). After making a dataset, a character and a byte-pair
-tokeniser and one run, it looks like this (ids are 12 hex characters):
+The local catalogue is files under `MODELLAB_DATA`, or the repository’s
+git-ignored `data/` folder by default. This example shows the main entries
+for locally placed files.
 
 ```
 data/
+├── settings.json          chat API setting, location registrations and benchmarks, archive identity
+├── access-token           owner-only token when network mode is enabled
 ├── datasets/<id>/
 │   ├── info.json          the manifest: name, sources (with each address and fetch time), files
 │   │                      read and skipped, cleaning steps and their funnel, the record files with
@@ -116,7 +105,8 @@ data/
 └── runs/<id>/
     ├── config.json        id, kind, settings, total steps, created_at, experiment tag; written once
     ├── status.json        status, last step, last evaluation's losses, error; rewritten as it changes
-    ├── metrics.jsonl      every reported row, one JSON object per line
+    ├── metrics.jsonl      training rows, one JSON object per line
+    ├── hardware.jsonl     hardware samples and optional completed training-phase intervals
     ├── checkpoints/
     │   └── step_<N>.pt    model weights, optimiser state, step, config, batch generator state
     ├── snapshots/
@@ -125,10 +115,16 @@ data/
         └── step_<N>.pt    neuron index of that step: header, sampled windows, top examples, firing counts
 ```
 
-For scale: the Outpost guides' dataset is about 1.1 MB of text; a Small run of 600
-steps writes about 420 kB of metrics, and each of its checkpoints is 9.6 MB (the
-weights are a third of that; AdamW's two running averages are the rest). That run was
-set to save every 100 steps; the default is every 250.
+With a named token or weights location the local records retain the chosen
+location’s identity. The selected location holds the encoded shards or saved
+weights in a lab-managed folder. Linked datasets retain references to their
+sources. The catalogue records an archive in `runs/<id>/archive.json`. Storage
+can archive eligible runs’ local weights, leaving their settings and metrics
+local. Reconnect the original location to read any external files. A snapshot
+can supply Explore or Chat. A full checkpoint can also be used for continuing
+training or for One step from local storage or a connected named weights
+location. Restore an archived run before using either action.
+[Storage and training time](storage-and-timing.md)
 
 A dataset made before records existed has `train.txt` and `val.txt` instead of `data/`
 (and may have `encoded/<tokeniser>.<split>.pt`, an older cache, replaced by shards the
@@ -149,19 +145,23 @@ happened, the hint what to do.
 | --- | --- |
 | System | `GET /api/system` (`device`, `devices`, `torch_version`, `data_dir`, `threads`) |
 | Live events | `GET /api/events` (SSE) |
-| Datasets | `GET /api/datasets`, `POST /api/datasets` (`{name, sources?: [{type: "folder", path, extensions?} \| {type: "upload", id} \| {type: "text", title, text} \| {type: "sample"} \| {type: "url", url} \| {type: "public", id} \| {type: "hub", id, config, split, column \| columns, max_bytes?, join?}], source_dir?}`), `POST /api/uploads` (multipart, one file, at most 50 MB → `{id, name, bytes}`), `GET /api/datasets/default-source`, `GET /api/datasets/public-texts`, `GET /api/datasets/{id}`, `DELETE /api/datasets/{id}` (not while building or in use by a tokeniser or run), `POST /api/datasets/{id}/cancel`, `POST /api/datasets/{id}/retry`; a new dataset may name `cleaning: [{name, ...options}]` (none by default); `GET /api/datasets/{id}/pipeline` (each stage with its counts and an example of each file format), `POST /api/datasets/{id}/convert` (an older dataset to records, its text files kept), `DELETE /api/datasets/{id}/old-files`, `GET /api/runs/{id}/trained-on` (what a run trained on, and whether that is unchanged) |
+| Datasets and uploads | `GET` or `POST /api/datasets`, `GET` or `DELETE /api/datasets/{id}`, `POST /api/uploads` (one multipart file, at most 50 MB), plus dataset `/pipeline` and `/sample` (GET), `/search`, `/export`, `/cancel`, `/retry`, `/convert` (POST) and `/old-files` (DELETE). `GET /api/runs/{id}/trained-on` reads recorded training provenance. |
 | Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (`{results, filtered}`: public text datasets with id, description, downloads, likes, licence, size category, gated; `filtered` counts those left out as not text), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, `renamed_from`, configurations with splits, row counts, Parquet sizes, the largest file and whether any of it can be taken now, columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then. A busy or rate-limiting Hub is `hub_busy` (503), never "unusable"; a configuration or split is checked by name against the dataset's own list first |
 | Downloads | `GET /api/downloads` (`{in_progress, needs_attention, history, history_total}`), `GET /api/downloads/history?offset&limit`, `GET /api/downloads/plan`, `GET`/`PUT /api/downloads/settings` (`{concurrency, rate_limit_bytes_per_second}`), `POST /api/downloads/pause-all`, `POST /api/downloads/resume-all`, `POST /api/downloads/check` (`{url}` → its size, and whether it needs a download and fits), `GET /api/downloads/{id}` (its page), `POST /api/downloads/{id}/pause`, `/resume`, `/cancel`, `/retry`, `DELETE /api/downloads/{id}` (finished only); events `download.updated`, `download.removed`, `downloads.settings`. See [downloads and tasks](downloads-and-tasks.md) |
 | Tasks | `GET /api/tasks` (`{tasks}`: the background work under way and waiting, read-only) |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
-| Runs | `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/metrics`, `GET /api/runs/{id}/losses` (losses and samples only, with `tokens_per_step`, for comparing runs), `POST /api/runs/{id}/pause`, `…/resume`, `…/stop`, `…/continue`, `DELETE /api/runs/{id}`, `DELETE /api/runs/{id}/snapshots` |
+| Runs | `GET` or `POST /api/runs`, `GET /api/runs/{id}`. Read `/metrics`, `/losses`, `/hardware` or `/phases` under a run. Post to `/pause`, `/resume`, `/stop`, `/continue` or `/one-step`. Delete a run or its `/snapshots` separately. |
 | Experiments | `GET /api/experiments/catalogue`, `POST /api/experiments` (`{catalogue_id, dataset_id, tokeniser_id, variant_tokeniser_id?, overrides?}` → the record with its two `runs`), `GET /api/experiments`, `GET /api/experiments/{id}` |
-| Explore | `POST /api/inspect`, `POST /api/runs/{id}/encode`, `GET /api/runs/{id}/vocab`, `GET /api/runs/{id}/vocab-map`, `POST /api/runs/{id}/neighbours` |
+| Explore | `POST /api/inspect` for the selected values, plus POST `/api/inspect/trace`, `/api/inspect/attribution` and `/api/inspect/surprise`. Run-scoped routes return tokenisation, vocabulary, neighbours, maps, neurons and timelines. Under `/api/runs/{id}/neurons`, `GET /layer` reads a layer's indexed firing counts, `POST /stop` stops that step’s active build and `POST /calculation` returns the complete row arithmetic for the Learning path. |
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
-| Code excerpts | `GET /api/source`, `GET /api/source/{name}` |
+| Settings and access | `GET` or `PUT /api/settings`, `GET /api/settings/reset-preview`, `POST /api/settings/reset`; `GET /api/roots` and `GET /api/browse` supply shared folder lists in network mode. |
+| Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. |
+| OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
+| Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
 
-Anything else under `/api` is a `not_found` error; any other path gets the web app.
+Unknown `/api` paths return `not_found`. The separate `/v1` router handles
+chat API errors. Other paths can serve the browser app and bundled assets.
 
 The essentials of the main requests and answers:
 
@@ -178,7 +178,7 @@ The essentials of the main requests and answers:
   null) and `queue_position` (1 for the next to train, null unless queued).
   `POST /api/runs` takes `{kind, config}`; while another run trains, the new run is
   `queued` (at most 10 wait: `queue_full`).
-- **`POST /api/inspect`** takes `run_id`, `step` (null for the latest checkpoint), the
+- **`POST /api/inspect`** takes `run_id`, `step` (null for the latest saved step), the
   prompt as `text` *or* `ids` (exactly one), `position` (null for the last token),
   `parts` (any of `embeddings`, `attention_row`, `attention_layer`, `layers`, `odds`),
   `layer` and `head` for `attention_layer`, and `temperature` and `top_k` for `odds`.
@@ -224,8 +224,10 @@ every 15 seconds when nothing happens:
 **The streaming endpoints**, `/api/generate` and `/api/chat`, answer with their own
 `text/event-stream`: one event per generated token (`index`, `token`, `candidates`, `ms`,
 `cache_used`, `computed_positions`, `reused_positions`), then
-`{"done": true, "text", "total_ms"}`. Chat sends `{"prompt"}` first, the exact script
-the model was given, and stops at the first token holding a new line. Anything wrong
+`{"done": true, "text", "total_ms"}`. Raw generation also records whether the
+model was ablated. Chat’s first event contains the script, IDs, segments and
+initial context window. Its final event includes the reply IDs. Chat ends at a
+newline if one is generated before the work limit. Anything wrong
 with a request is refused before the stream starts; a failure while writing ends the
 stream with an `{"error": {...}}` event.
 
@@ -249,7 +251,12 @@ loaded model the ones its build allows (`ArchInfo.abilities`, in every `arch`), 
 sentence saying why for each one it lacks (`ArchInfo.unavailable`). A GPT built without
 the causal mask offers no surprise; one without residual connections cannot be split
 into components; one without MLPs has no neurons. `require_ability` refuses the rest
-with `ability_unavailable`, using that sentence. A
+with `ability_unavailable`, using that sentence. Walkthrough and One step use
+the hand-written GPT’s operations directly. Timeline compares observations
+from a sequence of saved steps. The Learning path’s complete neuron calculation
+is GPT-specific even when another kind can expose an activation index.
+
+A
 `ComponentAdapter` adds `components` (each embedding, head, attention bias and MLP's own
 addition to the residual stream, and the final norm's scale), `mlp_activations`,
 `neuron_readout` (what a layer's neurons write, and how the stream is read out as
@@ -268,13 +275,13 @@ it starts nothing and does not import the app.
 
 ## Why things are the way they are
 
-- **Files, not a database.** Everything a person makes is a folder they can open, copy,
-  back up or delete by hand: text, JSON and PyTorch files. There is one user and little
-  data, so a database would add a dependency and hide the state for no gain.
+- **Files as records.** Text, JSON and saved weights can be inspected and
+  backed up as files. Include the local catalogue with external placements
+  when taking a backup. Use Storage and Settings to remove lab-managed data.
 - **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
   runs would each go at half speed and make timings meaningless. A run started (or
   carried on) while another trains waits as `queued`, and the next queued run starts
-  whenever the active one ends, however it ends. The queue is not a separate file: it
+  when the worker is free and the queue can proceed. A low-disk stop can hold the queue. The queue is not a separate file: it
   is the runs whose status is `queued`, first in, first out by when each joined it (a
   run carried on joins at the back), so it survives a restart. The next run's inputs
   load without holding up other requests or the lab's start. A queued run whose
@@ -299,34 +306,18 @@ it starts nothing and does not import the app.
   address (`ids=`, which Explore uses instead of `text`), up to a length an address can
   safely hold; past that the link carries the text alone and says that Explore cuts it
   into tokens again. With a character tokeniser ids and text give the same tokens.
-- **Only 127.0.0.1, and outbound requests only when asked.** The server listens on this machine only,
-  and `modellab/hosts.py` refuses, before any route (API, event stream or web page), every
-  request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` with any port
-  (`bad_host`, 400) and every request whose `Origin`, when there is one, is not a page on
-  one of those names (`bad_origin`, 403). Listening on 127.0.0.1 keeps other machines
-  out; the name check keeps out web pages that rebind their own name to 127.0.0.1. The
-  Vite dev server's page (`http://127.0.0.1:5173`) passes, as it is on a loopback name.
-  The app reaches the internet only as the direct result of something the person does:
-  fetching a web address or a public text for a dataset, checking a file's size,
-  searching, opening or taking a dataset from the Hugging Face Hub (huggingface.co and
-  its dataset viewer, datasets-server.huggingface.co, and the storage hosts their
-  downloads redirect to, each checked like any other address). A download the person
-  started keeps going by itself, pausing and trying again, and carries on when the lab
-  starts again unless they paused or cancelled it: that is the only thing that happens
-  on the network at start-up. No fonts, scripts or analytics from a CDN, and FastAPI's
-  own documentation pages (which load from a CDN) are switched off. A fetch is http or
-  https only; every address
-  the name resolves to, and every redirect (at most 5), must be on the public internet
-  (never loopback, private, link-local or otherwise reserved, so a pasted address cannot
-  read the lab's own API or the router) and the connection goes to the address checked;
-  50 MB is counted as the bytes arrive; the first byte must come within 30 seconds, the
-  rest at 50 kB a second or more over any 20 seconds, and all of it within 10 minutes,
-  held to by a watchdog that shuts the connection. A download (`downloads/`) goes
-  through the same checks on every attempt and resumed range, with its own time rules:
-  no limit on the whole, and a stall (under 1 kB a second for a minute) tried again
-  after a wait rather than failed. The tests
-  fetch from a server on this machine; the end-to-end test blocks and fails on any
-  request off the machine.
+- **Local access by default.** The server checks Host and Origin before
+  serving pages or APIs. The loopback listener accepts loopback names, for
+  example `127.0.0.1` or `localhost`. In opt-in network mode the configured
+  addresses and shared roots define what can be reached. The browser signs
+  in with a session cookie and non-loopback chat API calls use a Bearer token.
+  The Settings API switch controls availability. The listener, request and
+  access checks control who can reach it. [Run on another machine](running-on-another-machine.md)
+- **Explicit outbound actions.** Dataset and download requests check remote
+  HTTP(S) addresses and redirects. Fetching, crawling, Hub lookups and Outpost
+  library reads follow their own allowed paths. Downloads that were already
+  started can retry and resume later. Guides, scripts and diagram assets are
+  served with the local build. [Downloads and tasks](downloads-and-tasks.md)
 - **No black boxes.** The model, tokenisers, training loop and sampler are written out;
   PyTorch supplies tensors, autograd, a few basic layers, `F.cross_entropy`, `F.gelu`,
   `F.softmax` and AdamW. A test checks no ready-made transformer, attention, trainer or

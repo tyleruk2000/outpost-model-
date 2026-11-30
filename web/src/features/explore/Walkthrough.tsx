@@ -47,21 +47,23 @@ function visibleCount(steps: TraceStep[], position: number, count: number): numb
 }
 
 /** What every line's thickness in the flow view shows, said exactly as `flow.ts` draws it. */
-function WidthKey({ replaced }: { replaced: boolean }) {
+function WidthKey({ position, mlp, replaced }: { position: boolean; mlp: boolean; replaced: boolean }) {
   return (
     <ul className="walk__key">
       <li>
-        <strong>Lengths</strong>, on one scale for the whole diagram (a vector's length is the square root of the sum of its numbers squared): the chosen token's
-        stream along the lane after each stage; what attention and each MLP {replaced ? "put in its place" : "add to it"}; and at the start the token vector, into
-        the embedding and on into the sum, and the position vector into the sum. Thickness grows with the square root of the length, so a zero is still a hairline.
+        <strong>Lengths</strong> use one square-root scale. This covers the chosen token's stream, the token vector{position && " and the position vector"} at the start,
+        and the attention output{mlp && " and the MLP output"} that {replaced ? (mlp ? "replace" : "replaces") : (mlp ? "are added to" : "is added to")} the stream.
+        A vector's length is the square root of the sum of its numbers squared. A zero-length vector still has a thin line and the longest vector is 12 drawing units wide.
       </li>
       <li>
         <strong>Shares</strong>: from a token to a head, that head's attention weight from the chosen token (links under {formatPercent(ATTENTION_THRESHOLD)} are left
-        out); to a candidate, its probability. Thickness grows in a straight line with the share, from a hairline at 0 to the thickest at 100%.
+        out). A link to a candidate shows its probability. On this separate scale, equal changes in share add the same thickness.
+        A share of 0% is 0.75 drawing units wide and 100% is 8. Zoom scales both kinds of line together.
       </li>
       <li>
-        <strong>Dashed lines</strong> carry no number: the trace follows one token and one head, so it has none for the other tokens' streams, for each head's part of
-        the attention output, or for the stream read into the MLP{replaced ? ", nor for a stream a block replaces, which is not added to anything" : ""}.
+        <strong>Dashed lines</strong> show a connection without using thickness to show a value. The diagram uses them for the other tokens' streams and the connections
+        from the heads to the attention output, whose lengths are not drawn.
+        {mlp || replaced ? <> Some connections are dashed by design{mlp && " where the MLP reads the stream"}{mlp && replaced && " and"}{replaced && " for the stream a block replaces"}.</> : null}
       </li>
     </ul>
   );
@@ -92,7 +94,11 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
   const step = steps[index];
   const groups = useMemo(() => groupSteps(steps), [steps]);
   const removed = useMemo(() => removedParts(steps, untied), [steps, untied]);
-  const replaced = steps.some((one) => one.id === "replace_attn");
+  const widthKey = {
+    position: steps.some((one) => one.id === "pos_emb"),
+    mlp: steps.some((one) => one.id === "mlp_down"),
+    replaced: steps.some((one) => one.id === "replace_attn"),
+  };
   const blocks = blockCount(steps);
   const attention = rows.data?.attention_row && rows.data.position === trace.data?.position ? rows.data.attention_row : null;
   const layout = useMemo(
@@ -169,9 +175,9 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
             The whole forward pass
           </h3>
           <p className="explore-panel__note">
-            The prompt's tokens on the left; the chosen token's residual stream along the bottom lane, through every block; the likeliest next tokens on the right.
+            The prompt's tokens are on the left, the chosen token's stream runs along the bottom through every block, and the likeliest next tokens are on the right.
           </p>
-          <WidthKey replaced={replaced} />
+          <WidthKey {...widthKey} />
           {layout.thinned ? (
             <p className="explore-panel__note">
               There are {layout.thinned.total} attention links of {formatPercent(ATTENTION_THRESHOLD)} or more; to keep the diagram smooth only the{" "}
@@ -189,7 +195,7 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
           <FlowView layout={layout} currentStep={index} head={head} onChoose={choosePart} />
           <details className="walk__words">
             <summary>The diagram in words</summary>
-            <WidthKey replaced={replaced} />
+            <WidthKey {...widthKey} />
             <ol aria-label="The forward pass, stage by stage">
               {layout.stages.map((words) => (
                 <li key={words}>{words}</li>

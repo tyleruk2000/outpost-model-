@@ -1,0 +1,65 @@
+[
+  {
+    "title": "Start here",
+    "paths": [
+      "README.md",
+      "docs/learning-path.md",
+      "docs/walkthrough.md",
+      "docs/build-your-own.md",
+      "docs/standard-tools.md"
+    ]
+  },
+  {
+    "title": "How a model works",
+    "paths": [
+      "docs/concepts/README.md",
+      "docs/concepts/tokens.md",
+      "docs/concepts/embeddings.md",
+      "docs/concepts/neurons.md",
+      "docs/concepts/attention.md",
+      "docs/concepts/attention-in-numpy.md",
+      "docs/concepts/context.md",
+      "docs/concepts/residual-stream.md",
+      "docs/concepts/following-one-token.md",
+      "docs/concepts/loss-and-gradients.md",
+      "docs/concepts/optimiser-and-learning-rate.md",
+      "docs/concepts/one-training-step.md",
+      "docs/concepts/attribution-and-ablation.md",
+      "docs/concepts/surprise.md",
+      "docs/concepts/sampling.md",
+      "docs/concepts/kv-cache.md",
+      "docs/concepts/gpu-infrastructure.md"
+    ]
+  },
+  {
+    "title": "Screens and experiments",
+    "paths": [
+      "docs/the-stack.md",
+      "docs/downloads-and-tasks.md",
+      "docs/chat-and-generation.md",
+      "docs/experiments.md",
+      "docs/export-for-ollama.md"
+    ]
+  },
+  {
+    "title": "Data, storage and running the lab",
+    "paths": [
+      "docs/data-pipeline.md",
+      "docs/storage-and-timing.md",
+      "docs/data-reset.md",
+      "docs/docker.md",
+      "docs/running-on-another-machine.md"
+    ]
+  },
+  {
+    "title": "Reference",
+    "paths": [
+      "docs/glossary.md",
+      "docs/architecture.md",
+      "docs/adding-a-model-kind.md",
+      "docs/resources.md",
+      "CONTRIBUTING.md",
+      "THIRD-PARTY.md"
+    ]
+  }
+]

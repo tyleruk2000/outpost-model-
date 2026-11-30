@@ -32,6 +32,30 @@ def char_split(lab):
     return dataset.id, tokeniser.id
 
 
+def test_encoder_thread_launch_failure_releases_its_job_and_allows_retry(lab, monkeypatch):
+    from modellab.errors import LabError
+
+    _, tokeniser_id = char_split(lab)
+    dataset = create_dataset(lab.data_dir, "training text", None)
+    start_thread = threading.Thread.start
+
+    def fail_encoder(thread):
+        if thread.name == "encode":
+            raise RuntimeError("thread unavailable")
+        return start_thread(thread)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", fail_encoder)
+        with pytest.raises(LabError) as refused:
+            encoded.token_source(lab.data_dir, dataset.id, tokeniser_id, "train")
+    assert refused.value.code == "encoding_failed"
+    assert not encoded.is_encoding(lab.data_dir, dataset.id)
+    source = encoded.token_source(lab.data_dir, dataset.id, tokeniser_id, "train")
+    assert source.tensor().tolist() == load_tokeniser(lab.data_dir, tokeniser_id).encode(load_split(lab.data_dir, dataset.id, "train"))
+    source.close()
+    assert lab.client.delete(f"/api/datasets/{dataset.id}").status_code == 200
+
+
 def test_a_split_is_encoded_once_and_kept(lab):
     dataset_id, tokeniser_id = char_split(lab)
     events = record_events(lab.app.state.bus)

@@ -6,8 +6,7 @@ alone, which is all looking at a model needs) and returns one frame per step:
 - **attention**: one head's row for one token of a fixed prompt, and how spread out it
   is (its entropy), as the head learns where to look;
 - **vocabulary map**: the token embedding table squashed to 2-D, as Explore's map, with
-  every frame turned to match the run's last, so points move only when the
-  embeddings do;
+  every frame turned to match a shared reference step, usually the run's last;
 - **surprise**: how unexpected the model finds each token of a fixed passage.
 
 A run can save hundreds of steps. The timeline covers at most `MAX_STEPS` of them,
@@ -81,6 +80,7 @@ def shown_ids(vocab_size: int) -> tuple[list[int], str]:
     return list(range(MAX_MAP_TOKENS)), "first"
 
 
+# [excerpt: timeline_align]
 def align(points: Tensor, reference: Tensor) -> Tensor:
     """`points` (N, 2) turned, and reflected if that fits better, to lie as close as
     possible to `reference` (N, 2), the same tokens' points in another frame.
@@ -97,6 +97,7 @@ def align(points: Tensor, reference: Tensor) -> Tensor:
     cross = points.T @ reference  # (2, 2)
     u, _, vt = torch.linalg.svd(cross)  # (2, 2), (2,), (2, 2)
     return points @ (u @ vt)  # (N, 2)
+# [/excerpt]
 
 
 def _no_steps(run_id: str) -> LabError:
@@ -289,20 +290,17 @@ def attention(
     }
 
 
-def _reference(
-    data_dir: Path, run: RunInfo, covered: list[int], asked: int | None
-) -> tuple[int, tuple[Tensor, float], Tokeniser, list[int]]:
+def _reference(data_dir: Path, run: RunInfo, asked: int | None) -> tuple[int, tuple[Tensor, float], Tokeniser, _Skipped]:
     """The step every frame of the map is turned to match, its map
     (`service.pca_points`), the run's tokeniser, and the later steps passed over
-    because they could not be read.
+    because their files were missing or unreadable.
 
-    `asked` None means the timeline's final step; if that file is there but cannot be
-    read, the latest step before it that can be read is used instead, so one damaged
-    file does not make the whole map unusable; at most `REFERENCE_TRIES` steps are
-    tried, latest first. A step asked for must be one the run has. Raises
-    `bad_reference_step` for one it does not have, and `checkpoint_not_found` when the
-    step tried is gone, when a step asked for cannot be read, or when none of the
-    steps tried can be read.
+    With no step specified, try up to `REFERENCE_TRIES` saved steps, latest first.
+    A reference can come from outside the thinned list of displayed frames. An
+    explicitly requested reference is never replaced because earlier frames may
+    already use it. Raises `bad_reference_step` for an unlisted explicit reference
+    and `timeline_reference_unavailable` when the eligible files are gone or
+    unreadable. Other load failures keep their original errors.
     """
     if asked is not None and asked not in run.steps_available:
         raise LabError(
@@ -310,34 +308,25 @@ def _reference(
             f"The run {run.id} has no saved step {asked} to turn the map's frames to match.",
             "Send the reference_step of the timeline's first response, or none for the run's final step.",
         )
-    candidates = [asked] if asked is not None else list(reversed(covered))[:REFERENCE_TRIES]
-    passed_over: list[int] = []
+    candidates = [asked] if asked is not None else run.steps_available[-REFERENCE_TRIES:][::-1]
+    skipped = _Skipped()
     for candidate in candidates:
-        skipped = _Skipped()
         for step, adapter in _sweep(data_dir, run, [candidate], skipped):
-            return step, pca_points(adapter.embedding_table()), adapter.tokeniser, passed_over
-        if candidate not in skipped.unreadable or asked is not None:
-            # Gone rather than unreadable, or the very step asked for: say so.
-            how = "could not be read" if candidate in skipped.unreadable else "was removed while the map was being read"
-            if asked is not None:
-                which = "the step asked for"
-            elif not passed_over:
-                which = "the run's final step"
-            else:
-                which = f"the latest step that could be read, since {_listed(passed_over)} could not"
-            raise LabError(
-                "checkpoint_not_found",
-                f"Every frame of the map is turned to match one step, here {which} ({candidate}), "
-                f"and step {candidate} of run {run.id} {how}.",
-                "Ask for the run's timeline again.",
-                status=404,
-            )
-        passed_over.append(candidate)
+            return step, pca_points(adapter.embedding_table()), adapter.tokeniser, skipped
+    if asked is not None:
+        why = "could not be read" if asked in skipped.unreadable else "was no longer available"
+        message = f"The map's reference, step {asked} of run {run.id}, {why}."
+    elif len(candidates) == 1:
+        message = f"The last saved step ({_listed(candidates)}) of run {run.id} could not be opened as a map reference."
+    else:
+        message = (
+            f"None of the last {len(candidates)} saved steps ({_listed(candidates)}) of run {run.id} "
+            "could be opened as a map reference."
+        )
     raise LabError(
-        "checkpoint_not_found",
-        f"Every frame of the map is turned to match the latest step that can be read, and none of run "
-        f"{run.id}'s last {len(passed_over)} steps ({_listed(passed_over)}) could be read.",
-        "Open the run in Explore to see whether its checkpoints load.",
+        "timeline_reference_unavailable",
+        message,
+        "Read the map again to choose a reference from the available steps.",
         status=404,
     )
 
@@ -385,23 +374,22 @@ def vocab_map(
     the fraction of that step's embeddings' spread its two axes show together (per axis
     would mean nothing once the frame is turned); `shown` of the vocabulary's `of`
     tokens are drawn, chosen by `chosen_by` (see `shown_ids`). If the final step cannot
-    be read, the latest that can is the reference, and `reference_step` says which.
+    be opened, the first readable candidate among the latest eligible steps is the
+    reference, and `reference_step` says which.
 
-    Raises `bad_steps`, `bad_reference_step`, `ability_unavailable`, and
-    `checkpoint_not_found` when the reference or every step asked for could not be
-    opened (see `_reference`).
+    Raises `bad_steps`, `bad_reference_step`, `ability_unavailable`,
+    `timeline_reference_unavailable` when no reference could be opened, and
+    `checkpoint_not_found` when no frame could be opened (see `_reference`).
     """
     run, covered, chosen = _timeline(data_dir, run_id, steps)
-    reference_step, reference_map, tokeniser, passed_over = _reference(data_dir, run, covered, reference_step)
+    reference_step, reference_map, tokeniser, passed_over = _reference(data_dir, run, reference_step)
     skipped = _Skipped()
-    # The reference has been opened already; any later step it passed over could not be read.
-    for step in passed_over:
-        if step in chosen:
-            skipped.missing.append(step)
-            skipped.unreadable.append(step)
+    # The reference and any later candidates have already been tried.
+    skipped.missing.extend(step for step in passed_over.missing if step in chosen)
+    skipped.unreadable.extend(step for step in passed_over.unreadable if step in chosen)
     # Every point of each step (V, 2) is small, so all are kept and turned at the end.
     found: dict[int, tuple[Tensor, float]] = {reference_step: reference_map}
-    to_load = [step for step in chosen if step != reference_step and step not in passed_over]
+    to_load = [step for step in chosen if step != reference_step and step not in passed_over.missing]
     for step, adapter in _sweep(data_dir, run, to_load, skipped):
         found[step] = pca_points(adapter.embedding_table())
         del adapter  # before the next is loaded: one model at a time

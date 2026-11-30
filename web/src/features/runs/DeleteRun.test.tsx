@@ -7,6 +7,7 @@ import { fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { A, compareRun, kindList } from "./compareFixtures";
 import { DeleteRun, describeSteps } from "./DeleteRun";
+import { RunList } from "./RunList";
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
@@ -17,7 +18,7 @@ function renderDelete(run: RunInfo) {
     <>
       <Routes>
         <Route path="/runs/:id" element={<DeleteRun run={run} />} />
-        <Route path="/runs" element={<p>The runs list</p>} />
+        <Route path="/runs" element={<RunList />} />
       </Routes>
       <Where />
     </>,
@@ -55,6 +56,8 @@ describe("Deleting a run", () => {
     await userEvent.click(within(confirm).getByRole("button", { name: "Delete the run" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/runs"));
     expect(calls).toEqual(["delete"]);
+    const notice = await screen.findByText(`Deleted run ${A}.`);
+    expect(notice).toHaveFocus();
   });
 
   it("keeps the run when the person changes their mind", async () => {
@@ -135,6 +138,13 @@ describe("Deleting a run", () => {
     unmount();
     renderDelete(compareRun(A, { status: "queued", queue_position: 1 }));
     expect(screen.getByRole("button", { name: "Delete this run" })).toHaveAccessibleDescription(/waiting in the queue/);
+  });
+
+  it("names a paused run before asking the person to stop it", () => {
+    fakeFetch({});
+    renderDelete(compareRun(A, { status: "paused" }));
+    expect(screen.getByRole("button", { name: "Delete this run" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete this run" })).toHaveAccessibleDescription(/This run is paused.*stop it first/);
   });
 
   it("moves focus into the question when it opens, and back to its button when kept", async () => {

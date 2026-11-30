@@ -8,7 +8,11 @@ kind that plugs into them: `DummyKind` in
 [`server/tests/test_kinds.py`](../server/tests/test_kinds.py), which "trains" by counting
 and brings its own tokeniser.
 
-Nothing here is needed to use the lab. It is for someone extending it.
+This guide is for extending the lab’s
+[Train](http://127.0.0.1:8321/train) and
+[Explore](http://127.0.0.1:8321/explore) paths. The separate
+[standard-tools project](standard-tools.md) shows how to train and load a
+Transformers GPT-2 outside those paths.
 
 ## What is shared and what a kind brings
 
@@ -82,9 +86,10 @@ The worker builds a `TrainContext` and calls `train(ctx)` on its background thre
 | `run` | The `RunInfo`: `id`, `kind`, `config`, `status`, `checkpoints`... |
 | `store` | The `RunStore`; `store.checkpoint_path(run.id, step)` is where to save. |
 | `data_dir` | The lab's data folder, for a kind that loads its own inputs. |
-| `tokeniser`, `train_ids`, `val_ids` | The lab tokeniser and both splits as id tensors `(N,)`, if the config names a `dataset_id` and a `tokeniser_id`; otherwise `None`. |
+| `tokeniser`, `train_ids`, `val_ids` | The lab tokeniser and both splits as flat token-ID sources, which can be backed by tensors or encoded shards. Provided when the config names a dataset and tokeniser. |
 | `device` | `"cpu"`, `"mps"` or `"cuda"`, already resolved from the config's `device`. |
 | `report(row)` | Appends `row` to `metrics.jsonl` and publishes it as a live event. |
+| `report_phases(row)` | Optional phase reporting, recorded apart from the training loss and progress rows. |
 | `wait_if_paused()` | Returns at once, or blocks while the run is paused. |
 | `should_stop()` | True once a stop has been asked for. |
 | `resume_step` | The checkpoint step to carry on from, or `None` to start afresh. |
@@ -114,7 +119,10 @@ What a real loop must also do (see `train_gpt` in
 - **Save checkpoints** at `ctx.store.checkpoint_path(run.id, step)`; the run's list of
   checkpoints is read from those files. What goes in one is up to the kind; save through
   a temporary name and rename, as `save_checkpoint` does, so a half-written file is never
-  listed.
+  listed. Use the run store’s placement and write helpers for named locations.
+  A GPT snapshot keeps weights for inspection. A full checkpoint also carries
+  the state needed for the optimiser and batch order to continue. See
+  [Storage and training time](storage-and-timing.md).
 - **Carry on** from `ctx.resume_step` when it is set, restoring whatever the kind saved.
 - **Raise** to fail the run: a `LabError` is shown as it is; an out-of-memory error is
   turned into advice; anything else becomes `training_failed`. The worker records the
@@ -190,6 +198,12 @@ A view checks the ability with `require_ability(adapter, name)`, which raises
 | Next-token odds | `logits`, and a generating adapter |
 | Step through, Compare, Chat | a generating adapter |
 | Attribution, and any panel or generation with parts switched off | the `components` ability: a `ComponentAdapter` |
+| Surprise | `surprise` with causal next-token logits. Can use `forward_logits_batch` when the adapter offers it. |
+| Neuron index and active neurons | `neurons` with MLP activations and the neuron readout; the layer scan can also use batched activations. |
+| Timeline | `timeline` and the ordinary inspection inputs needed for each view. The Surprise view also depends on `surprise`. |
+| Walkthrough | `walkthrough` on the hand-written GPT, using its real modules. |
+| One step | `one_step` on the hand-written GPT, with prepared data and a full checkpoint or fresh weights. A connected named weights location can supply the checkpoint. Restore an archived run first. |
+| Learning path’s neuron arithmetic | The hand-written GPT with `neurons` enabled. Uses its selected linear weight row and actual GELU output. |
 
 If a panel asks for something the adapter does not return, the server answers
 `capture_unavailable`; if it needs a generating adapter and gets another, `not_a_generator`
@@ -257,13 +271,13 @@ The web app was built with one kind. The known obstacles a second kind will meet
 - **Chat** does not check `capabilities`: for a kind that cannot generate, the server
   refuses each message with `not_a_generator`, which the screen shows as an error. It
   should offer only runs that can generate.
-- **The teaching text** in `web/src/content/explain.ts` is written for the GPT: the
-  causal mask, learned position embeddings, the shared output projection. An encoder or
-  an open model needs topics of its own, chosen per kind; today every kind gets the
-  GPT's.
+- **The teaching text** in `web/src/content/explain.ts` describes the GPT’s
+  causal mask, learned position embeddings and shared output projection.
+  Check the topics and model-specific panels when introducing a new kind.
 - **Compare** sends token ids to the second side only when both runs name the same lab
   `tokeniser_id`; two runs of a kind with its own tokeniser are given the text and
   lined up only if they read the same tokens.
 
-Explore already follows `explore_panels`, and finished or stopped is recorded from
-whether the loop was told to stop, so a kind needs no `steps` setting.
+The enabled panels follow `explore_panels` and the loaded model’s actual
+abilities. A new kind should test the supported and unavailable paths with
+a real saved step.

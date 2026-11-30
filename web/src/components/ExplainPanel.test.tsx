@@ -20,6 +20,8 @@ describe("ExplainPanel", () => {
     expect(screen.getByText(/Loading the explanation/)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: start.the_model.title })).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: start.the_model.title })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read how one token moves through the model" }))
+      .toHaveAttribute("href", "/guides/concepts-following-one-token");
     expect(screen.getByText(/What you are looking at/)).toBeInTheDocument();
     expect(screen.queryByText(/Loading the explanation/)).not.toBeInTheDocument();
   });

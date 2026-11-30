@@ -96,6 +96,7 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
   const listed = chosen !== null && list.some((one) => one.id === chosen) && list[0]?.id !== chosen ? chosen : null;
   const query = useQuery({ ...attributionQuery(inputs, position, listed), placeholderData: keepPreviousData });
   const damaged = useQuery({ ...oddsQuery(inputs, position, 1, null, ablation), enabled: ablation !== null, placeholderData: keepPreviousData });
+  const applied = ablation !== null && !damaged.isPlaceholderData && !damaged.isError && !!damaged.data?.result.ablation;
   const token = result.tokens[position];
 
   let chart;
@@ -106,7 +107,7 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
     const contributions = order === "size" ? [...data.contributions].sort((a, b) => Math.abs(b[measure]) - Math.abs(a[measure])) : data.contributions;
     const items: SignedItem[] = contributions.map((one) => {
       const part = switchable(one.component);
-      const offNow = part ? isOff(off, part) : false;
+      const selected = part ? isOff(off, part) : false;
       return {
         key: `${one.component.kind}-${one.component.layer}-${one.component.head}`,
         label: contributionName(one.component, order === "size", positions),
@@ -114,14 +115,14 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
         group: order === "model" ? groupOf(one.component) : undefined,
         // A part off with its whole block goes back on with the block.
         selectable: part !== null && !off.some((entry) => entry.kind === "block" && entry.layer === part.layer),
-        pressed: offNow,
-        tag: offNow ? "off" : undefined,
+        pressed: selected,
+        tag: selected ? (applied ? "off" : "selected") : undefined,
         action: part ? switchName(part) : undefined,
       };
     });
     const name = exactText(data.candidate.text);
     const before = damaged.data?.result.odds?.baseline ?? list;
-    const after = damaged.data?.result.odds?.raw;
+    const after = applied ? damaged.data?.result.odds?.raw : undefined;
     chart = (
       <div className={query.isPlaceholderData ? "attribution attribution--stale" : "attribution"} aria-busy={query.isPlaceholderData}>
         <p className="attribution__said" aria-live="polite">
@@ -156,8 +157,10 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
             <p className="attribution__change" aria-live="polite">
               With the parts switched off, {describeChange(before, after, data.candidate.id)} The bars above are still the whole model's.
             </p>
-          ) : (
+          ) : damaged.isPending || damaged.isPlaceholderData ? (
             <Loading label="Asking the damaged model" />
+          ) : (
+            <ErrorState error={new Error("The server did not send the edited odds.")} />
           )
         ) : null}
       </div>
@@ -230,7 +233,7 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
       <p className="explore-panel__note">
         Choose heads, MLPs or whole blocks to take out of the model, here or by clicking a head's or an MLP's bar above. The odds and Step through then use the damaged model.
       </p>
-      <SwitchOffControls arch={arch} off={off} mode={mode} onChange={onChangeOff} onMode={onMode} />
+      <SwitchOffControls arch={arch} off={off} applied={applied} mode={mode} onChange={onChangeOff} onMode={onMode} />
       {ablation ? <ReproduceThis name="ablation" request={snippetPrompt(inputs, result.tokens, { position, ablation })} /> : null}
     </Panel>
   );

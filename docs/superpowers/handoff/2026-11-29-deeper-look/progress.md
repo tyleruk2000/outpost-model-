@@ -365,3 +365,106 @@ Task 31: fix round 1/5 approved .32.1–.3 with no new breakage. The corrected C
 Task 31: complete and independently reviewed. Full server gate: 1,786 passed, 4 skipped in 128.51 seconds with isolated YAML test dependency; web: 874 passed in 77 files, typecheck/build clean without chunk-size warning. Actual Docker CPU image, Chromium Tiny run, saved state across replacement, private backup and open-stream shutdown verified. Closed lab-hny.32 and .32.1–.3. CUDA image, NVIDIA hardware and native Linux networking explicitly unverified. Task 28 begins after commit/push.
 
 Task 31 implementation commit: 78e73ff. Task 28 now starts from the approved original brief and the 30 November learning-completion refinement. Within that task, independent Guides, real-checkpoint arithmetic and standard-tools example work have separate file ownership and reviews; final teaching integration, all deferred findings and full end-to-end gates follow.
+
+Task 28 checkpoint backend: independent numerical review approved the actual GPT calculation and its full forward oracle, then found .28.17 (cold-cache inference tensors prevented later public autograd). Original implementer reproduced and fixed it with no_grad; 18 focused tests pass in 4.49 seconds. Scoped re-review approved, no new breakage. UI/snippet work resumed. This is backend approval only, not completion of Part B or Task 28.
+
+Task 28 current-code audit: recorded .28.9–.16 and .28.18–.19 in task-28-audit-findings.md, alongside existing lab-hny.42. These cover old Chat/Surprise/Flow/Timeline wording and selection issues, calibration agreement, One step state/RNG, checkpoint/storage error truthfulness, chart interpretation, Train/kind states and source provenance. Root checked current code before filing; runtime regressions are to be written before corrections. Final-review-checklist.md now includes the previously omitted Task10/14/16/20/29/32/33 deferred entries.
+
+Task 28 Guides licence audit: existing D3 packages are ISC and already documented in the owner's approved visual stack. New github-slugger and structured-clone packages also use ISC, while the pasted handoff narrows new required dependencies to MIT/BSD/Apache. Record this conflict in lab-hny.28.25; keep the affected licence decision open and leave the owner question until the end as requested. ELK's EPL/GPL code is not shipped after flowchart pruning and the implementer is verifying removal from installation too. Do not treat Mermaid's direct MIT declaration as covering every transitive package. DOMPurify offers Apache-2.0 as an alternative and Khroma's included licence is MIT. Other implementation/review work continues.
+
+Task28 runtime example fix round1/5 approved .28.20–24, no new breakage; Part C reader prose resumed. Checkpoint UI round1/5 addresses .28.26–30 but introduces cached-run refresh-error selection loss (.28.31), plus history-inference wording (.28.32); original implementer receives round2. Root accepts minor wording correction now under the owner's request to finish actionable findings. PartA independent review in progress. Root glossary integration added203 entries total and removed obsolete toy-ReLU claim; independent reader review still pending. Bounded PartD briefs now cover remaining original .42 capabilities and help/teaching/e2e integration; these are not completion claims.
+
+Task28 checkpoint UI fix round2/5 approved .28.31/.32, no new breakage; PartB arithmetic/backend and UI/snippets independently approved. Focused33 tests/typecheck green; adjacent LearningPath collection currently blocked by PartA Vite raw-file allowance, independently reproduced by Guides reviewer. PartD Explore completion (.42 remaining capabilities and .28.10) dispatched with explicit separate ownership; no whole-task completion or full gate claimed yet.
+
+Task28 Guides initial independent review requests .28.33–35: block-level source rows with real anchored visibility, explicit Vite file allowances for isolated LearningPath tests, and API/nested-screen link handling. Original PartA implementer assigned fix round1, including optional standard-tools notices integration. Remaining runtime, controls and teaching/e2e PartD briefs are prepared but not yet dispatched; no duplicate work should be started from the old generic task list.
+
+Task28 Guides fix round1/5: .33 source layout and .34 isolated raw-file allowance addressed; .35 partly addressed, with existing settings/chat/models GET omitted. Two concurrently added PartD GET routes also need integration. Original implementer assigned small round2 and GET-inventory drift check. PartC prose now ready for independent reader review (runtime stays approved):21 docs tests,15 Guides tests, six excerpt checks and11 strict flowcharts parsed. Root-created glossary included in reader review; refreshed screenshots/full journeys remain PartD.
+
+Task28 Guides fix round2/5 approved .28.35, no new breakage; .33–35 now independently resolved. GET routing inventory matches50 actual network-mode OpenAPI paths with regression tests. PartA functionality approved; .28.25 licence decision remains open, owner question last. PartD runtime audit .14/.15/.19 now dispatched with explicit ownership; no full gates while independent work runs.
+
+Task28 reader initial review filed .28.36–39: measured sample cannot imply general learning/four training documents; SSH tunnelling versus direct network API; One step supports connected named full checkpoints; large character-tokeniser scans run in background. Original author fixed round1 with21 docs/18 Guides checks; narrow re-review active. Root authorised minimal runtime RNG correction only: preserve caller RNG around GPTKind.load placeholder construction, coordinate samefile with Explore describe changes, retain solo/resume training semantics. Hardware observed-duration UI additions approved with coordinated APItypes ownership.
+
+Task28 reader fix round1/5 approved .28.36–39, no new breakage. PartC runtime and reader material, including root glossary integration, are independently approved. PartD teaching/help/offline journey/screenshots now assigned to task28_teaching_integration with separate ownership; runtime audit and Explore capability completion remain active. Controls audit brief is prepared, not yet dispatched. Full gates remain pending all settled work.
+
+Task28 offline journey ruling: exercise the actual Run both UI and real queue/training, with a test-only forwarded request override for few steps on an experiment that supports those overrides. This shortens workload without fake responses, fake metrics or a new product control. Record this harness limit explicitly; preserve fixed guided experiment defaults and the overfitting no-override ruling. Assert both genuinely queued behind a real blocker, stop it cleanly and follow actual resulting checkpoints/calculations.
+
+Task28 Explore completion ready for independent review:194 focusedserver/197web passed, typecheck/privatebuild. Real390px light/dark run6ae1a7719612 used actual512character validationprefix, stopped/retried both indices and showed256 rows across32,000positions with measured rates. Additional bounded reader sharing in datasets/export_read.py included in review. Fresh review28_explore active; no fullgates/commit/closure yet. Runtime audit scoped additions now include persisted worker session ID in existing status storage to distinguish observed interrupted-session duration from prior readings after rewind.
+
+Task28 Explore initialreview requests .28.44–46: sample nativeParquet decoding must retain limited-child isolation; Surprise must receive active Stepthrough exactIDs; history reopen must preserve the recorded sequence instead of currentprompt. Original implementer handles round1. Runtime current-code triage filed .28.40–43 for dataset-reference deletion race, encoding waiter deletion race, malformed stored cleaning and shutdown failedhandover; bounded follow-up after current runtime slice review. These remain actionable, not waived. Runs-root symlink protection already exists, and persistedfailed-run launch response is an existing documented contract.
+
+Task28 Explore fix round1/5 approved .44–46, no new breakage. ActualBPE browser verified non-roundtripping generatedIDs and history replay; shared2-slot limitedreader tested. Controls audit .11/.12/.13/.18 now active, owns separate Walkthrough/Timeline/Train/listfocus paths. Runtime accuracy slice ready for independent xhighreview (376pass3skip broadest,125server17web final durationchanges); four lifecyclefollow-ups stillpending. Teaching browser independently found Surprise summary saying everytoken scored althoughfirstnull; teaching owner authorised narrowcopyfix and glossaryaliases, included in its upcomingreview. No arithmetic changed by that correction.
+
+Task 28 runtime initial review approves One step's refusal/RNG paths and requests round 1 for .28.49–54: secondary disk diagnostics must not strand the worker; truncated legacy headers need a structured recovery error; managed Hub digests must match the file's actual revision; identifiable legacy session time must be retained; recovered device must belong to the interrupted session; partial duration needs useful precision. Original runtime implementer handles these before the four lifecycle follow-ups.
+
+Task 28 teaching integration initial review confirms the guide links, token accounting and actual offline journey, then requests .28.55–61: Chat's Explore link is a continuation point, disabled clipping needs its positive-limit guard, remaining chart labels need the uniform reference, One step cannot promise a fall, Surprise's final window can align off-stride, the Chat guide must point to the current expandable control, and browser tests must assert all three steps and the actual theme. Original author handles round 1. Root visually inspected all four new screenshots; .28.48 records the separate LayerNorm spread claim, now assigned to Controls with an actual constant-input check and screenshot refresh.
+
+Mac preflight: the unchanged server environment is Python3.15.2, arm64, PyTorch2.15.0. MPS is built but reports unavailable inside the restricted execution environment; the same read-only probe outside it reports MPS available. This is availability evidence only, not a training speed or correctness result. lab-xk9 CPU/MPS runs must use the unrestricted local test process consistently after other heavy checks settle.
+
+Task 28 teaching fix round 1 approved .55–61, no new breakage. Controls owns the remaining resize-focus check. Runtime fix round 1 resolved five findings, and round 2 resolves the last .51 retry/checksum case with 194 affected tests passing; scoped review approved. The original runtime implementer now resumes four lifecycle follow-ups .40–43 from their dedicated brief. Controls also completes the two useful deferred teaching links (.62 alignment excerpt, .63 stable Train anchors), the over-limit requested/applied edit distinction (.64), and remaining inaccurate Train field prose (.65). These are bounded existing-workflow corrections, not later programme projects.
+
+## Task 28 native Mac check and Controls review, 30 November
+
+Actual stock-bash startup and real CPU/MPS Tiny training passed; see
+`task-28-native-mac-report.md`. README now distinguishes this measured short
+workload from a general benchmark. No Auto threshold change is inferred.
+Controls initial independent review identified four important corrections,
+tracked as lab-hny.28.68–71: invalid-form Auto estimates, token-position odds
+identity, explicit Timeline reread after removed saves, and conditional Layers
+help. Original implementer is correcting them; not yet approved.
+
+Final-readiness audit identified remaining original deferred items for the single
+whole-branch fix wave: .28.72 neuron-effect note assumes final normalisation;
+.73 encoded publisher lifetime; .74 abandoned queued input preparation lacks a
+cancellation callback; .75 enabled completion body has no pre-parse byte bound.
+These are not waived or claimed complete. Real OpenAI SDK/Ollama client coverage
+remains distinct from the actual raw HTTP/Chromium and CPU llama.cpp checks.
+Native Mac evidence and refreshed LayerNorm screenshot were independently checked.
+
+Task 28 Controls round 1/5 addressed .68–71; scoped review found .77, where a
+removed checkpoint restored before reread leaves stale missing/list notices.
+Original owner handles round 2. Lifecycle initial review requests .76 malformed
+published reference values and inherited startup-cleanup failures .78–79.
+Original runtime owner handles these together.
+
+First full server gate attempt: 1685 passed, 4 skipped, 204 setup errors and
+3 failed in 131.10 s. The setup errors and server-shutdown failure are denied
+loopback socket bindings in the restricted execution environment, not runtime
+regressions. Two failures are real: exercise solution/assembly call the gradient
+helper with a function, but the new dropout guard assumes GPT attributes (.80).
+Original runtime owner fixes the compatibility case; final gate must run with
+local socket access after corrections. Evidence: private temporary gate folder
+`/private/tmp/modellab-task28-gate-kzvl4e1d/server.log`. No success claimed.
+
+Full web gate first attempt: 960 passed, 4 failed across 81 files in 10.07 s.
+All four were omitted integration-test updates: Layout navigation lacked Guides,
+and contextSentence tests retained superseded absolute claims about forgotten
+text and future reads. Original teaching owner updates only those expectations.
+Controls round 2 addressed .77; review found .81, prefix-wide cancellation can
+cancel a newly selected Timeline view while reconciling only older captured
+keys. Original Controls owner handles round 3 with a delayed-request regression.
+
+Controls fix round 3/5 approved .81, no new important findings; all Controls
+findings through .68–71/.77/.81 independently resolved. Fifty focused Timeline
+tests and typecheck passed. Teaching full-gate test-only corrections separately
+approved, 30 targeted tests; no assertions weakened. Full web gates now rerun.
+
+Lifecycle fix round 1/5 approved .76/.78/.79/.80, no new blocking regression.
+Reviewer separately identified inherited missing-required-reference case .82: a
+damaged GPT config may omit a required field while provenance still names it.
+This is actionable under the fail-closed intent, preserved for the single final
+whole-branch wave alongside .72–75, not waived. Custom kinds genuinely omitting
+lab references remain supported. Full web gate passed 965/81 files, typecheck
+and warning-free build; unrestricted local full server gate is in progress.
+
+Full server gate passed: 1899 tests, 4 platform-specific skips, 133.84 s
+(135.15 s command wall time), below 240 s, alone with private temporary data
+and permitted loopback fixtures. Main Python3.15.2 retained. Log in
+`/private/tmp/modellab-task28-server-final-bzfb520b/server.log`. Required browser
+suite now runs twice, each against its own disposable lab.
+
+Task 28 pre-final-wave gates all pass: server 1899/4 skipped; web 965 plus
+typecheck and warning-free build; complete browser suite 13/13 twice, 44.7 s and
+44.4 s. Logs in `/private/tmp/modellab-task28-e2e-oyaphl5i/`. Local test servers
+closed normally. Save a reviewable checkpoint on the authorised branch, then
+whole-branch review and one combined fix wave. .25 licence decision and explicit
+.72–75/.82 findings remain open; no whole-programme completion claim.

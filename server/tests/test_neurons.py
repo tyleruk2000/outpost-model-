@@ -317,6 +317,7 @@ def test_deleting_snapshots_or_rewinding_removes_the_indexes_of_steps_that_are_g
 
 def test_a_model_without_mlps_has_no_neurons(lab, ctx_factory):
     run = train_by_hand(lab, ctx_factory, use_mlp=False)
+    assert "mlp_width" not in load_adapter(lab.data_dir, run.id, 4).describe()
     refused = error(build(lab, run.id))
     assert refused["code"] == "ability_unavailable" and "MLP" in refused["message"]
 
@@ -399,6 +400,8 @@ def test_a_neuron_that_never_fired_has_no_examples(lab, ctx_factory):
     result = ok(neuron(lab, run.id, 0, 7))
     assert result["never_fired"] is True and result["examples"] == [] and result["firing_rate"] == 0
     assert ok(neuron(lab, run.id, 0, 8))["never_fired"] is False
+    listed = ok(lab.client.get(f"/api/runs/{run.id}/neurons/layer?layer=0"))
+    assert listed["neurons"][7] == {"neuron": 7, "fires": 0, "firing_rate": 0.0}
 
 
 def test_a_model_with_non_finite_weights_is_refused(lab, ctx_factory):
@@ -501,3 +504,120 @@ def test_a_step_saved_again_during_its_build_is_not_indexed_from_the_old_weights
     release.set()
     assert failure_of(events)["code"] == "checkpoint_not_found"
     assert not list((lab.data_dir / "runs" / run.id).glob("neurons/*.pt"))
+
+
+def test_indexed_layer_matches_positive_activations_at_every_position(built, trained_lab, trained_run):
+    rid = trained_run["id"]
+    adapter = load_adapter(trained_lab.data_dir, rid, None)
+    step = trained_run["checkpoints"][-1]
+    saved = torch.load(RunStore(trained_lab.data_dir).neurons_path(rid, step), weights_only=True)
+    windows = saved["window_ids"].long()
+    expected = sum((adapter.mlp_activations_batch(chunk) > 0).sum((0, 2)) for chunk in windows.split(8))
+    path = f"/api/runs/{rid}/neurons/layer"
+    for layer in [0, 1]:
+        listing = ok(trained_lab.client.get(path, params={"layer": layer, "step": step}))
+        assert listing["run_id"] == rid and listing["layer"] == layer and listing["step"] == step
+        assert listing["tokens"] == windows.numel()
+        assert adapter.describe()["mlp_width"] == expected.shape[1]
+        assert [row["neuron"] for row in listing["neurons"]] == list(range(expected.shape[1]))
+        assert [row["fires"] for row in listing["neurons"]] == expected[layer].tolist()
+        assert [row["firing_rate"] for row in listing["neurons"]] == pytest.approx([n / windows.numel() for n in expected[layer].tolist()])
+    assert error(trained_lab.client.get(path, params={"layer": 2}))["code"] == "bad_neuron"
+
+
+def test_stop_only_the_requested_run_step_and_preserve_completed_indices(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory, steps=4, snapshot_interval=2, checkpoint_interval=4)
+    other = train_by_hand(lab, ctx_factory)
+    def stop(rid, step):
+        return ok(lab.client.post(f"/api/runs/{rid}/neurons/stop", json={"step": step}))
+    assert build_and_wait(lab, run.id, 4)["state"] == "ready"
+    events = record_events(lab.app.state.bus)
+    release = held_build(lab, monkeypatch, run.id, 2)
+    try:
+        assert stop(run.id, None)["state"] == "ready"
+        assert stop(other.id, None)["state"] == "none"
+        assert status(lab, run.id, 2)["state"] == "building"
+        assert stop(run.id, 2)["state"] == "stopping"
+        assert status(lab, run.id, 2)["state"] == "stopping"
+    finally:
+        release.set()
+    wait_for(lambda: status(lab, run.id, 2)["state"] == "none")
+    wait_for(lambda: any(e["type"] == "neurons.stopped" and e["step"] == 2 for e in events))
+    assert not any(task["kind"] == "neuron_index" for task in ok(lab.client.get("/api/tasks"))["tasks"])
+    assert not any(e["type"] == "neurons.failed" for e in events)
+    assert status(lab, run.id, 4)["state"] == "ready"
+    assert stop(run.id, 2)["state"] == "none"
+    assert error(lab.client.get(f"/api/runs/{run.id}/neurons/layer?layer=0&step=2"), 404)["code"] == "neurons_not_built"
+    assert build_and_wait(lab, run.id, 2)["state"] == "ready"
+    assert stop(run.id, 2)["state"] == "ready"
+
+
+def test_stop_during_preparation_and_final_write(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory)
+    entered, release = threading.Event(), threading.Event()
+    real_source, real_save = neurons.token_source, torch.save
+    def held_source(*args, **kwargs):
+        entered.set()
+        release.wait(5)
+        return real_source(*args, **kwargs)
+    def held_save(*args, **kwargs):
+        result = real_save(*args, **kwargs)
+        entered.set()
+        release.wait(5)
+        return result
+    for owner, name, replacement in [(neurons, "token_source", held_source), (torch, "save", held_save)]:
+        entered.clear()
+        release.clear()
+        with monkeypatch.context() as patch:
+            patch.setattr(owner, name, replacement)
+            try:
+                ok(build(lab, run.id))
+                assert entered.wait(5)
+                stopped = ok(lab.client.post(f"/api/runs/{run.id}/neurons/stop", json={"step": 4}))
+                assert stopped["state"] == "stopping"
+            finally:
+                release.set()
+            wait_for(lambda: not neurons.building())
+        assert status(lab, run.id)["state"] == "none"
+        assert not list(RunStore(lab.data_dir).neurons_path(run.id, 4).parent.glob("*"))
+
+
+def test_stop_during_a_real_batch_excludes_another_store(lab, tmp_path, ctx_factory, monkeypatch):
+    import shutil
+
+    run = train_by_hand(lab, ctx_factory)
+    # Same run and step names really exist in both stores.
+    other = tmp_path / "separate-lab"
+    shutil.copytree(lab.data_dir, other)
+    first_batch, release = threading.Event(), threading.Event()
+    forward = neurons._activations
+    calls = []
+    def pause_after_forward(*args):
+        measured = forward(*args)
+        calls.append(measured.shape[0])
+        first_batch.set()
+        release.wait(5)
+        return measured
+    monkeypatch.setattr(neurons, "_activations", pause_after_forward)
+    try:
+        ok(build(lab, run.id))
+        assert first_batch.wait(5)
+        assert neurons.stop(other, run.id, 4)["state"] == "none"
+        assert status(lab, run.id, 4)["state"] == "building"
+        assert ok(lab.client.post(f"/api/runs/{run.id}/neurons/stop", json={"step": 4}))["state"] == "stopping"
+    finally:
+        release.set()
+    wait_for(lambda: not neurons.building())
+    assert calls == [neurons.BATCH]
+    assert status(lab, run.id, 4)["state"] == "none"
+
+
+def test_can_stop_while_gathering_index_windows():
+    checks = 0
+    def stop():
+        nonlocal checks
+        checks += 1
+        return checks == 3
+    with pytest.raises(neurons.BuildStopped):
+        neurons.sample_windows(torch.arange(256), block_size=8, cap=20, seed=0, should_stop=stop)
+    assert checks == 3

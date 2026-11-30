@@ -2,11 +2,8 @@
  * Surprise: how unexpected the model found each token of a text
  * (`POST /api/inspect/surprise`), which is the loss, token by token.
  *
- * - A text box of its own, filled at first with the opening of the run's training
- *   text (the dataset's preview) when the dataset is still here, else with the
- *   prompt; buttons put either back, so a passage the model trained on can be set
- *   against one of the person's own. Each text scored is listed with its mean, to
- *   compare.
+ * - A local validation sample by default, with the training split, exact prompt or
+ *   an entered passage available for comparison.
  * - The text as tokens shaded by surprise on the heat scale (a legend in nats and as
  *   a probability), the first token drawn apart: nothing came before it to predict it
  *   from. Long texts are shown a page of tokens at a time; the chart and the list
@@ -18,7 +15,7 @@
  *   surprise less this one's) on the diverging scale.
  */
 
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import type { RunInfo, SurpriseResult, SurpriseToken } from "../../api/types";
 import { BarList } from "../../components/BarList";
@@ -30,12 +27,12 @@ import { LineChart } from "../../components/LineChart";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { exactText, type TokenMark, type TokenShade, TokenStrip } from "../../components/TokenStrip";
-import { datasetQuery } from "../datasets/queries";
+import { ApiError } from "../../api/client";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { Panel } from "./Panel";
 import { shortId } from "../runs/queries";
-import { type SecondCheckpoint, type SurpriseInput, surpriseQuery } from "./queries";
-import { chooseStep, type ExploreParams, parseCheckpoint, savedSteps, type SurpriseSource } from "./state";
+import { type SurpriseInput, splitSampleQuery, surpriseQuery } from "./queries";
+import { type ExploreParams, parseCheckpoint, savedSteps, type SurpriseSource } from "./state";
 import "./surprise.css";
 
 /** How many tokens the strip shows at once: a 20,000-token text would be too many boxes to draw. */
@@ -149,28 +146,22 @@ function checkpointName(runs: RunInfo[], runId: string, firstRun: string, step: 
   return `run ${run ? shortId(run.id) : runId} at step ${formatCount(step)}`;
 }
 
-/** What is scored: the address's choice where it can be met, else the training text's opening, else the prompt. */
-export function chooseSource(asked: SurpriseSource | null, own: string | null, preview: string | null): SurpriseSource {
-  if (asked === "own" && own !== null) return "own";
-  if (asked === "prompt") return "prompt";
-  return preview ? "training" : "prompt";
-}
-
-const SOURCE_NAMES: Record<SurpriseSource, string> = { training: "Training text", prompt: "The prompt", own: "Your own" };
+const SOURCE_NAMES: Record<SurpriseSource, string> = { validation: "Validation text", training: "Training text", prompt: "The prompt", own: "Your own", history: "Scored passage" };
 /** The longest text of one's own kept in the address; a longer one is kept only while the page is open. */
 export const ADDRESS_CHARS = 2000;
 
 interface Kept {
   longOwn: string | null;
   history: Scored[];
+  opened?: Scored;
 }
 
 interface Scored {
   key: string;
   text: string;
-  source: SurpriseSource;
+  source: Exclude<SurpriseSource, "history">;
   step: number;
-  tokens: number;
+  ids: number[];
   mean: number | null;
 }
 
@@ -189,21 +180,14 @@ export interface SurpriseProps {
 }
 
 export function Surprise(props: SurpriseProps) {
-  const datasetId = typeof props.run.config.dataset_id === "string" ? props.run.config.dataset_id : null;
-  const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null, retry: false });
-  const preview = dataset.data?.preview?.trim() ? dataset.data.preview : null;
   return (
     <Panel section="surprise" title="Surprise" lede="How unexpected the model found each token of a text: the loss, token by token." topics={["surprise"]}>
-      {datasetId !== null && dataset.isPending ? <Loading label="Finding a passage of the training text" /> : <SurpriseBody {...props} preview={preview} />}
+      <SurpriseBody {...props} />
     </Panel>
   );
 }
 
-interface BodyProps extends SurpriseProps {
-  preview: string | null;
-}
-
-function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSize, blockSize, params, update }: BodyProps) {
+function SurpriseBody({ run, runs, step, promptText, promptIds, vocabSize, blockSize, params, update }: SurpriseProps) {
   const noteId = useId();
   // Kept in the query cache rather than in this component, so they outlive the panels
   // being redrawn when the checkpoint changes: a text of one's own too long for the
@@ -216,41 +200,61 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
   const keep = (change: (old: Kept) => Kept) => client.setQueryData<Kept>(keptKey, (old) => change(old ?? { longOwn: null, history: [] }));
   const setLongOwn = (value: string | null) => keep((old) => ({ ...old, longOwn: value }));
   const own = params.stext ?? longOwn;
-  const source = chooseSource(params.ssrc, own, preview);
-  const text = source === "own" ? (own as string) : source === "training" ? (preview as string) : promptText;
+  const datasetId = typeof run.config.dataset_id === "string" ? run.config.dataset_id : null;
+  const opened = params.ssrc === "history" ? kept?.opened : undefined;
+  const unavailableChoice = (params.ssrc === "own" && own === null) || (params.ssrc === "history" && !opened);
+  const requested = unavailableChoice ? "validation" : params.ssrc ?? "validation";
+  const firstAvailable = savedSteps(run).includes(step);
+  const wantsSample = requested === "validation" || requested === "training";
+  const sample = useQuery({
+    ...splitSampleQuery(datasetId ?? "", requested === "training" ? "train" : "val"),
+    enabled: firstAvailable && wantsSample && datasetId !== null,
+    retry: false,
+  });
+  const missing = datasetId === null || (sample.error instanceof ApiError && sample.error.code === "dataset_not_found");
+  const source = wantsSample && missing ? "prompt" : requested;
+  const usingSample = source === "validation" || source === "training";
+  const text = opened?.text ?? (usingSample ? sample.data?.text ?? "" : source === "own" ? own ?? "" : promptText);
   // The prompt goes as the panels' own ids where Explore holds them, so the same tokens are scored.
-  const input: SurpriseInput = source === "prompt" && promptIds ? { ids: promptIds } : { text };
+  const exactIds = opened?.ids ?? (source === "prompt" ? promptIds : null);
+  const input: SurpriseInput = exactIds ? { ids: exactIds } : { text };
   const inputKey = "ids" in input ? `ids:${input.ids.join(",")}` : `text:${input.text}`;
 
-  const [draft, setDraft] = useState({ for: inputKey, value: text });
-  const shownDraft = draft.for === inputKey ? draft.value : text;
+  const [draft, setDraft] = useState<{ for: string; value: string } | null>(null);
+  const shownDraft = draft?.for === inputKey ? draft.value : text;
   const [chosenAt, setChosen] = useState<{ key: string; index: number } | null>(null);
   const chosen = chosenAt?.key === inputKey ? chosenAt.index : null;
   const [pageAt, setPage] = useState<{ key: string; page: number } | null>(null);
   const page = pageAt?.key === inputKey ? pageAt.page : 0;
 
   const wanted = parseCheckpoint(params.scmp);
-  const run2 = wanted ? runs.find((one) => one.id === wanted.runId) : undefined;
-  const resolved: SecondCheckpoint | null = wanted && run2 ? wanted : null;
-  const query = useQuery({ ...surpriseQuery(run.id, step, input, resolved), placeholderData: keepPreviousData });
-  const direction = resolved ? directionOf(run.id, step, { runId: resolved.runId, step: resolved.step ?? 0 }, checkpointName(runs, resolved.runId, run.id, resolved.step ?? 0)) : null;
+  const comparable = runs.filter(one => !(one.archived && one.archive_connected === false)).map(one =>
+    one.id === run.id ? { ...one, steps_available: savedSteps(one).filter(at => at !== step) } : one);
+  const run2 = wanted ? comparable.find(one => one.id === wanted.runId && savedSteps(one).includes(wanted.step)) : undefined;
+  const resolved = wanted && run2 ? wanted : null;
+  const canScore = firstAvailable && (!usingSample || (!sample.isError && sample.data !== undefined && text !== ""));
+  const query = useQuery({ ...surpriseQuery(run.id, step, input, resolved), enabled: canScore });
+  const direction = resolved ? directionOf(run.id, step, resolved, checkpointName(runs, resolved.runId, run.id, resolved.step)) : null;
 
   // Each text scored joins the list, with the checkpoint it was scored at, so texts can be set side by side.
-  const data = query.isPlaceholderData ? undefined : query.data;
+  const data = canScore ? query.data : undefined;
   useEffect(() => {
-    if (!data) return;
-    const key = `${step}\u0000${inputKey}`;
+    const origin = source === "history" ? opened?.source : source;
+    if (!data || !origin) return;
+    const ids = data.tokens.map(one => one.token.id);
+    const key = JSON.stringify([step, origin, text, ids]);
     client.setQueryData<Kept>(keptKey, (old) => {
       const list = old?.history ?? [];
       if (list.some((entry) => entry.key === key)) return old;
-      const entry: Scored = { key, text: data.tokens.map((one) => one.token.text).join(""), source, step, tokens: data.tokens.length, mean: data.mean_loss };
-      return { longOwn: old?.longOwn ?? null, history: [entry, ...list].slice(0, HISTORY) };
+      const entry: Scored = { key, text, source: origin, step, ids, mean: data.mean_loss };
+      return { ...old, longOwn: old?.longOwn ?? null, history: [entry, ...list].slice(0, HISTORY) };
     });
     // `keptKey` is fixed by the run, which the inputs already change with.
-  }, [data, inputKey, source, step, client]);
+  }, [data, text, source, opened, step, run.id, client]);
 
   const score = (next: string, nextSource: SurpriseSource) => {
-    if (next === "") return;
+    if (next === "" && nextSource === "own") return;
+    setDraft(null);
     if (nextSource === "own") {
       const fits = next.length <= ADDRESS_CHARS;
       setLongOwn(fits ? null : next);
@@ -263,7 +267,7 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
     event.preventDefault();
     const value = shownDraft;
     if (value === text && source !== "own") score(value, source);
-    else score(value, value === preview ? "training" : value === promptText ? "prompt" : "own");
+    else score(value, "own");
   };
 
   const form = (
@@ -283,19 +287,24 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
         <button type="submit" className="button button--primary" disabled={shownDraft === ""}>
           Score this text
         </button>
-        {preview ? (
-          <button type="button" className="button" onClick={() => score(preview, "training")}>
-            Use the training text's opening
-          </button>
+        {datasetId !== null && !missing ? (
+          <>
+            <button type="button" className="button" onClick={() => score("", "validation")}>Use the validation text's opening</button>
+            <button type="button" className="button" onClick={() => score("", "training")}>Use the training text's opening</button>
+          </>
         ) : null}
         <button type="button" className="button" onClick={() => score(promptText, "prompt")} disabled={promptText === "" && !promptIds}>
           Use the prompt
         </button>
       </div>
       <p className="explore-panel__note" id={noteId}>
-        {preview
-          ? "It starts with the first 500 characters of the run's dataset, almost all of which is training text (the last tenth of each file is held back for validation, so a dataset of short files can have some validation text here). Paste text of your own to set against it."
-          : "The run's dataset is not in the lab any more, so it starts with the prompt. Paste any text to score it."}{" "}
+        {params.ssrc === "history" && !opened ? "The previously scored passage is no longer in this visit’s history. " : ""}
+        {opened ? `This passage uses its previously scored token ids at the selected checkpoint. Original source: ${SOURCE_NAMES[opened.source]}. ` : ""}
+        {missing && wantsSample ? "The run's dataset is not in the lab any more or was never recorded, so the prompt is selected. " : ""}
+        {usingSample && sample.data && !sample.isError
+          ? `${SOURCE_NAMES[source]} from dataset ${sample.data.dataset_id}. ${sample.data.truncated ? "The first" : "All"} ${formatCount([...sample.data.text].length)} characters of the stored ${source} split. `
+          : `Selected source: ${SOURCE_NAMES[source]}. `}
+        Paste your own passage and choose Score this text.{" "}
         Up to 20,000 tokens at once; 10,000 when comparing two checkpoints.
         {source === "prompt" && promptIds ? " The prompt is scored as the token ids the panels above read." : ""}
         {source === "own" && params.stext === null ? ` A text longer than ${formatCount(ADDRESS_CHARS)} characters is not kept in the page's address.` : ""}
@@ -308,17 +317,17 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
       <legend className="explore-panel__subtitle">Compare with another checkpoint</legend>
       <div className="explore-pickers">
         <CheckpointPicker
-          runs={runs}
+          runs={comparable}
           run={run2}
           step={resolved?.step ?? null}
           runLabel="Second run"
           stepLabel="Second checkpoint"
           placeholder="No comparison"
           onChange={(id, at) => {
-            const other = runs.find((one) => one.id === id);
+            const other = comparable.find((one) => one.id === id);
             if (!other) return;
             // The same run: its earliest checkpoint, so the first comparison is the whole of training; another run: its latest.
-            const chosenStep = at ?? (id === run.id ? savedSteps(other)[0] : chooseStep(other, null));
+            const chosenStep = at ?? (id === run.id ? savedSteps(other)[0] : savedSteps(other).at(-1));
             if (chosenStep === undefined || chosenStep === null) return;
             update({ scmp: `${id}:${chosenStep}` }, true);
           }}
@@ -333,13 +342,16 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
   );
 
   let result;
-  if (query.isPending) result = <Loading label="Scoring every token of the text" />;
+  if (!firstAvailable) result = <p className="note">This saved step is no longer available. Choose another checkpoint.</p>;
+  else if (usingSample && sample.isError) result = <ErrorState error={sample.error} retry={() => void sample.refetch()} />;
+  else if (usingSample && sample.isPending) result = <Loading label={`Reading the ${source} split`} />;
+  else if (usingSample && text === "") result = <p className="note">This split is empty. Choose another source or enter a passage.</p>;
+  else if (query.isPending) result = <Loading label="Scoring every token of the text" />;
   else if (query.isError) result = <ErrorState error={query.error} retry={() => void query.refetch()} />;
   else
     result = (
       <SurpriseResultView
         result={query.data}
-        stale={query.isPlaceholderData}
         vocabSize={vocabSize}
         blockSize={blockSize}
         chosen={chosen}
@@ -350,7 +362,7 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
         page={page}
         onPage={(next) => setPage({ key: inputKey, page: next })}
         firstName={checkpointName(runs, run.id, run.id, step)}
-        secondName={resolved ? checkpointName(runs, resolved.runId, run.id, resolved.step ?? 0) : null}
+        secondName={resolved ? checkpointName(runs, resolved.runId, run.id, resolved.step) : null}
         direction={direction}
       />
     );
@@ -368,18 +380,22 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, preview, vocabSi
         } : null}
         emptyReason="Score a passage of at least two tokens to reproduce its surprise."
       />
-      {history.length > 1 ? <History history={history} onScore={score} /> : null}
+      {history.length > 1 ? <History history={history} onOpen={entry => {
+        setDraft(null);
+        keep(old => ({ ...old, opened: entry }));
+        update({ ssrc: "history", stext: null }, true);
+      }} /> : null}
     </div>
   );
 }
 
-function History({ history, onScore }: { history: Scored[]; onScore: (text: string, source: SurpriseSource) => void }) {
+function History({ history, onOpen }: { history: Scored[]; onOpen: (entry: Scored) => void }) {
   return (
     <section className="surprise__history">
       <h3 className="explore-panel__subtitle">Texts scored here</h3>
       <p className="explore-panel__note">
         A gap between two texts is not a measure of memorising on its own: texts that differ in style, topic or length score differently too. The fair test is text
-        held back from the same files (the validation split), which this panel cannot fetch yet.
+        held back from the same files. Compare the training and validation samples under the same checkpoint.
       </p>
       <TableScroll label="Texts scored here, with their mean surprise">
         <table className="data-table">
@@ -408,10 +424,10 @@ function History({ history, onScore }: { history: Scored[]; onScore: (text: stri
                 <td className="data-table__mono surprise__history-text">{entry.text.slice(0, 60)}</td>
                 <td>{SOURCE_NAMES[entry.source]}</td>
                 <td className="data-table__num">step {formatCount(entry.step)}</td>
-                <td className="data-table__num">{formatCount(entry.tokens)}</td>
+                <td className="data-table__num">{formatCount(entry.ids.length)}</td>
                 <td className="data-table__num">{entry.mean === null ? "–" : `${formatNats(entry.mean)} nats`}</td>
                 <td>
-                  <button type="button" className="button button--small" onClick={() => onScore(entry.text, entry.source)}>
+                  <button type="button" className="button button--small" onClick={() => onOpen(entry)}>
                     Open
                   </button>
                 </td>
@@ -426,7 +442,6 @@ function History({ history, onScore }: { history: Scored[]; onScore: (text: stri
 
 interface ResultProps {
   result: SurpriseResult;
-  stale: boolean;
   vocabSize: number;
   blockSize: number;
   chosen: number | null;
@@ -438,7 +453,7 @@ interface ResultProps {
   direction: Direction | null;
 }
 
-function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onChoose, page, onPage, firstName, secondName, direction }: ResultProps) {
+function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, page, onPage, firstName, secondName, direction }: ResultProps) {
   const { tokens, second } = result;
   const n = tokens.length;
   const comparing = second !== null;
@@ -470,7 +485,7 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
   const hard = hardest(tokens);
 
   return (
-    <div className={stale ? "surprise__result surprise__result--stale" : "surprise__result"} aria-busy={stale}>
+    <div className="surprise__result">
       <dl className="facts">
         <div>
           <dt>Mean surprise: this is the loss</dt>
@@ -515,9 +530,9 @@ function SurpriseResultView({ result, stale, vocabSize, blockSize, chosen, onCho
       <ul className="surprise__notes">
         <li>
           {result.windows > 1
-            ? `The text is longer than the model's context of ${formatCount(blockSize)} tokens, so it was read in ${formatCount(result.windows)} windows of ${formatCount(blockSize)} tokens starting every ${formatCount(result.stride)}; each token is scored from the earliest window that holds it, so every token after the first ${formatCount(blockSize)} sees at least ${formatCount(result.stride)} tokens before it.`
+            ? `The text was read in ${formatCount(result.windows)} overlapping windows of ${formatCount(blockSize)} tokens. The last window ends at the last token. Each scored token uses the first window that contains it.`
             : `The whole text fits in the model's context of ${formatCount(blockSize)} tokens, so it was read in one go.`}{" "}
-          Every token is scored; nothing was cut.
+          The scoring windows cover the full passage. The first token has no preceding context to score it from.
         </li>
         {result.unknown.length > 0 ? (
           <li>

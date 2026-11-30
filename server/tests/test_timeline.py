@@ -210,8 +210,8 @@ def test_a_missing_or_unknown_reference_is_refused_clearly(trained_lab, run, mon
     unreadable_at(monkeypatch, "step_20.pt")
     with pytest.raises(LabError) as caught:
         timeline.vocab_map(trained_lab.data_dir, run["id"], [5], reference_step=20)
-    assert caught.value.code == "checkpoint_not_found"
-    assert "step asked for (20)" in caught.value.message and "turned to match" in caught.value.message
+    assert caught.value.code == "timeline_reference_unavailable"
+    assert "The map's reference, step 20" in caught.value.message and "could not be read" in caught.value.message
 
 
 def test_a_reference_step_sent_back_keeps_every_piece_turned_to_the_same_frame(trained_lab, run):
@@ -421,14 +421,55 @@ def test_the_fallback_says_which_step_it_tried_and_gives_up_after_five(trained_l
     run_id = copied_run(trained_lab, run, [1, 2, 3])
     unreadable_at(monkeypatch, "step_3.pt")
     removed_while_loading(monkeypatch, "step_2.pt")
-    refused = error(vocab_map(trained_lab, run_id), 404)
-    assert "the latest step that could be read, since step 3 could not (2)" in refused["message"]
-    assert "final step" not in refused["message"]
+    found = ok(vocab_map(trained_lab, run_id))
+    assert found["reference_step"] == 1
+    assert found["missing"] == [2, 3]
+    assert found["unreadable"] == [3]
 
     run_id = copied_run(trained_lab, run, list(range(1, 8)))
     unreadable_at(monkeypatch, *(f"step_{step}.pt" for step in range(1, 8)))
     refused = error(vocab_map(trained_lab, run_id), 404)
     assert "steps 7, 6, 5, 4 and 3" in refused["message"]
+
+
+def test_an_unreadable_only_reference_is_named_as_one_step(trained_lab, run, monkeypatch):
+    run_id = copied_run(trained_lab, run, [1])
+    unreadable_at(monkeypatch, "step_1.pt")
+    refused = error(vocab_map(trained_lab, run_id), 404)
+    assert "last saved step (step 1)" in refused["message"]
+
+
+def test_default_reference_tries_readable_steps_outside_the_thinned_frames(trained_lab, run, monkeypatch):
+    run_id = copied_run(trained_lab, run, list(range(1, 71)))
+    unreadable_at(monkeypatch, "step_70.pt")
+    removed_while_loading(monkeypatch, "step_69.pt", "step_68.pt")
+    found = ok(vocab_map(trained_lab, run_id, [66, 67, 68, 69, 70]))
+    assert 67 not in found["all_steps"]
+    assert found["reference_step"] == 67
+    assert found["steps"] == [66, 67]
+    assert found["missing"] == [68, 69, 70]
+    assert found["unreadable"] == [70]
+
+
+@pytest.mark.parametrize("code,status", [
+    ("checkpoint_access_denied", 403), ("out_of_memory", 503), ("checkpoint_read_failed", 503),
+])
+def test_reference_sweep_preserves_operational_errors(trained_lab, run, monkeypatch, code, status):
+    original = registry.read_step
+    tried = []
+
+    def read_step(store, info, step, device):
+        tried.append(step)
+        if step == 30:
+            raise LabError("checkpoint_unreadable", "Damaged.", status=400)
+        if step == 25:
+            raise LabError(code, "Checkpoint could not be accessed.", status=status)
+        return original(store, info, step, device)
+
+    monkeypatch.setattr(registry, "read_step", read_step)
+    refused = error(vocab_map(trained_lab, run["id"]), status)
+    assert refused["code"] == code
+    assert tried == [30, 25]
 
 
 def test_a_turned_and_mirrored_copy_of_the_reference_fits_it_exactly(trained_lab, run):

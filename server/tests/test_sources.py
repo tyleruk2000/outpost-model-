@@ -141,6 +141,8 @@ def test_text_is_kept_exactly_as_written():
         ("x" * 300 + ".txt", "x" * 96 + ".txt"),
         ("x" * 300, "x" * 100),
         ("CON", "_CON"),
+        ("CON .txt", "_CON .txt"),
+        ("lPt7  .tar.gz", "_lPt7  .tar.gz"),
         ("nul.txt", "_nul.txt"),
         ("com1.tar.gz", "_com1.tar.gz"),
         ("console.txt", "console.txt"),

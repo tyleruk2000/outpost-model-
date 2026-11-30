@@ -79,6 +79,34 @@ describe("Walkthrough", () => {
     expect(await screen.findByText("The model sent no steps for this token.")).toBeInTheDocument();
   });
 
+  it.each([
+    { position: true, mlp: true, residual: true, mask: true },
+    { position: false, mlp: true, residual: false, mask: true },
+    { position: false, mlp: false, residual: false, mask: false },
+  ])("describes the drawn links for $position position, $mlp MLP, $residual residual and $mask mask", async (model) => {
+    fakeFetch(routes([], model));
+    renderWalkthrough(model);
+    const flow = await screen.findByRole("region", { name: "The whole forward pass" });
+    const key = flow.querySelector(".walk__key");
+    expect(key).toHaveTextContent("separate scale");
+    expect(key).toHaveTextContent("100% is 8");
+    expect(key).toHaveTextContent("dashed by design");
+    for (const [present, words] of [
+      [model.position, "the position vector"],
+      [model.mlp, "the MLP output"],
+      [model.mlp, "the MLP reads"],
+      [!model.residual, "stream a block replaces"],
+    ] as const) {
+      if (present) expect(key).toHaveTextContent(words);
+      else expect(key).not.toHaveTextContent(words);
+    }
+    if (!model.position) {
+      const note = screen.getByText(/^No position embeddings:/);
+      expect(note).toHaveTextContent(model.mask ? "causal mask still limits" : "every position can see the same tokens");
+      if (!model.mask) expect(note).not.toHaveTextContent("indirect hints");
+    }
+  });
+
   it("keeps focus on Previous and Next at the ends, where they do nothing", async () => {
     fakeFetch(routes([]));
     renderWalkthrough();
@@ -226,6 +254,23 @@ describe("Walkthrough", () => {
   describe("the flow view", () => {
     const zoomOf = (container: HTMLElement) => container.querySelector(".flow__svg > g")?.getAttribute("transform");
 
+    it("starts legible on a phone and can fit the overview or pan to a part by keyboard", async () => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+      fakeFetch(routes([]));
+      const { container } = renderWalkthrough();
+      await screen.findByTestId("walk-current");
+      const scale = () => Number(zoomOf(container)?.match(/scale\(([^)]+)\)/)?.[1]);
+      const initial = scale();
+      expect(initial).toBeGreaterThanOrEqual(0.8);
+      const node = container.querySelector<SVGGElement>('.flow__node[tabindex="0"]')!;
+      node.focus();
+      await userEvent.keyboard("{End}");
+      expect(document.activeElement).toHaveAttribute("data-flow-node", "candidate");
+      expect(scale()).toBe(initial);
+      await userEvent.click(screen.getByRole("button", { name: "Fit overview" }));
+      expect(scale()).toBeLessThan(initial);
+    });
+
     it("keeps the person's zoom through Play again and a change of head", async () => {
       fakeFetch(routes([]));
       const { container } = renderWalkthrough();
@@ -240,7 +285,7 @@ describe("Walkthrough", () => {
       await userEvent.click(screen.getByRole("button", { name: /^Block 2, head 2/ }));
       await waitFor(() => expect(within(current()).getByText("Note for softmax in block 2, head 2.")).toBeInTheDocument());
       expect(zoomOf(container)).toBe(zoomed);
-      await userEvent.click(screen.getByRole("button", { name: "Fit" }));
+      await userEvent.click(screen.getByRole("button", { name: "Fit overview" }));
       expect(zoomOf(container)).toBe(fitted);
     });
 

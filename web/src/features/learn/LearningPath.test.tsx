@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { LearningPath } from "./LearningPath";
 
@@ -19,13 +20,14 @@ describe("learning path", () => {
     expect(screen.getByRole("heading", { name: "Start here", level: 2 })).toBeVisible();
   });
 
-  it("recalculates the toy neuron and distinguishes its zero-output region", async () => {
+  it("opens a real checkpoint lesson or explains how to obtain the first saved model", async () => {
+    fakeFetch({ "/api/runs": { body: [] } });
     renderWithApp(<LearningPath />, { path: "/learn?lesson=neurons-and-neural-networks" });
-    expect(screen.getByRole("status", { name: "Toy neuron result" })).toHaveTextContent("1.10");
-    const weight = screen.getByRole("spinbutton", { name: "Weight" });
-    await userEvent.clear(weight);
-    await userEvent.type(weight, "-1");
-    expect(screen.getByRole("status", { name: "Toy neuron result" })).toHaveTextContent("-1.90");
-    expect(screen.getByRole("status", { name: "Toy neuron result" })).toHaveTextContent("Output: 0.00");
+    expect(screen.getByText("Weighted sum").closest("li")).not.toHaveTextContent(/bias/i);
+    expect(screen.getByText("Add the bias").closest("li")).toHaveTextContent(/weighted sum/i);
+    expect(await screen.findByRole("link", { name: "Train a model" })).toHaveAttribute("href", "/train");
+    expect(screen.getByRole("link", { name: "Read this lesson in the learning path guide" }))
+      .toHaveAttribute("href", "/guides/learning-path#neurons-and-neural-networks");
+    expect(screen.queryByText(/illustrative|Toy neuron/i)).not.toBeInTheDocument();
   });
 });

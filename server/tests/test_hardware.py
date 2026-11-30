@@ -745,7 +745,7 @@ def test_a_real_save_failing_with_the_disk_nearly_full_is_a_low_disk_stop(lab, g
     stopped = wait_for_status(lab.client, run["id"], "stopped", "failed")
     assert stopped["status"] == "stopped"
     assert stopped["error"]["code"] == "disk_low"
-    assert "ran out of space" in stopped["error"]["message"]
+    assert "less than one checkpoint" in stopped["error"]["message"]
     assert "unexpected pos" in stopped["error"]["detail"]  # the real error, kept
     assert "checkpoint at step 1" in stopped["error"]["hint"]
     assert stopped["checkpoints"] == [1]
@@ -847,3 +847,196 @@ def test_a_run_started_again_clears_its_old_warning(lab, gate, monkeypatch, quic
     assert get_run(lab.client, run["id"])["warning"] is None
     gate.open(run["id"])
     wait_for_status(lab.client, run["id"], "finished")
+
+@pytest.mark.parametrize(("failure", "free", "words"), [
+    (OSError(errno.EDQUOT, "Disk quota exceeded"), 10**15, "quota"),
+    (RuntimeError("write failed"), 1, "less than one checkpoint"),
+])
+def test_worker_describes_observed_disk_failure(lab, monkeypatch, failure, free, words):
+    import modellab.training.loop as loop
+
+    monkeypatch.setattr(hardware, "_disk_free", lambda _: free)
+    monkeypatch.setattr(hardware.HardwareSampler, "start", lambda _: None)
+    def broken_save(*args, **kwargs):
+        raise failure
+    monkeypatch.setattr(loop, "save_checkpoint", broken_save)
+    run = start(lab, sample_config(lab, steps=1, checkpoint_interval=1))
+    stopped = wait_for_status(lab.client, run["id"], "stopped", "failed")
+    assert stopped["status"] == "stopped"
+    assert words in stopped["error"]["message"].lower()
+    assert str(failure) in stopped["error"]["detail"]
+
+
+def test_probe_and_sampler_failure_keep_the_training_error_and_elapsed_time(lab, monkeypatch, caplog):
+    import modellab.training.loop as loop
+
+    def no_sampler(_):
+        raise RuntimeError("sampler failed")
+    def no_probe(_):
+        raise OSError("probe failed")
+    def no_save(*args):
+        raise RuntimeError("write failed")
+    monkeypatch.setattr(hardware.HardwareSampler, "start", no_sampler)
+    monkeypatch.setattr(hardware, "_disk_free", no_probe)
+    monkeypatch.setattr(loop, "save_checkpoint", no_save)
+    run = start(lab, sample_config(lab, steps=1))
+    failed = wait_for_status(lab.client, run["id"], "failed")
+    assert "write failed" in failed["error"]["message"]
+    assert failed["hardware_summary"]["duration_s"] > 0
+    assert "sampler failed" in caplog.text and "free space" in caplog.text
+
+
+def test_interrupted_session_counts_only_observed_time_once(lab):
+    from modellab.training.worker import mark_interrupted_runs
+
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"device": "cpu"})
+    store.update_status(run.id, {"hardware_summary": {"device": "cpu", "duration_s": 11, "session": "old"}})
+    store.update_status(run.id, {"hardware_session": "interrupted"})
+    store.set_status(run.id, "running")
+    for session, elapsed, t in [("old", 10, 100), ("interrupted", 0, 60000), ("interrupted", 3.5, 60003.5)]:
+        store.append_hardware(run.id, {"type": "run.hardware", "session": session, "elapsed_s": elapsed, "t": t})
+    mark_interrupted_runs(store)
+    mark_interrupted_runs(store)
+    summary = store.get(run.id).hardware_summary
+    assert summary["duration_s"] == 14.5 and summary["duration_incomplete"]
+    assert summary["session"] == "interrupted"
+    # A later completed session must carry the uncertainty forward.
+    lab.app.state.worker._record_summary(run.id, "cpu", 2.0, None)
+    summary = store.get(run.id).hardware_summary
+    assert summary["duration_s"] == 16.5 and summary["duration_incomplete"]
+    assert summary["session"] == "interrupted"  # no new sampler rows to count
+
+def test_crash_before_first_sample_after_rewind_cannot_count_an_old_session(lab):
+    from modellab.training.worker import mark_interrupted_runs
+
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"device": "cpu"})
+    for session, step in [("first", 1), ("second", 2)]:
+        store.append_hardware(run.id, {"type": "run.hardware", "step": step, "elapsed_s": 10, "session": session})
+    store.update_status(run.id, {"hardware_summary": {"device": "cpu", "duration_s": 20, "session": "second"}})
+    store.rewind(run.id, 1)
+    assert store.get(run.id).hardware_summary["session"] == "first"  # before a fresh sampler row
+    store.update_status(run.id, {"hardware_session": "third"})
+    store.set_status(run.id, "running")
+    mark_interrupted_runs(store)
+    summary = store.get(run.id).hardware_summary
+    assert summary["duration_s"] == 20 and summary["duration_incomplete"]
+    assert summary["session"] == "first"  # the latest surviving row is already included
+
+
+def test_local_checkpoint_save_preserves_a_system_quota_error(lab, monkeypatch):
+    import io
+
+    class QuotaFile(io.BytesIO):
+        def write(self, data):
+            raise OSError(errno.EDQUOT, "Disk quota exceeded")
+
+    original = Path.open
+    def quota_at_checkpoint(path, mode="r", *args, **kwargs):
+        if path.name == ".step_1.pt.tmp" and "w" in mode:
+            return QuotaFile()
+        return original(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", quota_at_checkpoint)
+    run = start(lab, sample_config(lab, steps=1, checkpoint_interval=1))
+    ended = wait_for_status(lab.client, run["id"], "stopped", "failed", "finished")
+    assert ended["status"] == "stopped" and "quota" in ended["error"]["message"]
+    assert ended["checkpoints"] == []
+
+
+def test_previously_interrupted_legacy_run_labels_known_time_without_recounting(lab):
+    from modellab.training.worker import mark_interrupted_runs
+
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"device": "cpu"})
+    store.update_status(run.id, {"hardware_summary": {"device": "cpu", "duration_s": 20, "session": None}})
+    store.append_hardware(run.id, {"type": "run.hardware", "session": "uncertain", "elapsed_s": 7, "t": 80000})
+    store.set_status(run.id, "interrupted")
+    mark_interrupted_runs(store)
+    summary = store.get(run.id).hardware_summary
+    assert summary["duration_s"] == 20 and summary["duration_incomplete"]
+    assert summary["session"] == "uncertain"
+
+
+def test_disk_label_failure_cannot_strand_worker(lab, monkeypatch):
+    from modellab.training import loop
+
+    worker = lab.app.state.worker
+    def offline_label(_):
+        raise OSError("label offline")
+    def failed_save(*args):
+        raise RuntimeError("original save failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker, "_weights_disk", offline_label)
+        patch.setattr(hardware, "_disk_free", lambda _: 1)
+        patch.setattr(hardware.HardwareSampler, "start", lambda _: None)
+        patch.setattr(loop, "save_checkpoint", failed_save)
+        run = start(lab, sample_config(lab, steps=1))
+        worker._thread.join(5)
+        assert worker.active_run_id is None
+        ended = get_run(lab.client, run["id"])
+        assert ended["status"] == "stopped"
+        assert "less than one checkpoint" in ended["error"]["message"]
+        assert "original save failure" in ended["error"]["detail"]
+    next_run = start(lab, sample_config(lab, steps=1))
+    assert wait_for_status(lab.client, next_run["id"], "finished", "failed")["status"] == "finished"
+
+
+@pytest.mark.parametrize(("sessions", "known"), [
+    ([("A", 8), ("B", 0), ("B", 4)], 14),
+    ([("other", 7)], 10),  # cannot find what the legacy summary counted
+])
+def test_legacy_lower_bound_respects_retained_counted_marker(lab, sessions, known):
+    from modellab.training.worker import mark_interrupted_runs
+
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"device": "cpu"})
+    store.update_status(run.id, {"hardware_summary": {"device": "cpu", "duration_s": 10, "session": "A"}})
+    for session, elapsed in sessions:
+        store.append_hardware(run.id, {"type": "run.hardware", "session": session, "elapsed_s": elapsed})
+    store.set_status(run.id, "running")
+    mark_interrupted_runs(store)
+    mark_interrupted_runs(store)
+    summary = store.get(run.id).hardware_summary
+    assert summary["duration_s"] == known and summary["duration_incomplete"]
+
+
+@pytest.mark.parametrize(("status_fields", "rows", "expected"), [
+    ({"hardware_session": "B", "hardware_device": "cpu"}, [("A", {"kind": "cuda"})], "cpu"),
+    ({"hardware_session": "B"}, [("A", {"kind": "cuda"})], "unknown"),
+    ({"hardware_session": "B"}, [("B", None)], "cpu"),
+    ({"hardware_session": "B"}, [("B", {"kind": "mps"})], "mps"),
+])
+def test_interrupted_auto_device_comes_from_that_session(lab, status_fields, rows, expected):
+    from modellab.training.worker import mark_interrupted_runs
+
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"device": "auto"})
+    store.update_status(run.id, status_fields)
+    for session, gpu in rows:
+        store.append_hardware(run.id, {"type": "run.hardware", "session": session, "elapsed_s": 0, "gpu": gpu})
+    store.set_status(run.id, "running")
+    mark_interrupted_runs(store)
+    assert store.get(run.id).hardware_summary["device"] == expected
+
+
+def test_worker_persists_resolved_auto_device_at_launch(lab):
+    run = start(lab, sample_config(lab, device="auto", steps=1))
+    status = json.loads((lab.data_dir / "runs" / run["id"] / "status.json").read_text())
+    assert status["hardware_session"] and status["hardware_device"] == "cpu"
+
+
+def test_unreadable_interrupted_sample_log_keeps_the_current_device(lab):
+    from modellab.training.worker import mark_interrupted_runs
+
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"device": "auto"})
+    store.update_status(run.id, {"hardware_session": "now", "hardware_device": "cpu",
+                                "hardware_summary": {"device": "cuda", "duration_s": 5, "session": "before"}})
+    (store.root / run.id / "hardware.jsonl").write_text('bad interior row\n{}\n')
+    store.set_status(run.id, "running")
+    mark_interrupted_runs(store)
+    summary = store.get(run.id).hardware_summary
+    assert (summary["device"], summary["duration_s"], summary["duration_incomplete"]) == ("cpu", 5, True)

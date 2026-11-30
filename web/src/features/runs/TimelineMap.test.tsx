@@ -107,7 +107,11 @@ describe("TimelineMap", () => {
 
   it("says when the last step could not be read and which step the frames are turned to match", () => {
     stubMotion(false);
-    render(<TimelineMap {...props({ playing: false, meta: { ...meta, reference_step: 10, final: 20 } })} />);
-    expect(screen.getByText(/could not be read, so step 10 is the latest that could/)).toBeInTheDocument();
+    const changed = props({ playing: false, lastCoveredStep: 20, meta: { ...meta, reference_step: 10, final: 20 } });
+    const { rerender } = render(<TimelineMap {...changed} />);
+    expect(screen.getByText(/could not be opened when the map was first read. Step 10 became its reference/)).toBeInTheDocument();
+    rerender(<TimelineMap {...changed} lastCoveredStep={30} />);
+    expect(screen.queryByText(/could not be opened when the map was first read/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Every frame is turned/)).toHaveTextContent("reference step 10");
   });
 });

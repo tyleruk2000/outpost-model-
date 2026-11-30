@@ -1,0 +1,41 @@
+// This list is the only source-view catalogue. Each file is included because a reader guide
+// links it. Vite creates local chunks and a route can only open these exact keys.
+const SOURCE_LOADERS = import.meta.glob<string>([
+  "../../../../LICENSE",
+  "../../../../compose.yaml",
+  "../../../../docs/experiments-results.json",
+  "../../../../docs/superpowers/handoff/2026-11-29-deeper-look/task-27-report.md",
+  "../../../../docs/superpowers/specs/2026-11-28-model-lab-design.md",
+  "../../../../examples/README.md",
+  "../../../../examples/attention_numpy.py",
+  "../../../../examples/standard_tools/{README.md,pyproject.toml,train.py,adapt.py,inspect_saved.py}",
+  "../../../../exercises/{01_char_tokeniser,02_bpe_merge_step,03_embeddings,04_one_attention_head,05_causal_mask,06_multi_head_attention,07_mlp,08_block,09_full_model,10_loss,11_training_step,12_sampling}/exercise.py",
+  "../../../../exercises/{solutions,train_model}.py",
+  "../../../../scripts/start.sh",
+  "../../../../server/modellab/chat/routes.py",
+  "../../../../server/modellab/datasets/store.py",
+  "../../../../server/modellab/hardware.py",
+  "../../../../server/modellab/locations.py",
+  "../../../../server/modellab/storage.py",
+  "../../../../server/modellab/inspect/{attribution,neuron_lesson,neurons,service,surprise,trace}.py",
+  "../../../../server/modellab/kinds/{base,gpt_kind,registry}.py",
+  "../../../../server/modellab/model/{edits,gpt,sampling}.py",
+  "../../../../server/modellab/openai/routes.py",
+  "../../../../server/modellab/tokenisers/{base,bpe,char,prompt}.py",
+  "../../../../server/modellab/training/{loop,one_step,schedule,timing}.py",
+  "../../../../server/tests/{test_examples,test_kinds}.py",
+], { query: "?raw", import: "default" });
+
+const IMAGE_URLS = import.meta.glob<string>("../../../../docs/screenshots/*.{png,jpg,jpeg,webp,gif}", {
+  eager: true, query: "?url", import: "default",
+});
+
+const REPOSITORY = "../../../../";
+
+export function findSource(path: string): (() => Promise<string>) | undefined {
+  return SOURCE_LOADERS[REPOSITORY + path];
+}
+
+export function findImage(path: string): string | undefined {
+  return IMAGE_URLS[REPOSITORY + path];
+}

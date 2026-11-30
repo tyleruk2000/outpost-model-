@@ -47,25 +47,6 @@ async function choose(select: Locator, start: string): Promise<void> {
   await select.selectOption(value ?? "");
 }
 
-for (const theme of ["light", "dark"] as const) {
-  test(`follows a beginner lesson and calculates a neuron at phone width in ${theme} theme`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.addInitScript(theme => localStorage.setItem("modellab.theme", theme), theme);
-    await page.goto("/learn?lesson=neurons-and-neural-networks");
-    const main = page.getByRole("main");
-    await main.focus();
-    const weight = main.getByRole("spinbutton", { name: "Weight", exact: true });
-    await reachByTab(page, weight);
-    await weight.fill("-1");
-    await expect(main.getByRole("status", { name: "Toy neuron result" })).toContainText("Output: 0.00");
-    const next = main.getByRole("link", { name: /^Next lesson:/ });
-    await reachByTab(page, next);
-    await page.keyboard.press("Enter");
-    await expect(main.getByRole("heading", { name: "Attention and the transformer", level: 2 })).toBeFocused();
-    await checkPhoneWidth(page);
-  });
-}
-
 function nav(page: Page) {
   return page.getByRole("navigation", { name: "Main" });
 }

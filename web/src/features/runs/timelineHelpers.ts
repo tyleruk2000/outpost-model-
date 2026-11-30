@@ -3,23 +3,17 @@
  *
  * The server answers a timeline request for at most `CHUNK` steps (each means opening
  * a checkpoint or snapshot), so one query here asks again and again until every step
- * of the timeline has been read. The first request asks for no steps in particular
- * and learns the timeline's steps (`all_steps`); each later one asks for the next
- * `CHUNK` not yet read. What has arrived is written to the query's cache after every
+ * of the timeline has been read. The page pins one list for every view and each
+ * request asks for the next `CHUNK` not yet read. What has arrived goes into the cache after every
  * answer, so the screen shows frames as they come and the scrubber can move through
  * them while the rest load.
  *
- * - The steps read are the FIRST answer's list, kept until the person asks for a newer
- *   one. A run still training saves new steps between requests, and past 60 saved
- *   steps the server's even thinning moves most of the list on every save: adopting
- *   each answer's list would never finish, and would drop frames already read. Each
- *   answer's list is kept aside (`latest`) so the screen can say how far it has moved,
- *   and "read the new steps" (`adopt`) takes it on.
+ * - A run still training can save new steps between views or requests. Past 60
+ *   saves that changes the thinned list. Each answer's list (`all_steps`) is kept
+ *   aside so the page can offer to adopt its changes together across the views.
  * - A step whose file is gone, or would not load, comes back in `missing` (and in
  *   `unreadable` when the file was there); a request in which no step at all could be
- *   opened is refused, and its steps are counted as missing too. If that happens to
- *   the very first request, the list is worked out here as the server thins it
- *   (`thin`), from the steps the run lists, and reading carries on.
+ *   opened is refused, and its requested steps are counted as missing too.
  * - The cache keeps what has arrived even if the screen is left part-way, marked
  *   incomplete; the query then carries on from there (`useTimeline`), rather than
  *   reading the same steps again. Retrying after an error does the same.
@@ -49,7 +43,7 @@ export const MAX_STEPS = 60;
 
 /** A timeline put together from its answers so far: `F` is one step's frame, `M` what every answer shares. */
 export interface Assembled<F, M> {
-  /** The steps this timeline reads: the first answer's list, until a newer one is adopted. */
+  /** The pinned list this view reads, shared across the page. */
   covered: number[];
   /** The list the latest answer gave, which moves on while a run trains. */
   latest: number[];
@@ -65,8 +59,6 @@ export interface Assembled<F, M> {
   meta: M | null;
   /** Whether every covered step has been read or found missing. */
   complete: boolean;
-  /** Set by `adoptLatest`: the next read takes on the run's newest list first. */
-  adopt?: boolean;
 }
 
 /** One answer cut into what it shares with every other answer and a frame per step. */
@@ -77,8 +69,8 @@ interface Split<F, M> {
 
 /** How one view asks for its steps and reads the answer. */
 export interface TimelineSource<R extends TimelineSteps, F, M> {
-  /** Ask for `steps` (null: the timeline's first `CHUNK`); `meta` is the first answer's, once there is one. */
-  fetch: (steps: number[] | null, meta: M | null, signal: AbortSignal) => Promise<R>;
+  /** Ask for specific steps. `meta` is the first answer's, once there is one. */
+  fetch: (steps: number[], meta: M | null, signal: AbortSignal) => Promise<R>;
   split: (answer: R) => Split<F, M>;
 }
 
@@ -109,21 +101,20 @@ function empty<F, M>(covered: number[]): Assembled<F, M> {
 }
 
 /**
- * `assembled` with one more answer merged in. The steps covered stay as they were
- * (the first answer sets them), unless `adopt`: then the answer's list replaces them.
+ * `assembled` with one more answer merged in, keeping the shared list it covers.
  */
-export function merge<R extends TimelineSteps, F, M>(assembled: Assembled<F, M> | null, answer: R, split: Split<F, M>, adopt = false): Assembled<F, M> {
-  const frames = { ...(assembled?.frames ?? {}) };
+export function merge<R extends TimelineSteps, F, M>(assembled: Assembled<F, M>, answer: R, split: Split<F, M>): Assembled<F, M> {
+  const frames = { ...assembled.frames };
   for (const [step, frame] of split.frames) frames[step] = frame;
   const next: Assembled<F, M> = {
-    covered: assembled === null || adopt ? answer.all_steps : assembled.covered,
+    covered: assembled.covered,
     latest: answer.all_steps,
     frames,
-    missing: sortedUnion(assembled?.missing ?? [], answer.missing),
-    unreadable: sortedUnion(assembled?.unreadable ?? [], answer.unreadable),
-    notes: assembled?.notes ?? [],
+    missing: sortedUnion(assembled.missing, answer.missing),
+    unreadable: sortedUnion(assembled.unreadable, answer.unreadable),
+    notes: assembled.notes,
     // The first answer's: later ones are asked with its tokens and reference, so they agree.
-    meta: assembled?.meta ?? split.meta,
+    meta: assembled.meta ?? split.meta,
     complete: false,
   };
   next.complete = remaining(next).length === 0;
@@ -150,47 +141,17 @@ function nothingOpened(error: unknown): error is ApiError {
 
 /**
  * Read the rest of a timeline, starting from `start` (what the cache holds already,
- * or null), writing each step of progress through `write`. `listed` is every step
- * the run lists, for working out the timeline's steps if the first request can open
- * none of them. With `start.adopt`, the run's newest list is fetched and taken on
- * first (asking for the last step read, which tells it; or the first steps afresh
- * if that one is gone).
+ * or null), writing each step of progress through `write`. Every request names
+ * the steps in the page's pinned list, so a changed prompt or head cannot change it.
  */
 export async function assemble<R extends TimelineSteps, F, M>(
   source: TimelineSource<R, F, M>,
   start: Assembled<F, M> | null,
   write: (assembled: Assembled<F, M>) => void,
   signal: AbortSignal,
-  listed: number[] = [],
+  covered: number[],
 ): Promise<Assembled<F, M>> {
-  let assembled = start;
-  if (assembled === null) {
-    try {
-      const first = await source.fetch(null, null, signal);
-      assembled = merge(null, first, source.split(first));
-    } catch (error) {
-      if (!nothingOpened(error)) throw error;
-      // None of the first steps opened: carry on through the rest of the list.
-      const covered = thin(listed);
-      assembled = markMissing(empty<F, M>(covered), covered.slice(0, CHUNK), error.message);
-    }
-    write(assembled);
-  } else if (assembled.adopt) {
-    const last = Object.keys(assembled.frames).map(Number).sort((a, b) => a - b).at(-1);
-    let answer: R | null = null;
-    for (const steps of last === undefined ? [null] : [[last], null]) {
-      try {
-        answer = await source.fetch(steps, assembled.meta, signal);
-        break;
-      } catch (error) {
-        if (!nothingOpened(error)) throw error;
-        if (steps !== null) assembled = markMissing(assembled, steps, error.message);
-      }
-    }
-    assembled = answer ? merge(assembled, answer, source.split(answer), true) : { ...assembled, adopt: false, covered: thin(listed), latest: thin(listed) };
-    assembled.complete = remaining(assembled).length === 0;
-    write(assembled);
-  }
+  let assembled = start ?? empty<F, M>(covered);
   for (let next = remaining(assembled); next.length > 0; next = remaining(assembled)) {
     const steps = next.slice(0, CHUNK);
     try {
@@ -200,6 +161,7 @@ export async function assemble<R extends TimelineSteps, F, M>(
       if (!nothingOpened(error)) throw error;
       assembled = markMissing(assembled, steps, error.message);
     }
+    if (signal.aborted) throw signal.reason;
     write(assembled);
   }
   return assembled;
@@ -213,27 +175,38 @@ export function framesInOrder<F, M>(assembled: Assembled<F, M>): { step: number;
 /**
  * One view's timeline as a query: the data grows as steps arrive. A cached timeline
  * left part-way (the screen was closed while it loaded) carries on when shown again.
- * `listed` is every step the run lists (`steps_available`).
  */
-export function useTimeline<R extends TimelineSteps, F, M>(queryKey: QueryKey, source: TimelineSource<R, F, M>, listed: number[], enabled = true) {
+export function useTimeline<R extends TimelineSteps, F, M>(key: QueryKey, source: TimelineSource<R, F, M>, covered: number[]) {
   const client = useQueryClient();
+  const queryKey = timelineReadKey(key, covered);
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) => assemble(source, cached<F, M>(client, queryKey), (data) => client.setQueryData(queryKey, data), signal, listed),
+    queryFn: ({ signal }) => assemble(source, cached<F, M>(client, queryKey), (data) => client.setQueryData(queryKey, data), signal, covered),
     staleTime: "static",
-    enabled,
   });
   const incomplete = query.data !== undefined && !query.data.complete;
   const { isFetching, isError, refetch } = query;
   useEffect(() => {
-    if (enabled && incomplete && !isFetching && !isError) void refetch();
-  }, [enabled, incomplete, isFetching, isError, refetch]);
+    if (incomplete && !isFetching && !isError) void refetch();
+  }, [incomplete, isFetching, isError, refetch]);
   return query;
 }
 
-/** Mark the cached timeline under `queryKey` to take on the run's newest list when it is next read. */
-export function adoptLatest(client: QueryClient, queryKey: QueryKey): void {
-  client.setQueryData<Assembled<unknown, unknown>>(queryKey, (data) => (data ? { ...data, adopt: true } : data));
+export function timelineReadKey(key: QueryKey, steps: number[]): QueryKey {
+  return [...key, steps];
+}
+
+/** Keep the frames still selected, and retry old missing entries that are still listed. */
+export function reselect<F, M>(data: Assembled<F, M>, steps: number[]): Assembled<F, M> {
+  const frames = Object.fromEntries(steps.filter((step) => step in data.frames).map((step) => [step, data.frames[step] as F]));
+  return { ...empty<F, M>(steps), frames, meta: data.meta, complete: Object.keys(frames).length === steps.length };
+}
+
+export function adoptTimelineSteps(client: QueryClient, key: QueryKey, from: number[], to: number[]): void {
+  const previous = cached<unknown, unknown>(client, timelineReadKey(key, from));
+  const nextKey = timelineReadKey(key, to);
+  if (previous) client.setQueryData(nextKey, reselect(previous, to));
+  else client.removeQueries({ queryKey: nextKey, exact: true });
 }
 
 function cached<F, M>(client: QueryClient, queryKey: QueryKey): Assembled<F, M> | null {
@@ -306,7 +279,7 @@ export interface MapFrame {
 }
 
 export type MapMeta = Pick<TimelineVocabMap, "tokens" | "shown" | "of" | "chosen_by" | "reference_step"> & {
-  /** The timeline's last step when the map was first read: the reference, unless its file could not be read. */
+  /** The run's latest saved step when the map's reference was first chosen. */
   final: number;
 };
 
@@ -318,7 +291,7 @@ export function mapSource(runId: string): TimelineSource<TimelineVocabMap, MapFr
   return {
     fetch: (steps, meta, signal) => {
       const params = new URLSearchParams();
-      for (const step of steps ?? []) params.append("steps", String(step));
+      for (const step of steps) params.append("steps", String(step));
       // Every frame turned to match the first answer's reference, even once the run has saved a later step.
       if (meta) params.set("reference_step", String(meta.reference_step));
       const query = params.toString();

@@ -402,12 +402,12 @@ class _Budget:
         self.used = max(0, self.used - size)
 
 
-def _room_for_file(data_dir: Path, dataset_id: str, size: int, key: str, url: str, location_id: str = "local") -> None:
+def _room_for_file(data_dir: Path, dataset_id: str, size: int, key: str, url: str, sha256: str | None, location_id: str) -> None:
     """Room for one file a Hub source is about to fetch: what of it is still to come (all
     of it, or what its download, begun before, has left), with every other download under
     way counted, the dataset's own others among them."""
     service = downloads.service_for(data_dir)
-    begun = service.find(dataset_id, key, url, size)
+    begun = service.find(dataset_id, key, url, size, sha256)
     needed = size if begun is None else (0 if begun["state"] == "completed" else max(0, size - begun["received_bytes"]))
     lid = begun.get("location_id", "local") if begun else location_id
     if lid != "local":
@@ -491,11 +491,13 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: st
         else:  # a web address or a public text
             confirmed = source.confirmed_bytes
             if isinstance(source, src.PublicSource):
-                confirmed = src.public_text(source.id)["bytes"]
+                entry = src.public_text(source.id)
+                confirmed, url, sha256 = entry["bytes"], entry["url"], entry.get("sha256")
+            else:
+                url, sha256 = source.url, None
             if isinstance(confirmed, int) and confirmed > src.MAX_BYTES:
                 size = confirmed  # downloaded, then moved into the dataset: on the disk once
-                url = src.public_text(source.id)["url"] if isinstance(source, src.PublicSource) else source.url
-                begun = service.find(dataset_id, f"source {index}", url, size) if dataset_id and service else None
+                begun = service.find(dataset_id, f"source {index}", url, size, sha256) if dataset_id and service else None
                 lid = begun.get("location_id", "local") if begun else source.download_location_id or "local"
                 if service and service._destination_device(lid) != Path(data_dir).stat().st_dev:
                     needed = size if begun is None else max(0, size - begun["received_bytes"])
@@ -533,7 +535,7 @@ def _unchanged_download():
                        "Check the download and retry the dataset.") from error
 
 
-def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, used: list[_Used], location_id: str = "local"):
+def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, used: list[_Used], location_id: str = "local", *, source_type: str | None = None):
     """`download(url, size, sha256, label, key, file_name, keep_as) -> CompletedFile` for a build:
     the download made for this dataset's `key` (carried on, resumed or retried if the
     dataset was made before), else a new one; waited for, its progress published as
@@ -544,11 +546,12 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
     def download(
         url: str, size: int | None, sha256: str | None, label: str, key: str, file_name: str, keep_as: str | None, limit: int | None = None
     ) -> CompletedFile:
-        found = service.find(dataset_id, key, url, size)
+        found = service.find(dataset_id, key, url, size, sha256)
         if found is None:
             found = service.start(
                 url, label, file_name, expected_bytes=size, sha256=sha256,
-                purpose={"kind": "dataset", "dataset_id": dataset_id, "key": key, "source": index},
+                purpose={"kind": "dataset", "dataset_id": dataset_id, "key": key, "source": index,
+                         **({"source_type": source_type} if source_type else {})},
                 note=f"Started for a dataset: {label}.", limit_bytes=limit, location_id=location_id,
             )  # fmt: skip
         elif found["state"] == "paused":
@@ -695,10 +698,11 @@ def _gather(
         elif isinstance(source, src.HubSource):
             progress_for = _progress_for(dataset_id, index, bus)
             decode = _decoder(staging, should_stop, progress_for, data_dir)
-            download = _downloader(data_dir, dataset_id, index, bus, should_stop, used, source.download_location_id or "local")
+            download = _downloader(data_dir, dataset_id, index, bus, should_stop, used,
+                                   source.download_location_id or "local", source_type=source.type)
             text, provenance = hub.gather(
                 source, kept, number, should_stop, progress_for, decode, download=download,
-                room=lambda size, key, url: _room_for_file(data_dir, dataset_id, size, key, url, source.download_location_id or "local"),
+                room=lambda size, key, url, sha256: _room_for_file(data_dir, dataset_id, size, key, url, sha256, source.download_location_id or "local"),
                 take=budget.take, give=budget.give, **({"place_all": True} if source.download_location_id not in (None, "local") else {}),
             )  # fmt: skip
             summary.update(provenance)
@@ -775,6 +779,22 @@ def _gather(
 
 
 # ---------------------------------------------------------------- reading, and the result
+
+
+# Interactive requests share the two native readers. Search and prefix sampling
+# must not each admit another pair of memory-limited processes at the same time.
+_split_readers = threading.BoundedSemaphore(2)
+
+
+def read_split_in_child(read, options: dict, *, busy_code: str) -> dict:
+    """Read a bounded result from prepared split files in an isolated process."""
+    if not _split_readers.acquire(blocking=False):
+        raise LabError(busy_code, "Two requests are already reading dataset text.", "Try again in a moment.", status=409)
+    try:
+        with tempfile.TemporaryDirectory() as temporary:
+            return _read_in_child([], Path(temporary), lambda: False, None, read=read, options=options, seconds_limit=8)
+    finally:
+        _split_readers.release()
 
 
 def _read_in_child(
@@ -1346,8 +1366,6 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
         try:
             request = json.loads((_datasets_dir(data_dir) / dataset_id / REQUEST_FILE).read_text(encoding="utf-8"))
             sources = _SOURCES.validate_python(request["sources"])
-            # A request kept before cleaning existed has none; an older one, every option on every step.
-            steps = check_cleaning(stored_steps(request.get("cleaning")))
         except (OSError, ValueError, KeyError, TypeError, LabError):
             raise LabError(
                 "dataset_not_retryable",
@@ -1355,6 +1373,14 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 "Delete it and make it again.",
                 status=409,
             ) from None
+        try:
+            # A request kept before cleaning existed has no cleaning field.
+            steps = check_cleaning(stored_steps(request.get("cleaning", [])))
+        except (ValueError, LabError) as error:
+            raise LabError(
+                "dataset_not_retryable", f"The saved cleaning steps for {info.name!r} are invalid.",
+                "Make a new dataset and choose its cleaning steps again.", status=409,
+            ) from error
         try:
             _recover_publication(_datasets_dir(data_dir) / dataset_id, info.status)
         except (OSError, ValueError) as error:

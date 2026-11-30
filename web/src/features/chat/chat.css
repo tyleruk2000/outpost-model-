@@ -325,19 +325,11 @@
   min-inline-size: 0;
 }
 
-.context-bar__gone-label {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .context-bar__window-label {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
-  overflow: hidden;
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
 
 .context-bar__row {
@@ -503,7 +495,7 @@
   color: var(--ink-3);
 }
 
-/* The token the latest step wrote, which no step has read: outside the window, dashed. */
+/* The token the latest step wrote, outside that step's input window. */
 .context-bar__unread {
   flex: none;
   inline-size: var(--space-8);
@@ -526,9 +518,8 @@
   background: var(--surface-panel);
 }
 
-/* On a narrow screen: room in the readout for a long description, so reading a part
-   never moves the sentence below; no labels on the dropped parts, which would only be
-   clipped; and the dropped count without its note (the readout and table say it). */
+/* On a narrow screen, allow room for the focused part's description. Dropped
+   pieces are often too narrow to label; the caption and table explain them. */
 @media (max-width: 40rem) {
   .context-bar__readout {
     min-block-size: calc(5 * var(--leading-normal) * var(--text-sm));
@@ -539,10 +530,6 @@
     display: none;
   }
 
-  /* Kept for its width, so the track lines up with the bar; the "+1" box says it. */
-  .context-bar__unread-label {
-    visibility: hidden;
-  }
 }
 
 .chat-process { display: flex; flex-wrap: wrap; gap: var(--space-4); padding-inline-start: var(--space-5); }

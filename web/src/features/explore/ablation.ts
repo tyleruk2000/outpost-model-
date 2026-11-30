@@ -70,7 +70,7 @@ export function parseMode(value: string | null): AblationMode {
   return value === "mean" ? "mean" : "zero";
 }
 
-/** Whether `part` is switched off, on its own or because its whole block is. */
+/** Whether `part` is selected to switch off, on its own or as part of its whole block. */
 export function isOff(parts: SwitchedOff[], part: SwitchedOff): boolean {
   return parts.some((one) => same(one, part) || (one.kind === "block" && one.layer === part.layer));
 }

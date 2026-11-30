@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import guide from "../../../../docs/learning-path.md?raw";
-import guideUrl from "../../../../docs/learning-path.md?url";
+import { GuideMarkdown } from "../guides/GuideMarkdown";
+import { guideHref } from "../guides/guideSlugs";
+import { CheckpointLesson } from "./CheckpointLesson";
+import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
-import { Markdown } from "../../components/Markdown";
 import { Page } from "../../components/Page";
 import "./learning.css";
 
@@ -15,9 +17,9 @@ const lessons = guide.split(/^## /m).slice(1).map(section => {
 const flows: Record<string, string[][]> = {
   "start-here": [["Prepare", "Choose example text"], ["Learn", "Adjust a small model"], ["Inspect", "Follow its calculations"], ["Experiment", "Change one thing and compare"]],
   "data-training-and-validation": [["Sources", "Text you selected"], ["Preparation", "Read and clean"], ["Training", "Practise and update"], ["Validation", "Check without updates"]],
-  "text-and-tokenisation": [["Text", "cat"], ["Character pieces", "c · a · t"], ["Example IDs", "4 · 2 · 9 (illustrative)"], ["Decode", "cat again"]],
+  "text-and-tokenisation": [["Text", "Keep spaces and punctuation"], ["Pieces", "Characters or learned byte groups"], ["Token IDs", "Look up the saved vocabulary"], ["Decode", "Join the pieces in order"]],
   embeddings: [["Token ID", "Choose a row"], ["Learned table", "One vector per token"], ["Vector", "A list of numbers"], ["Model layers", "Calculate with the list"]],
-  "neurons-and-neural-networks": [["Inputs", "Numbers from data or a previous layer"], ["Weighted sum", "Multiply, add and include a bias"], ["Nonlinearity", "Transform the sum"], ["Next layer", "Combine many neuron outputs"]],
+  "neurons-and-neural-networks": [["Inputs", "Numbers from data or a previous layer"], ["Weighted sum", "Multiply each input by its weight and add the products"], ["Add the bias", "Shift the weighted sum by a learned number"], ["Apply GELU", "Bend the result with a smooth curve"], ["Next layer", "Combine many neuron outputs"]],
   "attention-and-the-transformer": [["Token vectors", "Learned representations"], ["Attention", "Mix information between positions"], ["Feed-forward", "Transform each position"], ["Residual addition", "Add to the running representation"]],
   "loss-and-evaluation": [["Prediction", "Chances of possible answers"], ["Known answer", "Actual next token in the example"], ["Loss", "Penalty for that prediction"], ["Compare", "Same evaluation, different saved steps"]],
   "backpropagation-and-training": [["Forward pass", "Make a prediction"], ["Loss", "Measure the error"], ["Backward pass", "Calculate gradients"], ["Optimiser", "Update weights and repeat"]],
@@ -34,37 +36,12 @@ const destinations: Record<string, { href: string; label: string }> = {
   "neurons-and-neural-networks": { href: "/explore?panel=neurons", label: "Try this in Explore" },
   "attention-and-the-transformer": { href: "/explore?panel=attention", label: "Try this in Explore" },
   "loss-and-evaluation": { href: "/runs", label: "Try this in Runs" },
-  "backpropagation-and-training": { href: "/train", label: "Try this in Train" },
+  "backpropagation-and-training": { href: "/runs", label: "Find a checkpoint in Runs" },
   "cpus-gpus-and-memory": { href: "/train", label: "Try this in Train" },
   "inference-and-generation": { href: "/explore?panel=step", label: "Try this in Step through" },
   "build-a-real-document-assistant": { href: "/map", label: "See the application map" },
   "other-kinds-of-models-and-what-comes-next": { href: "/resources", label: "Explore further resources" },
 };
-
-function ToyNeuron() {
-  const [values, setValues] = useState({ Input: "2", Weight: "0.5", Bias: "0.1" });
-  const id = useId();
-  const valid = Object.values(values).every(value => value.trim() !== "" && Number.isFinite(Number(value)));
-  const sum = Number(values.Input) * Number(values.Weight) + Number(values.Bias);
-  const finite = valid && Number.isFinite(sum);
-  const fixed = (value: number) => value.toFixed(2);
-  return <section className="toy-neuron" aria-labelledby={id}>
-    <h3 id={id}>Try a single neuron</h3>
-    <p>An illustrative calculation, separate from your trained models. Change a number and predict the output.</p>
-    <div className="toy-neuron__inputs">{Object.entries(values).map(([name, value]) => <label className="field" key={name}>
-      <span className="field__label">{name}</span>
-      <input className="field__input" type="number" step="0.1" value={value} onChange={event => setValues(current => ({ ...current, [name]: event.target.value }))} />
-    </label>)}</div>
-    <div role="status" aria-label="Toy neuron result" aria-live="polite">
-      {finite ? <LearningFlow label="The calculated result" steps={[
-        { label: "Multiply and add", detail: `${values.Input} × ${values.Weight} + ${values.Bias} = ${fixed(sum)}` },
-        { label: "Apply ReLU", detail: `Keep ${fixed(sum)} if positive; otherwise use zero.` },
-        { label: `Output: ${fixed(Math.max(0, sum))}`, detail: "The number a next layer could receive" },
-      ]} /> : <p>Enter three finite numbers whose calculation fits to see the result.</p>}
-    </div>
-    <p>The lab’s GPT uses GELU instead of this simpler ReLU example. Changing these inputs does not train or edit a saved model.</p>
-  </section>;
-}
 
 export function LearningPath() {
   const [params] = useSearchParams();
@@ -89,14 +66,14 @@ export function LearningPath() {
       <p className="learning-lesson__position">Lesson {index + 1} of {lessons.length}</p>
       <h2 id="lesson-title" ref={heading} tabIndex={-1}>{lesson.title}</h2>
       <LearningFlow label="The idea in pictures" steps={steps} />
-      <div className="learning-lesson__text"><Markdown text={lesson.body} /></div>
-      {lesson.id === "neurons-and-neural-networks" && <ToyNeuron />}
+      <div className="learning-lesson__text"><GuideMarkdown text={lesson.body} sourcePath="docs/learning-path.md" /></div>
+      {lesson.id === "neurons-and-neural-networks" && <><CheckpointLesson /><SeeElsewhere topic="training" /></>}
       {destination && <Link className="button" to={destination.href}>{destination.label}</Link>}
       <nav className="learning-lesson__next" aria-label="Move between lessons">
         {index > 0 && <Link to={`/learn?lesson=${lessons[index - 1]!.id}`}>Previous lesson: {lessons[index - 1]!.title}</Link>}
         {index < lessons.length - 1 && <Link to={`/learn?lesson=${lessons[index + 1]!.id}`}>Next lesson: {lessons[index + 1]!.title}</Link>}
       </nav>
     </article>
-    <p>The text comes from the same <a href={guideUrl}>learning guide saved with this project</a>. Diagrams and the toy calculation are teaching aids; your experiments show their own measured values.</p>
+    <Link to={guideHref("docs/learning-path.md", lesson.id)}>Read this lesson in the learning path guide</Link>
   </Page>;
 }

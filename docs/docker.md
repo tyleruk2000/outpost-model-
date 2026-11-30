@@ -5,6 +5,21 @@ is the recommended way, especially on a Mac. Docker on a Mac cannot use the Appl
 GPU. The container trains on the CPU. Running directly lets the lab use the Apple
 GPU, and training speed depends on the model and settings.
 
+```mermaid
+flowchart TD
+  accTitle: Where the lab and its files live in Docker
+  A[Browser on the host] --> B[Host port 8321]
+  B --> C[Lab server in the container]
+  C --> D[Named data volume at /data]
+  E[Optional document folder on the host] --> F[Read-only folder at /texts]
+  F --> C
+```
+
+The host is the computer running Docker. Its browser reaches the server
+inside the container through the published port. The named volume keeps the
+lab’s data when the container is replaced. A mounted source folder gives
+the server a path to the host’s documents.
+
 ## Build and start
 
 Use Docker Desktop on a Mac or Docker Engine with the Compose plugin on Linux. On

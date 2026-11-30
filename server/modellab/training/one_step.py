@@ -21,8 +21,8 @@ look at the gradients and the optimiser in between. A test checks that one step 
 checkpoint N is the step N + 1 the loop took. Nothing is written to the run: the
 stepped model is kept in memory only, one session at a time, so "Step again" takes one
 more step rather than all of them again, and it is forgotten when its run's files
-change or the lab shuts down. While it steps it holds PyTorch's shared generator
-(`GLOBAL_RNG_LOCK`), and puts it back as it found it afterwards.
+change or the lab shuts down. Building the model and applying CPU dropout borrow
+PyTorch's shared generator and put it back as they found it.
 
 The model runs on the CPU, in training mode as the loop's does, so dropout (if the
 run has any) is on during the step; the response says how much (`dropout`), since
@@ -80,8 +80,7 @@ BIG_MODEL_STEPS = 5
 _inputs_lock = threading.Lock()
 _kept_inputs: tuple[tuple[str, str, str, str], TrainInputs] | None = None
 
-# One request at a time: each works on the one kept session (below) and holds
-# PyTorch's shared generator while it steps.
+# One request at a time changes the one kept session (below).
 _step_lock = threading.Lock()
 
 NOT_REPEATABLE = (
@@ -313,7 +312,7 @@ class _Session:
     train_ids: Tensor | TokenSource  # (N_train,)
     batches: torch.Generator  # the run's own batch generator, for `seed` None
     epochs: EpochOrder | None  # the run's order of windows, for `seed` None, if it samples in epochs
-    rng_state: Tensor  # the global generator's state where this session left it
+    dropout_rng: torch.Generator  # this session’s position in the CPU dropout stream
     completed: int  # the checkpoint's step (0 from fresh weights)
     taken: int = 0  # how many steps the session has taken
     history: list[dict] = field(default_factory=list)
@@ -350,7 +349,7 @@ def _take_step(
     model, optimiser = session.model, session.optimiser
 
     # The first half of `training_step`: forward and backward.
-    logits, loss = compute_gradients(model, optimiser, inputs, targets)  # (B, T, V), a single number
+    logits, loss = compute_gradients(model, optimiser, inputs, targets, dropout_rng=session.dropout_rng)
 
     taken = None
     if keep:
@@ -449,13 +448,15 @@ def _update(session: _Session, taken: _Taken, name: str, index: list[int], grad_
 
 def _new_session(key: tuple, run: RunInfo, store: RunStore, inputs: TrainInputs, step: int | None) -> _Session:
     """Build the model, optimiser and batch generator as `train_gpt` builds a run it
-    carries on from `step` (or a new run, for None). Call with `GLOBAL_RNG_LOCK` held."""
+    carries on from `step` (or a new run, for None)."""
     config = run.config
     # Seeded as `train_gpt` seeds a run, so fresh weights are the run's own first
     # weights and dropout repeats exactly. Only the CPU's generator: the model is made
     # on the CPU, and a run training on a GPU keeps its own generator undisturbed.
-    torch.default_generator.manual_seed(config["seed"])
-    model = GPT(model_config(config, inputs.tokeniser.vocab_size))
+    with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
+        torch.default_generator.manual_seed(config["seed"])
+        model = GPT(model_config(config, inputs.tokeniser.vocab_size))
+        dropout_rng = torch.Generator().set_state(torch.get_rng_state())
     optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
     batches = torch.Generator().manual_seed(config["seed"])
     completed = 0
@@ -485,7 +486,7 @@ def _new_session(key: tuple, run: RunInfo, store: RunStore, inputs: TrainInputs,
             if config.get("sampling") == "epochs"
             else None
         ),
-        rng_state=torch.get_rng_state(),
+        dropout_rng=dropout_rng,
         completed=completed,
     )
 
@@ -558,37 +559,30 @@ def one_step(
             session, forgets_seen = _session, _forgets
             if session is not None and (session.key != key or session.taken > steps):
                 session = None  # another view, or fewer steps: start afresh
-            _session = None  # out while it changes; put back once it has
-        _check_size(shapes, steps - (session.taken if session else 0))
-        with GLOBAL_RNG_LOCK:
-            shared = training_shares_generator()
-            outer = torch.get_rng_state()
-            try:
-                if session is None:
-                    session = _new_session(key, run, store, inputs, step)
-                else:
-                    torch.set_rng_state(session.rng_state)
-                for k in range(session.taken, steps):
-                    batches = session.batches if seed is None else torch.Generator().manual_seed(seed + k)
-                    number_of_step = session.completed + k + 1
-                    # A run sampling in epochs draws its next windows from its own order.
-                    starts = session.epochs.starts(number_of_step) if seed is None and session.epochs else None
-                    batch_inputs, batch_targets = get_batch(
-                        session.train_ids, batch_size, block_size, batches, starts
-                    )  # (B, T) each
-                    lr = lr_at(
-                        number_of_step,
-                        base_lr=config["learning_rate"],
-                        warmup_steps=config["warmup_steps"],
-                        total_steps=config["steps"],
-                    )
-                    last = k == steps - 1  # only the last step is reported in full
-                    _take_step(session, batch_inputs, batch_targets, lr, config["grad_clip"], number_of_step, last)
-                session.rng_state = torch.get_rng_state()
-            finally:
-                # The generator goes back to where it was, for everyone else.
-                torch.set_rng_state(outer)
-            shared = shared or training_shares_generator()
+            _check_size(shapes, steps - (session.taken if session else 0))
+            _session = None  # accepted: out while it changes
+        shared = training_shares_generator()
+        if session is None:
+            session = _new_session(key, run, store, inputs, step)
+        if session.taken < steps:
+            session.last = None  # discard the previous report's copies before making the next
+        for k in range(session.taken, steps):
+            batches = session.batches if seed is None else torch.Generator().manual_seed(seed + k)
+            number_of_step = session.completed + k + 1
+            # A run sampling in epochs draws its next windows from its own order.
+            starts = session.epochs.starts(number_of_step) if seed is None and session.epochs else None
+            batch_inputs, batch_targets = get_batch(
+                session.train_ids, batch_size, block_size, batches, starts
+            )  # (B, T) each
+            lr = lr_at(
+                number_of_step,
+                base_lr=config["learning_rate"],
+                warmup_steps=config["warmup_steps"],
+                total_steps=config["steps"],
+            )
+            last = k == steps - 1  # only the last step is reported in full
+            _take_step(session, batch_inputs, batch_targets, lr, config["grad_clip"], number_of_step, last)
+        shared = shared or training_shares_generator()
         if shared and config["dropout"] > 0:
             session.deterministic = False
         with _session_lock:

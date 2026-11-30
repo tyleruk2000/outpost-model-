@@ -1,0 +1,368 @@
+import { expect, type Locator, type Page, type Response, type TestInfo, test as base } from "@playwright/test";
+import type { ChatApiCompletion, ExperimentRecord, InspectResult, NeuronCalculation, OneStepResult, RunInfo, RunLosses, SurpriseResult, TraceResult } from "../web/src/api/types";
+
+const test = base.extend<{ localTraffic: void }>({
+  localTraffic: [async ({ context, page, baseURL }, use) => {
+    const origin = new URL(baseURL!).origin;
+    const errors: string[] = [];
+    await context.route("**/*", route => {
+      const url = route.request().url();
+      if (new URL(url).origin === origin) return route.fallback();
+      errors.push("Request outside the lab: " + url);
+      return route.abort("blockedbyclient");
+    });
+    await context.routeWebSocket(url => url.origin !== origin, socket => {
+      errors.push("Socket outside the lab: " + socket.url());
+      return socket.close();
+    });
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+    await use();
+    expect(errors).toEqual([]);
+  }, { auto: true }],
+});
+
+const finalStep = 6;
+
+function mainNav(page: Page) {
+  return page.getByRole("navigation", { name: "Main" });
+}
+
+function responseAt(page: Page, path: string, method = "POST", matches = (response: Response) => true) {
+  return page.waitForResponse(response =>
+    new URL(response.url()).pathname === path && response.request().method() === method && matches(response));
+}
+
+async function capture(info: TestInfo, target: Locator, name: string) {
+  if (!process.env.MODELLAB_LEARNING_SCREENSHOTS) return;
+  // Keep the sticky app header clear of the measured panel before cropping.
+  await target.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await target.screenshot({ path: info.outputPath(name + ".png"), animations: "disabled" });
+}
+
+async function phoneWidth(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+}
+
+function keyboardActivate(locator: Locator) {
+  return locator.press("Enter");
+}
+
+test("learns from uploaded text, compares two real runs and uses their saved weights offline", async ({ page, request }, info) => {
+  test.setTimeout(120_000);
+  const name = "Offline learning text";
+  let datasetId = "";
+  let tokeniserId = "";
+  let baselineId = "";
+  let variantId = "";
+  let experimentUrl = "";
+
+  await test.step("upload a text file, paste a note and read both saved sources", async () => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "New dataset" }).first().click();
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+    await page.getByLabel("Source type").selectOption("upload");
+    const fileText = "The birds are near the river. After the rain, the stones shine.\n".repeat(500);
+    await page.getByLabel("Choose files").setInputFiles({ name: "river.txt", mimeType: "text/plain", buffer: Buffer.from(fileText) });
+    await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Add source", exact: true }).click();
+    await page.getByLabel("Source type").selectOption("text");
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill("Field note");
+    await page.getByRole("textbox", { name: "Text", exact: true }).fill("Note from the river: the birds were quiet.\n".repeat(60));
+    await page.getByRole("button", { name: "Add source", exact: true }).click();
+    await page.getByRole("button", { name: "Make dataset" }).click();
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(/\/datasets\/[\da-f]+/);
+    datasetId = new URL(page.url()).pathname.split("/").at(-1)!;
+    const sources = page.getByRole("region", { name: "Sources", exact: true });
+    await expect(sources.getByRole("heading", { name: "river.txt" })).toBeVisible();
+    await expect(sources.getByRole("heading", { name: "Field note" })).toBeVisible();
+    await expect(sources.getByText(/^Uploaded file · 1 file · [\d,]+ characters/)).toBeVisible();
+    await expect(sources.getByText(/^Pasted text · 1 file · [\d,]+ characters/)).toBeVisible();
+    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+  });
+
+  await test.step("build the default byte-pair tokeniser and inspect encoded pieces", async () => {
+    await mainNav(page).getByRole("link", { name: "Tokenisers" }).click();
+    await page.getByRole("button", { name: "New tokeniser" }).first().click();
+    await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
+    await expect(page.getByRole("radio", { name: /^Byte-pair/ })).toBeChecked();
+    await page.getByRole("button", { name: "Make tokeniser" }).click();
+    const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+    await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
+    await row.getByRole("link").click();
+    tokeniserId = new URL(page.url()).pathname.split("/").at(-1)!;
+    const pieces = page.getByRole("listbox", { name: "Tokens of the text" });
+    const workbench = page.getByRole("region", { name: "Try it", exact: true });
+    await workbench.getByRole("textbox").fill("the birds");
+    await expect(pieces.getByRole("option").first()).toBeVisible();
+    await expect(pieces).toContainText(/birds|bird/);
+    expect(await pieces.getByRole("option").count()).toBeLessThan("the birds".length);
+  });
+
+  await test.step("queue the baseline and variant behind an active Tiny run", async () => {
+    await mainNav(page).getByRole("link", { name: "Train" }).click();
+    await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
+    await page.getByRole("combobox", { name: "Tokeniser" }).selectOption(tokeniserId);
+    await page.getByRole("button", { name: "Tiny", exact: true }).click();
+    await page.getByRole("combobox", { name: "Device" }).selectOption("cpu");
+    await page.getByRole("textbox", { name: "Training steps" }).fill("5000");
+    await page.getByRole("button", { name: "Start training" }).click();
+    await expect(page).toHaveURL(/\/runs\/[\da-f]+$/);
+    const activeUrl = new URL(page.url()).pathname;
+    const status = page.getByRole("region", { name: "Run status" });
+    await expect(status.getByText("Running", { exact: true })).toBeVisible();
+
+    await mainNav(page).getByRole("link", { name: "Train" }).click();
+    await page.getByRole("link", { name: "Guided experiments", exact: true }).click();
+    await page.getByRole("combobox", { name: "Dataset", exact: true }).selectOption(datasetId);
+    await page.getByRole("combobox", { name: "Tokeniser", exact: true }).selectOption(tokeniserId);
+    const preset = page.getByRole("listitem", { name: "No causal mask", exact: true });
+    await expect(page.getByText(/Both runs will queue behind run/)).toBeVisible();
+    // Keep the browser's real guided experiment, dataset and tokeniser. Shorten
+    // both runs through the server's supported overrides to fit this test.
+    await page.route(new URL("/api/experiments", page.url()).href, async route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON();
+      expect(body).toMatchObject({ catalogue_id: "no_causal_mask", dataset_id: datasetId, tokeniser_id: tokeniserId });
+      await route.continue({ postData: JSON.stringify({
+        ...body, overrides: { steps: finalStep, warmup_steps: 0, eval_interval: 3, checkpoint_interval: 3, device: "cpu" },
+      }) });
+    });
+    const queued = responseAt(page, "/api/experiments");
+    await preset.getByRole("button", { name: "Run both" }).click();
+    const accepted = await queued;
+    expect(accepted.ok(), await accepted.text()).toBeTruthy();
+    const experiment: ExperimentRecord = await accepted.json();
+    [baselineId, variantId] = experiment.run_ids as [string, string];
+    expect(experiment.runs?.map(run => [run.id, run.status, run.experiment?.role]))
+      .toEqual([[baselineId, "queued", "baseline"], [variantId, "queued", "variant"]]);
+    for (const run of experiment.runs!) expect(run.config).toMatchObject({
+      dataset_id: datasetId, tokeniser_id: tokeniserId, steps: finalStep, device: "cpu", n_layer: 2, n_head: 2, block_size: 64,
+      use_causal_mask: run.id === baselineId,
+    });
+    experimentUrl = "/experiments/" + experiment.id;
+    await expect(page).toHaveURL(new RegExp(experimentUrl + "$"));
+    await expect(page.getByText("Queued", { exact: true })).toHaveCount(2);
+    await page.goto(activeUrl);
+    await status.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(status.getByText(/^Stopped at step/)).toBeVisible();
+  });
+
+  await test.step("open Compare for both completed runs and read their measured results", async () => {
+    await page.goto(experimentUrl);
+    await expect(page.getByText("Finished", { exact: true }).first()).toBeVisible({ timeout: 45_000 });
+    await expect.poll(async () => Promise.all([baselineId, variantId].map(async id => {
+      const response = await request.get("/api/runs/" + id);
+      const run: RunInfo = await response.json();
+      return [run.status, run.step, run.checkpoints];
+    })), { timeout: 45_000 }).toEqual([
+      ["finished", finalStep, [3, finalStep]], ["finished", finalStep, [3, finalStep]],
+    ]);
+
+    await mainNav(page).getByRole("link", { name: "Runs" }).click();
+    for (const id of [baselineId, variantId]) await page.getByRole("checkbox", { name: "Compare run " + id }).check();
+    await page.getByRole("button", { name: "Compare selected" }).click();
+    await expect(page).toHaveTitle("Compare runs · Model lab");
+    const table = page.getByRole("table", { name: "Final losses and speed" });
+    for (const id of [baselineId, variantId]) {
+      const response = await request.get("/api/runs/" + id + "/losses");
+      expect(response.ok()).toBeTruthy();
+      const measurements: RunLosses = await response.json();
+      expect(measurements.steps.map(step => step.step)).toEqual([1, 2, 3, 4, 5, finalStep]);
+      const last = measurements.evals.at(-1)!;
+      expect(last.step).toBe(finalStep);
+      expect(Number.isFinite(last.val_loss)).toBe(true);
+      expect(last.sample.length).toBeGreaterThan(0);
+      const row = table.getByRole("row").filter({ has: page.locator('a[href="/runs/' + id + '"]') });
+      await expect(row.getByRole("cell", { name: "Finished", exact: true })).toBeVisible();
+      const validation = await row.getByRole("cell").nth(3).innerText();
+      expect(Number(validation)).toBeCloseTo(last.val_loss, 3);
+    }
+    const settings = page.getByRole("table", { name: "Settings that differ", exact: true });
+    const mask = settings.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "No causal mask", exact: true }) });
+    await expect(mask.getByRole("cell")).toHaveText(["off", "on"]);
+    await capture(info, table, "compare-desktop");
+  });
+
+  await test.step("walk three stages, switch off one head and see real changed odds", async () => {
+    await page.goto("/runs/" + baselineId);
+    const traced = responseAt(page, "/api/inspect/trace");
+    await page.getByRole("link", { name: "Open step 6 in Explore" }).click();
+    const traceResponse = await traced;
+    expect(traceResponse.ok()).toBeTruthy();
+    expect(traceResponse.request().postDataJSON()).toMatchObject({ run_id: baselineId, step: finalStep });
+    const trace: TraceResult = await traceResponse.json();
+    const walk = page.getByRole("region", { name: "Walkthrough", exact: true });
+    const current = walk.getByTestId("walk-current");
+    await expect(current).toHaveAttribute("data-step", trace.steps[0]!.id);
+    const nextStages = trace.steps.slice(1, 4);
+    expect(nextStages).toHaveLength(3);
+    for (const stage of nextStages) {
+      await keyboardActivate(walk.getByRole("button", { name: "Next step", exact: true }));
+      await expect(current).toHaveAttribute("data-step", stage.id);
+      await expect(current.getByRole("heading", { name: stage.title, exact: true })).toBeVisible();
+    }
+    await capture(info, current, "walkthrough-desktop");
+
+    const changed = responseAt(page, "/api/inspect", "POST", response => !!response.request().postDataJSON()?.ablation);
+    const switches = page.getByRole("table", { name: "Parts to switch off" });
+    const head = switches.getByRole("button", { name: "Switch off layer 1, head 1, now on" });
+    await keyboardActivate(head);
+    const edited = await changed;
+    expect(edited.ok()).toBeTruthy();
+    expect(edited.request().postDataJSON()).toMatchObject({
+      run_id: baselineId, step: finalStep, ablation: { mode: "zero" },
+    });
+    const data: InspectResult = await edited.json();
+    const previous = new Map(data.odds?.baseline?.map(candidate => [candidate.id, candidate.prob]));
+    expect(previous.size).toBeGreaterThan(0);
+    expect(data.odds?.raw.some(candidate => {
+      const before = previous.get(candidate.id);
+      return before !== undefined && Math.abs(candidate.prob - before) > 1e-7;
+    })).toBe(true);
+    await expect(page.getByRole("list", { name: "Switched off", exact: true })).toContainText(/Layer 1, head 1/i);
+    const odds = page.getByRole("region", { name: "Next-token odds", exact: true });
+    await expect(odds.getByLabel(/^Switched off against the whole model, after/)).toBeVisible();
+  });
+
+  await test.step("score a real passage in Surprise and read its token probabilities", async () => {
+    const surprise = page.getByRole("region", { name: "Surprise", exact: true });
+    const passage = "The stones shine after the rain.";
+    await surprise.getByRole("textbox").fill(passage);
+    const scored = responseAt(page, "/api/inspect/surprise", "POST", response => response.request().postDataJSON()?.text === passage);
+    await keyboardActivate(surprise.getByRole("button", { name: "Score this text" }));
+    const response = await scored;
+    expect(response.ok()).toBeTruthy();
+    expect(response.request().postDataJSON()).toMatchObject({ run_id: baselineId, step: finalStep, text: passage });
+    const result: SurpriseResult = await response.json();
+    expect(result.tokens[0]!.loss).toBeNull();
+    expect(result.tokens.slice(1).every(token => token.prob! > 0 && Number.isFinite(token.loss))).toBe(true);
+    expect(result.tokens.map(token => token.token.text).join("")).toBe(passage);
+    await expect(surprise.getByText(/surprise at every token/i)).toBeVisible();
+    await expect(surprise.getByText(/the first token: nothing to predict it from/i)).toBeVisible();
+    await capture(info, surprise.locator(".surprise__chart"), "surprise-desktop");
+  });
+
+  await test.step("open and repeat a real training update from saved step 3", async () => {
+    await page.goto("/runs/" + baselineId);
+    const first = responseAt(page, "/api/runs/" + baselineId + "/one-step");
+    await keyboardActivate(page.getByRole("link", { name: "Open one step from step 3" }));
+    const firstReply = await first;
+    expect(firstReply.ok()).toBeTruthy();
+    const one: OneStepResult = await firstReply.json();
+    expect(one).toMatchObject({ run_id: baselineId, from_step: 3, step: 4, steps: 1 });
+    const again = responseAt(page, "/api/runs/" + baselineId + "/one-step");
+    await keyboardActivate(page.getByRole("button", { name: "Step again", exact: true }).first());
+    const repeated = await again;
+    expect(repeated.ok()).toBeTruthy();
+    const two: OneStepResult = await repeated.json();
+    expect(two).toMatchObject({ run_id: baselineId, from_step: 3, step: 5, steps: 2 });
+    expect(two.history).toHaveLength(2);
+    expect(two.history[0]).toEqual(one.history[0]);
+    expect(two.history.every(entry => Number.isFinite(entry.loss_before) && Number.isFinite(entry.loss_after))).toBe(true);
+    await expect(page.getByText(/Step 5 of the run, the last of 2 taken here, from the checkpoint at step 3/)).toBeVisible();
+    await expect(page.getByRole("table", { name: "Each step's loss before and after its update" }).getByRole("row")).toHaveCount(3);
+  });
+
+  await test.step("enable the local chat API and send one real completion", async () => {
+    await mainNav(page).getByRole("link", { name: "Settings" }).click();
+    const apiSwitch = page.getByRole("switch", { name: "Chat API" });
+    await expect(apiSwitch).not.toBeChecked();
+    await apiSwitch.press("Space");
+    await expect(apiSwitch).toBeChecked();
+    const models = page.getByRole("combobox", { name: "Model", exact: true });
+    await expect(models).toBeVisible();
+    const names = await models.getByRole("option").allTextContents();
+    const model = names.find(name => name.includes(baselineId))!;
+    expect(model).toBeTruthy();
+    await models.selectOption(model);
+    const completion = await request.post("/v1/chat/completions", { data: {
+      model, messages: [{ role: "user", content: "The birds near the river" }],
+      max_tokens: 4, temperature: 0, stream: false,
+    } });
+    expect(completion.ok(), await completion.text()).toBeTruthy();
+    const data: ChatApiCompletion = await completion.json();
+    expect(data).toMatchObject({ model, object: "chat.completion", choices: [{ message: { role: "assistant" } }] });
+    expect(data.usage.completion_tokens).toBeGreaterThan(0);
+    expect(data.usage.completion_tokens).toBeLessThanOrEqual(4);
+    // Restore the switch for the other browser journeys sharing this disposable server.
+    await apiSwitch.press("Space");
+    await expect(apiSwitch).not.toBeChecked();
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    await test.step("calculate a saved neuron's real output at 390 px in " + theme, async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const themeName = theme === "light" ? "Light" : "Dark";
+      await keyboardActivate(page.getByRole("group", { name: "Theme" }).getByRole("button", { name: themeName, exact: true }));
+      const root = page.locator("html");
+      await expect(root).toHaveAttribute("data-theme", theme);
+      await page.goto("/learn?lesson=neurons-and-neural-networks");
+      await expect(page).toHaveTitle("Learning path · Model lab");
+      await expect(root).toHaveAttribute("data-theme", theme);
+      const lesson = page.getByRole("region", { name: "Checkpoint experiment" });
+      await lesson.getByRole("combobox", { name: "Run", exact: true }).selectOption(baselineId);
+      await lesson.getByRole("combobox", { name: "Saved step", exact: true }).selectOption(String(finalStep));
+      const prompt = "The birds near the river";
+      await lesson.getByRole("textbox", { name: "Prompt" }).fill(prompt);
+      const measured = responseAt(page, "/api/runs/" + baselineId + "/neurons/calculation");
+      await keyboardActivate(lesson.getByRole("button", { name: "Calculate", exact: true }));
+      const response = await measured;
+      expect(response.ok()).toBeTruthy();
+      expect(response.request().postDataJSON()).toEqual({ step: finalStep, text: prompt, position: null, layer: 0, neuron: 0 });
+      const calculation: NeuronCalculation = await response.json();
+      expect(calculation).toMatchObject({ run_id: baselineId, step: finalStep, layer: 0, neuron: 0 });
+      expect(calculation.position).toBe(calculation.tokens.length - 1);
+      const result = lesson.getByRole("region", { name: "Measured neuron calculation" });
+      await expect(result).toContainText(baselineId);
+      await expect(result).toContainText("saved step 6 · layer 0 · neuron 0");
+      await expect(result).toContainText("neuron’s output, " + Number(calculation.activation.toPrecision(6)));
+      await keyboardActivate(result.getByText(/^Inspect all \d+ inputs$/));
+      const products = result.getByRole("table", { name: "All inputs, weights and products" });
+      await expect(products.getByRole("row")).toHaveCount(1 + calculation.dimensions.input_width);
+      const firstProduct = Number(await products.getByRole("row").nth(1).getByRole("cell").last().innerText());
+      expect(firstProduct).toBeCloseTo(calculation.inputs[0]! * calculation.weights[0]!, 6);
+      await keyboardActivate(result.getByText(/^Inspect all \d+ inputs$/));
+      await capture(info, result.locator(".neuron-bars"), "neuron-phone-" + theme);
+      await phoneWidth(page);
+
+      if (theme === "light" && process.env.MODELLAB_LEARNING_SCREENSHOTS) {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await capture(info, result.locator(".neuron-bars"), "neuron-desktop");
+        await page.setViewportSize({ width: 390, height: 844 });
+      }
+
+      await keyboardActivate(page.getByRole("link", { name: /^Next lesson/ }));
+      await expect(page.getByRole("heading", { name: "Attention and the transformer", level: 2 })).toBeFocused();
+      await keyboardActivate(page.getByRole("link", { name: "Read this lesson in the learning path guide" }));
+      await expect(page).toHaveURL(/\/guides\/learning-path#attention-and-the-transformer$/);
+      await expect(page.getByRole("heading", { name: "Attention and the transformer", level: 2 })).toBeFocused();
+      await phoneWidth(page);
+
+      await page.goto(`/chat?run=${baselineId}&step=${finalStep}`);
+      await expect(root).toHaveAttribute("data-theme", theme);
+      await keyboardActivate(page.getByText("Reply settings (optional)", { exact: true }));
+      await page.getByRole("spinbutton", { name: "Maximum new tokens" }).fill("1");
+      await keyboardActivate(page.getByText("How replies work and what the model reads", { exact: true }));
+      const chat = page.getByRole("region", { name: "Conversation", exact: true });
+      await chat.getByRole("textbox", { name: "Your message" }).fill("The birds near the river. ".repeat(28).trim());
+      await keyboardActivate(chat.getByRole("button", { name: "Send", exact: true }));
+      const context = page.getByRole("figure", { name: /^What the model reads for reply 1/ });
+      await expect(context).toContainText(/\d+ dropped \(drawn shorter\)/);
+      await expect(context).toContainText("+1 written by this step");
+      const newToken = context.getByRole("img", { name: /written after the last prediction/ });
+      await newToken.focus();
+      await expect(newToken).toBeFocused();
+      await expect(context.locator(".context-bar__readout")).toContainText("written after the last prediction");
+      const labels = await context.locator(".context-bar__track").evaluate(track => {
+        const limit = track.querySelector(".context-bar__window-label > :last-child")!.getBoundingClientRect();
+        const fresh = track.querySelector(".context-bar__unread-label")!.getBoundingClientRect();
+        return { limit: limit.right, fresh: fresh.left };
+      });
+      expect(labels.limit).toBeLessThan(labels.fresh);
+      await phoneWidth(page);
+      await capture(info, context, "chat-context-phone-" + theme);
+    });
+  }
+});

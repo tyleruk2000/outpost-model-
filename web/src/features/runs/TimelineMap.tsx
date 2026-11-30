@@ -92,6 +92,8 @@ function useGlide(target: Points | null, glide: boolean, duration: number): { po
 export interface TimelineMapProps {
   snippetRunId?: string | null;
   meta: MapMeta;
+  /** The final step on the page's current list, which can change as newer steps are read. */
+  lastCoveredStep?: number;
   frames: { step: number; frame: MapFrame }[];
   /** The step on the scrubber. */
   step: number;
@@ -107,7 +109,7 @@ export interface TimelineMapProps {
   loading?: boolean;
 }
 
-export function TimelineMap({ snippetRunId, meta, frames, step, missing, labels, position, playing, frameMs, loading = false }: TimelineMapProps) {
+export function TimelineMap({ snippetRunId, meta, lastCoveredStep, frames, step, missing, labels, position, playing, frameMs, loading = false }: TimelineMapProps) {
   const reduced = useReducedMotion();
   const at = frames.find((one) => one.step === step);
   const target = at ? at.frame.points : null;
@@ -135,12 +137,11 @@ export function TimelineMap({ snippetRunId, meta, frames, step, missing, labels,
   return (
     <div className="timeline-map">
       <p className="timeline__note">
-        Every frame is turned, or turned over, to lie as close as it can to step <span className="num">{formatCount(reference)}</span>
-        {reference === meta.final ? ", the last" : ""}; none is stretched or shrunk, and both axes are drawn to one scale, so when the points spread out or draw together, the
-        embeddings did.{" "}
-        {reference !== meta.final ? (
+        Every frame is turned, or turned over, to lie as close as it can to reference step <span className="num">{formatCount(reference)}</span>.
+        A turn keeps distances between points. Both axes are drawn to the same scale.{" "}
+        {meta.final === lastCoveredStep && reference !== meta.final ? (
           <>
-            The last step, <span className="num">{formatCount(meta.final)}</span>, could not be read, so step {formatCount(reference)} is the latest that could.{" "}
+            Step <span className="num">{formatCount(meta.final)}</span> could not be opened when the map was first read. Step {formatCount(reference)} became its reference.{" "}
           </>
         ) : null}
         {meta.chosen_by === "first" ? (

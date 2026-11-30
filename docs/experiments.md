@@ -58,6 +58,19 @@ test is marked as such ("the usual explanation is…", "was not tested").
 
 ## Running it again
 
+Open [Train → Guided experiments](http://127.0.0.1:8321/train/experiments) to
+choose a paired run. After both have saved results, open Compare to check
+the declared differences, evaluated losses and samples. The **Break it**
+switches on the regular Train form let you set up your own architectural
+comparison. Change one factor at a time unless a preset describes other
+changes as part of the experiment.
+
+For either route, keep the source, tokeniser and seeds aligned when they
+are outside the question you are testing. Read validation loss and sample
+text together. A changed tokeniser changes the unit of per-token loss.
+The per-character values below come from this calibration procedure.
+
+
 The raw numbers of every run are in [experiments-results.json](experiments-results.json),
 each run with the machine it was trained on. The default suite checks that every number
 in the catalogue is the mean, lowest and highest of the runs saved there.

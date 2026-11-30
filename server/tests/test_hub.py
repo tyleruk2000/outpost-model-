@@ -164,7 +164,7 @@ def _handler(requests: list[str], release: threading.Event, other_port: int):
                     dataset_id = unquote(name)
                     entry = DATASETS[dataset_id]
                     listed = [{"type": "file", "path": f"{config}/{split}/{index:04d}.parquet", "size": len(_BYTES[(dataset_id, split, index)]),
-                               "lfs": {"oid": entry.get("oids", {}).get(index) or hashlib.sha256(_BYTES[(dataset_id, split, index)]).hexdigest(),
+                               "lfs": {"oid": entry.get("oids", {}).get(index, hashlib.sha256(_BYTES[(dataset_id, split, index)]).hexdigest()),
                                        "size": len(_BYTES[(dataset_id, split, index)]), "pointerSize": 134}}
                               for index in range(len(entry["files"][split]))]  # fmt: skip
                     return self.json(listed)
@@ -174,7 +174,7 @@ def _handler(requests: list[str], release: threading.Event, other_port: int):
                         return self.json(BUSIER, 503)
                     if entry.get("revision") == "not json":
                         return self.send(200, b"<html>not json</html>", "text/html")
-                    return self.json({"id": unquote(rest.split("/revision/")[0]), "sha": CONVERSION})
+                    return self.json({"id": unquote(rest.split("/revision/")[0]), "sha": entry.get("current_commit", CONVERSION)})
                 name = unquote(rest)
                 if name == "lab/old-name":  # as the Hub does for a renamed dataset
                     return self.send(307, b"", "text/plain", Location="/api/datasets/lab/stories")
@@ -186,6 +186,10 @@ def _handler(requests: list[str], release: threading.Event, other_port: int):
                 dataset_id, _, rest = path.removeprefix("/datasets/").partition("/resolve/")
                 entry = DATASETS[dataset_id]
                 split, name = unquote(rest).split("/")[-2:]
+                if rest in entry.get("file_versions", {}):
+                    return self.send(200, entry["file_versions"][rest], "application/octet-stream")
+                if entry.get("conversion_changed") and rest.startswith(CONVERSION + "/"):
+                    return self.send(404, b"file not found", "text/plain")
                 if entry.get("redirect") == "elsewhere":  # to another server on this machine: never allowed
                     return self.send(302, b"", "text/plain", Location=f"http://127.0.0.1:{other_port}/stolen")
                 # As the Hub does: on to where the file is stored.
@@ -248,6 +252,10 @@ def _handler(requests: list[str], release: threading.Event, other_port: int):
                           "size": _size(dataset_id, split, index)}
                          for split, tables in entry["files"].items() for index in range(len(tables))
                          if config_of[split] == query.get("config", config_of[split])]  # fmt: skip
+                for file in files:
+                    listed_ref = entry.get("listed_ref")
+                    if listed_ref:
+                        file["url"] = file["url"].replace("refs%2Fconvert%2Fparquet", listed_ref)
                 # Not this dataset's files: ignored.
                 files += [{"config": "default", "split": "train", "filename": "9999.parquet", "url": url, "size": 10} for url in (
                     "https://elsewhere.example/evil.parquet",
@@ -736,7 +744,7 @@ def test_a_conversion_commit_the_hub_will_not_give_does_not_fail_the_build(lab, 
 
 @pytest.mark.parametrize(
     ("retry_after", "words"),
-    [(None, ""), ("30", " The Hub asks for 30 seconds' wait."), ("86401", " The Hub asks to be tried again later."),
+    [("0" * 7000 + "30", " The Hub asks for 30 seconds' wait."), (None, ""), ("30", " The Hub asks for 30 seconds' wait."), ("86401", " The Hub asks to be tried again later."),
      ("9" * 7000, " The Hub asks to be tried again later."), ("soon", ""), ("Wed, 01 Jan 2020 00:00:00 GMT", " The Hub asks for 0 seconds' wait.")],
 )  # fmt: skip
 def test_retry_after_becomes_words_whatever_it_holds(retry_after, words):
@@ -839,6 +847,92 @@ def test_a_downloaded_hub_file_with_the_wrong_checksum_needs_attention(lab, site
     assert download["error"]["code"] == "checksum_mismatch"
     assert store.read_dataset(lab.data_dir, made["id"]).status == "building"  # waiting: the person can retry or cancel
     assert lab.client.post(f"/api/datasets/{made['id']}/cancel").status_code == 200
+
+
+def test_dataset_retry_leaves_a_stale_download_checksum_behind(lab, site, downloads_api, monkeypatch):
+    from test_runs_api import wait_for
+
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1)
+    fixture = DATASETS["lab/stories"]
+    monkeypatch.setitem(fixture, "current_commit", "b" * 40)
+    monkeypatch.setitem(fixture, "oids", {0: "a" * 64})
+    size = len(_BYTES[("lab/stories", "validation", 0)])
+    made = make(lab, id="lab/stories", split="validation", column="text", confirmed_bytes=size)
+    dataset_id = made["id"]
+    try:
+        wait_for(lambda: any(d["state"] == "needs_attention" for d in downloads_api.for_dataset(dataset_id)))
+        (stale,) = downloads_api.for_dataset(dataset_id)
+        assert stale["error"]["code"] == "checksum_mismatch"
+        assert lab.client.post(f"/api/datasets/{dataset_id}/cancel").status_code == 200
+        # The new listing has no published digest for this file at B.
+        monkeypatch.setitem(fixture, "oids", {0: None})
+        site.requests.clear()
+        assert lab.client.post(f"/api/datasets/{dataset_id}/retry").status_code == 200
+        info = wait_built(lab, dataset_id, timeout=5)
+        assert info.status == "ready", info.error
+        assert "Valid 0." in text_of(lab, dataset_id)
+        old, replacement = downloads_api.for_dataset(dataset_id)
+        assert old["id"] == stale["id"] and old["state"] == "needs_attention"
+        assert downloads_api.detail(old["id"])["integrity"]["sha256_expected"] == "a" * 64
+        assert replacement["state"] == "completed" and replacement["url"] == old["url"]
+        assert downloads_api.detail(replacement["id"])["integrity"]["sha256_expected"] is None
+        assert len([path for path in site.requests if "/tree/" in path]) == 1
+    finally:
+        if read_dataset(lab.data_dir, dataset_id).status == "building":
+            lab.client.post(f"/api/datasets/{dataset_id}/cancel")
+    assert lab.client.delete(f"/api/datasets/{dataset_id}").status_code == 200
+    assert downloads_api.get(stale["id"])["state"] == "cancelled"
+
+
+@pytest.mark.parametrize("matching_bytes", [True, False])
+def test_dataset_retry_checks_a_completed_size_only_file_against_a_new_digest(
+    lab, site, downloads_api, monkeypatch, matching_bytes
+):
+    from modellab.datasets import builds
+
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1)
+    fixture = DATASETS["lab/stories"]
+    file_key = ("lab/stories", "validation", 0)
+    first = parquet({"text": ["A" * 80]})
+    later = first if matching_bytes else parquet({"text": ["B" * 80]})
+    assert len(first) == len(later)
+    monkeypatch.setitem(_BYTES, file_key, first)
+    monkeypatch.setitem(fixture, "oids", {0: None})
+    write_json = builds._write_json
+
+    def fail_ready(path, value):
+        if value.get("status") == "ready":
+            raise OSError("interrupted ready write")
+        write_json(path, value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(builds, "_write_json", fail_ready)
+        made = make(lab, id="lab/stories", split="validation", column="text", confirmed_bytes=len(first))
+        assert wait_built(lab, made["id"]).status == "failed"
+    (original,) = downloads_api.for_dataset(made["id"])
+    integrity = downloads_api.detail(original["id"])["integrity"]
+    assert original["state"] == "completed" and original["placed"] is None
+    assert integrity["sha256_expected"] is None and integrity["sha256_actual"] == hashlib.sha256(first).hexdigest()
+
+    digest = hashlib.sha256(later).hexdigest()
+    monkeypatch.setitem(_BYTES, file_key, later)
+    monkeypatch.setitem(fixture, "oids", {0: digest})
+    site.requests.clear()
+    assert lab.client.post(f"/api/datasets/{made['id']}/retry").status_code == 200
+    info = wait_built(lab, made["id"])
+    assert info.status == "ready", info.error
+    assert ("A" if matching_bytes else "B") * 10 in text_of(lab, info.id)
+    assert info.sources[0]["parquet_files"][0]["sha256"] == digest
+    downloads = downloads_api.for_dataset(info.id)
+    assert len(downloads) == (1 if matching_bytes else 2)
+    assert downloads_api.detail(downloads[-1]["id"])["integrity"]["sha256_actual"] == digest
+    assert len([path for path in site.requests if "/resolve/" in path]) == (0 if matching_bytes else 1)
+    assert len([path for path in site.requests if "/tree/" in path]) == 1
+    if not matching_bytes:
+        held = lab.data_dir / original["file_path"]
+        assert held.is_file()
+        assert lab.client.delete(f"/api/datasets/{info.id}").status_code == 200
+        assert not held.exists()
 
 
 def test_a_confirmed_split_that_would_not_fit_on_the_disk_is_refused_before_anything_is_fetched(lab, site, monkeypatch):
@@ -958,3 +1052,89 @@ def test_restart_finishes_retiring_hub_files_for_a_ready_dataset(lab, site, down
         assert entry["placed"] == "removed"
         assert not (interrupted / entry["file_path"]).exists()
     assert site.requests == requests
+
+@pytest.mark.parametrize(("listed", "recorded"), [
+    ("refs/convert/parquet", CONVERSION),
+    ("refs%2fconvert%2fparquet", CONVERSION),
+    ("%72efs%2fcon%76ert/parquet", CONVERSION),
+    (CONVERSION, CONVERSION),
+    ("b" * 40, "b" * 40),
+    ("main", None),
+])
+def test_provenance_records_the_commit_of_the_fetched_url(lab, site, monkeypatch, listed, recorded):
+    monkeypatch.setitem(DATASETS["lab/stories"], "listed_ref", listed)
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    assert info.status == "ready", info.error
+    summary = info.sources[0]
+    assert summary["parquet_revision"] == recorded
+    assert f"/resolve/{recorded or listed}/" in summary["parquet_files"][0]["url"]
+    if recorded is None:
+        assert "commit" in summary["note"]
+
+
+def test_missing_file_at_pinned_conversion_gives_a_recovery_hint(lab, site, monkeypatch):
+    monkeypatch.setitem(DATASETS["lab/stories"], "conversion_changed", True)
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    assert info.status == "failed"
+    assert "conversion" in info.error["hint"].lower() and "again" in info.error["hint"].lower()
+    assert len([path for path in site.requests if "/resolve/" in path]) == 1
+
+def test_retrying_dataset_refreshes_a_missing_large_hub_file(lab, site, downloads_api, monkeypatch):
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1000)
+    fixture = DATASETS["lab/stories"]
+    monkeypatch.setitem(fixture, "conversion_changed", True)
+    size = len(_BYTES[("lab/stories", "validation", 0)])
+    made = make(lab, id="lab/stories", split="validation", column="text", confirmed_bytes=size)
+    deadline = time.monotonic() + 10
+    while not (downloads := downloads_api.for_dataset(made["id"])) or downloads[0]["state"] != "needs_attention":
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    error = downloads[0]["error"]
+    assert error["code"] == "not_found"
+    assert lab.client.post(f"/api/datasets/{made['id']}/cancel").status_code == 200
+    # Only the person's request obtains another listing and starts a new download.
+    new_commit = "f" * 40
+    monkeypatch.setitem(fixture, "current_commit", new_commit)
+    assert lab.client.post(f"/api/datasets/{made['id']}/retry").status_code == 200
+    info = wait_built(lab, made["id"])
+    assert info.status == "ready", info.error
+    assert info.sources[0]["parquet_revision"] == new_commit
+    assert [path.split("/resolve/")[1].split("/")[0] for path in site.requests if "/resolve/" in path] == [CONVERSION, new_commit]
+    assert all(word in error["hint"].lower() for word in ["cancel", "retry", "conversion"])
+
+def test_managed_file_checksums_match_the_fetched_commit_and_path(lab, site, downloads_api, monkeypatch):
+    from test_runs_api import wait_for
+
+    monkeypatch.setattr(hub, "FILE_LIMIT", 1)
+    dataset = "lab/stories"
+    revisions = [CONVERSION, "b" * 40, CONVERSION, "main"]
+    paths = ["default/train/0000.parquet", "default/train/0001.parquet",
+             "elsewhere/train/0002.parquet", "default/train/0001.parquet"]
+    listed, versions = [], {}
+    for index, (revision, path) in enumerate(zip(revisions, paths, strict=True)):
+        target = f"{revision}/{path}"
+        # A/0001 and B/0001 contain different valid files. A/elsewhere/0002
+        # and A/default/0002 also differ, despite sharing the filename.
+        data = _BYTES[(dataset, "train", 0)] if index == 0 else parquet({"text": [f"edition {index}"]})
+        versions[target] = data
+        listed.append({"config": "default", "split": "train", "filename": path.rsplit("/", 1)[-1],
+                       "url": f"{site.base}/datasets/{dataset}/resolve/{target}", "size": len(data)})
+    monkeypatch.setitem(DATASETS[dataset], "file_versions", versions)
+    monkeypatch.setitem(DATASETS[dataset], "lie", ("/parquet", {"parquet_files": listed}))
+    made = make(lab, id=dataset, split="train", column="text", confirmed_bytes=sum(map(len, versions.values())))
+    try:
+        # A wrong digest makes the manager wait indefinitely for human attention.
+        wait_for(lambda: read_dataset(lab.data_dir, made["id"]).status != "building" or
+                 any(d["state"] == "needs_attention" for d in downloads_api.for_dataset(made["id"])))
+        info = read_dataset(lab.data_dir, made["id"])
+        assert info.status == "ready", [d["error"] for d in downloads_api.for_dataset(made["id"])]
+        files = info.sources[0]["parquet_files"]
+        expected = {f"{site.base}/datasets/{dataset}/resolve/{target}":
+                    hashlib.sha256(data).hexdigest() if target == f"{CONVERSION}/{paths[0]}" else None
+                    for target, data in versions.items()}
+        assert {file["url"]: file.get("sha256") for file in files} == expected
+        assert info.sources[0]["parquet_revision"] is None
+        assert [p for p in site.requests if "/tree/" in p] == [f"/api/datasets/{dataset}/tree/{CONVERSION}/default/train"]
+    finally:
+        if read_dataset(lab.data_dir, made["id"]).status == "building":
+            lab.client.post(f"/api/datasets/{made['id']}/cancel")

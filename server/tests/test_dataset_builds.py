@@ -5,6 +5,7 @@ import json
 import multiprocessing
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 import torch
@@ -272,6 +273,159 @@ def test_a_dataset_in_use_is_not_deleted(lab, tmp_path):
     r = lab.client.delete(f"/api/datasets/{other.id}")
     assert r.status_code == 409 and f"run {run.id}" in r.json()["error"]["message"]
     assert read_dataset(lab.data_dir, made.id).status == "ready"
+
+
+def test_a_step_that_cannot_be_measured_does_not_hide_a_dataset_reference(lab, monkeypatch):
+    from modellab import storage
+
+    made = create_dataset(lab.data_dir, "training text", None)
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"dataset_id": made.id})
+    path = store.checkpoint_path(run.id, 1)
+    path.symlink_to(lab.data_dir / "unavailable")
+
+    def unavailable(*args):
+        raise LabError("checkpoint_access_denied", "The step cannot be measured.", status=403)
+
+    monkeypatch.setattr(storage, "local_step_mode", unavailable)
+    removed = lab.client.delete(f"/api/datasets/{made.id}")
+    assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+    assert run.id in removed.json()["error"]["message"]
+
+
+@pytest.mark.parametrize("collection", ["datasets", "tokenisers"])
+def test_an_unreadable_saved_run_config_refuses_reference_deletion(lab, collection):
+    dataset = create_dataset(lab.data_dir, "training text", None)
+    target = dataset.id
+    if collection == "tokenisers":
+        target = lab.client.post("/api/tokenisers", json={"dataset_id": dataset.id, "type": "char"}).json()["id"]
+    store = RunStore(lab.data_dir)
+    run = store.create("gpt", {"dataset_id": dataset.id})
+    config = store.root / run.id / "config.json"
+    config.write_text('{"config": []}', encoding="utf-8")
+    route = f"/api/{collection}/{target}"
+    reply = lab.client.delete(route)
+    assert reply.status_code == 409 and reply.json()["error"]["code"] == "run_references_unknown"
+    assert run.id in reply.json()["error"]["message"]
+    assert lab.client.get(route).status_code == 200
+    # A valid id directory without config.json has not published a run.
+    config.unlink()
+    assert lab.client.delete(route).status_code == 200
+
+
+@pytest.mark.parametrize(("collection", "field"), [("datasets", "dataset_id"), ("tokenisers", "tokeniser_id")])
+def test_malformed_reference_in_an_otherwise_valid_run_prevents_deletion(lab, collection, field):
+    dataset = create_dataset(lab.data_dir, "training text", None)
+    target = dataset.id
+    if collection == "tokenisers":
+        target = lab.client.post("/api/tokenisers", json={"dataset_id": dataset.id, "type": "char"}).json()["id"]
+    store = RunStore(lab.data_dir)
+    run = store.create("own_data", {})
+    config = store.root / run.id / "config.json"
+    original = json.loads(config.read_text())
+    config.write_text(json.dumps({**original, "config": {field: [target]}}))
+    route = f"/api/{collection}/{target}"
+    refused = lab.client.delete(route)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "run_references_unknown"
+    assert lab.client.get(route).status_code == 200
+    config.write_text(json.dumps(original))
+    assert lab.client.delete(route).status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["char", "bpe"])
+def test_deletion_during_tokeniser_publication(lab, monkeypatch, kind):
+    from modellab.tokenisers import store as tokenisers
+
+    dataset = create_dataset(lab.data_dir, "training text", None)
+    entered, release = threading.Event(), threading.Event()
+    name = "_characters" if kind == "char" else "_start_of"
+    read = getattr(tokenisers, name)
+
+    def held_read(*args):
+        result = read(*args)
+        entered.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(tokenisers, name, held_read)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        making = pool.submit(lab.client.post, "/api/tokenisers", json={"dataset_id": dataset.id, "type": kind, "vocab_size": 257})
+        try:
+            assert entered.wait(10)
+            removed = pool.submit(lab.client.delete, f"/api/datasets/{dataset.id}").result(5)
+            assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+            assert "wait" in removed.json()["error"]["hint"].lower()
+        finally:
+            release.set()
+        made = making.result(10)
+    assert made.status_code == 200 and made.json()["dataset_id"] == dataset.id
+    assert "tokeniser " + made.json()["id"] in lab.client.delete(f"/api/datasets/{dataset.id}").json()["error"]["message"]
+
+
+def test_tokeniser_read_failure_releases_dataset_without_publishing(lab, monkeypatch):
+    from modellab.tokenisers import store as tokenisers
+
+    dataset = create_dataset(lab.data_dir, "training text", None)
+
+    def fail(*args):
+        raise LabError("source_changed", "The input changed.", status=409)
+
+    monkeypatch.setattr(tokenisers, "_characters", fail)
+    refused = lab.client.post("/api/tokenisers", json={"dataset_id": dataset.id, "type": "char"})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "source_changed"
+    assert lab.client.get("/api/tokenisers").json() == []
+    assert lab.client.delete(f"/api/datasets/{dataset.id}").status_code == 200
+
+
+@pytest.mark.parametrize("paired", [False, True])
+@pytest.mark.parametrize("delete_first", [False, True])
+def test_deletion_during_run_publication(lab, monkeypatch, paired, delete_first):
+    from modellab.training import worker
+    from test_runs_api import sample_config, wait_for_status
+
+    config = sample_config(lab, steps=3, warmup_steps=1, eval_interval=3)
+    dataset = create_dataset(lab.data_dir, "another training dataset", None)
+    config["dataset_id"] = dataset.id
+    if paired:
+        route, body = "/api/experiments", {"catalogue_id": "no_mlp", "dataset_id": dataset.id,
+                                         "tokeniser_id": config["tokeniser_id"], "overrides": {"steps": 3, "eval_interval": 3, "warmup_steps": 1}}
+    else:
+        route, body = "/api/runs", {"kind": "gpt", "config": config}
+    entered, release = threading.Event(), threading.Event()
+    owner, name = (lab.app.state.worker, "create_runs") if delete_first else (worker, "_recorded")
+    original = getattr(owner, name)
+
+    def held(*args):
+        if not delete_first:
+            result = original(*args)
+        entered.set()
+        assert release.wait(10)
+        return original(*args) if delete_first else result
+
+    monkeypatch.setattr(owner, name, held)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        creating = pool.submit(lab.client.post, route, json=body)
+        try:
+            assert entered.wait(10)
+            removed = pool.submit(lab.client.delete, f"/api/datasets/{dataset.id}").result(5)
+            if delete_first:
+                assert removed.status_code == 200
+            else:
+                assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+        finally:
+            release.set()
+        result = creating.result(10)
+    if delete_first:
+        assert result.status_code == 404 and result.json()["error"]["code"] == "dataset_not_found"
+        assert lab.client.get("/api/runs").json() == []
+        assert not list((lab.data_dir / "experiments").glob("*.json"))
+    else:
+        assert result.status_code == 200, result.text
+        runs = result.json()["runs"] if paired else [result.json()]
+        assert len(runs) == (2 if paired else 1)
+        for run in runs:
+            assert wait_for_status(lab.client, run["id"], "finished", "failed")["status"] == "finished"
+            assert f"run {run['id']}" in lab.client.delete(f"/api/datasets/{dataset.id}").json()["error"]["message"]
 
 
 def test_a_building_dataset_must_be_cancelled_before_it_is_deleted(lab, tmp_path, monkeypatch):

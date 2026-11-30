@@ -3,7 +3,7 @@
  * part of what its latest step read (a line of the conversation, then the cue
  * "Model:" and the reply as it is read) to scale and labelled by turn and who; to its
  * left, struck through, whatever no longer fits; to its right, the token that step
- * wrote, which no step has read yet (`contextOf`); and one sentence saying what that
+ * wrote (`contextOf`); and a note saying what that
  * means.
  *
  * Every part is reachable by keyboard: the bar is one Tab stop and the arrow keys,
@@ -37,7 +37,7 @@ interface Piece {
   /** The whole segment it is (or is part of), and its index. */
   index: number;
   dropped: boolean;
-  /** The token the latest step wrote, which no step has read. */
+  /** The token the latest step wrote after reading its input. */
   unread?: boolean;
 }
 
@@ -71,7 +71,7 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
   const droppedDrawn = Math.min(dropped, window / 2);
   const shortened = dropped > droppedDrawn;
   const cueTokens = (segments[cueIndex]?.tokens ?? 0) - readWritten;
-  const unreadWhy = streaming ? "not read yet: the next step reads it" : "never read: the reply ended with it";
+  const unreadWhy = streaming ? "available to the next prediction" : "written after the last prediction read its input";
 
   const describe = (piece: Piece): string => {
     const whole = segments[piece.index];
@@ -79,7 +79,7 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
     if (!whole || !name) return "";
     const head = name.label === name.name ? name.label : `${name.label}, ${name.name}`;
     if (piece.unread) return `${head}: the latest token written, ${unreadWhy}.`;
-    const writing = piece.index === cueIndex && readWritten > 0 ? ` It holds "Model:" (${tokens(cueTokens)}) and the ${tokens(readWritten)} of the reply read so far.` : "";
+    const writing = piece.index === cueIndex && readWritten > 0 ? ` The full segment contains "Model:" (${tokens(cueTokens)}) and ${tokens(readWritten)} written earlier in this reply.` : "";
     if (piece.dropped) {
       const what = piece.part.tokens === whole.tokens ? `all ${tokens(whole.tokens)}` : `the first ${formatCount(piece.part.tokens)} of its ${tokens(whole.tokens)}`;
       return `${head}: ${what}, dropped from the front. The model cannot see them.${writing}`;
@@ -90,7 +90,7 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
     return `${head}: ${what}, at ${formatCount(from)} to ${formatCount(to)} of the ${formatCount(window)} the model reads.${writing}`;
   };
 
-  const summary = `${tokens(seen)} of ${formatCount(window)} in the window, ${percent}% full${dropped > 0 ? `; ${formatCount(dropped)} dropped` : ""}${unread > 0 ? `; ${formatCount(unread)} written, not read` : ""}. Point at a part, or focus the bar and use the arrow keys, to read it.`;
+  const summary = `${tokens(seen)} of ${formatCount(window)} in the window, ${percent}% full${dropped > 0 ? `, ${formatCount(dropped)} dropped` : ""}. ${unread > 0 ? "The +1 box shows the token this step wrote. " : ""}Point at a part, or focus the bar and use the arrow keys, to read it.`;
   const readout = active !== null && pieces[active] ? describe(pieces[active]) : summary;
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, index: number) => {
@@ -139,24 +139,18 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
         <span className="context-bar__figure">{formatCount(window)}</span>, <span className="context-bar__figure">{percent}%</span> full
         {dropped > 0 ? (
           <>
-            , <span className="context-bar__figure">{formatCount(dropped)}</span> dropped
+            , <span className="context-bar__figure">{formatCount(dropped)}</span> dropped{shortened ? " (drawn shorter)" : ""}
           </>
         ) : null}
         {unread > 0 ? (
           <>
-            ; <span className="context-bar__figure">{formatCount(unread)}</span> written, not read
+            . <span className="context-bar__figure">+{formatCount(unread)}</span> written by this step
           </>
         ) : null}
         {streaming ? ". It grows as the reply is written" : ""}.
       </figcaption>
-      <div className="context-bar__track">
-        {dropped > 0 ? (
-          <div className="context-bar__gone" style={{ flexGrow: droppedDrawn }}>
-            <span className="context-bar__gone-label">
-              {formatCount(dropped)} dropped{shortened ? <span className="context-bar__wide-only"> (drawn shorter)</span> : null}
-            </span>
-          </div>
-        ) : null}
+      <div className="context-bar__track" aria-hidden="true">
+        {dropped > 0 ? <div className="context-bar__gone" style={{ flexGrow: droppedDrawn }} /> : null}
         <div className="context-bar__window-label" style={{ flexGrow: window }}>
           <span>
             {dropped > 0 ? "← " : ""}
@@ -164,7 +158,7 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
           </span>
           <span>limit: {formatCount(window)}</span>
         </div>
-        {unread > 0 ? <div className="context-bar__unread-label">unread</div> : null}
+        {unread > 0 ? <div className="context-bar__unread-label">new</div> : null}
       </div>
       <div className="context-bar__row">
         {dropped > 0 ? (
@@ -181,7 +175,7 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
           ) : null}
         </ol>
         {unread > 0 ? (
-          <ol className="context-bar__parts context-bar__unread" aria-label={`Written, not read: ${tokens(unread)}`}>
+          <ol className="context-bar__parts context-bar__unread" aria-label={`Written by this step: ${tokens(unread)}`}>
             {pieces.map((piece, at) => (piece.unread ? box(piece, at) : null))}
           </ol>
         ) : null}
@@ -225,9 +219,9 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
             </tr>
             {unread > 0 ? (
               <tr>
-                <th scope="row">Written, not read: the reply's latest token</th>
+                <th scope="row">Token written by this step</th>
                 <td>{formatCount(unread)}</td>
-                <td>{streaming ? "none yet" : "none, ever"}</td>
+                <td>outside this step’s input</td>
               </tr>
             ) : null}
           </tfoot>

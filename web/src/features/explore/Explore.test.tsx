@@ -204,6 +204,48 @@ describe("Explore", () => {
     expect(partsOf(requests, "embeddings")).toHaveLength(1);
   });
 
+  it("keeps odds while sampling settings update, but waits for odds belonging to a newly chosen token", async () => {
+    const requests: InspectRequest[] = [];
+    const inspect = inspectRoute(requests);
+    let release = () => undefined as void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    fakeFetch(routes(requests, {
+      "POST /api/inspect": async (init) => {
+        const response = inspect(init);
+        const body = JSON.parse(String(init?.body)) as InspectRequest;
+        if (body.parts?.includes("odds") && (body.position === 0 || body.temperature === 0.5)) await hold;
+        return response;
+      },
+    }));
+    renderAt("/explore");
+    const odds = within(await screen.findByRole("region", { name: "Next-token odds" }));
+    const previous = /The likeliest next tokens after "!"/;
+    const next = /The likeliest next tokens after "H"/;
+    await odds.findByRole("list", { name: previous });
+    fireEvent.change(odds.getByRole("spinbutton", { name: "Temperature value" }), { target: { value: "0.5" } });
+    await waitFor(() => expect(partsOf(requests, "odds").at(-1)).toMatchObject({ position: 2, temperature: 0.5 }));
+    expect(odds.getByRole("list", { name: previous })).toBeVisible();
+    const tokens = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
+    await userEvent.click(within(tokens).getAllByRole("option")[0]!);
+    await waitFor(() => expect(partsOf(requests, "odds").at(-1)).toMatchObject({ position: 0, temperature: 0.5 }));
+    expect(odds.getByText(/Working out the odds/)).toBeVisible();
+    expect(odds.queryByRole("list", { name: previous })).not.toBeInTheDocument();
+    expect(odds.queryByRole("list", { name: next })).not.toBeInTheDocument();
+    act(() => release());
+    expect(await odds.findByRole("list", { name: next })).toBeVisible();
+  });
+
+  it("explains the stream and visible tokens for models with those switches off", async () => {
+    const initial = run(NEW);
+    fakeFetch(routes([], { "/api/runs": { body: [{ ...initial, config: { ...initial.config, use_residual: false, use_causal_mask: false } }] } }));
+    renderAt("/explore");
+    const title = await screen.findByRole("heading", { name: "The residual stream, block by block" });
+    const help = title.closest("aside")!;
+    expect(help).toHaveTextContent("With residual connections off, the attention output replaces the stream");
+    expect(help).toHaveTextContent("With the causal mask on, the first token can attend only to itself.");
+    expect(help).toHaveTextContent("With the mask off, it can also attend to later tokens.");
+  });
+
   it("shows only the panels the model's kind lists, and asks only for their parts", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests, { "/api/kinds": { body: [kind(["tokens", "attention"])] } }));

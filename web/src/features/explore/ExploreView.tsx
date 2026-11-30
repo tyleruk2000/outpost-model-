@@ -271,11 +271,15 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
         {ablation && ready ? (
           <DamagedBanner inputs={inputs} position={position} ablation={ablation} notes={offNotes} onPutBack={() => setOff([])} />
         ) : null}
+        {ready && !ablation && offNotes.length > 0 ? (
+          <div className="note" role="status">
+            {offNotes.map((note) => <p key={note}>{note}</p>)}
+          </div>
+        ) : null}
         {!ready ? (
           <Loading label="Running the new prompt" />
         ) : (
           <>
-            {panels.every((section) => section === "walkthrough") ? <p className="section__note">This kind of model has no panels to show here.</p> : null}
             {panels.includes("tokens") ? <TokensPanel {...shared} tokeniserId={typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null} /> : null}
             {panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null}
             {panels.includes("attention") ? <AttentionPanel {...shared} run={run} /> : null}
@@ -318,20 +322,13 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
                 No attribution or switching off for this model: {result.arch.unavailable?.components ?? NO_COMPONENTS}
               </p>
             )}
-            {!ablation
-              ? offNotes.map((note) => (
-                  <p key={note} className="section__note">
-                    {note}
-                  </p>
-                ))
-              : null}
             {result.arch.abilities?.includes("surprise") ? (
               <Surprise
                 run={run}
                 runs={runs}
                 step={step}
-                promptText={text}
-                promptIds={givenIds}
+                promptText={inputs.text}
+                promptIds={inputs.ids ?? null}
                 vocabSize={result.arch.vocab_size}
                 blockSize={result.arch.block_size}
                 params={params}

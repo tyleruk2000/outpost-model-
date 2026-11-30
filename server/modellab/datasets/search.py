@@ -4,20 +4,17 @@ import codecs
 import json
 import os
 import re
-import threading
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from modellab.datasets import records
-from modellab.datasets.export_read import checked_parquet
+from modellab.datasets.export_read import record_groups
 from modellab.datasets.store import _dataset_folder, dataset_dir, get_dataset
 from modellab.errors import LabError
 
 PAGE_BYTES = 1_000_000
 CONTEXT = 60
 MAX_EXAMPLES = 20
-_searches = threading.BoundedSemaphore(2)
 
 
 def _bad_page():
@@ -34,39 +31,10 @@ class Passage:
     starts: int
 
 
-def _groups(folder, files, split, cursor):
-    """Yield successive groups from verified regular files, without opening earlier groups."""
-    file_number, group = cursor["file"], cursor["group"]
-    if file_number >= len(files):
-        raise _bad_page()
-    for index in range(file_number, len(files)):
-        entry = files[index]
-        leaf = f"{records.FILE_SPLITS[split]}-{index:05d}-of-{len(files):05d}.parquet"
-        if entry["path"] != f"data/{leaf}":
-            raise _bad_page()
-        with folder.open(leaf, "rb") as file:
-            if os.fstat(file.fileno()).st_size != entry["bytes"]:
-                raise _bad_page()
-            table = checked_parquet(file, entry["rows"])
-            if group >= table.num_row_groups:
-                raise _bad_page()
-            for number in range(group, table.num_row_groups):
-                if number + 1 < table.num_row_groups:
-                    following = {"file": index, "group": number + 1}
-                elif index + 1 < len(files):
-                    following = {"file": index + 1, "group": 0}
-                else:
-                    following = None
-                rows = table.iter_batches(row_groups=[number], columns=["doc_index", "doc", "position", "text"],
-                                          batch_size=32, use_threads=False)
-                yield (row for batch in rows for row in batch.to_pylist()), following
-            group = 0
-
-
 def _record_page(folder, files, split, cursor, extra):
     passages = []
     with folder.folder(records.DATA_FOLDER) as data:
-        groups = _groups(data, files, split, cursor)
+        groups = record_groups(data, files, split, cursor)
         try:
             rows, following = next(groups)
             previous, pieces = None, []
@@ -162,16 +130,10 @@ def search(data_dir, dataset_id, split, query, cursor):
     files = [entry for entry in info.data_files if entry["split"] == records.FILE_SPLITS[split]]
     options = dict(directory=dataset_dir(data_dir, dataset_id), files=files, split=split, query=query,
                    cursor=cursor, legacy=info.format_version < 2)
-    if not _searches.acquire(blocking=False):
-        raise LabError("search_busy", "Two searches are already reading text.", "Try again in a moment.", status=409)
     try:
-        with TemporaryDirectory() as temporary:
-            return builds._read_in_child([], Path(temporary), lambda: False, None, read=_worker,
-                                         options=options, seconds_limit=8)
+        return builds.read_split_in_child(_worker, options, busy_code="search_busy")
     except LabError as error:
         if error.code == "dataset_failed":
             raise LabError("search_failed", "The reader could not finish searching this part within its limits.",
                            "Try again when the machine is less busy.", status=503) from error
         raise
-    finally:
-        _searches.release()

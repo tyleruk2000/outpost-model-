@@ -5,8 +5,9 @@ text, a **tokeniser** cuts the text into pieces called **tokens** and gives each
 distinct piece a whole number, its **token id**. The model only ever sees the list of
 ids; turning ids back into text at the end is the tokeniser's job too.
 
-The lab has two tokenisers, both written out by hand in about 300 lines between them:
-one token per character, and byte-pair encoding (BPE), the kind GPT models use.
+For a new practical experiment, try byte-pair encoding (BPE) to see how a model
+can read pieces of words. Choose Character to follow one character per position.
+A saved model needs the vocabulary it learned with. Start a new run to try a different tokeniser.
 
 ## The idea
 
@@ -33,12 +34,29 @@ are ids 0 to 255, so BPE can represent any text at all and has no unknown token.
 
 Training then repeats one step: find the pair of neighbouring tokens that occurs most
 often, give it the next free id, and replace it everywhere. Each step is a **merge**.
-On Outpost's guides the first merges are `" " + "a"` (16,185 times), `" " + "t"`,
-`"h" + "e"`, `"r" + "e"`, `"i" + "n"`, and by merge 7 `" t" + "he"` has made `" the"`.
-The list of merges, in the order they were learned, *is* the tokeniser. With the
-default vocabulary of 1,024 (768 merges), a sentence such as "The kettle should be
-full." comes out as `The`, ` k`, `ett`, `le`, ` sh`, `ould`, ` be`, ` f`, `ull`, `.`:
-about 2.3 characters per token on those guides, against exactly 1 for characters.
+The list of merges, in the order they were learned, is the tokeniser.
+
+### Read a real tokenisation
+
+We trained both lab tokenisers on the training split of the built-in sample and
+encoded the text inside these quotes, including its initial space: `" the kettle, café!"`. With 1,024 requested
+vocabulary entries, byte-pair produced these 11 tokens in order:
+
+| Piece shown | ID | Piece shown | ID |
+| --- | ---: | --- | ---: |
+| `" the"` | 260 | `" k"` | 321 |
+| `"et"` | 334 | `"tle"` | 513 |
+| `","` | 44 | `" c"` | 266 |
+| `"a"` | 97 | `"f"` | 102 |
+| `"�"` | 195 | `"�"` | 169 |
+| `"!"` | 33 | | |
+
+Read each row from left to right. Quotation marks show where each piece begins and ends. The space inside the opening quote of a piece belongs to that token.
+The byte tokens 195 and 169 each show a replacement mark in isolation. Joined
+in sequence they decode to **é**. Decoding all 11 IDs recovered the complete
+prompt. The character tokeniser produced 18 tokens. In this training split,
+both é and ! were unseen, so each received its unknown ID and decoded to �.
+A different training text can give different merges and IDs.
 
 Shorter sequences mean the model's context covers more text, at the price of more ids
 to learn and fewer examples of each.
@@ -80,7 +98,7 @@ that `(B, T)`.
 
 ## See it
 
-- **Tokenisers** screen, a character tokeniser: the **Vocabulary** table lists every id
+- [Open Tokenisers](http://127.0.0.1:8321/tokenisers). For a character tokeniser: the **Vocabulary** table lists every id
   and its character. In **Try it**, type a word with an accent or an emoji: if the
   training text never had it, its box is marked unknown.
 - **Tokenisers** screen, a byte-pair tokeniser: **Merge replay** has a slider over every
@@ -105,7 +123,7 @@ The interface every tokeniser offers (`encode`, `decode`, `token_text`, `vocab_s
 ## Common misunderstandings
 
 - **"A token is a word."** Sometimes. With the character tokeniser it is never more than
-  one character; with BPE common words are one token, rare ones several, and a token
+  one character; with BPE a common word may be one token, a rare word several, and a token
   can be a fragment such as `ett` or a space and a letter.
 - **"The tokeniser is part of the model."** It is a separate thing trained first, from
   the text alone, with no neural network involved. The model is trained afterwards on

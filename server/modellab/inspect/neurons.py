@@ -112,7 +112,8 @@ class BuildStopped(Exception):
 # The scan
 
 
-def sample_windows(ids: Tensor | TokenSource, block_size: int, cap: int, seed: int) -> Tensor:
+def sample_windows(ids: Tensor | TokenSource, block_size: int, cap: int, seed: int,
+                   should_stop: Callable[[], bool] | None = None) -> Tensor:
     """Up to `cap` windows of the token ids `ids` (N,), each `block_size` long (or the
     whole text, if it is shorter): (W, T). `ids` may be a tensor or the `TokenSource`
     reading them from their shards; only the windows chosen are read.
@@ -128,7 +129,12 @@ def sample_windows(ids: Tensor | TokenSource, block_size: int, cap: int, seed: i
     starts = chosen * T  # (W,)
     if not len(starts):
         return torch.zeros(0, T, dtype=torch.long)  # (0, T)
-    return torch.stack([ids[start : start + T] for start in starts.tolist()])  # (W, T)
+    windows = []
+    for start in starts.tolist():
+        if should_stop is not None and should_stop():
+            raise BuildStopped
+        windows.append(ids[start : start + T])
+    return torch.stack(windows)  # (W, T)
 
 
 def _activations(adapter: ComponentAdapter, batch: Tensor) -> Tensor:
@@ -241,6 +247,7 @@ class _Build:
     # modification time): a step deleted and saved again meanwhile is another file.
     identity: tuple | None = None
     stop: threading.Event = field(default_factory=threading.Event)
+    published: bool = False  # guarded by _lock together with the final atomic rename
     # "preparing" while the training text is made into token ids (`done` and `total` in
     # characters), then "scanning" (in windows).
     phase: str = "preparing"
@@ -320,7 +327,7 @@ def _window_fields(header: dict | None) -> dict:
 
 def status(data_dir: Path, run_id: str, step: int | None) -> dict:
     """Where the index of `run_id` at `step` (None for the latest) has got to:
-    `{"state": "none" | "building" | "ready", "phase", "done", "total", "windows",
+    `{"state": "none" | "building" | "stopping" | "ready", "phase", "done", "total", "windows",
     "error", "window_tokens", "context", "window_note"}`.
 
     While building, `phase` is "preparing" (the training text being made into token
@@ -333,9 +340,9 @@ def status(data_dir: Path, run_id: str, step: int | None) -> dict:
     _, step = _resolve(store, run_id, step)
     with _lock:
         job = _current if _current is not None and _current.is_for(data_dir, run_id, step) else None
-        if job is not None:
+        if job is not None and not job.published:
             return {
-                "state": "building", "phase": job.phase, "done": job.done, "total": job.total,
+                "state": "stopping" if job.stop.is_set() else "building", "phase": job.phase, "done": job.done, "total": job.total,
                 "windows": job.windows, "error": None, **_window_fields(None),
             }
     index = _read_index(store, run_id, step)
@@ -547,7 +554,11 @@ def _save(store: RunStore, job: _Build, windows: Tensor, index: dict) -> None:
             },
             temporary,
         )
-        os.replace(temporary, path)
+        with _lock:
+            if job.stop.is_set():
+                raise BuildStopped
+            os.replace(temporary, path)
+            job.published = True
     except FileNotFoundError as error:
         raise _gone(job) from error
     finally:
@@ -564,6 +575,7 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
     global _current
     store = RunStore(job.data_dir)
     event = {"run_id": job.run_id, "step": job.step}
+    stopped = False
     try:
 
         def preparing(done: int, total: int) -> None:
@@ -580,11 +592,13 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
             )  # (N,)
         except EncodeStopped as stopped:
             raise BuildStopped from stopped
+        if job.stop.is_set():
+            raise BuildStopped
         if len(ids) == 0:
             raise _text_missing(f"The training text of run {job.run_id} is empty.")
         arch = adapter.describe()
         job.context = arch["block_size"]
-        windows = sample_windows(ids, window_length(arch), window_cap(arch), SEED)  # (W, T)
+        windows = sample_windows(ids, window_length(arch), window_cap(arch), SEED, job.stop.is_set)  # (W, T)
         job.phase, job.done, job.total, job.windows = "scanning", 0, len(windows), len(windows)
         bus.publish({"type": "neurons.progress", **event, "phase": "scanning", "done": 0, "total": job.total})
 
@@ -601,6 +615,8 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
             return False
 
         index = scan(adapter, windows, on_batch=on_batch, should_stop=should_stop)
+        if job.stop.is_set():
+            raise BuildStopped
         if not _step_exists(store, job):
             raise _gone(job)
         _save(store, job, windows, index)
@@ -610,7 +626,7 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
             raise _gone(job)
         bus.publish({"type": "neurons.ready", **event, "windows": job.total})
     except BuildStopped:
-        pass  # the lab is stopping; nothing was written, and nothing failed
+        stopped = True
     except Exception as caught:
         if isinstance(caught, LabError):
             error = _error_info(caught)
@@ -630,6 +646,17 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
         with _lock:
             if _current is job:
                 _current = None
+        if stopped:
+            bus.publish({"type": "neurons.stopped", **event})
+
+
+def stop(data_dir: Path, run_id: str, step: int | None) -> dict:
+    """Ask only this checkpoint's worker to stop at its next boundary, without joining it."""
+    _, step = _resolve(RunStore(data_dir), run_id, step)
+    with _lock:
+        if _current is not None and _current.is_for(data_dir, run_id, step) and not _current.published:
+            _current.stop.set()
+    return status(data_dir, run_id, step)
 
 
 def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
@@ -697,6 +724,21 @@ def _effects(adapter: ComponentAdapter, layer: int, neuron: int) -> tuple[list[d
     up = effect.topk(k)
     down = effect.topk(k, largest=False)
     return listed(up.values, up.indices), listed(down.values, down.indices)
+
+
+def layer_rates(data_dir: Path, run_id: str, step: int | None, layer: int) -> dict:
+    """All measured counts in one layer of the saved index, in neuron-number order."""
+    store = RunStore(data_dir)
+    _, step = _resolve(store, run_id, step)
+    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "neurons")
+    _check_layer(adapter, layer)
+    index = _read_index(store, run_id, step)
+    if index is None:
+        raise _not_built(run_id, step)
+    tokens = index["header"]["tokens"]
+    return {"run_id": run_id, "step": step, "layer": layer, "tokens": tokens,
+            "neurons": [{"neuron": unit, "fires": count, "firing_rate": count / tokens}
+                        for unit, count in enumerate(index["fires"][layer].tolist())]}
 
 
 def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: int) -> dict:

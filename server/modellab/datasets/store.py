@@ -15,6 +15,7 @@ until they remove them (`remove_old_files`).
 """
 
 import hashlib
+import io
 import json
 import logging
 import os
@@ -22,6 +23,8 @@ import re
 import shutil
 import threading
 import uuid
+from collections import Counter
+from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -253,15 +256,23 @@ def list_datasets(data_dir: Path) -> list[DatasetInfo]:
     return sorted(found, key=lambda info: info.created_at, reverse=True)
 
 
-def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val"]) -> dict:
+def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val"], *, stored: bool = False) -> dict:
     """Where a ready dataset's split is kept, in a form a child process can be given:
     `{"kind": "records", "files": [paths]}` or, for a dataset kept as text files,
-    `{"kind": "text", "path": path}`."""
+    `{"kind": "text", "path": path}`. With `stored=True`, describe the prepared
+    split for bounded inspection, including when its source folder is linked."""
     if split not in ("train", "val"):
         raise ValueError(f"split must be 'train' or 'val', not {split!r}")
     directory = dataset_dir(data_dir, info.id)
     # How long the split's text is, in characters, so a reader of it in pieces can say how far it has got.
     chars = info.train_chars if split == "train" else info.val_chars
+    if stored:
+        # Every modern dataset has already prepared its cleaned train and validation
+        # records. Reading those avoids decoding a linked document's entire training
+        # portion just to reach its validation opening. get_dataset checks its originals.
+        files = ([entry for entry in info.data_files if entry["split"] == records.FILE_SPLITS[split]]
+                 if info.format_version >= 2 else None)
+        return {"kind": "stored", "directory": str(directory), "files": files, "split": split, "chars": chars}
     from modellab.datasets.linked import direct_source
     if linked := direct_source(data_dir, info, split, chars):
         return linked
@@ -271,13 +282,78 @@ def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val
     return {"kind": "text", "path": str(directory / f"{split}.txt"), "chars": chars}
 
 
+def _read_sample(manifest, out: Path, progress, *, source: dict, chars: int) -> None:
+    """Read one extra character in the limited child to detect a truncated prefix."""
+    remaining = chars + 1
+    parts = []
+    try:
+        with closing(iter_source(source, piece_chars=remaining)) as stream:
+            for piece in stream:
+                part = piece[:remaining]
+                parts.append(part)
+                remaining -= len(part)
+                if not remaining:
+                    break
+    except (OSError, ValueError, KeyError, TypeError, LabError) as error:
+        raise LabError("split_unavailable", "The stored split could not be read.",
+                       "Restore the dataset files or make the dataset again.") from error
+    result = {"text": "".join(parts)[:chars], "truncated": remaining == 0}
+    (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
+
+
+def split_sample(data_dir: Path, dataset_id: str, split: Literal["train", "val"], chars: int) -> dict:
+    """Read the exact opening of a ready split through a time- and resource-limited child."""
+    from modellab.datasets import builds
+
+    info = get_dataset(data_dir, dataset_id)
+    if info.id != dataset_id:
+        raise LabError("dataset_unreadable", "The dataset manifest names a different dataset.",
+                       "Restore the original dataset manifest.", status=409)
+    try:
+        source = split_source(data_dir, info, split, stored=True)
+        sample = builds.read_split_in_child(_read_sample, {"source": source, "chars": chars}, busy_code="sample_busy")
+    except (LabError, OSError, ValueError, KeyError, TypeError) as error:
+        if isinstance(error, LabError):
+            if error.code == "sample_busy":
+                raise
+            if error.code == "dataset_failed":
+                raise LabError("sample_failed", "The reader could not finish the sample within its limits.",
+                               "Try again or check the stored split files.", status=503) from error
+        raise LabError("split_unavailable", f"The {split} split of {info.name!r} could not be read.",
+                       "Restore the dataset files or make the dataset again.", status=409) from error
+    return {"dataset_id": info.id, "split": split, **sample}
+
+
 def read_source(source: dict) -> str:
     """The text a `split_source` describes (records rebuilt into the split's text)."""
-    if source["kind"] == "linked":
+    if source["kind"] in ("stored", "linked"):
         return "".join(iter_source(source))
     if source["kind"] == "records":
         return records.read_split_text([Path(path) for path in source["files"]])
     return Path(source["path"]).read_bytes().decode("utf-8")
+
+
+def _stored_pieces(source: dict, piece_chars: int):
+    """Read checked local files a passage at a time, preserving document separators."""
+    from modellab.datasets.export_read import record_groups
+
+    with _dataset_folder(Path(source["directory"])) as folder:
+        if source["files"] is None:
+            # newline="" preserves the exact CR/LF characters of a legacy split.
+            with folder.open(f"{source['split']}.txt", "rb") as raw, io.TextIOWrapper(raw, encoding="utf-8", newline="") as text:
+                while piece := text.read(piece_chars):
+                    yield piece
+            return
+        with folder.folder(records.DATA_FOLDER) as data:
+            groups = record_groups(data, source["files"], source["split"], {"file": 0, "group": 0}, batch_rows=1)
+            previous = None
+            with closing(groups):
+                for rows, _ in groups:
+                    for row in rows:
+                        if previous is not None and row["doc_index"] != previous:
+                            yield SEPARATOR
+                        yield row["text"]
+                        previous = row["doc_index"]
 
 
 def iter_source(source: dict, piece_chars: int = 4_000_000):
@@ -285,6 +361,9 @@ def iter_source(source: dict, piece_chars: int = 4_000_000):
     split is never held whole; the pieces joined are `read_source`'s text."""
     import codecs
 
+    if source["kind"] == "stored":
+        yield from _stored_pieces(source, piece_chars)
+        return
     if source["kind"] == "linked":
         from modellab.datasets.linked import pieces
         yield from pieces(source, piece_chars)
@@ -327,18 +406,39 @@ def load_split(data_dir: Path, dataset_id: str, split: Literal["train", "val"]) 
     return read_source(split_source(data_dir, info, split))
 
 
+_readers: Counter[tuple[Path, str]] = Counter()  # guarded by the build/deletion lock
+
+
+@contextmanager
+def using_dataset(data_dir: Path, dataset_id: str):
+    """Keep a ready dataset until a caller opens its inputs or publishes its reference.
+
+    Deletion checks this count under the same lock. Reading text, opening files and
+    publishing records all happen after releasing the lock.
+    """
+    from modellab.datasets.builds import _builds_lock
+
+    key = (Path(data_dir).resolve(), dataset_id)
+    with _builds_lock:
+        dataset_dir(data_dir, dataset_id)
+        _readers[key] += 1
+    try:
+        yield get_dataset(data_dir, dataset_id)  # may also check linked source documents
+    finally:
+        with _builds_lock:
+            _readers[key] -= 1
+            if not _readers[key]:
+                del _readers[key]
+
+
 def _users(data_dir: Path, dataset_id: str) -> list[str]:
     """What uses the dataset: tokenisers trained on it and runs that train on it."""
     # Here: both of these read datasets through this module.
     from modellab.tokenisers.store import list_tokenisers
     from modellab.training.runs import RunStore
 
-    from modellab.datasets.encoded import is_encoding
-
     users = [f"tokeniser {info.id}" for info in list_tokenisers(data_dir) if info.dataset_id == dataset_id]
-    users += [f"run {run.id}" for run in RunStore(data_dir).list() if run.config.get("dataset_id") == dataset_id]
-    if is_encoding(data_dir, dataset_id):
-        users.append("an active token encoder")
+    users += [f"run {run_id}" for run_id in RunStore(data_dir).runs_using("dataset_id", dataset_id)]
     return users
 
 
@@ -352,6 +452,7 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
     so a removal cut short never leaves a dataset listed with half its files.
     """
     from modellab.datasets import builds
+    from modellab.datasets.encoded import is_encoding
 
     with builds._builds_lock:  # so a build cannot finish into a folder being deleted
         info = read_dataset(data_dir, dataset_id)
@@ -369,6 +470,11 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
                 f"The dataset {info.name!r} is still being made, so it cannot be deleted yet.",
                 "Cancel it first, then delete it.",
                 status=409,
+            )
+        if _readers[(Path(data_dir).resolve(), dataset_id)] or is_encoding(data_dir, dataset_id):
+            raise LabError(
+                "dataset_in_use", f"A task is using dataset {info.name!r}.",
+                "Wait for the task to finish, then try deleting the dataset again.", status=409,
             )
         users = _users(data_dir, dataset_id)
         if users:

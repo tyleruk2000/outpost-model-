@@ -131,7 +131,7 @@ describe("Tokenisers list", () => {
     renderAt("/tokenisers");
     await userEvent.click((await screen.findAllByRole("button", { name: "New tokeniser" }))[0] as HTMLElement);
     await screen.findByRole("option", { name: /Sample/ });
-    await userEvent.click(screen.getByRole("radio", { name: /Byte-pair/ }));
+    expect(screen.getByRole("radio", { name: /Byte-pair/ })).toBeChecked();
     const size = screen.getByRole("spinbutton", { name: "Vocabulary size" });
     expect(size).toHaveValue(1024);
     await userEvent.clear(size);

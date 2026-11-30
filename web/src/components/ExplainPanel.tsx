@@ -6,7 +6,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
+import { Link } from "react-router";
 import { type ExplainTopic, explainQuery } from "../content/explain";
+import { explainGuides } from "../content/explainGuides";
 import { CodeExcerpt } from "./CodeExcerpt";
 import { Markdown } from "./Markdown";
 import { ErrorState, Loading } from "./StateViews";
@@ -21,6 +23,7 @@ export function ExplainPanel({ topic }: { topic: ExplainTopic }) {
   const query = useQuery(explainQuery(topic));
   const titleId = useId();
   const entry = query.data;
+  const guide = explainGuides[topic];
   return (
     <aside className="explain" aria-labelledby={titleId} aria-busy={query.isPending || undefined}>
       <p className="explain__eyebrow" id={entry ? undefined : titleId}>
@@ -46,6 +49,7 @@ export function ExplainPanel({ topic }: { topic: ExplainTopic }) {
           ) : null}
         </>
       ) : null}
+      <p><Link to={guide.href}>{guide.label}</Link></p>
     </aside>
   );
 }

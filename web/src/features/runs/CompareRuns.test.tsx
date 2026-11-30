@@ -161,6 +161,7 @@ describe("Compare runs", () => {
     renderAt(`/runs/compare?ids=${A},${B}`);
     const table = await screen.findByRole("table", { name: "Settings that differ" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
+    expect(screen.getAllByRole("region", { name: "Settings that differ" })).toHaveLength(1);
     expect(within(table).getByRole("rowheader", { name: "Learning rate" }).closest("tr")).toHaveTextContent("0.0030.05");
     expect(within(table).getByRole("rowheader", { name: "No MLP" }).closest("tr")).toHaveTextContent("offon");
     expect(within(table).queryByRole("rowheader", { name: "Layers" })).not.toBeInTheDocument();

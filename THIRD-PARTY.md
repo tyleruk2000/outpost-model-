@@ -45,6 +45,15 @@ controls, progress, history and detail views from Outpost's `apps/web/src/featur
 
 The slow comparison uses [gguf 0.19.0](https://pypi.org/project/gguf/0.19.0/) (MIT) to write test files and [llama-cpp-python 0.3.38](https://pypi.org/project/llama-cpp-python/0.3.38/) (MIT) to evaluate them with its bundled llama.cpp (MIT). Both are installed separately for this test.
 
+## Optional standard tools example
+
+The separate [standard tools example](docs/standard-tools.md) pins its environment
+in `examples/standard_tools/uv.lock`. It uses PyTorch 2.15.0 under the same licence
+expression listed above, Hugging Face Tokenizers 0.22.2, Transformers 4.57.6 and
+PEFT 0.18.1 under Apache-2.0, and pytest 9.2.0 under MIT for its tests. The resolved
+packages include Accelerate 1.16.0 and safetensors 0.8.0, each under Apache-2.0.
+Running the example creates local model files from text supplied by the reader.
+
 ## Optional ZIM reader
 
 To read a ZIM collection, install zim-tools on the server machine and make its `zimdump` command available on the executable search path. The lab starts this command as a separate process. The upstream project supplies the GNU General Public License, version 3. Model lab distributes neither the executable nor libzim. The reader uses the program’s listing and article output. The upstream licence and command implementation were checked on 2026-11-29. [zim-tools licence](https://github.com/openzim/zim-tools/blob/78c9c1cbc5b28b95e21ba503387cd675641ac76a/LICENSE) · [zimdump source](https://github.com/openzim/zim-tools/blob/78c9c1cbc5b28b95e21ba503387cd675641ac76a/src/zimdump.cpp)
@@ -59,6 +68,12 @@ To read a ZIM collection, install zim-tools on the server machine and make its `
 | d3-zoom, d3-selection | 3.0.1, 3.0.1 | ISC | Zooming and panning the Walkthrough's flow view (they bring d3-drag, d3-transition, d3-interpolate, d3-dispatch, d3-timer, d3-color, all ISC, and d3-ease, BSD-3-Clause) |
 | d3-shape | 3.2.1 | ISC | The flow view's curved links (with d3-path, ISC) |
 | d3-scale | 4.0.3 | ISC | Turning the flow view's real numbers into line widths (with d3-array, d3-format, d3-interpolate, d3-time, d3-time-format, all ISC) |
+| [react-markdown](https://github.com/remarkjs/react-markdown) | 10.1.0 | MIT | Rendering the lab's reader documents as React elements |
+| [remark-gfm](https://github.com/remarkjs/remark-gfm), [remark-parse](https://github.com/remarkjs/remark/tree/main/packages/remark-parse) | 4.0.1, 11.0.0 | MIT | Parsing GitHub-flavoured Markdown |
+| [unified](https://github.com/unifiedjs/unified) | 11.0.5 | MIT | Reading the parsed structure for heading links and contents |
+| [github-slugger](https://github.com/Flet/github-slugger) | 2.0.0 | ISC | Matching GitHub's heading anchors, including repeated headings |
+| [Mermaid](https://github.com/mermaid-js/mermaid) | 12.4.0 | MIT | Drawing conceptual flowcharts from locally bundled guides |
+| @types/mdast (development) | 4.0.4 | MIT | Types for the parsed Markdown |
 | vite (development) | 8.4.0 | MIT | Development server and build |
 | @vitejs/plugin-react (development) | 6.3.0 | MIT | React support for Vite |
 | typescript (development) | 7.0.2 | Apache-2.0 | Type checking |
@@ -68,7 +83,18 @@ To read a ZIM collection, install zim-tools on the server machine and make its `
 | @types/node, @types/react, @types/react-dom (development) | 22.20.7, 19.3.3, 19.3.0 | MIT | Type definitions |
 | @types/d3-zoom, @types/d3-selection, @types/d3-shape, @types/d3-scale (development) | 3.0.9, 3.0.13, 3.2.0, 4.0.9 | MIT | Type definitions |
 
-The D3 modules are loaded with the Explore screen only, bundled into the app (no CDN).
+The Explore charts and guide flowcharts use locally bundled D3 modules.
+The Guides and Learning path use the locally bundled Markdown renderer. Mermaid
+loads when a reader opens a document with a flowchart and uses the lab's system font.
+The flowchart code uses Dagre (`dagre-d3-es` 7.0.14, MIT), D3 (mostly ISC, with
+`d3-ease` under BSD-3-Clause), `@ungap/structured-clone` 1.4.0 (ISC), Khroma
+2.1.0 (MIT in its licence file) and DOMPurify 3.5.0 (used under its Apache-2.0
+licence). The lab also uses ISC for `github-slugger` and retains the existing
+ISC-licensed D3 modules. D3 also installs `internmap` and `delaunator` under
+ISC and `robust-predicates` 3.0.3 under the Unlicense. The locked install
+removes Mermaid's unused ELK layout engine (`elkjs`, EPL-2.0 or
+GPL-3.0-or-later). The build includes flowcharts with Dagre and excludes the
+other diagram definitions and their unused layout engines.
 
 ## End-to-end tests (`e2e/package.json`)
 

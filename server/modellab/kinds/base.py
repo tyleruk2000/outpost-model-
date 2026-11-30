@@ -16,7 +16,7 @@ build allows: a GPT built without MLPs has no neurons to show.
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol, TypedDict, overload
+from typing import Literal, NotRequired, Protocol, TypedDict, overload
 
 from torch import Tensor
 
@@ -86,6 +86,7 @@ class ArchInfo(TypedDict):
     # Whether each block has an MLP (a GPT can be built without), so what can be
     # switched off or attributed is read from here, not guessed from `unavailable`.
     has_mlp: bool
+    mlp_width: NotRequired[int]  # neurons per layer when this kind reports a common width
 
 
 class ModelAdapter(Protocol):
@@ -261,16 +262,14 @@ def require_ability(adapter: ModelAdapter, name: str) -> ModelAdapter:
     kind = _kind_name(arch["kind"])
     what = ABILITIES.get(name, name)
     reason = arch.get("unavailable", {}).get(name)
-    if reason is not None:
-        hint = f"Open a {kind} model trained with every part switched on."
-    else:
-        reason = f"A {kind} model cannot show {what}."
-        offering = [other.name for other in registry.all() if name in getattr(other, "abilities", [])]
-        hint = (
-            f"Open a model of a kind that offers it: {', '.join(offering)}."
-            if offering
-            else "No kind of model in this lab offers it yet."
-        )
+    if reason is None:
+        reason = f"Models of kind “{kind}” cannot show {what}."
+    offering = [other.name for other in registry.all() if name in getattr(other, "abilities", [])]
+    hint = (
+        f"Open a model that offers this view. Kinds that can offer it include {', '.join(offering)}."
+        if offering
+        else "No kind of model in this lab offers this view yet."
+    )
     raise LabError("ability_unavailable", reason, hint)
 
 

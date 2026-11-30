@@ -13,8 +13,8 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { ExplainPanel } from "../../components/ExplainPanel";
@@ -66,14 +66,14 @@ interface RowProps {
 }
 
 function ChooseBox({ run, chosen, onChoose }: Pick<RowProps, "run" | "chosen" | "onChoose">) {
-  return <input type="checkbox" aria-label={`Compare run ${run.id}`} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />;
+  return <input type="checkbox" data-run-focus={`choose-${run.id}`} aria-label={`Compare run ${run.id}`} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />;
 }
 
 function Experiment({ run }: { run: RunInfo }) {
   if (!run.experiment) return null;
   return (
     <span className="run-row__experiment">
-      <Link to={experimentPath(run.experiment.id)}>{run.experiment.name}</Link>, {run.experiment.role}
+      <Link to={experimentPath(run.experiment.id)} data-run-focus={`experiment-${run.id}`}>{run.experiment.name}</Link>, {run.experiment.role}
     </span>
   );
 }
@@ -115,7 +115,7 @@ function RunRow({ run, removed, chosen, onChoose }: RowProps) {
         <ChooseBox run={run} chosen={chosen} onChoose={onChoose} />
       </td>
       <th scope="row" className="data-table__mono">
-        <Link to={run.id}>{run.id}</Link>
+        <Link to={run.id} data-run-focus={`open-${run.id}`}>{run.id}</Link>
         <Experiment run={run} />
       </th>
       <td>
@@ -143,7 +143,7 @@ function RunItem({ run, removed, chosen, onChoose }: RowProps) {
     <li className="run-item">
       <div className="run-item__head">
         <ChooseBox run={run} chosen={chosen} onChoose={onChoose} />
-        <Link className="run-item__id" to={run.id}>
+        <Link className="run-item__id" to={run.id} data-run-focus={`open-${run.id}`}>
           {run.id}
         </Link>
         <Status run={run} />
@@ -186,7 +186,27 @@ function RunItem({ run, removed, chosen, onChoose }: RowProps) {
 export function RunList() {
   const runs = useQuery(runsQuery);
   const navigate = useNavigate();
-  const narrow = useNarrowScreen();
+  const { state } = useLocation();
+  const deletedRun = typeof state?.deletedRun === "string" ? state.deletedRun : null;
+  const deletion = useRef<HTMLParagraphElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const focusBeforeResize = useRef<HTMLElement | null>(null);
+  const captureFocus = useCallback(() => {
+    const current = document.activeElement;
+    focusBeforeResize.current = current instanceof HTMLElement && list.current?.contains(current) ? current : null;
+  }, []);
+  const narrow = useNarrowScreen(captureFocus);
+  useLayoutEffect(() => {
+    const old = focusBeforeResize.current;
+    focusBeforeResize.current = null;
+    if (!old || !list.current || old.isConnected || document.activeElement !== document.body) return;
+    const matching = Array.from(list.current.querySelectorAll<HTMLElement>("[data-run-focus]"))
+      .find((element) => element.dataset.runFocus === old.dataset.runFocus);
+    (matching ?? list.current).focus();
+  }, [narrow]);
+  useLayoutEffect(() => {
+    if (deletedRun) deletion.current?.focus();
+  }, [deletedRun]);
   const [chosen, setChosen] = useState<string[]>([]);
   // Only runs still listed count: one deleted elsewhere drops out of the choice.
   const selected = chosen.filter((id) => runs.data?.some((run) => run.id === id));
@@ -221,48 +241,51 @@ export function RunList() {
             {note}
           </span>
         </div>
-        {narrow ? (
-          <ul className="run-items" aria-label="Training runs">
-            {rows.map((row) => (
-              <RunItem key={row.run.id} {...row} />
-            ))}
-          </ul>
-        ) : (
-          <TableScroll label="Training runs">
-            <table className="data-table">
-              <caption className="visually-hidden">Training runs</caption>
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <span className="visually-hidden">Compare</span>
-                  </th>
-                  <th scope="col">Run</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Steps</th>
-                  <th scope="col" className="data-table__num">
-                    Last validation loss
-                  </th>
-                  <th scope="col">Model</th>
-                  <th scope="col" className="data-table__num">
-                    Disk
-                  </th>
-                  <th scope="col">Started</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <RunRow key={row.run.id} {...row} />
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        )}
+        <div ref={list} tabIndex={-1} role="group" aria-label="Run list">
+          {narrow ? (
+            <ul className="run-items" aria-label="Training runs">
+              {rows.map((row) => (
+                <RunItem key={row.run.id} {...row} />
+              ))}
+            </ul>
+          ) : (
+            <TableScroll label="Training runs">
+              <table className="data-table">
+                <caption className="visually-hidden">Training runs</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      <span className="visually-hidden">Compare</span>
+                    </th>
+                    <th scope="col">Run</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Steps</th>
+                    <th scope="col" className="data-table__num">
+                      Last validation loss
+                    </th>
+                    <th scope="col">Model</th>
+                    <th scope="col" className="data-table__num">
+                      Disk
+                    </th>
+                    <th scope="col">Started</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <RunRow key={row.run.id} {...row} />
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+          )}
+        </div>
       </>
     );
   }
 
   return (
     <Page title="Runs" guide="runs" lede="Watch experiments you have started and reopen their results. To start a new one, go to Train." actions={runs.data?.length ? trainLink : null}>
+      {deletedRun ? <p className="note" ref={deletion} role="status" tabIndex={-1}>Deleted run {deletedRun}.</p> : null}
       {content}
       <ExplainPanel topic="training_loop" />
     </Page>

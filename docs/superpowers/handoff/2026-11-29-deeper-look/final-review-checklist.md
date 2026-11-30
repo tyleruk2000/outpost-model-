@@ -102,3 +102,67 @@ port, loopback and bind address. The Docker guide currently gives real verified
 commands; the final teaching pass should add a conceptual host/container/data
 box diagram and link those terms to the glossary without implying Mac GPU access
 inside the container. This is a teaching follow-up, not a missing runtime feature.
+
+## Additional ledger items found in the complete deferred-entry scan
+
+These must receive a current-code ruling as well; the earlier grouped list was
+not exhaustive. Fix an actionable issue or record concrete current evidence that
+it is already corrected or intentionally retained.
+
+- Task 10: kind-neutral layer/head checks; timeline cache reuse if useful;
+  ensure unsupported open-model kinds do not advertise huge-vocabulary PCA;
+  fallback wording (removed candidate/last one step); is_file versus exists;
+  checkpoint reader should not convert memory/permission failures into corruption;
+  missing fallback candidate should allow trying the next readable checkpoint.
+- Task 33: Hub parquet revision recorded only when a URL is actually pinned;
+  accept zero-padded Retry-After; conversion changing between commit lookup and
+  listing should have an explicit recoverable result.
+- Task 32 hardware: low-space message must distinguish inference from measured
+  save failure; non-GPT checkpoint-size estimate unavailable until first save;
+  probe failure must not silently assert a disk cause; sampler-start failure and
+  crashed-session time need honest reporting; quota errors from torch.save.
+- Task 14 Train: aria-busy around status may suppress announcements; the
+  tokeniser experiment must not claim both runs use one tokeniser; do not say a
+  character tokeniser was selected when none exists; mark stale debounce answers;
+  small numeric formatting; sampling fields grouped appropriately.
+- Task 37 pipeline: dataset deletion between completed encoding and waiter open
+  should have a meaningful error; malformed stored cleaning entries must not
+  silently disappear; one-time re-encoding of unreleased data is a compatibility
+  note, not necessarily a current bug.
+- Task 16 Flow: dashed lines are a design choice, not evidence of missing reads;
+  explain what the line width represents; hide unavailable position/MLP keys;
+  no implied positional order when both mask and positions are off; avoid a
+  no-panels warning above a usable walkthrough; 390 px readability and honest
+  unverified physical touch-device scope.
+- Task 20 Timeline: stale 'the last' after adopting steps; first-request failure
+  should not assume removed files; under-60-step wording; keyboard ownership must
+  include descendants of data-own-arrows; keep view step lists in sync beyond
+  60 saved steps when changing head/token; correct PCA docstring and stale
+  missing entries after adopting new data.
+- Task 29 Context: a generated final token can be read on a later turn; avoid
+  'none, ever' and similar overclaims. Separate limit and unread labels; avoid
+  clipped dropped-token label; guard generatedMarks offsets when truncation
+  cuts into generated output.
+
+## Readiness audit dispositions, 30 November
+
+A second agent checked this list against the current code and per-part reports.
+This is preparation for whole-branch review, not its approval.
+
+| Original entries | Current disposition |
+| --- | --- |
+| Tasks 2, 3, 6 | Linked runs-root deletion has route coverage. Archives and explicit optional settings preserve compatibility. Lifecycle review covers shutdown persistence and direct POST failed launch. The overfitting override restriction remains deliberate. Reviewed One step refusal and narrow RNG fixes preserve its working session. Tiny memory evidence is not a Medium measurement. |
+| Tasks 4, 5, 7, 8 | Controls covers kind-neutral hints, inspection wording, actual normalisation and mask/formula regressions. Repeated trace data and compound source anchors support per-step display/snippets. Matching duplicate kind metadata, Chat's inspection import, ablation branching and import order remain maintenance choices. Surplus test blank lines are gone. |
+| Tasks 9, 11, 37 | Lifecycle review covers publication/deletion, independent encoded waiters and malformed cleaning retry. Existing tests cover empty BPE splits, cancellation/retry, TLS stop, JSON validation and portable filenames. Retain one-time re-encode, bounded token-ID conversions and OS resolver limitations. Simulated macOS address-limit refusal retains CPU limiting; this is not a physical memory-bound test. Publisher lifetime and abandoned preparation remain .28.73–74. |
+| Tasks 10, 14, 15, 16, 20 | Controls report and .68–71 fixes cover actual controls. Non-regular saved files are .66. Keep adapter fallback for unknown shapes and Timeline isolation from Explore's adapter cache. Compare reports measured mean throughput and warns about different tokeniser scales; stored aggregate losses cannot supply per-character loss. Walkthrough is advertised through capabilities. |
+| Task 12 | Authentication and disabled-API checks precede routing/body parsing. Enabled completion body bound remains .75. Accepted non-streaming latency stands. Actual OpenAI SDK/Ollama compatibility remains unverified; raw HTTP and Chromium checks are separate evidence. |
+| Task 13 | Tiny-context comparison documents equal tokens per update and labels its proposed reasons unmeasured. Current sampling, assembled Hub document boundaries and cleaning explanations are present. |
+| Tasks 17, 32, 33 | Reviewed runtime report covers actual session device/time, quota, inferred/confirmed disk failures, probe diagnostics, pinned Hub revision/checksum, padded retry delay and conversion retry. One step conservatively avoids extrapolating CPU determinism from an Auto run's last session. A kind without a size estimate learns its disk threshold from the first save. |
+| Tasks 18, 19, 29 | Attribution and bounded odds are explicit; generation echoes applied edits. Explore and teaching reviews cover selected comparison identity, exact validation samples, stopping neuron builds, full layer listing, MLP width, later-turn context reads and labels. Network/Docker evidence includes open-stream shutdown. Multiple unchanged biases retain a mid-sentence capitalised Layer label, a remaining copy nit for final triage. |
+| Task 34 | Tests cover FIFO records, live linked downloads root, unavailable startup, offline linked payload after restart, malformed URL, filesystem guard and checksum scheduler. A dangling records-root symlink takes the 503 fallback in code, but the exact filesystem condition lacks its own regression; include it in final review. |
+| Task 28/hardware | Per-part reports cover eight outcomes, actual examples, local Guides, diagrams and screenshots. Native stock Bash/CPU/MPS evidence independently checked. Controls/lifecycle approvals, full gates and final wave remain pending. .25 is the owner licence decision. CUDA, Windows, physical touch, actual NAS, Ollama and larger-model peak memory remain unverified. |
+
+The neuron direct-effect note still assumes final LayerNorm (.28.72). Its
+conditional wording must also describe centring the output column when norm is
+enabled. All .72–75 findings are reserved for the single whole-branch fix wave;
+they are not waived.

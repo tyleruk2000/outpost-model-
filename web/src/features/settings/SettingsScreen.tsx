@@ -8,6 +8,7 @@ import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { guideForSettings } from "../guides/guideSlugs";
 import { ResetData } from "./ResetData";
 import "./settings.css";
 
@@ -135,6 +136,8 @@ export function SettingsScreen() {
         </>}
         {change.isPending && <Loading label="Saving the setting" />}
         {change.isError && <ErrorState error={change.error} />}
+        <p><Link to={guideForSettings.chat}>Read the chat API request example</Link></p>
+        <p><Link to={guideForSettings.network}>Read how to reach the lab from another machine</Link></p>
       </section>
       {settings.data?.openai_api && typeof network === "boolean" && <AvailableModels network={network} />}
       {typeof network === "boolean" && <section className="section settings-card" aria-labelledby="settings-outpost">

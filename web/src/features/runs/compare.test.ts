@@ -198,6 +198,14 @@ describe("measureOf, as the calibration keeps numbers", () => {
     expect(brokenMeasureOf("val_loss", losses({ evals: [] }))).toBe(Number.POSITIVE_INFINITY);
     expect(brokenMeasureOf("word_share", losses())).toBeNull();
   });
+
+  it.each(["largest_rise", "early_rise"])("matches calibration's %s when the first update fails", (metric) => {
+    const beforeFirst = losses({ steps: [], evals: [] });
+    const single = losses({ steps: [{ step: 1, loss: 4 }], evals: [] });
+    expect(brokenMeasureOf(metric, beforeFirst)).toBe(0);
+    expect(brokenMeasureOf(metric, single)).toBe(0);
+    expect(brokenMeasureOf(metric, losses())).toBeCloseTo(0.5);
+  });
 });
 
 describe("checkHolds", () => {

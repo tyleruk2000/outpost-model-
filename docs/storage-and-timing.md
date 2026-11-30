@@ -1,0 +1,107 @@
+# Storage and training time
+
+Open [Storage](http://127.0.0.1:8321/storage) to see what the lab has stored
+and where. The files live on the computer that runs the lab. If you use a
+browser on another computer, use paths on the **lab machine**. For Docker,
+use paths visible inside the container. [Run on another machine](running-on-another-machine.md) · [Run in Docker](docker.md)
+
+## Where each file goes
+
+```mermaid
+flowchart TD
+  accTitle: Files used by a run
+  A[Original source documents] --> B[Dataset records or linked text]
+  B --> C[Encoded training token files]
+  C --> D[The training run]
+  D --> E[Run settings, progress and metrics in the lab data folder]
+  D --> F[Checkpoints and snapshots in their selected location]
+  F --> G[Optional archive for finished local runs]
+```
+
+| File or record | Where to choose it | What that choice controls |
+| --- | --- | --- |
+| Original text | Datasets | A **Folder** source can keep the text in place or copy it into the lab. The original files stay in their source folder. |
+| Downloads | Dataset source or download plan | Selected remote files arrive in the lab's download area or a chosen named location, according to the offered plan. |
+| Encoded training tokens | Train → **Training token files** | Where the numbered pieces are prepared and read in batches. |
+| Saved weights | Train → **Checkpoints and snapshots** | Where the run writes the weights it later reads. A checkpoint also holds the optimiser and state needed to carry on. A snapshot serves inspection and generation. |
+| Catalogue | Start-up data folder | Names, settings, run metrics and links to other locations stay under the lab's main data folder, normally `data/`. |
+
+Under **Storage locations**, add a name and a folder the lab can use. The local
+data folder is already listed. A drive attached to the lab machine or a mounted
+network share can be a separate location. Output files go in a lab-managed
+folder there. If the drive disconnects, the lab keeps its recorded identity.
+Reconnect the original drive to open those weights or read those tokens.
+Run settings and metrics can still be available in the local catalogue while
+a weights folder is offline.
+
+## Archive, restore and reset
+
+**Archive location** sets a destination for moving an eligible stopped or
+finished local run’s saved weights out of the lab data folder. The destination
+must be an existing writable folder outside the lab data directory. The lab
+writes a marker so it can recognise the archive. Archive a run through **Stored
+items** and watch the copy progress. A run with weights already in a named
+external location uses that placement. Archive applies to eligible local weights.
+
+A connected archive can supply saved steps for Explore and Chat. To continue
+training or open **One step**, restore the run first. **Restore** copies the
+weights back to the local run area. Keep the original archive connected to
+restore or delete an archived run. Deleting an archived run through Storage
+can remove its archived files.
+
+[Settings reset](data-reset.md) has a different scope. It previews and deletes
+recognised local lab data, including the catalogue that points to other folders.
+It preserves the original sources, external archive files and named-location
+files. Preserve the catalogue and those folders together if you want to open
+the runs later. An empty Storage list means there are no listed items in the
+current catalogue.
+
+## What the measurements count
+
+**Test speed** in Storage writes, flushes and reads a temporary file, then
+removes it. The sequential measurements show bytes per second while writing
+and reading that file in order. The small-read test measures the mean wait for
+reads at different offsets. These tests can use bytes held in the operating
+system’s cache, especially after the write. They are measurements of that
+filesystem test, including cache effects.
+
+**Session time** in a run’s Hardware section counts elapsed time while the
+worker held the run, including pauses, across its sessions. If the lab
+stops unexpectedly, it can recover time measured through the last saved
+reading for that session. The figure then gives a lower bound, or says
+the time is unavailable. Time spent waiting for the lab to restart is excluded.
+
+To measure a run, enable **Measure training phases** under **Where it runs**
+on [Train](http://127.0.0.1:8321/train). The run’s **Where the time goes** chart
+groups completed steps into intervals. It records active time spent preparing
+batches, transferring arrays, the forward pass, backpropagation, the optimiser,
+evaluation, checkpoint and snapshot writes, and the remaining active time.
+Start-up and pauses are outside the steps. Waiting for the GPU at phase
+boundaries helps assign the time to its phase and can slow the timed run.
+Compare timed runs with the same timing setting and read the actual recorded
+device.
+
+**Logical bytes** count the token arrays the update requested. For `B` windows
+of length `T` and `w` bytes per stored ID, the count per batch is
+`2 × B × T × w` because the inputs and shifted targets both count. The shown
+rate divides this count by batch preparation time, including choosing and
+assembling the windows. Evaluation reads are timed separately. An in-memory
+split reads an existing copy after start-up. A memory-mapped split can get
+bytes from memory pages the operating system kept. Logical bytes and the
+phase chart cannot tell you how many bytes physically crossed a disk or
+network link.
+
+**Try it.** Measure the local folder and a second available location, then
+train with the same dataset, model, batch, seed, evaluation and save settings.
+Change only the training token location. In Runs or Compare, start with
+milliseconds per step in **Preparing batches**, then look at how much of
+each run has timing data. A percentage can grow simply because another
+phase got shorter. To compare saves instead, hold the token location
+fixed and change where checkpoints go. Use [GPU infrastructure](concepts/gpu-infrastructure.md)
+to connect these results to memory and processor work.
+
+## Read it
+
+- [`server/modellab/locations.py`](../server/modellab/locations.py), excerpt `storage_speed`, reads the temporary benchmark file.
+- [`server/modellab/storage.py`](../server/modellab/storage.py), excerpt `archive_run`, moves saved steps with progress and verification.
+- [`PhaseTiming`](../server/modellab/training/timing.py) records phase clocks and the logical byte count.

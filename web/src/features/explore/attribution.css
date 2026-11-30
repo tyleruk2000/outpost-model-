@@ -110,6 +110,11 @@
   font-weight: var(--weight-bold);
 }
 
+.switch-grid__toggle--selected {
+  border-style: dashed;
+  font-weight: var(--weight-bold);
+}
+
 .switch-grid__toggle:disabled {
   cursor: not-allowed;
   border-style: dashed;
@@ -172,10 +177,6 @@
 .damaged__note {
   color: var(--ink-2);
   font-size: var(--text-sm);
-}
-
-.damaged__echo--stale {
-  opacity: 0.7;
 }
 
 .damaged__details {

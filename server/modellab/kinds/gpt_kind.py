@@ -222,27 +222,24 @@ FIELDS: list[dict] = [
     ),
     _field(
         "weight_decay", "Weight decay", "float", 0.1, 0.0, 1.0,
-        "How strongly every weight is pulled towards zero at each step, so the model "
-        "keeps only the weights it really needs.",
-        "With none, the weights can grow large to fit the training text exactly, and the "
-        "validation loss suffers.",
-        "Too strong a pull stops the weights from growing enough to learn; the loss stays high.",
+        "AdamW shrinks weight matrices and embedding tables a little on each update. "
+        "The learning rate and this setting determine the amount. Biases and layer-norm "
+        "parameters are left out.",
+        "At 0, AdamW leaves out this shrinkage. Compare validation loss on the same "
+        "held-out text to see what changes.",
+        "Stronger decay shrinks weights faster and can make the training text harder to fit. "
+        "Its effect on validation loss depends on the run.",
     ),
     _field(
         "grad_clip", "Gradient clipping", "float", 1.0, 0.0, 100.0,
-        "The largest a step's combined gradient may be. A bigger one is scaled down to "
-        "this size before the optimiser sees it, so one unusual batch cannot swamp "
-        "AdamW's running averages and throw the weights off. 0 switches clipping off.",
-        "Set low, clipping acts on almost every step, so AdamW sees every batch's "
-        "gradient at the same size and cannot tell a large one from a small one. The "
-        "usual expectation is that this does little harm, because AdamW sizes its steps "
-        "by the learning rate either way; lower values were not measured. At the "
-        "default of 1.0 a Tiny model on the built-in sample is clipped on about three "
-        "steps in four, and ended about the same as or lower than with clipping off.",
-        "Set high, clipping seldom acts: an unusually large gradient reaches AdamW as it "
-        "is and can dominate its running averages for a while, which may show as a jump "
-        "in the loss. On the built-in sample, Tiny runs with clipping off ended about "
-        "0.2 higher in two seeds of three.",
+        "Caps the combined size of the gradients before AdamW updates its running averages. "
+        "Gradients above the limit are scaled together. 0 switches clipping off.",
+        "A lower limit can make clipping act more often and change later updates through "
+        "AdamW's running averages. At the default of 1.0, Tiny runs on the built-in sample "
+        "were clipped on about three steps in four. Lower limits were not measured.",
+        "A higher limit lets more large gradients reach AdamW unchanged. On the built-in "
+        "sample, Tiny runs with clipping off ended with validation loss about 0.2 higher in "
+        "two of three seeds. The other seed was about the same.",
     ),
     _field(
         "seed", "Seed", "int", 0, 0, 2**31 - 1,
@@ -253,24 +250,19 @@ FIELDS: list[dict] = [
     ),
     _field(
         "sampling", "Sampling", "choice", "random", None, None,
-        "How each step's windows are chosen from the training text. Random windows (the "
-        "lab's default) start anywhere, independently. Epochs cut the text into sequences "
-        "that do not overlap and use each once per pass, in a shuffled order, as "
-        "pretraining reads its data; each step then reports which pass it is in.",
-        "With random windows a short run sees some of the text many times and some not at "
-        "all, and windows overlap freely; over a long run every part is seen about "
-        "equally often.",
-        "With epochs every sequence is used once before any is used again, and the steps a "
-        "pass takes are known; the last part batch of each pass is left out. Over a long "
-        "run the losses come out much as with random windows.",
+        "How the lab chooses training windows. Random windows start at independently "
+        "chosen positions. Epochs use non-overlapping sequences in a shuffled order and "
+        "draw a starting offset for each pass.",
+        "Random windows can overlap. A short run may repeatedly see some passages and miss others.",
+        "Epochs use full batches, so leftover sequences are skipped for that pass. "
+        "The number of steps in each pass is fixed.",
         choices=SAMPLING_MODES,
         group="Training",  # the Train form's group, beside the seed and batch size
-        look_for="The estimate says how many passes over the training text the steps come "
-        "to. In epochs, the step rows count the passes; watch whether the validation loss "
-        "turns up after the first few, the sign of a dataset learnt by heart.",
-        why="Large language models are pretrained on far more text than they could pass "
-        "over many times, so they see most of it about once: a repeat teaches less than "
-        "new text. Fine-tuning, on a small dataset, usually runs a few epochs.",
+        look_for="The estimate shows the number of passes for epochs, or the amount "
+        "of text sampled with possible repeats for random windows. Rising validation loss "
+        "while training loss falls can suggest overfitting.",
+        why="The choice changes which sequences the model sees and their order. "
+        "Compare training and validation loss to see how those differences affect each run.",
     ),
     _field(
         "eval_interval", "Evaluate every", "int", 50, 1, 100_000,
@@ -533,15 +525,16 @@ class GPTAdapter:
             abilities=[ability for ability in GPT_ABILITIES if ability not in unavailable],
             unavailable=unavailable,
             has_mlp=config.use_mlp,
+            **({"mlp_width": self.model.blocks[0].mlp.fc.out_features} if config.use_mlp else {}),
         )
 
     def _device(self) -> torch.device:
         return next(self.model.parameters()).device
 
     def _check_eval(self) -> None:
-        """Refuse a model in training mode: dropout would make the parts no longer add up."""
+        """Require evaluation mode so dropout is off during inspection."""
         if self.model.training:
-            raise ValueError("The model must be in evaluation mode (`model.eval()`) to be split into parts.")
+            raise ValueError("The model must be in evaluation mode (`model.eval()`) before inspection.")
 
     def _check_ids(self, ids: list[int]) -> None:
         """Refuse an empty prompt, or one longer than the context, as `bad_prompt`."""
@@ -889,7 +882,7 @@ class GPTKind:
             config = saved["config"]
             # Building draws starting weights (overwritten below) from the shared
             # generator, so it waits for anyone seeding it (see GLOBAL_RNG_LOCK).
-            with GLOBAL_RNG_LOCK:
+            with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
                 model = GPT(model_config(config, config["vocab_size"]))
             model.load_state_dict(saved["model"])
         except (KeyError, TypeError, ValueError, RuntimeError) as error:

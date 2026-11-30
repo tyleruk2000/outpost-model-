@@ -264,6 +264,45 @@ describe("Step through", () => {
     expect(within(top).getAllByRole("option")[3]).toHaveAttribute("aria-selected", "true");
   });
 
+  it("scores and reproduces a selected generated moment with its exact unmerged token ids", async () => {
+    const scores: unknown[] = [];
+    const snippets: unknown[] = [];
+    const inspect = inspectRoute([]);
+    fakeFetch(routes([], [], {
+      "POST /api/inspect": init => {
+        const result = inspect(init);
+        result.body.arch = { ...ARCH, abilities: ["surprise"], unavailable: {} };
+        return result;
+      },
+      "POST /api/generate": generateRoute([], { draw: (seed, index) => [6, 7][seed + index] ?? 1 }),
+      "POST /api/inspect/surprise": init => {
+        const body = JSON.parse(String(init?.body));
+        scores.push(body);
+        const tokens = promptIdsOf(body).map((id, index) => ({ token: { id, text: VOCAB[id] }, loss: index ? 1 : null,
+          prob: index ? 0.4 : null, rank: null, expected: null, context: index }));
+        return { body: { tokens, unknown: [], mean_loss: 1, perplexity: Math.E, uniform_loss: 2, windows: 1,
+          stride: 4, second: null, difference_mean: null } };
+      },
+      "POST /api/snippets/surprise": init => {
+        snippets.push(JSON.parse(String(init?.body)));
+        return { body: { name: "surprise", code: "print(1)", expects: "Prints the score." } };
+      },
+    }));
+    renderAt(`/explore?run=${NEW}&ssrc=prompt`);
+    const stage = await stepThrough();
+    const next = within(stage).getByRole("button", { name: "Next token" });
+    await userEvent.click(next);
+    await waitFor(() => expect(stripTexts(stage)).toHaveLength(3));
+    await userEvent.click(next);
+    await waitFor(() => expect(stripTexts(stage)).toEqual(["H", "i", "a", "b"]));
+    await userEvent.click(options(stage)[3] as HTMLElement);
+    await waitFor(() => expect(scores.at(-1)).toMatchObject({ ids: [11, 12, 6, 7] }));
+    const view = within(screen.getByRole("region", { name: "Surprise" }));
+    expect(view.getByLabelText("Text to score")).toHaveValue("Hiab");
+    await userEvent.click(view.getByRole("button", { name: "Reproduce this in Python" }));
+    await waitFor(() => expect(snippets.at(-1)).toMatchObject({ ids: [11, 12, 6, 7] }));
+  });
+
   it("reproduces the draw with the settings used at the time, including after undoing a branch", async () => {
     const snippets: unknown[] = [];
     fakeFetch(routes([], [], {

@@ -303,15 +303,23 @@ class DownloadService(DownloadRecords):
             self._wake.notify_all()
             return self.to_dto(record)
 
-    def find(self, dataset_id: str, key: str, url: str, expected_bytes: int | None) -> dict | None:
-        """The newest download, not cancelled, made for `dataset_id`'s `key` from `url` at
-        that size, so a dataset made again carries on with the download it began."""
+    def find(self, dataset_id: str, key: str, url: str, expected_bytes: int | None, sha256: str | None = None) -> dict | None:
+        """An unfinished transfer must have the requested verification target. A completed
+        one can satisfy a newly supplied checksum if its measured digest matches."""
+        digest = sha256.lower() if sha256 else None
+
+        def compatible(record: dict) -> bool:
+            if record["state"] == "completed":
+                # wait() checks the file against the identity or digest recorded at completion.
+                return not record.get("placed") and (digest is None or record.get("sha256_actual") == digest)
+            return record["state"] != "cancelled" and record.get("sha256_expected") == digest
+
         with self._lock:
             found = [
                 r for r in self._records.values()
-                if r["state"] != "cancelled" and r["url"] == url and r.get("expected_bytes") == expected_bytes
+                if r["url"] == url and r.get("expected_bytes") == expected_bytes
                 and (r.get("purpose") or {}).get("dataset_id") == dataset_id and (r.get("purpose") or {}).get("key") == key
-                and not (r["state"] == "completed" and r.get("placed"))
+                and compatible(r)
             ]  # fmt: skip
             found.sort(key=_queue_order)
             return self.to_dto(found[-1]) if found else None
@@ -913,7 +921,11 @@ class DownloadService(DownloadRecords):
         except fetcher.Retry as error:
             outcome = ("retry", str(error))
         except fetcher.Attention as error:
-            outcome = ("attention", {"code": error.code, "message": error.message, "hint": error.hint})
+            hint = error.hint
+            purpose = record.get("purpose") or {}
+            if error.code == "not_found" and purpose.get("kind") == "dataset" and purpose.get("source_type") == "hub":
+                hint = "The Hub’s Parquet conversion may have changed. Cancel the dataset build, then retry it to read the current file list."
+            outcome = ("attention", {"code": error.code, "message": error.message, "hint": hint})
         except LabError as error:
             outcome = ("attention", {"code": error.code, "message": error.message, "hint": error.hint})
         except UnsafeFile as error:

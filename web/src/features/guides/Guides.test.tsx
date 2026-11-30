@@ -1,0 +1,64 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { expect, it } from "vitest";
+import { Guides, GuideReader, GuideSource } from "./Guides";
+import { guideHref } from "./guideSlugs";
+
+function open(path: string) {
+  render(<MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/guides" element={<Guides />} />
+      <Route path="/guides/:slug" element={<GuideReader />} />
+      <Route path="/guides/source/*" element={<GuideSource />} />
+    </Routes>
+  </MemoryRouter>);
+}
+
+it("lists every reader document in the grouped contents", () => {
+  open("/guides");
+  const files = Object.keys(import.meta.glob([
+    "../../../../README.md",
+    "../../../../CONTRIBUTING.md",
+    "../../../../THIRD-PARTY.md",
+    "../../../../docs/**/*.md",
+    "!../../../../docs/superpowers/**",
+  ])).map(path => guideHref(path.replace("../../../../", ""))).sort();
+  const contents = within(screen.getByRole("navigation", { name: "Guide contents" }));
+  expect(contents.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(4);
+  expect(contents.getAllByRole("link").map(link => link.getAttribute("href")).sort()).toEqual(files);
+});
+
+it("finds a guide by a phrase in its body and focuses the reader when opened", async () => {
+  const user = userEvent.setup();
+  open("/guides");
+  const search = screen.getByRole("searchbox", { name: "Search guides" });
+  await user.type(search, "a7zzbq9uf");
+  expect(screen.getByText("No guides found")).toBeVisible();
+  await user.clear(search);
+  await user.type(search, "MODELLAB_THREADS");
+  const result = within(screen.getByRole("navigation", { name: "Guide contents" }));
+  await user.click(result.getByRole("link", { name: "Model lab" }));
+  expect(await screen.findByRole("heading", { name: "Model lab", level: 1 })).toHaveFocus();
+});
+
+it("follows a table-of-contents link to a focusable heading", async () => {
+  const user = userEvent.setup();
+  open(guideHref("README.md"));
+  const onPage = within(screen.getByRole("navigation", { name: "On this page" }));
+  await user.click(onPage.getByRole("link", { name: "Requirements" }));
+  expect(screen.getByRole("heading", { name: "Requirements", level: 2 })).toHaveFocus();
+});
+
+it("opens known source and focuses the selected line", async () => {
+  open("/guides/source/server/modellab/model/gpt.py#L8-L12");
+  expect(await screen.findByRole("heading", { name: "gpt.py", level: 1 })).toBeVisible();
+  expect(document.getElementById("L8")).toHaveFocus();
+  expect(document.getElementById("L12")).toHaveAttribute("data-selected", "true");
+});
+
+it("explains an unknown source path and links back to Guides", () => {
+  open("/guides/source/server/modellab/config.py");
+  expect(screen.getByText("Source unavailable")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Guide contents" })).toHaveAttribute("href", "/guides");
+});

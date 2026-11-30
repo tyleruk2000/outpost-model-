@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AblationRequest, AppliedComponent, AttributionRequest, Candidate, Contribution, GenerateRequest, InspectRequest, KindInfo, RunInfo } from "../../api/types";
+import type { AblationRequest, AppliedComponent, AttributionRequest, Candidate, Contribution, GenerateRequest, InspectRequest, KindInfo, RunInfo, SwitchedOff } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
@@ -277,6 +277,49 @@ describe("Attribution and switching off", () => {
     }));
   });
 
+  it("keeps 201 requested edits selectable without marking them off, then applies exactly 200", async () => {
+    const arch = { ...ARCH, n_layer: 12, n_head: 16, n_embd: 64 };
+    const heads = Array.from({ length: arch.n_layer }, (_, layer) => Array.from({ length: arch.n_head }, (_, head) => `h${layer}.${head}`)).flat();
+    const mlps = Array.from({ length: 9 }, (_, layer) => `m${layer}`);
+    const recorded = recorder();
+    const inspect = inspectRoute(recorded.inspects, arch);
+    let release = () => undefined as void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    fakeFetch(routes(recorded, { "POST /api/inspect": async (init) => {
+      const response = inspect(init);
+      if (JSON.parse(String(init?.body)).ablation) await hold;
+      return response;
+    } }));
+    renderAt(`/explore?run=${NEW}&off=${heads.concat(mlps).join(",")}`);
+    const grid = within(await switchGrid());
+    const odds = screen.getByRole("region", { name: "Next-token odds" });
+    const note = screen.getByText(/201 parts are chosen.*nothing is switched off/);
+    expect(note.compareDocumentPosition(odds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const head = grid.getByRole("button", { name: /^Switch off layer 1, head 1,/ });
+    expect(head).toHaveAccessibleName(/selected, still on/);
+    expect(head).toHaveTextContent("Selected");
+    expect(head).toHaveAttribute("aria-pressed", "true");
+    const chart = await within(await attributionPanel()).findByRole("group", { name: /Direct pushes/ });
+    expect(within(chart).getByRole("button", { name: /Switch off layer 1, head 1/ })).toHaveTextContent("selected");
+    expect(damagedOdds(recorded)).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: "The model is damaged" })).not.toBeInTheDocument();
+
+    await userEvent.click(grid.getByRole("button", { name: /^Switch off layer 9 MLP,/ }));
+    await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
+    const request = damagedOdds(recorded)[0]?.ablation;
+    const expected = Array.from({ length: 12 }, (_, layer) => {
+      const parts = Array.from({ length: 16 }, (_, head): SwitchedOff => ({ kind: "head", layer, head }));
+      if (layer < 8) parts.push({ kind: "mlp", layer });
+      return parts;
+    }).flat();
+    expect(request).toEqual({ mode: "zero", components: expected });
+    expect(screen.queryByText(/201 parts are chosen/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/With the parts switched off, .* went from/)).not.toBeInTheDocument();
+    act(() => release());
+    await waitFor(() => expect(head).toHaveAccessibleName(/now off/));
+    expect(await screen.findByText(/With the parts switched off, .* went from/)).toBeVisible();
+  });
+
   it("says the model is damaged, lists what is off and what the server applied, with its note, and puts everything back", async () => {
     const recorded = recorder();
     fakeFetch(routes(recorded));
@@ -353,7 +396,7 @@ describe("Attribution and switching off", () => {
   it("shows the chosen mode at once, before the address catches up", () => {
     // The owner has not changed `mode` yet (the address updates in a transition): the radio shows the choice anyway.
     const onMode = vi.fn();
-    render(<SwitchOffControls arch={ARCH} off={[{ kind: "mlp", layer: 1 }]} mode="zero" onChange={() => undefined} onMode={onMode} />);
+    render(<SwitchOffControls arch={ARCH} off={[{ kind: "mlp", layer: 1 }]} applied mode="zero" onChange={() => undefined} onMode={onMode} />);
     const mean = screen.getByRole("radio", { name: /Its average over the prompt/ });
     fireEvent.click(mean);
     expect(mean).toBeChecked();

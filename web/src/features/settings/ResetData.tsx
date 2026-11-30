@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../../api/client";
 import { reloadAfterReset } from "../../api/resetNavigation";
 import { ErrorState, Loading } from "../../components/StateViews";
+import { guideForSettings } from "../guides/guideSlugs";
 
 type Preview = { token: string; data_dir: string; entries: { path: string; label: string }[]; confirmation: string };
 
@@ -49,6 +51,8 @@ export function ResetData() {
     <h2 className="section__title" id="settings-reset">Delete lab data</h2>
     <p>Permanently delete the lab’s datasets, tokenisers, runs, uploaded copies, downloads and saved settings. This cannot be undone.</p>
     <p>Original source files, Outpost, external archives, the app’s code and unrecognised files in the data folder are kept. Your browser’s colour theme is kept. Files on named storage locations are kept too, including downloaded files, encoded tokens and saved weights. Reset removes their local catalogue entries and folder connections. Back up the local catalogue if you need to use these runs again.</p>
+    <p><Link to={guideForSettings.reset}>Read what deleting lab data removes</Link></p>
+    <p><Link to={guideForSettings.storage}>Read how to archive and restore saved steps</Link></p>
     {!plan && <div><button ref={previewButton} type="button" className="button" disabled={previewDisabled}
       onClick={() => { remove.reset(); preview.mutate(); }}>Preview deletion</button></div>}
     {preview.isPending && <Loading label="Reading the deletion preview" />}

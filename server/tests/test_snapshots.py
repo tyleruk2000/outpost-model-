@@ -403,6 +403,94 @@ def test_a_checkpoint_removed_while_it_is_opened_is_not_found(lab, ctx_factory, 
     assert "4" in caught.value.message
 
 
+def test_only_regular_saved_steps_and_links_to_them_are_listed(tmp_path):
+    from modellab.training.loop import read_checkpoint
+
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 9})
+    folder = store.snapshot_path(run.id, 7).parent
+    folder.mkdir()
+    regular = tmp_path / "saved.pt"
+    torch.save({"model": {}, "config": {}, "step": 3}, regular)
+    (folder / "step_3.pt").symlink_to(regular)
+    fifo = folder / "step_7.pt"
+    os.mkfifo(fifo)
+    (folder / "step_8.pt").symlink_to(fifo)
+    for measure in (True, False):
+        assert store.get(run.id, measure=measure).steps_available == [3]
+    with store.open_step(run, 3) as step, step.for_kind() as path:
+        assert read_checkpoint(path)["step"] == 3
+
+
+def test_local_saved_step_refuses_a_nonregular_entry_before_yielding(tmp_path):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 9})
+    path = store.snapshot_path(run.id, 7)
+    path.parent.mkdir()
+    os.mkfifo(path)
+    with pytest.raises(LabError, match="regular file") as refused:
+        with store.open_step(run, 7):
+            pytest.fail("the non-regular step reached its consumer")
+    assert refused.value.code == "checkpoint_unreadable"
+
+
+def test_checkpoint_decoder_checks_the_open_descriptor_if_the_path_changes(tmp_path, monkeypatch):
+    import errno
+    import stat
+    from modellab.training.loop import read_checkpoint
+
+    path = tmp_path / "step_7.pt"
+    path.write_bytes(b"previous checkpoint")
+    real_open = os.open
+    opened = []
+
+    def replace_before_open(filename, flags, *args, **kwargs):
+        if Path(filename) == path:
+            assert flags & os.O_NONBLOCK, "a replaced entry must never block the opener"
+            path.unlink()
+            os.mkfifo(path)
+            fd = real_open(filename, flags, *args, **kwargs)
+            opened.append(fd)
+            return fd
+        return real_open(filename, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", replace_before_open)
+    monkeypatch.setattr(torch, "load", lambda *args, **kwargs: pytest.fail("non-regular file reached the decoder"))
+    with pytest.raises(LabError, match="regular file") as refused:
+        read_checkpoint(path)
+    assert refused.value.code == "checkpoint_unreadable" and stat.S_ISFIFO(path.stat().st_mode)
+    with pytest.raises(OSError) as closed:
+        os.fstat(opened[0])
+    assert closed.value.errno == errno.EBADF
+
+
+@pytest.mark.parametrize(("failure", "code"), [
+    (PermissionError(), "checkpoint_access_denied"), (MemoryError(), "out_of_memory"), (OSError(), "checkpoint_read_failed"),
+])
+def test_local_step_target_stat_failure_keeps_its_cause(tmp_path, monkeypatch, failure, code):
+    store = RunStore(tmp_path)
+    run = store.create("gpt", {"steps": 9})
+    path = store.snapshot_path(run.id, 7)
+    path.parent.mkdir()
+    path.symlink_to(tmp_path / "target")
+    file_stat = Path.stat
+
+    def unavailable(file, *args, **kwargs):
+        if file == path:
+            raise failure
+        return file_stat(file, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", unavailable)
+    for measure in (True, False):
+        with pytest.raises(LabError) as refused:
+            store.get(run.id, measure=measure)
+        assert refused.value.code == code
+    with pytest.raises(LabError) as refused:
+        with store.open_step(run, 7):
+            pytest.fail("unavailable saved step reached its consumer")
+    assert refused.value.code == code
+
+
 def test_continuing_a_run_forgets_the_models_loaded_from_it(lab, ctx_factory):
     run = trained_run(lab, ctx_factory, steps=4, checkpoint_interval=2)
     store = RunStore(lab.data_dir)

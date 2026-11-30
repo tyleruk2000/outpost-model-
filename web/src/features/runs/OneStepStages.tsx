@@ -112,9 +112,9 @@ export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: 
         </dd>
         {vocab ? (
           <>
-            <dt>Knowing nothing, ln V</dt>
+            <dt>Uniform guess, ln V</dt>
             <dd>
-              <span className="num">{formatLoss(Math.log(vocab))}</span> (a vocabulary of {formatCount(vocab)})
+              <span className="num">{formatLoss(Math.log(vocab))}</span> with equal probability for each of {formatCount(vocab)} tokens
             </dd>
           </>
         ) : null}

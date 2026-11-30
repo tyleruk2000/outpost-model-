@@ -23,7 +23,9 @@ import type {
   InspectRequest,
   InspectResult,
   Neighbour,
+  NeuronLayer,
   NeuronResult,
+  SplitSample,
   NeuronsStatus,
   SurpriseRequest,
   SurpriseResult,
@@ -56,7 +58,7 @@ function inspect(inputs: PromptInputs, parts: InspectPart[], extra: Partial<Insp
 }
 
 function base(inputs: PromptInputs) {
-  const prompt = inputs.ids ? `ids:${inputs.ids.join(",")}` : inputs.text;
+  const prompt = inputs.ids ? { ids: inputs.ids } : { text: inputs.text };
   return ["explore", "inspect", inputs.runId, inputs.step, prompt] as const;
 }
 
@@ -113,7 +115,7 @@ export interface OddsAnswer {
 }
 
 /** What is switched off, as part of a query key: "whole" for the whole model. */
-export function ablationKey(ablation: AblationRequest | null): string {
+function ablationKey(ablation: AblationRequest | null): string {
   return ablation ? `${ablation.mode}:${formatOff(ablation.components)}` : "whole";
 }
 
@@ -124,7 +126,7 @@ export function ablationKey(ablation: AblationRequest | null): string {
  */
 export function oddsQuery(inputs: PromptInputs, position: number, temperature: number, topK: number | null, ablation: AblationRequest | null = null) {
   return {
-    queryKey: [...base(inputs), "odds", position, temperature, topK, ablationKey(ablation)] as const,
+    queryKey: [...base(inputs), "odds", position, ablationKey(ablation), { temperature, topK }] as const,
     queryFn: async ({ signal }: Signal): Promise<OddsAnswer> => ({
       result: await inspect(inputs, ["odds"], { position, temperature, top_k: topK, ...(ablation ? { ablation } : {}) }, signal),
       temperature,
@@ -260,6 +262,25 @@ export function surpriseQuery(runId: string, step: number, input: SurpriseInput,
       }
       return api.post<SurpriseResult>("/api/inspect/surprise", body, { signal });
     },
+    staleTime: Infinity,
+  };
+}
+
+export function splitSampleQuery(datasetId: string, split: SplitSample["split"]) {
+  return {
+    queryKey: ["datasets", datasetId, "sample", split, 512] as const,
+    queryFn: ({ signal }: Signal) => api.get<SplitSample>(`/api/datasets/${encodeURIComponent(datasetId)}/sample?split=${split}&chars=512`, { signal }),
+  };
+}
+
+export function stopNeurons(runId: string, step: number) {
+  return api.post<NeuronsStatus>(`${runPath(runId)}/neurons/stop`, { step });
+}
+
+export function neuronLayerQuery(runId: string, step: number, layer: number) {
+  return {
+    queryKey: ["explore", "neurons", "layer", runId, step, layer] as const,
+    queryFn: ({ signal }: Signal) => api.get<NeuronLayer>(`${runPath(runId)}/neurons/layer?step=${step}&layer=${layer}`, { signal }),
     staleTime: Infinity,
   };
 }

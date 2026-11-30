@@ -153,6 +153,7 @@ export interface ArchInfo {
   unavailable: Partial<Record<Ability, string>>;
   /** Whether each block has an MLP (a GPT can be built without). */
   has_mlp: boolean;
+  mlp_width?: number;
 }
 
 /** The optional views a kind may offer: `kinds/base.py` `ABILITIES`. */
@@ -693,8 +694,10 @@ export interface HardwareSummary {
   peak_gpu_bytes: number | null;
   /** All the tokens trained on over all the time the steps took. */
   mean_tokens_per_s: number | null;
-  /** Time spent training, over every session of the run. */
+  /** Elapsed time recorded across sessions, including pauses. */
   duration_s: number;
+  /** A session was interrupted. Only the observed elapsed time is included. */
+  duration_incomplete?: boolean;
   device: Device | (string & {});
   /** The session whose time `duration_s` last took in; null for none recorded. */
   session?: string | null;
@@ -926,7 +929,8 @@ export interface NeuronsFailedEvent {
   error: ErrorInfo;
 }
 
-export type NeuronsEvent = NeuronsProgressEvent | NeuronsReadyEvent | NeuronsFailedEvent;
+export type NeuronsEvent = NeuronsProgressEvent | NeuronsReadyEvent | NeuronsFailedEvent
+  | { type: "neurons.stopped"; run_id: string; step: number };
 
 /** Background work reported by the dataset builder and converter. */
 export type DatasetWorkEvent =
@@ -1393,6 +1397,7 @@ export type ExcerptName =
   | "training_step"
   | "lr_schedule"
   | "evaluate"
+  | "timeline_align"
   | "hardware_sample";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
@@ -1540,7 +1545,7 @@ export interface SurpriseResult {
 
 /** `GET /api/runs/{id}/neurons/status`, and the answer to a build: `inspect/neurons.py` `status`. */
 export interface NeuronsStatus {
-  state: "none" | "building" | "ready";
+  state: "none" | "building" | "stopping" | "ready";
   /** While building: making the training text into token ids (`done`/`total` in characters), then reading windows. */
   phase: "preparing" | "scanning" | null;
   done: number;
@@ -1553,6 +1558,21 @@ export interface NeuronsStatus {
   window_tokens: number | null;
   context: number | null;
   window_note: string | null;
+}
+
+export interface NeuronLayer {
+  run_id: string;
+  step: number;
+  layer: number;
+  tokens: number;
+  neurons: { neuron: number; fires: number; firing_rate: number }[];
+}
+
+export interface SplitSample {
+  dataset_id: string;
+  split: "train" | "val";
+  text: string;
+  truncated: boolean;
 }
 
 /** One token a neuron raises or lowers directly, per unit of activation. */
@@ -1705,6 +1725,7 @@ export type SnippetName =
   | "attribution"
   | "surprise"
   | "neuron"
+  | "neuron_calculation"
   | "trace_step"
   | "generate"
   | "one_step"
@@ -1882,4 +1903,26 @@ export interface BackgroundTask {
   updated_at: string | null;
   waiting_for?: { kind: "download"; download_id: string; state: DownloadState } | null;
   queue_position?: number;
+}
+
+/** A complete MLP neuron row and its output at one saved GPT token. */
+export interface NeuronCalculation {
+  run_id: string;
+  step: number;
+  position: number;
+  layer: number;
+  neuron: number;
+  tokens: Token[];
+  truncated: boolean;
+  inputs: number[];
+  weights: number[];
+  products: number[];
+  weighted_sum: number;
+  bias: number;
+  pre_activation: number;
+  activation: number;
+  activation_function: "gelu";
+  dimensions: { input_width: number; neurons: number; layers: number; context: number };
+  uses_residual: boolean;
+  uses_layer_norm: boolean;
 }

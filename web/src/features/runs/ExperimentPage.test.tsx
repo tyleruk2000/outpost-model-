@@ -124,7 +124,7 @@ describe("Experiment page", () => {
     renderPage();
     const note = await screen.findByRole("note", { name: "About this comparison" });
     expect(note).toHaveTextContent("The variant failed at step 40: The loss became infinite at step 40.");
-    expect(note).toHaveTextContent("judged by the evaluations it made before it did");
+    expect(note).toHaveTextContent("uses the losses recorded before the failure");
     // Judged as the calibration judges a run that broke down: its evaluations before the break.
     const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
     expect(result).toHaveTextContent("The variant broke down at step 40.");
@@ -137,8 +137,27 @@ describe("Experiment page", () => {
     fakeFetch(routes(runs, { [`/api/runs/${B}/losses`]: { body: { steps: [{ step: 1, loss: 4 }], evals: [], tokens_per_step: 2048 } } }));
     renderPage();
     const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
-    await waitFor(() => expect(result).toHaveTextContent("infinite (none before it broke down)"));
+    await waitFor(() => expect(result).toHaveTextContent("No evaluation (∞ in the calibration check)"));
     expect(result).toHaveTextContent("In your two runs it holds: ∞ against 1.900.");
+  });
+
+  it.each([{ steps: [] }, { steps: [{ step: 1, loss: 4 }] }])("explains the zero rise convention with fewer than two recorded losses ($steps)", async ({ steps }) => {
+    const error = { code: "loss_not_finite", message: "The loss became infinite.", hint: "Lower the learning rate." };
+    const runs = [compareRun(A, { experiment: tag("baseline") }), compareRun(B, { status: "failed", step: steps.length + 1, error, experiment: tag("variant") })];
+    const entry = catalogueList.find((one) => one.id === "no_mlp")!;
+    const measure = { baseline: [0.3, 0.3, 0.3], variant: [0.7, 0.7, 0.7] };
+    fakeFetch(routes(runs, {
+      [`/api/runs/${B}/losses`]: { body: { steps, evals: [], tokens_per_step: 2048 } },
+      "/api/experiments/catalogue": { body: [{ ...entry, measured: {
+        ...entry.measured, numbers: { largest_rise: measure, early_rise: measure },
+        check: { metric: "largest_rise", op: "variant_above", value: 0.1 },
+      } }] },
+    }));
+    renderPage();
+    const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
+    await waitFor(() => expect(result).toHaveTextContent("In your two runs it does not hold: the variant's is 0.000."));
+    const convention = steps.length === 0 ? "0.000 by convention (no step losses)" : "0.000 by convention (one step loss)";
+    expect(within(result).getAllByText(convention)).toHaveLength(2);
   });
 });
 

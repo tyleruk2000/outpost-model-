@@ -52,16 +52,35 @@ def train_in_child(train: Train, text: str, vocab_size: int, progress_every: int
         queue.put(("error", f"{type(error).__name__}: {error}"))
 
 
+def abandon_start(process: SpawnProcess | None, queue) -> None:
+    """Release a startup attempt that did not hand its own child and queue to a watcher."""
+    try:
+        if process is not None and process.pid is not None:
+            if process.is_alive():
+                process.terminate()
+            process.join(2)
+            if process.is_alive():
+                process.kill()
+                process.join()
+    finally:
+        queue.close()
+
+
 def start(text: str, vocab_size: int, progress_every: int, train: Train = _train) -> tuple[SpawnProcess, Queue]:
     """Start a child training to `vocab_size` on `text`; returns it and its queue."""
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
-    # A daemon: if the server itself dies, the child goes with it.
-    process = context.Process(
-        target=train_in_child,
-        args=(train, text, vocab_size, progress_every, queue),
-        name="modellab-bpe",
-        daemon=True,
-    )
-    process.start()
+    process = None
+    try:
+        # A daemon: if the server itself dies, the child goes with it.
+        process = context.Process(
+            target=train_in_child,
+            args=(train, text, vocab_size, progress_every, queue),
+            name="modellab-bpe",
+            daemon=True,
+        )
+        process.start()
+    except BaseException:
+        abandon_start(process, queue)
+        raise
     return process, queue

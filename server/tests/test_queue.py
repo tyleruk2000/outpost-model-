@@ -334,6 +334,65 @@ def test_a_queued_run_of_an_unknown_kind_fails_at_start_up(tmp_path):
         assert failed["error"]["code"] == "kind_not_found"
 
 
+def test_failed_input_preparation_after_shutdown_preserves_the_queue(tmp_path, gate, monkeypatch):
+    data = tmp_path / "data"
+    queued = RunStore(data).create("gate", {"steps": 3, "label": "slow"})
+    entered, release, finished = (threading.Event() for _ in range(3))
+    handover = worker_module.TrainingWorker._hand_over_safely
+
+    def held(*args):
+        entered.set()
+        assert release.wait(10)
+        raise LabError("dataset_not_found", "The input could not be loaded.")
+
+    def observed(worker):
+        try:
+            handover(worker)
+        finally:
+            finished.set()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker_module, "prepare_inputs", held)
+        patch.setattr(worker_module.TrainingWorker, "_hand_over_safely", observed)
+        try:
+            with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)):
+                assert entered.wait(10)
+        finally:
+            release.set()
+        assert finished.wait(5)
+    store = RunStore(data)
+    assert store.queue() == [queued.id] and store.get(queued.id).error is None
+    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)) as client:
+        wait_for_status(client, queued.id, "running")
+        gate.open(queued.id)
+        assert wait_for_status(client, queued.id, "finished")["error"] is None
+
+
+def test_direct_post_returns_a_persisted_failed_launch_and_releases_worker(lab, gate, monkeypatch):
+    gate.refused.add("invalid")
+    rejected = post(lab.client, "invalid")
+    assert rejected.status_code == 400 and rejected.json()["error"]["code"] == "bad_config"
+    assert lab.client.get("/api/runs").json() == []
+    start_thread = threading.Thread.start
+
+    def fail_run_thread(thread):
+        if thread.name.startswith("run-"):
+            raise RuntimeError("training thread unavailable")
+        return start_thread(thread)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", fail_run_thread)
+        response = post(lab.client, "cannot start")
+    assert response.status_code == 200
+    failed = response.json()
+    assert failed["status"] == "failed" and failed["error"]["code"] == "training_failed"
+    assert get_run(lab.client, failed["id"])["error"] == failed["error"]
+    next_run = post(lab.client, "can start").json()
+    wait_for_status(lab.client, next_run["id"], "running")
+    gate.open(next_run["id"])
+    wait_for_status(lab.client, next_run["id"], "finished")
+
+
 class HeldInputs:
     """Holds the loading of inputs for runs labelled "slow", once armed, until released:
     a stand-in for encoding a large dataset."""

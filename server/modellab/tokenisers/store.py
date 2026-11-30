@@ -23,7 +23,7 @@ from pathlib import Path
 from queue import Empty
 from typing import Literal, Protocol, TypedDict
 
-from modellab.datasets.store import get_dataset, iter_source, split_source
+from modellab.datasets.store import DatasetInfo, iter_source, split_source, using_dataset
 from modellab.errors import LabError
 from modellab.tokenisers import bpe_process
 from modellab.tokenisers.base import Tokeniser
@@ -266,42 +266,54 @@ def create_tokeniser(
     if type == "bpe":
         vocab_size = DEFAULT_VOCAB_SIZE if vocab_size is None else vocab_size
         check_vocab_size(vocab_size)  # refuse a bad size now, not later in the thread
-    dataset = get_dataset(data_dir, dataset_id)  # raises dataset_not_found
+    with using_dataset(data_dir, dataset_id) as dataset:
+        return _train_on_dataset(data_dir, bus, dataset, type, vocab_size)
+
+
+def _train_on_dataset(data_dir: Path, bus: Publisher, dataset: DatasetInfo, kind: TokeniserType, vocab_size: int | None) -> TokeniserInfo:
+    dataset_id = dataset.id
     source = split_source(data_dir, dataset, "train")
 
-    if type == "char":
-        # Every distinct character, in sorted order, as `CharTokeniser.train` collects
-        # them, the split read a piece at a time so a large one is never held whole.
-        # A small split is done here, before replying; a large one in the background.
-        if dataset.train_chars <= CHAR_IN_REQUEST_CHARS:
-            tokeniser = CharTokeniser(sorted(_characters(source, lambda: False)))
-            return _save_trained(data_dir, bus, _new_info(type, dataset_id, tokeniser.vocab_size), tokeniser)
-        info = _new_info(type, dataset_id, 0)  # its size is known once its characters are
-        directory = _tokenisers_dir(data_dir) / info.id
-        directory.mkdir(parents=True, exist_ok=True)
-        _write_json(directory / "info.json", asdict(info))
-        stop = threading.Event()
-        with _children_lock:
-            _char_training[info.id] = (Path(data_dir), stop)
-        threading.Thread(target=_train_chars, args=(data_dir, bus, info, source, stop), name=f"tokeniser-{info.id}", daemon=True).start()
-        return info
+    if kind == "char" and dataset.train_chars <= CHAR_IN_REQUEST_CHARS:
+        tokeniser = CharTokeniser(sorted(_characters(source, lambda: False)))
+        return _save_trained(data_dir, bus, _new_info(kind, dataset_id, tokeniser.vocab_size), tokeniser)
 
-    text = _start_of(source, BPE_TRAIN_CHARS)
-
-    # List the tokeniser as "training" before the thread starts, so it is visible at once.
-    info = _new_info(type, dataset_id, vocab_size)
+    text = _start_of(source, BPE_TRAIN_CHARS) if kind == "bpe" else None
+    # A background character tokeniser's size is only known once the split is read.
+    info = _new_info(kind, dataset_id, vocab_size if kind == "bpe" else 0)
     directory = _tokenisers_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
     _write_json(directory / "info.json", asdict(info))
-    # Trained in a child process (see `bpe_process.py`), watched from a daemon thread.
-    process, queue = bpe_process.start(text, vocab_size, PROGRESS_EVERY, BPE_TRAIN)
-    with _children_lock:
-        _children[info.id] = (Path(data_dir), process)
-    watcher = threading.Thread(
-        target=_watch_bpe, args=(data_dir, bus, info, process, queue), name=f"tokeniser-{info.id}", daemon=True
-    )
-    watcher.start()
+    try:
+        if text is None:
+            stop = threading.Event()
+            trainer = threading.Thread(target=_train_chars, args=(data_dir, bus, info, source, stop), name=f"tokeniser-{info.id}", daemon=True)
+            with _children_lock:
+                trainer.start()
+                _char_training[info.id] = (Path(data_dir), stop)
+        else:
+            _start_watched_bpe(data_dir, bus, info, text)
+    except Exception as error:
+        logger.exception("Could not start training tokeniser %s", info.id)
+        failed = _mark_failed(data_dir, info, {
+            "code": "tokeniser_start_failed", "message": f"The lab could not start training the tokeniser ({type(error).__name__}).",
+            "hint": "Check the lab's log and try making the tokeniser again.",
+        })
+        bus.publish({"type": "tokeniser.failed", "tokeniser_id": info.id})
+        return failed
     return info
+
+
+def _start_watched_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, text: str) -> None:
+    process, queue = bpe_process.start(text, info.vocab_size, PROGRESS_EVERY, BPE_TRAIN)
+    try:
+        watcher = threading.Thread(target=_watch_bpe, args=(data_dir, bus, info, process, queue), name=f"tokeniser-{info.id}", daemon=True)
+        with _children_lock:
+            watcher.start()
+            _children[info.id] = (Path(data_dir), process)
+    except BaseException:
+        bpe_process.abandon_start(process, queue)
+        raise
 
 
 def _characters(source: dict, should_stop) -> set[str]:

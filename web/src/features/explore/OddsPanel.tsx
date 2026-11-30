@@ -6,7 +6,7 @@
  * With parts switched off, the panel also compares the edited model's raw odds with the whole model's.
  */
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { hashKey, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { BarList } from "../../components/BarList";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
@@ -37,9 +37,13 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
   const [topK, setTopK] = useState(0);
   // Each on its own: a value made afresh on every render would never settle.
   const settled = { temperature: useDebounced(temperature, SETTLE_MS), topK: useDebounced(topK, SETTLE_MS) };
+  const options = oddsQuery(inputs, position, settled.temperature, settled.topK || null, ablation);
+  const subject = hashKey(options.queryKey.slice(0, -1));
   const query = useQuery({
-    ...oddsQuery(inputs, position, settled.temperature, settled.topK || null, ablation),
-    placeholderData: keepPreviousData,
+    ...options,
+    // Only the final key entry holds the sampling settings. The saved step,
+    // prompt, position and edits must all match to keep the previous answer.
+    placeholderData: (previous, previousQuery) => previousQuery && hashKey(previousQuery.queryKey.slice(0, -1)) === subject ? previous : undefined,
   });
   const controlsId = useId();
   const chosen = result.tokens[position];

@@ -6,17 +6,17 @@
  *   While it builds the panel follows it: first the training text is cut into the
  *   run's tokens (`encoding.progress` events, which name the dataset and tokeniser,
  *   not the run), then the passages are read (`neurons.progress`); `neurons.ready` or
- *   `neurons.failed` ends it. The status is asked again every few seconds too, so a
+ *   `neurons.failed` or `neurons.stopped` ends it. The status is asked again every few seconds too, so a
  *   change of phase or a failure is never missed.
  * - Once built: a layer picker; the neurons of that layer most active at the chosen
- *   token of the prompt, most active first; a number box to open any neuron.
+ *   token of the prompt; every neuron in the layer by measured firing rate; a number box.
  * - For a neuron: its firing rate, its top passages with its activation shading each
  *   token (the value on hover and focus), and the tokens it raises and lowers
  *   directly, with the honest note that most neurons here have no tidy meaning.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useMemo, useState } from "react";
 import { ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { ArchInfo, NeuronEffect, NeuronExample, NeuronResult, NeuronsStatus, RunInfo } from "../../api/types";
@@ -28,7 +28,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { exactText, type TokenShade, TokenStrip } from "../../components/TokenStrip";
 import { Panel, type StageProps } from "./Panel";
 import type { ExploreParams } from "./state";
-import { activeNeuronsQuery, buildNeurons, neuronQuery, neuronsStatusQuery } from "./queries";
+import { activeNeuronsQuery, buildNeurons, neuronLayerQuery, neuronQuery, neuronsStatusQuery, stopNeurons } from "./queries";
 import "./neurons.css";
 
 /** How often the status is asked again while an index builds, besides its events. */
@@ -71,13 +71,9 @@ export interface NeuronsProps extends StageProps {
   update: (changes: Partial<ExploreParams>, replace?: boolean) => void;
 }
 
-/**
- * How many neurons each layer has, where the model's own code fixes it: the GPT's MLP
- * widens to exactly `4 * n_embd` (`model/gpt.py`, `MLP`). Null for another kind, whose
- * width the lab is not told; the server then refuses a number past the end.
- */
+/** The common measured width where the adapter reports it. */
 export function neuronsPerLayer(arch: ArchInfo): number | null {
-  return arch.kind === "gpt" && arch.has_mlp ? 4 * arch.n_embd : null;
+  return arch.has_mlp ? arch.mlp_width ?? null : null;
 }
 
 const LEDE = "What makes one MLP neuron fire: the passages of the training text that excite it most, and what it adds to the scores.";
@@ -89,11 +85,18 @@ export function Neurons(props: NeuronsProps) {
   const statusOptions = neuronsStatusQuery(run.id, step);
   const status = useQuery({
     ...statusOptions,
-    refetchInterval: (query) => (query.state.data?.state === "building" ? STATUS_POLL_MS : false),
+    refetchInterval: (query) => (query.state.data?.state === "building" || query.state.data?.state === "stopping" ? STATUS_POLL_MS : false),
   });
+  const writeStatus = (answer: NeuronsStatus, target: { runId: string; step: number }) =>
+    client.setQueryData(neuronsStatusQuery(target.runId, target.step).queryKey, answer);
+  const target = { runId: run.id, step };
   const build = useMutation({
-    mutationFn: () => buildNeurons(run.id, step),
-    onSuccess: (answer) => client.setQueryData(statusOptions.queryKey, answer),
+    mutationFn: (at: typeof target) => buildNeurons(at.runId, at.step),
+    onSuccess: writeStatus,
+  });
+  const stop = useMutation({
+    mutationFn: (at: typeof target) => stopNeurons(at.runId, at.step),
+    onSuccess: writeStatus,
   });
 
   const datasetId = run.config.dataset_id;
@@ -108,10 +111,10 @@ export function Neurons(props: NeuronsProps) {
         patch((old) => (old.state === "building" && old.phase === "preparing" ? { ...old, done: event.done, total: event.total } : undefined));
         return;
       }
-      if (event.type !== "neurons.progress" && event.type !== "neurons.ready" && event.type !== "neurons.failed") return;
+      if (event.type !== "neurons.progress" && event.type !== "neurons.ready" && event.type !== "neurons.failed" && event.type !== "neurons.stopped") return;
       if (event.run_id !== run.id || event.step !== step) return;
       if (event.type === "neurons.progress") {
-        patch((old) => ({ ...old, state: "building", phase: "scanning", done: event.done, total: event.total, windows: event.total }));
+        patch((old) => old.state === "stopping" ? old : { ...old, state: "building", phase: "scanning", done: event.done, total: event.total, windows: event.total });
       } else {
         void client.invalidateQueries({ queryKey: statusOptions.queryKey, exact: true });
       }
@@ -123,7 +126,14 @@ export function Neurons(props: NeuronsProps) {
   if (status.isPending) content = <Loading label="Asking whether this checkpoint's neurons have been indexed" />;
   else if (status.isError) content = <ErrorState error={status.error} retry={() => void status.refetch()} />;
   else if (status.data.state === "ready") content = <NeuronPicker {...props} status={status.data} />;
-  else if (status.data.state === "building") content = <Building status={status.data} />;
+  else if (status.data.state === "stopping") content = <Loading label="Stopping the index build after the current operation" />;
+  else if (status.data.state === "building") content = (
+    <>
+      <Building status={status.data} />
+      <button className="button" type="button" disabled={stop.isPending} onClick={() => stop.mutate(target)}>Stop building</button>
+      {stop.isError ? <ErrorState error={stop.error} /> : null}
+    </>
+  );
   else
     content = (
       <div className="neurons__start">
@@ -137,7 +147,7 @@ export function Neurons(props: NeuronsProps) {
             <ErrorState error={new ApiError({ status: 0, ...status.data.error })} />
           </div>
         ) : null}
-        <button type="button" className="button button--primary" onClick={() => build.mutate()} disabled={build.isPending}>
+        <button type="button" className="button button--primary" onClick={() => build.mutate(target)} disabled={build.isPending}>
           {build.isPending ? "Starting…" : status.data.error ? "Build the index again" : "Build the index"}
         </button>
         {build.isError ? <ErrorState error={build.error} /> : null}
@@ -174,8 +184,41 @@ function Building({ status }: { status: NeuronsStatus }) {
         {preparing
           ? "The tokens are kept, so this happens once per dataset and tokeniser; a run trained on text that is already cut skips it."
           : "Each passage goes through the whole model once, and every neuron's strongest passages so far are kept."}{" "}
-        It carries on if you leave this page; the lab builds one index at a time, and stops a build only when it shuts down.
+        It carries on if you leave this page. You can stop this checkpoint’s build after its current operation.
       </p>
+    </div>
+  );
+}
+
+function IndexedLayer({ runId, step, layer, selected, choose }: {
+  runId: string; step: number; layer: number; selected?: number; choose: (unit: number) => void;
+}) {
+  const listing = useQuery(neuronLayerQuery(runId, step, layer));
+  const [order, setOrder] = useState("descending");
+  const rows = useMemo(() => [...(listing.data?.neurons ?? [])].sort((a, b) =>
+    (order === "ascending" ? a.fires - b.fires : b.fires - a.fires) || a.neuron - b.neuron
+  ), [listing.data, order]);
+  if (listing.isPending) return <Loading label="Reading the indexed firing rates" />;
+  if (listing.isError) return <ErrorState error={listing.error} retry={() => void listing.refetch()} />;
+  if (rows.length === 0) return <p className="note">The index contains no neurons in this layer.</p>;
+  return (
+    <div className="neurons__rates">
+      <label className="field">
+        <span className="field__label">Order by firing rate</span>
+        <select className="field__input" value={order} onChange={event => setOrder(event.target.value)}>
+          <option value="descending">Highest first</option><option value="ascending">Lowest first</option>
+        </select>
+      </label>
+      <label className="field">
+        <span className="field__label">All neurons in layer {layer + 1}</span>
+        <select className="field__input" size={6} value={selected ?? ""} onChange={event => choose(Number(event.target.value))}>
+          {rows.map(row => <option key={row.neuron} value={row.neuron}>
+            Neuron {row.neuron} · {formatRate(row.firing_rate)} ({formatCount(row.fires)} of {formatCount(listing.data.tokens)})
+          </option>)}
+        </select>
+      </label>
+      <p className="explore-panel__note">The firing rate counts positions with a positive activation among the sampled training passages.
+        Choose a neuron to open its passages and effects.</p>
     </div>
   );
 }
@@ -265,6 +308,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
         </form>
       </div>
 
+      <IndexedLayer runId={inputs.runId} step={inputs.step} layer={shownLayer} selected={open?.neuron} choose={choose} />
       <div className="neurons__layout">
         <section className="neurons__active">
           <h3 className="explore-panel__subtitle">

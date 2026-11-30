@@ -117,7 +117,7 @@ class TaskBoard:
                 self._note(("encoding", key), event.get("done"), event.get("total"), "encode")
             elif kind == "neurons.progress":
                 self._note(("neuron_index", f"{event['run_id']}/{event['step']}"), event.get("done"), event.get("total"), event.get("phase"))
-            elif kind in ("neurons.ready", "neurons.failed"):
+            elif kind in ("neurons.ready", "neurons.failed", "neurons.stopped"):
                 self._seen.pop(("neuron_index", f"{event.get('run_id')}/{event.get('step')}"), None)
             elif kind == "run.step" and isinstance(event.get("step"), int):
                 self._note(("training", event["run_id"]), event["step"], None, "train")

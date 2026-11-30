@@ -50,7 +50,7 @@ export function ContinuationNotice({ datasetName, runId, checkpoint, turns, show
         What you are talking to
       </h2>
       <p className="chat-notice__text">
-        This model continues text; it does not understand questions. It has only ever read{" "}
+        This model learns to predict the next token from{" "}
         {datasetName ? (
           <>
             the text of <strong>{datasetName}</strong>
@@ -58,8 +58,8 @@ export function ContinuationNotice({ datasetName, runId, checkpoint, turns, show
         ) : (
           "its training text"
         )}
-        . The app writes this conversation out as a script, a line for you and a line for the model, and the model carries on from
-        "Model:" one token at a time, until it starts a new line or reaches the maximum new tokens. It does not look anything up or change its saved weights when you send a message. Earlier messages can affect the reply only while they fit in the context. Treat its output as a text experiment, not reliable advice.
+        . The app writes this conversation out as a script, a line for you and a line for the model. The model uses its saved weights to carry on from
+        "Model:" one token at a time. Earlier messages are part of the model’s direct input only while they fit in the context window. Treat the output as a text experiment and check any factual claims separately.
       </p>
       <ol className="chat-process" aria-label="How a reply is made">
         <li>Your message becomes a script.</li>

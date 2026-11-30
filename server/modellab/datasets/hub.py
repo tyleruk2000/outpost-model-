@@ -173,9 +173,10 @@ def _wait(retry_after: str | None) -> str:
     value = (retry_after or "").strip()
     if not value:
         return ""
-    if value.isdecimal():
+    if value.isascii() and value.isdecimal():
         # At most six digits: a longer number is no sensible wait (and a very long digit
         # string is more than Python will turn into an int).
+        value = value.lstrip("0") or "0"
         seconds = int(value) if len(value) <= 6 else _LONGEST_WAIT + 1
     else:
         try:
@@ -476,14 +477,26 @@ def _conversion_revision(dataset_id: str, should_stop=None) -> str:
     return sha
 
 
-def _at_revision(url: str, dataset_id: str, sha: str) -> str:
-    """A listed file's address with the conversion branch's name replaced by the commit
-    `sha`, so the file read is the one recorded even if the branch moves meanwhile."""
+def _at_revision(url: str, dataset_id: str, sha: str | None) -> tuple[str, str | None]:
+    """The URL to fetch and the immutable commit named in that URL, when known."""
     prefix = page_url(dataset_id) + "/resolve/"
-    revision, slash, rest = url.removeprefix(prefix).partition("/")
-    if not slash or unquote(revision) != _CONVERSION_BRANCH:
-        return url  # not under the branch: left as listed
-    return f"{prefix}{sha}/{rest}"
+    if not url.startswith(prefix):
+        return url, None
+    tail = url[len(prefix):]
+    # The branch has three components. The viewer may encode its two slashes,
+    # either or both. Decode only the revision, preserving the file's own escapes.
+    boundary = 0
+    for _ in range(3):
+        boundary = tail.find("/", boundary)
+        if boundary < 0:
+            break
+        revision = unquote(tail[:boundary])
+        if _SHA.fullmatch(revision):
+            return url, revision
+        if revision == _CONVERSION_BRANCH and sha:
+            return f"{prefix}{sha}{tail[boundary:]}", sha
+        boundary += 1
+    return url, None
 
 
 # ---------------------------------------------------------------- one dataset, in detail
@@ -677,18 +690,19 @@ _LFS_OID = re.compile(r"[0-9a-f]{64}")
 
 def _checksums(dataset_id: str, revision: str, config: str, split: str, should_stop=None) -> dict[str, str]:
     """The SHA-256 the Hub publishes for each Parquet file of the split at `revision`
-    (its file tree's `lfs.oid`), by file name; {} if the Hub will not say (the files are
-    then checked against their sizes only)."""
+    (its file tree's `lfs.oid`), keyed by the decoded URL path at this commit.
+    An unavailable tree has no usable published digests."""
     path = "/".join(quote(part, safe="") for part in (config, split))
     answer = _get(f"{HUB_URL}/api/datasets/{_id_path(dataset_id)}/tree/{quote(revision, safe='')}/{path}", should_stop)
     if answer.status != 200 or not isinstance(answer.value, list):
         return {}
     found = {}
+    prefix = f"{unquote(urlsplit(page_url(dataset_id)).path)}/resolve/{revision}/"
     for entry in answer.value:
         lfs = entry.get("lfs") if isinstance(entry, dict) else None
         name = entry.get("path") if isinstance(entry, dict) else None
         if isinstance(lfs, dict) and isinstance(name, str) and isinstance(lfs.get("oid"), str) and _LFS_OID.fullmatch(lfs["oid"]):
-            found[name.rsplit("/", 1)[-1]] = lfs["oid"]
+            found[prefix + name] = lfs["oid"]
     return found
 
 
@@ -733,7 +747,7 @@ def gather(
     may fetch (`download_not_confirmed` without, or if not even the first file fits in it).
     Just before each file is fetched, its size is charged to that, to the dataset's cap
     (`take(bytes, what)`, given back with `give(bytes)` if it is not fetched after all) and
-    to the free disk (`room(bytes, key, url)`). The taking stops at the
+    to the free disk (`room(bytes, key, url, sha256)`). The taking stops at the
     text limit, or before a file that would pass the confirmed bytes or the cap (saying
     so in the note); it fails only if not even the first file can be taken.
     """
@@ -760,13 +774,13 @@ def gather(
         conversion: str | None = _conversion_revision(dataset_id, should_stop)
     except LabError as error:
         conversion = None
-        notes.append(f"The commit of the Hub's Parquet conversion could not be found ({error.message.rstrip('.')}), so it is not recorded.")
+        notes.append(f"The commit of the Hub's Parquet conversion could not be found ({error.message.rstrip('.')}).")
     listing, partial = _parquet_listing(dataset_id, script, should_stop, config=source.config)
     files = [file for file in listing if file.get("config") == source.config and file.get("split") == source.split]
     if not files:
         raise LabError("hub_no_parquet", _no_conversion(dataset_id, script), "Choose another dataset.", status=409)
-    if conversion is not None:
-        files = [{**file, "url": _at_revision(file["url"], dataset_id, conversion)} for file in files]
+    for file in files:
+        file["url"], file["commit"] = _at_revision(file["url"], dataset_id, conversion)
     large = [file for file in files if file["size"] > FILE_LIMIT]
     listed = sum(file["size"] for file in files)
     # The most that may be fetched: what the person confirmed, whenever they did (even for
@@ -781,11 +795,18 @@ def gather(
     taken_bytes = 0
     downloading = download is not None and (place_all or (bool(large) and source.confirmed_bytes is not None))
     checksums: dict[str, str] = {}
+    checksum_revision = None
     if downloading:
-        checksums = _checksums(dataset_id, conversion or _CONVERSION_BRANCH, source.config, source.split, should_stop)
-        unchecked = [file["filename"] for file in large if file.get("filename") not in checksums]
-        if unchecked:
-            notes.append(f"The Hub published no checksum for {len(unchecked)} of the downloaded files; they were checked against their sizes only.")
+        # Read one immutable tree for a file that will use the download manager.
+        # A digest applies only to the same commit and full path, including when
+        # another conversion has kept the filename but replaced its contents.
+        checksum_revision = next(
+            (file["commit"] for file in files if file["commit"] and (place_all or file["size"] > FILE_LIMIT)),
+            None,
+        )
+        if checksum_revision:
+            checksums = _checksums(dataset_id, checksum_revision, source.config, source.split, should_stop)
+    unchecked = 0
 
     name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}", "hub")
     text_path = resolve_inside(kept, f"{number}-{name}.txt")
@@ -794,6 +815,7 @@ def gather(
     full = False
     stopped: str | None = None  # why the taking ended before the split did, other than the limit
     used = []
+    used_commits: set[str | None] = set()
     for index, file in enumerate(files):
         if should_stop():
             raise fe.FetchStopped
@@ -812,17 +834,19 @@ def gather(
                 stopped = f"Stopped before file {index + 1} of {len(files)}: {error.message}"
                 break
         key = f"{source.config}/{source.split}/{file.get('filename') or index}"
+        downloaded = downloading and (place_all or file["size"] > FILE_LIMIT)
+        sha256 = None
+        if downloaded and checksum_revision and file["commit"] == checksum_revision:
+            sha256 = checksums.get(unquote(urlsplit(file["url"]).path))
         if room is not None:
             try:
-                room(file["size"], key, file["url"])
+                room(file["size"], key, file["url"], sha256)
             except LabError:
                 if give is not None:
                     give(file["size"])
                 raise
         taken_bytes += file["size"]
-        downloaded = downloading and (place_all or file["size"] > FILE_LIMIT)
         if downloaded:
-            sha256 = checksums.get(file.get("filename"))
             name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}-{file.get('filename') or index}", "hub.parquet")
             completed = download(file["url"], file["size"], sha256, label, key, name, None)
             location = {"download": completed, "size": completed.size}
@@ -836,6 +860,10 @@ def gather(
                 if give is not None:
                     give(file["size"])
                 taken_bytes -= file["size"]
+                if isinstance(error, fe.ServerAnswered) and error.answered in (404, 410) and file["commit"]:
+                    raise LabError(error.code, error.message,
+                                   "Make the dataset again to read the current Parquet conversion and its file list.",
+                                   status=error.status) from error
                 if error.code != "hub_file_too_large" or not written:
                     raise
                 stopped = f"Stopped before file {index + 1} of {len(files)}: {error.message} Confirm the split's size to download the rest."
@@ -851,7 +879,10 @@ def gather(
         rows += result["rows"]
         empty += result["empty"]
         written = result["written"]
-        used.append({"url": file["url"], "bytes": file["size"], **({"sha256": checksums[file["filename"]]} if downloaded and file.get("filename") in checksums else {}),
+        used_commits.add(file["commit"])
+        if downloaded and sha256 is None:
+            unchecked += 1
+        used.append({"url": file["url"], "bytes": file["size"], **({"sha256": sha256} if sha256 else {}),
                      **({"downloaded": True} if downloaded else {})})  # fmt: skip
         progress_for("rows", f"{dataset_id} {source.config}/{source.split}")(rows, rows_total)
         if result["full"]:
@@ -868,12 +899,18 @@ def gather(
         notes.insert(0, stopped)
     elif partial and not complete:
         notes.insert(0, "The Hub converted only the start of this split to Parquet files.")
+    if unchecked:
+        files_taken = "file" if unchecked == 1 else "files"
+        notes.append(f"The lab checked {unchecked} downloaded {files_taken} by size alone because no matching checksum was available.")
+    common_commit = used_commits.pop() if len(used_commits) == 1 else None
+    if common_commit is None:
+        notes.append("The files read do not all name a single Parquet commit. Their addresses are recorded below.")
     note = " ".join(notes) or None
     summary = {
         "hub_id": dataset_id,
         "renamed_from": source.id if dataset_id != source.id else None,
         "revision": info.get("sha") if isinstance(info.get("sha"), str) else None,
-        "parquet_revision": conversion,
+        "parquet_revision": common_commit,
         "config": source.config,
         "split": source.split,
         "columns": [name for name, _ in columns],

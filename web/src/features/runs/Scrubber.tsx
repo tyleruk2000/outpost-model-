@@ -18,21 +18,21 @@ export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 /** Controls with their own use for the arrow keys: boxes, menus, sliders, lists of options. */
-const OWN_ARROWS = "input, select, textarea, [contenteditable], [role='listbox'], [role='option'], [role='slider'], [role='application'], [data-own-arrows]";
+const OWN_ARROWS = "input, select, textarea, [contenteditable], [role='listbox'], [role='option'], [role='slider'], [role='application']";
 /** Elements that Space presses. */
 const PRESSED_BY_SPACE = "button, a, summary";
 
 /**
  * Whether the element with focus has its own use for `key`, so the scrubber must
- * stand aside. Only the focused element itself counts, never what it sits in (the
- * page's main area can take focus, from the skip link, and owns no keys). Besides the
+ * stand aside. Editable text and controls that declare their own arrows also own
+ * keys from their descendants. Besides the
  * controls above, anything made focusable on purpose (a tab index of 0 or more) that is
  * not a button or link moves with the arrows: the map, a heatmap, a chart, a table
  * that scrolls sideways.
  */
 export function ownsKey(target: Element | null, key: string): boolean {
   if (!(target instanceof HTMLElement || target instanceof SVGElement)) return false;
-  if (target.closest("[contenteditable='true'], [contenteditable='']") || target.matches(OWN_ARROWS)) return true;
+  if (target.closest("[contenteditable='true'], [contenteditable=''], [data-own-arrows]") || target.matches(OWN_ARROWS)) return true;
   const pressable = target.matches(PRESSED_BY_SPACE);
   const madeFocusable = target.hasAttribute("tabindex") && target.tabIndex >= 0;
   return key === " " ? pressable || madeFocusable : madeFocusable && !pressable;
@@ -167,7 +167,9 @@ export function Scrubber(props: ScrubberProps) {
         <div className="scrubber__loading" role="status">
           <progress className="scrubber__progress" max={loading.of || 1} value={loading.read} aria-label="Steps read" />
           <span>
-            Read {formatCount(loading.read)} of {formatCount(loading.of)} steps; move through those here while the rest arrive.
+            {loading.read === loading.of
+              ? `${steps.length === loading.of ? "All " : ""}${formatCount(steps.length)} ${steps.length === 1 ? "step is" : "steps are"} on the scrubber. Waiting for the remaining views.`
+              : `Read ${formatCount(loading.read)} of ${formatCount(loading.of)} steps; move through those here while the rest arrive.`}
           </span>
         </div>
       ) : null}

@@ -374,6 +374,44 @@ class SavedStep:
             yield name
 
 
+def checkpoint_memory_error(path: Path) -> LabError:
+    return LabError("out_of_memory", f"There was too little memory to load {path.name}.",
+                    "Free some memory or open a smaller checkpoint.", status=503)
+
+
+def checkpoint_io_error(path: Path, error: OSError) -> LabError:
+    if isinstance(error, PermissionError):
+        return LabError("checkpoint_access_denied", f"The lab lacks permission to read {path.name}.",
+                        "Check the file's read permissions and try again.", status=403)
+    if error.errno == errno.ENOMEM:
+        return checkpoint_memory_error(path)
+    return LabError("checkpoint_read_failed", f"The system could not read {path.name}.",
+                    "Check that its storage location is connected and readable, then try again.", status=503)
+
+
+def local_step_mode(path: Path) -> int | None:
+    """The type of a local step's target, including through a link to a regular file."""
+    try:
+        return path.stat().st_mode
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise checkpoint_io_error(path, error) from error
+    except MemoryError as error:
+        raise checkpoint_memory_error(path) from error
+
+
+def open_nonblocking(name, flags):
+    """An opener for local run files which might be replaced before their descriptor is checked."""
+    return os.open(name, flags | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0))
+
+
+def require_regular_step(path: Path, mode: int) -> None:
+    if not stat.S_ISREG(mode):
+        raise LabError("checkpoint_unreadable", f"The saved step {path.name} is not a regular file.",
+                       "Open another checkpoint.")
+
+
 @contextmanager
 def open_step(local_run: Path, folder: str, step: int):
     """Pin the archived file while its consumer reads it, including a delayed kind.load."""
@@ -385,7 +423,13 @@ def open_step(local_run: Path, folder: str, step: int):
             _check_run(local_run)
             state = _state(local_run)
             if not state or not state["archived"]:
-                saved = SavedStep(local_run / folder / name)
+                path = local_run / folder / name
+                mode = local_step_mode(path)
+                if mode is None:
+                    raise LabError("checkpoint_not_found", f"The saved file for step {step} is missing.",
+                                   "Choose one of the run's saved checkpoints.", status=404)
+                require_regular_step(path, mode)
+                saved = SavedStep(path)
             else:
                 try:
                     archive = stack.enter_context(_archive(local_run, state))

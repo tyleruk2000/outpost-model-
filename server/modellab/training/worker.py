@@ -14,9 +14,8 @@ machine is doing (`modellab/hardware.py`) to the run's `hardware.jsonl` and publ
 each row. It reads only the step the run has reported; the training loop knows
 nothing of it. It also guards the disk: below three checkpoints' worth of free space the
 run is warned about (`run.warning`, once), and below two it is stopped as a person's
-stop would (its last save still fits, with one to spare), with a `disk_low` error. A
-run that fails with its disk out of space (judged by the free space left when it
-fails, since PyTorch's save does not say why it failed) ends the same way. A run
+stop would, with a `disk_low` error. A run that reports exhausted space or quota,
+or fails with less than one checkpoint’s worth of space free, ends the same way. A run
 stopped either way does not hand over to the
 next queued run, which would only fill the same disk: the queue waits until a run is
 next started or carried on, or the lab next starts.
@@ -29,11 +28,14 @@ next queued run. Pausing does not: a paused run still holds its place.
 
 import errno
 import logging
+import math
 import threading
 import time
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import uuid4
 
 import torch
 from torch import Tensor
@@ -43,6 +45,7 @@ from modellab.config import pick_device
 from modellab.datasets.encoded import token_source
 from modellab.datasets.provenance import trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
+from modellab.datasets.store import using_dataset
 from modellab.errors import LabError
 from modellab.events import EventBus
 from modellab.kinds import registry
@@ -183,7 +186,7 @@ def checkpoint_estimate(kind: ModelKind, config: dict, inputs: TrainInputs) -> i
     return disk["checkpoint_bytes"] // disk["checkpoints"]
 
 
-def is_disk_full(error: BaseException) -> bool:
+def _disk_errno(error: BaseException) -> int | None:
     """Whether `error`, or an error it was raised from, is the disk (or the person's
     disk quota) running out of space."""
     seen: set[int] = set()
@@ -191,9 +194,14 @@ def is_disk_full(error: BaseException) -> bool:
     while current is not None and id(current) not in seen:
         seen.add(id(current))
         if isinstance(current, OSError) and current.errno in (errno.ENOSPC, errno.EDQUOT):
-            return True
+            return current.errno
         current = current.__cause__ or current.__context__
-    return False
+    return None
+
+
+def is_disk_full(error: BaseException) -> bool:
+    """Whether the operating system reported exhausted space or disk quota."""
+    return _disk_errno(error) is not None
 
 
 def error_info(error: BaseException) -> dict:
@@ -235,8 +243,65 @@ def mark_interrupted_runs(store: RunStore) -> None:
     """
     store.clear_temporary_files()
     for run in store.list():
-        if run.status in ("running", "paused"):
-            store.set_status(run.id, "interrupted")
+        previous = run.hardware_summary if isinstance(run.hardware_summary, dict) else {}
+        old_interruption = run.status == "interrupted" and not previous.get("duration_incomplete")
+        if run.status not in ("running", "paused") and not old_interruption:
+            continue
+        device = run.config.get("device") or "auto"
+        if device == "auto":
+            device = "unknown"
+        try:
+            active, resolved = store.hardware_session(run.id)
+            if old_interruption and active is not None:
+                continue  # already recovered using its recorded session id
+            device = resolved or device
+            summary = _interrupted_summary(store, run, active, device)
+        except (LabError, OSError, ValueError, AttributeError, TypeError):
+            logger.exception("Could not read the recorded time of interrupted run %s", run.id)
+            summary = {**(previous or hardware.summarise([], [], device, 0)),
+                       "device": device, "duration_incomplete": True}
+        # Save the count and the status together so restarting recovery is safe.
+        store.update_status(run.id, {"status": "interrupted", "error": None, "hardware_summary": summary})
+
+
+def _interrupted_summary(store: RunStore, run: RunInfo, active: str | None, device: str) -> dict:
+    """Recover only the interrupted sampler's observed elapsed seconds. Nothing
+    records the time from its final reading to the crash or the restart."""
+    previous = run.hardware_summary if isinstance(run.hardware_summary, dict) else {}
+    rows = store.read_hardware(run.id)
+    last = rows[-1] if rows else {}
+    counted = previous.get("session")
+    duration = float(previous.get("duration_s") or 0)
+    if active and active == counted:
+        return previous  # the summary reached disk before the final status did
+
+    # Before launches kept a session id, a retained counted marker identifies
+    # the earlier sessions. A rewind can remove that marker: then abstain.
+    after_counted = not previous
+    elapsed_by_session = {}
+    for row in rows:
+        session = row.get("session")
+        if not isinstance(session, str):
+            continue
+        if not active and session == counted:
+            after_counted = True
+            elapsed_by_session.clear()
+            continue
+        if (active and session != active) or (not active and not after_counted):
+            continue
+        elapsed = row.get("elapsed_s")
+        if isinstance(elapsed, (int, float)) and math.isfinite(elapsed) and elapsed >= 0:
+            elapsed_by_session[session] = max(elapsed_by_session.get(session, 0), elapsed)
+    duration += sum(elapsed_by_session.values())
+    if device == "unknown" and active and last.get("session") == active and "gpu" in last:
+        gpu = last["gpu"]
+        if gpu is None:
+            device = "cpu"
+        elif isinstance(gpu, dict) and gpu.get("kind") in ("mps", "cuda"):
+            device = gpu["kind"]
+    steps = [row for row in store.read_metrics(run.id) if row.get("type") == "run.step"]
+    return {**hardware.summarise(rows, steps, device, duration), "session": last.get("session"),
+            "duration_incomplete": True}
 
 
 @dataclass
@@ -299,8 +364,7 @@ class TrainingWorker:
             return self._run_id
 
     def shares_cpu_generator(self) -> bool:
-        """Whether a run is training (or paused) on the CPU with dropout now, and so
-        draws from PyTorch's global CPU generator between its steps."""
+        """Whether this kind may use the CPU dropout generator without the GPT's lock."""
         with self._changed:
             return self._run_id is not None and self._run_uses_cpu_dropout
 
@@ -538,6 +602,12 @@ class TrainingWorker:
         records why) rather than raised, so the caller still learns of every run made
         (an experiment still records both of its runs).
         """
+        with ExitStack() as readers:
+            for dataset_id in dict.fromkeys(new.config["dataset_id"] for new in runs if isinstance(new.config.get("dataset_id"), str)):
+                readers.enter_context(using_dataset(self.data_dir, dataset_id))
+            return self._create_runs(runs)
+
+    def _create_runs(self, runs: list[NewRun]) -> list[RunInfo]:
         kinds = [registry.get(new.kind) for new in runs]
         devices = [
             resolve_device(new.config, model_parameters(kind, new.config, new.inputs))
@@ -623,10 +693,12 @@ class TrainingWorker:
                 kind.validate(run.config, *inputs.sizes())
                 device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
             except Exception as caught:  # whatever stops this run, the next may still start
-                logger.warning("Queued run %s cannot start: %s", run_id, caught)
                 with self._changed:
                     self._release_claim()
+                    if self._closing or self._run_id is not None:
+                        return
                     if self._still_claimed(run_id, queued_at):
+                        logger.warning("Queued run %s cannot start: %s", run_id, caught)
                         self._record_failure_quietly(run_id, caught)
                 continue
             with self._changed:
@@ -722,7 +794,9 @@ class TrainingWorker:
         # this returns, because recording the end takes `_changed`, which is held here.
         self._run_id = run_id
         dropout = run.config.get("dropout")
-        self._run_uses_cpu_dropout = device == "cpu" and isinstance(dropout, int | float) and dropout > 0
+        # The handwritten GPT fences its CPU dropout draws. Other kinds may use
+        # the shared generator while One step is borrowing it.
+        self._run_uses_cpu_dropout = kind.id != "gpt" and device == "cpu" and isinstance(dropout, int | float) and dropout > 0
         self._paused = False
         self._stop_requested = False
         self._stop_seen = False
@@ -732,7 +806,8 @@ class TrainingWorker:
         self._step_now = resume_step or 0
         try:
             # A warning from an earlier session (the disk was low) is for that session.
-            self.store.update_status(run_id, {"warning": None})
+            session = uuid4().hex
+            self.store.update_status(run_id, {"warning": None, "hardware_session": session, "hardware_device": device})
             self._set_status(run_id, "running")
             # A daemon thread does not keep the process alive if the app dies without
             # shutting down; the run is then marked interrupted when the lab next starts.
@@ -746,10 +821,10 @@ class TrainingWorker:
             logger.exception("Run %s could not start", run_id)
             self._record_failure_quietly(run_id, caught)
             raise
-        self._sampler = self._start_sampler(kind, run, device, inputs)
+        self._sampler = self._start_sampler(kind, run, device, inputs, session)
 
     def _start_sampler(
-        self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs
+        self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, session: str
     ) -> hardware.HardwareSampler | None:
         """Start recording what the machine does while `run` trains; None (and the run
         trains unwatched) if that cannot start. Call with `_changed` held."""
@@ -775,6 +850,7 @@ class TrainingWorker:
                 self.bus.publish(row)
 
             sampler = hardware.HardwareSampler(run_id, device, self.store.root / run_id, lambda: self._step_now, record)
+            sampler.session = session
             sampler.start()
             return sampler
         except Exception:
@@ -804,7 +880,7 @@ class TrainingWorker:
             ),
             "hint": (
                 "Free some space (delete snapshots or runs you no longer need). If less than two "
-                "checkpoints' worth is left, the run saves one last checkpoint and stops by itself."
+                "checkpoints' worth is left, the lab requests a stop so the run can save its progress."
             ),
         }
         self.store.update_status(run_id, {"warning": warning})
@@ -849,7 +925,7 @@ class TrainingWorker:
         """The background thread: train, then record how the run ended."""
         run_id = ctx.run.id
         error = None
-        disk_full: str | None = None
+        disk_full: dict | None = None
         began = time.monotonic()
         try:
             kind.train(ctx)
@@ -915,31 +991,34 @@ class TrainingWorker:
         # with the lock released: its inputs load while requests carry on.
         self._hand_over_safely()
 
-    def _ran_out_of_disk(self, run_id: str, error: BaseException) -> str | None:
-        """Whether the run that failed with `error` failed because its disk is full: the
-        error says so (an `OSError` out of space), or less than one checkpoint's worth
-        is free where the run's folder is. PyTorch's own save on a full disk raises a
-        plain RuntimeError ("unexpected pos ..."), with no sign of the cause, so the
-        disk itself is asked. Returns why, for the error's detail, or None."""
-        if is_disk_full(error):
-            return f"{type(error).__name__}: {error}"
+    def _ran_out_of_disk(self, run_id: str, error: BaseException) -> dict | None:
+        """Keep a reported space error distinct from a low-space reading after failure."""
+        detail = f"{type(error).__name__}: {error}"
+        reported = _disk_errno(error)
+        if reported is not None:
+            reason = "the disk quota was reached" if reported == errno.EDQUOT else "there was no space left"
+            return {"message": f"Training stopped because the system reported {reason}.", "detail": detail}
         try:
             size = self._checkpoint_bytes()
             free = self._destination_free(run_id)
         except Exception:
+            logger.exception("Could not check free space after run %s failed", run_id)
             return None
-        if size and free is not None and free < size:
-            return (
-                f"{type(error).__name__}: {error} (with {hardware.gigabytes(free)} free, "
-                f"less than one checkpoint, {hardware.gigabytes(size)})"
-            )
+        if free is None:
+            logger.warning("Could not measure free space after run %s failed", run_id)
+        elif size and free < size:
+            try:
+                location = self._weights_disk(run_id)
+            except Exception:
+                logger.exception("Could not read the saved-weights location name after run %s failed", run_id)
+                location = "the saved-weights location"
+            return {"message": f"Training failed with less than one checkpoint’s worth of space free on "
+                               f"{location} ({hardware.gigabytes(free)} free).",
+                    "detail": detail}
         return None
 
-    def _low_disk_error(self, run_id: str, low_disk: dict | None, detail: str | None = None) -> dict:
-        """The `disk_low` error a run stopped for the disk ends with: what was free (the
-        guard's message, or that a save ran out of space), what to do, which depends on
-        whether it has a checkpoint to carry on from, and as `detail` the error that
-        stopped it, if one did."""
+    def _low_disk_error(self, run_id: str, low_disk: dict | None, failure: dict | None = None) -> dict:
+        """Describe the disk reading or operating system error and the available recovery."""
         try:
             checkpoints = self.store.get(run_id, measure=False).checkpoints
         except Exception:
@@ -952,11 +1031,8 @@ class TrainingWorker:
             f"Free some space (delete snapshots or runs you no longer need), {then}. "
             "Runs waiting in the queue stay queued until a run is next started or carried on."
         )
-        found = low_disk or {
-            "code": "disk_low",
-            "message": f"Training stopped: {self._weights_disk(run_id)} ran out of space while it was saving.",
-        }
-        return {**found, "hint": hint, **({"detail": detail} if detail else {})}
+        found = failure or low_disk or {"message": f"Space is low on {self._weights_disk(run_id)}."}
+        return {**found, "code": "disk_low", "hint": hint}
 
     def _record_summary(self, run_id: str, device: str, seconds: float, session: str | None = None) -> None:
         """Write the run's hardware summary, from all its hardware rows and steps; the
@@ -965,8 +1041,14 @@ class TrainingWorker:
         earlier = self.store.get(run_id, measure=False).hardware_summary or {}
         duration = float(earlier.get("duration_s") or 0.0) + seconds
         steps = [row for row in self.store.read_metrics(run_id) if row.get("type") == "run.step"]
-        summary = hardware.summarise(self.store.read_hardware(run_id), steps, device, duration)
-        self.store.update_status(run_id, {"hardware_summary": {**summary, "session": session}})
+        rows = self.store.read_hardware(run_id)
+        summary = hardware.summarise(rows, steps, device, duration)
+        if earlier.get("duration_incomplete"):
+            summary["duration_incomplete"] = True
+        # When no new reading was written, the last retained row still belongs
+        # to a session already counted, including after a rewind.
+        summary["session"] = rows[-1].get("session") if rows else session
+        self.store.update_status(run_id, {"hardware_summary": summary})
 
     @staticmethod
     def _quietly(call, *args) -> None:

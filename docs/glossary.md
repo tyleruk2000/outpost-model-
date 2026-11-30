@@ -5,9 +5,17 @@ that explains it properly. A name in brackets after a heading is another name th
 thing goes by, or the setting's name in a run's config. Settings on the Train screen are
 marked *(setting)*.
 
+### Ablation (switching parts off)
+
+An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md).
+
 ### Access token
 
 A secret used to sign in to Model lab from another computer. The lab prints it on the first start in network mode. It grants access to the lab, including the ability to change or erase its data. See [running on another machine](running-on-another-machine.md).
+
+### Activation function
+
+A mathematical transformation applied after a neuron's weighted sum and bias. A nonlinear function lets a stack of layers represent relationships that a single linear calculation cannot. This lab's GPT uses GELU. See [neurons](concepts/neurons.md).
 
 ### Activations
 
@@ -25,13 +33,11 @@ by the square root of the second, plus weight decay. See
 
 ### Adapter (model adapter)
 
-How Explore and Chat talk to a trained model of any kind: tokenise, describe its shape,
-run a forward pass and return its insides. See
-[adding a model kind](adding-a-model-kind.md).
+In the lab's code, an interface through which Explore and Chat tokenise, describe and call a trained model. In fine-tuning, an adapter can instead mean a small set of learned extra parameters, such as LoRA weights used with a matching base model. These are different meanings. See [adding a model kind](adding-a-model-kind.md) and [standard tools](standard-tools.md).
 
 ### API (application programming interface)
 
-An agreed way for one program to ask another to do something. The lab’s chat API lets a program on the same machine list models and request a continuation.
+An agreed way for one program to ask another to do something. The lab’s optional chat API lets a program list models and request a continuation. An SSH tunnel can reach the lab’s loopback listener from another computer, with access controlled by the SSH login. A direct non-loopback call requires network mode and a Bearer token. See [calling the chat API](chat-and-generation.md#call-the-chat-api) and [using an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel).
 
 ### Application stack
 
@@ -73,6 +79,14 @@ each token (column); each row sums to 1 and everything above the diagonal is 0. 
 
 The part of an application that handles requests, reads or writes data, and returns results. In this lab, FastAPI handles HTTP requests and calls the Python code that trains and runs models.
 
+### Bandwidth
+
+How much data a connection or memory system can transfer per second. Moving weights and activations can limit a calculation even when the processor can do the arithmetic quickly. The lab's storage test measures a particular file operation, not every part of the hardware's bandwidth. See [GPU infrastructure](concepts/gpu-infrastructure.md).
+
+### Base model
+
+The model whose existing weights you begin with when adapting it. A LoRA adapter needs its matching base model and tokeniser to produce predictions. The outside-app example first trains a small base locally; a compatible pretrained base is a separate input. See [standard tools](standard-tools.md).
+
 ### Baseline
 
 A reference result or simple system used to judge whether a change improves a task. Compare using the same evaluation. See [the learning path](learning-path.md).
@@ -93,6 +107,14 @@ other batches with that seed. See [loss and gradients](concepts/loss-and-gradien
 *(setting)* How many windows of text each step learns from. A bigger batch gives a
 steadier direction and a slower step. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### Bias
+
+A learned additive offset in a calculation such as a neuron: multiply inputs by weights, add those products, then add the bias. This use of the word is different from social bias or biased evaluation data. See [neurons](concepts/neurons.md).
+
+### Bind address
+
+The network address on which a server listens for connections. This is separate from the Host header names it accepts and from who is allowed to sign in. See [running on another machine](running-on-another-machine.md).
 
 ### Bit (bits)
 
@@ -157,15 +179,15 @@ A continuation generated from the messages a program sends to a model. The lab r
 
 A rule that converts a list of messages and roles into the sequence of text or tokens a particular model expects. The lab can read a supported conversation column as text when building a dataset.
 
-### Checkpoints and snapshots (`checkpoint_location_id`)
-
-The storage setting that chooses where this run writes its saved model weights. The lab keeps the local run record so its results can still be read when the drive is away.
-
 ### Checkpoint
 
 A saved copy of a run at one step: the weights, the optimiser's running averages and
 where the random batches had got to. Explore and Chat open checkpoints. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### Checkpoints and snapshots (`checkpoint_location_id`)
+
+The storage setting that chooses where this run writes its saved model weights. The lab keeps the local run record so its results can still be read when the drive is away.
 
 ### Checksum (SHA-256)
 
@@ -181,10 +203,18 @@ in front, or a single whitespace character. Merges never cross a chunk's edge. S
 
 A model that predicts a category for an input, such as a topic label for a document. See [the learning path](learning-path.md).
 
+### Cleaning funnel
+
+The passage counts before and after each selected cleaning step, in the order the lab applied them. A step can change text while leaving the number of passages unchanged.
+
 ### Configuration (configurations)
 
 One version of a dataset on the Hugging Face Hub, such as one language of a
 multilingual corpus; each has its own columns and splits. A Hub source names one.
+
+### Container
+
+A running application with its packaged files and dependencies in an isolated environment. Docker uses Linux containers here; on a Mac they run in a Linux virtual machine. The lab's data belongs in a persistent volume rather than the container's disposable files. See [Docker](docker.md).
 
 ### Context engineering
 
@@ -217,10 +247,6 @@ The loss: minus the natural log of the probability the model gave to the right n
 token, averaged over every position. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
-### Cleaning funnel
-
-The passage counts before and after each selected cleaning step, in the order the lab applied them. A step can change text while leaving the number of passages unchanged.
-
 ### CSV (comma-separated values)
 
 A text table with named columns and a row for each record. The dataset reader takes the values from the column you select.
@@ -228,6 +254,10 @@ A text table with named columns and a row for each record. The dataset reader ta
 ### CUDA
 
 A platform used by PyTorch to run supported operations on NVIDIA GPUs. Availability depends on the installed hardware and software. See [the learning path](learning-path.md).
+
+### Data parallelism
+
+Running copies of a model on different devices with different parts of a training batch, then combining the gradients for an update. Other techniques can also divide the model and its saved training state. Model lab does not run distributed training. See [GPU infrastructure](concepts/gpu-infrastructure.md).
 
 ### Dataset (`dataset_id`)
 
@@ -273,6 +303,10 @@ the CPU. See [the architecture](architecture.md).
 
 A generative model trained to reverse a noising process. Image and audio diffusion are not implemented by this text lab. See [the learning path](learning-path.md).
 
+### Direct attribution
+
+The lab's decomposition of one token's final score into contributions from the residual stream's parts, using the final normalisation from that forward pass. It describes that calculation; changing a part can also change later calculations and the normalisation. See [attribution and ablation](concepts/attribution-and-ablation.md).
+
 ### Direct effect (direct, direct contribution)
 
 What one part of the model (a head, an MLP, the embeddings) adds to a score straight
@@ -283,6 +317,10 @@ Compare [total effect](#total-effect). See [the residual stream](concepts/residu
 ### Disk reserve
 
 Space the lab keeps free when deciding whether a download fits. The download plan also accounts for bytes that other downloads still have to write. See [Downloads and tasks](downloads-and-tasks.md).
+
+### Docker
+
+A tool for building application images and running them as containers. It is an optional way to run Model lab. A direct Mac installation can use the Apple GPU; the Linux container on a Mac cannot. See [Docker](docker.md).
 
 ### DOCX
 
@@ -304,6 +342,10 @@ table. See [embeddings](concepts/embeddings.md).
 How spread out a row of probabilities is: `-Σ p ln p`, in nats. 0 when all of it is on
 one entry; `ln n` when it is spread evenly over `n`. The timeline charts it for one
 attention head's row, step by step. See [attention](concepts/attention.md).
+
+### EOS (end-of-sequence token)
+
+A special token that marks an end boundary. A model learns its likelihood from examples, and a generation program can stop when it selects that token. The standard-tools example uses an EOS token; the lab's character and byte-pair tokenisers do not automatically provide the same stopping convention. See [standard tools](standard-tools.md).
 
 ### Epoch
 
@@ -364,6 +406,10 @@ made, so later steps draw as they would have. See [sampling](concepts/sampling.m
 
 The part of an application a person interacts with. The lab’s React frontend takes input, requests results from the backend, and displays them.
 
+### Frozen weights
+
+Model parameters excluded from an optimiser's updates. In the LoRA example, the original model weights stay unchanged while added parameters learn; computation still passes through the original layers. See [standard tools](standard-tools.md).
+
 ### Gated dataset (gated)
 
 A dataset on the Hugging Face Hub whose owners ask each person to accept their terms
@@ -372,9 +418,7 @@ the lab does not use yet, so it only links to the dataset's page.
 
 ### GELU
 
-The smooth bend in the feed-forward layer, roughly "keep positive numbers, squash
-negative ones"; without a bend, two linear layers would be no better than one. See
-[the residual stream](concepts/residual-stream.md).
+The nonlinear activation used in this GPT's MLP: `GELU(x) = x × Φ(x)`, where `Φ(x)` is the standard normal cumulative probability at `x`. It smoothly scales the input; small negative inputs can remain negative. The checkpoint lesson shows its actual input and output. See [neurons](concepts/neurons.md).
 
 ### Generation loop
 
@@ -418,13 +462,29 @@ The threads a processor can run at once. Many processors run two on each physica
 core, so they have twice as many hardware threads as cores. The run page's processor
 use counts 100% as every hardware thread busy.
 
+### Held-out documents
+
+Whole documents kept out of the training set for evaluation. The same document, including identical copies under different names, must not appear on both sides of that split. The standard-tools example removes exact duplicates before splitting; the lab's ordinary dataset split instead holds back the end of each file. See [standard tools](standard-tools.md).
+
 ### Histogram
 
 A chart that groups measurements into ranges and shows how many fall in each range. A line-length histogram counts lines by their length in characters.
 
+### Host (host computer)
+
+The computer running a service or container. A browser may be on a different computer. In an HTTP request, the Host header names the server the request is intended for; it is not a sign-in credential. See [running on another machine](running-on-another-machine.md).
+
+### Image (container image)
+
+The packaged application files used to start a container, including its dependencies. An image is separate from the lab's datasets and trained model weights stored in its data volume. See [Docker](docker.md).
+
 ### Inference
 
 Using trained model weights to calculate a prediction. In this lab, inference does not update those weights. See [the learning path](learning-path.md).
+
+### Instruction tuning
+
+Further training on examples that pair a request with a desired response, so a model practises following that kind of instruction. Plain next-token training on documents is a different data setup. The standalone LoRA example trains on local text and does not itself provide an instruction dataset. See [standard tools](standard-tools.md).
 
 ### JSON lines (JSONL)
 
@@ -440,21 +500,23 @@ contain?". See [attention](concepts/attention.md).
 The keys and values attention made for earlier tokens, kept between generation steps so
 each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
 
-### Logarithmic scale (log scale)
-
-A scale on which equal distances represent equal ratios. On a word-frequency
-plot with logarithmic axes, moving one rank to twice that rank covers the same
-horizontal distance wherever you start.
-
 ### Largest gradient (the weight with the largest gradient)
 
 In One step, the weight whose update is written out unless you choose another: of
 every weight in the model, the one whose gradient is largest in size. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Latency
+
+The elapsed time to finish an operation, such as producing a first token or a complete reply. Throughput counts completed work per unit of time; a system can improve one without improving the other. See [GPU infrastructure](concepts/gpu-infrastructure.md).
+
 ### Layer norm (No layer norm, `use_layer_norm`)
 
-Rescaling each token's vector to mean 0 and spread 1, then applying a learned scale and
-shift, before each part of a block and at the end (`ln_1`, `ln_2`, `ln_f`). The
+Subtracting the mean of each token's vector and dividing by the square root of its
+variance plus a small positive number, epsilon. Epsilon keeps the divisor positive
+even when all entries are equal. Before the learned scale and shift, a constant
+vector has spread zero. The spread approaches one when the variance is large
+compared with epsilon. The lab uses layer norm before each part of a block and at
+the end (`ln_1`, `ln_2`, `ln_f`). The
 [break-it switch](#break-it-switches-break-it) No layer norm leaves all three out. See
 [the residual stream](concepts/residual-stream.md).
 
@@ -475,6 +537,12 @@ A program some Hugging Face datasets need to run to produce their data. The lab 
 runs a dataset's code: it reads only the Parquet files the Hub has converted the data
 into, so a dataset with a script and no conversion cannot be used.
 
+### Logarithmic scale (log scale)
+
+A scale on which equal distances represent equal ratios. On a word-frequency
+plot with logarithmic axes, moving one rank to twice that rank covers the same
+horizontal distance wherever you start.
+
 ### Logical bytes
 
 The number of bytes that the batch builder asks for when reading token windows for weight updates. Evaluation reads are included in evaluation time and excluded from the logical byte count. Overlapping inputs and targets count twice. The operating system can serve repeated requests from memory, so physical storage traffic can differ.
@@ -493,6 +561,10 @@ through the model, to see what it would guess if it stopped there. See
 ### Loopback
 
 A network address that points back to the same machine. A program connecting to the lab at 127.0.0.1 is connecting to the machine where that program runs.
+
+### LoRA (low-rank adaptation)
+
+A fine-tuning method that keeps the original weights fixed and learns a smaller pair of matrices whose product supplies an update to selected weight matrices. An adapter is not a complete model on its own. See the real local [standard-tools example](standard-tools.md).
 
 ### Loss
 
@@ -537,6 +609,10 @@ The PyTorch backend for supported Apple GPUs. A device being detected does not e
 
 A model with more than one kind of input or output, such as text and images. The current scratch lab models text only. See [the learning path](learning-path.md).
 
+### Named volume
+
+Storage managed by Docker independently of one container's lifetime. Model lab's default volume holds its data at /data inside the container. Replacing a container preserves the volume; explicitly removing the volume removes its contents. See [Docker and backups](docker.md#keep-and-back-up-your-data).
+
 ### Nat (nats)
 
 The unit of surprise and of the loss, since both use the natural logarithm: a token
@@ -547,13 +623,13 @@ given probability `p` costs `−ln p` nats. One nat is about 1.443 bits. See [lo
 The tokens whose embedding rows point most nearly the same way as a chosen token's, by
 cosine similarity. See [embeddings](concepts/embeddings.md).
 
-### Network-attached storage (NAS)
-
-A device that shares files across a network. Mount the shared folder on the computer running Model lab, then add its path on Storage. A connection can slow down or a file may already be in memory. The speed test measures what happened during one test.
-
 ### Network mode
 
 A startup setting that lets other computers use the lab through its network address. People sign in with the lab’s access token and choose server-side folders from the roots shared at startup. See [running on another machine](running-on-another-machine.md).
+
+### Network-attached storage (NAS)
+
+A device that shares files across a network. Mount the shared folder on the computer running Model lab, then add its path on Storage. A connection can slow down or a file may already be in memory. The speed test measures what happened during one test.
 
 ### Neuron
 
@@ -600,6 +676,10 @@ stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md)
 One of the numbers the model learns; the lab counts them for each model. "Weight" is
 used loosely for any of them. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Parameter-efficient fine-tuning (PEFT)
+
+Adapting a model by updating a smaller set of parameters than full fine-tuning would. LoRA is one method, and PEFT is also the name of the library used by the standalone example. The base model and intermediate calculations still require memory. See [standard tools](standard-tools.md).
+
 ### Parquet
 
 A columnar file format for tables. Values belonging to one column are stored together within each group of rows. A reader can select the columns it needs. The lab uses rows for passages of training and validation text.
@@ -619,10 +699,18 @@ paused run go on from there. Neither saves or reloads anything. See
 `e` to the mean loss: a perplexity of 5 means the model was, on average, as unsure as
 if choosing evenly among 5 tokens. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Pipeline parallelism
+
+Placing different groups of model layers on different devices and passing intermediate results between them. Several small batches can move through different stages at the same time. This is described in the guide, not implemented by the lab's worker. See [GPU infrastructure](concepts/gpu-infrastructure.md).
+
 ### Polysemantic
 
 Said of a neuron that fires for several unrelated things. Most neurons in a small
 model are, so a neuron's top passages rarely add up to one tidy meaning. See [the residual stream](concepts/residual-stream.md).
+
+### Port (published port)
+
+A number used to reach a listening service at a network address. Docker's published-port mapping forwards a host port to a port inside the container. Publishing only on 127.0.0.1 limits that mapping to the host's loopback address, subject to the Docker version caveat in the guide. See [Docker](docker.md).
 
 ### Position embedding (`pos_emb`, No position embeddings, `use_position`)
 
@@ -635,14 +723,14 @@ embeddings builds a model without the table. See [embeddings](concepts/embedding
 A starting point for the model's shape and learning rate: Tiny, Small or Medium. Every
 field can still be changed. See [the optimiser](concepts/optimiser-and-learning-rate.md).
 
+### Private dataset
+
+A dataset marked as containing private writing. The lab records the mark on runs trained on it so it can warn before sharing. A model can reproduce words from its training data.
+
 ### Query
 
 The vector a token uses to look for matches among the keys in attention: "what am I
 looking for?". See [attention](concepts/attention.md).
-
-### Private dataset
-
-A dataset marked as containing private writing. The lab records the mark on runs trained on it so it can warn before sharing. A model can reproduce words from its training data.
 
 ### Raises and lowers (raises, lowers)
 
@@ -656,7 +744,13 @@ A model that predicts a numerical value rather than a category or a generated to
 
 ### ReLU
 
-A nonlinear function that returns its input when positive and zero otherwise. The learning path uses it in a toy neuron; this lab’s GPT uses GELU. See [the learning path](learning-path.md).
+A nonlinear activation function that returns its input when positive and zero otherwise. It is another real activation choice; this lab's GPT and checkpoint lesson use GELU. See [neurons](concepts/neurons.md).
+
+### Reply budget (maximum new tokens)
+
+The most new tokens a single reply may write. Chat can end sooner at a newline,
+when you press Stop or when the request fails. The context window separately limits
+the input to each prediction. See [Chat and generation](chat-and-generation.md#context-and-reply-budget).
 
 ### Residual stream (residual connections, No residual connections, `use_residual`)
 
@@ -678,6 +772,10 @@ samples and checkpoints. See [the architecture](architecture.md).
 ### Runtime
 
 The program that executes a model using its saved weights and settings to produce a prediction. See the [checkpoint export experiment](export-for-ollama.md).
+
+### Safetensors
+
+A file format for storing tensors such as model weights without deserialising Python pickle objects. Architecture configuration and tokeniser files are still needed to use those weights correctly. See [standard tools](standard-tools.md).
 
 ### Sample
 
@@ -703,14 +801,18 @@ See [the data pipeline](data-pipeline.md#5-the-loader).
 *(setting)* How many steps between checkpoints; one is also saved at the last step and
 when a run is stopped. See [loss and gradients](concepts/loss-and-gradients.md).
 
-### Sequential read or write
-
-Reading or writing the bytes of a file in order. Storage reports sequential transfer speed in megabytes per second. Its separate random-read measurement times fetching short pieces from different positions.
-
 ### Seed (`seed`)
 
 *(setting)* The number random draws start from, so the same settings give the same
 starting weights, batches or text. See [sampling](concepts/sampling.md).
+
+### Sequential read or write
+
+Reading or writing the bytes of a file in order. Storage reports sequential transfer speed in megabytes per second. Its separate random-read measurement times fetching short pieces from different positions.
+
+### Sharding
+
+Dividing data or model state into separate pieces. Dataset shards split stored examples; distributed training can shard weights, gradients or optimiser state across devices. The word does not mean that a single-device run is distributed. See [the data pipeline](data-pipeline.md) and [GPU infrastructure](concepts/gpu-infrastructure.md).
 
 ### Snapshot every (`snapshot_interval`)
 
@@ -754,10 +856,18 @@ of the context before the conversation. The lab's own chat has none; its
 OpenAI-compatible API puts any system messages first, as plain lines. See
 [context](concepts/context.md).
 
+### Task evaluation
+
+Testing a model on the job an application needs it to perform, using suitable examples and measures. Low next-token loss alone does not establish correct answers, good retrieval or reliable instruction following. See [standard tools](standard-tools.md).
+
 ### Temperature
 
 The number scores are divided by before softmax: below 1 sharpens the probabilities,
 above 1 flattens them, 0 is greedy. See [sampling](concepts/sampling.md).
+
+### Tensor parallelism
+
+Dividing a tensor operation, such as a large matrix multiplication, across devices. The devices must exchange intermediate results, so communication bandwidth and latency matter as well as arithmetic speed. See [GPU infrastructure](concepts/gpu-infrastructure.md).
 
 ### Test set
 
@@ -809,14 +919,14 @@ it reacts to its absence too, so it can be far larger or smaller than the part's
 The first 90% of each file of a dataset: the text the model trains on, and the tokeniser
 is trained on. See [loss and gradients](concepts/loss-and-gradients.md).
 
-### Training token files (`token_location_id`)
-
-The files of token numbers a run reads for its training and validation batches. Putting these files on a second drive leaves the original text where it was.
-
 ### Training steps (`steps`)
 
 *(setting)* How many optimiser updates the run makes. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### Training token files (`token_location_id`)
+
+The files of token numbers a run reads for its training and validation batches. Putting these files on a second drive leaves the original text where it was.
 
 ### Unembedding (output projection, `head`)
 
@@ -824,15 +934,24 @@ The last step of the model: the final layer norm, then a projection from `C` num
 one score per token, sharing its weights with the token embedding. See
 [the residual stream](concepts/residual-stream.md).
 
+### Unified memory
+
+Physical memory shared by the CPU and GPU, as on Apple Silicon. The processes and devices still have allocation limits and may make separate copies; adding reported CPU and GPU figures can double-count shared memory. See [GPU infrastructure](concepts/gpu-infrastructure.md).
+
 ### Uniform level
 
-The loss of a guess spread evenly over the whole vocabulary: `ln V` at every token. A
-model whose loss is above it does worse than knowing nothing. See [loss and gradients](concepts/loss-and-gradients.md).
+Also called the uniform reference. Giving every token equal probability scores
+`ln V`, where `V` is the vocabulary size. A lower loss beats that reference on the
+measured positions. See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Unknown token
 
 Id 0 of the character tokeniser, shown as `�`: any character not seen in the training
 text. BPE has none. See [tokens](concepts/tokens.md).
+
+### UTF-8
+
+A way to encode Unicode text as bytes. A Unicode code point uses one to four bytes, so a byte-pair token can hold only part of it. Decoding the complete sequence of token bytes can recover a character even when an individual piece shows a replacement mark. See [tokens](concepts/tokens.md).
 
 ### Validation split (validation)
 
@@ -884,6 +1003,10 @@ Using the token embedding table as the output projection too, so a token's row b
 reads it in and scores it as the next token. The
 [break-it switch](#break-it-switches-break-it) No weight tying gives the projection its
 own weights. See [embeddings](concepts/embeddings.md).
+
+### Weighted sum
+
+The sum of input values multiplied by their corresponding weights. The checkpoint lesson shows this sum before the separate bias is added; its full table lists every product. See [neurons](concepts/neurons.md).
 
 ### Width (`n_embd`, `C`)
 
