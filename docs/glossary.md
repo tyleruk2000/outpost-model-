@@ -1693,6 +1693,26 @@ loss, subtracting the positive-candidate term from the allowed-candidate term
 is equivalent to minus the log of the positive probability mass. See
 [training a passage encoder](embedding-training.md).
 
+### Model registry
+
+A catalogue of named models and their versions, with links to the files and
+evidence for each candidate. Registering a model does not train it, establish
+its quality or make it compatible with another runtime. See
+[data platforms](real-world/data-platforms.md).
+
+### Model alias
+
+A movable name for a registered model version, such as `champion`. Record the
+resolved version when deploying or comparing results: an alias can later
+refer to another version. See [data platforms](real-world/data-platforms.md).
+
+### Rollback
+
+Restoring a previously tested model and its configuration after a newer version
+causes problems. Keep the actual package and evidence needed to restore it;
+remembering a model name is insufficient. See
+[data platforms](real-world/data-platforms.md).
+
 ### Backpropagation
 
 Working backwards through the recorded model operations to calculate gradients.

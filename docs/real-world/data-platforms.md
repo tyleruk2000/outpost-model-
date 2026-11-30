@@ -247,6 +247,69 @@ only a tested, compatible model artifact would later be considered for the
 offline application. The remaining export and integration work must establish
 that compatibility before claiming a model works there.
 
+## 7. Choose a version, test it and deliver it
+
+A completed training run is a candidate. A **model registry** keeps named
+models and their numbered versions so a team can identify the candidate it
+tested. MLflow's open-source registry supports versions, tags and aliases.
+An **alias** is a movable name: `champion` could point to version 3 today and
+version 4 later. Record the resolved version in a deployment receipt so that
+the name changing does not erase which model actually ran.
+[MLflow model registry](https://mlflow.org/docs/latest/registry/)
+
+```mermaid
+flowchart TD
+  accTitle: A model reaches an application through measured checks
+  accDescr: Register a candidate and prepare a package for the target runtime. Test that exact package in an isolated application, then verify the transferred files. Retain the previous package and configuration before switching. Monitor the result and roll back if checks fail.
+  subgraph P["Prepare and test"]
+    direction LR
+    R["1. Register candidate version"] --> F["2. Package for the runtime"] --> T["3. Test that exact package"]
+  end
+  subgraph D["Deliver and select"]
+    direction LR
+    V["4. Transfer and verify hashes"] --> K["5. Keep previous package and settings"] --> O["6. Select the tested package"]
+  end
+  P --> D
+  D --> M{"Monitor: checks pass?"}
+  M -->|No| B["Roll back to the previous tested version"]
+  M -->|Yes| M
+```
+
+| Stage | Why do it? | What evidence would you keep? |
+| --- | --- | --- |
+| Register | Give this candidate a stable identity. | Version, training run, data identity and evaluation recipe. |
+| Package | Supply the files and architecture the destination can load. | Weights, matching tokeniser, settings, licences and runtime version. |
+| Test in isolation | Check the application with that exact package before changing the working system. | Package hashes, fixed questions, retrieved passages, actual replies and failures. |
+| Verify delivery | Confirm the copied files are the ones tested. | File hashes and the destination's load and inference checks. |
+| Monitor | Discover whether behaviour changed on real requests. | Measured latency, errors and reviewed answer quality, with a defined sampling policy. |
+| Roll back | Restore a known tested version when the new one fails. | The previous package and the exact configuration that used it. |
+
+**Where does this run?** Training and evaluation can run on a development
+machine. A registry runs as a service or local development installation.
+Application checks run in a separate test environment. The destination runs
+inference using its own runtime. Databricks can manage registry and deployment
+workflows; using it for training does not require your eventual application to
+call a hosted model endpoint.
+[Models in Unity Catalog](https://docs.databricks.com/aws/en/machine-learning/manage-model-lifecycle/)
+
+**For offline Outpost:** its chat runtime is Ollama. A generic PyTorch checkpoint
+or an MLflow registration is not proof that Ollama can run that model. The
+architecture and exported format must be supported, with the correct tokeniser
+and chat template, and the actual package must pass a local test. A search
+encoder has a different delivery contract: its reader and vector calculation
+must match, and changing the encoder requires rebuilding the passage index.
+These are compatibility checks for the remaining export work, not a claim that
+the current lab exports already pass them. The live Outpost instance remains
+unchanged.
+
+**Try now:** open a particular run in [Runs](http://127.0.0.1:8321/runs),
+choose a saved step and use that row's Chat link for a language model or
+Inspect link for an encoder. Check that the destination shows the same run
+and step. Inspect that candidate's available evidence and compare this local
+record with the registry diagram.
+Registration and offline deployment are separate steps, not buttons promised
+by this exercise.
+
 ## Check your understanding
 
 1. A document changed. Which dataset version did yesterday's model use?

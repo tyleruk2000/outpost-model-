@@ -429,7 +429,7 @@ programmes. The wider playground-specific terminal lessons remain in progress.
   their code and screens.
 - [Real-world AI systems](docs/real-world/README.md) follows documents through
   search and cited chat, with examples for training, tools, evaluation and serving.
-- [Data platforms](docs/real-world/data-platforms.md) uses seven diagrams to
+- [Data platforms](docs/real-world/data-platforms.md) uses eight diagrams to
   explain Spark, Delta Lake, MLflow and managed Databricks features. It marks
   the optional local integrations still being built.
 - [Data pipeline](docs/data-pipeline.md), [Downloads and tasks](docs/downloads-and-tasks.md)
