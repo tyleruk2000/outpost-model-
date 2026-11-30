@@ -10,13 +10,13 @@ from collections import Counter
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from weakref import WeakKeyDictionary
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
+from modellab.path_policy import check_allowed, configure_policy, confined_path
 from modellab.settings import read_settings, sync_registry_directory, update_settings
 from modellab.storage import _create_marker, _marker, transfer_lock
 
@@ -28,24 +28,6 @@ _ID = re.compile(r"[a-f0-9]{32}")
 _active = {}
 _reservations = Counter()
 _failures = {}
-# The worker and token readers can run outside a request. An operator policy must
-# follow the data directory all the way into those threads.
-_policies = WeakKeyDictionary()
-
-
-def configure_policy(app, data_dir, allowed_folders):
-    """Bind a server-supplied confinement policy to its readers, including background work."""
-    if allowed_folders is not None:
-        folders = tuple(Path(path).resolve() for path in allowed_folders)
-        with transfer_lock:
-            _policies[app] = (Path(data_dir).resolve(), folders)
-
-
-def _check_allowed(data_dir, path):
-    with transfer_lock:
-        for registered, folders in list(_policies.values()):
-            if registered == Path(data_dir).resolve():
-                allowed_path(path, folders)
 
 
 def _records(data_dir):
@@ -111,13 +93,6 @@ def _offline(entry):
                     "Reconnect the original folder at its registered path and try again.", 409)
 
 
-def allowed_path(path, allowed_folders):
-    """Check the canonical server path against the operator's optional folder policy."""
-    if allowed_folders is not None and not any(path.is_relative_to(Path(base)) for base in allowed_folders):
-        raise LabError("location_forbidden", "This path is outside the allowed storage folders.",
-                       "Choose a folder allowed by the server operator.", 403)
-
-
 def location_name(data_dir, location_id):
     """The recorded label, available even while the drive is disconnected."""
     return _record(data_dir, location_id)["name"]
@@ -132,7 +107,7 @@ def location_root(data_dir, location_id):
             local = Path(data_dir).resolve()
             if canonical.is_relative_to(local) or local.is_relative_to(canonical):
                 raise _offline(entry)
-            _check_allowed(data_dir, canonical)
+            check_allowed(data_dir, canonical)
         root = Folder.anchored(canonical)
         node = root.stat()
         if location_id != "local" and [node.st_dev, node.st_ino] != entry.get("identity"):
@@ -328,14 +303,14 @@ def get_locations(request: Request):
 def add_location(request: Request, body: NewLocation):
     """Record a directory identity locally without writing in its source tree."""
     state = request.app.state
-    data = state.data_dir.resolve()
+    data = state.data_dir
     try:
-        path = Path(body.path).expanduser()
-        if not path.is_absolute():
+        path = Path(body.path)
+        if not path.is_absolute() and not body.path.startswith("~"):
             raise ValueError("Use the folder's absolute path on the server.")
-        path = path.resolve(strict=True)
-        _check_allowed(data, path)
-        if path.is_relative_to(data) or data.is_relative_to(path):
+        path = confined_path(data, path)
+        local = data.resolve()
+        if path.is_relative_to(local) or local.is_relative_to(path):
             raise ValueError("Choose a folder separate from the lab data folder.")
         with transfer_lock, Folder.anchored(path) as root:
             node = root.stat()

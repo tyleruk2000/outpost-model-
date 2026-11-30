@@ -176,6 +176,15 @@ def export_dataset(dataset_id: str, options: ExportRequest, request: Request):
     with ExitStack() as stack:
         dest = Path(options.folder) if options.folder is not None else None
         if dest is not None:
+            if request.app.state.network.enabled:
+                from modellab.path_policy import confined_path, path_not_allowed
+                # Require the *existing parent* to be inside a root. Publishing
+                # to the path of a missing root would recreate its mount point.
+                if confined_path(request.app.state.data_dir, dest) in request.app.state.network.roots:
+                    raise path_not_allowed()
+                parent_path = confined_path(request.app.state.data_dir, dest.parent)
+                if parent_path.is_relative_to(request.app.state.data_dir.resolve()):
+                    raise path_not_allowed()
             try:
                 if not dest.is_absolute() or not dest.name or ".." in dest.parts:
                     raise _destination_problem()

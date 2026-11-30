@@ -3,7 +3,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { fakeFetch, type Routes } from "../../test/fakes";
+import { fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -13,6 +13,7 @@ const secondModel = "lab-6280df";
 function openSettings(routes: Routes = {}) {
   const network = fakeFetch({
     "/api/settings": { body: { openai_api: true } },
+    "/api/system": { body: { network: false } },
     "/v1/models": { body: { object: "list", data: [model, secondModel].map((id) => ({ id, object: "model", created: 10, owned_by: "model-lab" })) } },
     "/api/source/generate_loop": { body: { name: "generate_loop", file: "model/sampling.py", start_line: 1, code: "yield step" } },
     ...routes,
@@ -262,4 +263,35 @@ it("never queues a private Try it request to send after a reconnect", async () =
   } finally {
     act(() => onlineManager.setOnline(true));
   }
+});
+
+it("uses the browser session for a remote model list and shows the address a client can call", async () => {
+  const net = openSettings({
+    "/api/system": { body: { network: true, machine: "lab-machine" } },
+    "/api/settings/chat/models": { body: { data: [{ id: model }] } },
+  });
+  await screen.findByRole("option", { name: model });
+  expect(screen.getByText("http://localhost:9074/v1")).toBeVisible();
+  expect(screen.queryByText("http://127.0.0.1:9074/v1")).toBeNull();
+  expect(screen.getByText(/only a loopback connection is exempt/i)).toBeVisible();
+  expect(net.mock.calls.some(([path]) => path === "/api/settings/chat/models")).toBe(true);
+});
+
+it("withholds the address and model request until the server's mode is known", async () => {
+  let attempts = 0;
+  let finish!: (route: Route) => void;
+  const fetch = openSettings({
+    "/api/system": () => ++attempts === 1 ? new Promise(resolve => { finish = resolve; })
+      : { body: { network: true, machine: "lab-machine" } },
+    "/api/settings/chat/models": { body: { data: [{ id: model }] } },
+  });
+  expect(screen.getByText("Reading the server mode…")).toBeVisible();
+  expect(screen.queryByText("Address for another program")).toBeNull();
+  finish({ status: 503, body: { error: { code: "unavailable", message: "Could not read the server mode." } } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not read the server mode.");
+  expect(screen.queryByText("Address for another program")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("option", { name: model });
+  expect(fetch.mock.calls.filter(([path]) => String(path).includes("/models")).map(([path]) => path))
+    .toEqual(["/api/settings/chat/models"]);
 });

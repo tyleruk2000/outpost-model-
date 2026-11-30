@@ -248,6 +248,8 @@ def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue)
     try:
         from modellab.datasets.store import iter_source  # here: only the child needs it
 
+        from modellab.path_policy import WorkerPolicy
+        policy = WorkerPolicy(job.get("folder_policy"))  # keep alive through all source and destination opens
         tokeniser = BPETokeniser.from_json(tokeniser_json)
         # Read a piece at a time, so a large split is never held whole.
         total = source["chars"]

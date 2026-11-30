@@ -5,6 +5,10 @@ that explains it properly. A name in brackets after a heading is another name th
 thing goes by, or the setting's name in a run's config. Settings on the Train screen are
 marked *(setting)*.
 
+### Access token
+
+A secret used to sign in to Model lab from another computer. The lab prints it on the first start in network mode. It grants access to the lab, including the ability to change or erase its data. See [running on another machine](running-on-another-machine.md).
+
 ### Activations
 
 What each layer computes on the way forward. Training keeps them until backpropagation
@@ -546,6 +550,10 @@ cosine similarity. See [embeddings](concepts/embeddings.md).
 ### Network-attached storage (NAS)
 
 A device that shares files across a network. Mount the shared folder on the computer running Model lab, then add its path on Storage. A connection can slow down or a file may already be in memory. The speed test measures what happened during one test.
+
+### Network mode
+
+A startup setting that lets other computers use the lab through its network address. People sign in with the lab’s access token and choose server-side folders from the roots shared at startup. See [running on another machine](running-on-another-machine.md).
 
 ### Neuron
 

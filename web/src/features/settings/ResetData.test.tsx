@@ -9,6 +9,14 @@ vi.mock("../../api/resetNavigation", () => ({ reloadAfterReset: vi.fn() }));
 
 const preview = { token: "preview-token", data_dir: "/lab/data", entries: [{ path: "datasets", label: "Datasets and copied text" }], confirmation: "DELETE MODEL LAB DATA" };
 
+function runFrameBeforeCommit() {
+  // A frame can run while React still has the state update waiting to commit.
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    queueMicrotask(() => callback(performance.now()));
+    return 1;
+  });
+}
+
 it("requires preview and exact typing; Enter in the text box never deletes", async () => {
   const user = userEvent.setup();
   const remove = vi.fn((_init?: RequestInit) => ({ status: 409, body: { error: { code: "reset_busy", message: "A task is running.", hint: "Stop it first." } } }));
@@ -31,17 +39,22 @@ it("requires preview and exact typing; Enter in the text box never deletes", asy
 
 it("cancels a preview without submitting", async () => {
   const user = userEvent.setup();
+  runFrameBeforeCommit();
   const network = fakeFetch({ "/api/settings/reset-preview": { body: preview } });
   renderWithApp(<ResetData />);
   await user.click(screen.getByRole("button", { name: "Preview deletion" }));
-  await screen.findByRole("textbox");
-  await user.click(screen.getByRole("button", { name: "Keep my data" }));
+  expect(await screen.findByRole("textbox")).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Keep my data" })).toHaveFocus();
+  await user.keyboard("{Enter}");
   expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Preview deletion" })).toHaveFocus();
   expect(network.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
 });
 
 it("keeps deletion disabled while a request is pending and never retries automatically", async () => {
   const user = userEvent.setup();
+  runFrameBeforeCommit();
   let finish!: (response: Response) => void;
   const fetcher = vi.fn((path: string) => path.endsWith("reset-preview")
     ? Promise.resolve(new Response(JSON.stringify(preview)))
@@ -56,6 +69,9 @@ it("keeps deletion disabled while a request is pending and never retries automat
   await act(async () => finish(new Response(JSON.stringify({ error: { code: "reset_preview_changed", message: "Data changed.", hint: "Preview again." } }), { status: 409 })));
   await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
   expect(screen.getByText("Data changed.")).toBeVisible();
+  const previewAgain = screen.getByRole("button", { name: "Preview deletion" });
+  expect(previewAgain).toBeEnabled();
+  expect(previewAgain).toHaveFocus();
 });
 
 it("shows preview errors and an empty preview without allowing deletion", async () => {

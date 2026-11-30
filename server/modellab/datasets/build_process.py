@@ -518,7 +518,16 @@ def read_in_child(
         signal.signal(signal.SIGTERM, stop_zim_reader)
     _limit_resources(cpu_seconds)
     try:
-        read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)), **(options or {}))
+        options = dict(options or {})
+        if snapshot := options.pop("_folder_policy", None):
+            from modellab.path_policy import WorkerPolicy, check_allowed
+            policy = WorkerPolicy(snapshot)
+            for entry in manifest:
+                if "root" in entry:
+                    check_allowed(snapshot[0], Path(entry["root"]))
+                elif entry.get("type") in {"outpost", "export", "zim"}:
+                    check_allowed(snapshot[0], Path(entry["path"]))
+        read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)), **options)
         queue.put(("ready",))
     except LabError as error:
         queue.put(("lab_error", error.code, error.message, error.hint))

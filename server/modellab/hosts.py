@@ -1,7 +1,7 @@
 """Answer only requests addressed to this machine by its own name.
 
-The server listens on 127.0.0.1, so nothing outside the machine can connect to it. A web
-page open in the person's browser can, though, by "DNS rebinding": its site makes its
+The default listener is local. A web page open in the person's browser could reach
+the lab by "DNS rebinding": its site makes its
 own name (say `evil.example`) point at 127.0.0.1, and the browser then treats the lab as
 part of that site and lets the page read the lab's answers, the person's files among
 them. Such a request still names the site in its `Host` header (and, from a script, in
@@ -70,8 +70,9 @@ class TrustedHostMiddleware:
         if scope["type"] not in ("http", "websocket"):
             await self.app(scope, receive, send)
             return
-        headers = {key.decode("latin-1").lower(): value.decode("latin-1") for key, value in scope["headers"]}
-        host = headers.get("host", "")
+        hosts = [v.decode("latin-1") for k, v in scope["headers"] if k.lower() == b"host"]
+        origins = [v.decode("latin-1") for k, v in scope["headers"] if k.lower() == b"origin"]
+        host = hosts[0] if len(hosts) == 1 else ""
         if host_name(host) not in self.allowed:
             await refuse(
                 scope,
@@ -79,19 +80,18 @@ class TrustedHostMiddleware:
                 400,
                 "bad_host",
                 f"This request was addressed to {host!r}, which is not this machine's own name for the lab.",
-                "Open the lab at http://127.0.0.1 with its port (or http://localhost). A request addressed "
-                "to any other name is refused, so a web page cannot pose as the lab and read your files.",
+                "Use one of the addresses printed by the lab at startup.",
             )
             return
-        origin = headers.get("origin")
-        if origin is not None and origin_name(origin) not in self.allowed:
+        origin = origins[0] if origins else None
+        if len(origins) > 1 or (origin is not None and origin_name(origin) not in self.allowed):
             await refuse(
                 scope,
                 send,
                 403,
                 "bad_origin",
                 f"This request came from a page at {origin!r}, which is not the lab.",
-                "Use the lab from its own page, at http://127.0.0.1 with its port. Other sites may not use it.",
+                "Open the lab using its own address, then try again from that page.",
             )
             return
         await self.app(scope, receive, send)

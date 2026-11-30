@@ -121,7 +121,9 @@ def _archive_root(data_dir: Path, archive_id: str) -> Folder:
     if (not configured or not isinstance(archive_id, str) or not _TOKEN.fullmatch(archive_id)
             or settings.get("archive_id") != archive_id):
         raise _disconnected()
+    from modellab.path_policy import check_allowed
     path = Path(configured)
+    check_allowed(data_dir, path)
     try:
         if not _separate(path, data_dir):
             raise _disconnected()
@@ -184,9 +186,10 @@ def archive_setting(data_dir: Path, path: str | None) -> dict:
     if path is None:
         return {"archive_dir": None, "archive_id": None}
     try:
-        if not path.strip() or not Path(path).expanduser().is_absolute():
+        if not path.strip() or (not Path(path).is_absolute() and not path.startswith("~")):
             raise ValueError("Choose an absolute folder path.")
-        location = Path(path).expanduser().resolve(strict=True)
+        from modellab.path_policy import confined_path
+        location = confined_path(data_dir, Path(path))
         if not _separate(location, data_dir):
             raise ValueError("Choose a separate folder outside the data folder, which does not contain it.")
         with Folder.anchored(location) as root:

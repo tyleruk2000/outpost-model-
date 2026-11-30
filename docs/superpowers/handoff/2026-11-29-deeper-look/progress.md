@@ -331,3 +331,25 @@ Task 27 saved as 7d0374d (base 758d0b4), with lab-hny.27 and its two
 guide-review children closed. Task 30 implementer is prepared; start follows
 this verified commit. Docker daemon availability and remaining teaching details
 are recorded in the preparation notes, without claiming those tasks built.
+
+Task 28 preparation: the owner's detailed learning/real-model instructions are
+expanded in specs/2026-11-30-task-28-learning-extension.md and the matching
+plans/2026-11-30-task-28-learning-completion.md. Controller choices: keep the
+existing UI, render the same reader documents with a maintained lazy Markdown
+renderer, use actual checkpoint-backed neuron calculations, and verify standard
+training/adapter examples in a separate optional environment. No Task 28
+implementation has started; Task 30 is active and Task 31 remains next. These
+are routine choices under the owner's request to proceed autonomously, not a
+new owner approval or an expansion into later programme applications.
+
+Task 30: initial independent server/security and web/docs reviews request changes. Recorded lab-hny.31.1–.11 in task-30-review-findings.md: canonical-path/open races and stable policy keys; invalid roots; keyboard focus, stale/altered folder selections, unknown network mode, usable API address; real preview assertion and harness cleanup. Minor input/docs/harness fixes accepted now under owner direction. Original implementer assigned fix round 1; no full gates or completion claim yet.
+
+Task 30: server fix round 1/5 re-review accepts .31.1–.4 but finds a new cross-store policy regression (.31.12): moving one configured store incorrectly blocks another in the same interpreter. Original implementer receives round 2. Full server gate held until that correction settles. Web fix round 1 is still in progress independently.
+
+Task 30: server fix round 2/5 approved. .31.12 is addressed, .31.1–.4 remain addressed, no new breakage in the narrow delta. Last focused group 69 passed in 7.70 s. Web agent's 107 focused tests and production build passed; real post-fix browser check and independent web re-review pending. Full gates follow both settled parts.
+
+Task 30: independent web fix round 1 approved .31.5–.11, no new defects. Real post-fix Chromium used the specific LAN bind and both 390 px themes, sequential keyboard navigation, Ready state and actual fixture preview, with SIGTERM completing in 144 ms. Full server gate running; web gates and normal local e2e follow. No second physical device tested.
+
+Task 30 full gates: server 1,771 passed, 4 skipped in 128.68 s; web 874 passed in 77 files, typecheck/build passed without a chunk-size warning. Full local Playwright gate returned 11 passed and 1 failed (50.7 s): reset confirmation failed to receive focus after Preview deletion. Filed lab-hny.31.13; web fix owner investigates actual timing without weakening the assertion. No task completion/commit yet. Original network browser checks remain green, but do not substitute for the failing local journey.
+
+Task 30: complete and independently reviewed after server fix round 2 and web fix round 2 (.31.13 focus race). Final gates: server1771 passed4skipped128.68s, web874/77files + typecheck/build no chunk warning, normal local browser12 passed36.1s with complete server shutdown. Real network browserboth390px themes checks actual ready text, origin address, keyboard/SSE;144ms SIGTERM. Closed lab-hny.31 and .31.1–.13. No second physical device/Outpost/NAS test claimed. Task31 next after commit/push.

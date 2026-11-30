@@ -117,7 +117,13 @@ async def upload(request: Request) -> dict:
 
 # Registered before `/api/datasets/{dataset_id}` so these names are not taken as ids.
 @router.get("/api/datasets/default-source")
-def default_source() -> dict:
+def default_source(request: Request) -> dict:
+    from modellab.path_policy import confined_path
+
+    try:
+        confined_path(request.app.state.data_dir, DEFAULT_SOURCE)
+    except LabError:
+        return {"path": "", "exists": False}
     return {"path": str(DEFAULT_SOURCE), "exists": DEFAULT_SOURCE.is_dir()}
 
 

@@ -7,6 +7,7 @@
  * what happened and what to do without knowing which request failed.
  */
 
+import { requireAccess, sessionGeneration } from "../features/access/session";
 import type { ErrorInfo } from "./types";
 
 export interface ApiErrorInit {
@@ -50,7 +51,7 @@ function errorInBody(body: unknown): ErrorInfo | null {
 }
 
 /** An `ApiError` for a response that was not ok, from its body if it is the lab's shape. */
-async function errorFromResponse(response: Response): Promise<ApiError> {
+async function errorFromResponse(response: Response, generation: number): Promise<ApiError> {
   const text = await response.text().catch(() => "");
   let info: ErrorInfo | null = null;
   try {
@@ -59,6 +60,7 @@ async function errorFromResponse(response: Response): Promise<ApiError> {
     // Not JSON: something other than the lab answered (a proxy, a crash page).
   }
   if (info) {
+    if (response.status === 401 && info.code === "access_required" && generation === sessionGeneration()) requireAccess(true);
     return new ApiError({ status: response.status, code: info.code, message: info.message, hint: info.hint ?? null });
   }
   return new ApiError({
@@ -71,14 +73,18 @@ async function errorFromResponse(response: Response): Promise<ApiError> {
 
 /** `fetch`, with a failure to connect turned into an `ApiError`. An abort is passed on as it is. */
 async function send(path: string, init: RequestInit): Promise<Response> {
+  const generation = sessionGeneration();
+  let response: Response;
   try {
-    return await fetch(path, init);
+    response = await fetch(path, init);
   } catch (error) {
     // An abort rejects with the signal's reason, whatever it is; pass it on as it is.
     if (init.signal?.aborted) throw init.signal.reason ?? error;
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw unreachable("The lab's server did not answer.");
   }
+  if (!response.ok) throw await errorFromResponse(response, generation);
+  return response;
 }
 
 function unreachable(message: string): ApiError {
@@ -97,7 +103,6 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: strin
     init.body = JSON.stringify(body ?? {});
   }
   const response = await send(path, init);
-  if (!response.ok) throw await errorFromResponse(response);
   return (await response.json()) as T;
 }
 
@@ -116,7 +121,6 @@ export const api = {
       method: "POST", headers: { Accept: "application/zip", "Content-Type": "application/json" },
       body: JSON.stringify(body), signal: options.signal,
     });
-    if (!response.ok) throw await errorFromResponse(response);
     return response.blob();
   },
   /** PUT a JSON settings change and return the saved values. */
@@ -136,6 +140,7 @@ export function uploadFile(
 ): Promise<{ id: string; name: string; bytes: number }> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
+    const generation = sessionGeneration();
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/uploads");
     xhr.setRequestHeader("Accept", "application/json");
@@ -149,7 +154,7 @@ export function uploadFile(
     };
     xhr.onload = () => {
       if (xhr.status < 200 || xhr.status >= 300) {
-        void errorFromResponse(new Response(xhr.responseText, { status: xhr.status })).then(reject);
+        void errorFromResponse(new Response(xhr.responseText, { status: xhr.status }), generation).then(reject);
         return;
       }
       try {
@@ -190,7 +195,6 @@ export async function streamPost<E = unknown>(
     body: JSON.stringify(body ?? {}),
     signal: signal ?? null,
   });
-  if (!response.ok) throw await errorFromResponse(response);
   if (!response.body) return;
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

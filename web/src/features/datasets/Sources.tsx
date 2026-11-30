@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
+import { systemQuery } from "../../api/queries";
+import { ErrorState, Loading } from "../../components/StateViews";
+import { FolderPicker } from "../access/FolderPicker";
 import { HubSource } from "./HubSource";
 import { RemoteSource } from "./RemoteSource";
 import { UploadSources } from "./UploadSources";
@@ -16,14 +19,17 @@ const sourceNames = {
 type Kind = keyof typeof sourceNames;
 type LocalKind = Exclude<Kind, "upload" | "url" | "public">;
 
-function FolderFields({ extensions, setExtensions }: { extensions: string[]; setExtensions: (next: string[]) => void }) {
-  const suggestion = useQuery(defaultSourceQuery);
+function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
+  network: boolean; roots: string[]; extensions: string[]; setExtensions: (next: string[]) => void; onReady: (ready: boolean) => void;
+}) {
+  const suggestion = useQuery({ ...defaultSourceQuery, enabled: !network });
   const locations = useQuery(locationsQuery);
   const [location, setLocation] = useState("");
   const [typed, setTyped] = useState<string | null>(null);
   const [extra, setExtra] = useState("");
   const note = useId();
   const path = typed ?? (location ? "" : suggestion.data?.path ?? "");
+  const locationPath = locations.data?.locations.find(item => item.id === location)?.path;
   const normalised = "." + extra.trim().replace(/^\./, "").toLowerCase();
   const canAdd = /^\.[a-z0-9_+-]{1,16}$/.test(normalised) && !extensions.includes(normalised);
   const addExtension = () => { if (canAdd) { setExtensions([...extensions, normalised]); setExtra(""); } };
@@ -48,13 +54,15 @@ function FolderFields({ extensions, setExtensions }: { extensions: string[]; set
         For cleaned, structured or mixed sources, it reads the passages it prepared in the lab data folder.
         Training reads those token IDs. Choose their location when starting the run.</p></details>
     </>}
+    {network ? (!location || locationPath ? <FolderPicker key={`${location}:${locationPath ?? ""}`} onReady={onReady} roots={roots} location={locationPath} />
+      : <p role="status">Choose a connected source location.</p>) :
     <SourceField label={location ? "Folder within the location" : "Folder"} name="path" required value={path} onChange={event => setTyped(event.target.value)}
-      aria-describedby={note} spellCheck={false} />
+      aria-describedby={note} spellCheck={false} />}
     <p id={note} className="field__help">
-      {location && "Enter a relative path such as books, or a dot for the whole location. "}
-      {suggestion.isPending && "Looking for the Outpost guides… "}
-      {suggestion.isError && `The lab could not suggest a folder (${suggestion.error.message}). Type a folder path. `}
-      {suggestion.data?.exists === false && path === suggestion.data.path &&
+      {!network && location && "Enter a relative path such as books, or a dot for the whole location. "}
+      {!network && suggestion.isPending && "Looking for the Outpost guides… "}
+      {!network && suggestion.isError && `The lab could not suggest a folder (${suggestion.error.message}). Type a folder path. `}
+      {!network && suggestion.data?.exists === false && path === suggestion.data.path &&
         "To use the suggested folder, clone Outpost beside this repository. You can also choose another folder. "}
       The lab reads Markdown, plain text, HTML, PDF, EPUB, DOCX, ODT, Org, reStructuredText, TeX, CSV and JSON lines under this folder.
     </p>
@@ -72,17 +80,27 @@ function FolderFields({ extensions, setExtensions }: { extensions: string[]; set
 }
 
 function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
+  const needsMode = kind === "folder" || kind === "outpost" || kind === "export";
+  const system = useQuery({ ...systemQuery, enabled: needsMode });
+  const [folderReady, setFolderReady] = useState(false);
   const [extensions, setExtensions] = useState<string[]>([]);
   const [selection, setSelection] = useState("article_count");
+  if (needsMode && system.isPending) return <Loading label="Reading the server mode" />;
+  if (needsMode && (system.isError || typeof system.data?.network !== "boolean")) {
+    return <ErrorState error={system.error ?? new Error("The server did not report its network mode.")} retry={() => void system.refetch()} />;
+  }
+  const usesPicker = needsMode && system.data?.network === true;
+  const roots = system.data?.roots ?? [];
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const field = (key: string) => String(form.get(key) ?? "").trim();
-    const path = field("path");
+    const path = usesPicker ? String(form.get("path") ?? "") : field("path");
     // HTML's required check accepts spaces. Reject a blank title, path or passage here.
     for (const control of event.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[required], textarea[required]")) {
       if (!control.value.trim()) { control.setCustomValidity("Enter a value."); control.reportValidity(); return; }
     }
+    if (needsMode && (!path || (usesPicker && !folderReady))) return;
     switch (kind) {
       case "folder":
         onAdd({ type: kind, path, ...(field("location_id") ? { location_id: field("location_id"),
@@ -115,7 +133,7 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     const input = event.target;
     if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) input.setCustomValidity("");
   }}>
-    {kind === "folder" && <FolderFields extensions={extensions} setExtensions={setExtensions} />}
+    {kind === "folder" && <FolderFields network={usesPicker} roots={roots} onReady={setFolderReady} extensions={extensions} setExtensions={setExtensions} />}
     {kind === "sample" && <p>The built-in sample is already on this machine.</p>}
     {kind === "text" && <>
       <SourceField label="Title" name="title" required maxLength={200} />
@@ -130,11 +148,11 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
         Check the site's terms and copyright before you start.</p>
     </>}
     {kind === "outpost" && <>
-      <SourceField label="Outpost data folder" name="path" required />
+      {usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <SourceField label="Outpost data folder" name="path" required />}
       <SourceField label="Notes export inside the folder (optional)" name="notes" />
       <p className="field__help">The lab reads the books, documents, saved pages and exported notes on disk.</p>
     </>}
-    {kind === "export" && <SourceField label="Exported dataset folder" name="path" required />}
+    {kind === "export" && (usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <SourceField label="Exported dataset folder" name="path" required />)}
     {kind === "zim" && <>
       <SourceField label="ZIM archive path" name="path" required />
       <label className="field"><span className="field__label">Choose articles by</span>
@@ -149,7 +167,7 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
         <textarea className="field__input" name="titles" rows={4} required /></label>}
       <p className="field__help">The lab reads the selected articles using zimdump from a local installation of zim-tools.</p>
     </>}
-    <button className="button" type="submit">Add source</button>
+    <button className="button" type="submit" disabled={usesPicker && !folderReady}>Add source</button>
   </form>;
 }
 

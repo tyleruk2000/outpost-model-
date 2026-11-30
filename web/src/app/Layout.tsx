@@ -13,6 +13,8 @@ import { Link, NavLink, Outlet } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
+import { useAccessRequired } from "../features/access/session";
+import { AccessPage } from "../features/access/AccessPage";
 import { HardwareMeter } from "./HardwareMeter";
 import { navItems } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
@@ -153,6 +155,10 @@ function ThemeSwitch() {
 }
 
 export function Layout() {
+  return useAccessRequired() ? <AccessPage /> : <LabLayout />;
+}
+
+function LabLayout() {
   useLiveQueries();
   const system = useQuery(systemQuery);
   return (
@@ -165,6 +171,8 @@ export function Layout() {
           Model lab
         </Link>
         <div className="shell__status">
+          {system.data?.machine && <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>}
+          {system.data?.network && <span className="header-item__label">Network mode</span>}
           <LiveConnectionNotice />
           <ActiveRun />
           <HardwareMeter />

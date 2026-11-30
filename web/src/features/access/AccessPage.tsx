@@ -1,0 +1,44 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { api, ApiError } from "../../api/client";
+import { ExplainPanel } from "../../components/ExplainPanel";
+import { requireAccess } from "./session";
+import "./AccessPage.css";
+
+export function AccessPage() {
+  const queries = useQueryClient();
+  const [token, setToken] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!token.trim() || waiting) return;
+    setWaiting(true);
+    setError("");
+    try {
+      await api.post("/api/access", { token: token.trim() });
+      await queries.cancelQueries();
+      queries.clear();
+      requireAccess(false);
+    } catch (problem) {
+      setError(problem instanceof ApiError ? [problem.message, problem.hint].filter(Boolean).join(" ") : "Could not open the lab. Try again.");
+      setWaiting(false);
+    }
+  }
+  return <main className="access-page">
+    <h1>Open Model lab</h1>
+    <p>This lab runs on another computer. Enter its access token to use it from this browser.</p>
+    <form className="form-panel__form" onSubmit={submit}>
+      <label className="field"><span className="field__label">Access token</span>
+        <input className="field__input" type="password" value={token} autoFocus required autoComplete="off"
+          spellCheck={false} onChange={event => setToken(event.target.value)} /></label>
+      <button className="button button--primary" disabled={!token.trim() || waiting}>Open lab</button>
+      {waiting && <p role="status">Checking your token…</p>}
+      {error && <p role="alert">{error}</p>}
+    </form>
+    <details><summary>Where do I find the token?</summary>
+      <p>On the computer running the lab, look in the terminal where you started it. The first start prints the token. Later starts print the path to the file that holds it. If someone else runs the lab, ask them for the token.</p>
+    </details>
+    <ExplainPanel topic="network_access" />
+  </main>;
+}

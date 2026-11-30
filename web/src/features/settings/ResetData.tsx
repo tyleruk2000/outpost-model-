@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { reloadAfterReset } from "../../api/resetNavigation";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -12,14 +12,18 @@ export function ResetData() {
   const [plan, setPlan] = useState<Preview | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const sending = useRef(false);
-  const confirmationInput = useRef<HTMLInputElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
+  const restorePreviewFocus = useRef(false);
+  function closePreview() {
+    restorePreviewFocus.current = true;
+    setPlan(null);
+    setConfirmation("");
+  }
   const preview = useMutation({
     networkMode: "always", retry: false,
     mutationFn: () => api.get<Preview>("/api/settings/reset-preview"),
     onSuccess: saved => {
       setConfirmation(""); setPlan(saved);
-      requestAnimationFrame(() => confirmationInput.current?.focus());
     },
   });
   const remove = useMutation({
@@ -31,17 +35,21 @@ export function ResetData() {
       // Drop selections, chat text and models kept in this page's memory as well.
       reloadAfterReset();
     },
-    onError: () => {
-      setPlan(null); setConfirmation("");
-      requestAnimationFrame(() => previewButton.current?.focus());
-    },
+    onError: closePreview,
     onSettled: () => { sending.current = false; },
   });
+  const previewDisabled = preview.isPending || remove.isPending || remove.isSuccess;
+  useLayoutEffect(() => {
+    // After a refusal, the button can return before the deletion request settles.
+    if (plan || previewDisabled || !restorePreviewFocus.current) return;
+    previewButton.current?.focus();
+    restorePreviewFocus.current = false;
+  }, [plan, previewDisabled]);
   return <section className="section settings-card" aria-labelledby="settings-reset">
     <h2 className="section__title" id="settings-reset">Delete lab data</h2>
     <p>Permanently delete the lab’s datasets, tokenisers, runs, uploaded copies, downloads and saved settings. This cannot be undone.</p>
     <p>Original source files, Outpost, external archives, the app’s code and unrecognised files in the data folder are kept. Your browser’s colour theme is kept. Files on named storage locations are kept too, including downloaded files, encoded tokens and saved weights. Reset removes their local catalogue entries and folder connections. Back up the local catalogue if you need to use these runs again.</p>
-    {!plan && <div><button ref={previewButton} type="button" className="button" disabled={preview.isPending || remove.isPending || remove.isSuccess}
+    {!plan && <div><button ref={previewButton} type="button" className="button" disabled={previewDisabled}
       onClick={() => { remove.reset(); preview.mutate(); }}>Preview deletion</button></div>}
     {preview.isPending && <Loading label="Reading the deletion preview" />}
     {preview.isError && <ErrorState error={preview.error} />}
@@ -53,13 +61,11 @@ export function ResetData() {
       <p>Stop training and cancel dataset jobs and downloads first. The server refuses deletion while work is running. If data changes after this preview, you must preview it again.</p>
       <label className="field">
         <span className="field__label">Type {plan.confirmation} to confirm</span>
-        <input ref={confirmationInput} className="field__input" value={confirmation} autoComplete="off" spellCheck={false} disabled={remove.isPending}
+        <input className="field__input" value={confirmation} autoFocus autoComplete="off" spellCheck={false} disabled={remove.isPending}
           onChange={event => setConfirmation(event.target.value)} />
       </label>
       <div className="settings-reset-actions">
-        <button type="button" className="button" disabled={remove.isPending} onClick={() => {
-          setPlan(null); setConfirmation(""); requestAnimationFrame(() => previewButton.current?.focus());
-        }}>Keep my data</button>
+        <button type="button" className="button" disabled={remove.isPending} onClick={closePreview}>Keep my data</button>
         <button type="button" className="button button--danger" disabled={remove.isPending || remove.isSuccess || !plan.entries.length || confirmation !== plan.confirmation}
           onClick={() => {
             if (sending.current || confirmation !== plan.confirmation) return;

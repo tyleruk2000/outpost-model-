@@ -83,6 +83,7 @@ describe("Datasets list", () => {
     let posted: unknown;
     fakeFetch({
       "/api/datasets": () => ({ body: list }),
+      "/api/system": { body: { network: false, roots: [] } },
       "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { body: { path: "/home/me/outpost/docs", exists: true } },
       "/api/source/dataset_split": { body: excerpt },
@@ -94,7 +95,7 @@ describe("Datasets list", () => {
     });
     renderAt("/datasets");
     await userEvent.click(await screen.findByRole("button", { name: "New dataset" }));
-    const folder = screen.getByRole("textbox", { name: "Folder" });
+    const folder = await screen.findByRole("textbox", { name: "Folder" });
     await screen.findByDisplayValue("/home/me/outpost/docs");
     expect(folder).toHaveValue("/home/me/outpost/docs");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "My docs");
@@ -108,6 +109,7 @@ describe("Datasets list", () => {
     let posted: unknown;
     fakeFetch({
       "/api/datasets": { body: [] },
+      "/api/system": { body: { network: false, roots: [] } },
       "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { body: { path: "/home/me/outpost/docs", exists: false } },
       "/api/source/dataset_split": { body: excerpt },
@@ -129,6 +131,7 @@ describe("Datasets list", () => {
   it("says so when the suggested folder cannot be fetched, instead of leaving the field silently empty", async () => {
     fakeFetch({
       "/api/datasets": { body: [] },
+      "/api/system": { body: { network: false, roots: [] } },
       "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { status: 500, body: { error: { code: "internal_error", message: "Something went wrong in the lab's server (OSError).", hint: null } } },
       "/api/source/dataset_split": { body: excerpt },
@@ -142,6 +145,7 @@ describe("Datasets list", () => {
   it("shows a refusal beside the form with the server's message and hint", async () => {
     fakeFetch({
       "/api/datasets": { body: [] },
+      "/api/system": { body: { network: false, roots: [] } },
       "/api/source/dataset_reader": { body: excerpt },
       "/api/datasets/default-source": { body: { path: "/nowhere", exists: true } },
       "/api/source/dataset_split": { body: excerpt },

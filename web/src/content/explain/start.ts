@@ -6,6 +6,10 @@
 import type { ExplainEntry, StartTopic } from "../explain";
 
 export const entries: Record<StartTopic, ExplainEntry> = {
+  network_access: {
+    title: "Which computer does the work?",
+    body: "Your browser sends your choices to the computer running Model lab. That computer reads the shared folders, trains the model and saves its work. After signing in, check the machine name at the top of the page before choosing files or starting training.",
+  },
   lab_overview: {
     title: "How the lab is laid out",
     body: [

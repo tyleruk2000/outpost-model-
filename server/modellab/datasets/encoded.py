@@ -417,6 +417,9 @@ def _encode_in_child(job: _Job, tokeniser, source: dict) -> list[dict]:
         "placement": job.placement, "folder": str(job.folder), "split_name": job.split_name, "dtype": dtype,
         "shard_tokens": sh.shard_tokens(dtype), "made_from": job._progress_key(),
     }  # fmt: skip
+    from modellab.path_policy import snapshot
+    if policy := snapshot(job.key[0]):
+        instructions["folder_policy"] = policy
     process, queue = encode_process.start(tokeniser.to_json(), source, instructions)
     try:
         while True:

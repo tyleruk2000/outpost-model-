@@ -61,9 +61,8 @@ fi
 # Built every time: it takes seconds, and the page served is then never out of date.
 (cd "$root/web" && pnpm build)
 
-echo
-echo "Model lab: open http://127.0.0.1:$port   (Ctrl-C stops it)"
-echo
+# The server reads MODELLAB_NETWORK, MODELLAB_BIND, MODELLAB_HOSTS and
+# MODELLAB_ROOTS from this environment and prints its actual addresses.
 
 # `exec`, so the server is this process: Ctrl-C reaches it directly and it stops
 # cleanly (saving any run in progress), with no wrapper to forward the signal.

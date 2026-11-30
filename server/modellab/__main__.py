@@ -1,5 +1,6 @@
-"""`python -m modellab`: serve the lab on 127.0.0.1, port 8321 or `PORT`."""
+"""`python -m modellab`: serve the lab locally or in explicitly enabled network mode."""
 
+import ipaddress
 import sys
 
 import uvicorn
@@ -26,19 +27,44 @@ def main() -> None:
     # process, which imports this module again (as `__mp_main__`), and it should not
     # have to load PyTorch and the whole web app to do so.
     from modellab.app import create_app
-    from modellab.config import HOST, default_data_dir, default_port
+    from modellab.config import default_data_dir, default_port, network_settings
     from modellab.errors import LabError
 
     try:
         port = default_port()
-        app = create_app(default_data_dir())
+        network = network_settings()
+        app = create_app(default_data_dir(preserve_leaf=network.enabled), network=network)
     except LabError as error:
         # A setting that cannot be used (PORT, MODELLAB_THREADS): said plainly, no traceback.
         print(f"{error.message} {error.hint}", file=sys.stderr)
         sys.exit(2)
+    if network.enabled:
+        print("Network mode. Open the lab at one of these addresses:", flush=True)
+        for host in network.hosts:
+            # An IPv4 wildcard cannot serve an IPv6 URL. A specific interface
+            # can only serve its own literal address (and names resolving to it).
+            try:
+                ip = ipaddress.ip_address(host)
+            except ValueError:
+                ip = None
+            if host == "localhost" and network.bind not in ("0.0.0.0", "::", "127.0.0.1", "::1", "localhost"):
+                continue
+            if ip and not (network.bind == "::" or network.bind == host or (network.bind == "0.0.0.0" and ip.version == 4)):
+                continue
+            name = f"[{host}]" if ":" in host else host
+            print(f"  http://{name}:{port}", flush=True)
+        if app.state.access.created:
+            print("Access token (shown once):", app.state.access.token.decode("ascii"), flush=True)
+        else:
+            print("Read the existing token from", app.state.data_dir / "access-token", flush=True)
+    else:
+        name = f"[{network.bind}]" if ":" in network.bind else network.bind
+        print(f"Model lab: open http://{name}:{port}   (Ctrl-C stops it)", flush=True)
     config = uvicorn.Config(
         app,
-        host=HOST,
+        host=network.bind,
+        proxy_headers=False,
+        access_log=not network.enabled,  # access logs include the complete request target
         port=port,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )

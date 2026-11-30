@@ -1,0 +1,504 @@
+"""The remote lab's sign-in, storage boundaries and startup contract."""
+import base64
+import os
+import socket
+import stat
+
+import pytest
+from fastapi.testclient import TestClient
+
+from modellab.app import create_app
+from modellab.errors import LabError
+
+
+@pytest.fixture
+def network(tmp_path, monkeypatch):
+    root = tmp_path / "allowed"
+    root.mkdir()
+    missing = tmp_path / "unplugged"
+    monkeypatch.setenv("MODELLAB_NETWORK", "1")
+    monkeypatch.setenv("MODELLAB_ROOTS", os.pathsep.join(map(str, (root, missing))))
+    monkeypatch.setenv("MODELLAB_HOSTS", "lab.test")
+    return root, tmp_path / "lab"
+
+
+def remote(app, peer="192.0.2.15"):
+    return TestClient(app, base_url="http://lab.test", client=(peer, 32001))
+
+
+def test_off_by_default(lab):
+    assert lab.client.get("/api/roots").json() == {"roots": []}
+    assert not (lab.data_dir / "access-token").exists()
+    assert lab.client.get("/api/system").json()["network"] is False
+
+
+def test_missing_roots_and_nonlocal_bind_without_auth_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODELLAB_NETWORK", "1")
+    monkeypatch.delenv("MODELLAB_ROOTS", raising=False)
+    with pytest.raises(LabError, match="MODELLAB_ROOTS"):
+        create_app(tmp_path)
+    monkeypatch.delenv("MODELLAB_NETWORK")
+    monkeypatch.setenv("MODELLAB_BIND", "0.0.0.0")
+    with pytest.raises(LabError, match="MODELLAB_BIND"):
+        create_app(tmp_path)
+
+
+def test_remote_shell_cookie_bearer_and_system(network, tmp_path):
+    root, data = network
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("shell")
+    (dist / "assets" / "app.js").write_text("asset")
+    app = create_app(data, web_dist=dist)
+    with remote(app) as api:
+        assert api.get("/api/system").status_code == 401
+        assert api.get("/datasets/new").text == "shell"
+        assert api.get("/assets/app.js").text == "asset"
+        for url in ("/api/events", "/v1/models", "/api/tasks", "/api/settings/reset/preview", "/api/storage/locations", "/api/nothing"):
+            response = api.get(url)
+            assert (response.status_code, response.json()["error"]["code"]) == (401, "access_required")
+        assert api.get("/api/system", headers={"X-Forwarded-For": "127.0.0.1"}).status_code == 401
+        assert api.get("/assets/app.js", headers={"Host": "wrong.test"}).status_code == 400
+        assert api.post("/api/access", headers={"Origin": "http://wrong.test"}).status_code == 403
+        path = data / "access-token"
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        token = path.read_text().strip()
+        assert len(base64.urlsafe_b64decode(token + "=")) == 32
+        bearer = {"Authorization": f"Bearer {token}"}
+        enabled = api.put("/api/settings", json={"openai_api": True}, headers=bearer)
+        assert enabled.status_code == 200
+        models = api.get("/v1/models", headers=bearer)
+        assert models.status_code == 200
+        signed = api.post("/api/access", json={"token": token})
+        assert signed.status_code == 200 and token not in signed.text
+        cookie = signed.headers["set-cookie"].lower()
+        assert "httponly" in cookie and "samesite=strict" in cookie
+        assert api.get("/v1/models").status_code == 401
+        system = api.get("/api/system").json()
+        assert system["network"] and system["machine"] == socket.gethostname()
+        assert system["cpu_count"] > 0 and system["free_disk_bytes"] > 0 and system["memory_bytes"] > 0
+        assert system["activity"] == {"active_run": None, "queued": 0}
+        assert system["version"] and str(root) in system["roots"]
+        assert token not in api.get("/api/settings").text
+        assert "access-token" not in api.get("/api/settings/reset-preview").text
+        app.state.reset_gate.failed = True
+        assert api.get("/api/system").json()["error"]["code"] == "reset_failed"
+        assert api.post("/api/access", json={"token": token}).json()["error"]["code"] == "reset_failed"
+    with remote(create_app(data), "127.0.0.1") as api:
+        assert api.get("/api/system").status_code == 200
+        assert (data / "access-token").read_text().strip() == token
+
+
+@pytest.mark.parametrize("entry", ["link", "hardlink", "fifo", "directory", "permissions", "contents"])
+def test_existing_token_must_be_a_private_owned_regular_file(network, entry, tmp_path):
+    _, data = network
+    data.mkdir()
+    path = data / "access-token"
+    other = tmp_path / "other"
+    other.write_text("private")
+    if entry == "link":
+        path.symlink_to(other)
+    elif entry == "hardlink":
+        os.link(other, path)
+    elif entry == "fifo":
+        os.mkfifo(path)
+    elif entry == "directory":
+        path.mkdir()
+    else:
+        path.write_text("x" * 43 if entry == "permissions" else "short")
+        path.chmod(0o644 if entry == "permissions" else 0o600)
+    with pytest.raises(LabError, match="access-token"):
+        create_app(data)
+    assert other.read_text() == "private"
+
+
+def test_allowed_sources_archive_browse_and_disconnected_root(network, tmp_path):
+    root, data = network
+    child = root / "books"
+    child.mkdir()
+    (child / "lesson.txt").write_text("Words to learn. " * 20)
+    outside = tmp_path / "private"
+    outside.mkdir()
+    (root / "elsewhere").symlink_to(outside, target_is_directory=True)
+    with remote(create_app(data), "127.0.0.1") as api:
+        assert api.get("/api/browse", params={"path": str(root)}).json()["folders"] == [str(child)]
+        for path in (outside, root / "elsewhere", root / ".." / outside.name):
+            assert api.get("/api/browse", params={"path": str(path)}).json()["error"]["code"] == "path_not_allowed"
+            for body in ({"source_dir": str(path)}, {"sources": [{"type": "folder", "path": str(path)}]},
+                         {"sources": [{"type": "export", "path": str(path)}]}):
+                assert api.post("/api/datasets", json={"name": "My documents", **body}).json()["error"]["code"] == "path_not_allowed"
+            assert api.put("/api/settings", json={"archive_dir": str(path)}).json()["error"]["code"] == "path_not_allowed"
+            assert api.post("/api/storage/locations", json={"name": "Disk", "path": str(path)}).json()["error"]["code"] == "path_not_allowed"
+        assert not list(outside.iterdir())
+        assert api.get("/api/datasets/default-source").json() == {"path": "", "exists": False}
+        assert api.post("/api/datasets", json={"name": "Books", "source_dir": str(child)}).status_code == 200
+        assert api.get("/api/browse", params={"path": str(tmp_path / "unplugged")}).status_code == 409
+        assert not (tmp_path / "unplugged").exists()
+
+
+def test_wrong_tokens_are_delayed_and_each_remote_peer_has_its_own_limit(network, monkeypatch):
+    import time
+    from modellab import access
+
+    _, data = network
+    app = create_app(data)
+    monkeypatch.setattr(access, "ATTEMPTS", 2)
+    with remote(app) as api:
+        start = time.monotonic()
+        for _ in range(2):
+            refused = api.post("/api/access", json={"token": "incorrect"})
+            assert refused.status_code == 401
+        assert time.monotonic() - start >= access.DELAY_SECONDS * 2
+        secret = (data / "access-token").read_text().strip()
+        limited = api.post("/api/access", json={"token": secret})
+        assert limited.status_code == 401
+        with remote(app, "192.0.2.16") as second:
+            signed = second.post("/api/access", json={"token": secret})
+            assert signed.status_code == 200
+
+
+def test_remote_protection_covers_the_registered_route_table(network, monkeypatch):
+    from modellab import access
+    import re
+
+    _, data = network
+    app = create_app(data)
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    paths = set()
+    with remote(app) as api:
+        routes = list(app.routes)
+        while routes:
+            route = routes.pop()
+            if hasattr(route, "original_router"):
+                routes.extend(route.original_router.routes)
+                continue
+            if not hasattr(route, "path") or route.path == "/api/access":
+                continue
+            if route.path == "/{path:path}":
+                continue
+            assert route.path.startswith(("/api", "/v1"))
+            path = re.sub(r"{[^}]+}", "sample", route.path)
+            for method in route.methods:
+                result = api.request(method, path)
+                assert result.status_code == 401, (route.path, method)
+            paths.add(route.path)
+        assert {"/api/events", "/api/storage/locations", "/api/settings/reset", "/v1/chat/completions"} <= paths
+        # An initial burst of anonymous page requests never spends the sign-in budget.
+        signed = api.post("/api/access", json={"token": (data / "access-token").read_text().strip()})
+        assert signed.status_code == 200
+
+
+def test_existing_locations_and_archive_are_rechecked_after_restart(network, monkeypatch, tmp_path):
+    root, data = network
+    previous = tmp_path / "old-drive"
+    previous.mkdir()
+    archive = previous / "archive"
+    archive.mkdir()
+    monkeypatch.setenv("MODELLAB_NETWORK", "0")
+    with TestClient(create_app(data), base_url="http://localhost") as local:
+        lid = local.post("/api/storage/locations", json={"name": "Old drive", "path": str(previous)}).json()["id"]
+        assert local.put("/api/settings", json={"archive_dir": str(archive)}).status_code == 200
+        from modellab.settings import read_settings
+        marker = read_settings(data)["archive_id"]
+    before = sorted(str(p) for p in previous.rglob("*"))
+    monkeypatch.setenv("MODELLAB_NETWORK", "1")
+    from modellab.storage import _archive_root
+    from modellab.locations import owned_folder
+    with remote(create_app(data), "127.0.0.1") as api:
+        assert api.post(f"/api/storage/locations/{lid}/benchmark").json()["error"]["code"] == "path_not_allowed"
+        with pytest.raises(LabError) as blocked:
+            with _archive_root(data, marker):
+                pass
+        assert blocked.value.code == "path_not_allowed"
+        for collection in ("tokens", "runs", "downloads"):
+            with pytest.raises(LabError) as blocked:
+                with owned_folder(data, lid, collection, create=True):
+                    pass
+            assert blocked.value.code == "path_not_allowed"
+        made = api.post("/api/datasets", json={"name": "Sample"}).json()["id"]
+        result = api.post(f"/api/datasets/{made}/export", json={"folder": str(previous / "export")})
+        assert result.json().get("error", {}).get("code") == "path_not_allowed"
+    assert sorted(str(p) for p in previous.rglob("*")) == before
+
+
+def test_previous_linked_download_storage_is_confined(network, tmp_path):
+    _, data = network
+    data.mkdir()
+    other = tmp_path / "other-downloads"
+    other.mkdir()
+    (data / "downloads").symlink_to(other, target_is_directory=True)
+    with remote(create_app(data), "127.0.0.1") as api:
+        assert api.get("/api/system").status_code == 200
+        assert api.get("/api/downloads").status_code == 503
+    assert not list(other.iterdir())
+
+
+def test_settings_model_list_works_with_a_session_and_respects_the_switch(network):
+    _, data = network
+    with remote(create_app(data)) as api:
+        secret = (data / "access-token").read_text().strip()
+        signed = api.post("/api/access", json={"token": secret})
+        assert signed.status_code == 200
+        assert api.get("/api/settings/chat/models").status_code == 403
+        api.put("/api/settings", json={"openai_api": True})
+        assert api.get("/api/settings/chat/models").json()["data"] == []
+        response = api.post("/api/settings/chat/completions", json={"model": "missing", "messages": [{"role":"user","content":"hi"}]})
+        assert response.status_code == 404 and response.json()["error"]["code"] == "model_not_found"
+
+
+def test_signed_in_settings_try_it_generates_from_a_real_checkpoint(network):
+    from types import SimpleNamespace
+    from test_runs_api import sample_config, start, wait_for_status
+
+    _, data = network
+    with remote(create_app(data)) as api:
+        signin = api.post("/api/access", json={"token": (data / "access-token").read_text().strip()})
+        assert signin.status_code == 200
+        lab = SimpleNamespace(client=api)
+        run = start(lab, sample_config(lab, steps=2, checkpoint_interval=2))
+        assert wait_for_status(api, run["id"], "finished", "failed")["status"] == "finished"
+        api.put("/api/settings", json={"openai_api": True})
+        model = api.get("/api/settings/chat/models").json()["data"][0]["id"]
+        request = {"model": model, "messages": [{"role": "user", "content": "rain"}], "max_tokens": 1}
+        response = api.post("/api/settings/chat/completions", json=request)
+        assert response.status_code == 200
+        assert response.json()["usage"]["completion_tokens"] == 1
+        assert api.post("/v1/chat/completions", json=request).status_code == 401
+        api.put("/api/settings", json={"openai_api": False})
+        assert api.post("/api/settings/chat/completions", json=request).status_code == 403
+
+
+def test_a_saved_run_cannot_resume_on_an_excluded_drive(network, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from test_runs_api import sample_config, start, wait_for_status
+
+    _, data = network
+    disk = tmp_path / "previous-disk"
+    disk.mkdir()
+    monkeypatch.setenv("MODELLAB_NETWORK", "0")
+    local_app = create_app(data)
+    with TestClient(local_app, base_url="http://localhost") as local:
+        lid = local.post("/api/storage/locations", json={"name": "External weights", "path": str(disk)}).json()["id"]
+        lab = SimpleNamespace(client=local)
+        run = start(lab, sample_config(lab, steps=2, checkpoint_interval=2, checkpoint_location_id=lid))
+        rid = run["id"]
+        assert wait_for_status(local, rid, "finished", "failed")["status"] == "finished"
+        local_app.state.worker.store.set_status(rid, "queued")
+    checkpoint = next(disk.rglob("step_2.pt"))
+    original = checkpoint.read_bytes()
+    monkeypatch.setenv("MODELLAB_NETWORK", "1")
+    with remote(create_app(data), "127.0.0.1") as api:
+        failed = wait_for_status(api, rid, "failed")
+        assert failed["error"]["code"] == "path_not_allowed"
+    assert checkpoint.read_bytes() == original
+
+
+def test_conflicting_host_and_origin_headers_are_refused_before_sign_in(network):
+    _, data = network
+    with remote(create_app(data)) as api:
+        for name, bad, good, code in (
+            ("Host", "other.test", "lab.test", "bad_host"),
+            ("Origin", "http://other.test", "http://lab.test", "bad_origin"),
+        ):
+            result = api.get("/api/system", headers=[(name, bad), (name, good)])
+            assert result.json()["error"]["code"] == code
+
+
+def test_reset_preserves_network_sign_in(network):
+    _, data = network
+    with remote(create_app(data)) as api:
+        secret = (data / "access-token").read_text().strip()
+        signed = api.post("/api/access", json={"token": secret})
+        assert signed.status_code == 200
+        api.post("/api/datasets", json={"name": "Disposable sample"})
+        preview = api.get("/api/settings/reset-preview").json()
+        assert "access-token" not in str(preview)
+        reset = api.post("/api/settings/reset", json={"confirmation": preview["confirmation"], "token": preview["token"]})
+        assert reset.status_code == 200
+        assert api.get("/api/datasets").json() == []
+        assert (data / "access-token").read_text().strip() == secret
+
+
+def test_a_configured_data_link_is_refused_before_writing_a_token(network, tmp_path, monkeypatch):
+    from modellab.config import default_data_dir
+    _, data = network
+    actual = tmp_path / "actual"
+    actual.mkdir()
+    data.symlink_to(actual, target_is_directory=True)
+    monkeypatch.setenv("MODELLAB_DATA", str(data))
+    with pytest.raises(LabError, match="access-token"):
+        create_app(default_data_dir(preserve_leaf=True))
+    assert not list(actual.iterdir())
+
+
+@pytest.mark.parametrize("use", ["archive", "location"])
+def test_registration_opens_the_exact_checked_selection(network, monkeypatch, use):
+    from pathlib import Path
+    root, data = network
+    selected = root / use
+    selected.mkdir()
+    with remote(create_app(data), "127.0.0.1") as client:
+        original = Path.resolve
+        checks = 0
+        def resolve(path, *args, **kwargs):
+            nonlocal checks
+            if path == selected:
+                checks += 1
+                if checks > 1:
+                    raise OSError("the name changed after selection")
+            return original(path, *args, **kwargs)
+        monkeypatch.setattr(Path, "resolve", resolve)
+        if use == "archive":
+            reply = client.put("/api/settings", json={"archive_dir": str(selected)})
+        else:
+            reply = client.post("/api/storage/locations", json={"name": "Teaching", "path": str(selected)})
+        assert reply.is_success and checks == 1
+
+
+def test_downloads_use_the_pinned_parent_for_the_payload_directory(network, monkeypatch):
+    from modellab.downloads.safefs import Folder
+    _, data = network
+    original = Folder.at.__func__
+    def open_path(cls, path, create=False):
+        assert not (create and path.name == "files"), "Use the already opened parent to make files"
+        return original(cls, path, create=create)
+    monkeypatch.setattr(Folder, "at", classmethod(open_path))
+    with remote(create_app(data), "127.0.0.1") as client:
+        assert client.get("/api/downloads").status_code == 200
+
+
+def test_startup_root_tuple_is_not_resolved_again(network, monkeypatch):
+    from pathlib import Path
+    from modellab.config import network_settings
+    from modellab.path_policy import policies_for
+    root, data = network
+    config = network_settings()
+    original = Path.resolve
+    def no_second_resolution(path, *args, **kwargs):
+        assert path != root, "Use the original canonical operator setting"
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "resolve", no_second_resolution)
+    app = create_app(data, network=config)
+    assert policies_for(data) == (app.state.network.roots,)
+
+
+def test_a_replaced_lab_data_directory_refuses_requests_and_worker_snapshots(network):
+    from modellab.path_policy import snapshot, WorkerPolicy, confined_path
+    root, data = network
+    with remote(create_app(data), "127.0.0.1") as client:
+        original_policy = snapshot(data)
+        moved = data.with_name("original")
+        data.rename(moved)
+        data.mkdir()
+        try:
+            assert client.get("/api/browse", params={"path": str(root)}).status_code == 403
+            with pytest.raises(LabError):
+                snapshot(data)
+            with pytest.raises(LabError):
+                worker_policy = WorkerPolicy(original_policy)
+                confined_path(data, root)
+        finally:
+            data.rmdir()
+            moved.rename(data)
+
+
+def test_bad_configured_roots_and_unexpandable_requests_have_clear_errors(network, monkeypatch):
+    root, data = network
+    with remote(create_app(data), "127.0.0.1") as client:
+        r = client.get("/api/browse", params={"path": "~an-unknown-model-lab-user/documents"})
+        assert r.json()["error"]["code"] == "path_not_allowed"
+    file = root / "readme.txt"
+    file.write_text("notes")
+    for setting in (str(file), "~an-unknown-model-lab-user/documents"):
+        monkeypatch.setenv("MODELLAB_ROOTS", setting)
+        with pytest.raises(LabError) as caught:
+            create_app(data)
+        assert caught.value.code == "bad_roots"
+
+
+@pytest.mark.parametrize("replacement", [False, True])
+def test_detaching_the_download_catalogue_does_not_recreate_its_path(network, monkeypatch, replacement):
+    from modellab.downloads.safefs import Folder
+    _, data = network
+    catalogue = data / "downloads"
+    detached = data.with_name("detached-catalogue")
+    original = Folder.lstat
+    def disconnect_after_open(folder, name):
+        if name == "files" and folder.path == catalogue and not detached.exists():
+            catalogue.rename(detached)
+            if replacement:
+                catalogue.mkdir()
+        return original(folder, name)
+    monkeypatch.setattr(Folder, "lstat", disconnect_after_open)
+    with remote(create_app(data), "127.0.0.1") as client:
+        assert client.get("/api/system").is_success
+        assert (detached / "files").is_dir()
+        if replacement:
+            assert not list(catalogue.iterdir())
+        else:
+            assert not catalogue.exists()
+
+
+def test_a_replaced_data_store_cannot_serve_api_or_reset_preview(network):
+    root, data = network
+    with remote(create_app(data), "127.0.0.1") as client:
+        original = data.with_name("original-data")
+        data.rename(original)
+        data.mkdir()
+        try:
+            for path in ("/api/system", "/api/settings", "/api/settings/reset-preview", "/api/roots"):
+                assert client.get(path).json().get("error", {}).get("code") == "path_not_allowed"
+        finally:
+            data.rmdir()
+            original.rename(data)
+
+
+def test_an_unavailable_store_does_not_block_another_stores_requests_or_workers(network, tmp_path, monkeypatch):
+    from modellab.path_policy import confined_path, snapshot
+
+    first_root, first_data = network
+    first = create_app(first_data)
+    second_root = tmp_path / "other-root"
+    second_root.mkdir()
+    monkeypatch.setenv("MODELLAB_ROOTS", str(second_root))
+    second_data = tmp_path / "other-data"
+    second = create_app(second_data)
+    moved = first_data.with_name("moved-data")
+    with remote(first, "127.0.0.1") as a, remote(second, "127.0.0.1") as b:
+        first_data.rename(moved)
+        try:
+            assert b.get("/api/browse", params={"path": str(second_root)}).status_code == 200
+            assert snapshot(second_data).sets == ((second_root,),)
+            with pytest.raises(LabError):
+                confined_path(second_data, first_root)
+            assert a.get("/api/browse", params={"path": str(first_root)}).status_code == 403
+            for path in (first_data, moved):
+                with pytest.raises(LabError):
+                    snapshot(path)
+        finally:
+            moved.rename(first_data)
+
+
+def test_worker_policy_remembers_the_original_canonical_data_alias(network, tmp_path):
+    from modellab.path_policy import snapshot
+
+    _, data = network
+    data.mkdir()
+    alias = tmp_path / "parent-alias"
+    alias.symlink_to(tmp_path, target_is_directory=True)
+    original = alias / data.name
+    app = create_app(original)
+    assert snapshot(data).sets == (app.state.network.roots,)
+    # The original spelling disappears. A reader holding the previously saved
+    # canonical spelling must still find and check its original operator policy.
+    alias.unlink()
+    moved = data.with_name("old-canonical-data")
+    data.rename(moved)
+    data.mkdir()
+    try:
+        with pytest.raises(LabError):
+            snapshot(data)
+    finally:
+        data.rmdir()
+        moved.rename(data)
+        alias.symlink_to(tmp_path, target_is_directory=True)

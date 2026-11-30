@@ -179,6 +179,14 @@ export type Device = "mps" | "cuda" | "cpu";
 
 /** `GET /api/system`: `app.py`. */
 export interface SystemInfo {
+  network: boolean;
+  machine: string;
+  roots: string[];
+  version: string;
+  cpu_count: number | null;
+  memory_bytes: number;
+  free_disk_bytes: number;
+  activity: { active_run: string | null; queued: number };
   device: Device;
   devices: Device[];
   torch_version: string;

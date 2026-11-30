@@ -1,6 +1,11 @@
 """Where the lab keeps its files, and which device it computes on."""
 
+import ipaddress
 import os
+import re
+import socket
+import stat
+from dataclasses import dataclass
 from pathlib import Path
 
 import torch
@@ -14,14 +19,19 @@ PORT = 8321
 WEB_DIST = REPO_ROOT / "web" / "dist"
 
 
-def default_data_dir() -> Path:
+def default_data_dir(*, preserve_leaf: bool = False) -> Path:
     """The data directory: `MODELLAB_DATA` if set, else `<repo>/data`."""
     configured = os.environ.get("MODELLAB_DATA")
-    return Path(configured).expanduser().resolve() if configured else REPO_ROOT / "data"
+    if not configured:
+        return REPO_ROOT / "data"
+    path = Path(configured).expanduser().absolute()
+    # Network access credentials live in the data folder. Preserve the selected leaf
+    # for its no-follow check, while accepting platform aliases such as macOS /tmp.
+    return path.parent.resolve() / path.name if preserve_leaf else path.resolve()
 
 
 def default_port() -> int:
-    """The port to serve on: `PORT` if set, else 8321. The host is always 127.0.0.1."""
+    """The port to serve on: `PORT` if set, else 8321."""
     configured = os.environ.get("PORT", "").strip()
     if not configured:
         return PORT
@@ -86,3 +96,81 @@ def pick_device(force: str | None = None) -> str:
             f"Choose one of: {', '.join(devices)}.",
         )
     return force
+
+
+@dataclass(frozen=True)
+class Network:
+    """Operator settings captured once, before any worker or HTTP listener starts."""
+
+    enabled: bool
+    bind: str
+    hosts: tuple[str, ...]
+    roots: tuple[Path, ...]
+    machine: str
+
+
+def _network_host(name: str) -> str:
+    name = name.strip().lower().removesuffix(".")
+    if name.startswith("[") and name.endswith("]"):
+        name = name[1:-1]
+    try:
+        address = ipaddress.ip_address(name)
+        if not address.is_unspecified and not address.is_multicast:
+            return str(address)
+    except ValueError:
+        if len(name) <= 253 and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in name.split(".")):
+            return name
+    raise LabError("bad_network_host", "MODELLAB_HOSTS contains an invalid machine name or address.",
+                   "Use names or addresses separated by commas, without ports, paths or wildcards.")
+
+
+def network_settings() -> Network:
+    """Find names on local interfaces without contacting another computer."""
+    from modellab.hosts import LOOPBACK_HOSTS
+
+    flag = os.environ.get("MODELLAB_NETWORK", "0").strip()
+    if flag not in ("0", "1", ""):
+        raise LabError("bad_network", "MODELLAB_NETWORK needs 0 or 1.", "Set it to 1 to allow other computers.")
+    enabled = flag == "1"
+    machine = socket.gethostname()
+    bind = os.environ.get("MODELLAB_BIND", "").strip() or ("0.0.0.0" if enabled else HOST)
+    try:
+        local = bind == "localhost" or ipaddress.ip_address(bind).is_loopback
+    except ValueError:
+        raise LabError("bad_bind", "MODELLAB_BIND needs an IP address or localhost.", "Choose an address on this computer.") from None
+    if not enabled:
+        if not local:
+            raise LabError("bad_bind", "MODELLAB_BIND must be local when network mode is off.",
+                           "Use 127.0.0.1 or enable network mode and choose the folders to share.")
+        return Network(False, bind, tuple(dict.fromkeys((*LOOPBACK_HOSTS, bind))), (), machine)
+    roots = []
+    for raw in os.environ.get("MODELLAB_ROOTS", "").split(os.pathsep):
+        if not raw.strip():
+            continue
+        try:
+            path = Path(raw).expanduser()
+            if not path.is_absolute() or ".." in path.parts:
+                raise LabError("bad_roots", "MODELLAB_ROOTS needs full folder paths.", "Choose absolute paths without parent steps.")
+            canonical = path.resolve()
+            try:
+                node = canonical.stat()
+            except FileNotFoundError:
+                pass  # configured removable roots may be offline at startup
+            else:
+                if not stat.S_ISDIR(node.st_mode):
+                    raise LabError("bad_roots", "A MODELLAB_ROOTS path is not a folder.", "Choose a folder containing documents.")
+            roots.append(canonical)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise LabError("bad_roots", "A MODELLAB_ROOTS folder cannot be resolved.", "Check its path and links.") from error
+    if not roots:
+        raise LabError("bad_roots", "Network mode needs MODELLAB_ROOTS.", "Set it to the full paths of the folders to share.")
+    raw_hosts = os.environ.get("MODELLAB_HOSTS", "").strip()
+    hosts = list(LOOPBACK_HOSTS)
+    if raw_hosts:
+        hosts.extend(_network_host(name) for name in raw_hosts.split(","))
+    else:
+        hosts.append(_network_host(machine))
+        import psutil
+        hosts.extend(address.address.split("%", 1)[0] for group in psutil.net_if_addrs().values()
+                     for address in group if address.family in (socket.AF_INET, socket.AF_INET6))
+    return Network(True, bind, tuple(dict.fromkeys(hosts)), tuple(dict.fromkeys(roots)), machine)

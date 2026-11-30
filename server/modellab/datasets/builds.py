@@ -141,10 +141,11 @@ class _Stopped(Exception):
 
 def _check_local_source(data_dir: Path, path: str, *, zim: bool = False) -> Path:
     """Resolve a selected filesystem source for planning and retries."""
+    from modellab.path_policy import confined_path
+    folder = confined_path(data_dir, Path(path))
     selected = Path(path).expanduser()
     if zim and (not selected.is_file() or selected.is_symlink() or selected.suffix.lower() != ".zim"):
         raise LabError("source_not_found", f"There is no regular ZIM archive at {path}.", "Choose a local .zim file.")
-    folder = selected.resolve()
     if not zim and not folder.is_dir():
         raise LabError(
             "source_not_found",
@@ -303,7 +304,7 @@ def _scan_folder(data_dir, source, *, quick, should_stop):
             out = Path(scratch)
             scan = [{"root": source._resolved_path or source.path, "extensions": source.extensions, "root_identity": source._root_identity, "quick": quick}]
             if READ_IN_CHILD:
-                result = _read_in_child(scan, out, should_stop, lambda *_: None, read=build_process.scan_folder)
+                result = _read_in_child(scan, out, should_stop, lambda *_: None, read=build_process.scan_folder, data_dir=data_dir)
             else:
                 build_process.scan_folder(scan, out, None)
                 result = json.loads((out / "result.json").read_text(encoding="utf-8"))
@@ -807,6 +808,9 @@ def _read_in_child(
     cpu_seconds = build_process.CPU_LIMIT_SECONDS + extra
     if seconds_limit is not None:
         seconds = cpu_seconds = seconds_limit
+    from modellab.path_policy import snapshot
+    if policy := snapshot(data_dir):
+        options = {**(options or {}), "_folder_policy": policy}
     process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
     deadline = time.monotonic() + seconds
     service = downloads.available(data_dir) if data_dir is not None else None

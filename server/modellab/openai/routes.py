@@ -172,6 +172,7 @@ class OpenAIRoute(APIRoute):
 
 
 router = APIRouter(route_class=OpenAIRoute)
+settings_router = APIRouter(prefix="/api/settings/chat", route_class=OpenAIRoute)
 
 
 # --- Models ---------------------------------------------------------------------------
@@ -222,6 +223,7 @@ def find_model(data_dir: Path, model: str) -> RunInfo:
     return run
 
 
+@settings_router.get("/models")
 @router.get("/v1/models")
 def list_models(request: Request) -> dict:
     """Every run with a checkpoint whose model can write text, newest first."""
@@ -498,6 +500,7 @@ def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload, allow_nan=False)}\n\n"
 
 
+@settings_router.post("/completions")
 @router.post("/v1/chat/completions")
 async def chat_completions(body: CompletionRequest, request: Request) -> Response:
     """The model's reply to `messages`, whole or (with `stream`) as it is written."""

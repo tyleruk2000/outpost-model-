@@ -13,6 +13,7 @@
  * again after a drop, every listener's `onResync` is called to refetch what it shows.
  */
 
+import { api } from "./client";
 import type { QueryKey } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { LabEvent } from "./types";
@@ -78,6 +79,9 @@ function open(): void {
     if (opened.readyState !== CLOSED) return; // the browser is retrying by itself
     opened.close();
     source = null;
+    // EventSource hides the HTTP status. A JSON request tells the layout if the
+    // restarted server now needs a token; an ordinary outage keeps retrying.
+    void api.get("/api/system").catch(() => undefined);
     retryTimer = setTimeout(() => {
       retryTimer = null;
       if (listeners.size > 0) open();

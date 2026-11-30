@@ -369,7 +369,7 @@ class Folder:
         _check_file(found, name)
         return found.st_size
 
-    def open(self, name: str, mode: str):
+    def open(self, name: str, mode: str, *, permissions: int = 0o644):
         """Open the plain file `name`: "rb", "ab" (made if missing), "r+b", or "wb" (made
         afresh: any entry of that name is removed first and the file created exclusively).
         Never follows a link; the open file is checked to be a plain single-link file."""
@@ -384,7 +384,7 @@ class Folder:
             if found is not None:
                 _check_file(found, name)
         try:
-            handle = os.open(target, flags | _NOFOLLOW | _NONBLOCK | _CLOEXEC | _BINARY, 0o644, **self._at(name))
+            handle = os.open(target, flags | _NOFOLLOW | _NONBLOCK | _CLOEXEC | _BINARY, permissions, **self._at(name))
         except OSError as error:
             if _refused_link(error):
                 raise UnsafeFile(f"{name} is a link") from None

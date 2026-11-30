@@ -12,7 +12,7 @@ export const entries: Record<ChatTopic, ExplainEntry> = {
       "An *API* is an agreed way for programs to ask each other to do something. Here a program on your computer can ask the lab for its list of models, then send a model name and messages to get back the next line. That reply is called a *chat completion*. The request uses the OpenAI chat format and goes to your lab.",
       "Each name belongs to a run that can write text and has saved a checkpoint or a snapshot. When a program uses that name, the lab opens the latest saved step available for the run. The same name can therefore give different results as training progresses.",
       "The lab lays out the messages as a script, with any system instructions first, then the conversation and the cue `Model:`. To pick the next token, the model reads up to its context length from the end of that script. Each new token joins the script for the next pick. Try it here to see the line that the model wrote.",
-      "The address starts with `127.0.0.1`, the *loopback* address. A program using it contacts its own computer. The switch records whether you want the lab to serve these requests. A local program can also change that setting.",
+      "A program using `127.0.0.1`, the *loopback* address, contacts its own computer. In network mode a program on another computer uses the lab’s network address and its access token. The switch controls whether the lab serves chat API requests.",
     ].join("\n\n"),
     excerpt: "generate_loop",
   },

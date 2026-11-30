@@ -28,6 +28,7 @@ from modellab import hardware
 from modellab.datasets.sources import safe_file_name
 from modellab.downloads.plan import QueueItem, forecast_queue
 from modellab.downloads.safefs import CompletedFile, Folder, UnsafeFile
+from modellab.path_policy import check_allowed, policies_for
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -145,7 +146,19 @@ class DownloadRecords:
         self._lock = threading.RLock()
         self._local_payload_identity = None
         self._payload_receipt_damaged = False
-        with Folder.at(self.data_dir / FOLDER, create=True) as root:
+        record_dir = self.data_dir / FOLDER
+        if policies_for(data_dir):
+            canonical = record_dir.resolve()
+            if not canonical.is_relative_to(self.data_dir.resolve()):
+                check_allowed(self.data_dir, canonical)
+                # A linked external directory must already exist. Never create its target.
+                root_handle = Folder.anchored(canonical)
+            else:
+                with Folder.anchored(self.data_dir.resolve()) as local:
+                    root_handle = local.folder(FOLDER, create=True)
+        else:
+            root_handle = Folder.at(record_dir, create=True)
+        with root_handle as root:
             self.root = root.path
             entry = root.lstat(FILES)
             if entry is not None and stat.S_ISLNK(entry.st_mode):
@@ -167,7 +180,7 @@ class DownloadRecords:
                 except LabError:
                     pass  # the external queue still opens
             else:
-                with Folder.at(self.root / FILES, create=True) as files:
+                with root.folder(FILES, create=True) as files:
                     self.files_root = files.path
                     node = files.stat()
                     self._local_payload_identity = (node.st_dev, node.st_ino)
@@ -213,6 +226,8 @@ class DownloadRecords:
                                "Reconnect its original folder or choose another destination for new downloads.", 409)
             if self._payload_receipt_damaged:
                 raise offline
+            if not self.files_root.is_relative_to(self.data_dir.resolve()):
+                check_allowed(self.data_dir, self.files_root)
             try:
                 opened = Folder.registered(self.files_root)
             except OSError as error:
@@ -249,7 +264,7 @@ class DownloadRecords:
         try:
             return self._destination_free(location_id)
         except LabError as error:
-            if error.code != "location_offline":
+            if error.code not in {"location_offline", "path_not_allowed"}:
                 raise
             return None
 

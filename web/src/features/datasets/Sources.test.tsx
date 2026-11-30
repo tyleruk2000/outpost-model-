@@ -2,13 +2,14 @@ import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { fakeFetch, type Routes } from "../../test/fakes";
+import { fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { NewDatasetForm } from "./NewDatasetForm";
 
 function open(routes: Routes = {}) {
   const requests: unknown[] = [];
   const fetch = fakeFetch({
+    "/api/system": { body: { network: false, roots: [] } },
     "/api/source/dataset_reader": { body: { name: "dataset_reader", file: "extract.py", start_line: 1, code: "read_text()" } },
     "/api/datasets/default-source": { body: { path: "/home/me/outpost/docs", exists: true } },
     "POST /api/datasets": init => {
@@ -263,4 +264,107 @@ it("adds the selected registered folder and explains where training reads its fi
   expect(requests).toEqual([{ name: "Collected", sources: [
     { type: "folder", path: "books", location_id: id, storage_mode: "in_place" },
   ] }]);
+});
+
+it("chooses a shared folder and submits its full path on the server", async () => {
+  const { requests } = open({
+    "/api/system": { body: { network: true, roots: ["/books"] } },
+    "/api/browse?path=%2Fbooks": { body: { path: "/books", folders: ["/books/stories"] } },
+    "/api/browse?path=%2Fbooks%2Fstories": { body: { path: "/books/stories", folders: [] } },
+  });
+  await userEvent.selectOptions(await screen.findByLabelText("Shared folder"), "/books");
+  await userEvent.selectOptions(await screen.findByLabelText("Subfolder"), "/books/stories");
+  await screen.findByText("This folder has no subfolders.");
+  await add();
+  await make();
+  expect(requests).toEqual([{ name: "Collected", sources: [{ type: "folder", path: "/books/stories" }] }]);
+});
+
+it("keeps keyboard focus inside the picker when descending and returning to the root", async () => {
+  const user = userEvent.setup();
+  open({
+    "/api/system": { body: { network: true, roots: ["/books"] } },
+    "/api/browse?path=%2Fbooks": { body: { path: "/books", folders: ["/books/stories"] } },
+    "/api/browse?path=%2Fbooks%2Fstories": { body: { path: "/books/stories", folders: [] } },
+  });
+  await user.selectOptions(await screen.findByLabelText("Shared folder"), "/books");
+  await user.selectOptions(await screen.findByLabelText("Subfolder"), "/books/stories");
+  expect(screen.getByText("Current folder", { exact: false })).toHaveFocus();
+  await screen.findByText("This folder has no subfolders.");
+  await user.tab();
+  expect(button("Up one folder")).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("Current folder", { exact: false })).toHaveFocus();
+  const subfolder = await screen.findByLabelText("Subfolder");
+  await user.tab();
+  expect(subfolder).toHaveFocus();
+});
+
+it("clears a cached selection while reopening a folder and after the drive is unavailable", async () => {
+  let attempts = 0;
+  let finish!: (route: Route) => void;
+  open({
+    "/api/system": { body: { network: true, roots: ["/books"] } },
+    "/api/browse?path=%2Fbooks": () => ++attempts === 1
+      ? { body: { path: "/books", folders: ["/books/stories"] } }
+      : new Promise(resolve => { finish = resolve; }),
+    "/api/browse?path=%2Fbooks%2Fstories": { body: { path: "/books/stories", folders: [] } },
+  });
+  await userEvent.selectOptions(await screen.findByLabelText("Shared folder"), "/books");
+  await userEvent.selectOptions(await screen.findByLabelText("Subfolder"), "/books/stories");
+  await screen.findByText("This folder has no subfolders.");
+  const addSource = button("Add source");
+  expect(addSource).toBeEnabled();
+  await userEvent.click(button("Up one folder"));
+  expect(addSource).toBeDisabled();
+  expect(screen.getByText("Reading folders…")).toBeVisible();
+  expect(screen.queryByLabelText("Subfolder")).toBeNull();
+  expect(new FormData(addSource.closest("form")!).get("path")).toBe("");
+  finish({ status: 409, body: { error: { code: "folder_unavailable", message: "This folder is unavailable.",
+    hint: "Reconnect the drive or choose another folder." } } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Reconnect the drive or choose another folder.");
+  expect(addSource).toBeDisabled();
+  expect(screen.queryByLabelText("Subfolder")).toBeNull();
+  expect(new FormData(addSource.closest("form")!).get("path")).toBe("");
+});
+
+it.each([false, true])("preserves a server-selected folder with a trailing space (registered %s)", async registered => {
+  const id = "bc".repeat(16);
+  const { requests } = open({
+    "/api/system": { body: { network: true, roots: ["/books"] } },
+    "/api/storage/locations": { body: { locations: [{ id, name: "Reading room", connected: true, path: "/books" }] } },
+    "/api/browse?path=%2Fbooks": { body: { path: "/books", folders: ["/books/stories", "/books/stories "] } },
+    "/api/browse?path=%2Fbooks%2Fstories%20": { body: { path: "/books/stories ", folders: [] } },
+  });
+  if (registered) {
+    await screen.findByRole("option", { name: "Reading room" });
+    await userEvent.selectOptions(screen.getByLabelText("Source location"), id);
+  } else {
+    await userEvent.selectOptions(await screen.findByLabelText("Shared folder"), "/books");
+  }
+  await userEvent.selectOptions(await screen.findByLabelText("Subfolder"), "/books/stories ");
+  await screen.findByText("This folder has no subfolders.");
+  await add();
+  await make();
+  expect(requests).toEqual([{ name: "Collected", sources: [registered
+    ? { type: "folder", path: "stories ", location_id: id, storage_mode: "in_place" }
+    : { type: "folder", path: "/books/stories " }] }]);
+});
+
+it("waits for the server's mode before showing a folder input or requesting a local suggestion", async () => {
+  let attempts = 0;
+  let finish!: (route: Route) => void;
+  const { fetch } = open({
+    "/api/system": () => ++attempts === 1 ? new Promise(resolve => { finish = resolve; })
+      : { body: { network: true, roots: ["/books"] } },
+  });
+  expect(screen.getByText("Reading the server mode…")).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: "Folder" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add source" })).toBeNull();
+  finish({ status: 503, body: { error: { code: "unavailable", message: "Could not read the server mode." } } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not read the server mode.");
+  expect(screen.queryByRole("textbox", { name: "Folder" })).toBeNull();
+  await userEvent.click(button("Try again"));
+  expect(await screen.findByLabelText("Shared folder")).toBeVisible();
+  expect(fetch.mock.calls.some(([path]) => path === "/api/datasets/default-source")).toBe(false);
 });

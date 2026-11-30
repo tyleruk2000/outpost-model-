@@ -210,3 +210,78 @@ describe("Layout", () => {
     expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
   });
 });
+
+it("signs in from a protected deep link and returns to the requested screen", async () => {
+  const { default: userEvent } = await import("@testing-library/user-event");
+  fakeEventSource();
+  let signed = false;
+  const refused = { status: 401, body: { error: { code: "access_required", message: "Enter your token." } } };
+  fakeFetch({
+    "/api/system": () => signed ? { body: { ...system, network: true, machine: "learning-machine" } } : refused,
+    "/api/runs": () => signed ? { body: [] } : refused,
+    "POST /api/access": init => {
+      signed = JSON.parse(String(init?.body)).token === "test-token";
+      return signed ? { body: { signed_in: true } } : refused;
+    },
+  });
+  renderLayout();
+  const field = await screen.findByLabelText("Access token");
+  await userEvent.type(field, "wrong{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Enter your token");
+  await userEvent.clear(field);
+  await userEvent.type(field, "test-token{Enter}");
+  expect(await screen.findByText("Datasets page")).toBeVisible();
+  expect(await screen.findByText("learning-machine")).toBeVisible();
+  expect(screen.getByText("Network mode")).toBeVisible();
+});
+
+it("ignores an old sign-in refusal that arrives after the new session starts", async () => {
+  const { api } = await import("../api/client");
+  const { requireAccess } = await import("../features/access/session");
+  let finish!: (res: Response) => void;
+  fakeEventSource();
+  fakeFetch({
+    "/api/old-request": () => new Promise<Response>(resolve => { finish = resolve; }),
+    "/api/system": { body: system }, "/api/runs": { body: [] },
+  });
+  const pending = api.get("/api/old-request").catch(() => undefined);
+  requireAccess(true);
+  requireAccess(false);
+  finish(new Response(JSON.stringify({ error: { code: "access_required", message: "Old refusal" } }), { status: 401 }));
+  await pending;
+  renderLayout();
+  try { expect(await screen.findByText("Datasets page")).toBeVisible(); }
+  finally { requireAccess(false); }
+});
+
+it("returns to a protected deep link after re-signing in when the event stream closes", async () => {
+  const { default: userEvent } = await import("@testing-library/user-event");
+  const { requireAccess } = await import("../features/access/session");
+  fakeEventSource();
+  let signed = true;
+  const refused = { status: 401, body: { error: { code: "access_required", message: "Enter your token." } } };
+  fakeFetch({
+    "/api/system": () => signed ? { body: { ...system, network: true, machine: "learning-machine" } } : refused,
+    "/api/runs": { body: [] },
+    "POST /api/access": init => {
+      signed = JSON.parse(String(init?.body)).token === "test-token";
+      return signed ? { body: { signed_in: true } } : refused;
+    },
+  });
+  renderLayout();
+  try {
+    expect(await screen.findByText("learning-machine")).toBeVisible();
+    const original = eventSources[0]!;
+    act(() => original.open());
+    signed = false;
+    act(() => original.fail());
+    const field = await screen.findByLabelText("Access token");
+    expect(original.closed).toBe(true);
+    expect(screen.queryByText("Datasets page")).toBeNull();
+    await userEvent.type(field, "test-token{Enter}");
+    expect(await screen.findByText("Datasets page")).toBeVisible();
+    expect(eventSources.filter(source => !source.closed)).toHaveLength(1);
+  } finally {
+    requireAccess(false);
+  }
+});

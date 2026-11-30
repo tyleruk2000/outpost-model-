@@ -1,6 +1,13 @@
 """The FastAPI application: shared state, error handling and every router."""
 
 import asyncio
+import os
+import shutil
+import subprocess
+from importlib import metadata
+from functools import cache
+
+import psutil
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,9 +16,9 @@ import torch
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
-from modellab import events, reset_data, settings, storage_routes, tasks
+from modellab import access, events, reset_data, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
-from modellab.config import WEB_DIST, apply_torch_threads, available_devices, pick_device, torch_threads
+from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
 from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
@@ -19,7 +26,7 @@ from modellab.downloads import routes as downloads_routes
 from modellab.downloads import service as downloads
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
-from modellab.hosts import LOOPBACK_HOSTS, TrustedHostMiddleware
+from modellab.hosts import TrustedHostMiddleware
 from modellab.inspect import neurons
 from modellab.inspect import routes as inspect_routes
 from modellab.kinds import registry
@@ -40,9 +47,30 @@ from modellab.training.worker import TrainingWorker, mark_interrupted_runs
 system_router = APIRouter()
 
 
+@cache
+def software_version():
+    """The installed package version and, in a checkout, the commit running here."""
+    version = metadata.version("modellab")
+    try:
+        result = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"],
+                                capture_output=True, text=True, timeout=1, check=True)
+        return version + "+" + result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return version
+
+
 @system_router.get("/api/system")
 def system(request: Request) -> dict:
+    state = request.app.state
     return {
+        "network": state.network.enabled,
+        "machine": state.network.machine,
+        "roots": list(map(str, state.network.roots)),
+        "version": software_version(),
+        "cpu_count": os.cpu_count(),
+        "memory_bytes": psutil.virtual_memory().total,
+        "free_disk_bytes": shutil.disk_usage(state.data_dir).free,
+        "activity": {"active_run": state.worker.active_run_id, "queued": len(state.worker.store.queue())},
         "device": pick_device(),
         "devices": available_devices(),
         "torch_version": torch.__version__,
@@ -124,8 +152,9 @@ def add_web_app(app: FastAPI, web_dist: Path) -> None:
 def create_app(
     data_dir: Path,
     web_dist: Path = WEB_DIST,
-    allowed_hosts: Iterable[str] = LOOPBACK_HOSTS,
+    allowed_hosts: Iterable[str] | None = None,
     allowed_storage_folders: Iterable[Path] | None = None,
+    network: Network | None = None,
 ) -> FastAPI:
     """Build the app around `data_dir`, which holds all of its state and is created if
     missing, serving the built web app from `web_dist` (which need not exist yet).
@@ -133,6 +162,8 @@ def create_app(
     Only requests addressed to one of `allowed_hosts` (any port) are answered, and only
     from pages on them; see `modellab.hosts`. The tests add their client's `testserver`.
     """
+    if network is None:
+        network = network_settings()
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     threads = torch_threads()
@@ -172,10 +203,15 @@ def create_app(
     # FastAPI's /docs and /redoc pages load their scripts from a CDN, and the lab
     # makes no outbound request, so they are off (with the schema they read).
     app = FastAPI(title="Model lab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.network = network
+    app.state.access = access.Access(data_dir) if network.enabled else None
     app.state.data_dir = data_dir
     app.state.threads = threads
     app.state.bus = EventBus()
-    locations.configure_policy(app, data_dir, allowed_storage_folders)
+    roots = network.roots if network.enabled else None
+    if not network.enabled and allowed_storage_folders is not None:
+        roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
+    binding = locations.configure_policy(app, data_dir, roots)
     app.state.storage = StorageService(data_dir, app.state.bus)
     app.state.storage.recover()
     storage_routes.clear_interrupted_deletes(data_dir)
@@ -184,8 +220,13 @@ def create_app(
     install_error_handler(app)
     app.state.reset_gate = reset_data.ResetGate()
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
+    if network.enabled:
+        app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding)
+        app.include_router(access.signin_router)
+        app.include_router(openai_routes.settings_router)
+    app.include_router(access.router)
     # Outermost, so it covers every route: the API, the event stream and the web app's files.
-    app.add_middleware(TrustedHostMiddleware, allowed=allowed_hosts)
+    app.add_middleware(TrustedHostMiddleware, allowed=network.hosts if allowed_hosts is None else allowed_hosts)
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).
