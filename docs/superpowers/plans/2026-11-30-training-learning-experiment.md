@@ -46,6 +46,9 @@ Reuse the training queue, saved-step store, GPT inspection and browser fixture.
   12, no intermediate snapshots, and the existing seed and sample settings.
   Use the ordinary queue admission, immutable input evidence and `RunInfo`.
   Store a versioned lesson marker set by this admission path.
+  The ordinary run body accepts an arbitrary config dictionary, so reserve this
+  marker at public admission paths (including experiment overrides); an ordinary
+  request must not acquire lesson semantics by supplying an unchecked marker.
 - [ ] For a new lesson run only, check pause/stop, invoke the existing evaluator
   before the first update, and publish a full step-0 checkpoint. Include
   initial weights, empty optimiser history and the batch generator state.

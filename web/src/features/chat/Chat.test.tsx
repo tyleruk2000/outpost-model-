@@ -1,7 +1,7 @@
 import { findChatPoint } from "../explore/chatPoint";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatRequest, DatasetInfo, GenStep, RunInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
@@ -109,11 +109,16 @@ function routes(overrides: FakeRoutes = {}): FakeRoutes {
   };
 }
 
+function LocationReadout() {
+  const { pathname, search } = useLocation();
+  return <p data-testid="chat-location">{pathname + search}</p>;
+}
+
 function renderAt(path: string) {
   return renderWithApp(
     <Routes>
-      <Route path="/chat/*" element={<ChatScreen />} />
-      <Route path="/explore" element={<p>Explore opened</p>} />
+      <Route path="/chat/*" element={<><ChatScreen /><LocationReadout /></>} />
+      <Route path="/explore" element={<><p>Explore opened</p><LocationReadout /></>} />
     </Routes>,
     { path },
   );
@@ -719,4 +724,288 @@ it("opens a reply at the pre-draw window and calculates only the decision reques
   await userEvent.click(within(view).getByRole("button", { name: "Calculate this token’s path" }));
   await waitFor(() => expect(queried).toMatchObject({ run_id: NEW, step: 200, ids: [3, 4, 6], revision: "f".repeat(64) }));
   expect(within(view).getByText(/temperature 0.8/i)).toBeInTheDocument();
+});
+
+const EXPERIMENT_REVISION = "9".repeat(64);
+const EXPERIMENT_IDS = [812349, 912349, 712349];
+
+function experimentPrompt(request: ChatRequest, ids = EXPERIMENT_IDS) {
+  return {
+    prompt: scriptOf(request), ids, segments: [], window: 2, total: ids.length, dropped: ids.length - 2,
+    generation: {
+      run_id: request.run_id, step: request.step, revision: EXPERIMENT_REVISION, top_k: request.top_k,
+      temperature: request.temperature, seed: request.seed, use_cache: request.use_cache,
+      max_new_tokens: request.max_new_tokens, forced: {},
+    },
+  };
+}
+
+function firstDecision(text: string, id: number, prob = 1) {
+  return {
+    ...step(0, text, id),
+    sampling_evidence: { base_prob: 0.3, prob, logit: 1, point: 0.1, lower: 0, upper: prob, sampled_id: id, forced: false },
+  };
+}
+
+function openExperiment() {
+  return userEvent.click(screen.getByText("Try a temperature experiment", { exact: true }));
+}
+
+function experimentRegion() {
+  return within(screen.getByRole("region", { name: "Try a temperature experiment" }));
+}
+
+function experimentCard(number: 1 | 2) {
+  return within(experimentRegion().getByRole("region", { name: number === 1 ? "Temperature 0" : /^Temperature (?:0\.5|1|1\.5)$/ }));
+}
+
+function experimentMessage() {
+  return experimentRegion().getByRole("textbox", { name: "Experiment message" });
+}
+
+function runExperiment() {
+  return experimentRegion().getByRole("button", { name: "Run both replies" });
+}
+
+function stopExperiment() {
+  return experimentRegion().getByRole("button", { name: "Stop" });
+}
+
+async function setupExperiment(onRequest: (request: ChatRequest, signal: AbortSignal) => Response | Promise<Response>, overrides: FakeRoutes = {}) {
+  fakeEventSource();
+  fakeFetch(routes({
+    "POST /api/chat": init => onRequest(JSON.parse(String(init?.body)), init?.signal!),
+    ...overrides,
+  }));
+  const rendered = renderAt(`/chat?run=${NEW}`);
+  await screen.findByRole("checkbox", { name: "Inspect reply tokens" });
+  await openExperiment();
+  return rendered;
+}
+
+it("runs only one immutable pair on keyboard submit and checks first choices by id", async () => {
+  const requests: ChatRequest[] = [];
+  const signals: AbortSignal[] = [];
+  const zero = liveStream();
+  const positive = liveStream();
+  const ordinary: ChatRequest[] = [];
+  let inspection: unknown;
+  await setupExperiment((body, signal) => {
+    if (body.max_new_tokens !== 24) return cannedChat(ordinary)({ body: JSON.stringify(body) });
+    requests.push(body);
+    signals.push(signal);
+    return requests.length === 1 ? zero.response : positive.response;
+  }, { "POST /api/chat/inspect-token": init => {
+    inspection = JSON.parse(String(init?.body));
+    return { body: { tokens: [{ id: 912349, text: "x" }, { id: 712349, text: "y" }], position: 1, steps: [], truncated: false } };
+  } });
+
+  expect(requests).toHaveLength(0);
+  expect(runExperiment()).toBeDisabled();
+  fireEvent.change(experimentMessage(), { target: { value: " ".repeat(3) } });
+  expect(runExperiment()).toBeDisabled();
+  fireEvent.change(experimentMessage(), { target: { value: "🐦".repeat(161) } });
+  expect(runExperiment()).toBeDisabled();
+  fireEvent.change(experimentMessage(), { target: { value: "🐦".repeat(160) } });
+  expect(runExperiment()).toBeEnabled();
+  const message = "  The birds 🐦  ";
+  fireEvent.change(experimentMessage(), { target: { value: message } });
+  await userEvent.selectOptions(experimentRegion().getByRole("combobox", { name: "Second temperature" }), "1.5");
+  expect(requests).toHaveLength(0);
+  const form = runExperiment().closest("form")!;
+  runExperiment().focus();
+  await userEvent.keyboard("{Enter}");
+  act(() => { fireEvent.submit(form); fireEvent.submit(form); });
+  await waitFor(() => expect(requests).toHaveLength(1));
+  expect(requests[0]).toEqual({
+    run_id: NEW, step: 200, messages: [{ role: "you", text: message }],
+    seed: 0, top_k: null, max_new_tokens: 24, use_cache: true, inspect_reply: true, temperature: 0,
+  });
+  expect(experimentCard(2).getByText("Waiting for the first reply.")).toBeVisible();
+  fireEvent.change(experimentMessage(), { target: { value: "Draft for later" } });
+  await userEvent.selectOptions(experimentRegion().getByRole("combobox", { name: "Second temperature" }), "0.5");
+  expect(experimentRegion().getByText(message.trim())).toBeVisible();
+
+  zero.send(experimentPrompt(requests[0]!));
+  zero.send(firstDecision("\n", 95));
+  zero.send({ done: true, text: "", ids: [], total_ms: 1, stop_reason: "newline" });
+  zero.close();
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual({ ...requests[0], temperature: 1.5 });
+  expect(signals[1]).toBe(signals[0]);
+  positive.send(experimentPrompt(requests[1]!));
+  positive.send(firstDecision("�", 137, 0.2));
+  positive.send({ done: true, text: "Actual reply", ids: [137], total_ms: 1, stop_reason: "token_limit" });
+  positive.close();
+
+  expect(await experimentRegion().findByText("Different first pieces")).toBeVisible();
+  expect(experimentCard(1).getByText("Ended at a newline.")).toBeVisible();
+  expect(experimentCard(1).getByText("No text before the newline.")).toBeVisible();
+  expect(experimentCard(1).getByText("ID 95")).toBeVisible();
+  expect(experimentCard(1).getByText("100.0%")).toBeVisible();
+  expect(experimentCard(2).getByText("Reached the reply limit.")).toBeVisible();
+  expect(experimentCard(2).getByText("Actual reply")).toBeVisible();
+  expect(experimentCard(2).getByText("ID 137")).toBeVisible();
+  const bytePieceNote = /A piece can contain only part of a character/;
+  expect(experimentCard(2).getByText(bytePieceNote)).toBeVisible();
+  expect(experimentCard(1).queryByText(bytePieceNote)).toBeNull();
+  expect(experimentCard(2).getByText("20.0%")).toBeVisible();
+
+  const explain = experimentCard(2).getByRole("button", { name: "Explain this reply" });
+  explain.focus();
+  await userEvent.keyboard("{Enter}");
+  const path = experimentRegion().getByRole("region", { name: "Inside this reply" });
+  expect(within(path).getByRole("heading", { level: 2 })).toHaveFocus();
+  expect(inspection).toBeUndefined();
+  await userEvent.click(within(path).getByRole("button", { name: "Calculate this token’s path" }));
+  await waitFor(() => expect(inspection).toEqual({ run_id: NEW, step: 200, revision: EXPERIMENT_REVISION, ids: EXPERIMENT_IDS.slice(-2) }));
+  await userEvent.click(await within(path).findByRole("link", { name: "Explore attention at this decision" }));
+  expect(await screen.findByText("Explore opened")).toBeVisible();
+  // The Inspect hand-off sends the ids in the explicit local request. A link
+  // uses the existing opaque key, with no message or ids on either URL.
+  const address = screen.getByTestId("chat-location").textContent!;
+  const url = new URL(address, "http://localhost");
+  expect(url.pathname).toBe("/explore");
+  expect(address).not.toContain(encodeURIComponent(message));
+  for (const id of EXPERIMENT_IDS) expect(address).not.toContain(String(id));
+  expect(url.searchParams.get("chat")).toMatch(/^[a-f0-9]{32}$/);
+  expect(findChatPoint(url.searchParams.get("chat")!, NEW, 200)).toMatchObject({ ids: EXPERIMENT_IDS.slice(-2), text: null });
+});
+
+it("keeps the first arm's failure and compares its real first step with the second", async () => {
+  const requests: ChatRequest[] = [];
+  await setupExperiment(body => {
+    requests.push(body);
+    const events = [
+      data(experimentPrompt(body)), data(firstDecision("A", 82, body.temperature === 0 ? 1 : 0.5)),
+      data(body.temperature === 0 ? step(1, "X", 12) : step(1, "Y", 13)),
+    ];
+    if (body.temperature !== 0) events.push(data({ done: true, text: "A", ids: [82], total_ms: 1 }));
+    return streamResponse(events);
+  });
+  await userEvent.type(experimentMessage(), "The birds");
+  await userEvent.click(runExperiment());
+  expect(await experimentRegion().findByText("Same first piece")).toBeVisible();
+  expect(experimentRegion().getByText(/A later recorded piece differs/)).toBeVisible();
+  expect(experimentCard(1).getByText("The reply ended before the server finished it.")).toBeVisible();
+  expect(experimentCard(1).getByText("Stream failed.")).toBeVisible();
+  expect(experimentCard(1).getByText("ID 82")).toBeVisible();
+  expect(experimentCard(2).getByText("Finished. The server did not record why it stopped.")).toBeVisible();
+  expect(requests.map(body => body.temperature)).toEqual([0, 1]);
+  expect(experimentCard(1).getByRole("button", { name: "Explain this reply" })).toBeEnabled();
+
+  await say("Normal chat");
+  expect(requests.at(-1)).toMatchObject({ max_new_tokens: 500, temperature: 1, messages: [{ role: "you", text: "Normal chat" }] });
+  expect(await within(screen.getByRole("region", { name: "Conversation" })).findByRole("button", { name: "Explain this reply" })).toBeVisible();
+});
+
+it("keeps individual records when comparison evidence is missing or disagrees", async () => {
+  const requests: ChatRequest[] = [];
+  await setupExperiment(body => {
+    requests.push(body);
+    const prompt = experimentPrompt(body, requests.length === 4 ? [812349, 111111, 712349] : EXPERIMENT_IDS);
+    return streamResponse([
+      data(requests.length === 2 ? { prompt: prompt.prompt, ids: prompt.ids } : prompt),
+      data(requests.length === 2 ? step(0, "B", 83) : firstDecision("A", 82)),
+      data({ done: true, text: "reply", total_ms: 1, stop_reason: "token_limit" }),
+    ]);
+  });
+  await userEvent.type(experimentMessage(), "Compare");
+  await userEvent.click(runExperiment());
+  expect(await experimentRegion().findByText("Comparison unavailable")).toBeVisible();
+  expect(experimentCard(2).getByText("ID 83")).toBeVisible();
+  expect(experimentCard(2).getByText("Seed 0 (requested)")).toBeVisible();
+  expect(experimentCard(2).getByText("24 new pieces (requested)")).toBeVisible();
+  expect(experimentCard(2).queryByText(/%$/)).not.toBeInTheDocument();
+  await userEvent.click(experimentCard(2).getByRole("button", { name: "Explain this reply" }));
+  expect(experimentRegion().getByText(/verified internal calculation is unavailable/)).toBeVisible();
+  await userEvent.click(runExperiment());
+  expect(await experimentRegion().findByText("Different starting conditions")).toBeVisible();
+  expect(experimentCard(2).getByText("ID 82")).toBeVisible();
+});
+
+it("keeps a stopped arm's first decision, skips the waiting arm and starts a fresh pair after Stop", async () => {
+  const zero = liveStream();
+  const requests: ChatRequest[] = [];
+  const signals: AbortSignal[] = [];
+  await setupExperiment((body, signal) => {
+    requests.push(body);
+    signals.push(signal);
+    if (requests.length === 1) return zero.response;
+    return streamResponse([data(experimentPrompt(body)), data(firstDecision("R", 707)), data({ done: true, text: "R", total_ms: 1 })]);
+  });
+  await userEvent.type(experimentMessage(), "Old input");
+  await userEvent.click(runExperiment());
+  zero.send(experimentPrompt(requests[0]!));
+  zero.send(firstDecision("Old", 88));
+  expect(await experimentCard(1).findByText("ID 88")).toBeVisible();
+  fireEvent.change(experimentMessage(), { target: { value: "" } });
+  stopExperiment().focus();
+  await userEvent.keyboard("{Enter}");
+  expect(experimentMessage()).toHaveFocus();
+  expect(signals[0]?.aborted).toBe(true);
+  expect(experimentCard(1).getByText("Stopped.")).toBeVisible();
+  expect(experimentCard(1).getByText("ID 88")).toBeVisible();
+  expect(experimentCard(2).getByText("Stopped before it started.")).toBeVisible();
+  expect(experimentRegion().getByText("Shared experiment message")).toBeVisible();
+  expect(requests).toHaveLength(1);
+  fireEvent.change(experimentMessage(), { target: { value: "New input" } });
+  expect(experimentCard(1).getByText("ID 88")).toBeVisible();
+  await userEvent.click(runExperiment());
+  expect(await experimentRegion().findByText("Same first piece")).toBeVisible();
+  expect(experimentRegion().queryByText("ID 88")).toBeNull();
+  expect(requests.map(body => [body.messages[0]?.text, body.temperature])).toEqual([["Old input", 0], ["New input", 0], ["New input", 1]]);
+});
+
+it("ignores late streams after Stop, private permission revocation, checkpoint change and unmount", async () => {
+  const requests: ChatRequest[] = [];
+  const signals: AbortSignal[] = [];
+  const responses: ((response: Response) => void)[] = [];
+  const privateRun = run(NEW, { config: { trained_on: { dataset_id: DATASET, dataset_name: "Travel diary", dataset_private: true } } });
+  const { unmount } = await setupExperiment((body, signal) => {
+    requests.push(body);
+    signals.push(signal);
+    return new Promise<Response>(resolve => responses.push(resolve));
+  }, { "/api/runs": { body: [privateRun] } });
+  const consent = screen.getByRole("checkbox", { name: /use this private model/i });
+  const draft = "private message";
+  await userEvent.type(experimentMessage(), draft);
+  expect(runExperiment()).toBeDisabled();
+  expect(requests).toHaveLength(0);
+  await userEvent.click(consent);
+  await userEvent.click(runExperiment());
+  await userEvent.click(stopExperiment());
+  expect(signals[0]?.aborted).toBe(true);
+  await userEvent.click(runExperiment());
+  await userEvent.click(consent);
+  expect(signals[1]?.aborted).toBe(true);
+  expect(experimentRegion().queryByRole("region", { name: "Temperature 0" })).toBeNull();
+  expect(runExperiment()).toBeDisabled();
+  await userEvent.click(consent);
+  await userEvent.click(runExperiment());
+  await act(async () => {
+    responses.slice(0, 2).forEach((resolve, index) => resolve(streamResponse([
+      data(experimentPrompt(requests[index]!)), data(firstDecision("late", 6533)), data({ done: true, text: "late", total_ms: 1 }),
+    ])));
+  });
+  expect(requests).toHaveLength(3);
+  expect(experimentRegion().queryByText("ID 6533")).toBeNull();
+  expect(screen.getByTestId("chat-location")).toHaveTextContent(`/chat?run=${NEW}`);
+  expect(screen.getByTestId("chat-location")).not.toHaveTextContent(draft);
+  expect(requests.every(body => body.confirm_private === true)).toBe(true);
+
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checkpoint" }), "100");
+  expect(signals[2]?.aborted).toBe(true);
+  await openExperiment();
+  expect(experimentMessage()).toHaveValue("");
+  expect(experimentRegion().queryByRole("region", { name: "Temperature 0" })).toBeNull();
+  await userEvent.type(experimentMessage(), "At this checkpoint");
+  await userEvent.click(runExperiment());
+  expect(requests[3]?.step).toBe(100);
+  unmount();
+  expect(signals[3]?.aborted).toBe(true);
+  await act(async () => {
+    responses.slice(2).forEach(resolve => resolve(streamResponse([data(firstDecision("late", 7777))])));
+  });
+  expect(requests).toHaveLength(4);
 });

@@ -8,10 +8,8 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ApiError } from "../../api/client";
-import type { ChatRequest } from "../../api/types";
-import { messagesBefore, type Reply, replyCount, type Turn } from "./conversation";
-import { chat } from "./queries";
+import { messagesBefore, replyCount, type Turn } from "./conversation";
+import { pendingReply, type PreparedChatRequest, type ReplyChange, streamReply } from "./streamReply";
 
 export interface ChatSettings {
   temperature: number;
@@ -67,31 +65,7 @@ export function useConversation(runId: string, checkpoint: number, consent: { sc
     const control = new AbortController();
     controller.current = control;
     const index = base.length;
-    const reply: Reply = {
-      status: "streaming",
-      prompt: null,
-      promptIds: null,
-      context: null,
-      steps: [],
-      text: null,
-      ids: null,
-      seed,
-      maxNewTokens: settings.maxNewTokens,
-      error: null,
-    };
-    setKept({ key, turns: [...base, { role: "model", reply }] });
-
-    // Only the request still in hand may change its reply: one stopped by a new
-    // conversation or another checkpoint has nowhere to go.
-    const patch = (change: (reply: Reply) => Reply) => {
-      if (controller.current !== control) return;
-      setKept((current) =>
-        current.key !== key
-          ? current
-          : { key, turns: current.turns.map((turn, at) => (at === index && turn.role === "model" ? { ...turn, reply: change(turn.reply) } : turn)) },
-      );
-    };
-    const body: ChatRequest = {
+    const body: PreparedChatRequest = {
       run_id: runId,
       inspect_reply: true,
       ...(consent.confirmed ? { confirm_private: true } : {}),
@@ -100,29 +74,24 @@ export function useConversation(runId: string, checkpoint: number, consent: { sc
       max_new_tokens: settings.maxNewTokens,
       temperature: settings.temperature,
       top_k: settings.topK === 0 ? null : settings.topK,
-      seed: reply.seed,
+      seed,
       use_cache: true,
     };
-    chat(
-      body,
-      {
-        onPrompt: (prompt, promptIds, context, generation) => patch((current) => ({ ...current, prompt, promptIds, context, generation })),
-        onStep: (step) => patch((current) => ({ ...current, steps: [...current.steps, step] })),
-      },
-      control.signal,
-    )
-      .then((done) =>
-        patch((current) =>
-          done
-            ? { ...current, status: "done", text: done.text, stopReason: done.stop_reason, ids: done.ids ?? null }
-            : // The stream ended without its last event: the server stopped part-way.
-              { ...current, status: "failed", error: new ApiError({ status: 200, code: "generation_failed", message: "The reply ended before the server finished it.", hint: "Retry it; if it happens again, the lab's log in the terminal has the details." }) },
-        ),
-      )
-      .catch((error: unknown) => patch((current) => (control.signal.aborted ? { ...current, status: "stopped" } : { ...current, status: "failed", error })))
-      .finally(() => {
-        if (controller.current === control) controller.current = null;
-      });
+    setKept({ key, turns: [...base, { role: "model", reply: pendingReply(body) }] });
+
+    // Only the request still in hand may change its reply: one stopped by a new
+    // conversation or another checkpoint has nowhere to go.
+    const patch = (change: ReplyChange) => {
+      if (controller.current !== control) return;
+      setKept((current) =>
+        current.key !== key
+          ? current
+          : { key, turns: current.turns.map((turn, at) => (at === index && turn.role === "model" ? { ...turn, reply: change(turn.reply) } : turn)) },
+      );
+    };
+    void streamReply(body, control.signal, patch).finally(() => {
+      if (controller.current === control) controller.current = null;
+    });
   };
 
   return {

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { GenStep, TraceResult, TraceStep } from "../../api/types";
 import { formatCount, formatProbability } from "../../components/format";
@@ -44,11 +44,16 @@ function MeasuredPath({ trace }: { trace: TraceResult }) {
   </div>;
 }
 
-export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint, confirmed, onChoose }: {
+export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature }: {
   reply: Reply; index: number; replyNumber: number; runId: string; checkpoint: number; confirmed: boolean;
   onChoose: (index: number) => void;
+  experimentTemperature?: number;
 }) {
   const title = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (experimentTemperature !== undefined) heading.current?.focus();
+  }, [experimentTemperature]);
   const [requestedStep, setRequestedStep] = useState<GenStep | null>(null);
   const step = reply.steps[index]!;
   const requested = requestedStep === step;
@@ -67,7 +72,7 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
     : reply.status === "failed" ? "The stream failed." : reply.stopReason === "newline" ? "A new line ended this reply."
     : reply.stopReason === "token_limit" ? "The reply reached its token limit." : "The server did not record a stopping reason.";
   return <section className="section reply-path" aria-labelledby={title}>
-    <h2 id={title} className="section__title" tabIndex={-1}>Inside this reply</h2>
+    <h2 id={title} ref={heading} className="section__title" tabIndex={-1}>Inside this reply</h2>
     <p>Training adjusted this model’s weights. Here it reads with those saved weights and chooses one more piece of text.</p>
     <div className="reply-path__navigation">
       <button type="button" className="button button--small" disabled={index === 0} onClick={() => onChoose(index - 1)}>Previous token</button>
@@ -92,7 +97,9 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
     <details><summary>Recorded evidence for this decision</summary>
       <p>Run {runId} · checkpoint {checkpoint}{record && <> · seed {record.seed} · limit {record.max_new_tokens} tokens</>}.</p>
       <p>{step.computed_positions} positions computed · {step.reused_positions} positions reused from the cache.</p>
-      <p>Seed and temperature belong to this reply. Changing the controls above affects a later reply.</p>
+      <p>{experimentTemperature === undefined
+        ? "Seed and temperature belong to this reply. Changing the controls above affects a later reply."
+        : `This reply used the experiment request for temperature ${experimentTemperature}. Changing the form affects a new pair.`}</p>
     </details>
     {matches ? <>
       {!requested && <button className="button" type="button" onClick={() => { onChoose(index); setRequestedStep(step); }}>Calculate this token’s path</button>}

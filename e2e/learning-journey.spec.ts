@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page, type Response, type TestInfo, test as base } from "@playwright/test";
-import type { ChatApiCompletion, ExperimentRecord, InspectResult, NeuronCalculation, OneStepResult, RunInfo, RunLosses, SurpriseResult, TraceResult } from "../web/src/api/types";
+import { expect, type Locator, type Page, type Request, type Response, type TestInfo, test as base } from "@playwright/test";
+import type { ChatApiCompletion, ChatEvent, ChatRequest, DoneEvent, ExperimentRecord, GenStep, InspectResult, NeuronCalculation, OneStepResult, PromptEvent, RunInfo, RunLosses, SurpriseResult, TraceResult } from "../web/src/api/types";
 
 const test = base.extend<{ localTraffic: void }>({
   localTraffic: [async ({ context, page, baseURL }, use) => {
@@ -31,6 +31,25 @@ function mainNav(page: Page) {
 function responseAt(page: Page, path: string, method = "POST", matches = (response: Response) => true) {
   return page.waitForResponse(response =>
     new URL(response.url()).pathname === path && response.request().method() === method && matches(response));
+}
+
+async function readReply(response: Response) {
+  expect(response.ok()).toBeTruthy();
+  const events: ChatEvent[] = (await response.text()).split("\n")
+    .filter(line => line.startsWith("data: "))
+    .map(line => JSON.parse(line.slice(6)));
+  const prompt = events.find((event): event is PromptEvent => "prompt" in event)!;
+  const first = events.find((event): event is GenStep => "index" in event && event.index === 0)!;
+  const done = events.find((event): event is DoneEvent => "done" in event)!;
+  expect(prompt?.ids?.length).toBeGreaterThan(0);
+  expect(prompt.generation?.revision).toMatch(/^[a-f0-9]{64}$/);
+  expect(first?.sampling_evidence).toBeDefined();
+  expect(done?.stop_reason).toMatch(/^(newline|token_limit)$/);
+  return { prompt, first, done };
+}
+
+function recordedPercent(value: number) {
+  return value > 0 && value < 0.0005 ? "<0.1%" : (value * 100).toFixed(1) + "%";
 }
 
 async function capture(info: TestInfo, target: Locator, name: string) {
@@ -290,6 +309,105 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     await apiSwitch.press("Space");
     await expect(apiSwitch).not.toBeChecked();
   });
+
+  for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] as const) {
+    await test.step("compare two real first Chat decisions at " + width + " px", async () => {
+      await page.setViewportSize({ width, height });
+      await keyboardActivate(page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme === "light" ? "Light" : "Dark", exact: true }));
+      const chatPath = `/chat?run=${baselineId}&step=${finalStep}`;
+      await page.goto(chatPath);
+      await expect(page).toHaveTitle("Chat · Model lab");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const label = "Try a temperature experiment";
+      const lesson = page.getByRole("region", { name: label, exact: true });
+      await keyboardActivate(lesson.getByText(label, { exact: true }));
+      const message = "  The birds near the river  ";
+      const requests: ChatRequest[] = [];
+      const seeChat = (request: Request) => {
+        if (request.method() === "POST" && new URL(request.url()).pathname === "/api/chat") requests.push(request.postDataJSON());
+      };
+      page.on("request", seeChat);
+      try {
+        const draft = lesson.getByRole("textbox", { name: "Experiment message" });
+        await draft.fill(message);
+        await lesson.getByRole("combobox", { name: "Second temperature" }).selectOption("1.5");
+        expect(requests).toHaveLength(0);
+        const responseAtTemperature = (temperature: number) => responseAt(page, "/api/chat", "POST",
+          response => response.request().postDataJSON().temperature === temperature);
+        const responses = Promise.all([responseAtTemperature(0), responseAtTemperature(1.5)]);
+        await keyboardActivate(lesson.getByRole("button", { name: "Run both replies" }));
+        const [zero, warm] = await Promise.all((await responses).map(readReply));
+        expect(requests).toHaveLength(2);
+        expect(requests[0]).toEqual({
+          run_id: baselineId, step: finalStep, messages: [{ role: "you", text: message }],
+          seed: 0, max_new_tokens: 24, top_k: null, use_cache: true, temperature: 0, inspect_reply: true,
+        });
+        expect(requests[1]).toEqual({ ...requests[0], temperature: 1.5 });
+        expect(warm!.prompt.generation?.revision).toBe(zero!.prompt.generation?.revision);
+        expect(warm!.prompt.ids).toEqual(zero!.prompt.ids);
+        const verdict = zero!.first.token.id === warm!.first.token.id ? "Same first piece" : "Different first pieces";
+        await expect(lesson.getByRole("heading", { name: verdict, exact: true })).toBeVisible();
+        for (const [temperature, stream] of [[0, zero!], [1.5, warm!]] as const) {
+          const card = lesson.getByRole("region", { name: `Temperature ${temperature}`, exact: true });
+          await expect(card.getByText(`ID ${stream.first.token.id}`, { exact: true })).toBeVisible();
+          const chances = card.locator(".temperature-experiment__chances dd");
+          await expect(chances).toHaveText([
+            recordedPercent(stream.first.sampling_evidence!.base_prob), recordedPercent(stream.first.sampling_evidence!.prob),
+          ]);
+          await expect(card.getByTestId("experiment-reply-status")).toHaveText(stream.done.stop_reason === "newline"
+            ? "Ended at a newline." : "Reached the reply limit.");
+          if (stream.done.text === "") await expect(card.getByText("No text before the newline.")).toBeVisible();
+          else expect(await card.getByTestId("experiment-reply-text").textContent()).toBe(stream.done.text);
+        }
+        await expect(page).toHaveURL(new RegExp(chatPath.replace("?", "\\?") + "$"));
+        const viewportDoesNotOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+        await expect.poll(viewportDoesNotOverflow).toBe(true);
+        await capture(info, lesson.getByTestId("temperature-results"), width === 1280 ? "chat-temperature" : "chat-temperature-phone");
+
+        const zeroCard = lesson.getByRole("region", { name: "Temperature 0", exact: true });
+        await keyboardActivate(zeroCard.getByRole("button", { name: "Explain this reply" }));
+        const path = lesson.getByRole("region", { name: "Inside this reply" });
+        await expect(path.getByRole("heading", { name: "Inside this reply" })).toBeFocused();
+        const inspected = responseAt(page, "/api/chat/inspect-token");
+        await keyboardActivate(path.getByRole("button", { name: "Calculate this token’s path" }));
+        const calculated = await inspected;
+        expect(calculated.ok(), await calculated.text()).toBeTruthy();
+        const retained = zero!.prompt.ids!.slice(-zero!.prompt.window!);
+        expect(calculated.request().postDataJSON()).toEqual({
+          run_id: baselineId, step: finalStep, ids: retained, revision: zero!.prompt.generation?.revision,
+        });
+        const result: TraceResult = await calculated.json();
+        expect(result.tokens.map(token => token.id)).toEqual(retained);
+        await expect(path.getByRole("heading", { name: "Reconstructed from the saved weights" })).toBeVisible();
+        await expect.poll(viewportDoesNotOverflow).toBe(true);
+
+        if (width === 1280) {
+          await keyboardActivate(page.getByText("Reply settings (optional)", { exact: true }));
+          await page.getByRole("spinbutton", { name: "Maximum new tokens" }).fill("1");
+          const conversation = page.getByRole("region", { name: "Conversation", exact: true });
+          const ordinary = "A separate conversation";
+          await conversation.getByRole("textbox", { name: "Your message" }).fill(ordinary);
+          const chatted = responseAt(page, "/api/chat");
+          await keyboardActivate(conversation.getByRole("button", { name: "Send", exact: true }));
+          const ordinaryResponse = await chatted;
+          expect(ordinaryResponse.request().postDataJSON()).toMatchObject({
+            run_id: baselineId, step: finalStep, temperature: 1, max_new_tokens: 1, messages: [{ role: "you", text: ordinary }],
+          });
+          const ordinaryStream = await readReply(ordinaryResponse);
+          await keyboardActivate(conversation.getByRole("button", { name: "Explain this reply" }));
+          const walkthroughs = page.getByRole("region", { name: "Inside this reply", exact: true });
+          await expect(walkthroughs).toHaveCount(2);
+          const ordinaryPath = walkthroughs.first();
+          await expect(ordinaryPath.getByRole("heading", { name: "Inside this reply" })).toBeFocused();
+          await expect(ordinaryPath).toContainText("Reply 1 · token 1 of 1");
+          expect(ordinaryStream.first.index).toBe(0);
+          await expect(lesson.getByRole("heading", { name: verdict, exact: true })).toBeVisible();
+        }
+      } finally {
+        page.off("request", seeChat);
+      }
+    });
+  }
 
   for (const theme of ["light", "dark"] as const) {
     await test.step("calculate a saved neuron's real output at 390 px in " + theme, async () => {

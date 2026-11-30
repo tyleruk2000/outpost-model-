@@ -1,3 +1,11 @@
+> Continuation, 30 November 2026: the owner subsequently authorised merging to
+> `main` and the connected learning programme. Its current ledger is
+> [connected learning journey](../../plans/2026-11-30-connected-learning-journey.md).
+> The expanded tokeniser source lesson is reviewed and released at `cc57011`;
+> guided Chat is also reviewed. Training is in progress; embeddings/RAG and
+> comparison/tuning still follow. Do not repeat the completed Deeper look work below. The local
+> and home-network app is running with the owner's existing data.
+
 > Current status, 30 November 2026: implementation and independent technical
 > review are complete through `71e82b7`. The owner library licence decision
 > `lab-hny.28.25` and its affected parents remain open. Read

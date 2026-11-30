@@ -130,35 +130,69 @@ existing **Calculate this token’s path** action and revision check.
 
 ## Test and review sequence
 
-- [ ] Write a paired request test that diffs both bodies and expects temperature
+- [x] Write a paired request test that diffs both bodies and expects temperature
   to be the only changed field. Include a message with leading/trailing spaces
   and a private run. Write comparison tests for matching and different first
   tokens, mismatched revision or retained IDs, absent legacy records, and real
   first steps followed by a stopped or failed reply. Confirm that the new tests
   fail before implementation.
-- [ ] Implement the pure request/evidence helpers and shared `streamReply`.
+- [x] Implement the pure request/evidence helpers and shared `streamReply`.
   Run `cd web && pnpm exec vitest run src/features/chat/temperatureExperiment.test.ts src/features/chat/Chat.test.tsx`.
   The ordinary Chat tests must still pass, including retained partial streams,
   saved-token history, private choice, retry and checkpoint changes.
-- [ ] Add UI tests in `Chat.test.tsx` for keyboard submit, no request on mount or
+- [x] Add UI tests in `Chat.test.tsx` for keyboard submit, no request on mount or
   draft changes, one request at a time, fixed request inputs, positive-arm start
   after a partial failure, Stop before arm two, stale events after a new pair,
   late events on permission revocation, and cancellation on checkpoint change
   or unmount. Assert that private requests are blocked until confirmed and neither
   draft text nor exact token IDs enter the URL. Exercise empty reply, same first
   choice, differing first choice and legacy metadata as visible result states.
-- [ ] Implement and integrate the UI. Run all Chat tests and web type checking.
+- [x] Implement and integrate the UI. Run all Chat tests and web type checking.
   Verify a normal conversation can send, use its own settings and inspect a reply
   after the experiment.
-- [ ] In the existing browser journey, run the experiment on its real saved
+- [x] In the existing browser journey, run the experiment on its real saved
   checkpoint. Capture both requests and match all fields other than temperature.
   Compare the first captured stream events with displayed token IDs, original and
   adjusted chances and final stop reasons. Use the keyboard to open a real token
   walkthrough and verify its calculation. Include 1280 px light and 390 px dark,
   no horizontal page overflow, no outside-lab traffic, and no app errors. Both
   results may agree. Never require a different token just to pass the test.
-- [ ] Update the guide and README from the actual flow, capture screenshots of a
+- [x] Update the guide and README from the actual flow, capture screenshots of a
   real run, and run `pnpm --dir web test`, `pnpm --dir web typecheck`,
   `pnpm --dir web build`, the browser journey and the repository server gates.
   Independently review streamed identity, privacy and the interpretation of the
   chances before phase 3 begins. Commit explicit paths only if authorised.
+
+## Implementation and review ledger
+
+The paired experiment is implemented; its helper is named
+`temperatureExperimentModel.ts` to avoid a case-only filename collision with
+`TemperatureExperiment.tsx` on macOS. The first 45 focused checks and type checking
+passed. A real built-app Chromium journey passed with both layout widths and
+actual recorded decisions, then opened each reply’s reconstructed calculation.
+
+Independent review approved the paired requests, recorded evidence comparison,
+per-piece probabilities, divergence explanation, cancellation and private-consent
+handling. Corrections in progress: the shared message label must not claim an
+unstarted second request was sent, and keyboard Stop must focus the input if the
+edited draft disables Run. Treat loss of keyboard focus as an accessibility fix.
+Root review also requests concise explanation of a displayed replacement glyph
+without falsely identifying it as an unknown or partial byte, and a visible reason
+for this experiment’s separate 24-piece work limit. These are scoped teaching and
+accessibility corrections before release.
+
+### Completed and independently reviewed
+
+The scoped review approved both corrections and the additional teaching notes.
+Final verification: 1,099 web tests passed, type checking and production build
+passed, all 27 built-app browser journeys passed, 21 final documentation checks
+and three guide-catalogue checks passed. The backend was unchanged in this
+frontend increment; its existing 2,441-pass/five-skip gate remains applicable.
+The real journey checked exact paired bodies, captured first choices/chances,
+stop reasons, both reconstructed decision paths and ordinary Chat afterwards.
+No outside-lab browser traffic or page overflow at either tested width.
+
+Evidence: `/private/tmp/modellab-guided-chat-report.md`, independent review
+`/private/tmp/modellab-guided-chat-review.md`, full browser log
+`/private/tmp/modellab-guided-chat-combined-browser.log`. README and guide use
+actual screenshots from the measured run. Phase 3 may proceed.

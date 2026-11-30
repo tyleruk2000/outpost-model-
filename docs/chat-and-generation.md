@@ -47,6 +47,45 @@ a later turn if it is carried into that turn's script and fits. The server
 carries finished reply IDs where available so it can use exactly the pieces
 the model wrote.
 
+## Try a temperature experiment
+
+Choose a saved checkpoint in **Chat** and open **Try a temperature experiment**
+below the conversation. Enter one short message and choose the second temperature
+(0.5, 1 or 1.5). Predict whether both replies will start with the same piece, then
+choose **Run both replies**. Each fresh request uses just that message, the same
+saved model and tokeniser, seed 0, all candidates and up to 24 new pieces. A
+newline can stop a reply sooner. Ordinary Chat has its own conversation and settings.
+
+The saved model scores each possible next piece. At temperature 0 the highest
+scoring piece is chosen. At a positive temperature the model draws from the
+adjusted chances. Temperature 1 with all candidates leaves the original
+probabilities as they were. Lower positive temperatures favour the strongest
+scores more, while higher temperatures spread the chances more evenly. The
+seed makes the random draw repeatable. [Sampling](concepts/sampling.md)
+
+The two cards show the recorded first pieces and their IDs. Each card's bars
+give the chance of its own chosen piece before and after the settings. The first
+pieces can match even if these chances change. If a later chosen piece differs,
+it becomes part of its reply's next input if generation continues. From that
+point both the input and the temperature can affect the chances. A byte-pair
+piece can hold part of a character. The server decodes the pieces together for
+the finished reply.
+
+![The shared message and saved checkpoint lead to two different first choices. Both cards show the measured chances for their own chosen piece.](screenshots/chat-temperature.png)
+
+[See the same experiment in the phone layout.](screenshots/chat-temperature-phone.png)
+
+The comparison checks that both first decisions recorded the same saved-model
+revision and the same retained input tokens, with the expected settings for
+each reply. The cards keep the evidence they received if a stream stops or
+fails. When the starting conditions differ or the server did not send enough
+evidence, you can still read the individual records. Choose **Explain this
+reply** to follow one recorded decision, then **Calculate this token’s path**
+to reconstruct it after checking the saved revision. Drafts and results stay
+in this tab and are cleared when you choose another checkpoint. The first
+request is sent only when you run the pair. **Stop** keeps the pieces that
+already arrived.
+
 ## Why a reply ended
 
 | What happened | What to look for |

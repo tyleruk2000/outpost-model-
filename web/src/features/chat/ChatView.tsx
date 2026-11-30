@@ -20,6 +20,7 @@ import { CandidatesPanel } from "./CandidatesPanel";
 import { Composer } from "./Composer";
 import { ContinuationNotice } from "./ContinuationNotice";
 import { replyCount, type TokenRef, type Turn } from "./conversation";
+import { TemperatureExperiment } from "./TemperatureExperiment";
 import { Transcript } from "./Transcript";
 import { type ChatSettings, useConversation } from "./useConversation";
 
@@ -154,6 +155,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         <ReplyWalkthrough key={`${key}/${selection.turn}/${selectedTurn.reply.seed}`}
           reply={selectedTurn.reply} index={selection.step} runId={run.id} checkpoint={step} confirmed={consent.confirmed}
           replyNumber={replyCount(turns, selection.turn) + 1} onChoose={at => setChosen({ key, token: { turn: selection.turn, step: at } })} />}
+      <TemperatureExperiment key={`${consent.scope}\u0000${step}`} runId={run.id} checkpoint={step} consent={consent} />
       <details className="chat-notice__more">
         <summary>How replies work and what the model reads</summary>
         <ContinuationNotice datasetName={dataset.data?.name ?? null} runId={run.id} checkpoint={step} turns={turns} shown={shown} />

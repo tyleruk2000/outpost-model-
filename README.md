@@ -156,6 +156,7 @@ flowchart LR
 | What are layers, and what changes during training? | Choose a dataset, tokeniser and preset on **Train**. Its diagram follows an illustrative input through the model. Open **Look inside one layer** or **Follow one training step**, then use a run's real one-step view to inspect actual calculations. |
 | Is training improving its predictions? | Open **Runs**, then choose an individual run. Its loss chart compares prediction penalties on practice text and held-back text. Read samples too; a lower loss does not establish factual accuracy. |
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
+| Why does the same model answer differently? | In **Chat → Try a temperature experiment**, enter one message and choose **Run both replies**. The lab holds the saved model, message and seed fixed, then changes temperature. Compare the recorded first pieces and their own chances; **Explain this reply** opens the real decision inspector. |
 
 ### Where does a token come from?
 
@@ -185,6 +186,21 @@ currently lack a separate copy of their original fitting text: current source
 matches are labelled accordingly. The [tokens guide](docs/concepts/tokens.md)
 connects source preparation, fitting, new-input encoding and the matching
 tokeniser a saved model needs.
+
+### Compare two ways to choose the next piece
+
+Chat’s temperature experiment sends two fresh requests with the same saved
+checkpoint and message. One picks the highest score; the other draws from the
+adjusted chances. It checks the recorded model identity and retained input before
+calling the first decisions comparable. Later pieces can diverge because each
+reply then reads its own earlier choices. Matching replies are also a valid result.
+
+![Two real replies from the same saved model and message, with their first-choice probabilities](docs/screenshots/chat-temperature.png)
+
+The experiment keeps its results in the current page and has a separate short
+reply budget. Ordinary Chat retains its own settings. Read the
+[Chat guide](docs/chat-and-generation.md#try-a-temperature-experiment) for the
+steps and how to interpret a stopped, failed or incomplete comparison.
 
 Each visual learning stage includes a short **Why?** explanation of its purpose.
 The desktop layout keeps the first action near the process diagram. Full explanations,

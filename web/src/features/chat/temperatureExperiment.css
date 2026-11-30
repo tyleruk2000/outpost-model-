@@ -1,0 +1,247 @@
+.temperature-experiment {
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.temperature-experiment summary {
+  inline-size: fit-content;
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.temperature-experiment__body,
+.temperature-experiment__results {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.temperature-experiment__body {
+  margin-block-start: var(--space-4);
+}
+
+.temperature-experiment__intro,
+.temperature-experiment__comparison,
+.temperature-experiment__shared {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.temperature-experiment__intro h2 {
+  font-size: var(--text-lg);
+}
+
+.temperature-experiment__intro p,
+.temperature-experiment__comparison p,
+.temperature-experiment__why p {
+  max-inline-size: var(--measure);
+}
+
+.temperature-experiment__why p {
+  margin-block-start: var(--space-2);
+}
+
+.temperature-experiment__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-4);
+  background: var(--section-surface);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.temperature-experiment__form > :not(.field) {
+  grid-column: 1 / -1;
+}
+
+.temperature-experiment__fixed,
+.temperature-experiment__settings,
+.temperature-experiment__arm header p,
+.temperature-experiment__shared > p:last-child,
+.temperature-experiment__reply > p:last-of-type {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.temperature-experiment__prediction,
+.temperature-experiment__label {
+  font-weight: var(--weight-bold);
+}
+
+.temperature-experiment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.temperature-experiment__results {
+  padding-block: var(--space-4);
+  border-block-start: var(--line-width) solid var(--line-2);
+}
+
+.temperature-experiment__results pre {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--code-surface);
+  font: var(--text-sm)/var(--leading-normal) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.temperature-experiment__arms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.temperature-experiment__arm {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-block-start: var(--space-1) solid var(--section-accent);
+  border-radius: var(--radius-md);
+  background: var(--section-surface);
+}
+
+.temperature-experiment__arm header,
+.temperature-experiment__decision,
+.temperature-experiment__reply {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.temperature-experiment__arm h4 {
+  font-size: var(--text-md);
+}
+
+.temperature-experiment__arm > button {
+  justify-self: start;
+}
+
+.temperature-experiment__settings,
+.temperature-experiment__piece {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.temperature-experiment__settings {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.temperature-experiment__piece code {
+  font-size: var(--text-md);
+}
+
+.temperature-experiment__piece span,
+.temperature-experiment__chance {
+  font-size: var(--text-sm);
+}
+
+.temperature-experiment__chances {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.temperature-experiment__chance {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.temperature-experiment__chance dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.temperature-experiment__chance dd strong {
+  text-align: end;
+}
+
+.temperature-experiment__chance dd > :only-child {
+  grid-column: 1 / -1;
+}
+
+.temperature-experiment__track {
+  block-size: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--line-2);
+}
+
+.temperature-experiment__track span {
+  display: block;
+  block-size: 100%;
+  background: var(--series-1);
+}
+
+.temperature-experiment__chance:nth-child(2) .temperature-experiment__track span {
+  background: var(--series-2);
+}
+
+@media (min-width: 42.001rem) {
+  .temperature-experiment__shared {
+    position: relative;
+    justify-self: center;
+    inline-size: min(100%, 34rem);
+    text-align: center;
+  }
+
+  .temperature-experiment__shared::after {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 50%;
+    block-size: var(--space-2);
+    border-inline-start: var(--line-width) solid var(--section-accent);
+    content: "";
+  }
+
+  .temperature-experiment__arms {
+    position: relative;
+  }
+
+  .temperature-experiment__arms::before {
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline: 25%;
+    block-size: var(--space-2);
+    border: var(--line-width) solid var(--section-accent);
+    border-block-end: 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    content: "";
+  }
+}
+
+@media (max-width: 42rem) {
+  .temperature-experiment {
+    padding-inline: var(--space-3);
+  }
+
+  .temperature-experiment__form,
+  .temperature-experiment__arms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

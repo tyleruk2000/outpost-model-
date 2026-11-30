@@ -24,7 +24,7 @@
 
 - [x] 1. Tokeniser lesson: follow a small editable corpus through real fitting, counts and rules, vocabulary, encoding and decoding; compare spelling changes and Character/BPE on matching source text. Explain building versus using a tokeniser. Acceptance: the learner can account for a selected output piece and predict how changing the text or fitting data changes the result.
 - [x] Foundation alongside 1: explain parameters directly in Train's estimate, distinguish learned numbers from chosen settings, show labelled arithmetic, and link to a deeper parameter lesson and actual neuron calculations.
-- [ ] 2. Guided Chat experiments: connect the chosen tokeniser and checkpoint to retained input, candidate scores, sampling and repeat; let the learner predict, change one setting and compare actual outputs. Reuse the revision-checked explorer rather than duplicating it.
+- [x] 2. Guided Chat experiments: connect the chosen tokeniser and checkpoint to retained input, candidate scores, sampling and repeat; let the learner predict, change one setting and compare actual outputs. Reuse the revision-checked explorer rather than duplicating it.
 - [ ] 3. Connected training experiment: fix the corpus/tokeniser, inspect initial and later saved weights, compare measured training/validation loss and samples. Explain what changed, what stayed fixed and what the evidence cannot show.
 - [ ] 4. Embedding then knowledge-base lab: implement the existing detailed embedding design in reviewed increments, then connect chunking/search/context/citations to measured retrieval and answer evaluation in isolated Outpost-compatible fixtures.
 - [ ] 5. Comparison then tuning: fixed questions and evidence across compatible local models, followed by real supported fine-tuning/export and matched base-versus-tuned evaluation. Hardware, model licences/downloads and irreversible live adoption remain explicit boundaries.
@@ -89,3 +89,25 @@ the final review fixes. The unchanged backend passed 2,441 tests, five skips.
 README/screenshots and the source relationship guide are updated. Details and
 privacy boundary are in the two tokeniser plans. Phase 2 is now in progress under
 `2026-11-30-guided-chat-experiment.md`; phases 3–5 remain outstanding.
+
+Release: phase 1 committed as `cc57011` and deployed as a frozen snapshot on the
+Mac. Live local HTTP returned 200; signed-in LAN verification opened existing
+tokeniser `19bd5592ed1e`, ran the stateless practice lesson, found three graphs and
+reported no horizontal overflow or browser errors. Existing saved data and live
+Outpost were untouched. The check initially tested sign-in before its asynchronous
+access screen appeared; waiting for the screen corrected the smoke script, with
+no product change. `lab-tre.1` is closed and `lab-tre.2` is in progress.
+
+### Phase 2 complete; phase 3 started
+
+Guided Chat is independently reviewed, with 1,099 web tests, type checking/build,
+all 27 browser journeys and 21 documentation checks passing. It captures two
+actual requests with only temperature changed and verifies recorded initial
+conditions before comparing. Screenshots, guide and README are updated.
+`2026-11-30-guided-chat-experiment.md` records the scoped corrections and evidence.
+Phase 3 backend admission and actual step-0/12/24 checkpoint work has started;
+comparison, UI and real training journey follow. Phases 4 and 5 remain pending.
+
+Follow-up `lab-jz6` records immutable fitting-input identity for future saved
+tokenisers. The released source UI remains explicit about current-source evidence;
+that follow-up is scheduled after this connected programme.
