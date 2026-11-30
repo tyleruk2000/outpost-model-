@@ -53,6 +53,11 @@ export const appRoutes: RouteObject[] = [
             lazy: async () => ({ Component: (await import("../features/ngram/NgramLab")).NgramLab }),
             HydrateFallback: () => <Loading label="Loading the N-gram lab" />,
           },
+          {
+            path: "embeddings/:bundleId?",
+            lazy: async () => ({ Component: (await import("../features/embeddings/CorpusScreen")).CorpusScreen }),
+            HydrateFallback: () => <Loading label="Loading Embeddings" />,
+          },
           { path: "train/*", element: <TrainScreen /> },
           // Runs, Explore and Chat load when first opened, keeping the first load small
           // (Explore is the largest screen).

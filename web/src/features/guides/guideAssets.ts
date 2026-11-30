@@ -9,6 +9,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../examples/README.md",
   "../../../../examples/{attention_numpy,ngram_baseline}.py",
   "../../../../examples/standard_tools/{README.md,pyproject.toml,train.py,adapt.py,inspect_saved.py}",
+  "../../../../examples/embeddings/{README.md,prepare.py}",
   "../../../../exercises/{01_char_tokeniser,02_bpe_merge_step,03_embeddings,04_one_attention_head,05_causal_mask,06_multi_head_attention,07_mlp,08_block,09_full_model,10_loss,11_training_step,12_sampling}/exercise.py",
   "../../../../exercises/{solutions,train_model}.py",
   "../../../../scripts/start.sh",

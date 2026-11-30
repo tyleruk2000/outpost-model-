@@ -1,7 +1,11 @@
 # Embedding model lab
 
-Status: proposed, awaiting owner agreement. Independently checked on 30 November
-2026, with four integration corrections resolved. No implementation started.
+Status: implementation authorised by the owner’s later connected-learning
+programme instruction to complete stages 1–5 in order. The first three stages
+are reviewed and released; embedding corpus preparation now starts under
+[the implementation plan](../plans/2026-11-30-connected-later-labs.md).
+The independently checked design below remains the scope; completion requires
+the measured evidence listed in its milestones.
 
 Proposed design for `lab-lf3`, after the recorder and n-gram work. The first deliverable is a training and inspection tool. The last deliverable is repeatable evidence of what an exported encoder does to search on a named, isolated fixture. A negative or inconclusive result is a complete experiment. Approval of this design would cover lab development. Deployment in Outpost would require a later decision.
 

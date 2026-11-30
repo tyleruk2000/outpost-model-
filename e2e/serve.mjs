@@ -9,9 +9,9 @@
 
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
-import { basename } from "node:path";
+import { assertDisposableDataDir } from "./disposable-data.mjs";
 
-const dataDir = process.env.MODELLAB_DATA ?? "";
+const dataDir = assertDisposableDataDir(process.env.MODELLAB_DATA);
 const server = spawn("../server/.venv/bin/python", ["-m", "modellab"], { stdio: "inherit" });
 
 // Ctrl-C reaches the server directly; forwarding it would count as a second Ctrl-C,
@@ -20,7 +20,7 @@ process.on("SIGINT", () => {});
 process.on("SIGTERM", () => server.kill("SIGTERM"));
 
 server.on("exit", (code) => {
-  // Only ever the folder the config made, never a person's own data folder.
-  if (basename(dataDir).startsWith("modellab-e2e-")) rmSync(dataDir, { recursive: true, force: true });
+  // Check the same directory identity again before removing the test data.
+  rmSync(assertDisposableDataDir(dataDir), { recursive: true, force: true });
   process.exit(code ?? 1);
 });

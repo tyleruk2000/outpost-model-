@@ -159,6 +159,38 @@ flowchart LR
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
 | Why does the same model answer differently? | In **Chat → Try a temperature experiment**, enter one message and choose **Run both replies**. The lab holds the saved model, message and seed fixed, then changes temperature. Compare the recorded first pieces and their own chances; **Explain this reply** opens the real decision inspector. |
 
+### Prepare the evidence for search
+
+Open **Embeddings → Open the field-station example**. A corpus is the collection
+being searched; a passage is one extract from it. Try `BRINE-410`, inspect its
+two matching passages and follow their highlights back to the original text.
+Then try a question without the code to see the limitation of exact lookup.
+[See the three preparation stages](docs/screenshots/embedding-corpus-prepare.png).
+
+```mermaid
+flowchart LR
+    accTitle: From a source document to a testable search question
+    accDescr: Preserve the original document, extract passages with source locations, record questions and grade useful answers. The saved collection is the input to later search experiments.
+    D["Document: original text"] --> P["Passage: selected words"]
+    P --> L["Source locations: check the extraction"]
+    Q["Question: what do you need?"] --> G["Grades: which passages help?"]
+    P --> G
+    G --> S["Save the collection and judgements"]
+```
+
+![An exact code finds two passages, with the selected passage highlighted in its original source](docs/screenshots/embedding-corpus-source.png)
+
+A question can have several useful answers. An ungraded passage means its
+usefulness is unknown. The colours label recorded grades, not model predictions.
+
+![Two direct answers, a related equipment passage and an unrelated alternative, each with its recorded grade](docs/screenshots/embedding-corpus-grades.png)
+
+These screenshots use the authored field-station example. Its invented device
+codes make the distinctions easy to inspect. Read [the corpus lesson](docs/embedding-lab.md) for
+why those distinctions matter, family splits, changed boundaries and repeating
+the preparation outside the browser. This first stage prepares search data;
+encoder training and semantic ranking are still being built.
+
 ### Where does a token come from?
 
 In **Learning path → Text and tokenisation**, run the small example and choose a
@@ -283,6 +315,7 @@ and portable dataset export.
 | [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |
 | [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |
 | [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision and follow its retained input through a saved model. |
+| [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, inspect exact source ranges, try an exact identifier and read question-to-passage grades. [Corpus lesson](docs/embedding-lab.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
@@ -358,9 +391,9 @@ storage, the training worker, inspection) is ordinary application code; the
    runtimes and compare their outputs, supported inspections and costs.
 3. **A fleet of machines.** Planned. Run jobs on several lab machines and compare
    training and resource measurements.
-4. **Embedding model lab.** Planned. Train and inspect an embedding model,
-   adapt one for retrieval, export it in Outpost’s expected ONNX format and
-   compare retrieval against the shipped model with Outpost’s own search tests.
+4. **Embedding model lab.** Corpus preparation and exact lookup are built.
+   Encoder training, inspection, adaptation, export in Outpost’s expected ONNX
+   format and measured retrieval comparison remain in progress.
 5. **Tuning lab.** Planned. Compare full fine-tuning, low-rank adaptation, merges,
    quantisation and export for serving.
 6. **Knowledge-base lab.** Planned. Measure retrieval, cited answers and the

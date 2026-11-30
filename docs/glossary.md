@@ -218,6 +218,9 @@ A piece of text BPE works within: a run of non-space characters with at most one
 in front, or a single whitespace character. Merges never cross a chunk's edge. See
 [tokens](concepts/tokens.md).
 
+In document search, a chunk instead means a searchable passage. These boundaries
+serve a different job from BPE's merge boundaries. See [passage chunks](#passage-chunk-passage-chunking-overlap).
+
 ### Classifier
 
 A model that predicts a category for an input, such as a topic label for a document. See [the learning path](learning-path.md).
@@ -791,8 +794,11 @@ A dataset marked as containing private writing. The lab records the mark on runs
 
 ### Query
 
-The vector a token uses to look for matches among the keys in attention: "what am I
-looking for?". See [attention](concepts/attention.md).
+In search, the question or text submitted to find useful passages. In attention,
+a query is the vector a token uses to calculate matches with keys. These are
+different uses of the same word: a search question can contain many tokens, each
+with its own attention query. See [prepare search data](embedding-lab.md) and
+[attention](concepts/attention.md).
 
 ### Raises and lowers (raises, lowers)
 
@@ -1052,6 +1058,14 @@ See [attention](concepts/attention.md).
 
 A measure of how spread out a set of numbers is. Layer norm subtracts the mean of a token's features and takes the mean of their squared differences from that mean. See [attention in plain NumPy](concepts/attention-in-numpy.md).
 
+### Vector
+
+An ordered list of numbers. In a model, the list can represent a token or a
+whole passage. Comparing corresponding positions only makes sense when the
+vectors use a compatible representation. An embedding’s values are its
+coordinates; token IDs identify the inputs. See
+[embeddings](concepts/embeddings.md).
+
 ### Vector store
 
 A store for vectors and the items they represent. It can return items whose vectors are close to a query vector according to a chosen measure.
@@ -1220,6 +1234,59 @@ nearby vectors for a query. See [embeddings and search](real-world/search.md).
 A model or algorithm that turns an input into a representation. In search,
 it can turn a query or passage into a vector. See [embeddings and search](real-world/search.md).
 
+### Corpus
+
+A collection of text or other examples. In the embedding workspace it means the
+sources and passages being searched. A saved corpus records their exact versions
+so later comparisons can use the same inputs. See [prepare search data](embedding-lab.md).
+
+### Passage inventory (inventory)
+
+The set of passages considered for a particular question or evaluation. A grade
+coverage count uses this set as its denominator: grading every passage in a
+small inventory does not mean the whole source library was judged. See
+[prepare search data](embedding-lab.md).
+
+### Positive passage
+
+A passage recorded as useful for the selected query. The corpus lesson uses
+grades 2 and 3 as positives and preserves several useful passages when they
+exist. Training eligibility also depends on its family and split. See
+[prepare search data](embedding-lab.md).
+
+### Negative passage
+
+A passage deliberately used as an unrelated alternative for a training query.
+In the corpus lesson it needs an explicit usable grade 0 and must pass family,
+split, provenance and overlap checks. An ungraded passage does not establish a
+negative. See [prepare search data](embedding-lab.md).
+
+### Source family
+
+A group of related documents and questions kept on the same side of a data split.
+Grouping rewrites, overlapping material and paraphrases before extraction helps
+avoid practising on near copies of evaluation examples. See [prepare search data](embedding-lab.md).
+
+### Relevance grade (judgement)
+
+A recorded assessment of how useful one passage is for one question. The
+embedding workspace uses 0 for irrelevant, 1 for related, 2 for part of an answer
+and 3 for a direct answer. An absent grade is unknown, not zero. See
+[prepare search data](embedding-lab.md).
+
+### Judgement coverage
+
+How much of a question's eligible passage inventory has recorded relevance
+grades. Complete, partial and unknown coverage describe different evidence;
+missing labels do not establish that no answer exists. See [prepare search data](embedding-lab.md).
+
+### Weak supervision
+
+Training labels derived from a convenient rule instead of direct independent
+judgement of the target task. Treating a document heading as a question answered
+by its section is one example. The rule can be useful and can be wrong; record
+its origin and check it against the task you care about. See [prepare search data](embedding-lab.md).
+
 ### Evidence coverage
 
 Which of the required supporting facts are available in the exact inputs
@@ -1293,7 +1360,7 @@ traces. See [serving and operations](real-world/serving.md).
 Hand-supplied evidence known to support an answer, used to test the
 answering stage separately from retrieval. See [evaluation and experiments](real-world/evaluation.md).
 
-### Passage chunk (chunking, overlap)
+### Passage chunk (passage, chunking, overlap)
 
 One searchable extract of a document. Chunking divides text into such
 extracts. With overlap, adjacent extracts retain some of the same boundary

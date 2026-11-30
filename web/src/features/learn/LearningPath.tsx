@@ -135,6 +135,7 @@ export function LearningPath() {
       {definition && <div className="learning-lesson__text"><GuideMarkdown text={definition} sourcePath="docs/learning-path.md" /></div>}
       {lesson.id === "text-and-tokenisation" && <TokeniserLesson />}
       {destination && <Link className="button" to={destination.href}>{destination.label}</Link>}
+      {lesson.id === "build-a-real-document-assistant" && <Link className="button" to="/embeddings">Prepare a corpus for document search</Link>}
       {reading && <details className="learning-lesson__reading">
         <summary>Read the full lesson and try the exercises</summary>
         <div className="learning-lesson__text"><GuideMarkdown text={reading} sourcePath="docs/learning-path.md" /></div>

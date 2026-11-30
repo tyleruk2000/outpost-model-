@@ -40,6 +40,7 @@
       "docs/downloads-and-tasks.md",
       "docs/chat-and-generation.md",
       "docs/outpost-recorder.md",
+      "docs/embedding-lab.md",
       "docs/experiments.md",
       "docs/export-for-ollama.md"
     ]

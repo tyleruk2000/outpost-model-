@@ -9,14 +9,11 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { initialiseDisposableDataDir } from "./disposable-data.mjs";
 
-// The config is read again in each worker; these keep one port and one data folder
-// for the whole run by passing the first choice on through the environment.
-process.env.MODELLAB_E2E_DATA ??= mkdtempSync(join(tmpdir(), "modellab-e2e-"));
+// Workers reload the config and share the runner's fresh data folder and port.
+const dataDir = initialiseDisposableDataDir();
 process.env.MODELLAB_E2E_PORT ??= execFileSync(process.execPath, [
   "-e",
   // Ask the system for a free port, then let it go for the server to take.
@@ -51,7 +48,7 @@ export default defineConfig({
     url: `${baseURL}/api/system`,
     // One PyTorch thread, through the lab's own setting: the tiny model gains nothing
     // from more, and with more a busy machine slows each small step badly.
-    env: { PORT: port, MODELLAB_DATA: process.env.MODELLAB_E2E_DATA, MODELLAB_THREADS: "1" },
+    env: { PORT: port, MODELLAB_DATA: dataDir, MODELLAB_THREADS: "1" },
     reuseExistingServer: false,
     timeout: 120_000,
     // What Ctrl-C sends. A run still training saves a checkpoint first; past this the

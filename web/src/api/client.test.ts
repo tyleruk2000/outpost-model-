@@ -59,6 +59,33 @@ describe("api.post", () => {
   });
 });
 
+describe("NDJSON transfers", () => {
+  it("posts exactly the selected file bytes with an abort signal", async () => {
+    const file = new File(["{\"name\":\"café\"}\n"], "corpus.jsonl");
+    const signal = new AbortController().signal;
+    const fetch = fakeFetch({ "POST /api/import": { body: { bundle_id: "example" } } });
+    await expect(api.postJsonLines("/api/import", file, { signal })).resolves.toEqual({ bundle_id: "example" });
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(init).toMatchObject({ body: file, signal, cache: "no-store" });
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("application/x-ndjson");
+  });
+
+  it("returns the download attachment with its original bytes and filename", async () => {
+    const body = '{"place":"café"}\n';
+    fakeFetch({
+      "POST /api/download": { text: body, headers: { "Content-Disposition": 'attachment; filename="example.jsonl"' } },
+    });
+    const attachment = await api.postJsonLinesAttachment("/api/download", { confirm_private: true });
+    expect(attachment.disposition).toBe('attachment; filename="example.jsonl"');
+    expect(await attachment.blob.text()).toBe(body);
+  });
+
+  it("keeps the server's recovery hint for a refused transfer", async () => {
+    fakeFetch({ "POST /api/download": { status: 409, body: conflict } });
+    await expect(api.postJsonLinesAttachment("/api/download", {})).rejects.toMatchObject(conflict.error);
+  });
+});
+
 describe("api.delete", () => {
   it("sends a DELETE and returns the answer", async () => {
     const fetch = fakeFetch({ "DELETE /api/runs/r1": { body: { id: "r1", deleted: true } } });

@@ -1,0 +1,264 @@
+# Build a library you can test search against
+
+Start with something you can read: a few passages and questions about them.
+Before judging a search model, decide which passages actually help answer each
+question. The **Prepare** stage keeps that text, its source locations and those
+judgements together.
+
+A **corpus** is the collection being searched. A **passage** is one searchable
+extract from a source document. A **query** is the question or search text. A
+**relevance grade** records how useful a particular passage is for a particular
+query.
+
+```mermaid
+flowchart LR
+  accTitle: What search needs before a model can be judged
+  accDescr: Source documents supply passages. Questions and relevance judgements identify which passages help. A saved corpus binds these inputs together so different search methods can use the same test.
+  D["Documents: original text"] --> P["Passages: searchable extracts"]
+  Q["Queries: questions to try"] --> G["Grades: which passages help?"]
+  P --> G
+  P --> S["Saved corpus and judgements"]
+  G --> S
+```
+
+## How this connects to the model you already trained
+
+| Part | Input | Result | Why it exists |
+| --- | --- | --- | --- |
+| Tokeniser | Text | Pieces and their IDs | Gives a model consistent numbered inputs. |
+| Token embedding table inside GPT | One token ID | A row of adjustable numbers | Supplies the starting representation for that piece. |
+| Passage encoder | A whole passage's token IDs | A vector representing the passage | Gives search a numerical representation to compare with a compatible query vector. |
+| Search evaluation | Ranked passage IDs and relevance grades | Measurements of which useful passages were found | Checks whether the matching method helped on these questions. |
+
+A **vector** is a list of numbers. A token's lookup row and a whole passage's
+vector represent different inputs. The [token embedding guide](concepts/embeddings.md)
+shows the rows inside your GPT. This workspace starts by preparing the
+passages and questions that an encoder can later learn from and search.
+
+### Why prepare search data separately from a text dataset?
+
+The two experiments give a model different jobs. The next piece is already
+present in ordinary training text. A search question needs a separate record
+of which passages help answer it.
+
+| Lab experiment | What supplies the example? | What supplies the target? |
+| --- | --- | --- |
+| Train GPT to predict the next piece | A stretch of tokenised text | The actual next piece in that text. |
+| Train an encoder for search | A query and candidate passages | The recorded useful passages, with usable unrelated alternatives. |
+
+The same original documents can support both jobs. Preparing a library for
+search adds those query-to-passage relationships; a plain text dataset does
+not supply them automatically.
+
+## First, find an exact code
+
+Open the field-station example. It contains original teaching text with invented
+device codes. Its judgements were authored with the example; they are not
+independent evidence about real users' questions.
+
+Try `BRINE-410`. Read both matching passages, then try the nearby code
+`BRINE-401`. The exact lookup matches the complete code, so a one-digit
+change can select a different item.
+
+```mermaid
+flowchart TD
+  accTitle: A precise code lookup
+  accDescr: BRINE-410 matches passages containing that complete code. The nearby BRINE-401 code belongs to a different passage. A paraphrase is a different input and does not become an exact code match.
+  Q["Type BRINE-410"] --> M["Match the complete exact code"]
+  M --> A["BRINE-410 priming instructions"]
+  M --> B["BRINE-410 checklist"]
+  C["Type BRINE-401"] --> D["BRINE-401 rinsing instructions"]
+```
+
+Now try **How do I fill and prime the brine pump before powering it?** An exact
+code lookup can return no matches for those words even though the corpus has an
+answer. This gives you a concrete question for semantic search later: can an
+encoder connect different wording with the right passages?
+
+**Why keep exact lookup?** If a person knows a precise identifier, preserving it
+can matter more than approximate similarity. A helpful search system needs
+measured behaviour on both precise names and paraphrases. See the
+[search patterns guide](real-world/search.md).
+
+## Follow a passage back to the source
+
+Choose a passage to see the original excerpt and the ranges copied into its
+stored text. These locations count **UTF-8 bytes**, not visible letters. One
+letter can occupy several bytes. The highlighting uses the recorded ranges so
+an accented character remains attached to its correct source location.
+
+```mermaid
+flowchart LR
+  accTitle: From an original source to the exact stored passage
+  accDescr: The original source retains its bytes and identity. Extraction selects exact byte ranges, which form the passage text. The passage keeps those ranges so the displayed source highlight can be checked.
+  S["Original document bytes"] --> R["Selected byte ranges"]
+  R --> T["Stored passage text"]
+  R --> H["Source highlight you can inspect"]
+  T --> I["Passage ID: source identity + ranges + text digest"]
+  R --> I
+```
+
+| Inspect | What to check | Why it matters |
+| --- | --- | --- |
+| Original excerpt | Does it contain the answer and any exceptions? | A cut can separate a rule from its qualification. |
+| Stored passage | Which words survived extraction? | This is the text the next stage will use. |
+| Source and ranges | Can you find exactly where it came from? | A search result should lead back to evidence. |
+| Extraction settings | Where are the length boundaries? | Changing them changes what can appear together. |
+
+The first preparation format uses bounded passage sizes in bytes and no overlap.
+Markdown files use headings to identify sections; plain `.txt` files keep
+literal text, including lines beginning with `#` or `>`. Both keep source ranges.
+A token limit is a different measurement: the selected encoder's tokeniser determines how many
+model inputs the passage becomes. Later training must check that limit too.
+
+## Grades tell you what a search result would be worth
+
+Select a saved question. Its grades belong to that exact question and corpus.
+A passage can mention the right equipment without answering the question.
+
+| Grade | Meaning | Example for the priming question |
+| --- | --- | --- |
+| 3 | Direct answer | Gives the BRINE-410 priming steps. |
+| 2 | Part of an answer | Supplies some of the required information. |
+| 1 | Related | Talks about nearby equipment or the topic, but does not answer this question. |
+| 0 | Irrelevant | Has been judged not to help answer this question. |
+| Ungraded | No recorded judgement | Its usefulness has not been established. |
+
+Both priming passages can be correct answers. The training data must preserve
+both positives. Calling one of them a wrong answer merely because another was
+selected first would give the model a contradictory lesson.
+
+```mermaid
+flowchart TD
+  accTitle: Relevance depends on the question
+  accDescr: A priming question can have multiple positive passages, related passages and explicitly irrelevant passages. Ungraded passages have no known relevance and should not silently become negatives.
+  Q["Question: how do I prime it?"] --> A["Direct instructions: positive"]
+  Q --> B["Matching checklist: another positive"]
+  Q --> C["Nearby equipment: related"]
+  Q --> D["Reviewed unrelated passage: negative"]
+  Q --> E["No judgement: unknown"]
+```
+
+**Why record who supplied a grade?** A teaching example, a heading-derived weak
+label and an independent person's judgement provide different kinds of evidence.
+Imported provenance is the file's declaration. The lab does not establish that
+an imported label really came from an independent human.
+
+### No answer is different from no labels
+
+The example asks what colour lamp warns about a jam in `CHART-116`. Its passages
+about chart slips do not supply that answer. An exact code match can still find
+them. Finding the equipment is not enough to establish an answer to the question.
+
+- **Known answer:** at least one recorded passage supplies part or all of it.
+- **Declared no answer:** a judgement explicitly says this selected inventory
+  lacks an answer. The declaration and its source remain visible even with no
+  per-passage rows.
+- **Undetermined:** the records do not establish either conclusion.
+
+An **inventory** is the set of passages considered for that question.
+**Coverage** says how much of that inventory was graded. Complete coverage grades
+every eligible passage. Partial coverage grades some. Missing grades must stay
+unknown when measuring search; treating them as zero invents evidence.
+
+## Keep related examples together before splitting
+
+A **family** groups related documents and questions: for example, a device's
+manual, checklist and rewrites. Put the whole family on one side of the split
+before producing passages or fitting a tokeniser.
+
+```mermaid
+flowchart LR
+  accTitle: Split families before making training examples
+  accDescr: Group related sources and questions into families first. Assign families to training, validation or final. Only then derive passages and examples within each group.
+  F["Related sources and questions"] --> G["Group into families"]
+  G --> T["Train: examples for updates"]
+  G --> V["Validation: check development choices"]
+  G --> E["Final: a separate later check"]
+  T --> P["Derive passages and examples within each split"]
+  V --> P
+  E --> P
+```
+
+**Why?** A rewritten answer in validation can make a model look successful after
+it practised on almost the same answer in training. Exact duplicate and lexical
+near-match checks catch some overlap, but they cannot prove that every paraphrase
+has been found. Inspect the assigned families yourself.
+
+A training question needs at least one passage from its own training family
+with grade 2 or 3. It also needs a usable negative: a passage with explicit
+grade 0 from a different eligible training family, passing the overlap checks.
+A zero inferred only from a heading is too weak to use as a negative. Related,
+ambiguous, ungraded and held-back passages do not enter that negative pool.
+
+A final split of authored teaching examples is still authored teaching evidence.
+Calling it “final” does not make it an independent test of real-world performance.
+
+## Change a boundary, then check the consequences
+
+Preview a different passage size before saving a new corpus version. Compare
+the retained and changed passage counts. A judgement refers to specific text at
+specific boundaries: if the passage changed, its old grade may no longer apply.
+An edit elsewhere can leave a passage's retained text and ranges unchanged.
+That passage can keep its ID even when the collection gets a new version.
+
+```mermaid
+flowchart LR
+  accTitle: A changed passage needs a new judgement
+  accDescr: A changed source creates a new corpus version. An individual passage ID changes if its source identity, retained text or recorded ranges change; unaffected passages can retain their IDs. Labels belong to their recorded corpus and must be checked for the new version.
+  A["Old passage and its grade"] --> B["Edit source or boundary"]
+  B --> C{"Did its source identity, retained text or ranges change?"}
+  C -->|Yes| D["Changed passage ID"]
+  C -->|No| E["Passage ID can stay the same"]
+  D --> F["New corpus version: check its labels"]
+  E --> F
+  A --> G["Old snapshot stays inspectable"]
+```
+
+**Why preview and then save?** Preview makes the proposed extraction reviewable.
+Save checks that the source still matches that preview. If it changed in between,
+preview again. The old snapshot remains available; new labels must name the
+new corpus identity.
+
+Local source text is copied into the saved bundle. Export includes that text and
+its questions and judgements. Exporting a private bundle requires your
+confirmation. Keep your original source folders outside lab-owned data
+collections if you want them to survive a lab reset. Label-only imports create private bundles even
+when they add questions to a public teaching corpus.
+
+## Bring the method to a real project
+
+1. Name the task and the actual questions people need answered.
+2. Choose documents you can use, retain their versions and inspect extraction.
+3. Group related sources before dividing development and later evaluation data.
+4. Record useful passages, legitimate alternatives and no-answer questions.
+5. Freeze a corpus and labelled questions, then compare retrieval methods on
+   those same inputs. Count failures and ungraded results explicitly.
+6. Check an answer system separately: it can misuse a correctly retrieved
+   passage, or confidently answer when no supporting evidence was found.
+
+The optional pinned Outpost documentation import uses a reviewed local snapshot.
+It preserves the revision, notice, selected sections and exclusions. Heading/body
+pairs supply a **weak signal**: a heading is treated as a query about its section.
+That is convenient training material, but it differs from a person's real
+question. Its labels and measured counts must remain identifiable.
+
+Read [evaluation](real-world/evaluation.md) for comparing methods and
+[RAG](real-world/rag.md) for following retrieved evidence into a chat answer.
+
+## Repeat preparation outside the browser
+
+The [local preparation commands](../examples/embeddings/README.md) use the same
+compiler, checks and saved format as the app. Start in a fresh working folder,
+prepare the authored example, look up `BRINE-410`, then export and re-import it.
+The unchanged bundle should retain the same identity. Previewing different
+boundaries should produce a different corpus when the passages change.
+
+For your own material, use the documented folder layout to assign families and
+splits before extraction. Supply explicit question and judgement records instead
+of treating every other passage as a wrong answer. Keep the saved source,
+extraction settings and label version with any later training result.
+
+The CLI is written in [prepare.py](../examples/embeddings/prepare.py). It calls
+the lab's corpus implementation directly; it does not start a chat model or
+pretend that a search model has already been trained.

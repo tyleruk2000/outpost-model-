@@ -5,13 +5,18 @@ model cannot do arithmetic with it directly. Its first step is to look each id u
 table and swap it for a list of numbers, a **vector**. A second table adds a vector for
 where the token stands. The sum of the two is what the rest of the model works on.
 
+This page follows **one token's lookup row inside GPT**. A passage encoder uses
+the whole passage to calculate a vector for search. These represent different
+inputs. See [prepare a searchable library](../embedding-lab.md) for that workflow.
+
 ## The idea
 
 The **token embedding** is a table with one row per token in the vocabulary. Each row
 is `C` numbers (`C` is the model's width, `n_embd`: 64 in the Tiny preset). Token id 17
 simply becomes row 17. Nothing says what any one of the numbers means: they start as
-small random numbers and training moves them. Tokens that turn up in similar places get
-pushed towards similar rows, because that helps predict what comes next.
+small random numbers and training can move them. Their updates serve the next-token
+prediction task. Nearby rows can reveal learned relationships, but similar wording
+or meaning does not guarantee nearby rows.
 
 Attention, the next stage, treats its input as a set: on its own it cannot tell
 *dog bites man* from *man bites dog*. So the **position embedding** is a second table,
@@ -48,8 +53,9 @@ parameter count includes the table once.
 
 **Nearest neighbours** (Explore) compare rows by **cosine similarity**: scale every row
 to length 1, `unit = normalize(table)` of shape `(V, C)`, then `unit @ unit[id]` gives
-one similarity per token, shape `(V,)`: 1 for the same direction, 0 for unrelated, -1
-for opposite.
+one similarity per token, shape `(V,)`: 1 for the same direction, 0 for perpendicular
+directions and -1 for opposite directions. These describe the vectors; a score alone
+does not establish whether two pieces of text mean the same thing.
 
 **The vocabulary map** is principal component analysis (PCA): centre the table on its
 average row, `centred = table - table.mean(0)` `(V, C)`; take its singular value
@@ -69,13 +75,15 @@ neighbours list, which uses all `C` numbers, is the measure.
 - **The vocabulary map**: every token as a point.
 
 Try the same token at two positions in the prompt: its own strip stays the same and
-only the position part changes. Then open an early checkpoint and the last one: early
-on the map is a shapeless cloud; after training, digits, capitals, punctuation and
-spaces start to gather.
+only the position part changes. Then open an early checkpoint and the last one.
+Look for changes in neighbours or groups such as digits, capitals and punctuation.
+What you observe depends on that run's data and updates; the two-dimensional map
+does not preserve every full-vector relationship.
 
 On **Runs**, **Weights and gradients, layer by layer**, choose `tok_emb.weight` and
-move through the evaluations: the table's histogram widens as tokens that behave
-differently are pushed apart.
+move through the evaluations. Check how the table's histogram changes alongside
+the losses and samples; a wider distribution by itself is not evidence of better
+predictions.
 
 ![Explore's embeddings panel: heat strips, neighbours and the vocabulary map](../screenshots/explore-embeddings.png)
 
@@ -86,7 +94,8 @@ differently are pushed apart.
 
 The neighbours and the map are in `neighbours` and `vocab_map` in
 [`inspect/service.py`](../../server/modellab/inspect/service.py); they need only the
-embedding table, so they work for any kind of model.
+token embedding table. They compare token rows. Ranking whole passages requires
+their passage representations and a compatible query representation.
 
 ## Common misunderstandings
 

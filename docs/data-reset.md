@@ -19,6 +19,15 @@ this in the app. Save anything you want to keep before confirming.
 
 The preview counts saved N-gram models in `ngram/`. Reset removes that collection and clears its job state. Finish or cancel active work before previewing again. You can also delete a single saved count model in N-gram lab. To keep its counts and frozen tokeniser, export it outside the lab data folder first. To repeat its held-back score later, also preserve the original catalogue, source files and encoded token location. [Count model guide](concepts/ngram-baseline.md)
 
+For **Embeddings**, reset removes `embedding_corpora/`: saved corpora, their
+copied source text, questions and grades, and the lab's staged Outpost
+copy. Export any corpus you want to keep to a folder outside the lab's data
+collections first; a private export asks for confirmation because it includes
+text and questions. Reset does not follow import paths back to their originals.
+Keep original source folders outside the lab-owned collections, since anything
+stored inside one is part of its deletion scope. A connected Outpost and its
+source checkout are not reset. [Prepare and export a corpus](embedding-lab.md)
+
 For the Outpost recorder, the preview counts saved sessions in `captures/`. Reset removes their questions, supplied passages, model exchanges and saved Outpost answers, plus the paired `recorder/` preparation and ownership records. Stop the isolated setup and finish pending cleanup first. Configured Ollama model weights, the Outpost source checkout and the original documents supplied to the recorder are outside the recorder’s reset scope. [Export a capture before resetting](outpost-recorder.md#export-and-inspect-the-record-outside-the-lab)
 
 Your original source files outside the lab's data folder, external archive

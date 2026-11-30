@@ -69,27 +69,27 @@ The related Beads are `lab-lf3`, `lab-djc` (including .1 and .2),
 `web/src/features/embeddings/`, `web/src/app/{routes.tsx,nav.ts}` and
 `examples/embeddings/prepare.py`.
 
-- [ ] Add tests for canonical round trips, a changed chunk, two passages with
+- [x] Add tests for canonical round trips, a changed chunk, two passages with
   identical text in opposing families, and an explicit no-answer with zero
   judgement rows. Require a grade from 0 to 3, an explicit judgement source, valid
   foreign keys, and an unchanged corpus snapshot identity on round trip.
-- [ ] Implement an immutable `PairBundle` resolved by `load_pair_bundle(data_dir,
+- [x] Implement an immutable `PairBundle` resolved by `load_pair_bundle(data_dir,
   bundle_id)`. Record revision, licence, family IDs, source and text digests,
   extraction and chunk configuration, source offsets, split, query version,
   grading coverage and answer status. Group and split families before chunking
   and tokeniser fitting. Cross-check duplicate hashes and flagged near matches.
   Omit ambiguous negatives and reject training rows without both a positive and
   a usable negative. Preserve known multiple positives.
-- [ ] Add the original authored corpus, exhaustive grades and local Markdown
+- [x] Add the original authored corpus, exhaustive grades and local Markdown
   and JSONL import/export. Implement exact ID lookup and a chunk preview that
   shows source excerpts, offsets and resulting version changes.
-- [ ] Add the explicit pinned Outpost docs path from the embedding spec.
+- [x] Add the explicit pinned Outpost docs path from the embedding spec.
   Resolve eligible paths before opening blobs, with an audited local allowlist.
   Use only those immutable docs from the staged source. Exclude the evaluation
   material and uncertain embedded content. Save exclusion counts and licence.
   Remove headings and repeated titles from positive bodies. Show counts after
   deduplication and the real train/validation/final split.
-- [ ] Run `server/tests/test_embedding_corpus.py` and the Prepare screen tests.
+- [x] Run `server/tests/test_embedding_corpus.py` and the Prepare screen tests.
   Use an empty lab to import, inspect, export, reimport and perform an exact
   lookup in a browser and terminal. Verify a changed boundary retires the old
   passage-level grades. Commit the corpus slice after its gates.

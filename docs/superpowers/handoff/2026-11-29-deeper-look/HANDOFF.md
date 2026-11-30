@@ -3,7 +3,8 @@
 > [connected learning journey](../../plans/2026-11-30-connected-learning-journey.md).
 > The expanded tokeniser source lesson is reviewed and released at `cc57011`;
 > guided Chat and the connected training experiment are also reviewed.
-> Embeddings/RAG and comparison/tuning still follow. Do not repeat the completed Deeper look work below. The local
+> Embedding corpus preparation is also reviewed; scratch encoder integration,
+> remaining embeddings/RAG and comparison/tuning still follow. Do not repeat the completed Deeper look work below. The local
 > and home-network app is running with the owner's existing data.
 
 > Current status, 30 November 2026: implementation and independent technical

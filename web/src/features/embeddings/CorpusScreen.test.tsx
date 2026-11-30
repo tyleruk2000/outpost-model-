@@ -1,0 +1,223 @@
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { CorpusScreen } from "./CorpusScreen";
+
+const api = "/api/embeddings/bundles";
+const id = "bundle-test";
+const corpus = `${api}/${id}`;
+const counts = { families: 2, sources: 3, passages: 3, queries: 1, judgements: 2, eligible_training_queries: 0 };
+const summary = { bundle_id: id, corpus_id: "corpus-test", label: "Field-station example",
+  private: false, source_kind: "authored", counts };
+const detail = {
+  ...summary, origin: { namespace: "field-station", revision: "authored-1", licence_notice: null },
+  extraction: { version: 1, max_chunk_bytes: 768, overlap_bytes: 0 },
+  selection_policy: { version: "test", review_version: null, weak_signal: null, exclusions: [] },
+  splits: { train: counts, validation: { ...counts, passages: 0 }, final: { ...counts, passages: 0 } },
+  families: [], sources: [], coverage: { complete: 0, partial: 1, unknown: 0 },
+  answer_statuses: { known_answer: 1, declared_no_answer: 0, undetermined: 0 },
+  judgement_provenance: { authored_teaching: 2 }, near_matches: [], overlap_check: "Example overlap checks.",
+};
+const preview = { ...detail, source_kind: "local", comparison: null, samples: [] };
+function passage(id: string, title: string, text: string) {
+  return { id, source_id: id, source_path: `${id}.md`, family_id: "brine", split: "train",
+    heading_path: [title], preview: text, exact_keys: [text] };
+}
+const first = passage("primer", "Prime the brine pump", "BRINE-410 · Fill the cup.");
+const second = passage("check", "Before switching on", "Pour brine into BRINE-410.");
+const third = passage("rinse", "Rinse the sample tray", "BRINE-401 · Leave the drain open.");
+const question = { id: "prime", text: "How do I prime the pump?", version: 1, corpus_id: summary.corpus_id,
+  family_id: "brine", inventory: "all", inventory_sha256: "digest", coverage: "partial",
+  answer_status: "known_answer", split: "train", use: "evaluation", inventory_count: 3, judged_count: 2 };
+const answer = { ...question, judgements: [first, second].map(row => ({ type: "judgement", query_id: question.id,
+  query_version: 1, passage_id: row.id, grade: 3, source: { kind: "authored_teaching", label: "Lesson", note: null } })),
+  inventory_passage_ids: [first.id, second.id, third.id], inventory_passages: [first, second, third],
+  eligible_positive_ids: [], eligible_negative_ids: [], answer_source: null };
+function renderCorpus(routes: FakeRoutes, path = `/embeddings/${id}`) {
+  const fetch = fakeFetch({
+    [api]: { body: { items: [summary], unavailable: [], next_after: null } },
+    [corpus]: { body: detail },
+    [`${corpus}/queries?limit=12`]: { body: { items: [question], next_after: null } },
+    ...routes,
+  });
+  renderWithApp(<Routes><Route path="/embeddings/:bundleId?" element={<CorpusScreen />} /></Routes>, { path });
+  return fetch;
+}
+
+describe("embedding corpus preparation", () => {
+  it("runs the exact lookup only on keyboard submit and shows both exact BRINE-410 results", async () => {
+    const user = userEvent.setup();
+    const fetch = renderCorpus({
+      [`POST ${corpus}/exact-lookup`]: { body: { bundle_id: id, mode: "exact_id", matches: [first, second] } },
+    });
+    await user.click(await screen.findByRole("button", { name: "BRINE-410" }));
+    expect(fetch.mock.calls.some(([path]) => String(path).endsWith("exact-lookup"))).toBe(false);
+    await user.keyboard("{Enter}");
+    const results = await screen.findByRole("list", { name: "Exact lookup matches" });
+    expect(within(results).getAllByRole("listitem")).toHaveLength(2);
+    expect(results).toHaveTextContent(first.preview);
+    expect(results).toHaveTextContent(second.preview);
+    expect(results).not.toHaveTextContent("BRINE-401");
+  });
+
+  it("keeps a sparse row ungraded and preserves both direct answers", async () => {
+    const user = userEvent.setup();
+    renderCorpus({ [`${corpus}/queries/prime`]: { body: answer } });
+    await user.click(await screen.findByRole("button", { name: "Questions and grades" }));
+    await user.selectOptions(await screen.findByLabelText("Saved question"), "prime");
+    const rows = await screen.findByRole("list", { name: "Passage grades" });
+    expect(within(rows).getAllByText("3 · Direct answer")).toHaveLength(2);
+    const ungraded = within(rows).getByText("Rinse the sample tray").closest("li");
+    expect(ungraded).toHaveTextContent("Ungraded");
+    expect(ungraded).not.toHaveTextContent("0 · Irrelevant");
+    expect(screen.getByText("2 of 3 passages judged")).toBeVisible();
+  });
+
+  it("leaves an obsolete question response behind when selection changes", async () => {
+    const user = userEvent.setup();
+    const next = { ...question, id: "warning", text: "What lights up during a jam?" };
+    let release!: () => void;
+    let signal: AbortSignal | null | undefined;
+    renderCorpus({
+      [`${corpus}/queries?limit=12`]: { body: { items: [question, next], next_after: null } },
+      [`${corpus}/queries/prime`]: init => new Promise(resolve => {
+        signal = init?.signal;
+        release = () => resolve({ body: answer });
+      }),
+      [`${corpus}/queries/warning`]: { body: { ...answer, ...next, judgements: [],
+        inventory_count: 0, judged_count: 0, inventory_passage_ids: [], inventory_passages: [],
+        answer_status: "declared_no_answer", answer_source: { kind: "independent_human", label: "Fixture reviewer", note: null } } },
+    });
+    await user.click(await screen.findByRole("button", { name: "Questions and grades" }));
+    const questionField = await screen.findByLabelText("Saved question");
+    await user.selectOptions(questionField, "prime");
+    await user.selectOptions(questionField, "warning");
+    expect(signal?.aborted).toBe(true);
+    expect(await screen.findByText("Declared no answer")).toBeVisible();
+    expect(screen.getByText(/Declaration source.*Fixture reviewer/)).toBeVisible();
+    await act(async () => release());
+    expect(screen.queryByRole("heading", { name: question.text })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: next.text })).toBeVisible();
+  });
+
+  it("uses original byte offsets across an omitted gap with non-ASCII text", async () => {
+    const user = userEvent.setup();
+    const excerpt = "Café 🧭\n\n> omitted\n\nretained tag <img src=https://example.invalid/a.png>";
+    const bytes = new TextEncoder();
+    const base = 58;
+    const startLater = base + bytes.encode("Café 🧭\n\n> omitted\n\n").length;
+    const end = base + bytes.encode(excerpt).length;
+    renderCorpus({
+      [`POST ${corpus}/exact-lookup`]: { body: { bundle_id: id, mode: "exact_id", matches: [first] } },
+      [`${corpus}/passages/${first.id}`]: { body: { ...first, text: "Café 🧭\n\nretained tag <img src=https://example.invalid/a.png>",
+        ranges: [[base, base + bytes.encode("Café 🧭").length], [startLater, end]],
+        excerpt: { byte_start: base, byte_end: end, text: excerpt },
+        source_revision: null, source_licence: "MIT", extraction_version: 1 } },
+    });
+    await user.click(await screen.findByRole("button", { name: "BRINE-410" }));
+    await user.keyboard("{Enter}");
+    const rows = await screen.findByRole("list", { name: "Exact lookup matches" });
+    await user.click(within(rows).getByRole("button", { name: "Prime the brine pump" }));
+    const inspector = await screen.findByRole("region", { name: "Passage inspector" });
+    const original = within(inspector).getByLabelText("Original excerpt with retained byte ranges");
+    expect([...original.querySelectorAll("mark")].map(mark => mark.textContent))
+      .toEqual(["Café 🧭", "retained tag <img src=https://example.invalid/a.png>"]);
+    expect(original).toHaveTextContent("> omitted");
+    expect(inspector.querySelector("img")).toBeNull();
+    expect(within(inspector).getByRole("heading")).toHaveFocus();
+  });
+
+  it("drops a deferred preview when the byte limit changes and requires another preview after a stale save", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    let previews = 0;
+    renderCorpus({
+      [`POST ${api}/preview`]: () => ++previews === 1
+        ? new Promise(resolve => { release = () => resolve({ body: preview }); })
+        : { body: preview },
+      [`POST ${api}/prepare`]: { status: 409,
+        body: { error: { code: "corpus_changed", message: "Different bytes", hint: "Preview again." } } },
+    }, "/embeddings");
+    await user.click(await screen.findByText("Prepare or import your own corpus"));
+    await user.click(screen.getByRole("button", { name: "Prepare a local folder" }));
+    await user.type(screen.getByLabelText("Folder on the lab machine"), "/fixtures/example");
+    await user.click(screen.getByRole("button", { name: "Preview chunks" }));
+    await user.selectOptions(screen.getByLabelText("Maximum passage size"), "512");
+    await act(async () => release());
+    expect(screen.queryByRole("button", { name: "Save corpus" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Preview chunks" }));
+    await user.click(await screen.findByRole("button", { name: "Save corpus" }));
+    expect(await screen.findByText("Source changed. Preview it again")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save corpus" })).toBeDisabled();
+  });
+
+  it("waits for a private acknowledgement and uses the attachment filename", async () => {
+    const user = userEvent.setup();
+    const anchor = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("actual-attachment.jsonl");
+    });
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:test"), revokeObjectURL: vi.fn() }));
+    const fetch = renderCorpus({
+      [corpus]: { body: { ...detail, private: true } },
+      [`POST ${corpus}/export`]: init => {
+        expect(init?.body).toBe(JSON.stringify({ confirm_private: true }));
+        return new Response("{}", { headers: { "Content-Disposition": 'attachment; filename="actual-attachment.jsonl"' } });
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Export JSONL" }));
+    expect(fetch.mock.calls.some(([path]) => String(path).endsWith("/export"))).toBe(false);
+    const confirm = screen.getByRole("button", { name: "Download private JSONL" });
+    expect(confirm).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /includes source text, questions and judgements/i }));
+    confirm.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("JSONL download started")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export JSONL" })).toHaveFocus();
+    expect(anchor).toHaveBeenCalledTimes(1);
+    anchor.mockRestore();
+  });
+
+  it("refreshes after cancelling an upload and ignores its possible late success", async () => {
+    const user = userEvent.setup();
+    let signal: AbortSignal | null | undefined;
+    let release!: () => void;
+    const fetch = renderCorpus({
+      [`POST ${api}/import-jsonl`]: init => new Promise(resolve => {
+        signal = init?.signal;
+        release = () => resolve({ body: summary });
+      }),
+    }, "/embeddings");
+    await user.click(await screen.findByText("Prepare or import your own corpus"));
+    await user.click(screen.getByRole("button", { name: "Import JSONL" }));
+    await user.upload(screen.getByLabelText("JSONL file"), new File(["{}\n"], "example.jsonl"));
+    await user.click(screen.getByRole("button", { name: "Import selected file" }));
+    const cancel = await screen.findByRole("button", { name: "Cancel upload" });
+    expect(screen.getByLabelText("JSONL file")).toBeDisabled();
+    cancel.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText("JSONL file")).toHaveFocus();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => release());
+    expect(screen.getByRole("heading", { name: "Prepare a corpus" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Refresh catalogue" }));
+    expect(fetch.mock.calls.filter(([path]) => path === api)).toHaveLength(2);
+  });
+
+  it("keeps a catalogue page with damaged IDs visible and can load healthy entries afterwards", async () => {
+    const user = userEvent.setup();
+    renderCorpus({
+      [api]: { body: { items: [], unavailable: [{ bundle_id: "damaged", error: { code: "damaged",
+        message: "This saved corpus could not be opened safely.", hint: "Import a verified JSONL backup." } }],
+        next_after: "damaged" } },
+      [`${api}?after=damaged`]: { body: { items: [summary], unavailable: [], next_after: null } },
+    }, "/embeddings");
+    expect(await screen.findByText("Import a verified JSONL backup.")).toBeVisible();
+    expect(screen.queryByText("No saved corpora yet")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load more corpora" }));
+    expect(await screen.findByRole("link", { name: "Field-station example" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "damaged" })).toBeVisible();
+  });
+});

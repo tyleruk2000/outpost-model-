@@ -120,6 +120,9 @@ data/
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
 │   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
+├── embedding_corpora/
+│   ├── bundles/<pair_id>.jsonl  immutable sources, passages, questions and grades
+│   └── staged/outpost-docs/    verified local copy of selected pinned documentation
 ├── ngram/<id>.json       a saved count model, frozen tokeniser and both split fingerprints
 ├── experiments/
 │   └── <id>.json          a guided experiment started: catalogue id, title, run ids, its wording then
@@ -158,7 +161,45 @@ half-made item is never listed.
 
 Each N-gram fit writes one versioned JSON artefact under `ngram/`. Its header records the model ID, original dataset identity and privacy, tokeniser bytes, input fingerprints, smoothing amount and fit measurements. Ordered sparse rows hold histories, their totals and positive next-token counts. Publication validates a temporary file before renaming it. An export downloads those same checked bytes. Inspection and generation can reopen that file independently. Held-back evaluation verifies the original catalogue, sources and encoded splits and, for a comparison, one saved causal GPT step. Evaluation results belong to the current job. [Count model guide](concepts/ngram-baseline.md)
 
+### Search corpus snapshots
+
+`embeddings/` prepares immutable `PairBundle` records. Source families are
+assigned to train, validation or final before extraction. Passage identities
+bind source locations and text; corpus identities add extraction and split
+settings; bundle identities also bind questions, grades and privacy. All are
+content-derived. Original UTF-8 bytes remain reconstructible from stored text,
+including byte-order marks and line endings. Plain text preserves literal
+markup-looking lines; Markdown uses its section reader.
+
+The compiler validates exact and lexical cross-split overlap, explicit
+no-answer declarations, grading coverage and usable training alternatives.
+Missing judgements remain unknown. Canonical JSONL exports preserve source
+text and questions; private exports require acknowledgement. Label-only imports
+produce a new private bundle. Saving never overwrites an existing damaged
+bundle; the catalogue reports unavailable entries beside healthy records.
+
+Preparation is bounded and uses one build slot. Preview returns the proposed
+corpus identity; save checks that the source still produces that identity.
+An idle reset includes the lab-owned corpus collection. Reset does not follow
+import paths back to original folders. Originals deliberately stored underneath
+a lab-owned collection still fall within that collection’s deletion scope; keep
+source folders outside those collections to preserve them. Pinned Outpost preparation reads
+only a verified lab-owned stage; the browser cannot choose a Git checkout or
+run staging commands. [Corpus lesson](embedding-lab.md)
+
 ## The API, in outline
+
+### Embedding corpus preparation
+
+`/api/embeddings/bundles` lists saved records and bounded unavailable-record
+warnings. The authored, preview, prepare and JSONL-import actions build or save
+bounded input. Each saved bundle exposes paged passages and questions, exact
+source excerpts, grades, exact-identifier lookup and confirmed private export.
+The route does not train or query an encoder. Catalogue pagination counts both
+healthy and unavailable records, so clients follow `next_after` even when a
+page contains no healthy entries.
+
+
 
 ### Isolated Outpost recorder
 

@@ -1,0 +1,180 @@
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { ErrorState, Loading } from "../../components/StateViews";
+import { corpusApi, downloadAttachment, volatileReads, type Detail, type Lookup } from "./api";
+import { Grades } from "./Grades";
+import { ExclusionRows, PassageCard, SavedPassage, Sources, sourceNames } from "./Passages";
+import { useCorpusAction } from "./useCorpusAction";
+
+export function Bundle({ id }: { id: string }) {
+  const result = useQuery({
+    ...volatileReads, queryKey: ["embedding-bundle", id],
+    queryFn: ({ signal }) => corpusApi.detail(id, signal),
+  });
+  if (result.isPending) return <Loading label="Loading the saved corpus" />;
+  if (result.isError) return <section className="corpus-panel corpus-stack">
+    <BundleHeading>Could not open this corpus</BundleHeading>
+    <ErrorState error={result.error} retry={() => void result.refetch()} />
+    <Link to="/embeddings">Return to saved corpora</Link>
+  </section>;
+  return <BundleView bundle={result.data} />;
+}
+
+export function BundleHeading({ children }: { children: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  return <h2 className="corpus-heading" ref={heading} tabIndex={-1}>{children}</h2>;
+}
+
+function BundleView({ bundle }: { bundle: Detail }) {
+  const authored = bundle.source_kind === "authored" && bundle.origin.revision === "authored-1";
+  const [view, setView] = useState<"sources" | "grades">(authored ? "sources" : bundle.counts.queries ? "grades" : "sources");
+  const [text, setText] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState("");
+  const lookup = useCorpusAction<Lookup>();
+  const matches = lookup.state.status === "success" ? lookup.state.value.matches : null;
+  const tooLong = new TextEncoder().encode(text).length > 128;
+  const validLookup = text.trim().length > 0 && !tooLong;
+
+  function enterLookup(value: string, focus = false) {
+    lookup.clear();
+    setSelected("");
+    setText(value);
+    if (focus) input.current?.focus();
+  }
+
+  function submitLookup() {
+    if (validLookup && !lookup.pending) {
+      setSelected("");
+      void lookup.run(signal => corpusApi.exact(bundle.bundle_id, text, signal));
+    }
+  }
+
+  return <div className="corpus-stack">
+    <header className="corpus-bundle-heading corpus-stack">
+      <Link to="/embeddings">All saved corpora</Link>
+      <BundleHeading>{bundle.label}</BundleHeading>
+      <p className="corpus-muted">{sourceNames[bundle.source_kind]} · {bundle.counts.passages} {bundle.counts.passages === 1 ? "passage" : "passages"} · {bundle.counts.queries
+        ? `${bundle.counts.queries} saved ${bundle.counts.queries === 1 ? "question" : "questions"}` : "No saved questions or grades"}{bundle.private && " · Private"}</p>
+    </header>
+
+    <section className="corpus-panel corpus-lookup" aria-labelledby="corpus-lookup-heading">
+      <div className="corpus-stack">
+        <h2 id="corpus-lookup-heading">Exact code lookup</h2>
+        {authored
+          ? <p><strong>Make a prediction.</strong> Which entries will an exact lookup for <code>BRINE-410</code> return?</p>
+          : <p>Find passages that contain a saved exact code, or open a passage by its exact ID.</p>}
+        <p><b>Why try an exact lookup?</b> A single digit can point to a different item. Semantic search, which tries to match meaning, comes after training.</p>
+      </div>
+      {authored && <div className="corpus-actions" role="group" aria-label="Example codes">
+        {["BRINE-410", "BRINE-401"].map(code => <button key={code} type="button" className="button corpus-code"
+          onClick={() => enterLookup(code, true)}>{code}</button>)}
+      </div>}
+      <form className="corpus-lookup__form" onSubmit={event => { event.preventDefault(); submitLookup(); }}>
+        <label>Exact ID or passage ID
+          <input ref={input} value={text} onChange={event => enterLookup(event.target.value)}
+            spellCheck={false} autoComplete="off" aria-describedby={tooLong ? "corpus-lookup-limit" : undefined}
+            aria-invalid={tooLong || undefined} />
+        </label>
+        <button className="button button--primary" type="submit" disabled={!validLookup || lookup.pending}>
+          {lookup.pending ? "Looking up…" : "Look up"}
+        </button>
+      </form>
+      {tooLong && <p id="corpus-lookup-limit" role="status">Exact lookup accepts at most 128 UTF-8 bytes. Shorten the text to try it.</p>}
+      {lookup.pending && <Loading label="Looking up the exact text" />}
+      {lookup.state.status === "error" && <ErrorState error={lookup.state.error} retry={submitLookup} />}
+      {matches && <div className="corpus-stack">
+          <p role="status"><strong>{matches.length ? `${matches.length} exact ${matches.length === 1 ? "match" : "matches"}` : "No exact matches"}</strong> for <code>{text}</code>.</p>
+          {!matches.length && <p>The lookup compares whole codes and passage IDs. A saved question can have an answer even when its wording returns no exact matches.</p>}
+          {!!matches.length && <div className={selected ? "corpus-pair" : undefined}>
+            <ul className="corpus-list corpus-cards" aria-label="Exact lookup matches">
+              {matches.map(passage => <li key={passage.id}><PassageCard passage={passage} select={setSelected} selected={selected === passage.id} /></li>)}
+            </ul>
+            {selected && <SavedPassage bundleId={bundle.bundle_id} selected={selected} />}
+          </div>}
+        </div>}
+    </section>
+
+    <div className="corpus-view-switch" role="group" aria-label="Inspect the saved corpus">
+      <button type="button" className="button" aria-pressed={view === "sources"} onClick={() => setView("sources")}>Sources and passages</button>
+      <button type="button" className="button" aria-pressed={view === "grades"} onClick={() => setView("grades")}>Questions and grades</button>
+    </div>
+    {view === "sources"
+      ? <Sources bundle={bundle} />
+      : <Grades bundle={bundle} compare={value => enterLookup(value, true)} />}
+    <BundleFiles bundle={bundle} />
+  </div>;
+}
+
+function BundleFiles({ bundle }: { bundle: Detail }) {
+  const exportAction = useCorpusAction<void>();
+  const [asking, setAsking] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const checkbox = useRef<HTMLInputElement>(null);
+  const exportButton = useRef<HTMLButtonElement>(null);
+  const exportStatus = exportAction.state.status;
+  useEffect(() => {
+    if (asking) checkbox.current?.focus();
+  }, [asking]);
+  useEffect(() => {
+    if (bundle.private && exportStatus === "success" && !asking) exportButton.current?.focus();
+  }, [bundle.private, exportStatus, asking]);
+  function exportFile(confirmed: boolean) {
+    void exportAction.run(signal => corpusApi.export(bundle.bundle_id, confirmed, signal).then(attachment => {
+      if (!signal.aborted) downloadAttachment(attachment.blob, attachment.disposition);
+    }), {
+      onSuccess: () => {
+        setAsking(false);
+        setAcknowledged(false);
+      },
+    });
+  }
+  return <section className="corpus-panel" aria-labelledby="corpus-files-heading">
+    <h2 id="corpus-files-heading">Saved version and files</h2>
+    <p><b>Why keep the version?</b> Reopen the same source text and grades, or compare a different passage size with this one.</p>
+    <div className="corpus-actions">
+      <button className="button" ref={exportButton} type="button" disabled={exportAction.pending}
+        aria-expanded={bundle.private ? asking : undefined} onClick={() => {
+          if (bundle.private) { exportAction.clear(); setAsking(true); }
+          else exportFile(false);
+        }}>{exportAction.pending ? "Preparing download…" : "Export JSONL"}</button>
+      <Link className="button" to="/embeddings" state={{ previousBundleId: bundle.bundle_id }}>Compare with a new preparation</Link>
+    </div>
+    {asking && <div className="corpus-stack corpus-export-consent">
+      <label className="corpus-check">
+        <input ref={checkbox} type="checkbox" checked={acknowledged} disabled={exportAction.pending}
+          onChange={event => setAcknowledged(event.target.checked)} />
+        I understand that this file includes source text, questions and judgements.
+      </label>
+      <div className="corpus-actions">
+        <button type="button" className="button button--primary" disabled={!acknowledged || exportAction.pending}
+          onClick={() => exportFile(true)}>Download private JSONL</button>
+        <button type="button" className="button" disabled={exportAction.pending}
+          onClick={() => { setAsking(false); setAcknowledged(false); exportAction.clear(); exportButton.current?.focus(); }}>Cancel</button>
+      </div>
+    </div>}
+    {exportAction.state.status === "success" && <p role="status">JSONL download started</p>}
+    {exportAction.state.status === "error" && <ErrorState error={exportAction.state.error}
+      retry={!bundle.private || acknowledged ? () => exportFile(bundle.private && acknowledged) : undefined} />}
+    <details>
+      <summary>Bundle identity and source licence</summary>
+      <dl className="corpus-data">
+        <dt>Bundle ID</dt><dd><code>{bundle.bundle_id}</code></dd>
+        <dt>Corpus ID</dt><dd><code>{bundle.corpus_id}</code></dd>
+        <dt>Origin</dt><dd>{bundle.origin.namespace}</dd>
+        <dt>Source revision</dt><dd><code>{bundle.origin.revision ?? "No revision recorded"}</code></dd>
+        <dt>Maximum passage size</dt><dd>{bundle.extraction.max_chunk_bytes} UTF-8 bytes</dd>
+        <dt>Extraction version</dt><dd>{bundle.extraction.version}</dd>
+        {bundle.selection_policy.weak_signal && <><dt>Heading label version</dt><dd><code>{bundle.selection_policy.weak_signal}</code></dd></>}
+      </dl>
+      {bundle.origin.licence_notice && <pre className="corpus-stored">{bundle.origin.licence_notice}</pre>}
+      {!!bundle.selection_policy.exclusions.length && <ul>
+        <ExclusionRows exclusions={bundle.selection_policy.exclusions} />
+      </ul>}
+    </details>
+  </section>;
+}

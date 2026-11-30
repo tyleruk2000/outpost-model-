@@ -143,3 +143,23 @@ reviewed pinned Outpost selection. It reads only ten eligible documentation
 blobs and the original MIT notice; actual chunk/negative eligibility is still
 to be measured. No live or sibling Outpost changes are authorised. Embedding
 training, RAG, comparison and tuning remain unfinished.
+
+Release: phase 3 committed as `dde4bf0` and deployed as its frozen snapshot.
+Signed-in LAN verification opened saved tokeniser `19bd5592ed1e`, followed its
+training-lesson link, verified both saved inputs selected and Start available,
+and confirmed opening sent no training admission. No overflow or browser errors.
+`lab-tre.3` is closed. Phase 4A corpus implementation now begins; later neural
+encoder, RAG, comparison and tuning steps remain open.
+
+Phase 4A backend checkpoint: `e78c120` contains reviewed immutable corpus
+preparation, exact source ranges, question grades and bounded local/pinned
+imports. Frozen full checks passed (2,545 server, five skips; 1,117 web, typecheck
+and build). Prepare UI is in progress; Phase 4A is not complete or live yet.
+The isolated Phase 4B arithmetic task runs in parallel against that reviewed
+contract; application integration waits for the corpus UI milestone.
+
+Phase 4A preparation is independently reviewed and has passed final UI/browser
+gates: 1,129 web tests, typecheck, build, 32 browser journeys, 23 docs checks
+and the extra diagram/source check. Scratch arithmetic has passed its first
+review correction; its application integration remains next. Phase 4 and 5
+overall remain unfinished.

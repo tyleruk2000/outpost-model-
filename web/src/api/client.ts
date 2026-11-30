@@ -120,6 +120,22 @@ export const api = {
   post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("POST", path, body, options);
   },
+  /** Send the selected file bytes as NDJSON without wrapping or rewriting them. */
+  async postJsonLines<T>(path: string, file: File, options: RequestOptions = {}): Promise<T> {
+    const response = await send(path, {
+      method: "POST", headers: { Accept: "application/json", "Content-Type": "application/x-ndjson" },
+      body: file, signal: options.signal, cache: "no-store",
+    });
+    return (await response.json()) as T;
+  },
+  /** Download NDJSON and keep the server's attachment header with its bytes. */
+  async postJsonLinesAttachment(path: string, body: unknown, options: RequestOptions = {}) {
+    const response = await send(path, {
+      method: "POST", headers: { Accept: "application/x-ndjson", "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal: options.signal, cache: "no-store",
+    });
+    return { blob: await response.blob(), disposition: response.headers.get("Content-Disposition") };
+  },
   /** POST JSON and receive the exported dataset archive. */
   async postBlob(path: string, body: unknown, options: RequestOptions = {}): Promise<Blob> {
     const response = await send(path, {
