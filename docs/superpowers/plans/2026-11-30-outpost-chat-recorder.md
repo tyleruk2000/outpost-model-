@@ -194,3 +194,20 @@ Files: add focused live verification script under `scripts/`, browser specs unde
   commit/push named branch and verify remote hash. Keep licence decision separate.
 - [ ] Continue n-gram design/build/review, then embedding design/build/review. Do not
   silently expand to all Industry/Agents/RAG projects during status questions.
+
+## Owner addition M: Real-world AI systems manual
+
+The owner explicitly added this to current work after approving the recorder.
+Brief: `docs/superpowers/handoff/2026-11-30-recorder/manual-brief.md`.
+Bead `lab-4gh.3`; independent writer owns `docs/real-world/**`, glossary additions
+and one Guides catalogue group. It may run alongside runtime tasks because files
+are disjoint, with stable reader tree during controller gates.
+
+- [ ] Write a detailed linked manual with real systems, common patterns, diagrams,
+  worked examples, source/standard-tool code links and practical exercises.
+- [ ] Verify primary-source claims and illustrative arithmetic; distinguish Try in
+  this lab, Run outside the lab and Planned lab. No future feature availability claims.
+- [ ] Add accessible entry point through Guides and link from current learning path;
+  keep missing future application work in separate Beads.
+- [ ] Independent reader/technical review, relevant docs/catalogue/browser checks,
+  full repository gates and explicit-path commit before marking complete.

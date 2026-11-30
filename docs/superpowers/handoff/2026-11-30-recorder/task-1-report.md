@@ -32,3 +32,15 @@ Initial red: 13 tests failed because the recorder package did not exist. First g
 Focused final command, in `server/`: `.venv/bin/python -m pytest -n 0 -q tests/test_recorder_capture.py tests/test_recorder_proxy.py`. Result: **21 passed in 0.39 s** on Python 3.15.2. Socket cases use temporary local Unix and loopback TCP sockets; the environment required local socket permission. The fixture bodies are protocol test data. Real Outpost/Ollama inference and runtime isolation belong to subsequent acceptance work.
 
 Implementation and both focused suites are stable for controller gates. Independent review and full repository verification are pending.
+
+## Independent review fixes, round 1
+
+All five findings at `48bbdfc` had focused regression coverage before the fixes. The first focused run produced six failures and 24 passes (the admission regression runs for both finishing and recovery).
+
+1. Once a route is recognised, discovery GETs release their connection's provisional turn association. Storage errors use the classified owner, including errors before the first exchange manifest exists. A failed discovery followed by a successful generation leaves the actual turn complete.
+2. A live manifest reserves 256 bytes per active turn and 4 KiB per ongoing exchange within the existing 16 MiB limit. This leaves room for completion/recovery fields, including a bounded backend stop reason. Near-cap admission fails before starting work. If the final Outpost result would overflow the manifest, finish releases the reservation, sets `outpost_result` to null and adds `result_error` explaining the size limit. An otherwise complete turn becomes partial. This is an additive optional field on the turn. The tests use a 1,024-byte manifest limit and settle through the public finish/recovery paths.
+3. A failed directory sync after the atomic manifest replacement now preserves the same published state in the worker and on disk. Request admission keeps any body files referenced by that state, refuses to forward and attempts to record the failure. Unconfirmed durability still raises an error. A failure before publication still removes unlisted body files.
+4. New sessions publish their complete directory with a rename after writing the private initial manifest. A real child process exited before the initial manifest rename. Its hidden staging directory did not appear in history or prevent recovery of another session. A process killed during staging may leave a hidden temporary directory in the configured capture root.
+5. If recording the upstream status fails after forwarding, the recorder records capture loss for the generation owner, even when it subsequently records a failed exchange successfully. A separate test verifies that an actual Ollama HTTP 503 followed by a successfully captured retry permits a complete turn.
+
+Final focused command in `server/`: `.venv/bin/python -m pytest -n 0 -q tests/test_recorder_capture.py tests/test_recorder_proxy.py`. **30 passed in 0.54 s** on Python 3.15.2. Public method signatures and raw body access are unchanged. Controller gates and independent re-review follow this fix round.

@@ -78,3 +78,45 @@ task-1-report.md. Full pre-commit gate:1944 server passed/four platform skips in
 build1.22s. Logs /private/tmp/modellab-handoff-gates-kb285hzq/. Manual drafts were
 parked under /private/tmp/modellab-manual.peKZrU so unfinished reader links could
 not pollute gates; no test weakened. Commit then independent Task1 review.
+
+Task1 committed48bbdfc (basec29a29a); review_recorder_core independent astra/high
+review dispatched with /private/tmp/modellab-recorder-task1-review.diff. No runtime
+task implementation starts until review is clean. Manual writer released from
+gate pause and continues its independent reader files.
+
+Task1 independent review at48bbdfc: five Important findings, no approval yet.
+Filed lab-5rj.5.1.1.1–.5, exact review saved task-1-review.md. Original recorder_core
+resumed fix round1: setup/turn failure attribution, terminal/recovery metadata
+capacity, post-replace fsync rollback, incomplete session creation, status-write
+capture-loss truthfulness. No downstream runtime implementation until clean.
+
+Browser validation routing: advertised in-app Browser skill path is missing
+(/Users/tylerallen/.codex/plugins/cache/openai-bundled/browser/26.1111.21308/skills/control-in-app-browser/SKILL.md);
+search of plugin cache found no replacement. Use the repository's existing pinned
+Playwright workflow, explicitly required by owner/repository, for manual and UI
+checks. No browser dependencies added and no automatic web calls from the app.
+
+Task1 round1 stable: six regression failures before fixes; final30 passed0.54s.
+Original implementer preserves public signatures; near-cap final Outpost result
+omission is explicitly partial with result_error. Full gates now running before
+fix commit and scoped rereview; no independent approval claimed yet.
+
+Manual rendered QA passed: pinned Chromium, index+9chapters,21 diagrams at1440x900
+and390x900 inlight/dark; zero pageoverflow/consoleerrors/warnings/externalrequests.
+Keyboard Guides→index→search chapter and H2 focus, codecopy/clipboard verified.
+Private port18367server stopped and temporary data cleaned. Evidence scripts
+/private/tmp/manual-qa.cjs and manual-keys.cjs; shots /private/tmp/manual-*.png.
+Separate technical reader review raised first-project identifier navigation,
+stop/resume wording and runnable approval/idempotency evidence; final report pending,
+then original manual writer will correct. Manual files stay stable during gate.
+
+Manual reader review found3Important and2worthwhileminor fixes; filed lab-4gh.3.1–.5,
+saved manual-review.md and frozenoriginals in/private/tmp/modellab-manual-reviewed-baseline/.
+Originalwriter preparing privately until currentgate release; nochangesduringgate.
+
+Task 1 fix round 1 pre-commit gates: 1,953 server tests passed with four platform
+skips in 136.16 seconds (137.43 seconds including startup); all 969 web tests,
+typecheck and warning-free build passed. Logs:
+/private/tmp/modellab-handoff-gates-7eae5_cq/. The corrected implementation and
+report will be committed for the independent scoped recheck. The manual remained
+unchanged during this gate; its separate review findings are still open.

@@ -4,6 +4,7 @@ The host may read atomic manifests while a worker writes. Recovery and deletion
 belong to the controller after it has excluded a running worker.
 """
 import copy
+import errno
 import json
 import os
 import re
@@ -52,6 +53,14 @@ def _file(directory, name, create=False):
     return os.fdopen(fd, "wb" if create else "rb")
 
 
+class _ManifestLimit(ValueError):
+    """The manifest cannot fit while keeping room to settle admitted work."""
+
+
+class _Published(OSError):
+    """The new manifest is visible, but its directory sync did not finish."""
+
+
 class CaptureLimit(OSError):
     """A recorder resource limit the caller can safely report."""
 
@@ -84,34 +93,64 @@ class CaptureStore:
                   "active_turn_id": None, "turns": [], "exchanges": []}
         with _directory(self.root) as parent:
             _room(parent)
-            os.mkdir(key, 0o700, dir_fd=parent)
+            # Build in a hidden, private directory. Readers only see the final
+            # name after its first complete manifest exists.
+            stage = ".creating-" + uuid.uuid4().hex
+            os.mkdir(stage, 0o700, dir_fd=parent)
+            published = False
             try:
-                self._save(record)
+                with _directory(stage, parent) as directory:
+                    self._save_at(directory, record)
+                try:
+                    os.stat(key, dir_fd=parent, follow_symlinks=False)
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise FileExistsError(key)
+                try:
+                    os.rename(stage, key, src_dir_fd=parent, dst_dir_fd=parent)
+                except OSError as exc:
+                    # A concurrent creator can only have published a non-empty directory.
+                    if exc.errno in (errno.ENOTEMPTY, errno.EEXIST):
+                        raise FileExistsError(key) from exc
+                    raise
+                published = True
                 os.fsync(parent)
-            except Exception:
-                shutil.rmtree(key, dir_fd=parent)
-                raise
+            finally:
+                if not published:
+                    shutil.rmtree(stage, dir_fd=parent)
         return CaptureSession(self, key)
 
     def _save(self, record):
+        with self.directory(record["id"]) as directory:
+            self._save_at(directory, record)
+
+    def _save_at(self, directory, record):
         data = json.dumps(record, ensure_ascii=True, allow_nan=False,
                           separators=(",", ":")).encode("ascii")
-        if len(data) > MAX_MANIFEST_BYTES:
-            raise ValueError("The session manifest has reached its size limit.")
-        with self.directory(record["id"]) as directory:
-            temp = "." + uuid.uuid4().hex
-            with _file(directory, temp, create=True) as f:
+        # A turn must always fit a final timestamp and a missing-result reason.
+        # Each live exchange can add five counts, four timings, observed times,
+        # an error and a 256-character stop reason (up to 3072 JSON bytes).
+        pending = sum(e["state"] == "recording" for e in record["exchanges"])
+        headroom = 4096 * pending + (256 if record["active_turn_id"] else 0)
+        if len(data) + headroom > MAX_MANIFEST_BYTES:
+            raise _ManifestLimit("The session manifest has reached its size limit.")
+        temp = "." + uuid.uuid4().hex
+        with _file(directory, temp, create=True) as f:
+            try:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+                os.replace(temp, "manifest.json", src_dir_fd=directory, dst_dir_fd=directory)
                 try:
-                    f.write(data)
-                    f.flush()
-                    os.fsync(f.fileno())
-                    os.replace(temp, "manifest.json", src_dir_fd=directory, dst_dir_fd=directory)
                     os.fsync(directory)
-                finally:
-                    try:
-                        os.unlink(temp, dir_fd=directory)
-                    except FileNotFoundError:
-                        pass
+                except OSError as exc:
+                    raise _Published("The published manifest directory could not be synced.") from exc
+            finally:
+                try:
+                    os.unlink(temp, dir_fd=directory)
+                except FileNotFoundError:
+                    pass
 
     def get(self, session_id):
         with self.directory(session_id) as directory, _file(directory, "manifest.json") as f:
@@ -197,11 +236,15 @@ class CaptureSession:
             return copy.deepcopy(self._record)
 
     def _commit(self, update):
-        # Publish the in-memory change only after its durable replacement succeeds.
+        # Keep readers and the worker on the same side of the atomic rename.
         with self._lock:
             new = copy.deepcopy(self._record)
             update(new)
-            self.store._save(new)
+            try:
+                self.store._save(new)
+            except _Published:
+                self._record = new
+                raise
             self._record = new
 
     def begin(self, turn_id, question):
@@ -245,7 +288,20 @@ class CaptureSession:
                 r.update(state="idle", active_turn_id=None)
                 r["turns"][-1].update(state=outcome, finished_at=_now(),
                                       outpost_result=copy.deepcopy(outpost_result))
-            self._commit(done)
+            try:
+                self._commit(done)
+            except _ManifestLimit:
+                # Preserve the capture and release its reservation even when the
+                # separately supplied final Outpost message cannot be stored.
+                if outpost_result is None:
+                    raise
+                outpost_result = None
+                if outcome == "complete":
+                    outcome = "partial"
+                def missing_result(r):
+                    done(r)
+                    r["turns"][-1]["result_error"] = "The final Outpost result exceeded the manifest limit."
+                self._commit(missing_result)
             self._capture_errors.discard(turn_id)
             return self.status()
 
@@ -267,13 +323,20 @@ class CaptureSession:
                 raise ValueError("The turn has been cancelled.")
             self._connections[connection] = owner
 
+    def classify(self, connection, method):
+        with self._lock:
+            if method == "GET":
+                self._connections[connection] = None
+            return self._connections[connection]
+
     def detach(self, connection):
         with self._lock:
             self._connections.pop(connection, None)
 
-    def capture_error(self, connection):
+    def capture_error(self, owner):
         with self._lock:
-            self._capture_errors.add(self._connections.get(connection))
+            if owner is not None:
+                self._capture_errors.add(owner)
 
     def start_exchange(self, connection, method, path, body):
         with self._lock, self.store.directory(self.id) as directory:
@@ -296,7 +359,16 @@ class CaptureSession:
                 response = _file(directory, record["response_file"], create=True)
                 rollback.callback(os.unlink, record["response_file"], dir_fd=directory)
                 rollback.callback(response.close)
-                self._commit(lambda r: r["exchanges"].append(record))
+                try:
+                    self._commit(lambda r: r["exchanges"].append(record))
+                except _Published:
+                    # The visible manifest already references both files. Stop
+                    # before forwarding and keep the files even if sync stays down.
+                    rollback.pop_all()
+                    response.close()
+                    self.update_exchange(key, {"state": "failed",
+                                               "error": "Could not confirm durable request capture."})
+                    raise
                 rollback.pop_all()
             return Exchange(self, record, response)
 

@@ -148,6 +148,7 @@ class _Handler(socketserver.StreamRequestHandler):
     def handle(self):
         self.session = self.server.session
         self.conn = self.server.connections[self.request]
+        self.owner = None
         self.exchange = None
         self.summary = None
         self.sent_headers = False
@@ -178,7 +179,7 @@ class _Handler(socketserver.StreamRequestHandler):
                 try:
                     self.exchange.finish(state, message, self.summary.finish() if self.summary else {})
                 except (ValueError, OSError):
-                    self.session.capture_error(self.conn)
+                    self.session.capture_error(self.owner)
         self.session.detach(self.conn)
         if not self.sent_headers:
             body = (message + "\n").encode("utf-8")
@@ -195,6 +196,7 @@ class _Handler(socketserver.StreamRequestHandler):
         if (version not in ("HTTP/1.0", "HTTP/1.1") or not target.startswith(prefix + "/")
                 or path not in ROUTES.get(method, ())):
             raise Refused(404, "Unknown recorder route.")
+        self.owner = self.session.classify(self.conn, method)
         headers = _headers(self.rfile)
         host = _one(headers, "host")
         if ("@" in host or (version == "HTTP/1.1" and not host) or
@@ -225,7 +227,7 @@ class _Handler(socketserver.StreamRequestHandler):
         try:
             self.exchange = self.session.start_exchange(self.conn, method, path, body)
         except (OSError, ValueError):
-            self.session.capture_error(self.conn)
+            self.session.capture_error(self.owner)
             raise Refused(507, "The request could not be saved before forwarding.") from None
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as upstream:
             self.conn.add(upstream)
@@ -245,7 +247,7 @@ class _Handler(socketserver.StreamRequestHandler):
         try:
             self.exchange.finish(state, message, summary)
         except (OSError, ValueError):
-            self.session.capture_error(self.conn)
+            self.session.capture_error(self.owner)
             raise
         self.session.detach(self.conn)
         if status != 204:
@@ -257,7 +259,11 @@ class _Handler(socketserver.StreamRequestHandler):
         if not match:
             raise ValueError("Invalid upstream response status.")
         status = int(match[1])
-        self.exchange.headers(status)
+        try:
+            self.exchange.headers(status)
+        except (OSError, ValueError):
+            self.session.capture_error(self.owner)
+            raise Refused(507, "Could not record the upstream response status.") from None
         if 300 <= status < 400:
             raise Refused(502, "The recorder refused an upstream redirect.")
         headers = _headers(reader)

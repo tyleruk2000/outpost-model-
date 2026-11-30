@@ -293,3 +293,45 @@ def test_stop_wakes_pending_connection_without_waiting_for_idle_timeout(tmp_path
             serving.join(2)
             stopping.join(2)
         assert not path.exists()
+
+
+@pytest.mark.parametrize("route,method_body,expected_state", [
+    ("/api/tags", None, "complete"), ("/api/chat", BODY, "partial"),
+])
+@pytest.mark.parametrize("failed_step", ["admission", "upstream_status"])
+def test_storage_loss_belongs_to_generation_owner_only(
+        tmp_path, monkeypatch, route, method_body, expected_state, failed_step):
+    with wire(tmp_path, reply) as (path, session, calls, store):
+        session.begin("t", "question")
+        save = store._save
+        refused = False
+
+        def fail_once(record):
+            nonlocal refused
+            exchanges = record["exchanges"]
+            if not refused and exchanges and (failed_step == "admission" or exchanges[-1]["status"]):
+                refused = True
+                raise OSError("injected manifest write failure")
+            save(record)
+        monkeypatch.setattr(store, "_save", fail_once)
+        assert call(path, route, method_body)[0] >= 500
+        assert len(calls) == int(failed_step == "upstream_status")
+        assert call(path)[0] == 200
+        assert session.finish("t", "complete")["turns"][0]["state"] == expected_state
+
+
+def test_upstream_model_error_followed_by_success_does_not_imply_capture_loss(tmp_path):
+    attempts = []
+
+    def upstream(h, path):
+        attempts.append(path)
+        if len(attempts) == 1:
+            h.wfile.write(b"HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n\r\n")
+        else:
+            reply(h, path)
+
+    with wire(tmp_path, upstream) as (path, session, *_):
+        session.begin("t", "question")
+        assert call(path)[0] == 503
+        assert call(path)[0] == 200
+        assert session.finish("t", "complete")["turns"][0]["state"] == "complete"
