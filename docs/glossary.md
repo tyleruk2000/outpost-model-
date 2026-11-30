@@ -491,6 +491,10 @@ A chart that groups measurements into ranges and shows how many fall in each ran
 
 The computer running a service or container. A browser may be on a different computer. In an HTTP request, the Host header names the server the request is intended for; it is not a sign-in credential. See [running on another machine](running-on-another-machine.md).
 
+### Hyperparameter (training setting)
+
+A setting chosen before a training run. Width sets part of the model's size. Learning rate controls the size of the adjustments training makes. See [parameters](concepts/parameters.md).
+
 ### Image (container image)
 
 The packaged application files used to start a container, including its dependencies. An image is separate from the lab's datasets and trained model weights stored in its data volume. See [Docker](docker.md).
@@ -720,8 +724,9 @@ stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md)
 
 ### Parameter (weight)
 
-One of the numbers the model learns; the lab counts them for each model. "Weight" is
-used loosely for any of them. See [loss and gradients](concepts/loss-and-gradients.md).
+One adjustable number inside a model. Examples include a weight that multiplies
+an input and a bias that adds an offset. Informally, “weights” can refer to all
+of a model's parameters. See [parameters](concepts/parameters.md).
 
 ### Parameter-efficient fine-tuning (PEFT)
 

@@ -28,6 +28,8 @@ Paths are under `server/modellab/`. The app itself carries shorter versions of t
 explanations, in each screen's "What you are looking at" panel, with the code beside
 them.
 
+For what the size shown in **Train** counts, begin with [What are parameters?](parameters.md).
+
 Start with the [Learning path](http://127.0.0.1:8321/learn) or follow the
 [walkthrough](../walkthrough.md) with the app open. Use the
 [glossary](../glossary.md) to look up new terms.

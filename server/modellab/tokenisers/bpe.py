@@ -106,11 +106,15 @@ class BPETokeniser:
         text: str,
         vocab_size: int = DEFAULT_VOCAB_SIZE,
         on_merge: Callable[[Merge], None] | None = None,
+        *,
+        on_round: Callable[[tuple[tuple[tuple[int, ...], int], ...], Counter[tuple[int, int]]], None] | None = None,
     ) -> Self:
         """Learn up to `vocab_size - 256` merges from `text`, most frequent pair first.
 
         `on_merge` is called with each merge as it is learned, so a caller can report
-        progress. Training stops early if no pair of tokens occurs twice, since a merge
+        progress. The lesson's `on_round` receives the current chunks, their numbers of
+        copies and the actual pair counts before choosing a merge. Training stops early
+        if no pair of tokens occurs twice, since a merge
         that saves one token in the whole text is not worth a place in the vocabulary.
         """
         check_vocab_size(vocab_size)
@@ -127,6 +131,8 @@ class BPETokeniser:
         merges: list[tuple[int, int, int]] = []
         for index in range(vocab_size - BYTE_COUNT):
             pair_counts = cls._count_pairs(chunks, chunk_counts)
+            if on_round is not None:
+                on_round(tuple((tuple(ids), copies) for ids, copies in zip(chunks, chunk_counts)), pair_counts.copy())
             if not pair_counts:
                 break  # every chunk is a single token; there is nothing left to merge
 

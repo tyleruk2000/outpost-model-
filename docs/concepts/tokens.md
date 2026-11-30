@@ -9,6 +9,51 @@ For a new practical experiment, try byte-pair encoding (BPE) to see how a model
 can read pieces of words. Choose Character to follow one character per position.
 A saved model needs the vocabulary it learned with. Start a new run to try a different tokeniser.
 
+## Follow a tiny example yourself
+
+Open [Learning path → Text and tokenisation](http://127.0.0.1:8321/learn?lesson=text-and-tokenisation)
+and choose **Run lesson**. It fits the real Character and Byte-pair tokenisers in
+memory, then lets you step through the counts and joins it recorded. It does not
+save a dataset or train a language model.
+
+The starting text contains three `hello` examples and two `help` examples. Look
+for the neighbouring letters `e` and `l`: that pair occurs five times. The lab
+joins them into a new piece, then counts neighbours again. A later round can
+join pieces made by earlier rounds. With this starting text, keep stepping until no pair occurs twice. Edited examples
+may instead reach the lesson’s six-merge limit.
+
+```mermaid
+flowchart TD
+    accTitle: Building and then using a tokeniser
+    accDescr: Practice text supplies pair counts. Frequent pairs become ordered rules and vocabulary entries. New text uses those rules to become IDs. Decoding recovers the text from the IDs.
+    A["Practice text: three hello examples and two help examples"] --> B["Count neighbouring pieces"]
+    B --> C["Join the most frequent pair"]
+    C --> B
+    C --> D["Keep the vocabulary and ordered rules"]
+    D --> E["Encode new text: hello heloo"]
+    E --> F["IDs: one number per resulting piece"]
+    F --> G["Decode: recover the text"]
+```
+
+Before choosing **Encode both ways**, predict whether `hello` and `heloo` will
+be split alike. Choose a resulting Byte-pair piece to see the rules that made it. The
+spelling is preserved: tokenisation is not spellchecking. The repeated practice
+examples let BPE learn a complete `hello` piece, while the differently spelled
+`heloo` needs several pieces with these rules.
+
+Then change only the new text. The vocabulary stays the same. Return to the
+practice text and change its examples: now fitting can produce different rules.
+This is the distinction between **building a tokeniser** and **using one**.
+Character uses the distinct characters it saw; BPE uses bytes plus learned joins.
+Neither method understands the meaning of `hello` by making these lists.
+
+The lesson allows 120 characters and six merges so you can follow the work.
+The main Tokenisers screen fits on your saved dataset with its selected vocabulary
+size. A tiny lesson vocabulary is not a pretrained model's vocabulary: when using
+an existing model, load its own matching tokeniser. The
+[standard-tools guide](../standard-tools.md) shows the corresponding workflow
+outside this app.
+
 ## The idea
 
 ### One token per character

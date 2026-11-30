@@ -1,0 +1,80 @@
+# Connected learning journey implementation plan
+
+> **For agentic workers:** Use subagent-driven-development for the assigned independent work; execute and verify each increment before proceeding to the next learning stage.
+
+**Goal:** Teach a newcomer enough to follow real text preparation, tokenisation, training, generation, retrieval, comparison and tuning, with reproducible experiments and a route to standard tools outside Model lab.
+
+**Architecture:** Extend the existing real APIs and measured visualisations. Use small explicit experiments with visible inputs, operations, reasons and results. Keep basic definitions beside controls and link to deeper guides. Never substitute invented outputs for model or training evidence.
+
+**Tech stack:** Existing React/TypeScript app and Python/PyTorch service; reuse the repository's supported model and storage infrastructure. No new framework.
+
+**Scope authority:** Owner's 30 November instruction to implement recommendations 1, 2, 3, 4, 5 in order, with updated README/screenshots and explanations from zero assumed knowledge. Earlier instructions permit routine implementation decisions and require live Outpost to remain unchanged. The embedding design and later-lab plan are inputs, not evidence of completed work.
+
+## Constraints
+
+- Work on authorised main; preserve unrelated staged Beads and the untracked Outpost design.
+- Real calculations and training. Clearly distinguish illustrative arithmetic, recorded measurements and reconstructed results.
+- Explicit user actions initiate network transfers. Do not change live or sibling Outpost.
+- Use short labelled visual steps, keyboard access, desktop-first layout, 390px fallback and both themes. Deeper teaching remains available.
+- New technical terms need glossary entries; concepts link to real lab controls and standard-tools guides.
+- Isolated temporary data for tests; preserve the owner's datasets, tokenisers and models.
+- Ask only for genuinely missing choices or authorisations; complete independent work first.
+
+## Ordered deliverables
+
+- [ ] 1. Tokeniser lesson: follow a small editable corpus through real fitting, counts and rules, vocabulary, encoding and decoding; compare spelling changes and Character/BPE on matching source text. Explain building versus using a tokeniser. Acceptance: the learner can account for a selected output piece and predict how changing the text or fitting data changes the result.
+- [ ] Foundation alongside 1: explain parameters directly in Train's estimate, distinguish learned numbers from chosen settings, show labelled arithmetic, and link to a deeper parameter lesson and actual neuron calculations.
+- [ ] 2. Guided Chat experiments: connect the chosen tokeniser and checkpoint to retained input, candidate scores, sampling and repeat; let the learner predict, change one setting and compare actual outputs. Reuse the revision-checked explorer rather than duplicating it.
+- [ ] 3. Connected training experiment: fix the corpus/tokeniser, inspect initial and later saved weights, compare measured training/validation loss and samples. Explain what changed, what stayed fixed and what the evidence cannot show.
+- [ ] 4. Embedding then knowledge-base lab: implement the existing detailed embedding design in reviewed increments, then connect chunking/search/context/citations to measured retrieval and answer evaluation in isolated Outpost-compatible fixtures.
+- [ ] 5. Comparison then tuning: fixed questions and evidence across compatible local models, followed by real supported fine-tuning/export and matched base-versus-tuned evaluation. Hardware, model licences/downloads and irreversible live adoption remain explicit boundaries.
+
+## Verification and review
+
+For each deliverable: write down its concrete architecture/files and acceptance checks; implement meaningful tests; review independently; run affected tests and repository gates; inspect real browser interaction and readability. Refresh README and screenshots when their flow changes. Keep tickets and this ledger accurate about completed and remaining work. A working page alone is not acceptance: its experiment must make the causal connection understandable.
+
+## Status
+
+Implementation is in progress on authorised main, based on `8a0fc2a`.
+
+- Parameter foundation is implemented and independently reviewed: a visible definition beside the estimate, a worked arithmetic diagram, distinctions from settings and links to actual saved-weight calculations. Focused checks: 55 web tests, 23 documentation checks and keyboard/browser checks at 1280 and 390 px. Awaiting integrated repository gates before release.
+- Phase 1's real tokeniser backend has independent approval: 57 tests plus a separate 450-case Unicode/count/ancestry oracle and request-bound checks. The normal BPE trainer reports its actual rounds through an optional observer; the lesson does not save catalogue entries. Its interface and browser acceptance are still in progress.
+- Phase 2 architecture uses two fresh real Chat requests, immutable common inputs and a recorded checkpoint/context equality check. Implementation follows phase 1's interface review.
+- Phase 3 is undergoing inspection of the actual initial checkpoint, metrics and comparison contracts.
+- Phases 4 and 5 have a detailed implementation plan in `2026-11-30-connected-later-labs.md`; that file is a plan, not completion evidence. Local artifact inventory found the previously approved Qwen3 Ollama model, but pretrained training/export prerequisites still require verification.
+
+The existing local/LAN service remains on the last reviewed release. No owner datasets or live Outpost have been changed by this batch. Beads: `lab-tre` tracks the programme; `.1`, `.2`, `.3` track its first stages; existing later-lab tickets remain open.
+
+### Phase 1 independent interface review
+
+The default keyboard/browser journey passed with real counts and decoding, but
+review identified two valid edited-input cases: a 120-character repeated-letter
+corpus learns a 64-character token that needs wrapping at 390 px; literal U+FFFD
+characters need explicit validity evidence rather than the shared strip’s default
+partial-byte label. Both are assigned to the original implementer, with scoped
+review after the fix. No dependent phase starts while these findings remain open.
+
+Root’s documentation review fixes distinguish ephemeral ordered rules from saved
+catalogue files, make changed rules a possible rather than guaranteed result of
+edited practice data, and remove invented comma separators from the corpus diagram.
+
+### Reviewed foundation checkpoint
+
+Both scoped interface findings are fixed and independently approved. Verification
+of the foundation: 2,422 server tests passed (five skips), 1,065 web tests passed,
+type checking and production build passed; all 25 real browser journeys passed.
+Twelve new lesson/guide route-size checks reported no browser errors or page
+overflow, with rendered guide diagrams required. Logs are in
+`/private/tmp/modellab-connected-phase1-*`; browser evidence is
+`/private/tmp/modellab-model-assets-browser-hcwysiwm`; guide checks are in
+`/private/tmp/modellab-desktop-connected-guides-final-dSC0z2`.
+An initial restricted server run could not open loopback test servers; the complete
+successful rerun used the existing authorised temporary-server test path.
+
+The owner has since expanded phase 1: the key unresolved teaching need is the
+relationship between a token and the underlying document/data. Therefore phase 1
+remains in progress, with `2026-11-30-tokeniser-visual-origin.md` and
+`2026-11-30-tokeniser-source-origin.md` covering exact source highlights, recorded
+fitting graphs, token ancestry and the saved dataset connection. The earlier
+working lesson is a reviewed foundation, not completion of this stronger request.
+Phases 2–5 remain in order after this work. No live rollout yet.

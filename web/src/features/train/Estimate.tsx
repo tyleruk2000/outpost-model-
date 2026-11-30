@@ -5,9 +5,11 @@
  * times the text for random windows), and a rough guess at how long it takes.
  */
 
+import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import type { Device, DiskEstimate, KindEstimate } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
+import { guideHref } from "../guides/guideSlugs";
 import { estimateTrainingSeconds, formatDuration, type TrainingShape } from "./estimateHelpers";
 
 export interface EstimateProps {
@@ -69,6 +71,10 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
       <>
         <p className="estimate__number">
           <span className="num">{formatCount(estimate.parameters)}</span> parameters
+        </p>
+        <p className="estimate__line">
+          These are adjustable numbers inside the model, such as weights and biases. Training changes them as the model practises
+          guessing the next piece of text. <Link to={guideHref("docs/concepts/parameters.md")}>What are parameters?</Link>
         </p>
         <p className="estimate__line">
           {shape.n_layer} {shape.n_layer === 1 ? "layer" : "layers"} of width {shape.n_embd}, a vocabulary of {formatCount(vocabSize)} tokens,

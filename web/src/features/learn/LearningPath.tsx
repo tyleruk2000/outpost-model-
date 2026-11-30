@@ -4,6 +4,7 @@ import guide from "../../../../docs/learning-path.md?raw";
 import { GuideMarkdown } from "../guides/GuideMarkdown";
 import { guideHref } from "../guides/guideSlugs";
 import { CheckpointLesson } from "./CheckpointLesson";
+import { TokeniserLesson } from "./TokeniserLesson";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Page } from "../../components/Page";
@@ -132,6 +133,7 @@ export function LearningPath() {
       <h2 id="lesson-title" ref={heading} tabIndex={-1}>{lesson.title}</h2>
       <LearningFlow label="The idea in pictures" steps={steps} />
       {definition && <div className="learning-lesson__text"><GuideMarkdown text={definition} sourcePath="docs/learning-path.md" /></div>}
+      {lesson.id === "text-and-tokenisation" && <TokeniserLesson />}
       {destination && <Link className="button" to={destination.href}>{destination.label}</Link>}
       {reading && <details className="learning-lesson__reading">
         <summary>Read the full lesson and try the exercises</summary>

@@ -4,10 +4,14 @@ from dataclasses import asdict
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from modellab.errors import LabError
 from modellab.tokenisers.base import Token
 from modellab.tokenisers.bpe import BPETokeniser, Merge
+from modellab.tokenisers.lesson import MAX_BODY_BYTES, MAX_TEXT_CHARS, Lesson, tokeniser_lesson
 from modellab.tokenisers.store import create_tokeniser, get_tokeniser, list_tokenisers, load_tokeniser
 
 router = APIRouter()
@@ -25,6 +29,40 @@ class EncodeRequest(BaseModel):
     """The text to cut into tokens."""
 
     text: str
+
+
+class LessonRequest(BaseModel):
+    """The tiny example to fit on, with optional new text to encode and decode."""
+
+    model_config = ConfigDict(extra="forbid")
+    corpus: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
+    text: str | None = Field(default=None, max_length=MAX_TEXT_CHARS)
+
+
+@router.post("/api/tokenisers/lesson")
+async def run_lesson(request: Request) -> Lesson:
+    """Fit two tiny tokenisers and return their lesson evidence without saving either."""
+    too_large = LabError(
+        "request_too_large", "The tokeniser lesson example is too large.",
+        f"Keep each text to {MAX_TEXT_CHARS} characters or fewer.", status=413,
+    )
+    declared = request.headers.get("content-length", "").lstrip("0")
+    limit = str(MAX_BODY_BYTES)
+    if declared.isascii() and declared.isdecimal() and (len(declared), declared) > (len(limit), limit):
+        raise too_large
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_BODY_BYTES:
+            raise too_large
+        body.extend(chunk)
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if body and media_type != "application/json" and not media_type.endswith("+json"):
+        raise LabError("unsupported_media_type", "The lesson needs a JSON request.", status=415)
+    try:
+        example = LessonRequest.model_validate_json(body)
+    except ValidationError as error:
+        raise RequestValidationError([{**item, "loc": ("body", *item["loc"])} for item in error.errors()]) from None
+    return await run_in_threadpool(tokeniser_lesson, example.corpus, example.text)
 
 
 @router.get("/api/tokenisers")

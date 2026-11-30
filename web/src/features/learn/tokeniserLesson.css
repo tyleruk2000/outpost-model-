@@ -1,0 +1,111 @@
+.tokeniser-lesson {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.tokeniser-lesson h3 { font-size: var(--text-xl); }
+.tokeniser-lesson h4 { font-size: var(--text-lg); }
+.tokeniser-lesson h5 { margin: 0; font-size: var(--text-md); }
+.tokeniser-lesson p, .tokeniser-lesson summary { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.tokeniser-lesson summary { cursor: pointer; color: var(--accent-ink); font-weight: var(--weight-medium); }
+.tokeniser-lesson details > :not(summary) { margin-block-start: var(--space-3); }
+.tokeniser-lesson :is(.token-strip, .token-strip__item, .token, .token__text) { min-inline-size: 0; max-inline-size: 100%; }
+.tokeniser-lesson .token__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.tokeniser-lesson__steps, .tokeniser-lesson__actions, .tokeniser-lesson__join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tokeniser-lesson__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.tokeniser-lesson__steps li {
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-round);
+}
+
+.tokeniser-lesson__steps [aria-current] {
+  border-color: var(--accent-ink);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+}
+
+.tokeniser-lesson__stage, .tokeniser-lesson__form, .tokeniser-lesson__evidence,
+.tokeniser-lesson__compare > section, .tokeniser-lesson__code {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3);
+}
+
+.tokeniser-lesson__stage { padding-block: var(--space-4); border-block: var(--line-width) solid var(--line-1); }
+.tokeniser-lesson__why { color: var(--ink-2); }
+.tokeniser-lesson__hint { color: var(--ink-2); font-size: var(--text-sm); }
+.tokeniser-lesson__form { max-inline-size: var(--measure); }
+.tokeniser-lesson__form .field__input { min-inline-size: 0; max-inline-size: 100%; }
+.tokeniser-lesson__form button { justify-self: start; }
+.tokeniser-lesson__actions { padding-block-start: var(--space-2); }
+.tokeniser-lesson__join { gap: var(--space-3); }
+.tokeniser-lesson__groups { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.tokeniser-lesson__groups > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.tokeniser-lesson__groups > li > span { color: var(--ink-2); font-size: var(--text-sm); }
+
+.tokeniser-lesson__pair-table {
+  inline-size: min(100%, var(--measure));
+  border-collapse: collapse;
+  text-align: start;
+  table-layout: fixed;
+}
+
+.tokeniser-lesson__pair-table caption {
+  margin-block-end: var(--space-1);
+  text-align: start;
+  font-weight: var(--weight-bold);
+}
+
+.tokeniser-lesson__pair-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  border-bottom: var(--line-width) solid var(--line-1);
+  overflow-wrap: anywhere;
+}
+
+.tokeniser-lesson__pair-table th:last-child { width: 24%; }
+.tokeniser-lesson__pair-table td small { color: var(--ink-2); }
+.tokeniser-lesson__count-bar { display: block; block-size: var(--space-1); background: var(--surface-sunken); }
+.tokeniser-lesson__count-bar i { display: block; block-size: 100%; background: var(--accent-ink); }
+
+.tokeniser-lesson__compare {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: var(--space-4);
+}
+
+.tokeniser-lesson__compare > section, .tokeniser-lesson__evidence {
+  align-content: start;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.tokeniser-lesson__evidence { background: var(--surface-sunken); }
+.tokeniser-lesson__evidence ol { margin: 0; padding-inline-start: var(--space-5); }
+.tokeniser-lesson__evidence li { overflow-wrap: anywhere; }
+.tokeniser-lesson__evidence li + li { margin-block-start: var(--space-2); }
+.tokeniser-lesson__decoded { font-size: var(--text-lg); }
+.tokeniser-lesson__ids { color: var(--ink-2); }

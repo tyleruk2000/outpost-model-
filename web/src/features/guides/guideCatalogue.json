@@ -16,6 +16,7 @@
       "docs/concepts/tokens.md",
       "docs/concepts/ngram-baseline.md",
       "docs/concepts/embeddings.md",
+      "docs/concepts/parameters.md",
       "docs/concepts/neurons.md",
       "docs/concepts/attention.md",
       "docs/concepts/attention-in-numpy.md",

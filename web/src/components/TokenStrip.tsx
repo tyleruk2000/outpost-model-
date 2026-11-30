@@ -32,6 +32,8 @@ export interface TokenStripProps {
   onSelect?: (index: number) => void;
   /** Positions to mark, by index into `tokens`. */
   marks?: Record<number, TokenMark>;
+  /** Use exact byte evidence when available to identify tokens that contain only part of a character. */
+  isPartial?: (token: Token) => boolean;
   /** Show each token's id under its text (on by default). */
   showIds?: boolean;
   /** What the strip is, for screen readers. */
@@ -179,7 +181,7 @@ function placeTip(element: HTMLElement): void {
   element.dataset.tip = box.left > window.innerWidth / 2 ? "end" : "start";
 }
 
-export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, label = "Tokens", shades }: TokenStripProps) {
+export function TokenStrip({ tokens, selected, onSelect, marks, isPartial, showIds = true, label = "Tokens", shades }: TokenStripProps) {
   const stripId = useId();
   const stripRef = useRef<HTMLElement | null>(null);
   const boxes = useRef<(HTMLElement | null)[]>([]);
@@ -237,7 +239,7 @@ export function TokenStrip({ tokens, selected, onSelect, marks, showIds = true, 
     // it scores id 0 like every other id, and early on, or sampled hot, it can be drawn.
     const written = mark === "generated" || mark === "forced";
     const unknownWritten = written && token.id === UNKNOWN_ID && token.text === REPLACEMENT;
-    const partial = mark !== "unknown" && !unknownWritten && token.text.includes(REPLACEMENT);
+    const partial = mark !== "unknown" && !unknownWritten && (isPartial?.(token) ?? token.text.includes(REPLACEMENT));
     const notes = [
       mark ? MARK_LABELS[mark] : null,
       unknownWritten ? UNKNOWN_WRITTEN : null,

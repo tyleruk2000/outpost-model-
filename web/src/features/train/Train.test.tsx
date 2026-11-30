@@ -232,6 +232,14 @@ describe("Train", () => {
     expect(estimate).toHaveTextContent(/minute|second/);
   });
 
+  it("explains the parameter count where it appears and links to the worked example", async () => {
+    fakeFetch(routes());
+    renderTrain();
+    const estimate = within(await screen.findByRole("region", { name: "What this will train" }));
+    expect(await estimate.findByText(/adjustable numbers inside the model/)).toBeVisible();
+    expect(estimate.getByRole("link", { name: "What are parameters?" })).toHaveAttribute("href", "/guides/concepts-parameters");
+  });
+
   it("starts from the settings in the address, as a run's page links to it", async () => {
     fakeFetch(routes());
     renderTrain(`/train?dataset_id=${otherDataset.id}&tokeniser_id=aaaaaaaaaaaa&n_layer=3&learning_rate=0.0003&unknown=1`);
