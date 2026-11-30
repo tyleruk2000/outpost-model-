@@ -163,3 +163,25 @@ gates: 1,129 web tests, typecheck, build, 32 browser journeys, 23 docs checks
 and the extra diagram/source check. Scratch arithmetic has passed its first
 review correction; its application integration remains next. Phase 4 and 5
 overall remain unfinished.
+
+### Phase 4B released; additional teaching and optional tools
+
+Scratch encoder training, inspection, replay and saved-rank comparison are
+reviewed and live at `8cd5912`. Full checks passed 2,612 server tests (five
+skips), 1,159 web tests, typecheck/build and 35 browser journeys. README and
+actual screenshots are updated. The LAN check opened the encoder form, empty
+inspector and all eight guide diagrams without creating a corpus/run, overflow
+or browser errors. The owner's dataset/tokeniser/run inventory is unchanged.
+
+The standalone actual MiniLM reader is reviewed at `5a21207`, with 47 offline
+checks using pinned weights. It does not yet complete adaptation or its UI.
+Phases 4C–F and 5 remain pending in the connected-later-labs plan.
+
+The owner additionally authorised complete manual instructions and visual
+explanations across every playground. [The four-batch plan](2026-11-30-playground-reproduction.md)
+tracks `lab-tu7`; its shared saved-file instructions are being implemented.
+[Optional Spark processing](2026-11-30-optional-spark-processing.md) and the
+[open-source data-tools design](../specs/2026-11-30-optional-data-tools-design.md)
+track `lab-4gh.4`–`.7`: Spark, Delta Lake, local MLflow and a hosted-platform
+explanation. These additions remain optional and preserve the existing flow.
+They do not replace the outstanding connected programme. No Outpost changes.

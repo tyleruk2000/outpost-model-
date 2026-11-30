@@ -3,10 +3,12 @@
 > [connected learning journey](../../plans/2026-11-30-connected-learning-journey.md).
 > The expanded tokeniser source lesson is reviewed and released at `cc57011`;
 > guided Chat and the connected training experiment are also reviewed.
-> Embedding corpus preparation is reviewed and live at `7c61940`. Scratch
-> encoder backend integration and its guide are reviewed at `ac24df0`; its visual
-> screens are in progress. Remaining embeddings/RAG and comparison/tuning still
-> follow. Do not repeat the completed Deeper look work below. The local
+> Corpus preparation and scratch encoder training, inspection and evaluation
+> are reviewed and live at `8cd5912`. The isolated real MiniLM reader is reviewed
+> at `5a21207`; adaptation and product integration remain unfinished. The current
+> embedding ledger also records the expanded all-playground manual-running
+> requirement and optional Spark/Delta Lake/MLflow work. Remaining embeddings/RAG
+> and comparison/tuning still follow. Do not repeat the completed work below. The local
 > and home-network app is running with the owner's existing data.
 
 > Current status, 30 November 2026: implementation and independent technical

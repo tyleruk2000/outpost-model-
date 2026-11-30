@@ -359,3 +359,51 @@ README now includes actual inspection and ranking screenshots and identifies
 pretrained adaptation/export as unfinished. No owner data was used by tests.
 Reports: scratch-ui-report.md, scratch-ui-review.md and scratch-ui-rereview.md.
 Release commit and live smoke follow this acceptance entry.
+
+
+Released scratch UI as `8cd5912` on the Mac/LAN. PID 67200 serves the frozen
+source at `/private/tmp/modellab-owner-preview/8cd59122d8ae`. Signed-in LAN
+smoke opened the encoder form, empty inspector and all eight guide diagrams;
+no corpus/run creation, browser errors or overflow. The first smoke used an
+exact label locator that included option text; the corrected combobox locator
+passed without product changes. The existing dataset/tokeniser/run inventory
+is unchanged. `lab-lf3.2` is closed. Live URL remains
+`http://192.168.1.232:8321`.
+
+The all-playground audit is now durable, with a concrete four-batch design and
+plan. Batch 1 is in implementation on disjoint shared snippet/source components.
+Optional Spark has a read-only runtime/integration preflight and builder check;
+the controller adopted the explicit v1 file/receipt limits, Unicode semantics,
+exclusive output ownership and scrubbed runtime environment before dispatch.
+No Spark runtime or UI availability is claimed yet.
+
+
+### Shared manual-running instructions: correction 1 approved
+
+`lab-tu7` Batch 1 is implemented and independently approved after correcting
+its split/cache and archive prerequisites. Its three-stage diagram names
+Terminal setup, saving the complete programme in an editor, and running that
+file in Terminal. Exact commands work with spaces and apostrophes, with the
+lab server stopped. Independent verification refreshed the editable package
+in a cloned locked environment, removed import overrides and reproduced the
+actual selected-token output. Original and correction reports are retained.
+A minor follow-up in Batch 2 will say “saved training split” rather than “split
+file”, since a logical split can span several files.
+
+The data-platform chapter is independently approved after separating query
+encoding from passage-index construction and naming hosted features precisely.
+All seven diagrams rendered in both themes at 1,440 and 390 px, with no page
+overflow and desktop figures within their columns (6.8 seconds). The initial
+first-node wording matched the diagram filter's `data:` rule; its replacement
+retains the meaning. A five-stage horizontal diagram exceeded the desktop
+column, so the final flow is vertical. Documentation checks passed 21 tests
+and catalogue checks passed three. Full combined manual/docs gates are running
+on `/private/tmp/modellab-manual-release-q15p1d1a`. No live release claimed yet.
+
+The optional Spark transform is being implemented in its separate project;
+its runtime receipt reports actual PySpark 4.1.4, Python 3.13.5 and Java 21.0.4.
+This alone does not finish the dataset UI option. Its integration waits for
+independent review. The MiniLM adaptation plan is now durable at
+`docs/superpowers/plans/2026-11-30-minilm-adaptation.md`; it is a controller
+implementation proposal and has not yet run training. Keep its numerical,
+queue/RunStore and UI completion boundaries explicit.
