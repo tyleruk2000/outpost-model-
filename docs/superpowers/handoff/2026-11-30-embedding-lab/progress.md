@@ -332,3 +332,30 @@ account or cloud spend. The controller will settle compatible pinned tools
 after local/runtime preflight. Outpost remains unchanged and offline. This
 additional work does not replace the remaining connected-learning programme
 or delay release of the reviewed scratch encoder screens.
+
+
+### Phase 4B scratch encoder UI: reviewed and verified
+
+Correction round 1/5: all three important findings addressed, none open.
+Train retains pending/uncertain admission across selections and reconciles
+the catalogue before offering a retry. Runs explains the actual contrastive
+objective, and legacy Chat/Explore/One step destinations preserve explicit
+weights or the valid initial-state choice. The independent scoped review
+passed spec and quality with one minor wording observation.
+
+Minor deferred to the shared teaching review: catalogue candidates after a
+lost admission receipt should say “Open matching run”, since matching settings
+do not establish which request created a run. Existing Evaluate stage links
+also drop malformed step selections; carry the raw selection consistently in
+the follow-up. These are recorded for `lab-tu7`, not silently discarded.
+
+All 48 corrected UI paths match frozen release candidate
+`/private/tmp/modellab-scratch-release-xa7u8ghs`. Controller checks passed:
+2,612 server tests, five skips (203.67 seconds); 1,159 web tests in 93 files;
+TypeScript; production build and 35 Chromium journeys (1.7 minutes), including
+a real pinned corpus, authored training, actual vectors/padding/replay/ranks
+and delayed admission. Separate documentation checks passed 21 tests. The
+README now includes actual inspection and ranking screenshots and identifies
+pretrained adaptation/export as unfinished. No owner data was used by tests.
+Reports: scratch-ui-report.md, scratch-ui-review.md and scratch-ui-rereview.md.
+Release commit and live smoke follow this acceptance entry.

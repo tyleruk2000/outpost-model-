@@ -446,6 +446,7 @@ export type Preset = Record<string, number | string>;
 export interface KindSettings {
   presets: Record<string, Preset>;
   fields: SettingField[];
+  architecture?: { n_layer: number; n_head: number; n_embd: number; block_size: number; mlp_width: number };
 }
 
 export type Capability = "generate" | (string & {});
@@ -469,6 +470,7 @@ export interface DiskEstimate {
   total_bytes: number;
   checkpoints: number;
   snapshots: number;
+  bytes_per_checkpoint?: number;
 }
 
 /** `POST /api/kinds/{id}/estimate` body: the settings of a run not started yet. */
@@ -484,6 +486,33 @@ export interface KindEstimate {
   disk: DiskEstimate | null;
   /** What the steps come to against the training text; null without a dataset and tokeniser (`kinds/routes.py`). */
   data?: SamplingPlan | null;
+  vocab_size?: number | null;
+  embedding_input_evidence?: EmbeddingInputEvidence | null;
+}
+
+export type EmbeddingSplit = "train" | "validation" | "final";
+
+export interface EmbeddingInputEvidence {
+  version: 1;
+  bundle_id: string;
+  corpus_id: string;
+  corpus_label: string;
+  private: boolean;
+  source_kind: "authored" | "local" | "outpost_docs";
+  source_revision: string | null;
+  bundle_sha256: string;
+  judgements_sha256: string;
+  eligible_training_queries: number;
+  used_training_passages: number;
+  vocab_size: number;
+  tokeniser_sha256: string;
+  fit_sha256: string;
+  encodings_sha256: string;
+  candidates_sha256: string;
+  train_manifest_sha256: string;
+  splits: Record<EmbeddingSplit, {
+    families: number; passages: number; queries: number; judgements: number; inventory_sha256: string; evidence_sha256: string;
+  }>;
 }
 
 // ---------------------------------------------------------------- runs
@@ -730,6 +759,7 @@ export interface RunStepRow {
   /** The gradient's size before clipping. */
   grad_norm: number;
   tokens_per_s: number;
+  input_tokens?: number;
 }
 
 /** Equal-width buckets from `min` to `max`: `training/loop.py` `histogram`. */
@@ -766,6 +796,16 @@ export interface RunEvalRow {
 export interface RunMetrics {
   steps: RunStepRow[];
   evals: RunEvalRow[];
+  embedding_evals?: RunEmbeddingEvalRow[];
+}
+
+/** Publication hint. The verified measurements are read from an exact saved step. */
+export interface RunEmbeddingEvalRow {
+  type: "run.embedding_eval";
+  run_id: string;
+  step: number;
+  revision: string;
+  splits: Partial<Record<"train" | "validation", { examined_queries: number; known_answer_queries: number }>>;
 }
 
 /** One evaluation's losses and sample, without the layer statistics: `training/routes.py` `losses`. */
@@ -914,7 +954,7 @@ export interface RunPhaseRow {
   logical_mb_per_s: number | null;
 }
 
-export type RunEvent = RunPhaseRow | RunStepRow | RunEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
+export type RunEvent = RunPhaseRow | RunStepRow | RunEvalRow | RunEmbeddingEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
 export type TokeniserEvent = TokeniserProgressEvent | TokeniserReadyEvent | TokeniserFailedEvent;
 /** Published by `inspect/neurons.py` while a neuron index is scanned (counted in windows). */
 export interface NeuronsProgressEvent {

@@ -24,9 +24,11 @@ function GradeLabel({ grade }: { grade?: Grade }) {
   </span>;
 }
 
-export function Grades({ bundle, compare }: { bundle: Detail; compare: (text: string) => void }) {
+export function Grades({ bundle, compare, initialQuestion = "", initialPassage = "" }: {
+  bundle: Detail; compare: (text: string) => void; initialQuestion?: string; initialPassage?: string;
+}) {
   const [split, setSplit] = useState<"" | Split>("");
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const list = useInfiniteQuery({
     ...volatileReads, queryKey: ["embedding-questions", bundle.bundle_id, split],
     queryFn: ({ signal, pageParam }) => corpusApi.questions(bundle.bundle_id, split, pageParam, signal),
@@ -48,8 +50,9 @@ export function Grades({ bundle, compare }: { bundle: Detail; compare: (text: st
       <div className="corpus-fields">
         <SplitSelect value={split} onChange={value => { setSplit(value); setQuestion(""); }} />
         <label>Saved question
-          <select value={question} disabled={!rows.length} onChange={event => setQuestion(event.target.value)}>
+          <select value={question} disabled={!rows.length && !question} onChange={event => setQuestion(event.target.value)}>
             <option value="">Choose a question</option>
+            {question && !rows.some(row => row.id === question) && <option value={question}>Linked question · {question}</option>}
             {rows.map(row => <option key={row.id} value={row.id}>{row.text}</option>)}
           </select>
         </label>
@@ -61,16 +64,18 @@ export function Grades({ bundle, compare }: { bundle: Detail; compare: (text: st
         {list.isFetchingNextPage ? "Loading questions…" : "Load more questions"}
       </button>}
       {question && <SelectedQuestion key={question} id={question} bundleId={bundle.bundle_id} compare={compare}
+        initialPassage={question === initialQuestion ? initialPassage : ""}
         authored={bundle.source_kind === "authored" && bundle.origin.revision === "authored-1"} />}
     </>}
   </section>;
 }
 
-function SelectedQuestion({ id, bundleId, compare, authored }: {
+function SelectedQuestion({ id, bundleId, compare, authored, initialPassage }: {
   id: string;
   bundleId: string;
   compare: (text: string) => void;
   authored: boolean;
+  initialPassage: string;
 }) {
   const question = useQuery({
     ...volatileReads, queryKey: ["embedding-question", bundleId, id],
@@ -78,19 +83,20 @@ function SelectedQuestion({ id, bundleId, compare, authored }: {
   });
   if (question.isPending) return <Loading label="Opening the question and its grades" />;
   if (question.isError) return <ErrorState error={question.error} retry={() => void question.refetch()} />;
-  return <QuestionGrades question={question.data} bundleId={bundleId} compare={compare}
+  return <QuestionGrades question={question.data} bundleId={bundleId} compare={compare} initialPassage={initialPassage}
     jamExample={authored && id === "chart-jam-warning"} />;
 }
 
-function QuestionGrades({ question, bundleId, compare, jamExample }: {
+function QuestionGrades({ question, bundleId, compare, jamExample, initialPassage }: {
   question: QuestionDetail;
   bundleId: string;
   compare: (text: string) => void;
   jamExample: boolean;
+  initialPassage: string;
 }) {
   const [limit, setLimit] = useState(10);
   const label = useId();
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(initialPassage);
   const judged = new Map(question.judgements.map(item => [item.passage_id, item]));
   const positive = new Set(question.eligible_positive_ids);
   const negative = new Set(question.eligible_negative_ids);

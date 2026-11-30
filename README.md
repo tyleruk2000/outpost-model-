@@ -188,8 +188,48 @@ usefulness is unknown. The colours label recorded grades, not model predictions.
 These screenshots use the authored field-station example. Its invented device
 codes make the distinctions easy to inspect. Read [the corpus lesson](docs/embedding-lab.md) for
 why those distinctions matter, family splits, changed boundaries and repeating
-the preparation outside the browser. This first stage prepares search data;
-encoder training and semantic ranking are still being built.
+the preparation outside the browser. Next, choose **Train a scratch encoder** to make
+a small encoder, the model that converts text into comparable lists of numbers.
+
+### Follow a search model from text to a ranked passage
+
+In **Train**, choose the scratch passage encoder and a prepared corpus. The
+form shows which questions have usable answers and reviewed alternatives.
+Start a run, then open **Inspect encoder** at a saved update. Step 0 holds its
+actual starting weights; later updates hold the weights after training.
+
+```mermaid
+flowchart LR
+    accTitle: From a question's characters to a passage score
+    accDescr: The saved encoder reads numbered pieces, calculates a row of values for each position, averages the real rows and normalises the result. It compares that vector with a passage vector calculated using the same saved weights.
+    T["Text → numbered pieces"] --> H["One layer → a row per position"]
+    H --> M["Average real rows; leave padding out"]
+    M --> V["Normalise → one vector"]
+    V --> C["Compare with the passage's vector"]
+```
+
+Choose a piece to inspect its attention weights. Choose a coordinate to follow
+the actual row values through their sum, average and normalisation. Adding
+padding repeats the calculation and reports the measured difference.
+
+![Actual token rows, attention, masked averaging and vector comparison from saved starting weights](docs/screenshots/encoder-inspect.png)
+
+Open **Replay the next update**, then select **Replay a second copy at another
+temperature** to compare two practice updates from the same saved state.
+Replay leaves the saved checkpoint and the run untouched. The inspector shows
+the allowed passages, known-answer chances, loss, gradient and one weight change.
+
+In **Evaluate**, compare the starting model with a later saved model on the
+same questions and passage inventory. Rankings can improve, stay the same or
+worsen. Grades still come from the corpus; the model supplies the scores.
+
+![The same held-back question ranked at updates 0 and 24, with the original passage grades](docs/screenshots/encoder-ranking.png)
+
+Read [the encoder lesson](docs/embedding-training.md) for the reason behind each
+calculation, worked diagrams and complete terminal and NumPy walkthroughs.
+The [pretrained encoder chapter](docs/pretrained-encoders.md) explains how this
+differs from starting with an existing model. Pretrained adaptation and the
+later Outpost export workflow are still in progress.
 
 ### Where does a token come from?
 
@@ -315,7 +355,7 @@ and portable dataset export.
 | [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |
 | [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |
 | [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision and follow its retained input through a saved model. |
-| [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, inspect exact source ranges, try an exact identifier and read question-to-passage grades. [Corpus lesson](docs/embedding-lab.md) |
+| [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, train a scratch encoder, inspect real attention and pooling, replay an update, and compare saved passage rankings. [Corpus lesson](docs/embedding-lab.md) · [Encoder lesson](docs/embedding-training.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
@@ -391,9 +431,10 @@ storage, the training worker, inspection) is ordinary application code; the
    runtimes and compare their outputs, supported inspections and costs.
 3. **A fleet of machines.** Planned. Run jobs on several lab machines and compare
    training and resource measurements.
-4. **Embedding model lab.** Corpus preparation and exact lookup are built.
-   Encoder training, inspection, adaptation, export in Outpost’s expected ONNX
-   format and measured retrieval comparison remain in progress.
+4. **Embedding model lab.** Corpus preparation, exact lookup, scratch encoder
+   training, inspection and comparison of saved passage rankings are built.
+   Pretrained adaptation, export in Outpost’s expected ONNX format and broader
+   retrieval comparison remain in progress.
 5. **Tuning lab.** Planned. Compare full fine-tuning, low-rank adaptation, merges,
    quantisation and export for serving.
 6. **Knowledge-base lab.** Planned. Measure retrieval, cited answers and the

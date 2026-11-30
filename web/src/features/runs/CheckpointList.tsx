@@ -10,6 +10,7 @@ import { formatCount } from "../../components/format";
 import { oneStepPath } from "./oneStepHelpers";
 import { formatLoss } from "./queries";
 import { TableScroll } from "../../components/TableScroll";
+import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
 
 export interface CheckpointListProps {
   runId: string;
@@ -20,9 +21,19 @@ export interface CheckpointListProps {
   /** Whether the run's kind offers one step in slow motion (`one_step`). */
   oneStep?: boolean;
   offline?: boolean;
+  embedding?: boolean;
 }
 
-export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false, offline = false }: CheckpointListProps) {
+export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false, offline = false, embedding = false }: CheckpointListProps) {
+  if (embedding) return checkpoints.length ? <ul className="encoder-checkpoints" aria-label="Encoder checkpoints">
+    {[...checkpoints].reverse().map(step => <li key={step}>
+      <strong>{step === 0 ? "Update 0 · starting weights" : `Update ${formatCount(step)}`}</strong>
+      {offline ? <span>Saved weights disconnected</span> : <span className="checkpoints__links">
+        <Link to={inspectEncoderPath(runId, step)}>Inspect encoder at update {step}</Link>
+        <Link to={evaluateEncoderPath(runId, step)}>Evaluate this encoder at update {step}</Link>
+      </span>}
+    </li>)}
+  </ul> : <p className="run-chart__note">No encoder checkpoint yet. The run saves its starting weights before the first update.</p>;
   const fresh = oneStep ? (
     <p className="run-chart__note">
       <Link to={oneStepPath(runId, null)}>Open one step from fresh weights</Link>: the run's first training step, taken apart.

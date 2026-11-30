@@ -154,7 +154,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           {run.warning.hint ? <p className="run-failure__hint">{run.warning.hint}</p> : null}
         </div>
       ) : null}
-      {run.status === "failed" && run.error?.code === "loss_not_finite" ? (
+      {run.kind === "gpt" && run.status === "failed" && run.error?.code === "loss_not_finite" ? (
         <p className="run-header__note">
           Carrying on takes the same batches again with the same settings, so it would most likely break down at the same step.{" "}
           <Link to={retryAddress(run, rateMinimum)}>

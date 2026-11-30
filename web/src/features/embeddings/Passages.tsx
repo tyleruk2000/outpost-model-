@@ -148,11 +148,11 @@ export function SavedPassage({ bundleId, selected }: { bundleId: string; selecte
   return <PassageInspector passage={query.data} focus />;
 }
 
-export function Sources({ bundle }: { bundle: Detail }) {
+export function Sources({ bundle, initialPassage = "" }: { bundle: Detail; initialPassage?: string }) {
   const [split, setSplit] = useState<"" | Split>("");
   const [family, setFamily] = useState("");
   const [source, setSource] = useState("");
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(initialPassage);
   const families = bundle.families.filter(item => !split || item.split === split);
   const sources = bundle.sources.filter(item => (!split || item.split === split) && (!family || item.family_id === family));
 

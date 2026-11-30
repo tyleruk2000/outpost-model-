@@ -146,7 +146,9 @@ function PhaseData({ run, compact }: { run: RunInfo; compact: boolean }) {
 export function WhereTimeGoes({ run, compact = false }: { run: RunInfo; compact?: boolean }) {
   return <>
     {!compact && <TimingHeading title="Where the time goes" />}
-    {run.config.measure_phases === true ? <PhaseData run={run} compact={compact} />
+    {run.kind === "embedding" ? <Empty title="No phase breakdown for this encoder"
+      hint="Hardware shows the processor, memory and speed readings the lab recorded." />
+      : run.config.measure_phases === true ? <PhaseData run={run} compact={compact} />
       : <Empty title="Phase timing was off or unavailable for this run" hint="For a new GPT run, select Measure training phases under Where it runs on Train." />}
   </>;
 }

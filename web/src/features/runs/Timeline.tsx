@@ -29,6 +29,7 @@ import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetQuery } from "../datasets/queries";
+import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { defaultPrompt } from "../explore/state";
 import { trainFieldId, twentySnapshots } from "../train/form";
 import { kindsQuery } from "../train/queries";
@@ -512,7 +513,7 @@ export function Timeline() {
   const run = useQuery(runQuery(id));
   const kinds = useQuery(kindsQuery);
   const info = run.data;
-  const datasetId = typeof info?.config.dataset_id === "string" ? info.config.dataset_id : null;
+  const datasetId = info?.kind !== "embedding" && typeof info?.config.dataset_id === "string" ? info.config.dataset_id : null;
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null, retry: false });
 
   const title = `Timeline · run ${shortId(id)}`;
@@ -534,6 +535,15 @@ export function Timeline() {
   }
 
   const runInfo = run.data;
+  if (runInfo.kind === "embedding") {
+    return <Page title={title}>
+      <ArchiveNotice run={runInfo} />
+      <Empty title="Compare encoder checkpoints in Embeddings"
+        hint="An encoder ranks passages for a question. Evaluate compares those ranks at two saved checkpoints from this run."
+        action={<Link className="button" to={evaluateEncoderPath(id, runInfo.checkpoints.at(-1))}>Evaluate this encoder</Link>}
+      />
+    </Page>;
+  }
   const kind = kinds.data?.find((one) => one.id === runInfo.kind);
   const offered = kind?.abilities?.includes("timeline") ?? false;
   const saved = runInfo.steps_available ?? runInfo.checkpoints;

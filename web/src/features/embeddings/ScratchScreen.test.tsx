@@ -1,0 +1,114 @@
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { describe, expect, it } from "vitest";
+import { eventSources, fakeEventSource, fakeFetch, type Routes as Fixtures } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { EncoderEvaluate, EncoderInspect } from "./ScratchScreen";
+
+const runId = "encoder-test";
+const bundleId = "pair-test";
+const testRun = {
+  id: runId, kind: "embedding", config: { pair_bundle_id: bundleId,
+    embedding_input_evidence: { version: 1, bundle_id: bundleId, corpus_label: "Evidence", private: true } },
+  status: "finished", checkpoints: [0, 12, 24], step: 24, total_steps: 24,
+};
+const question = { id: "priming", text: "How do I prime the pump?", family_id: "pump", answer_status: "known_answer", split: "train" };
+const base = `/api/runs/${runId}/embedding`;
+const corpus = `/api/embeddings/bundles/${bundleId}`;
+function show(path: string, fixtures: Fixtures) {
+  fakeEventSource();
+  const fetch = fakeFetch({
+    "/api/runs": { body: [testRun] },
+    [`/api/runs/${runId}/metrics`]: { body: { steps: [], evals: [], embedding_evals: [
+      { type: "run.embedding_eval", run_id: runId, step: 12, revision: "published", splits: {} },
+    ] } },
+    [`${corpus}/queries?limit=12`]: { body: { items: [question], next_after: null } },
+    [`${corpus}/queries?split=train&limit=12`]: { body: { items: [question], next_after: null } },
+    ...fixtures,
+  });
+  renderWithApp(<Routes>
+    <Route path="/embeddings/inspect" element={<EncoderInspect />} />
+    <Route path="/embeddings/evaluate" element={<EncoderEvaluate />} />
+  </Routes>, { path });
+  return fetch;
+}
+
+describe("scratch checkpoint evidence", () => {
+  it("requires run-local private consent and discards a pending request after its saved step changes", async () => {
+    const user = userEvent.setup();
+    let signal: AbortSignal | null | undefined;
+    let complete!: () => void;
+    const fetch = show(`/embeddings/inspect?run=${runId}&step=0`, {
+      [`POST ${base}/inspect`]: init => new Promise(resolve => {
+        signal = init?.signal;
+        expect(JSON.parse(String(init?.body))).toMatchObject({ step: 0, confirm_private: true, input: { kind: "text", text: "café" } });
+        complete = () => resolve({ status: 409, body: { error: { code: "obsolete", message: "Obsolete result" } } });
+      }),
+    });
+    const consent = await screen.findByRole("checkbox", { name: "Use this private model" });
+    expect(screen.queryByLabelText("Primary input kind")).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes(corpus))).toBe(false);
+    await user.click(consent);
+    await user.selectOptions(screen.getByLabelText("Primary input kind"), "text");
+    await user.type(screen.getByLabelText("Text to inspect"), "café");
+    await user.click(screen.getByRole("button", { name: "Inspect saved weights" }));
+    expect(signal?.aborted).toBe(false);
+    await user.selectOptions(screen.getByLabelText("Saved update"), "12");
+    expect(signal?.aborted).toBe(true);
+    await act(async () => complete());
+    expect(screen.queryByText("Obsolete result")).not.toBeInTheDocument();
+  });
+
+  it("keeps an explicitly unsaved step unavailable instead of using another checkpoint", async () => {
+    const fetch = show(`/embeddings/inspect?run=${runId}&step=17`, {});
+    expect(await screen.findByText(/Update 17 is unavailable/)).toBeVisible();
+    expect(screen.getByLabelText("Saved update")).toHaveValue("17");
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/embedding/inspect"))).toBe(false);
+  });
+
+  it("asks again when a selected checkpoint is republished during evaluation", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    let signal: AbortSignal | null | undefined;
+    show(`/embeddings/evaluate?run=${runId}`, {
+      [`POST ${base}/evaluate`]: init => new Promise(resolve => {
+        signal = init?.signal;
+        expect(JSON.parse(String(init?.body))).toMatchObject({ earlier_step: 0, later_step: 12, query_id: question.id });
+        release = () => resolve({ status: 409, body: { error: { code: "obsolete", message: "Old ranks" } } });
+      }),
+    });
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    expect(await screen.findByLabelText("Later saved update")).toHaveValue("12");
+    await user.selectOptions(await screen.findByLabelText("Saved evaluation question"), question.id);
+    await user.click(screen.getByRole("button", { name: "Compare saved ranks" }));
+    expect(signal?.aborted).toBe(false);
+    act(() => eventSources[0]?.emit({ type: "run.checkpoint", run_id: runId, step: 12 }));
+    expect(signal?.aborted).toBe(true);
+    await act(async () => release());
+    expect(await screen.findByText(/Saved evidence changed/)).toBeVisible();
+    expect(screen.queryByText("Old ranks")).not.toBeInTheDocument();
+  });
+
+  it("shows a worse known-answer rank and keeps ungraded rows and unavailable measurements distinct", async () => {
+    const user = userEvent.setup();
+    const makeArm = (step: number, rank: number) => ({ step, revision: `revision-${step}`, observation: null,
+      first_known_answer_rank: rank, invalid_query_reason: null, unranked_count: 0,
+      rows: [{ passage_id: "p", rank: 1, cosine: 0.5, grade: null, seen_in_update: false, heading_path: ["Example passage"] }] });
+    show(`/embeddings/evaluate?run=${runId}`, {
+      [`POST ${base}/evaluate`]: { body: { run_id: runId, bundle_id: bundleId,
+        query: { ...question, coverage: "partial" }, inventory_count: 4, judged_count: 1, known_answer_count: 1, held_back: false,
+        earlier: makeArm(0, 1), later: makeArm(12, 3) } },
+    });
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    await screen.findByRole("option", { name: question.text });
+    await user.selectOptions(screen.getByLabelText("Saved evaluation question"), question.id);
+    await user.click(screen.getByRole("button", { name: "Compare saved ranks" }));
+    expect(await screen.findByText(/Moved down from rank 1 to 3/)).toBeVisible();
+    expect(screen.getAllByText("Ungraded")).toHaveLength(2);
+    await user.click(screen.getByText("Measured retrieval at update 12"));
+    expect(within(screen.getByRole("region", { name: "Ranks at update 12" }))
+      .getByText("Checkpoint measurements unavailable at this update.")).toBeVisible();
+    expect(screen.queryByText(/Success@3 0/)).not.toBeInTheDocument();
+  });
+});

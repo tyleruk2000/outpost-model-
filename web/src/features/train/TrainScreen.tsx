@@ -4,7 +4,8 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { Link, NavLink, Route, Routes } from "react-router";
+import { Link, NavLink, Route, Routes, useSearchParams } from "react-router";
+import type { KindInfo } from "../../api/types";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
@@ -13,6 +14,8 @@ import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { tokenisersQuery } from "../tokenisers/queries";
 import { Experiments } from "./Experiments";
+import { EmbeddingTrainForm } from "./EmbeddingTrainForm";
+import { EncoderAdmissionNotice, useEncoderAdmission, type EncoderAdmission } from "./EncoderAdmission";
 import { kindsQuery } from "./queries";
 import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";
@@ -36,109 +39,90 @@ function Tabs() {
 }
 
 export function TrainScreen() {
+  const admission = useEncoderAdmission();
   return <Routes>
     <Route path="lesson" element={
       <Page title="Watch training change a model" lede="Train one small model and compare its actual starting numbers with what it saves later.">
         <Tabs />
+        <EncoderAdmissionNotice admission={admission} />
         <TrainingLesson />
       </Page>
     } />
-    <Route path="*" element={<TrainSettings />} />
+    <Route path="experiments" element={<TrainSettings admission={admission} experiments />} />
+    <Route path="*" element={<TrainSettings admission={admission} />} />
   </Routes>;
 }
 
-function TrainSettings() {
+function TrainSettings({ admission, experiments = false }: { admission: EncoderAdmission; experiments?: boolean }) {
   const kinds = useQuery(kindsQuery);
+  const [params, setParams] = useSearchParams();
+  const id = experiments ? "gpt" : (params.get("kind") ?? "gpt");
+  const available = kinds.data?.filter(item => item.id === "gpt" || item.id === "embedding") ?? [];
+  const kind = available.find(item => item.id === id);
+  const embedding = kind?.id === "embedding";
+  let form;
+  if (kinds.isError) form = <ErrorState error={kinds.error} retry={() => void kinds.refetch()} />;
+  else if (kinds.isPending) form = <Loading label="Loading the settings" />;
+  else if (!available.length) form = <Empty title="No model kinds" hint="The server lists no supported kind of model to train." />;
+  else if (!kind) form = <Empty title="This model kind is unavailable" hint="Choose a model kind listed by this lab." />;
+  else if (embedding) form = <EmbeddingTrainForm kind={kind} bundleId={params.get("bundle") ?? ""} admission={admission}
+    selectBundle={bundle => setParams({ kind: "embedding", ...(bundle ? { bundle } : {}) })} />;
+  else form = <GptSettings kind={kind} experiments={experiments} />;
+
+  const lede = experiments
+    ? "Choose a question. Train two models on the same text and compare what happens when you change one setting."
+    : "Set up and start a new experiment. Follow its progress and saved results in Runs.";
+  return <Page title="Train" guide={!experiments && !embedding ? "train" : undefined} lede={lede}>
+    <Tabs />
+    <EncoderAdmissionNotice admission={admission} />
+    {!experiments && !!available.length && <label className="field">
+      <span className="field__label">Model kind</span>
+      <select className="field__input" value={id} onChange={event => {
+        // Preserve GPT URLs used by retry links. Changing model kind starts that form afresh.
+        setParams(event.target.value === "gpt" ? {} : { kind: event.target.value });
+      }}>
+        {!kind && <option value={id} disabled>{id || "No model kind selected"} · unavailable</option>}
+        {available.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+      </select>
+    </label>}
+    {form}
+    {!experiments && id === "gpt" && <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>}
+    {id === "gpt" && <>
+      <SeeElsewhere topic="training" />
+      <div className="explain-pair">
+        {experiments ? <ExplainPanel topic="experiments" /> : <>
+          <ExplainPanel topic="training_loop" />
+          <ExplainPanel topic="learning_rate" />
+          <ExplainPanel topic="snapshots" />
+        </>}
+        <ExplainPanel topic="break_it" />
+      </div>
+    </>}
+  </Page>;
+}
+
+function GptSettings({ kind, experiments }: { kind: KindInfo; experiments: boolean }) {
   const datasets = useQuery(datasetsQuery);
   const tokenisers = useQuery(tokenisersQuery);
-
-  const queries = [kinds, datasets, tokenisers];
-  const retry = () => {
-    for (const query of queries) if (query.isError) void query.refetch();
-  };
-
-  const makeDataset = (
-    <Link className="button button--primary" to="/datasets">
-      Make a dataset
-    </Link>
-  );
-
-  let form;
-  let experiments;
-  if (kinds.isError) form = <ErrorState error={kinds.error} retry={retry} />;
-  else if (datasets.isError) form = <ErrorState error={datasets.error} retry={retry} />;
-  else if (tokenisers.isError) form = <ErrorState error={tokenisers.error} retry={retry} />;
-  else if (kinds.isPending || datasets.isPending || tokenisers.isPending) form = <Loading label="Loading the settings" />;
-  else {
-    const ready = datasets.data.filter(datasetIsUsable);
-    const notReady = datasets.data.filter((item) => !datasetIsUsable(item));
-    // One kind today (the GPT); a picker arrives with the second.
-    const kind = kinds.data[0];
-    if (datasets.data.length === 0) {
-      form = (
-        <Empty
-          title="Nothing to train on yet"
-          hint="A model learns from a dataset, cut into tokens by a tokeniser. Make a dataset from the built-in sample, then a character tokeniser for it."
-          action={makeDataset}
-        />
-      );
-    } else if (ready.length === 0) {
-      form = (
-        <Empty
-          title="No dataset is ready yet"
-          hint={<UnavailableDatasets items={notReady} hasReady={false} />}
-          action={
-            <Link className="button button--primary" to="/datasets">
-              See the datasets
-            </Link>
-          }
-        />
-      );
-    } else if (!kind) {
-      form = <Empty title="No model kinds" hint="The server lists no kind of model to train; its log in the terminal says why." />;
-    } else {
-      form = <TrainForm key={kind.id} kind={kind} datasets={ready} notReady={notReady} tokenisers={tokenisers.data} />;
-      experiments = <Experiments kind={kind} datasets={ready} notReady={notReady} tokenisers={tokenisers.data} />;
-    }
+  if (datasets.isError || tokenisers.isError) {
+    const failed = datasets.isError ? datasets : tokenisers;
+    return <ErrorState error={failed.error} retry={() => void failed.refetch()} />;
   }
-
-  return (
-    <Routes>
-      <Route
-        path="experiments"
-        element={
-          <Page
-            title="Train"
-            lede="Choose a question. Train two models on the same text and compare what happens when you change one setting."
-          >
-            <Tabs />
-            {experiments ?? form}
-            <SeeElsewhere topic="training" />
-            <div className="explain-pair">
-              <ExplainPanel topic="experiments" />
-              <ExplainPanel topic="break_it" />
-            </div>
-          </Page>
-        }
-      />
-      <Route
-        path="*"
-        element={
-          <Page title="Train" guide="train" lede="Set up and start a new experiment. Follow its progress and saved results in Runs.">
-            <Tabs />
-            {form}
-            {kinds.data?.[0]?.id === "gpt" && datasets.isSuccess && !datasets.data.some(datasetIsUsable) && <TrainingDiagrams />}
-            <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>
-            <SeeElsewhere topic="training" />
-            <div className="explain-pair">
-              <ExplainPanel topic="training_loop" />
-              <ExplainPanel topic="learning_rate" />
-              <ExplainPanel topic="break_it" />
-              <ExplainPanel topic="snapshots" />
-            </div>
-          </Page>
-        }
-      />
-    </Routes>
-  );
+  if (datasets.isPending || tokenisers.isPending) return <Loading label="Loading the settings" />;
+  const ready = datasets.data.filter(datasetIsUsable);
+  const notReady = datasets.data.filter(item => !datasetIsUsable(item));
+  if (!ready.length) {
+    const empty = !datasets.data.length;
+    return <>
+      <Empty title={empty ? "Nothing to train on yet" : "No dataset is ready yet"}
+        hint={empty
+          ? "A model learns from a dataset, cut into tokens by a tokeniser. Make a dataset from the built-in sample, then a character tokeniser for it."
+          : <UnavailableDatasets items={notReady} hasReady={false} />}
+        action={<Link className="button button--primary" to="/datasets">{empty ? "Make a dataset" : "See the datasets"}</Link>} />
+      {!experiments && <TrainingDiagrams />}
+    </>;
+  }
+  return experiments
+    ? <Experiments kind={kind} datasets={ready} notReady={notReady} tokenisers={tokenisers.data} />
+    : <TrainForm key={kind.id} kind={kind} datasets={ready} notReady={notReady} tokenisers={tokenisers.data} />;
 }

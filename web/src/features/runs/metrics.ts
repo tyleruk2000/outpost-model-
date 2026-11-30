@@ -50,7 +50,7 @@ export function mergeRows<R extends { step: number }>(rows: R[], incoming: R[]):
 /** `metrics` with new steps and evaluations merged in; each list keeps its identity if it gained nothing. */
 export function appendRows(metrics: RunMetrics, steps: RunStepRow[], evals: RunEvalRow[]): RunMetrics {
   if (steps.length === 0 && evals.length === 0) return metrics;
-  return { steps: mergeRows(metrics.steps, steps), evals: mergeRows(metrics.evals, evals) };
+  return { ...metrics, steps: mergeRows(metrics.steps, steps), evals: mergeRows(metrics.evals, evals) };
 }
 
 interface Gathered {

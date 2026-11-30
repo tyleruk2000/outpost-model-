@@ -216,6 +216,24 @@ describe("One step", () => {
     expect(requests).toHaveLength(0);
   });
 
+  it.each([
+    ["?step=0", "0"],
+    ["", "0"],
+    ["?step=12", "12"],
+    ["?step=-1", "-1"],
+    ["?step=", ""],
+  ])("links an encoder One step address with step suffix %j without a GPT request", async (suffix, step) => {
+    const { all, requests } = routes(() => ({ body: fromCheckpoint }), {
+      [`/api/runs/${RUN}`]: { body: { ...run, kind: "embedding", checkpoints: [0, 24] } },
+    });
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step${suffix}`);
+    expect(await screen.findByRole("link", { name: "Inspect encoder" }))
+      .toHaveAttribute("href", `/embeddings/inspect?run=${RUN}&step=${step}`);
+    expect(requests).toHaveLength(0);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
   it("waits with the encoding's progress while the server first encodes the training text", async () => {
     const { all } = routes(() => new Promise(() => {}));
     fakeFetch(all);

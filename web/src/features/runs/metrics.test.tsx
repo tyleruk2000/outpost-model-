@@ -39,6 +39,11 @@ describe("mergeRows", () => {
 });
 
 describe("appendRows", () => {
+  it("preserves the exact-checkpoint publication hints when an update arrives", () => {
+    const metrics: RunMetrics = { steps: [step(1)], evals: [],
+      embedding_evals: [{ type: "run.embedding_eval", run_id: "r", step: 0, revision: "opaque", splits: {} }] };
+    expect(appendRows(metrics, [step(2)], [])).toHaveProperty("embedding_evals", metrics.embedding_evals);
+  });
   it("adds steps and evaluations, keeping each list's identity when it has nothing new", () => {
     const metrics: RunMetrics = { steps: [step(1)], evals: [evalRow(1)] };
     const next = appendRows(metrics, [step(2)], []);

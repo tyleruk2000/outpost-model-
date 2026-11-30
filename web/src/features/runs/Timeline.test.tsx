@@ -638,6 +638,16 @@ describe("Timeline", () => {
     expect(await screen.findByText("Not for this kind of model")).toBeInTheDocument();
   });
 
+  it("links an encoder Timeline address to evaluation without opening GPT analytics", async () => {
+    const seen = fakeServer({ run: makeRun([0, 24], { kind: "embedding", checkpoints: [0, 24] }) });
+    renderAt();
+    expect(await screen.findByRole("link", { name: "Evaluate this encoder" }))
+      .toHaveAttribute("href", `/embeddings/evaluate?run=${RUN}&step=24`);
+    expect(seen.attention.concat(seen.surprise)).toHaveLength(0);
+    expect(seen.map).toHaveLength(0);
+    expect(vi.mocked(fetch).mock.calls.every(([input]) => !/\/losses$|\/api\/datasets\//.test(String(input)))).toBe(true);
+  });
+
   it("shows the loading state, and an error with a way to try again", async () => {
     fakeServer({ attentionError: { status: 400, code: "bad_layer", message: "There is no layer 0." } });
     renderAt();

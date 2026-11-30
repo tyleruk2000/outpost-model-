@@ -91,6 +91,18 @@ describe("Runs list on a phone", () => {
 describe("Compare runs", () => {
   beforeEach(() => fakeEventSource());
 
+  it.each(["mixed", "encoder only"])("routes %s run comparisons to same-encoder evaluation before fetching losses", async (choice) => {
+    const fetch = fakeFetch(compareRoutes([
+      compareRun(A, choice === "mixed" ? {} : { kind: "embedding", checkpoints: [0, 12] }),
+      compareRun(B, { kind: "embedding", checkpoints: [0, 24] }),
+    ]));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    expect(await screen.findByRole("link", { name: `Evaluate this encoder · ${B.slice(0, 6)}` }))
+      .toHaveAttribute("href", `/embeddings/evaluate?run=${B}&step=24`);
+    expect(screen.queryByRole("region", { name: "Loss" })).not.toBeInTheDocument();
+    expect(fetch.mock.calls.every(([input]) => !String(input).endsWith("/losses"))).toBe(true);
+  });
+
   it("says it is loading", () => {
     fakeFetch(compareRoutes(undefined, { [`/api/runs/${A}`]: never }));
     renderAt(`/runs/compare?ids=${A},${B}`);

@@ -193,6 +193,20 @@ describe("Run view", () => {
     fakeEventSource();
   });
 
+  it("only teaches the encoder objective and keeps its shared measurements and saved weights", async () => {
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ kind: "embedding", status: "finished", config: {}, checkpoints: [0, 2] }) },
+      [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [step(1), step(2)], evals: [] } },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const teaching = await screen.findByRole("region", { name: "What you are looking at" });
+    expect(within(teaching).getByRole("heading", { name: "How to read contrastive batch loss" })).toBeVisible();
+    expect(teaching).toHaveTextContent(/one series/i);
+    expect(teaching).not.toHaveTextContent(/next token|warm-up|writes a sample|three lines/i);
+    expect(screen.getByRole("heading", { name: "Hardware" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Inspect encoder at update 0" })).toBeVisible();
+  });
+
   it.each([false, true])("keeps archived charts and requires restoration for training (connected %s)", async (connected) => {
     const kinds = (await import("../train/fixtures/kinds.json")).default;
     fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "stopped", archived: true, archive_connected: connected, checkpoints: [2], snapshots: [1] }) },

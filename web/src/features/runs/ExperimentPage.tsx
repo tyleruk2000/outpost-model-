@@ -330,7 +330,7 @@ export function ExperimentPage() {
       ) : null}
       {storagePair ? (
         <p className="section__note">This pair measures your storage locations. Compare the milliseconds per step and check how many completed steps each timing record covers.</p>
-      ) : resultReady && baseline && variant ? (
+      ) : resultReady && baseline?.kind === "gpt" && variant?.kind === "gpt" ? (
         entry?.measured ? (
           <YourResult measured={entry.measured} baseline={baseline} variant={variant} broken={broken} />
         ) : catalogue.isError ? (

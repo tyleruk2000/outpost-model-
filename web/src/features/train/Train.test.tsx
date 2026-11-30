@@ -143,6 +143,84 @@ describe("Train", () => {
     fakeEventSource();
   });
 
+  it.each(["Saved corpus", "Model kind"])("keeps the exact scratch admission across %s changes even when GPT catalogues cannot answer", async selection => {
+    const user = userEvent.setup();
+    const id = "pair-learning";
+    const counts = { families: 1, sources: 1, passages: 2, queries: 1, judgements: 2, eligible_training_queries: 1 };
+    const bundle = { bundle_id: id, corpus_id: "cor-learning", label: "Training fixture", private: false, source_kind: "authored", counts };
+    const encoder: KindInfo = { id: "embedding", name: "Scratch encoder", abilities: [], capabilities: ["embed"],
+      explore_panels: ["embedding_inspect", "embedding_evaluate"], settings: { fields: [], presets: { tiny: { steps: 24 } } } };
+    let answer!: (receipt: unknown) => void;
+    let listed: RunInfo[] = [];
+    const fetch = fakeFetch(routes({
+      "/api/kinds": { body: [encoder, ...kinds] }, "/api/datasets": never, "/api/tokenisers": never,
+      "/api/runs": () => ({ body: listed }),
+      "/api/embeddings/bundles": { body: { items: [bundle], unavailable: [], next_after: null } },
+      [`/api/embeddings/bundles/${id}`]: { body: { ...bundle, splits: { train: counts, validation: counts, final: counts } } },
+      [`/api/embeddings/bundles/${id}/queries?split=train&limit=12`]: { body: { items: [], next_after: null } },
+      "POST /api/kinds/embedding/estimate": { body: { parameters: null, device: "cpu", disk: null, data: null, vocab_size: null } },
+      "POST /api/runs": init => new Promise(resolve => {
+        expect(JSON.parse(String(init?.body))).toMatchObject({ kind: "embedding", config: { pair_bundle_id: id, steps: 24 } });
+        answer = receipt => resolve({ body: receipt });
+      }),
+    }));
+    renderTrain(`/train?kind=embedding&bundle=${id}`);
+    expect(await screen.findByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+    expect(await screen.findByRole("option", { name: "Training fixture · 1 eligible" })).toBeVisible();
+    expect(screen.getByLabelText("Saved corpus")).toHaveValue(id);
+    expect(fetch.mock.calls.some(([path]) => path === "/api/datasets" || path === "/api/tokenisers")).toBe(false);
+    const start = screen.getByRole("button", { name: "Start encoder training" });
+    const form = start.closest("form")!;
+    act(() => { fireEvent.submit(form); fireEvent.submit(form); });
+    await waitFor(() => expect(fetch.mock.calls.filter(([path, init]) => path === "/api/runs" && init?.method === "POST")).toHaveLength(1));
+    const changeSelection = async () => {
+      if (selection === "Model kind") {
+        await user.selectOptions(screen.getByLabelText("Model kind"), "gpt");
+        expect(await screen.findByText(/could not confirm the start|Confirming encoder admission/)).toBeVisible();
+        await user.selectOptions(screen.getByLabelText("Model kind"), "embedding");
+        await screen.findByRole("option", { name: "Training fixture · 1 eligible" });
+      } else {
+        await user.selectOptions(screen.getByLabelText("Saved corpus"), "");
+      }
+      const corpus = screen.getByLabelText("Saved corpus");
+      await user.selectOptions(corpus, id);
+    };
+    await changeSelection();
+    expect(await screen.findByRole("button", { name: "Asking the queue…" })).toBeDisabled();
+    await act(async () => answer(run({ kind: "embedding", config: { pair_bundle_id: "different-bundle" } })));
+    expect(await screen.findByText("The lab could not confirm the start. A run may already be queued.")).toBeVisible();
+    await changeSelection();
+    expect(screen.getByRole("button", { name: "Start encoder training" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "I’ve checked Runs" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check for the encoder run" }));
+    expect(await screen.findByText(/No matching run was visible when checked/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Start encoder training" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "I’ve checked Runs" })).toBeEnabled();
+    listed = [run({ kind: "embedding", config: { pair_bundle_id: id, preset: "tiny", device: "cpu", steps: 24 }, status: "queued", queue_position: 1 })];
+    await user.click(screen.getByRole("button", { name: "Check for the encoder run" }));
+    await user.click(await screen.findByRole("link", { name: "Open recovered run 123456" }));
+    expect(await screen.findByText("Run page 123456789abc")).toBeVisible();
+    expect(fetch.mock.calls.filter(([path, init]) => path === "/api/runs" && init?.method === "POST")).toHaveLength(1);
+  });
+
+  it("keeps GPT as the default and guided kind when the encoder is listed first", async () => {
+    const user = userEvent.setup();
+    const encoder: KindInfo = { id: "embedding", name: "Scratch encoder", abilities: [], capabilities: ["embed"],
+      explore_panels: ["embedding_inspect", "embedding_evaluate"], settings: { fields: [], presets: {} } };
+    fakeFetch(routes({
+      "/api/kinds": { body: [encoder, ...kinds] },
+      "/api/embeddings/bundles": { body: { items: [], unavailable: [], next_after: null } },
+    }));
+    renderTrain();
+    const choice = await screen.findByLabelText("Model kind");
+    expect(choice).toHaveValue("gpt");
+    await user.selectOptions(choice, "embedding");
+    expect(await screen.findByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "Guided experiments" }));
+    expect(screen.queryByRole("heading", { name: "Train a scratch encoder" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Model kind")).not.toBeInTheDocument();
+  });
+
   it("says it is loading", () => {
     fakeFetch(routes({ "/api/kinds": never }));
     renderTrain();

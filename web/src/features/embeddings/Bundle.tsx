@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, downloadAttachment, volatileReads, type Detail, type Lookup } from "./api";
 import { Grades } from "./Grades";
 import { ExclusionRows, PassageCard, SavedPassage, Sources, sourceNames } from "./Passages";
 import { useCorpusAction } from "./useCorpusAction";
+import { trainEncoderPath } from "./evidenceLinks";
 
 export function Bundle({ id }: { id: string }) {
+  const [params] = useSearchParams();
   const result = useQuery({
     ...volatileReads, queryKey: ["embedding-bundle", id],
     queryFn: ({ signal }) => corpusApi.detail(id, signal),
@@ -18,7 +20,9 @@ export function Bundle({ id }: { id: string }) {
     <ErrorState error={result.error} retry={() => void result.refetch()} />
     <Link to="/embeddings">Return to saved corpora</Link>
   </section>;
-  return <BundleView bundle={result.data} />;
+  const question = params.get("question") ?? "";
+  const passage = params.get("passage") ?? "";
+  return <BundleView key={JSON.stringify([question, passage])} bundle={result.data} initialQuestion={question} initialPassage={passage} />;
 }
 
 export function BundleHeading({ children }: { children: string }) {
@@ -29,9 +33,10 @@ export function BundleHeading({ children }: { children: string }) {
   return <h2 className="corpus-heading" ref={heading} tabIndex={-1}>{children}</h2>;
 }
 
-function BundleView({ bundle }: { bundle: Detail }) {
+function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detail; initialQuestion: string; initialPassage: string }) {
   const authored = bundle.source_kind === "authored" && bundle.origin.revision === "authored-1";
-  const [view, setView] = useState<"sources" | "grades">(authored ? "sources" : bundle.counts.queries ? "grades" : "sources");
+  const [view, setView] = useState<"sources" | "grades">(initialQuestion ? "grades" :
+    initialPassage || authored || !bundle.counts.queries ? "sources" : "grades");
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState("");
@@ -60,6 +65,9 @@ function BundleView({ bundle }: { bundle: Detail }) {
       <BundleHeading>{bundle.label}</BundleHeading>
       <p className="corpus-muted">{sourceNames[bundle.source_kind]} · {bundle.counts.passages} {bundle.counts.passages === 1 ? "passage" : "passages"} · {bundle.counts.queries
         ? `${bundle.counts.queries} saved ${bundle.counts.queries === 1 ? "question" : "questions"}` : "No saved questions or grades"}{bundle.private && " · Private"}</p>
+      {!!bundle.counts.eligible_training_queries && <div className="corpus-actions">
+        <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train a scratch encoder</Link>
+      </div>}
     </header>
 
     <section className="corpus-panel corpus-lookup" aria-labelledby="corpus-lookup-heading">
@@ -104,8 +112,8 @@ function BundleView({ bundle }: { bundle: Detail }) {
       <button type="button" className="button" aria-pressed={view === "grades"} onClick={() => setView("grades")}>Questions and grades</button>
     </div>
     {view === "sources"
-      ? <Sources bundle={bundle} />
-      : <Grades bundle={bundle} compare={value => enterLookup(value, true)} />}
+      ? <Sources bundle={bundle} initialPassage={initialPassage} />
+      : <Grades bundle={bundle} compare={value => enterLookup(value, true)} initialQuestion={initialQuestion} initialPassage={initialPassage} />}
     <BundleFiles bundle={bundle} />
   </div>;
 }

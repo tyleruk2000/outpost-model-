@@ -2,7 +2,7 @@
  * The Chat screen (`/chat?run=<id>&step=<n>`): a conversation with one checkpoint,
  * shown for what it is, a model continuing a script one token at a time.
  *
- * With no `run`, the newest run that has a checkpoint is opened; with no `step`, its
+ * With no `run`, the newest generator that has a checkpoint is opened; with no `step`, its
  * latest checkpoint. This file picks them and shows the screen's loading, empty and
  * error states; `ChatView` is the screen itself.
  */
@@ -14,8 +14,10 @@ import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { runsQuery } from "../../api/queries";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { chooseRun, chooseStep, readParams } from "../explore/state";
 import { shortId } from "../runs/queries";
+import { kindsQuery } from "../train/queries";
 import { ChatView } from "./ChatView";
 import "./chat.css";
 
@@ -26,6 +28,7 @@ export function ChatScreen() {
   const [search] = useSearchParams();
   const params = readParams(search);
   const runs = useQuery(runsQuery);
+  const kinds = useQuery(kindsQuery);
 
   const frame = (content: ReactNode) => (
     <Page title={TITLE} guide="chat" lede={LEDE}>
@@ -36,21 +39,39 @@ export function ChatScreen() {
   if (runs.isPending) return frame(<Loading label="Loading runs" />);
   if (runs.isError) return frame(<ErrorState error={runs.error} retry={() => void runs.refetch()} />);
 
-  const run = chooseRun(runs.data, params.run);
+  const generators = new Set(kinds.data?.filter((kind) => kind.capabilities?.includes("generate")).map((kind) => kind.id));
+  const available = runs.data.filter((run) => generators.has(run.kind));
+  const run = params.run === null ? chooseRun(available, null) : runs.data.find((candidate) => candidate.id === params.run);
+  if (params.run !== null && !run) {
+    return frame(
+      <Empty
+        title="No such run"
+        hint={`There is no run ${params.run}; it may have been deleted.`}
+        action={<Link className="button" to="/chat">Open the newest run</Link>}
+      />,
+    );
+  }
+  if (run?.kind === "embedding") {
+    return frame(
+      <Empty
+        title="This run is an encoder"
+        hint="Chat needs a model that writes replies. A scratch encoder reads text and returns a list of numbers for search."
+        action={<Link className="button" to={inspectEncoderPath(run.id, search.get("step") ?? run.checkpoints.at(-1))}>Inspect encoder</Link>}
+      />,
+    );
+  }
+  if (run && archiveOffline(run)) return frame(<>
+    <ArchiveNotice run={run} />
+    <Link to="/runs">Choose another run</Link>
+  </>);
+  if (kinds.isPending) return frame(<Loading label="Checking which models can write replies" />);
+  if (kinds.isError) return frame(<ErrorState error={kinds.error} retry={() => void kinds.refetch()} />);
+  if (run && !generators.has(run.kind)) {
+    return frame(<Empty title="This model cannot write replies"
+      hint="Choose a run with a model that can generate text."
+      action={<Link className="button" to="/chat">Choose a model for Chat</Link>} />);
+  }
   if (!run) {
-    if (params.run !== null) {
-      return frame(
-        <Empty
-          title="No such run"
-          hint={`There is no run ${params.run}; it may have been deleted.`}
-          action={
-            <Link className="button" to="/chat">
-              Open the newest run
-            </Link>
-          }
-        />,
-      );
-    }
     return frame(
       <Empty
         title="No model to talk to yet"
@@ -63,10 +84,6 @@ export function ChatScreen() {
       />,
     );
   }
-  if (archiveOffline(run)) return frame(<>
-    <ArchiveNotice run={run} />
-    <Link to="/runs">Choose another run</Link>
-  </>);
   const step = chooseStep(run, params.step);
   if (step === null) {
     return frame(
@@ -86,5 +103,5 @@ export function ChatScreen() {
       />,
     );
   }
-  return frame(<><ArchiveNotice run={run} /><ChatView run={run} runs={runs.data} step={step} /></>);
+  return frame(<><ArchiveNotice run={run} /><ChatView run={run} runs={available} step={step} /></>);
 }

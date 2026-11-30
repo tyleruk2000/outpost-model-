@@ -6,13 +6,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { api } from "../../api/client";
 import type { RunInfo } from "../../api/types";
 import { runsQuery } from "../../api/queries";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { shortId } from "../runs/queries";
 import { findChatPoint, type ChatPoint } from "./chatPoint";
 import { ExploreView } from "./ExploreView";
@@ -52,13 +53,19 @@ export function ExploreScreen() {
   if (runs.isPending) return frame(<Loading label="Loading runs" />);
   if (runs.isError) return frame(<ErrorState error={runs.error} retry={() => void runs.refetch()} />);
 
+  const selected = params.run === null ? undefined : runs.data.find((run) => run.id === params.run);
+  if (selected?.kind === "embedding") {
+    return <Navigate to={inspectEncoderPath(selected.id, search.get("step") ?? selected.checkpoints.at(-1))} replace />;
+  }
+  // Encoder inspection has its own controls, inputs and checkpoint selection.
+  const promptRuns = runs.data.filter((run) => run.kind !== "embedding");
   const chatKey = search.get("chat");
   if (chatKey) {
     const point = findChatPoint(chatKey, params.run, params.step);
     if (!point) return frame(<Empty title="This Chat input is unavailable" hint="Open the token again from Chat in the same tab. Its text stays in memory." />);
 
   }
-  const run = chooseRun(runs.data, params.run);
+  const run = chooseRun(promptRuns, params.run);
   if (!run) {
     if (params.run !== null) {
       return frame(
@@ -103,6 +110,6 @@ export function ExploreScreen() {
     );
   }
   const point = chatKey ? findChatPoint(chatKey, params.run, params.step) : null;
-  return frame(<><ArchiveNotice run={run} />{point ? <ChatPointView key={chatKey} point={point} run={run} runs={runs.data} params={params} />
-    : <ExploreView run={run} runs={runs.data} params={params} />}</>);
+  return frame(<><ArchiveNotice run={run} />{point ? <ChatPointView key={chatKey} point={point} run={run} runs={promptRuns} params={params} />
+    : <ExploreView run={run} runs={promptRuns} params={params} />}</>);
 }

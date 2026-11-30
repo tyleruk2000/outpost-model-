@@ -47,6 +47,10 @@ describe("useLiveEvents", () => {
 });
 
 describe("queriesToRefresh", () => {
+  it("refreshes only that encoder's metrics after an evaluation is published", () => {
+    expect(queriesToRefresh({ type: "run.embedding_eval", run_id: "e", step: 0, revision: "opaque", splits: {} }))
+      .toEqual([{ queryKey: ["runs", "e", "metrics"], exact: true }]);
+  });
   it("refreshes everything about runs when a run's status changes", () => {
     expect(queriesToRefresh({ type: "run.status", run_id: "r", status: "finished", error: null })).toEqual([{ queryKey: ["runs"] }]);
   });

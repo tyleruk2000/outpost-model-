@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { InspectRequest, KindInfo, RunInfo, TokeniserInfo, TraceRequest } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
@@ -11,6 +11,7 @@ import { fakeTrace } from "./traceFixture";
 
 const NEW = "aaaaaaaaaaaa";
 const OLD = "bbbbbbbbbbbb";
+const ENCODER = "eeeeeeeeeeee";
 
 function run(id: string, overrides: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -103,9 +104,15 @@ function renderAt(path: string) {
   return renderWithApp(
     <Routes>
       <Route path="/explore/*" element={<ExploreScreen />} />
+      <Route path="/embeddings/inspect" element={<EncoderDestination />} />
     </Routes>,
     { path },
   );
+}
+
+function EncoderDestination() {
+  const location = useLocation();
+  return <p aria-label="Encoder destination">{location.pathname + location.search}</p>;
 }
 
 const never = () => new Promise<Response>(() => undefined);
@@ -117,6 +124,32 @@ function partsOf(requests: InspectRequest[], part: string): InspectRequest[] {
 describe("Explore", () => {
   beforeEach(() => {
     fakeEventSource();
+  });
+
+  it.each([
+    ["&step=12", "12"],
+    ["&step=-1", "-1"],
+    ["&step=", ""],
+    ["&step=9007199254740993", "9007199254740993"],
+    ["", "24"],
+  ])("opens the shared encoder inspector with step suffix %j and sends no GPT request", async (suffix, step) => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests, { "/api/runs": { body: [run(NEW), run(ENCODER, { kind: "embedding", checkpoints: [0, 24] })] } }));
+    renderAt(`/explore?run=${ENCODER}${suffix}&text=legacy+prompt&ids=1,2&panel=odds`);
+    expect((await screen.findByLabelText("Encoder destination")).textContent)
+      .toBe(`/embeddings/inspect?run=${ENCODER}&step=${step}`);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("keeps encoders out of the GPT default, its picker and direct second-run input", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests, { "/api/runs": { body: [run(ENCODER, { kind: "embedding" }), run(NEW), run(OLD)] } }));
+    renderAt(`/explore?panel=compare&run2=${ENCODER}`);
+    expect(await screen.findByRole("combobox", { name: "Run" })).toHaveValue(NEW);
+    const picker = await screen.findByRole("combobox", { name: "Second run" });
+    expect(within(picker).queryByRole("option", { name: /eeeeee/ })).not.toBeInTheDocument();
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((request) => request.run_id !== ENCODER)).toBe(true);
   });
 
   it.each([

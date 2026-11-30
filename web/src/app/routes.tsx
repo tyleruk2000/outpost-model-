@@ -54,6 +54,16 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the N-gram lab" />,
           },
           {
+            path: "embeddings/inspect",
+            lazy: async () => ({ Component: (await import("../features/embeddings/ScratchScreen")).EncoderInspect }),
+            HydrateFallback: () => <Loading label="Loading encoder inspection" />,
+          },
+          {
+            path: "embeddings/evaluate",
+            lazy: async () => ({ Component: (await import("../features/embeddings/ScratchScreen")).EncoderEvaluate }),
+            HydrateFallback: () => <Loading label="Loading encoder evaluation" />,
+          },
+          {
             path: "embeddings/:bundleId?",
             lazy: async () => ({ Component: (await import("../features/embeddings/CorpusScreen")).CorpusScreen }),
             HydrateFallback: () => <Loading label="Loading Embeddings" />,

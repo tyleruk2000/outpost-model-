@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatRequest, DatasetInfo, GenStep, RunInfo } from "../../api/types";
+import type { ChatRequest, DatasetInfo, GenStep, KindInfo, RunInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ChatScreen } from "./ChatScreen";
@@ -11,6 +11,12 @@ import { ChatScreen } from "./ChatScreen";
 const NEW = "aaaaaaaaaaaa";
 const OLD = "bbbbbbbbbbbb";
 const DATASET = "dddddddddddd";
+const ENCODER = "eeeeeeeeeeee";
+const gpt: KindInfo = {
+  id: "gpt", name: "Text generator (GPT)", capabilities: ["generate"],
+  explore_panels: [], abilities: [], settings: { presets: {}, fields: [] },
+};
+const encoder: KindInfo = { ...gpt, id: "embedding", name: "Scratch encoder", capabilities: ["embed"] };
 
 function run(id: string, overrides: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -102,6 +108,7 @@ function liveStream() {
 function routes(overrides: FakeRoutes = {}): FakeRoutes {
   return {
     "/api/runs": { body: [run(NEW), run(OLD, { checkpoints: [50] })] },
+    "/api/kinds": { body: [gpt] },
     [`/api/datasets/${DATASET}`]: { body: dataset },
     "/api/source/generate_loop": { body: { name: "generate_loop", file: "server/modellab/model/sampling.py", start_line: 1, code: "# loop" } },
     "/api/source/chat_context": { body: { name: "chat_context", file: "server/modellab/chat/routes.py", start_line: 1, code: "# context" } },
@@ -158,6 +165,35 @@ describe("Chat", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("chooses only models that advertise generation for the default and picker", async () => {
+    fakeFetch(routes({
+      "/api/runs": { body: [run(ENCODER, { kind: "embedding" }), run(NEW), run(OLD, { kind: "other-generator" })] },
+      "/api/kinds": { body: [encoder, { ...gpt, capabilities: [] }, { ...gpt, id: "other-generator" }] },
+    }));
+    renderAt("/chat");
+    const picker = await screen.findByRole("combobox", { name: "Run" });
+    expect(picker).toHaveValue(OLD);
+    expect(within(picker).getAllByRole("option")).toHaveLength(1);
+  });
+
+  it.each([
+    ["&step=12", "12"],
+    ["&step=-1", "-1"],
+    ["&step=", ""],
+    ["&step=9007199254740993", "9007199254740993"],
+    ["", "24"],
+  ])("explains an explicitly linked encoder with step suffix %j without opening Chat", async (suffix, step) => {
+    const fetch = fakeFetch(routes({
+      "/api/runs": { body: [run(NEW), run(ENCODER, { kind: "embedding", checkpoints: [0, 24] })] },
+      "/api/kinds": { body: [gpt, encoder] },
+    }));
+    renderAt(`/chat?run=${ENCODER}${suffix}`);
+    expect(await screen.findByRole("link", { name: "Inspect encoder" }))
+      .toHaveAttribute("href", `/embeddings/inspect?run=${ENCODER}&step=${step}`);
+    expect(screen.queryByRole("textbox", { name: "Your message" })).not.toBeInTheDocument();
+    expect(fetch.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
   });
 
   it("starts with a simple conversation and offers teaching tools on request", async () => {

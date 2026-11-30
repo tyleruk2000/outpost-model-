@@ -82,7 +82,7 @@ function sessionTime(summary: HardwareSummary): string {
   return `At least ${formatCount(value)} ${unit}${value === 1 ? "" : "s"} recorded`;
 }
 
-function Figures({ summary, live, rows }: { summary: HardwareSummary; live: boolean; rows: RunHardwareRow[] }) {
+function Figures({ summary, live, rows, encoder }: { summary: HardwareSummary; live: boolean; rows: RunHardwareRow[]; encoder: boolean }) {
   const peak = (what: string) => (live ? `${what[0]?.toUpperCase()}${what.slice(1)}, peak so far` : `Peak ${what}`);
   const threads = lastOf(rows, (row) => row.threads);
   const torchThreads = lastOf(rows, (row) => row.torch_threads);
@@ -97,10 +97,10 @@ function Figures({ summary, live, rows }: { summary: HardwareSummary; live: bool
         <dt>{live ? "Session time so far" : "Session time"}</dt>
         <dd className="num">{sessionTime(summary)}</dd>
       </div>
-      <div>
+      {!encoder && <div>
         <dt>Mean speed</dt>
         <dd className="num">{summary.mean_tokens_per_s !== null ? `${speeds.format(summary.mean_tokens_per_s)} tokens/s` : "no steps yet"}</dd>
-      </div>
+      </div>}
       <div>
         <dt>{peak("process memory")}</dt>
         <dd className="num">{summary.peak_rss_bytes !== null ? formatBytes(summary.peak_rss_bytes) : "not read"}</dd>
@@ -135,10 +135,11 @@ export interface HardwareChartsProps {
   externalWeights: string | null;
   rows: RunHardwareRow[];
   steps: RunStepRow[];
+  encoder?: boolean;
 }
 
 /** The charts alone, from the readings and steps given. */
-export const HardwareCharts = memo(function HardwareCharts({ rows, steps, externalWeights }: HardwareChartsProps) {
+export const HardwareCharts = memo(function HardwareCharts({ rows, steps, externalWeights, encoder = false }: HardwareChartsProps) {
   const speed = useMemo(() => [{ name: "Tokens per second", points: steps.map((row) => ({ x: row.step, y: row.tokens_per_s })), colour: 4 }], [steps]);
   const processor = useMemo(() => [{ name: "Processor use", points: points(rows, (row) => row.cpu_percent), colour: 5 }], [rows]);
 
@@ -247,12 +248,14 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
         <div className="run-chart">
           <h3 className="hardware__title">{folderLabel}</h3>
           <LineChart series={folder} xLabel="Step" yLabel={`${folderLabel} (${folderUnit.unit})`} height={150} />
-          <p className="run-chart__note">{externalWeights ? `Includes the local run records and the recorded size of weights on ${externalWeights}.` : "The folder grows with each checkpoint and snapshot."} The dots are measurements taken every 30 seconds.</p>
+          <p className="run-chart__note">{externalWeights ? `Includes the local run records and the recorded size of weights on ${externalWeights}.`
+            : encoder ? "The folder holds the run records and full checkpoints." : "The folder grows with each checkpoint and snapshot."} The dots are measurements taken every 30 seconds.</p>
         </div>
         <div className="run-chart">
           <h3 className="hardware__title">Free disk</h3>
           <LineChart series={disk} xLabel="Step" yLabel={`Free disk (${diskUnit.unit})`} formatY={formatFine} height={150} />
-          <p className="run-chart__note">Free space on the disk holding {externalWeights ?? "Lab data folder"}, where this run saves its checkpoints and snapshots. Once it knows a checkpoint’s size, the lab warns below three checkpoints’ worth of space and requests a stop below two. The GPT tries to save any unsaved steps.</p>
+          {encoder ? <p className="run-chart__note">Free space on {externalWeights ?? "the lab data drive"}, where the encoder saves its full checkpoints.</p>
+            : <p className="run-chart__note">Free space on the disk holding {externalWeights ?? "Lab data folder"}, where this run saves its checkpoints and snapshots. Once it knows a checkpoint’s size, the lab warns below three checkpoints’ worth of space and requests a stop below two. The GPT tries to save any unsaved steps.</p>}
         </div>
       </div>
     </>
@@ -267,6 +270,7 @@ export interface HardwareProps {
 
 export function Hardware({ run, steps }: HardwareProps) {
   const hardware = useRunHardware(run.id);
+  const encoder = run.kind === "embedding";
   const live = isActive(run);
   const placed = typeof run.config.checkpoint_location_id === "string" && run.config.checkpoint_location_id !== "local";
   const externalWeights = placed ? String(run.config.checkpoint_location_name || run.config.checkpoint_location_id) : null;
@@ -290,7 +294,7 @@ export function Hardware({ run, steps }: HardwareProps) {
   } else if (rows.length === 0) {
     body = (
       <>
-        {run.hardware_summary && <Figures summary={summary} live={live} rows={rows} />}
+        {run.hardware_summary && <Figures summary={summary} live={live} rows={rows} encoder={encoder} />}
         <Empty
           title={live ? "No readings yet" : "No hardware readings"}
           hint={live ? "While the sampler is running, it takes a reading every two seconds." : "The lab did not record any hardware samples for this run."}
@@ -301,8 +305,8 @@ export function Hardware({ run, steps }: HardwareProps) {
     body = (
       <>
         {hardware.isError ? <ErrorState error={hardware.error} retry={() => void hardware.refetch()} /> : null}
-        <Figures summary={summary} live={live} rows={rows} />
-        <HardwareCharts rows={rows} steps={steps} externalWeights={externalWeights} />
+        <Figures summary={summary} live={live} rows={rows} encoder={encoder} />
+        <HardwareCharts rows={rows} steps={steps} externalWeights={externalWeights} encoder={encoder} />
       </>
     );
   }

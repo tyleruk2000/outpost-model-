@@ -22,10 +22,11 @@ import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
+import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { switchIsOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { type LossAxis, lossSeries, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
-import { formatLoss, isActive, lossesQuery, runQuery } from "./queries";
+import { formatLoss, isActive, lossesQuery, runQuery, shortId } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
@@ -288,15 +289,28 @@ export interface CompareViewProps {
 /** The comparison of these runs, in this order. */
 export function CompareView({ ids }: CompareViewProps) {
   const runQueries = useQueries({ queries: ids.map((id) => runQuery(id)) });
-  const lossQueries = useRunLosses(ids);
   const kinds = useQuery(kindsQuery);
-
   const failedRun = runQueries.find((query) => query.isError);
   if (failedRun) return <ErrorState error={failedRun.error} retry={() => void failedRun.refetch()} />;
   if (runQueries.some((query) => query.data === undefined)) return <Loading label="Loading the runs" />;
   const runs = runQueries.map((query) => query.data as RunInfo);
-  // Settings are named with the first run's form; runs of different kinds keep their own names.
-  const fields = kinds.data?.find((kind) => kind.id === runs[0]?.kind)?.settings.fields ?? [];
+  const encoders = runs.filter((run) => run.kind === "embedding");
+  if (encoders.length) {
+    return <Empty
+      title="Evaluate an encoder using its own checkpoints"
+      hint="Text generators predict the next token. Encoders learn which passages help answer a question. Compare the same question and passages at two checkpoints from one encoder run."
+      action={<ul>{encoders.map((run) => <li key={run.id}>
+        <Link to={evaluateEncoderPath(run.id, run.checkpoints.at(-1))}>Evaluate this encoder · {shortId(run.id)}</Link>
+      </li>)}</ul>}
+    />;
+  }
+  // The catalogue can be read in parallel. Only the GPT loss requests wait for run identity.
+  const fields = kinds.data?.find((kind) => kind.id === runs[0]?.kind)?.settings.fields;
+  return <CompareLosses ids={ids} runs={runs} fields={kinds.isPending ? null : fields ?? []} />;
+}
+
+function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; fields: SettingField[] | null }) {
+  const lossQueries = useRunLosses(ids);
   const warnings = trainedOnDiff(runs).warnings;
 
   const failedLosses = lossQueries.find((query) => query.isError && query.data === undefined);
@@ -339,7 +353,7 @@ export function CompareView({ ids }: CompareViewProps) {
       <ComparePhases runs={runs} />
       <section className="compare-section">
         <h2 className="section__title">Settings that differ</h2>
-        <SettingsThatDiffer runs={runs} fields={fields} />
+        {fields === null ? <Loading label="Loading the setting names" /> : <SettingsThatDiffer runs={runs} fields={fields} />}
       </section>
     </div>
   );

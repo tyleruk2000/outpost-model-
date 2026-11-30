@@ -29,6 +29,7 @@ import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { kindsQuery } from "../train/queries";
 import { MAX_STEPS, oneStepQuery, readRequest, sameWeight, writeRequest } from "./oneStepHelpers";
 import { isActive, runQuery, shortId } from "./queries";
@@ -99,7 +100,7 @@ export function OneStep() {
 
   const info = run.data;
   const kind = info ? kinds.data?.find((one) => one.id === info.kind) : undefined;
-  const offered = kind?.abilities?.includes("one_step") ?? false;
+  const offered = info?.kind !== "embedding" && (kind?.abilities?.includes("one_step") ?? false);
   const snapshot = info !== undefined && request.step !== null && !info.checkpoints.includes(request.step) && (info.snapshots ?? []).includes(request.step);
   const missing = info !== undefined && request.step !== null && !info.checkpoints.includes(request.step) && !snapshot;
   const ready = info !== undefined && !info.archived && kinds.isSuccess && offered && !snapshot && !missing;
@@ -164,6 +165,15 @@ export function OneStep() {
   }
 
   const runInfo = run.data;
+  if (runInfo.kind === "embedding") {
+    return <Page title={title}>
+      <ArchiveNotice run={runInfo} />
+      <Empty title="Replay an encoder update in Embeddings"
+        hint="This model learns to score question and passage pairs. The encoder inspector can replay its next update from a saved checkpoint."
+        action={<Link className="button" to={inspectEncoderPath(id, params.get("step") ?? 0)}>Inspect encoder</Link>}
+      />
+    </Page>;
+  }
   const runLink = <Link to={`/runs/${encodeURIComponent(id)}`}>run {shortId(id)}</Link>;
   const lede = (
     <>

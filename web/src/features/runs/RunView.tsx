@@ -18,6 +18,10 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { kindsQuery } from "../train/queries";
+import { LineChart } from "../../components/LineChart";
+import { inputEvidence } from "../embeddings/scratchApi";
+import { prepareEvidencePath } from "../embeddings/evidenceLinks";
+import { FitSummary } from "../embeddings/FitSummary";
 import { CheckpointList } from "./CheckpointList";
 import { DeleteRun } from "./DeleteRun";
 import { WhereTimeGoes } from "./WhereTimeGoes";
@@ -75,6 +79,30 @@ const RunExplanations = memo(function RunExplanations() {
   );
 });
 
+function EncoderRunExplanations() {
+  return <section className="run-explain" aria-label="What you are looking at">
+    <div className="explain-pair">
+      <aside className="explain" id="explain-encoder-loss" aria-labelledby="encoder-loss-title">
+        <h2 className="explain__title" id="encoder-loss-title">How to read contrastive batch loss</h2>
+        <p className="explain__body">The chart has one series. Each point records the loss on the question and passage batch used for one update.</p>
+        <details className="explain__details">
+          <summary>Read the loss and update explanation</summary>
+          <div className="explain__body">
+            <p>A question can have several useful answers. Add their shares of the allowed probability. A larger combined share gives a smaller penalty. The loss averages these penalties over the questions in this batch.</p>
+            <p>The batches can change between updates. Use Evaluate to compare search ranks with the same question and passages. The encoder uses one learning rate throughout this run.</p>
+            <Link to="/guides/embedding-training#6-turn-scores-into-a-penalty-then-change-the-weights">Follow the measured loss and weight change</Link>
+          </div>
+        </details>
+      </aside>
+      <aside className="explain" id="explain-encoder-checkpoints" aria-labelledby="encoder-checkpoints-title">
+        <h2 className="explain__title" id="encoder-checkpoints-title">What a saved encoder update holds</h2>
+        <p className="explain__body">Update 0 saves the starting weights. Each full checkpoint also keeps the state needed to continue training. Inspect reads one exact checkpoint. Evaluate compares two.</p>
+        <Link to="/guides/embedding-training#7-judge-the-result-on-questions-kept-out-of-updates">Read how the saved ranks are measured</Link>
+      </aside>
+    </div>
+  </section>;
+}
+
 const EMPTY_STEPS: RunStepRow[] = [];
 
 function numberSetting(config: Record<string, unknown>, name: string): number | null {
@@ -86,7 +114,7 @@ export function RunView() {
   const { id = "" } = useParams();
   const run = useQuery(runQuery(id));
   const metrics = useRunMetrics(id);
-  const tokeniserId = typeof run.data?.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
+  const tokeniserId = run.data?.kind === "gpt" && typeof run.data.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
   const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: tokeniserId !== null });
   const kinds = useQuery(kindsQuery);
 
@@ -108,10 +136,12 @@ export function RunView() {
 
   const info = run.data;
   const config = info.config;
+  const encoder = info.kind === "embedding";
+  const evidence = encoder ? inputEvidence(info) : undefined;
   const shape = describeShape(config);
   const lede = (
     <>
-      <span className="run-lede__id">{info.id}</span> · {shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
+      <span className="run-lede__id">{info.id}</span> · {encoder ? "Scratch encoder · " : shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
     </>
   );
 
@@ -120,6 +150,25 @@ export function RunView() {
   const refetchError = metrics.isError && metrics.data !== undefined ? <ErrorState error={metrics.error} retry={() => void metrics.refetch()} /> : null;
   if (metrics.data === undefined) {
     body = metrics.isError ? <ErrorState error={metrics.error} retry={() => void metrics.refetch()} /> : <Loading label="Loading the metrics" />;
+  } else if (encoder && metrics.data.steps.length) {
+    const steps = metrics.data.steps;
+    const current = steps.at(-1)!;
+    body = <RunSection title="Contrastive batch loss">
+      <h2 className="section__title">Contrastive batch loss</h2>
+      <p>Each update uses a group of questions. Loss is smaller when the known useful passages receive more of the allowed probability.
+        Different updates can see different questions. Open evaluation to compare the same question and candidates.</p>
+      <LineChart xLabel="Updates" yLabel="Contrastive loss"
+        series={[{ name: "Measured batch loss", points: steps.map(row => ({ x: row.step, y: row.loss })), colour: 1, dots: true }]}
+        markers={info.checkpoints.map(step => ({ x: step, label: "Saved weights" }))} />
+      <dl className="scratch-facts" aria-label="Latest measured update">
+        <div><dt>Update</dt><dd>{current.step}</dd></div>
+        {current.input_tokens !== undefined && <div><dt>Input pieces</dt><dd>{current.input_tokens}</dd></div>}
+        <div><dt>Input pieces per second</dt><dd>{current.tokens_per_s.toPrecision(5)}</dd></div>
+        <div><dt>Learning rate</dt><dd>{current.lr}</dd></div>
+        <div><dt>Gradient norm before clipping</dt><dd>{current.grad_norm.toPrecision(5)}</dd></div>
+      </dl>
+      <a className="run-section__explain-link" href="#explain-encoder-loss">How to read contrastive batch loss</a>
+    </RunSection>;
   } else if (metrics.data.steps.length === 0 && metrics.data.evals.length === 0) {
     body = (
       <Empty
@@ -166,39 +215,45 @@ export function RunView() {
     );
   }
 
-  const lesson = isTrainingLesson(info);
+  const lesson = !encoder && isTrainingLesson(info);
   const earliest = savedSteps(info)[0];
 
   return (
     <Page title={title} lede={lede}>
       <RunHeader run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
+      {evidence && <section className="section corpus corpus-stack" aria-label="Encoder training evidence">
+        <h2 className="section__title">Saved training corpus</h2>
+        <Link to={prepareEvidencePath(evidence.bundle_id)}>{evidence.corpus_label}</Link>
+        <FitSummary evidence={evidence} />
+      </section>}
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
       {refetchError}
       {body}
-      <RunSection title="Hardware" topic="hardware">
+      <RunSection title="Hardware" topic={encoder ? undefined : "hardware"}>
         <Hardware run={info} steps={metrics.data?.steps ?? EMPTY_STEPS} />
       </RunSection>
-      <RunSection title="Where the time goes" topic="bottlenecks">
+      <RunSection title="Where the time goes" topic={encoder ? undefined : "bottlenecks"}>
         <WhereTimeGoes run={info} />
       </RunSection>
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
-        {!lesson && earliest !== undefined && earliest > 0 &&
+        {!encoder && !lesson && earliest !== undefined && earliest > 0 &&
           <p className="run-chart__note">Earliest saved step {earliest} follows {earliest} {earliest === 1 ? "update" : "updates"}.</p>}
         {!archiveOffline(info) && kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("timeline") ? (
           <p className="run-chart__note">
             <Link to={timelinePath(info.id)}>Open the timeline</Link>: the run's saved steps played in order, to watch the model learn.
           </p>
         ) : null}
-        <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")}
+        <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} embedding={encoder}
           offline={archiveOffline(info)} oneStep={info.token_location_connected !== false && !archiveOffline(info) && !info.archived && (kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false)}
         />
+        {encoder && <a className="run-section__explain-link" href="#explain-encoder-checkpoints">What a saved encoder update holds</a>}
       </RunSection>
       <RunSection title="Delete">
         <h2 className="section__title">Delete</h2>
         <DeleteRun run={info} />
       </RunSection>
-      <RunExplanations />
+      {encoder ? <EncoderRunExplanations /> : <RunExplanations />}
     </Page>
   );
 }

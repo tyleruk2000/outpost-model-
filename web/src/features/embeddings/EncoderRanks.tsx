@@ -1,0 +1,154 @@
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import type { RunInfo } from "../../api/types";
+import { LearningFlow } from "../../components/LearningFlow";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { useRunMetrics } from "../runs/metrics";
+import { type Split } from "./api";
+import { prepareEvidencePath } from "./evidenceLinks";
+import { ObservationDetails, RequestFeedback } from "./EncoderMeasurements";
+import { splitNames } from "./Passages";
+import { SavedQuestionPicker, StepSelect } from "./ScratchControls";
+import { numberReading, scratchApi, type RankArm, type RankReceipt } from "./scratchApi";
+import { fullStep, settledEncoder, useSavedEvidence } from "./scratchState";
+
+export function EncoderRanks({ run, bundle, requested, steps, confirmed, permission }: {
+  run: RunInfo; bundle: string; requested: string | null; steps: number[]; confirmed: boolean; permission: string;
+}) {
+  const metrics = useRunMetrics(run.id);
+  const [earlierValue, setEarlier] = useState("0");
+  const [laterChoice, setLater] = useState<string | null>(requested === "0" ? null : requested);
+  const latestHint = steps.findLast(step => step > 0 && metrics.data?.embedding_evals?.some(row => row.step === step));
+  const laterValue = laterChoice ?? latestHint?.toString() ?? "";
+  const earlier = fullStep(earlierValue);
+  const later = fullStep(laterValue);
+  const missing = !steps.includes(earlier ?? -1) || (!!laterValue && !steps.includes(later ?? -1));
+  const unordered = earlier !== null && later !== null && earlier >= later;
+  const [split, setSplit] = useState<Split>("train");
+  const [question, setQuestion] = useState("");
+  const [topK, setTopK] = useState(3);
+  const evidence = useSavedEvidence<RankReceipt>(run, [earlier, later], permission);
+  const finalBlocked = split === "final" && !settledEncoder(run);
+  const canCompare = earlier !== null && later !== null && !missing && !unordered && !!question && !finalBlocked &&
+    !evidence.busy && evidence.state.status !== "pending";
+  const result = evidence.state.status === "ready" ? evidence.state.value : null;
+
+  function compare() {
+    if (!canCompare || earlier === null || later === null) return;
+    setLater(String(later));
+    void evidence.submit(async signal => {
+      const value = await scratchApi.evaluate(run.id, {
+        earlier_step: earlier, later_step: later, query_id: question, top_k: topK,
+        ...(confirmed ? { confirm_private: true as const } : {}),
+      }, signal);
+      if (value.run_id !== run.id || value.bundle_id !== bundle || value.query.id !== question ||
+        value.query.split !== split || value.held_back !== (split === "final") ||
+        value.earlier.step !== earlier || value.later.step !== later ||
+        typeof value.earlier.revision !== "string" || !value.earlier.revision ||
+        typeof value.later.revision !== "string" || !value.later.revision) {
+        throw new Error("The reply did not match the two saved updates and question. Choose Compare again to retry.");
+      }
+      return value;
+    });
+  }
+  function submit(event: FormEvent) { event.preventDefault(); compare(); }
+  return <div className="corpus-stack">
+    <p><strong>Why compare saved ranks?</strong> Use the same question and the same candidate passages with both sets of weights. A useful result can move up, stay put or move down.</p>
+    <LearningFlow label="How search is checked" steps={[
+      { visual: "save", label: "Choose two updates", detail: "Each has its own full saved weights.", why: "You can compare the start with later practice." },
+      { visual: "lookup", label: "Rank the same passages", detail: "Use all 32 vector coordinates.", why: "Both runs of the calculation need the same candidates." },
+      { visual: "compare", label: "Read the saved grades", detail: "Find the first known answer.", why: "Similarity and usefulness are measured separately." },
+    ]} />
+    {steps.length < 2 && <Empty title="Two saved checkpoints are needed" hint="Wait for another full checkpoint before comparing ranks." />}
+    <form className="corpus-stack" onSubmit={submit}>
+      <div className="corpus-fields">
+        <StepSelect label="Earlier saved update" steps={steps} value={earlierValue} select={value => { setEarlier(value); evidence.clear(); }} />
+        <StepSelect label="Later saved update" steps={steps} value={laterValue} select={value => { setLater(value); evidence.clear(); }} />
+      </div>
+      {metrics.isPending && laterChoice === null && <Loading label="Checking which checkpoints have recorded evaluations" />}
+      {metrics.isError && laterChoice === null && <ErrorState error={metrics.error} retry={() => void metrics.refetch()} />}
+      {missing && <p role="status">A requested update is unavailable. Select the exact full checkpoint to compare.</p>}
+      {unordered && <p role="status">Choose a later update with more completed updates than the earlier one.</p>}
+      <div className="corpus-fields">
+        <label>Question split
+          <select value={split} onChange={event => { setSplit(event.target.value as Split); setQuestion(""); evidence.clear(); }}>
+            <option value="train">Train</option><option value="validation">Validation</option>
+            <option value="final" disabled={!settledEncoder(run)}>Final · held back</option>
+          </select>
+        </label>
+        <label>Show first results <select value={topK} onChange={event => { setTopK(Number(event.target.value)); evidence.clear(); }}>
+          {Array.from({ length: 10 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+        </select></label>
+      </div>
+      {finalBlocked && <p role="status">Finish or stop this run before choosing a Final question.</p>}
+      {!finalBlocked && <SavedQuestionPicker label="Saved evaluation question" bundle={bundle} split={split} allowFinal
+        value={question} select={value => { setQuestion(value); evidence.clear(); }} />}
+      {split === "final" && !finalBlocked && <p>Compare will open a held-back Final question for these two exact checkpoints.</p>}
+      <button type="submit" className="button button--primary" disabled={!canCompare}>Compare saved ranks</button>
+    </form>
+    {evidence.busy && <p role="status">Wait for the storage or run action to finish before comparing.</p>}
+    {evidence.state.status === "pending" && <Loading label="Calculating both ranks on the same passage set" />}
+    <RequestFeedback status={evidence.state.status} error={evidence.state.status === "error" ? evidence.state.error : undefined} retry={compare} />
+    {result && <RankResults result={result} />}
+    <Link to="/guides/embedding-training#7-judge-the-result-on-questions-kept-out-of-updates">Read how the rank and coverage are measured</Link>
+  </div>;
+}
+
+function rankChange(a: number | null, b: number | null) {
+  if (a === null && b === null) return "No rank for a known answer in either result.";
+  if (a === null) return `The later weights ranked a known answer at ${b}.`;
+  if (b === null) return `The earlier weights ranked a known answer at ${a}. The later weights have no rank for one.`;
+  if (a === b) return `Unchanged at rank ${a}.`;
+  return b < a ? `Moved up from rank ${a} to ${b}.` : `Moved down from rank ${a} to ${b}.`;
+}
+
+function RankResults({ result }: { result: RankReceipt }) {
+  const { query } = result;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { heading.current?.focus(); }, [result]);
+  return <section className="corpus-stack scratch-result" aria-label="Measured rank comparison">
+    <h3 tabIndex={-1} ref={heading}>{query.text}</h3>
+    <div className="scratch-inset corpus-stack" role="status">
+      <strong>{splitNames[query.split]}{result.held_back ? " · held-back question" : ""}</strong>
+      <p>{result.inventory_count} candidate passages · {result.judged_count} judged · {result.known_answer_count} known {result.known_answer_count === 1 ? "answer" : "answers"}.
+        {" "}{query.coverage === "complete" ? "Complete coverage." : query.coverage === "partial" ? "Partial coverage." : "Coverage unknown."}</p>
+      {query.answer_status === "declared_no_answer" ? <p>Declared no answer. The rows show similarity scores for this question. Use the saved grades to see the no-answer declaration.</p> :
+        query.answer_status === "undetermined" ? <p>Answer not determined. The saved grades do not establish an answer.</p> :
+        <p><strong>First known answer.</strong> {rankChange(result.earlier.first_known_answer_rank, result.later.first_known_answer_rank)}</p>}
+      <Link to={prepareEvidencePath(result.bundle_id, { question: query.id })}>Open question and saved grades</Link>
+    </div>
+    <div className="scratch-inputs">
+      <RankColumn arm={result.earlier} result={result} />
+      <RankColumn arm={result.later} result={result} />
+    </div>
+    <details><summary>Exact comparison identity</summary>
+      <dl className="corpus-data">
+        <dt>Earlier checkpoint revision</dt><dd><code>{result.earlier.revision}</code></dd>
+        <dt>Later checkpoint revision</dt><dd><code>{result.later.revision}</code></dd>
+        <dt>Fixed passage inventory</dt><dd><code>{result.inventory_sha256}</code></dd>
+      </dl>
+    </details>
+  </section>;
+}
+
+const grades = { 0: "Irrelevant", 1: "Related", 2: "Part of an answer", 3: "Direct answer" };
+function RankColumn({ arm, result }: { arm: RankArm; result: RankReceipt }) {
+  return <section className="scratch-inset corpus-stack" aria-label={`Ranks at update ${arm.step}`}>
+    <h3>Update {arm.step}{arm.step === 0 ? " · starting weights" : ""}</h3>
+    <p>First known answer rank <strong>{arm.first_known_answer_rank ?? "Unavailable"}</strong></p>
+    {arm.invalid_query_reason && <p role="status">The query vector is unavailable for ranking ({arm.invalid_query_reason === "empty" ? "no text pieces" : "near-zero length"}).</p>}
+    {!!arm.unranked_count && <p>{arm.unranked_count} candidates could not be ranked.</p>}
+    {arm.rows.length ? <ol className="corpus-list scratch-ranks">
+      {arm.rows.map(row => <li key={row.passage_id}>
+        <div><strong>{row.rank === null ? "Unranked" : `Rank ${row.rank}`}</strong><span>Full cosine {row.cosine === null ? "unavailable" : numberReading(row.cosine)}</span></div>
+        <Link to={prepareEvidencePath(result.bundle_id, { question: result.query.id, passage: row.passage_id })}>
+          {row.heading_path.join(" › ") || row.source_path}
+        </Link>
+        <p><span className="corpus-grade" data-grade={row.grade ?? "ungraded"}>
+          {row.grade === null ? "Ungraded" : `${row.grade} · ${grades[row.grade]}`}
+        </span>{" "}<span className="corpus-tag">{row.seen_in_update ? "Used in updates by this step" : "Unseen in updates at this step"}</span></p>
+      </li>)}
+    </ol> : <Empty title="No ranked rows are available" />}
+    <ObservationDetails observation={arm.observation} step={arm.step} />
+  </section>;
+}
