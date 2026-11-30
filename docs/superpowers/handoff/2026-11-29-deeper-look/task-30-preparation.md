@@ -35,3 +35,22 @@ ticket also bundles three separate Task 19 gaps (stop neuron build, return
 validation text, per-layer firing-rate listing). Check their current state and
 track them explicitly in the final deferred review; do not close the whole
 ticket merely because shutdown is corrected.
+
+Current source check after Task 35: `LabServer.shutdown` already closes the bus
+before Uvicorn waits, and `test_serve.py::test_the_server_stops_promptly_with_an_event_stream_open`
+passes in the full gate. It drives `server.should_exit`, not an OS signal.
+Verify the real entry point with SIGTERM before changing this path: the open
+ticket may predate its fix. The remaining neuron routes listed above still need
+separate final-triage checks. Uvicorn currently uses its default proxy-header
+policy; explicitly disable proxy rewriting or define a reviewed trusted-proxy
+policy before client-address-based loopback exemptions are introduced.
+
+Actual entry-point check on 30 November: a disposable `python -m modellab`
+process held a live `/api/events` HTTP response open, then received SIGTERM.
+The stream ended and the log reported complete application shutdown; process
+exit was -15 (signal propagation) after 0.117 seconds. The test data was removed.
+An initial harness incorrectly waited for a first payload when no event had
+occurred and timed out; its server was cleaned up. The corrected harness held
+the response open without requiring an event. No shutdown implementation change
+was needed. Repeat the real-signal check after Task 30; lab-hny.42 retains its
+three separate neuron-related gaps.

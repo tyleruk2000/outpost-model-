@@ -326,3 +326,8 @@ guide findings fixed. Default server 1,740 passed/four skipped in 126.74 s; web
 863/typecheck/build passed; optional runtime five passed/five strict expected
 parity failures. Documentation 21 passed after wording/fail-fast corrections.
 Task 30 network mode is next.
+
+Task 27 saved as 7d0374d (base 758d0b4), with lab-hny.27 and its two
+guide-review children closed. Task 30 implementer is prepared; start follows
+this verified commit. Docker daemon availability and remaining teaching details
+are recorded in the preparation notes, without claiming those tasks built.

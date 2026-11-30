@@ -37,3 +37,56 @@ for model values, with loading/empty/error states and a clear first-training lin
 Keep conceptual diagrams and mathematical definitions, but avoid invented values
 standing in for the model being explained. Update the existing lesson and browser
 tests to exercise the real model path rather than retaining the toy calculation.
+
+## Checkpoint-backed introductory arithmetic
+
+Current LearningPath still contains ToyNeuron, an illustrative token-ID flow and
+its teaching-aid disclaimer. Replace those in Task 28 as ruled by the owner; do
+not silently relabel invented values as measurements. The current Walkthrough
+trace already computes full normalised input, widened MLP and GELU vectors from
+the loaded model, but does not expose a chosen neuron's complete weight row and
+bias. A one-neuron lesson needs that row, the actual input, all products, their
+sum, bias, pre-activation and actual GELU output, checked against the module's
+forward result. Keep empty/loading/error states until a real saved model is
+chosen, and honour models without an MLP. A diagram can explain the structure
+without inventing example IDs. Concept diagrams remain useful.
+
+## Real tokenisers, without changing old models
+
+Character tokenisation is a real modelling choice, although it uses longer token
+sequences than typical subword approaches. Explain why the existing character
+model shows letters; do not call its trained weights a simulation. The lab's
+hand-written byte-pair implementation is also real, but its chunking rule is not
+a claim of exact compatibility with every production tokeniser. A pre-trained
+model must keep the exact tokeniser and ID mapping it was trained with. Make the
+practical byte-pair route prominent for new experiments and show actual encoded
+words, fragments, spaces, punctuation and bytes from the selected tokeniser.
+
+## A bounded, verifiable outside-app workflow
+
+Prefer an independent example with its own pinned optional environment, rather
+than adding standard-tool dependencies to the teaching server. It should take
+local text files, keep a document-level evaluation split, train a real small
+causal language model with a standard tokeniser/model/training stack, save it,
+reload it in a separate process and generate from the saved files. Read charts
+and examples from actual run records; no embedded claimed measurements. Show
+how the same steps generalise to a larger configuration without claiming that
+more data alone makes a useful model.
+
+For adapter fine-tuning, preserve the loaded model's tokeniser and explain the
+difference from training a new vocabulary from scratch. A small independently
+verified example may use a local saved model to avoid requiring gated model
+access; the guide can then identify where a compatible pre-trained checkpoint
+goes. Explain task evaluation versus training/validation loss, saving/loading
+adapters, hardware and deployment-format constraints. Keep future tuning/
+embedding application screens clearly marked as not yet built. Verify exact
+package versions and APIs during Task 28; these are implementation directions,
+not claims that the external examples have already been tested.
+
+Teaching audit detail: the global header currently says Device with the preferred
+processor, while a saved run can have used another device. Task 35 now identifies
+the recorded device in its timing charts. In the final whole-app wording audit,
+label defaults and actual run choices distinctly so a beginner does not infer
+that every calculation ran on the header's processor. Do the same for configured
+limits versus actual stop reasons, estimated values versus measurements, and
+training loss versus held-out/task evaluation.
