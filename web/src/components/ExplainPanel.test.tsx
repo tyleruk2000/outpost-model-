@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { allTopics, loadExplain } from "../content/explain";
 import { entries as start } from "../content/explain/start";
@@ -30,7 +31,13 @@ describe("ExplainPanel", () => {
     expect(start.the_model.excerpt).toBe("block");
     const fetch = fakeFetch({ "/api/source/block": { body: excerpt } });
     renderWithApp(<ExplainPanel topic="the_model" />);
-    expect(await screen.findByText("server/modellab/model/gpt.py")).toBeInTheDocument();
+    const summary = await screen.findByText(/Read the Python.*3 lines/i);
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByRole("link", { name: /application map/i })).toHaveAttribute("href", "/map");
+    expect(screen.getByRole("figure", { name: /where this fits/i })).toBeVisible();
+    await userEvent.click(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    expect(screen.getByText("server/modellab/model/gpt.py")).toBeVisible();
     expect(screen.getByText(/line 142/)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith("/api/source/block", expect.anything());
   });
@@ -60,6 +67,20 @@ describe("the teaching text", () => {
     expect(privateWriting.body).toMatch(/word for word/);
     expect(privateWriting.body).toContain("Surprise");
     expect(privateWriting.body).toContain("prompt");
+  });
+
+  it("gives every code topic a trigger, location, inputs, operation, output, consumer and worked example", async () => {
+    const { excerptContexts } = await import("../content/explain/contexts");
+    for (const topic of allTopics) {
+      const entry = await loadExplain(topic);
+      if (!entry.excerpt) continue;
+      const context = excerptContexts[entry.excerpt];
+      for (const field of ["title", "trigger", "location", "input", "operation", "output", "next", "example"] as const) {
+        expect(context[field]?.trim(), `${topic}.${field}`).toBeTruthy();
+      }
+    }
+    expect(excerptContexts.dataset_split.example).toContain("cut");
+    expect(excerptContexts.dataset_split.next).toMatch(/disk|files/);
   });
 
   it("has a title and a body for every topic, in the file its group names", async () => {

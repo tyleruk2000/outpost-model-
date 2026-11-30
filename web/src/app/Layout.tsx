@@ -9,14 +9,14 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
 import { useAccessRequired } from "../features/access/session";
 import { AccessPage } from "../features/access/AccessPage";
 import { HardwareMeter } from "./HardwareMeter";
-import { navItems } from "./nav";
+import { currentNavItem, navItems } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
 import "./Layout.css";
 
@@ -161,6 +161,7 @@ export function Layout() {
 function LabLayout() {
   useLiveQueries();
   const system = useQuery(systemQuery);
+  const current = currentNavItem(useLocation().pathname);
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -184,10 +185,15 @@ function LabLayout() {
         <ol className="nav-list">
           {navItems.map((item, index) => (
             <li key={item.path}>
-              <NavLink className="nav-link" to={item.path}>
+              <Link
+                className="nav-link"
+                to={item.path}
+                data-section-accent={item.accent ?? "utility"}
+                aria-current={item === current ? "page" : undefined}
+              >
                 {!item.utility && <span className="nav-link__number" aria-hidden="true">{index + 1}</span>}
                 {item.label}
-              </NavLink>
+              </Link>
             </li>
           ))}
         </ol>
@@ -198,7 +204,7 @@ function LabLayout() {
           </p>
         ) : null}
       </nav>
-      <main className="shell__main" id="main" tabIndex={-1}>
+      <main className="shell__main" id="main" tabIndex={-1} data-section-accent={current?.accent ?? "utility"}>
         <Outlet />
       </main>
     </div>

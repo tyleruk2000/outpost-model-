@@ -12,6 +12,7 @@
 }
 
 .section__title {
+  color: var(--section-accent);
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
@@ -76,11 +77,10 @@
   overflow-wrap: anywhere;
 }
 
-/* The main action, not yet possible: a quiet outline rather than a faded accent. */
-.button--primary:disabled,
-.button--primary:disabled:hover {
+/* A quiet outline for unavailable primary actions. */
+.button--primary:is(:disabled, [aria-disabled="true"]) {
   background: var(--surface-sunken);
-  border-color: var(--line-2);
+  border-color: var(--button-border, var(--line-control));
   color: var(--ink-3);
 }
 

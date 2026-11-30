@@ -1383,6 +1383,8 @@ export interface Excerpt {
   file: string;
   /** 1-based line of the first line of `code`. */
   start_line: number;
+  /** Actual 1-based file lines when another excerpt boundary interrupts this region. */
+  line_numbers?: number[];
   code: string;
 }
 

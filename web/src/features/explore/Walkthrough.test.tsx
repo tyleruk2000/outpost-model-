@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { InspectRequest, InspectResult, TraceRequest } from "../../api/types";
-import { fakeFetch, type Routes } from "../../test/fakes";
+import { fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ATTENTION_THRESHOLD } from "./flow";
 import type { PromptInputs } from "./queries";
@@ -194,6 +194,69 @@ describe("Walkthrough", () => {
     expect(traces).toHaveLength(2);
   });
 
+  it("keeps focus on the source summary through two arrow steps after folding the code", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes([]));
+    renderWalkthrough();
+    const summary = await screen.findByText(/read the embeddings code/i);
+    await user.click(summary);
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(summary).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(current()).toHaveAttribute("data-step", "pos_emb");
+    expect(summary).toHaveFocus();
+    expect(summary.closest("details")).toHaveAttribute("open");
+    await user.keyboard("{ArrowRight}");
+    expect(current()).toHaveAttribute("data-step", "add_emb");
+    expect(summary).toHaveFocus();
+    expect(summary.closest("details")?.querySelector("code [aria-current]")).toHaveTextContent("line_405 = 305");
+  });
+
+  it("reopens the native disclosure when a step changes before its pending toggle event arrives", async () => {
+    fakeFetch(routes([]));
+    renderWalkthrough();
+    const source = await screen.findByRole("region", { name: /embeddings\.py/ });
+    const details = source.closest("details")!;
+    const summary = details.querySelector("summary")!;
+    summary.focus();
+    // A native disclosure changes its open property immediately and queues the
+    // toggle event. A fast reader may advance before the browser delivers it.
+    fireEvent.click(summary);
+    expect(details.open).toBe(false);
+    fireEvent.keyDown(summary, { key: "ArrowRight" });
+    expect(current()).toHaveAttribute("data-step", "pos_emb");
+    expect(details.open).toBe(true);
+    expect(summary).toHaveFocus();
+    expect(details.querySelector("code [aria-current]")).toHaveTextContent("line_402 = 302");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(details.open).toBe(true);
+    expect(details.querySelector("code [aria-current]")).toHaveTextContent("line_405 = 305");
+  });
+
+  it("keeps the source summary focused while another excerpt loads and marks its new line", async () => {
+    const user = userEvent.setup();
+    let finishBlock!: (route: Route) => void;
+    const blockSource = new Promise<Route>(resolve => { finishBlock = resolve; });
+    fakeFetch(routes([], {}, { "/api/source/block": () => blockSource }));
+    renderWalkthrough();
+    await user.click(await screen.findByRole("button", { name: "Embeddings: Add them" }));
+    const summary = await screen.findByText(/read the embeddings code/i);
+    summary.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(current()).toHaveAttribute("data-step", "ln1");
+    expect(await screen.findByText("Loading the code…")).toBeVisible();
+    expect(summary).toHaveTextContent("Read the block code");
+    expect(summary).toHaveFocus();
+    expect(screen.queryByRole("region", { name: /embeddings\.py/ })).toBeNull();
+    finishBlock({ body: { file: "block.py", start_line: 285, code: "x = normalise(x)" } });
+    const block = await screen.findByRole("region", { name: /block\.py/ });
+    expect(block.querySelector("code [aria-current]")).toHaveTextContent("x = normalise(x)");
+    expect(summary).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(current()).toHaveAttribute("data-step", "add_emb");
+    expect(summary).toHaveFocus();
+  });
+
   it("shows the step's excerpt with its line marked", async () => {
     const requested: string[] = [];
     const traced = routes([]);
@@ -204,11 +267,11 @@ describe("Walkthrough", () => {
     renderWalkthrough();
     await screen.findByTestId("walk-current");
     const code = await screen.findByRole("region", { name: /embeddings\.py/ });
-    expect(within(code).getByText("398").closest("[aria-current]")).toHaveAttribute("aria-current", "true");
+    expect(within(code).getByText("398", { selector: ".source-listing__gutter > span" }).closest("[aria-current]")).toHaveAttribute("aria-current", "true");
     await userEvent.click(screen.getByRole("button", { name: /Block 1 · attention.*Scores/ }));
     const attention = await screen.findByRole("region", { name: /attention\.py/ });
-    expect(within(attention).getByText("171").closest("[aria-current]")).toHaveAttribute("aria-current", "true");
-    expect(within(attention).getByText("172").closest(".code-excerpt__row")).not.toHaveAttribute("aria-current");
+    expect(within(attention).getByText("171", { selector: ".source-listing__gutter > span" }).closest("[aria-current]")).toHaveAttribute("aria-current", "true");
+    expect(within(attention).getByText("172", { selector: ".source-listing__gutter > span" }).closest(".code-excerpt__row")).not.toHaveAttribute("aria-current");
     expect(requested).toEqual(expect.arrayContaining(["/api/source/embeddings", "/api/source/attention"]));
   });
 

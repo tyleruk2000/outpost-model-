@@ -3,9 +3,8 @@
  * Component styles refer to these custom properties only, never to literal values,
  * so the light and dark themes are each defined once, here.
  *
- * Colour is kept for data and status. The interface itself is ink on paper:
- * surfaces, inks and hairlines in neutral greys, with one accent for focus, the
- * current place in the navigation and the main action on a screen.
+ * The section accents identify places in the lab. Focus, status, charts and
+ * syntax each have their own tokens so they keep their meaning across screens.
  *
  * The theme follows the system setting unless the person picks one; the choice is
  * stored as `data-theme="light" | "dark"` on <html> (see app/theme.ts).
@@ -79,14 +78,27 @@
   /* Hairlines. */
   --line-1: #e2e0d9; /* dividers inside a panel */
   --line-2: #c9c6bc; /* panel borders */
-  --line-control: #85827a; /* borders of controls: at least 3:1 on every surface */
+  --line-control: #85827a; /* control borders on neutral and softly tinted surfaces */
+  --line-control-on-wash: color-mix(in srgb, var(--line-control) 80%, var(--ink-1));
 
-  /* The one accent: focus, the current navigation item, the main action. */
+  /* Shared accent: utility pages, text links and keyboard focus. */
   --accent: #3f4bc4;
   --accent-ink: #333da3; /* accent as text (links) */
   --accent-wash: #e4e7f7;
   --on-accent: #ffffff;
   --focus-ring: #3f4bc4;
+
+  /* Learning steps and the Outpost recorder. */
+  --section-datasets: #086e5d;
+  --section-tokenisers: #6b3da7;
+  --section-train: #8e500e;
+  --section-runs: #235ba8;
+  --section-explore: #94386f;
+  --section-chat: #4a650e;
+  --section-recorder: #126679;
+  --section-accent: var(--accent);
+  --surface-header: color-mix(in srgb, var(--accent) 5.5%, var(--surface-panel));
+  --surface-nav: color-mix(in srgb, var(--accent) 4.5%, var(--surface-page));
 
   /* Status. `--status-*` marks a state (a dot, a bar); `-ink` is for text in that
      colour; `-wash` is a background. Always shown with a word, never colour alone. */
@@ -184,6 +196,17 @@
   /* Code excerpts. */
   --code-surface: #f3f2ee;
   --code-gutter: #6e6c65;
+  --code-keyword: #56328a;
+  --code-string: #155640;
+  --code-number: #833a11;
+  --code-name: #174c84;
+  --code-comment: #57564f;
+  --diagram-input: #255a88;
+  --diagram-input-wash: #e7f1fc;
+  --diagram-operation: #653b87;
+  --diagram-operation-wash: #f2ebf9;
+  --diagram-output: #1c5a47;
+  --diagram-output-wash: #e2f3eb;
 
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06);
 }
@@ -214,6 +237,14 @@
     --accent-wash: #252a4a;
     --on-accent: #111214;
     --focus-ring: #a6adff;
+
+    --section-datasets: #69d7bc;
+    --section-tokenisers: #c4a6ff;
+    --section-train: #ffb770;
+    --section-runs: #89bcff;
+    --section-explore: #f69ace;
+    --section-chat: #bddd79;
+    --section-recorder: #74d7ed;
 
     --status-ok: #2fb84a;
     --status-ok-ink: #5fcf6b;
@@ -287,6 +318,17 @@
 
     --code-surface: #131416;
     --code-gutter: #8e8c86;
+    --code-keyword: #d0b2ff;
+    --code-string: #8bddb6;
+    --code-number: #ffc28f;
+    --code-name: #9fceff;
+    --code-comment: #b3b4b5;
+    --diagram-input: #a5d2ff;
+    --diagram-input-wash: #162d43;
+    --diagram-operation: #dac0ff;
+    --diagram-operation-wash: #30243d;
+    --diagram-output: #99e3be;
+    --diagram-output-wash: #163428;
 
     --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3);
   }
@@ -318,6 +360,14 @@
   --accent-wash: #252a4a;
   --on-accent: #111214;
   --focus-ring: #a6adff;
+
+  --section-datasets: #69d7bc;
+  --section-tokenisers: #c4a6ff;
+  --section-train: #ffb770;
+  --section-runs: #89bcff;
+  --section-explore: #f69ace;
+  --section-chat: #bddd79;
+  --section-recorder: #74d7ed;
 
   --status-ok: #2fb84a;
   --status-ok-ink: #5fcf6b;
@@ -391,8 +441,35 @@
 
   --code-surface: #131416;
   --code-gutter: #8e8c86;
+  --code-keyword: #d0b2ff;
+  --code-string: #8bddb6;
+  --code-number: #ffc28f;
+  --code-name: #9fceff;
+  --code-comment: #b3b4b5;
+  --diagram-input: #a5d2ff;
+  --diagram-input-wash: #162d43;
+  --diagram-operation: #dac0ff;
+  --diagram-operation-wash: #30243d;
+  --diagram-output: #99e3be;
+  --diagram-output-wash: #163428;
 
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.3);
+}
+
+/* Resolve the tints on each navigation link and the main screen, where the
+   route's accent is known. Standalone screens inherit the shared accent. */
+[data-section-accent="datasets"] { --section-accent: var(--section-datasets); }
+[data-section-accent="tokenisers"] { --section-accent: var(--section-tokenisers); }
+[data-section-accent="train"] { --section-accent: var(--section-train); }
+[data-section-accent="runs"] { --section-accent: var(--section-runs); }
+[data-section-accent="explore"] { --section-accent: var(--section-explore); }
+[data-section-accent="chat"] { --section-accent: var(--section-chat); }
+[data-section-accent="recorder"] { --section-accent: var(--section-recorder); }
+
+:where(:root, [data-section-accent]) {
+  --section-surface: color-mix(in srgb, var(--section-accent) 5.5%, var(--surface-panel));
+  --section-wash: color-mix(in srgb, var(--section-accent) 16%, var(--surface-panel));
+  --section-hover: color-mix(in srgb, var(--section-accent) 84%, var(--ink-1));
 }
 
 /*

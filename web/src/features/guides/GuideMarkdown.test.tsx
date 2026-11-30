@@ -124,3 +124,19 @@ it("explains that a diagram containing an external asset cannot be displayed", (
   expect(screen.getByText("Diagram source")).toBeVisible();
   expect(document.querySelector("img, svg, iframe")).toBeNull();
 });
+
+it("keeps a short command visible and lets the reader open a longer highlighted example", async () => {
+  const user = userEvent.setup();
+  const source = Array.from({ length: 14 }, (_, i) => `value = ${i}`).join("\n");
+  const fence = "```";
+  const { container } = show(`${fence}sh\ngit status\n${fence}\n\n${fence}python\n${source}\n${fence}`);
+  expect(screen.getByText("git")).toBeVisible();
+  const summary = screen.getByText(/Python code · 14 lines/i);
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  await user.click(summary);
+  expect(summary.closest("details")).toHaveAttribute("open");
+  expect(container.querySelector("details pre code")?.textContent).toBe(source);
+  expect(container.querySelector("details .source-number")).toBeVisible();
+  await user.click(within(summary.closest("details")!).getByRole("button", { name: "Copy code" }));
+  expect(await navigator.clipboard.readText()).toBe(source);
+});

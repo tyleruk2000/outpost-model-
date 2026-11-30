@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { Link } from "react-router";
 import { type ExplainTopic, explainQuery } from "../content/explain";
+import type { ExcerptContext } from "../content/explain/contexts";
 import { explainGuides } from "../content/explainGuides";
 import { CodeExcerpt } from "./CodeExcerpt";
 import { Markdown } from "./Markdown";
@@ -17,6 +18,25 @@ import "./ExplainPanel.css";
 /** A topic's title, once its text has loaded (null until then), for links that name it. */
 export function useExplainTitle(topic: ExplainTopic): string | null {
   return useQuery(explainQuery(topic)).data?.title ?? null;
+}
+
+function ContextDiagram({ context, note }: { context: ExcerptContext; note?: string }) {
+  const heading = useId();
+  return <figure className="explain-flow" aria-labelledby={heading}>
+    <figcaption id={heading}>Where this fits</figcaption>
+    <p>{context.trigger}</p>
+    <ol className="explain-flow__path">
+      <li className="explain-flow__input"><strong>Input</strong><p>{context.input}</p></li>
+      <li className="explain-flow__operation"><strong>{context.location}</strong><p>{context.operation}</p></li>
+      <li className="explain-flow__output"><strong>Output</strong><p>{context.output}</p></li>
+    </ol>
+    <p><strong>What uses it next. </strong>{context.next}</p>
+    {note && <p>{note}</p>}
+    <div className="explain-flow__links">
+      <Link to="/map">See the application map</Link>
+      <Link to="/guides/the-stack#where-the-code-lives">Find your way around the project folders</Link>
+    </div>
+  </figure>;
 }
 
 export function ExplainPanel({ topic }: { topic: ExplainTopic }) {
@@ -38,18 +58,22 @@ export function ExplainPanel({ topic }: { topic: ExplainTopic }) {
           <h2 className="explain__title" id={titleId}>
             {entry.title}
           </h2>
-          <div className="explain__body">
-            <Markdown text={entry.body} />
-          </div>
-          {entry.excerpt ? (
-            <div className="explain__code">
-              <h3 className="explain__eyebrow">Where this happens in the code</h3>
-              <CodeExcerpt name={entry.excerpt} />
+          <div className={entry.context ? "explain__layout explain__layout--context" : "explain__layout"}>
+            <div className="explain__body">
+              <Markdown text={entry.body} />
+              <p><Link to={guide.href}>{guide.label}</Link></p>
             </div>
-          ) : null}
+            {entry.context && <ContextDiagram context={entry.context} note={entry.contextNote} />}
+          </div>
+          {entry.excerpt && entry.context && <div className="explain__code">
+            <div className="explain__example">
+              <h3>Illustrative example</h3>
+              <Markdown text={entry.context.example} />
+            </div>
+            <CodeExcerpt name={entry.excerpt} disclosureTitle={entry.context.title} />
+          </div>}
         </>
       ) : null}
-      <p><Link to={guide.href}>{guide.label}</Link></p>
     </aside>
   );
 }

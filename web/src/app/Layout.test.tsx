@@ -1,11 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
-import { act, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes } from "react-router";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, Route, RouterProvider, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo } from "../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../test/fakes";
 import { renderWithApp, testQueryClient } from "../test/render";
 import { Layout } from "./Layout";
+import { appRoutes } from "./routes";
 
 const system = { device: "mps", devices: ["mps", "cpu"], torch_version: "2.9.0", data_dir: "/tmp/data", threads: 4 };
 
@@ -122,6 +123,68 @@ describe("Layout", () => {
     expect(within(nav).getByRole("link", { name: "Datasets" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("Datasets page")).toBeInTheDocument();
   });
+
+  it("carries each step's accent from its navigation link to the current screen", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/datasets/detail" },
+    );
+    await screen.findByText("mps");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const main = screen.getByRole("main");
+    const links = ["Datasets", "Tokenisers", "Train", "Runs", "Explore", "Chat"]
+      .map(name => within(nav).getByRole("link", { name }));
+    const accents = links.map(link => link.dataset.sectionAccent);
+    expect(new Set(accents).size).toBe(6);
+    expect(accents).not.toContain(undefined);
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(main.dataset.sectionAccent).toBe(accents[0]);
+    for (const link of links.slice(1)) {
+      await userEvent.click(link);
+      expect(link).toHaveAttribute("aria-current", "page");
+      expect(main.dataset.sectionAccent).toBe(link.dataset.sectionAccent);
+    }
+  });
+
+  it.each([
+    ["/experiments/one", "Runs"],
+    ["/runs/one/timeline", "Runs"],
+    ["/downloads/one", "Downloads and tasks"],
+    ["/guides/source/server/modellab/model/gpt.py", "Guides"],
+    ["/RECORDER/", "Outpost recorder"],
+  ])("keeps the section's accent on %s", (path, name) => {
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path },
+    );
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const link = within(nav).getByRole("link", { name, current: "page" });
+    expect(link.dataset.sectionAccent).toBeTruthy();
+    expect(screen.getByRole("main").dataset.sectionAccent).toBe(link.dataset.sectionAccent);
+  });
+
+  it.each(["/datasets-extra", "/experiments", "/experiments/example/extra", "/recorder/extra", "/guides/one/extra"])(
+    "uses the shared utility accent for the unmatched route %s", async path => {
+      fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
+      const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+      render(<QueryClientProvider client={testQueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+      expect(await screen.findByRole("heading", { name: "Not found" })).toBeVisible();
+      const nav = screen.getByRole("navigation", { name: "Main" });
+      expect(within(nav).queryByRole("link", { current: "page" })).toBeNull();
+      expect(screen.getByRole("main")).toHaveAttribute("data-section-accent", "utility");
+    },
+  );
 
   it("names the PyTorch version, the devices and the CPU threads in the device's tooltip", async () => {
     fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });

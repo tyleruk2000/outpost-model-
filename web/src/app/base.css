@@ -85,13 +85,13 @@ textarea {
   color: inherit;
 }
 
-/* Buttons: plain by default, the accent only for the one main action of a screen. */
+/* Primary buttons carry the current screen's accent. */
 .button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  border: var(--line-width) solid var(--line-control);
+  border: var(--line-width) solid var(--button-border, var(--line-control));
   border-radius: var(--radius-md);
   background: var(--surface-panel);
   color: var(--ink-1);
@@ -101,23 +101,24 @@ textarea {
   cursor: pointer;
 }
 
-.button:hover {
+.button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--surface-hover);
 }
 
-.button:disabled {
+.button:is(:disabled, [aria-disabled="true"]) {
   color: var(--ink-3);
   cursor: not-allowed;
 }
 
 .button--primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--section-accent);
+  border-color: var(--section-accent);
   color: var(--on-accent);
 }
 
-.button--primary:hover {
-  background: var(--accent-ink);
+.button--primary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--section-hover);
+  border-color: var(--section-hover);
 }
 
 .button--small {

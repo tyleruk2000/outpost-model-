@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Snippet, SnippetName, SnippetRequest } from "../api/types";
-import { splitComment } from "./CodeExcerpt";
+import { SourceListing, sourceLineCount } from "./SourceCode";
 import { ExplainPanel } from "./ExplainPanel";
 import { Empty, ErrorState, Loading } from "./StateViews";
 import "./CodeExcerpt.css";
@@ -34,7 +34,7 @@ export default function ReproduceBody({ name, request, emptyReason }: { name: Sn
 
 function Program({ snippet }: { snippet: Snippet }) {
   const [copied, setCopied] = useState<Copied>("idle");
-  const lines = snippet.code.replace(/\n$/, "").split("\n");
+  const count = sourceLineCount(snippet.code);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(snippet.code);
@@ -52,7 +52,7 @@ function Program({ snippet }: { snippet: Snippet }) {
       <section className="code-excerpt" aria-label="The program">
         <header className="code-excerpt__header reproduce__header">
           <span className="code-excerpt__file">{snippet.name}.py</span>
-          <span className="code-excerpt__line-ref">{lines.length} lines</span>
+          <span className="code-excerpt__line-ref">{count} {count === 1 ? "line" : "lines"}</span>
           <button type="button" className="button button--small reproduce__copy" onClick={() => void copy()}>
             Copy
           </button>
@@ -60,24 +60,7 @@ function Program({ snippet }: { snippet: Snippet }) {
             {copied === "copied" ? "Copied" : copied === "failed" ? "Select the code and copy it manually. The browser could not copy it." : ""}
           </span>
         </header>
-        <pre className="code-excerpt__body" tabIndex={0}>
-          <code>
-            {lines.map((line, index) => {
-              const [text, comment] = splitComment(line);
-              return (
-                <span className="code-excerpt__row" key={index}>
-                  <span className="code-excerpt__number" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span className="code-excerpt__text">
-                    {text}
-                    {comment ? <span className="code-excerpt__comment">{comment}</span> : null}
-                  </span>
-                </span>
-              );
-            })}
-          </code>
-        </pre>
+        <SourceListing source={snippet.code} language="python" />
       </section>
       <p className="reproduce__expects">
         <strong>What it prints.</strong> {snippet.expects}

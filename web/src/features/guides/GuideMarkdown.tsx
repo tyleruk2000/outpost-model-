@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import type { Root } from "mdast";
 import remarkGfm from "remark-gfm";
+import { SourceText, sourceLineCount } from "../../components/SourceCode";
 import { TableScroll } from "../../components/TableScroll";
 import { GuideDiagram } from "./GuideDiagram";
 import { linkGlossary } from "./guideGlossary";
@@ -20,14 +21,20 @@ function GuideCode({ code, language }: { code: string; language: string }) {
       setMessage("Clipboard unavailable. Select the code to copy it.");
     }
   }
-  return <div className="guide-code">
+  const count = sourceLineCount(code);
+  const content = <div className="guide-code">
     <div className="guide-code__actions">
       {language && <span>{language}</span>}
       <button className="button button--small" type="button" onClick={() => void copy()}>Copy code</button>
       <span role="status">{message}</span>
     </div>
-    <pre tabIndex={0} aria-label={language ? `${language} code` : "Code"}><code>{code}</code></pre>
+    <pre tabIndex={0} aria-label={language ? `${language} code` : "Code"}><code><SourceText source={code} language={language} /></code></pre>
   </div>;
+  if (count < 12) return content;
+  return <details className="source-disclosure">
+    <summary>{language ? `${language} code` : "Code"} · {count} lines</summary>
+    {content}
+  </details>;
 }
 
 function GuideImage({ src, alt }: { src?: string; alt?: string }) {

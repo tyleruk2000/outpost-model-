@@ -18,11 +18,12 @@ def list_excerpts() -> list[dict]:
 
 @router.get("/api/source/{name}")
 def read_excerpt(name: str) -> dict:
-    """One excerpt's code, with the file and line it starts at."""
+    """An excerpt and its original file lines, including gaps between regions."""
     excerpt = excerpts.get(name)
     return {
         "name": excerpt.name,
         "file": excerpt.file,
         "start_line": excerpt.start_line,
         "code": excerpt.code,
+        **({"line_numbers": excerpt.line_numbers} if excerpt.line_numbers else {}),
     }

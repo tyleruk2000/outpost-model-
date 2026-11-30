@@ -55,6 +55,11 @@ it("opens known source and focuses the selected line", async () => {
   expect(await screen.findByRole("heading", { name: "gpt.py", level: 1 })).toBeVisible();
   expect(document.getElementById("L8")).toHaveFocus();
   expect(document.getElementById("L12")).toHaveAttribute("data-selected", "true");
+  expect(document.querySelector("#L8 .source-string")).toBeVisible();
+  const summary = screen.getByText(/Read gpt.py/);
+  expect(summary.closest("details")).toHaveAttribute("open");
+  await userEvent.click(summary);
+  expect(summary.closest("details")).not.toHaveAttribute("open");
 });
 
 it("explains an unknown source path and links back to Guides", () => {

@@ -41,7 +41,7 @@ function StageCode({ name, mark, caption }: { name: ExcerptName; mark: string; c
   let line: number | undefined;
   if (code.data) {
     const at = code.data.code.split("\n").findIndex((text) => text.includes(mark));
-    if (at >= 0) line = code.data.start_line + at;
+    if (at >= 0) line = code.data.line_numbers?.[at] ?? code.data.start_line + at;
   }
   return (
     <figure className="one-step-code">
@@ -98,7 +98,7 @@ export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: 
   const window = chosen ? result.batch[chosen.window] : undefined;
   const loss = chosen ? rows[chosen.window]?.[chosen.position] : undefined;
   return (
-    <Stage id="forward" topic="one_step_forward" code={<StageCode name="loss" mark="loss = F.cross_entropy" caption="The loss: cross-entropy over every position, averaged" />}>
+    <Stage id="forward" topic="one_step_forward" code={<StageCode name="loss" mark="F.cross_entropy(" caption="The loss: cross-entropy over every position, averaged" />}>
       <dl className="facts one-step-facts">
         <dt>Loss of the step</dt>
         <dd className="num">{formatLoss(result.forward.loss)}</dd>

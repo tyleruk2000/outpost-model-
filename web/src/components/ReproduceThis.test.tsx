@@ -22,6 +22,9 @@ it("asks only when opened, shows how to run the program, and copies its exact so
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual(request);
   expect(screen.getByText(snippet.expects, { exact: false })).toBeInTheDocument();
   expect(screen.getByText("cd server && uv run python")).toBeInTheDocument();
+  const shownCode = screen.getByRole("region", { name: "The program" }).querySelector("code");
+  expect(shownCode?.textContent).toBe(snippet.code);
+  expect(shownCode?.querySelector(".source-comment")).toHaveTextContent("# chosen token");
   await user.click(copy);
   expect(await navigator.clipboard.readText()).toBe(snippet.code);
   expect(screen.getByText("Copied")).toBeInTheDocument();

@@ -1,8 +1,36 @@
-.code-excerpt {
-  border: var(--line-width) solid var(--line-1);
+.code-excerpt,
+.source-disclosure {
+  min-inline-size: 0;
+  border: var(--line-width) solid var(--line-2);
   border-radius: var(--radius-md);
   background: var(--code-surface);
   overflow: hidden;
+}
+
+.source-disclosure > summary {
+  padding: var(--space-4) var(--space-5);
+  font-weight: var(--weight-medium);
+  font-size: var(--text-sm);
+  color: var(--accent-ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.source-disclosure > summary:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.source-disclosure__location {
+  display: block;
+  margin-block-start: var(--space-2);
+  font-weight: var(--weight-regular);
+  color: var(--ink-2);
+}
+
+.source-disclosure > .code-excerpt {
+  border-width: var(--line-width) 0 0;
+  border-radius: 0;
 }
 
 .code-excerpt__header {
@@ -15,64 +43,69 @@
   font-size: var(--text-sm);
 }
 
-/* The file name is never broken: the line note wraps under it first, and a name too
-   long for the whole row is cut with an ellipsis (its full text is in the title). */
 .code-excerpt__file {
-  flex: 0 0 auto;
-  max-inline-size: 100%;
-  overflow: hidden;
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
   color: var(--ink-1);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .code-excerpt__line-ref {
   color: var(--ink-3);
-  white-space: nowrap;
+}
+
+.source-listing {
+  display: grid;
+  grid-template-columns: max-content minmax(max-content, 1fr);
+  align-items: start;
+  overflow: auto;
+  line-height: var(--leading-normal);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }
 
 .code-excerpt__body {
   max-block-size: 28rem;
-  overflow: auto;
   padding: var(--space-3) 0;
-  line-height: var(--leading-normal);
 }
 
-.code-excerpt__body code {
-  display: grid;
+.source-listing > code,
+.source-listing__gutter {
+  font: inherit;
 }
 
-.code-excerpt__row {
-  display: grid;
-  grid-template-columns: 5ch max-content;
-}
-
-.code-excerpt__number {
-  padding-inline-end: var(--space-4);
-  text-align: end;
+.source-listing__gutter {
   color: var(--code-gutter);
+  text-align: end;
   user-select: none;
 }
 
-.code-excerpt__text {
-  padding-inline-end: var(--space-5);
+.source-listing__gutter > span {
+  padding-inline: var(--space-4);
+}
+
+.code-excerpt__row {
+  display: block;
+  min-block-size: 1lh;
   white-space: pre;
+}
+
+.code-excerpt__text {
+  padding-inline: var(--space-3) var(--space-5);
   color: var(--ink-1);
 }
 
-.code-excerpt__comment {
-  color: var(--ink-2);
-  font-style: italic;
+.code-excerpt__row[data-selected] {
+  background: var(--accent-wash);
 }
 
-/* The line a walkthrough step runs: a band across the code, with a bar at its start. */
-.code-excerpt__row--marked {
-  background: var(--accent-wash);
+.source-listing__gutter > [data-selected] {
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
   box-shadow: inset var(--space-1) 0 0 var(--accent);
 }
 
-.code-excerpt__row--marked .code-excerpt__number {
-  color: var(--accent-ink);
-  font-weight: var(--weight-bold);
-}
+.source-keyword { color: var(--code-keyword); }
+.source-string { color: var(--code-string); }
+.source-number { color: var(--code-number); }
+.source-name { color: var(--code-name); }
+.source-comment { color: var(--code-comment); font-style: italic; }

@@ -19,10 +19,13 @@
 .guides-contents__group {
   break-inside: avoid;
   margin-block-end: var(--space-5);
+  border-block-start: var(--focus-width) solid var(--section-accent);
+  background: var(--section-wash);
 }
 
 .guides-contents__group h2,
 .guide-reader__contents summary {
+  color: var(--section-accent);
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
 }
@@ -67,6 +70,8 @@
 }
 
 .guide-reader__contents details {
+  border-block-start: var(--focus-width) solid var(--section-accent);
+  background: var(--section-surface);
   overflow-y: auto;
   max-block-size: calc(100dvh - var(--header-height) - var(--space-7));
 }
@@ -235,27 +240,14 @@
   cursor: pointer;
 }
 
-.guide-source__code > code {
-  display: block;
-  inline-size: max-content;
-  min-inline-size: 100%;
+.guide-source .source-disclosure {
+  max-inline-size: 100%;
 }
 
-.guide-source__number {
-  display: inline-block;
-  inline-size: var(--space-8);
-  padding-inline-end: var(--space-3);
-  text-align: end;
-  color: var(--code-gutter);
-  user-select: none;
-}
-
-.guide-source__line {
-  display: block;
-}
-
-.guide-source__line[data-selected] {
-  background: var(--accent-wash);
+.guide-source .source-listing {
+  border: 0;
+  padding-inline: 0;
+  border-block-start: var(--line-width) solid var(--line-2);
 }
 
 @media (max-width: 64rem) {

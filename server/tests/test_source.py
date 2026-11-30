@@ -19,7 +19,7 @@ def test_every_required_name_resolves_to_code(lab):
         response = lab.client.get(f"/api/source/{name}")
         assert response.status_code == 200, (name, response.json())
         excerpt = response.json()
-        assert set(excerpt) == {"name", "file", "start_line", "code"}
+        assert set(excerpt) - {"line_numbers"} == {"name", "file", "start_line", "code"}
         assert excerpt["name"] == name and excerpt["code"].strip()
         # `start_line` is the real line of the first line of code in that file.
         lines = (REPO_ROOT / excerpt["file"]).read_text(encoding="utf-8").splitlines()
@@ -33,6 +33,7 @@ def test_every_required_name_resolves_to_code(lab):
 def test_excerpts_are_dedented_and_files_are_relative(lab):
     excerpt = lab.client.get("/api/source/top_k").json()
     assert excerpt["file"] == "server/modellab/model/sampling.py"
+    assert "line_numbers" not in excerpt
     # The region is indented inside `adjust`; the excerpt starts at the margin.
     assert excerpt["code"].startswith("# Top-k")
 
@@ -43,6 +44,16 @@ def test_the_bpe_excerpts_show_the_helpers_they_call(lab):
     encode = lab.client.get("/api/source/bpe_encode").json()["code"]
     assert "def _merge_pair(" in encode and "def encode(" in encode
     assert "def train(" not in encode and "def _count_pairs(" not in encode
+
+
+@pytest.mark.parametrize("name", ["bpe_train", "bpe_encode"])
+def test_overlapping_bpe_excerpt_lines_point_to_the_real_python_file(lab, name):
+    excerpt = lab.client.get(f"/api/source/{name}").json()
+    actual = (REPO_ROOT / excerpt["file"]).read_text(encoding="utf-8").splitlines()
+    numbers = excerpt["line_numbers"]
+    assert numbers[0] == excerpt["start_line"] and numbers[-1] - numbers[0] >= len(numbers)
+    for number, code in zip(numbers, excerpt["code"].splitlines(), strict=True):
+        assert actual[number - 1].strip() == code.strip()
 
 
 def test_dataset_record_shows_the_columns_the_writer_uses(lab):

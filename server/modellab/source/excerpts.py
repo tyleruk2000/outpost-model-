@@ -82,6 +82,8 @@ class Excerpt:
     title: str
     # The walkthrough steps whose lines are in this region: (step id, 1-based line in `file`).
     steps: tuple[tuple[str, int], ...] = ()
+    # Populated only when another region marker interrupts the displayed lines.
+    line_numbers: tuple[int, ...] = ()
 
 
 def _step_markers(source: str, file: str) -> dict[int, tuple[list[str], str]]:
@@ -120,7 +122,10 @@ def _excerpt(
     if name not in titles:
         raise ValueError(f"The excerpt {name!r} in {file} has no title; add one to TITLES.")
     code = textwrap.dedent("\n".join(text for _, text in lines))
-    return Excerpt(name=name, file=file, start_line=lines[0][0], code=code, title=titles[name], steps=tuple(steps))
+    start = lines[0][0]
+    contiguous = lines[-1][0] - start + 1 == len(lines)
+    return Excerpt(name=name, file=file, start_line=start, code=code, title=titles[name], steps=tuple(steps),
+                   line_numbers=() if contiguous else tuple(number for number, _ in lines))
 
 
 def scan(root: Path, package_dir: Path, titles: dict[str, str]) -> dict[str, Excerpt]:

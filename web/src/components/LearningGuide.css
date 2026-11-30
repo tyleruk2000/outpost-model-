@@ -3,11 +3,12 @@
   gap: var(--space-3);
   padding: var(--space-5);
   border: var(--line-width) solid var(--line-1);
+  border-inline-start: var(--space-2) solid var(--section-accent);
   border-radius: var(--radius-md);
-  background: var(--surface-panel);
+  background: var(--section-surface);
   overflow-wrap: anywhere;
 }
-.learning-guide h2 { font-size: var(--text-lg); line-height: var(--leading-tight); }
+.learning-guide h2 { color: var(--section-accent); font-size: var(--text-lg); line-height: var(--leading-tight); }
 .learning-guide p { max-inline-size: var(--measure); }
 .learning-guide details p { margin-block-start: var(--space-3); }
 .learning-guide summary { cursor: pointer; font-weight: var(--weight-medium); }

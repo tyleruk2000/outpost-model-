@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
+import { SourceListing, sourceLineCount } from "../../components/SourceCode";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { catalogue, findGuide } from "./catalogue";
@@ -58,8 +59,8 @@ function SourceCode({ path, text }: { path: string; text: string }) {
     ? guideHeadings(text).find(heading => heading.id === anchor)?.line : undefined, [anchor, path, text]);
   const first = range ? Number(range[1]) : headingLine;
   const last = range?.[2] ? Number(range[2]) : first;
-  const lines = text.replace(/\n$/, "").split(/\r?\n/);
-  const selection = first !== undefined && last !== undefined && first <= last && last <= lines.length;
+  const count = sourceLineCount(text);
+  const selection = first !== undefined && last !== undefined && first <= last && last <= count;
   const reader = useReaderFocus(selection ? `L${first}` : undefined, path);
   const name = path.split("/").at(-1) ?? path;
   return <div ref={reader} className="page guide-source">
@@ -71,15 +72,12 @@ function SourceCode({ path, text }: { path: string; text: string }) {
       </div>
     </header>
     {hash && !selection && <p role="status">That source line or section is unavailable in this version.</p>}
-    <pre className="guide-source__code" tabIndex={0} role="region" aria-label={`Source of ${name}`}><code>
-      {lines.map((line, index) => {
-        const number = index + 1;
-        return <span className="guide-source__line" id={`L${number}`} key={number} tabIndex={-1}
-          data-selected={selection && number >= first && number <= last || undefined}>
-          <span className="guide-source__number" aria-hidden="true">{number}</span>{line}
-        </span>;
-      })}
-    </code></pre>
+    <details className="source-disclosure" key={hash} open>
+      <summary>Read {name} · {count} {count === 1 ? "line" : "lines"}</summary>
+      <SourceListing source={text} language={name.split(".").at(-1) ?? ""}
+        selected={selection ? first : undefined} selectedEnd={selection ? last : undefined}
+        guideFile label={`Source of ${name}`} />
+    </details>
   </div>;
 }
 

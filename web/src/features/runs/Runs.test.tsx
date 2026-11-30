@@ -324,7 +324,7 @@ describe("Run view", () => {
       "POST /api/snippets/loss_curve": (init) => {
         const body = JSON.parse(String(init?.body));
         snippets.push(body);
-        return { body: { name: "loss_curve", code: `print(${body.step})`, expects: "Prints the evaluation." } };
+        return { body: { name: "loss_curve", code: `print(${body.step})\n`, expects: "Prints the evaluation." } };
       },
     }));
     renderAt(`/runs/${RUN_ID}`);
@@ -343,7 +343,10 @@ describe("Run view", () => {
     for (const [x, value] of [[600, 20], [190, 10]] as const) {
       const event = new MouseEvent("pointerdown", { bubbles: true, clientX: x });
       fireEvent(overlay, event);
-      await waitFor(() => expect(loss.getByText(`print(${value})`)).toBeInTheDocument());
+      await waitFor(() => {
+        const program = loss.getByRole("region", { name: "The program" });
+        expect(program.querySelector("code")?.textContent).toBe(`print(${value})\n`);
+      });
     }
   });
 

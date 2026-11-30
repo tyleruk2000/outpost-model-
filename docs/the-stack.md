@@ -11,6 +11,26 @@ endorsement. Open **Map** in the running lab to select a layer. Links into the l
 below use its default local address. If you run it on another port, use the same
 path there.
 
+On a teaching panel, **Where this fits** follows one operation from its input to
+the part of the lab that uses its result. For example, when you make a dataset,
+your browser asks the lab to prepare the text. The dataset builder splits each new
+document into training and validation passages. The writer saves these on disk,
+ready for a later training run. Open **Read the Python** to compare the worked
+example with the lines that perform the split.
+
+## Where the code lives
+
+| Project folder | Its job in the lab |
+| --- | --- |
+| `web/src/` | React builds the screens that run in your browser. For example, the dataset form sends the source choices you made to the lab. |
+| `server/modellab/` | Python runs on the lab machine. The `datasets/` folder prepares text, `training/` runs the updates and `model/` contains the GPT calculations. |
+| `data/` | The default place on disk for saved inputs and results, including datasets and model checkpoints. The lab can use other storage locations you select. |
+
+A path such as `server/modellab/datasets/store.py` starts at the project folder.
+Here `datasets` names the part that manages datasets, and `store.py` is a file
+of Python code. **From line** gives the line number where the excerpt starts
+in that file.
+
 ## Models
 
 Given the tokens so far, calculate a score for each possible next token. Turn

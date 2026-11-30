@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
@@ -16,17 +17,23 @@ const POST = `POST /api/runs/${RUN}/one-step`;
 
 const gpt = { id: "gpt", name: "Text generator (GPT)", capabilities: ["generate"], explore_panels: [], abilities: ["walkthrough", "one_step"], settings: { presets: {}, fields: [] } } as KindInfo;
 
-// The excerpts each stage marks a line of: short, but with the lines the stages look for.
+// The actual loss excerpt guards against a stale forward-stage marker.
+const modelSource = readFileSync("../server/modellab/model/gpt.py", "utf8").split("\n");
+const lossStart = modelSource.indexOf("# [excerpt: loss]") + 1;
+const lossEnd = modelSource.indexOf("# [/excerpt]", lossStart);
+const lossSource = modelSource.slice(lossStart, lossEnd).join("\n").trimEnd();
+
+// Short fixtures for the other training stages.
 const code: Record<string, string> = {
   get_batch: "def get_batch(ids, batch_size, block_size, generator):\n    inputs = torch.stack(...)\n    targets = torch.stack(...)",
-  loss: "flat_logits = logits.view(B * T, V)\nloss = F.cross_entropy(flat_logits, flat_targets)",
+  loss: lossSource,
   training_step: "def compute_gradients(model, optimiser, inputs, targets):\n    loss.backward()\n    optimiser.step()",
   optimiser: 'groups = [\n    {"params": decayed, "weight_decay": weight_decay},\n    {"params": not_decayed, "weight_decay": 0.0},\n]',
   lr_schedule: "if step < warmup_steps:\n    return base_lr * step / warmup_steps\nreturn final_lr + (base_lr - final_lr) * shape",
   evaluate: "model.eval()\nwith torch.no_grad():",
 };
 const excerpts: FakeRoutes = Object.fromEntries(
-  Object.entries(code).map(([name, text]) => [`/api/source/${name}`, { body: { name, file: "server/modellab/training/loop.py", start_line: 100, code: text } }]),
+  Object.entries(code).map(([name, text]) => [`/api/source/${name}`, { body: { name, file: name === "loss" ? "server/modellab/model/gpt.py" : "server/modellab/training/loop.py", start_line: name === "loss" ? lossStart + 1 : 100, code: text } }]),
 );
 
 /** Answers each one-step request with `answer(request)`, remembering the requests. */
@@ -154,6 +161,15 @@ describe("One step", () => {
     // The stage's line of code is marked.
     const backward = screen.getByRole("region", { name: "3. Backward: the gradients" });
     expect(await within(backward).findByText(/line 101 marked/)).toBeInTheDocument();
+  });
+
+  it("marks the actual cross-entropy call in the GPT forward-stage excerpt", async () => {
+    const { all } = routes(() => ({ body: fromCheckpoint }));
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step?step=200&seed=1`);
+    const stage = await screen.findByRole("region", { name: "2. Forward: the loss" });
+    const source = await within(stage).findByRole("region", { name: /gpt.py/ });
+    expect(source.querySelector("code [aria-current]")).toHaveTextContent("F.cross_entropy(flat_logits, flat_targets)");
   });
 
   it("shades each target by its loss and reads one out when chosen", async () => {
