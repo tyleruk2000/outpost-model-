@@ -53,3 +53,7 @@ Independent secondary-page checks cover keyboard disclosures, Map layer selectio
 - Independent reviews covered shared guides, explanations, secondary pages, Train, root chart/tokeniser changes and both Chat server and interface. The archive regression and all reported review findings were resolved.
 
 Implementation is complete and reviewed. Deployment uses the frozen built candidate and preserves the owner's data. Outpost and the stopped Scotty service are unchanged. `lab-uop` remains a separate resource-report follow-up; later model projects are not part of this batch.
+
+## Local rollout
+
+Released implementation commit `bec6ee4` from the verified snapshot. The owner service is running on `http://127.0.0.1:8321` and `http://192.168.1.232:8321`. A real home-network browser opened Datasets, Train and Chat at 1694×1181 with zero errors or horizontal overflow; local HTTP returned 200. The check performed no dataset changes or message generation. Existing data was preserved. Tickets `lab-qax` and `lab-74c` are closed.
