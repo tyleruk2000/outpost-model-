@@ -89,3 +89,40 @@ cd server
 ```
 
 The final isolated rehearsal ran `server/.venv/bin/python /private/tmp/recorder-task5-fixture-tools.py` with only existing local images. Evidence is in `/private/tmp/modellab-task5-SYNTHETIC-0c3gp0z3/`. The grounded, follow-up, post-cancellation and tools-enabled responses all had HTTP 200, a terminal event in the raw protocol bytes, complete capture and a complete Outpost row. The tools-enabled request offered 12 tools and the constructed backend chose none. The two sessions verified 41 and 19 exchanges respectively, including the 101-byte cancelled response prefix. The four browser replay profiles and exact downloads passed. The before/after inventories were byte-identical. The backend replies in this rehearsal were synthetic. Real-model acceptance and the independent scoped recheck remain open.
+
+## Real Ollama acceptance — 30 November 2026
+
+The real-asset entry point completed successfully against reviewed commit
+`8e1c0dd578918d966569952d3b85a555f5b8ec3b`, with actual Qwen3 0.6B weights and the
+official installed Linux Ollama image. This supersedes the earlier pending-model
+status; the synthetic rehearsals above remain labelled as synthetic.
+
+Command: the documented `python -m scripts.recorder_acceptance` entry point, using
+helper `sha256:d4922b0e71796e683a8d25175cf4bf62563c9fbf696f662ebc7fd0371a587639`,
+Ollama `sha256:34220ba7ee5f8a51e697dd24d80500aa2dc886baaceb6a1b96725e8f7d31f2fc`,
+model `qwen3:0.6b`, and the read-only `/Users/tylerallen/.ollama/models` store.
+The frozen source and built UI were used, with their Python path explicitly set.
+No model or image pull occurs in this acceptance command.
+
+Evidence is private at
+`/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-real-recorder-p4we_yj_/`.
+`outcome.json` reports `passed: true` and an empty failure list. Both independently
+observed sockets matched the saved captures for 41 exchanges in the main session
+and 19 in the tools-enabled session. Before/after inventories are identical.
+
+| Check | Actual observation |
+| --- | --- |
+| Empty library | Outpost returned nothing-found and sent no generation request. |
+| Imported passage | The isolated instance extracted the synthetic lantern-locker document; real Qwen returned `[1] TURQUOISE-731.` and Outpost recorded the supplied source as used. |
+| Follow-up | A second native generation completed with the earlier conversation in its request. |
+| Stop and continue | An active native request was stopped. The 22,757-byte captured response prefix was incomplete and had no terminal event. No visible answer had yet been written; the test does not claim cancellation of visible prose. A subsequent turn completed. |
+| Tools | Outpost offered 12 real tool definitions. Qwen chose none on this question; tool execution by this model is not established. Its unsupported `[3]` text was preserved by the inspector, not presented as verified grounding. |
+| Restart and browser | A new private lab process reopened saved evidence. Light/dark at 390/1440 px checked identity, units, unavailable internals and exact raw/ZIP downloads. Keyboard submission and navigation passed with no page overflow. |
+| Isolation and cleanup | Both runs passed the network-isolation assertions; owned runtime resources were cleaned. Live Outpost was never contacted by the harness. Outpost source, container/image inventory and volume names match the baseline. The model directory was mounted read-only; a second full model-store hash was not part of the after-inventory. |
+
+The recorder slice already passed independent technical review and correction in
+`final-technical-rereview.md`; current model-format changes passed
+`model-assets-compat-rereview-1.md`. Current full gates: 2,248 server tests with five
+platform/opt-in skips, 1,010 web tests, typecheck/build and 19 browser journeys.
+This is evidence for these selected versions and conversations, not a guarantee of
+answer quality or every model's tool behaviour.
