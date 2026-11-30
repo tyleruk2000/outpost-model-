@@ -110,9 +110,12 @@ export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
       This imports selected text. Training starts separately on the Train screen.</p>
     <details><summary>How a passage reaches your dataset</summary>
       <LearningFlow label="From Outpost to the lab" steps={[
-        { label: "Connect and search", detail: "Check the library tools, then send your search words to Outpost." },
-        { label: "Select a result", detail: "Read the reply beneath that result. The lab saves the text here." },
-        { label: "Add and make", detail: "Add the passage, then make a dataset from that local copy. Outpost can be offline." },
+        { label: "Connect and search", detail: "Check the library tools, then send your search words to Outpost.",
+          why: "Search helps you find relevant passages in the library before choosing which text to collect." },
+        { label: "Select a result", detail: "Read the reply beneath that result. The lab saves the text here.",
+          why: "You can check the passage itself before deciding whether it belongs in your dataset." },
+        { label: "Add and make", detail: "Add the passage, then make a dataset from that local copy. Outpost can be offline.",
+          why: "The local copy keeps the chosen text available even if the library changes later." },
       ]} />
     </details>
     <form className="form-panel__form" onSubmit={event => { event.preventDefault(); connect(); }}>

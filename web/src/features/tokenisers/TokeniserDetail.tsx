@@ -67,10 +67,10 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
         <h2 className="section__title" id="tokeniser-purpose">A bridge from text to numbers</h2>
         <p>A tokeniser cuts text into pieces called tokens and gives each piece a number, its token id. A model uses those numbers to look up the pieces. An id is a label, not a score or a meaning.</p>
         <LearningFlow label="How text reaches a model" steps={[
-          { label: "Text", detail: "The words you type", visual: "text" },
-          { label: "Pieces", detail: "Characters or groups of bytes", visual: "pieces" },
-          { label: "Token ids", detail: "A number for each piece", visual: "lookup" },
-          { label: "Model", detail: "Uses the ids to predict the next piece", visual: "layers" },
+          { label: "Text", detail: "The text you type", why: "Your exact spelling and spaces determine what gets split.", visual: "text" },
+          { label: "Pieces", detail: "Characters or groups of bytes", why: "The model needs units it can read and predict one at a time.", visual: "pieces" },
+          { label: "Token ids", detail: "A number for each piece", why: "The saved vocabulary keeps each piece’s number consistent between training and use.", visual: "lookup" },
+          { label: "Model", detail: "Uses the ids to predict the next piece", why: "Each id selects learned numbers the model can use in its calculation.", visual: "layers" },
         ]} />
         <details><summary>How this tokeniser learned its pieces</summary>
         <p>{tokeniser.type === "char"

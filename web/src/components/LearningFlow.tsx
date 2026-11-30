@@ -19,7 +19,7 @@ const diagrams = {
   inspect: <><circle cx="19" cy="13" r="9"/><path d="m26 20 10 9M15 13h8"/></>,
 } as const;
 
-export interface FlowStep { label: string; detail: string; visual?: keyof typeof diagrams }
+export interface FlowStep { label: string; detail: string; why: string; visual?: keyof typeof diagrams }
 
 /** A reading-order diagram which also works without colour or a wide screen. */
 export function LearningFlow({ label, steps }: { label: string; steps: readonly FlowStep[] }) {
@@ -31,6 +31,7 @@ export function LearningFlow({ label, steps }: { label: string; steps: readonly 
       {step.visual ? <svg viewBox="0 0 44 32" className="learning-flow__image" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{diagrams[step.visual]}</svg> :
         <span className="learning-flow__number" aria-hidden="true">{index + 1}</span>}
       <strong>{step.label}</strong><span>{step.detail}</span>
+      {step.why && <span className="learning-flow__why"><b>Why?</b> {step.why}</span>}
       {index < steps.length - 1 && <span className="learning-flow__arrow" aria-hidden="true">→</span>}
     </li>)}</ol>
   </figure>;

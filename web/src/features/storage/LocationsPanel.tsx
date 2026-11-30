@@ -63,9 +63,12 @@ export function LocationsPanel() {
     <h2 className="section__title" id="locations-heading">Storage locations</h2>
     <p>A location is a folder on the computer running Model lab. It can also be a shared drive mounted on that computer, such as network-attached storage (NAS). Find the folder path on the computer running the server.</p>
     <LearningFlow label="Where the files go during training" steps={[
-      {label: "Source text", detail: "Your original documents. Read them in place or keep a separate copy when you add a dataset."},
-      {label: "Token file", detail: "A tokeniser turns text into numbered pieces. On Train, choose where to keep the file of numbers that supplies each batch."},
-      {label: "Saved weights", detail: "After updates, a run saves what it has learnt as checkpoints or snapshots. Choose their folder independently on Train."},
+      {label: "Source text", detail: "Your original documents. Read them in place or keep a separate copy when you add a dataset.",
+        why: "Reading in place saves space. A copy on another drive keeps the text available if you unplug the original." },
+      {label: "Token file", detail: "A tokeniser turns text into numbered pieces. On Train, choose where to keep the file of numbers that supplies each batch.",
+        why: "Training reads these numbers many times, so it can reuse the same file for each batch." },
+      {label: "Saved weights", detail: "After updates, a run saves what it has learnt as checkpoints or snapshots. Choose their folder independently on Train.",
+        why: "Each saved step lets you reopen the model as it was then and compare its predictions across training." },
     ]} />
     {query.isPending && <Loading label="Checking storage locations" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}

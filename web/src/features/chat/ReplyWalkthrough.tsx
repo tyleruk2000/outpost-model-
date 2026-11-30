@@ -28,8 +28,8 @@ function MeasuredPath({ trace }: { trace: TraceResult }) {
     <h3>Reconstructed from the saved weights</h3>
     <p>This calculates the last input position again, using the whole retained window. Rounding can differ from the original cached calculation.</p>
     <div className="reply-path__grid">
-      <div><h4>Look up the token</h4><p>{token && <><code>{exactText(token.text)}</code> has id {token.id}. </>}Its row of learned numbers begins here.</p><code>{vector(tokenVector)}</code>{tokenVector && <details><summary>See the token vector</summary><TraceValue value={tokenVector.output} /></details>}</div>
-      <div><h4>Add its position</h4><p>The last input is at position {trace.position}, counting from zero.</p><code>{vector(positionVector)}</code>{positionVector && <details><summary>See the position vector</summary><TraceValue value={positionVector.output} /></details>}</div>
+      <div><h4>Look up the token</h4><p>{token && <><code>{exactText(token.text)}</code> has id {token.id}. </>}The id selects the learned numbers the model uses for that piece of text.</p><code>{vector(tokenVector)}</code>{tokenVector && <details><summary>See the token vector</summary><TraceValue value={tokenVector.output} /></details>}</div>
+      <div><h4>{positionVector ? "Add its position" : "Position lookup switched off"}</h4><p>The last input is at position {trace.position}, counting from zero. {positionVector ? "Adding its position’s numbers lets the same token start differently in different places." : "The model uses the token’s numbers directly."}</p><code>{vector(positionVector)}</code>{positionVector && <details><summary>See the position vector</summary><TraceValue value={positionVector.output} /></details>}</div>
     </div>
     <details><summary>Follow one attention head through the layers</summary>
       <p>Each layer mixes information from earlier positions and the current one. These weights describe that mixing for head 1.</p>
@@ -75,15 +75,15 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
       <button type="button" className="button button--small" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
     </div>
     <ol className="reply-path__grid reply-path__stages" aria-label="Three stages of this decision">
-      <li><h3>Read the input</h3>{ids ? <><p>{formatCount(ids.length)} tokens fit. {formatCount(total - ids.length)} earlier tokens fell outside the window.</p>
+      <li><h3>Read the input</h3><p>The words leading up to a reply give it context. Only the pieces inside the model’s window can affect this guess.</p>{ids ? <><p>{formatCount(ids.length)} tokens fit. {formatCount(total - ids.length)} earlier tokens fell outside the window.</p>
         <details><summary>Read the formatted script and retained ids</summary><p>Conversation as formatted for this reply</p><pre>{reply.prompt}</pre>
           <p>Token ids in this step’s input order</p><pre>{ids.join(" ")}</pre></details>
         <span className="reply-path__value" aria-label="Last retained token id">Last input id {ids.at(-1)}</span></>
         : <p>The original server did not record the exact input window.</p>}</li>
-      <li><h3>Score the next piece</h3><p>The layers turn the input into one score for every possible next token.</p>
+      <li><h3>Score the next piece</h3><p>Several pieces could come next. The layers give each one a score so their chances can be compared.</p>
         {draw && Number.isFinite(draw.logit) && Number.isFinite(draw.base_prob) && <p>For <code>{exactText(step.token.text)}</code> the score was {draw.logit.toPrecision(4)}. Its probability before the settings was {formatProbability(draw.base_prob)}.</p>}
         {record && <p>Temperature {record.temperature} · {record.top_k ? `keep the top ${record.top_k}` : "keep all candidates"}.</p>}</li>
-      <li><h3>Choose and append</h3><p>Added <code>{exactText(step.token.text)}</code>, id {step.token.id}. If the reply continues, the next step reads it too.</p>
+      <li><h3>Choose and append</h3><p>Choosing one piece turns the possible endings into the next part of this reply. Added <code>{exactText(step.token.text)}</code>, id {step.token.id}. If the reply continues, the next step reads it too.</p>
         {draw && Number.isFinite(draw.prob) && <p>{draw.forced ? "This step used a forced token." : `Its chance after the settings was ${formatProbability(draw.prob)}.`}</p>}
         {index === reply.steps.length - 1 && <p>{end}</p>}</li>
     </ol>

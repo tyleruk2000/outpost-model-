@@ -57,3 +57,11 @@ Implementation is complete and reviewed. Deployment uses the frozen built candid
 ## Local rollout
 
 Released implementation commit `bec6ee4` from the verified snapshot. The owner service is running on `http://127.0.0.1:8321` and `http://192.168.1.232:8321`. A real home-network browser opened Datasets, Train and Chat at 1694×1181 with zero errors or horizontal overflow; local HTTP returned 200. The check performed no dataset changes or message generation. Existing data was preserved. Tickets `lab-qax` and `lab-74c` are closed.
+
+## Follow-up: why each stage exists (`lab-c6h`)
+
+The owner requested another review with a reason at every stage. Added short visible purpose statements to all shared LearningFlow stages: the eleven page guides, twelve lessons, tokeniser detail, paired experiments, checkpoint calculations, n-gram fitting and probabilities, storage locations and Outpost passage collection. The nested training diagrams and Chat decisions also explain purpose. Chat's detailed calculation view has an exhaustive mapping for all 21 actual trace operations, including disabled-residual alternatives. `FlowStep.why` is required so future callers cannot silently omit the explanation.
+
+Independent review checked all trace IDs against the server, the architecture switches and the gradient/update explanations. It corrected Chat wording that could have implied training scores only one position at once, and clarified that loss measures prediction penalty rather than a distance to a correct model. Reasons stay beside their stages without requiring hover or an extra disclosure. README and the dataset screenshot were refreshed. Verification and local rollout are recorded below after completion.
+
+Follow-up verification: 2,409 server tests passed (five skips); 1,062 interface tests passed; type checking and production build passed. All 22 browser journeys passed. The 100 route/viewport review again reported zero errors and zero horizontal overflow. Sources: `/private/tmp/modellab-why-{server,web,types,build}.log`, `/private/tmp/modellab-model-assets-browser-s8gop_u8` and `/private/tmp/modellab-desktop-why-j8wVFQ`. Product files were compared with the tested candidate before committing.

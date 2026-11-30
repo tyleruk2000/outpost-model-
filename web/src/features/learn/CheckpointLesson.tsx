@@ -33,9 +33,12 @@ function CalculationResult({ result }: { result: NeuronCalculation }) {
     <TokenStrip tokens={result.tokens} selected={position} label="Retained prompt tokens" />
     <p>{result.uses_layer_norm ? "The block normalised this token’s numbers after attention." : "This run switched off layer normalisation, so the neuron reads the numbers after attention directly."}</p>
     <LearningFlow label="Follow the calculation" steps={[
-      { label: "Multiply and sum", detail: `Each of the ${dimensions.input_width} inputs has its own weight. The products add to ${compact(result.weighted_sum)}.` },
-      { label: "Add the bias", detail: `Bias ${compact(result.bias)}. The model’s linear result is ${compact(result.pre_activation)}.` },
-      { label: "Apply GELU", detail: `The curve transforms that result into the neuron’s output, ${compact(result.activation)}.` },
+      { label: "Multiply and sum", detail: `Each of the ${dimensions.input_width} inputs has its own weight. The products add to ${compact(result.weighted_sum)}.`,
+        why: "The weights let some inputs matter more than others. A negative weight reverses the sign of its input." },
+      { label: "Add the bias", detail: `Bias ${compact(result.bias)}. The model’s linear result is ${compact(result.pre_activation)}.`,
+        why: "The neuron can learn a starting value even when its weighted inputs add up to zero." },
+      { label: "Apply GELU", detail: `The curve transforms that result into the neuron’s output, ${compact(result.activation)}.`,
+        why: "The curve dampens negative values and lets large positive ones through. A straight line cannot do both." },
     ]} />
     <figure className="neuron-bars">
       <figcaption><strong>Largest contributions to the sum</strong><br />{largest.length} of {products.length} products, ordered by size. Negative values extend left of zero and positive values extend right.</figcaption>
@@ -59,10 +62,14 @@ function CalculationResult({ result }: { result: NeuronCalculation }) {
     </details>
     <h4>From one neuron to the whole layer</h4>
     <LearningFlow label={`Feed-forward network (MLP) in layer ${layer} of this GPT`} steps={[
-      { label: "One token", detail: `${dimensions.input_width} input numbers reach every neuron at this position.` },
-      { label: "A layer of neurons", detail: `Each of the ${dimensions.neurons} neurons uses its own weight row and bias, then applies GELU.` },
-      { label: "Mix the outputs", detail: `A second set of weights mixes those ${dimensions.neurons} outputs back into ${dimensions.input_width} numbers.` },
-      { label: "Pass them on", detail: result.uses_residual ? "This block adds those numbers to the running token representation." : "This run disabled residual connections. Those numbers replace the running token representation." },
+      { label: "One token", detail: `${dimensions.input_width} input numbers reach every neuron at this position.`,
+        why: "Working one position at a time keeps the update attached to the token it describes." },
+      { label: "A layer of neurons", detail: `Each of the ${dimensions.neurons} neurons uses its own weight row and bias, then applies GELU.`,
+        why: "Different weights let each neuron respond to a different combination of the same inputs." },
+      { label: "Mix the outputs", detail: `A second set of weights mixes those ${dimensions.neurons} outputs back into ${dimensions.input_width} numbers.`,
+        why: "Several neurons can contribute to each number that later calculations will use." },
+      { label: "Pass them on", detail: result.uses_residual ? "This block adds those numbers to the running token representation." : "This run disabled residual connections. Those numbers replace the running token representation.",
+        why: result.uses_residual ? "The earlier values still have a direct path through the block, alongside the new contribution." : "Later calculations now depend on the mixed outputs because the earlier values have no direct path around this block." },
     ]} />
     <p>Try changing the last word of your prompt and pressing Calculate again. With the same saved step, layer and neuron, compare a weight, its input and the final output. Which stayed the same?</p>
     <details onToggle={event => setShowCode(event.currentTarget.open)}><summary>Read the model’s feed-forward code</summary>

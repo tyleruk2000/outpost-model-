@@ -84,3 +84,6 @@
     transform: translateX(50%) rotate(135deg);
   }
 }
+
+.learning-flow__why { padding-block-start: var(--space-2); }
+.learning-flow__why b { color: var(--section-accent); font-weight: var(--weight-medium); }

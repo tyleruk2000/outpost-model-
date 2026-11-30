@@ -19,9 +19,12 @@ function CountResult({ result }: { result: Inspection }) {
       i >= retained ? { step: 6, note: "Used as history" } : { step: null, note: "Outside the history" })} />
     <p>History used, in order: <strong>{result.history_ids.join(", ")}</strong>. Each box above shows a token and its ID. ␣ marks a space and ↵ a new line.</p>
     <LearningFlow label={'Chance of ' + visibleText(result.candidate_text) + ' (ID ' + result.candidate_id + ')'} steps={[
-      { label: "Count the observations", detail: `This token followed the history ${result.candidate_count} times out of ${result.row_total} observed next tokens.` },
-      { label: "Give every token a share", detail: `For this token: ${result.candidate_count} + ${result.alpha} = ${result.numerator}. For the whole row: ${result.row_total} + ${result.alpha} × ${result.vocab_size} = ${result.denominator}.` },
-      { label: "Divide by the row total with smoothing", detail: `${result.numerator} / ${result.denominator} ≈ ${percentage(result.probability)}. Every token uses this same denominator.` },
+      { label: "Count the observations", detail: `This token followed the history ${result.candidate_count} times out of ${result.row_total} observed next tokens.`,
+        why: "A token can be common overall yet rare after these particular pieces." },
+      { label: "Give every token a share", detail: `For this token: ${result.candidate_count} + ${result.alpha} = ${result.numerator}. For the whole row: ${result.row_total} + ${result.alpha} × ${result.vocab_size} = ${result.denominator}.`,
+        why: "A token never seen after this history can still come next. The added share gives it a chance." },
+      { label: "Divide by the row total with smoothing", detail: `${result.numerator} / ${result.denominator} ≈ ${percentage(result.probability)}. Every token uses this same denominator.`,
+        why: "This turns the counts into chances that add up to 100% across the vocabulary." },
     ]} />
     {result.row_total === 0 && <p>This history never occurred before a training target. Every token has the same chance, 1 / {result.vocab_size}.</p>}
     {result.row_total > 0 && result.candidate_count === 0 && <p>This row exists, but the selected token never followed it. All of its probability comes from smoothing.</p>}

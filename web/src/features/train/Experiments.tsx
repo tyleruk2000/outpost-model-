@@ -374,9 +374,9 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
     <div className="experiments">
       <div className="experiments__pickers">
         <LearningFlow label="How to compare two runs" steps={[
-          { visual: "adjust", label: "Baseline", detail: "Train the starting setup first." },
-          { visual: "repeat", label: "Variant", detail: "Use the same text with one change." },
-          { visual: "compare", label: "Compare", detail: "See what changed in the results." },
+          { visual: "adjust", label: "Baseline", detail: "Train the starting setup first.", why: "Its results give you a reference for the second run." },
+          { visual: "repeat", label: "Variant", detail: "Use the same text with one change.", why: "Holding the examples steady helps isolate the effect of that change." },
+          { visual: "compare", label: "Compare", detail: "See what changed in the results.", why: "The measured difference helps you answer the experiment’s question." },
         ]} />
         <div className="experiments__fields">
           <label className="experiments__field" htmlFor={`${pickerId}-dataset`}>

@@ -156,6 +156,7 @@ flowchart LR
 | Is training improving its predictions? | Open **Runs**, then choose an individual run. Its loss chart compares prediction penalties on practice text and held-back text. Read samples too; a lower loss does not establish factual accuracy. |
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
 
+Each visual learning stage includes a short **Why?** explanation of its purpose.
 The desktop layout keeps the first action near the process diagram. Full explanations,
 worked examples and colour-highlighted Python are available in labelled expandable
 sections. Diagrams use text labels as well as colour; their controls work by keyboard.

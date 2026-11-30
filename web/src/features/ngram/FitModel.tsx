@@ -47,9 +47,12 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
   return <section className="ngram-section" aria-labelledby="fit-heading">
     <h2 id="fit-heading">Fit a count table</h2>
     <LearningFlow label="What fitting saves" steps={[
-      { label: "Read the training text", detail: "The fixed tokeniser turns the complete training split into an ordered stream of token IDs." },
-      { label: "Move one token along", detail: "At each position, look back one token for a bigram or up to two for a trigram. The name includes the next token." },
-      { label: "Add one to the count", detail: "Each history has a row. Add one beside the token that actually followed it. Save those rows and the tokeniser." },
+      { label: "Read the training text", detail: "The fixed tokeniser turns the complete training split into an ordered stream of token IDs.",
+        why: "Keeping the pieces in order preserves which ones actually followed each other." },
+      { label: "Move one token along", detail: "At each position, look back one token for a bigram or up to two for a trigram. The name includes the next token.",
+        why: "Overlapping examples count too. In the sequence of IDs 4, 4, 4, the pair 4, 4 appears twice." },
+      { label: "Add one to the count", detail: "Each history has a row. Add one beside the token that actually followed it. Save those rows and the tokeniser.",
+        why: "The model uses these counts to estimate which token is likely to come after this history." },
     ]} />
     <p>The lab makes one pass on the CPU. Blank lines between documents are ordinary tokens, so a history can cross a document boundary. The validation text stays separate for scoring later.</p>
     {failure ? <ErrorState error={failure.error} retry={() => void failure.refetch()} /> : queries.some(q => q.isPending) ? <Loading label="Loading fit inputs" /> : <>

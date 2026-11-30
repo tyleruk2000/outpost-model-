@@ -14,80 +14,80 @@ const lessons = guide.split(/^## /m).slice(1).map(section => {
   return { title: title!.trim(), id: title!.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"), body: body.join("\n").trim() };
 });
 
-type LessonStage = [visual: NonNullable<FlowStep["visual"]>, label: string, detail: string];
+type LessonStage = [visual: NonNullable<FlowStep["visual"]>, label: string, detail: string, why: string];
 const flows: Record<string, LessonStage[]> = {
   "start-here": [
-    ["text", "Prepare", "Choose example text"],
-    ["adjust", "Learn", "Adjust a small model"],
-    ["inspect", "Inspect", "Follow its calculations"],
-    ["compare", "Experiment", "Change one thing and compare"],
+    ["text", "Prepare", "Choose example text", "The examples determine which patterns the model can practise."],
+    ["adjust", "Learn", "Adjust a small model", "Practice gives the model a way to improve its next-token guesses."],
+    ["inspect", "Inspect", "Follow its calculations", "You can trace a prediction back to the numbers behind it."],
+    ["compare", "Experiment", "Change one thing and compare", "A single change is easier to link to its effects."],
   ],
   "data-training-and-validation": [
-    ["text", "Sources", "Text you selected"],
-    ["layers", "Preparation", "Read and clean"],
-    ["adjust", "Training", "Practise and update"],
-    ["compare", "Validation", "Check without updates"],
+    ["text", "Sources", "Text you selected", "Your sources determine the language and topics in the examples."],
+    ["layers", "Preparation", "Read and clean", "This determines which parts of the source become examples."],
+    ["adjust", "Training", "Practise and update", "Each actual next token gives the model an answer to learn from."],
+    ["compare", "Validation", "Check without updates", "Held-back text shows how well that practice carries over."],
   ],
   "text-and-tokenisation": [
-    ["text", "Text", "Keep spaces and punctuation"],
-    ["pieces", "Pieces", "Characters or learned byte groups"],
-    ["lookup", "Token IDs", "Look up the saved vocabulary"],
-    ["append", "Decode", "Join the pieces in order"],
+    ["text", "Text", "Keep spaces and punctuation", "A single space can change which piece comes next."],
+    ["pieces", "Pieces", "Characters or learned byte groups", "The model needs units it can predict one at a time."],
+    ["lookup", "Token IDs", "Look up the saved vocabulary", "A consistent ID lets the model find the same piece again."],
+    ["append", "Decode", "Join the pieces in order", "Decoding turns the model’s numbered predictions into readable text."],
   ],
   embeddings: [
-    ["pieces", "Token ID", "Choose a row"],
-    ["lookup", "Learned table", "One vector per token"],
-    ["scores", "Vector", "A list of numbers"],
-    ["layers", "Model layers", "Calculate with the list"],
+    ["pieces", "Token ID", "Choose a row", "The ID points straight to this token’s learned numbers."],
+    ["lookup", "Learned table", "One vector per token", "Training can adjust how each token is represented."],
+    ["scores", "Vector", "A list of numbers", "Several numbers can capture different patterns in a token’s use."],
+    ["layers", "Model layers", "Calculate with the list", "The layers combine those patterns with the surrounding text."],
   ],
   "neurons-and-neural-networks": [
-    ["pieces", "Inputs", "Numbers from data or a previous layer"],
-    ["scores", "Weighted sum", "Multiply each input by its weight and add the products"],
-    ["append", "Add the bias", "Shift the weighted sum by a learned number"],
-    ["adjust", "Apply GELU", "Bend the result with a smooth curve"],
-    ["layers", "Next layer", "Combine many neuron outputs"],
+    ["pieces", "Inputs", "Numbers from data or a previous layer", "These give the neuron signals it can respond to."],
+    ["scores", "Weighted sum", "Multiply each input by its weight and add the products", "The weights control how strongly each signal contributes."],
+    ["append", "Add the bias", "Shift the weighted sum by a learned number", "A bias lets the neuron respond at different input levels."],
+    ["adjust", "Apply GELU", "Bend the result with a smooth curve", "The curve lets stacked layers learn more than a straight-line rule."],
+    ["layers", "Next layer", "Combine many neuron outputs", "A later layer can recognise combinations of simpler patterns."],
   ],
   "attention-and-the-transformer": [
-    ["scores", "Token vectors", "Learned representations"],
-    ["lookup", "Attention", "Mix information between positions"],
-    ["layers", "Feed-forward", "Transform each position"],
-    ["append", "Residual addition", "Add to the running representation"],
+    ["scores", "Token vectors", "Learned representations", "Attention compares these numbers to decide which positions to draw from."],
+    ["lookup", "Attention", "Mix information between positions", "Earlier words can change what a later word means in context."],
+    ["layers", "Feed-forward", "Transform each position", "The model can pick out patterns in the mixed information."],
+    ["append", "Residual addition", "Add to the running representation", "Later layers get both the earlier information and the new contribution."],
   ],
   "loss-and-evaluation": [
-    ["scores", "Prediction", "Chances of possible answers"],
-    ["text", "Known answer", "Actual next token in the example"],
-    ["compare", "Loss", "Penalty for that prediction"],
-    ["inspect", "Compare", "Same evaluation, different saved steps"],
+    ["scores", "Prediction", "Chances of possible answers", "The model can express uncertainty when several pieces could follow."],
+    ["text", "Known answer", "Actual next token in the example", "The text itself supplies the answer for checking the prediction."],
+    ["compare", "Loss", "Penalty for that prediction", "Giving the actual token a smaller chance earns a larger penalty."],
+    ["inspect", "Compare", "Same evaluation, different saved steps", "A shared check shows whether predictions improved as training progressed."],
   ],
   "backpropagation-and-training": [
-    ["layers", "Forward pass", "Make a prediction"],
-    ["compare", "Loss", "Measure the error"],
-    ["repeat", "Backward pass", "Calculate gradients"],
-    ["adjust", "Optimiser", "Update weights and repeat"],
+    ["layers", "Forward pass", "Make a prediction", "A guess gives the model something to check against the text."],
+    ["compare", "Loss", "Measure the error", "This gives training one measure of how poorly its guesses matched the examples."],
+    ["repeat", "Backward pass", "Calculate gradients", "A gradient tells how a small weight change would affect the loss."],
+    ["adjust", "Optimiser", "Update weights and repeat", "Small adjustments let the next batch benefit from earlier examples."],
   ],
   "cpus-gpus-and-memory": [
-    ["save", "Disk", "Saved text and checkpoints"],
-    ["lookup", "Working memory", "Weights and calculation data"],
-    ["layers", "Processor", "CPU or GPU runs operations"],
-    ["record", "Measurements", "Time, memory and throughput"],
+    ["save", "Disk", "Saved text and checkpoints", "A saved checkpoint lets you reopen a model after training stops."],
+    ["lookup", "Working memory", "Weights and calculation data", "The current inputs and results need space while training runs."],
+    ["layers", "Processor", "CPU or GPU runs operations", "Its speed helps determine how long each training step takes."],
+    ["record", "Measurements", "Time, memory and throughput", "These readings help explain a slow run or a memory limit."],
   ],
   "inference-and-generation": [
-    ["text", "Prompt", "Input tokens"],
-    ["layers", "Saved model", "Calculate next-token chances"],
-    ["scores", "Sampling", "Choose a token"],
-    ["append", "Continuation", "Append it, repeat or stop"],
+    ["text", "Prompt", "Input tokens", "The prompt tells the model what text it is continuing."],
+    ["layers", "Saved model", "Calculate next-token chances", "The learned weights make some continuations more likely than others."],
+    ["scores", "Sampling", "Choose a token", "The reply needs one actual piece from the possible choices."],
+    ["append", "Continuation", "Append it, repeat or stop", "Each new piece changes the input for the next choice."],
   ],
   "build-a-real-document-assistant": [
-    ["chat", "Question", "From your application"],
-    ["inspect", "Retrieval or tools", "Find relevant information"],
-    ["layers", "Model server", "Generate from the assembled input"],
-    ["text", "Answer", "Show sources and handle failures"],
+    ["chat", "Question", "From your application", "The question tells the application what to search for."],
+    ["inspect", "Retrieval or tools", "Find relevant information", "A passage or tool result gives the model evidence for this question."],
+    ["layers", "Model server", "Generate from the assembled input", "The model can phrase a response using the question and its evidence."],
+    ["text", "Answer", "Show sources and handle failures", "People can check a claim against the passage that supports it."],
   ],
   "other-kinds-of-models-and-what-comes-next": [
-    ["chat", "Task", "What should the system do?"],
-    ["text", "Examples", "Inputs and any target outputs"],
-    ["adjust", "Objective", "What counts as better?"],
-    ["compare", "Evaluation", "Test the result on the actual task"],
+    ["chat", "Task", "What should the system do?", "A clear task tells you whether to predict a label, a number or text."],
+    ["text", "Examples", "Inputs and any target outputs", "The model needs examples that represent the situations it will face."],
+    ["adjust", "Objective", "What counts as better?", "The objective guides which changes training rewards."],
+    ["compare", "Evaluation", "Test the result on the actual task", "A realistic check reveals mistakes that a training score can hide."],
   ],
 };
 const destinations: Record<string, { href: string; label: string }> = {
@@ -116,7 +116,7 @@ export function LearningPath() {
     previousLesson.current = lesson.id;
   }, [lesson.id]);
   const destination = destinations[lesson.id];
-  const steps = (flows[lesson.id] ?? []).map(([visual, label, detail]) => ({ visual, label, detail }));
+  const steps = (flows[lesson.id] ?? []).map(([visual, label, detail, why]) => ({ visual, label, detail, why }));
   const paragraphEnd = lesson.body.indexOf("\n\n");
   const definition = paragraphEnd < 0 ? lesson.body : lesson.body.slice(0, paragraphEnd);
   const reading = paragraphEnd < 0 ? "" : lesson.body.slice(paragraphEnd + 2);
