@@ -1,7 +1,12 @@
 import type { InputHTMLAttributes } from "react";
 import type { DatasetSource } from "../../api/types";
 
-export type AddSource = (source: DatasetSource, label: string) => void;
+export interface OutpostPassage {
+  endpoint: string; passage_id: number; receipt_id: string; heading: string; text: string;
+}
+
+export type AddSource = (source: DatasetSource, label: string, passage?: OutpostPassage) => void;
+export interface SourcePickerProps { onAdd: AddSource; addedPassages: OutpostPassage[] }
 
 export function SourceField({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   return <label className="field"><span className="field__label">{label}</span><input className="field__input" {...props} /></label>;

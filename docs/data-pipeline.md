@@ -43,14 +43,16 @@ at the displayed endpoint.
 **Search** sends your words to Outpost. It returns excerpts from up to 30
 matching passages in indexed documents and notes, six per page.
 
-**Read passage** asks for one numbered result and shows its complete tool reply.
+Select a search result to preview its complete tool reply beneath that result.
 Outpost may shorten long passages. The lab keeps the returned heading, text and
-any shortening notice. **Add passage** adds that saved copy to the dataset.
+any shortening notice. Choose **Add passage** above the preview to add the saved
+copy to your sources. The result shows **Added** until you remove that source.
 You can repeat the search and add individual passages in reading order.
 This interface provides search and passage reading. For a collection on disk,
 choose **Read a local folder**.
 
-**Make dataset** uses the saved passage even after Outpost goes offline. The
+Enter a dataset name and choose **Make dataset**. The lab uses the saved
+passage even after Outpost goes offline. The
 source records the endpoint, passage number, returned heading, capture time,
 raw UTF-8 byte count and SHA-256. Cleaning and splitting act on the copy.
 Outpost supplies no original file identity or licence in its tool reply.

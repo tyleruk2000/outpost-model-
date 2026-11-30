@@ -10,7 +10,7 @@ import { UploadSources } from "./UploadSources";
 import { locationsQuery } from "../storage/locations";
 import { defaultSourceQuery } from "./queries";
 
-import { type AddSource, ColumnField, SourceField, columnFrom } from "./SourceFields";
+import { type AddSource, type SourcePickerProps, ColumnField, SourceField, columnFrom } from "./SourceFields";
 
 const sourceNames = {
   folder: "Folder", sample: "Built-in sample", text: "Paste text", upload: "Upload files",
@@ -172,7 +172,7 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   </form>;
 }
 
-function OutpostSource({ onAdd }: { onAdd: AddSource }) {
+function OutpostSource({ onAdd, addedPassages }: SourcePickerProps) {
   const [mode, setMode] = useState("address");
   return <>
     <label className="field"><span className="field__label">Outpost source</span>
@@ -181,11 +181,11 @@ function OutpostSource({ onAdd }: { onAdd: AddSource }) {
         <option value="folder">Read a local folder</option>
       </select>
     </label>
-    {mode === "address" ? <OutpostMcpSource onAdd={onAdd} /> : <LocalSource kind="outpost" onAdd={onAdd} />}
+    {mode === "address" ? <OutpostMcpSource onAdd={onAdd} addedPassages={addedPassages} /> : <LocalSource kind="outpost" onAdd={onAdd} />}
   </>;
 }
 
-export function Sources({ onAdd }: { onAdd: AddSource }) {
+export function Sources({ onAdd, addedPassages }: SourcePickerProps) {
   const [hub, setHub] = useState(false);
   const [kind, setKind] = useState<Kind>("folder");
   const group = useId();
@@ -216,7 +216,7 @@ export function Sources({ onAdd }: { onAdd: AddSource }) {
         </select>
       </label>
       {kind === "url" || kind === "public" ? <RemoteSource key={kind} kind={kind} onAdd={onAdd} />
-        : kind === "outpost" ? <OutpostSource onAdd={onAdd} />
+        : kind === "outpost" ? <OutpostSource onAdd={onAdd} addedPassages={addedPassages} />
         : kind === "upload" ? <UploadSources onAdd={onAdd} /> : <LocalSource key={kind} kind={kind} onAdd={onAdd} />}
       </div>}
     </div>

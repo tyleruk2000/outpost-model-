@@ -6,6 +6,7 @@ import { ErrorState } from "../../components/StateViews";
 import { cleaningFrom, DatasetCleaning } from "./DatasetCleaning";
 import { validateHubSource } from "./HubSource";
 import { createDataset, datasetsQuery } from "./queries";
+import type { OutpostPassage } from "./SourceFields";
 import { Sources } from "./Sources";
 import "./sources.css";
 
@@ -17,11 +18,16 @@ export interface NewDatasetFormProps {
 export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   const client = useQueryClient();
   const [name, setName] = useState("");
-  const [entries, setEntries] = useState<{ key: number; source: DatasetSource; label: string }[]>([]);
+  const [entries, setEntries] = useState<{ key: number; source: DatasetSource; label: string; passage?: OutpostPassage }[]>([]);
   const [privacyChoice, setPrivacyChoice] = useState<boolean | null>(null);
   const privateByDefault = entries.some(entry => entry.source.type === "outpost_mcp");
   const sequence = useRef(0);
   const titleId = useId();
+  const nameId = useId();
+  const missingId = useId();
+  const missing = !entries.length
+    ? (name.trim() ? "Add a source." : "Enter a dataset name and add a source.")
+    : (name.trim() ? "" : "Enter a dataset name.");
   const [lastAction, setLastAction] = useState("");
   const create = useMutation({
     // A reconnect must never replay a request to an outside host.
@@ -47,16 +53,16 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   return <section className="dataset-builder" aria-labelledby={titleId}>
     <h2 className="form-panel__title" id={titleId}>New dataset</h2>
     <fieldset className="dataset-builder__body" disabled={create.isPending}><legend className="visually-hidden">Dataset settings</legend>
-      <Sources onAdd={(source, label) => {
+      <Sources addedPassages={entries.flatMap(entry => entry.passage ? [entry.passage] : [])} onAdd={(source, label, passage) => {
         const key = sequence.current++;
-        setEntries(current => [...current, { key, source, label }]);
+        setEntries(current => [...current, { key, source, label, passage }]);
         setLastAction(`Added ${label}.`);
         create.reset();
       }} />
       <form className="form-panel__form" onSubmit={submit} onChange={() => { if (create.isError) create.reset(); }}>
-        <label className="field"><span className="field__label">Name</span>
-          <input className="field__input" type="text" value={name} placeholder="Outpost docs" required
-            onChange={event => setName(event.target.value)} /></label>
+        <div className="field"><span className="field__label"><label htmlFor={nameId}>Name</label> (required)</span>
+          <input className="field__input" id={nameId} type="text" value={name} placeholder="Enter a dataset name" required
+            onChange={event => setName(event.target.value)} /></div>
         <h3>Sources in reading order</h3>
         {entries.length === 0 ? <p className="field__help">Add a source to start your dataset.</p> :
           <ol className="source-list" aria-label="Sources in reading order">{entries.map(entry => <li key={entry.key}><span>{entry.label}</span>{" "}
@@ -74,8 +80,9 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
           exporting or serving a model trained on notes. To check your own model, try Surprise on a passage or prompt with the start of a note.</p>
         {entries.some(item => ["url", "public", "hub", "site"].includes(item.source.type)) &&
           <p className="note">Make dataset contacts the listed online sources. For Hugging Face it checks the selection again before fetching the chosen files.</p>}
+        {missing && <p className="field__help" id={missingId}>{missing}</p>}
         <div className="form-panel__actions">
-          <button className="button button--primary" disabled={create.isPending || !name.trim() || !entries.length}>
+          <button className="button button--primary" disabled={create.isPending || Boolean(missing)} aria-describedby={missing ? missingId : undefined}>
             {create.isPending ? "Making dataset…" : "Make dataset"}</button>
           <button className="button" type="button" onClick={onCancel}>Cancel</button>
         </div>

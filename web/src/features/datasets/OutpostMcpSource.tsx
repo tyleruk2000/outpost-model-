@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { LearningFlow } from "../../components/LearningFlow";
 import { ErrorState } from "../../components/StateViews";
-import { type AddSource, SourceField } from "./SourceFields";
+import { type OutpostPassage, type SourcePickerProps, SourceField } from "./SourceFields";
 
 interface Hit { passage_id: number; kind: string; label: string; excerpt: string; display_text?: string }
 interface Results { results: Hit[]; next_page: number | null }
-interface Preview { receipt_id: string; passage_id: number; heading: string; text: string }
 
 /** Show the same direct destination the server accepts, before making any request. */
 function canonicalEndpoint(entered: string): string | null {
@@ -39,12 +38,14 @@ function canonicalEndpoint(entered: string): string | null {
   }
 }
 
-export function OutpostMcpSource({ onAdd }: { onAdd: AddSource }) {
+export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
   const [address, setAddress] = useState("");
   const [endpoint, setEndpoint] = useState("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [preview, setPreview] = useState<OutpostPassage | null>(null);
+  const selectedButton = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [pending, setPending] = useState("");
   const active = useRef<AbortController | null>(null);
@@ -55,6 +56,12 @@ export function OutpostMcpSource({ onAdd }: { onAdd: AddSource }) {
     active.current = null;
     setPending("");
     setError(null);
+  }
+
+  function closePreview() {
+    cancel();
+    setSelected(null);
+    setPreview(null);
   }
 
   async function action<T>(operation: string, body: object, status: string, accept: (value: T) => void) {
@@ -77,7 +84,7 @@ export function OutpostMcpSource({ onAdd }: { onAdd: AddSource }) {
 
   function connect() {
     if (!destination) return;
-    setEndpoint(""); setResults(null); setPreview(null);
+    closePreview(); setEndpoint(""); setResults(null);
     void action<{ endpoint: string; available: boolean }>("connect", { address: destination }, "Connecting to Outpost…", reply => {
       if (reply.available) setEndpoint(reply.endpoint);
       else setError(new Error("Outpost answered, but its library search and passage tools are unavailable."));
@@ -85,13 +92,15 @@ export function OutpostMcpSource({ onAdd }: { onAdd: AddSource }) {
   }
 
   function search(page: number) {
-    setResults(null); setPreview(null);
+    closePreview(); setResults(null);
     void action<Results>("search", { address: endpoint, query: query.trim(), page }, "Searching the library…", setResults);
   }
 
-  function read(passage: number) {
-    setPreview(null);
-    void action<Preview>("read", { address: endpoint, passage_id: passage }, "Reading the selected passage…", setPreview);
+  function read(passage: number, added?: OutpostPassage) {
+    setSelected(passage);
+    setPreview(added ?? null);
+    if (added) { cancel(); return; }
+    void action<OutpostPassage>("read", { address: endpoint, passage_id: passage }, "Reading the selected passage…", setPreview);
   }
 
   const entered = address.trim();
@@ -102,14 +111,14 @@ export function OutpostMcpSource({ onAdd }: { onAdd: AddSource }) {
     <details><summary>How a passage reaches your dataset</summary>
       <LearningFlow label="From Outpost to the lab" steps={[
         { label: "Connect and search", detail: "Check the library tools, then send your search words to Outpost." },
-        { label: "Read a result", detail: "See the whole reply Outpost sent. The lab saves it here." },
+        { label: "Select a result", detail: "Read the reply beneath that result. The lab saves the text here." },
         { label: "Add and make", detail: "Add the passage, then make a dataset from that local copy. Outpost can be offline." },
       ]} />
     </details>
     <form className="form-panel__form" onSubmit={event => { event.preventDefault(); connect(); }}>
       <SourceField label="Outpost address" placeholder="http://192.168.1.10:8080" value={address} maxLength={256}
         spellCheck={false} onChange={event => {
-          cancel(); setAddress(event.target.value); setEndpoint(""); setQuery(""); setResults(null); setPreview(null);
+          closePreview(); setAddress(event.target.value); setEndpoint(""); setQuery(""); setResults(null);
         }} />
       <p className="field__help">{destination ? `Connect checks the library tools at ${destination}.`
         : entered ? "Enter a supported local address with an optional port and /mcp."
@@ -120,35 +129,55 @@ export function OutpostMcpSource({ onAdd }: { onAdd: AddSource }) {
       <p role="status">Connected to {endpoint}</p>
       <form className="form-panel__form" onSubmit={event => { event.preventDefault(); search(1); }}>
         <SourceField label="Search words" value={query} maxLength={200} onChange={event => {
-          cancel(); setQuery(event.target.value); setResults(null); setPreview(null);
+          closePreview(); setQuery(event.target.value); setResults(null);
         }} />
         <p className="field__help">Search finds up to 30 matching passages, six at a time. Outpost can shorten long passages.
           Its search and read tools do not export the whole library.</p>
         <button className="button" type="submit" disabled={!query.trim() || Boolean(pending)}>Search</button>
       </form>
     </>}
-    {pending && <div><p role="status">{pending}</p><button type="button" className="button" onClick={cancel}>Cancel request</button></div>}
-    {error && <ErrorState error={error} />}
+    {pending && selected === null && <div><p role="status">{pending}</p><button type="button" className="button" onClick={cancel}>Cancel request</button></div>}
+    {error && selected === null && <ErrorState error={error} />}
     {results && (results.results.length ? <>
-      <ul className="source-list">{results.results.map(hit => <li key={hit.passage_id}>
-        {hit.display_text !== undefined ? <p>{hit.display_text}</p> : <>
-          <strong>{hit.label}</strong> · {hit.kind}
-          <p>{hit.excerpt}</p>
-        </>}
-        <button type="button" className="button" disabled={Boolean(pending)} onClick={() => read(hit.passage_id)}>Read passage {hit.passage_id}</button>
-      </li>)}</ul>
+      <p className="field__help">Select a result to preview the passage and add it to your sources.</p>
+      <ul className="outpost-results">{results.results.map(hit => {
+        const expanded = selected === hit.passage_id;
+        const added = addedPassages.find(item => item.endpoint === endpoint && item.passage_id === hit.passage_id);
+        return <li key={hit.passage_id}>
+          <button type="button" className="button outpost-result" aria-expanded={expanded} onClick={event => {
+            selectedButton.current = event.currentTarget;
+            if (expanded) closePreview();
+            else read(hit.passage_id, added);
+          }}>
+            {hit.display_text !== undefined ? <span>{hit.display_text}</span> : <>
+              <strong>Passage {hit.passage_id} · {hit.label}</strong>
+              <span>{hit.kind} · {hit.excerpt}</span>
+            </>}
+            {added && !expanded && <strong>Added</strong>}
+          </button>
+          {expanded && <section className="outpost-preview" aria-label="Passage preview">
+            {pending && <><p role="status">{pending}</p>
+              <button type="button" className="button" onClick={() => {
+                selectedButton.current?.focus(); closePreview();
+              }}>Cancel request</button></>}
+            {error && <ErrorState error={error} retry={() => {
+              selectedButton.current?.focus(); read(hit.passage_id);
+            }} />}
+            {preview && <>
+              <div className="source-chips">
+                <h3>Text returned by Outpost</h3>
+                <button className="button" type="button" disabled={Boolean(added)} onClick={() => {
+                  onAdd({ type: "outpost_mcp", receipt_id: preview.receipt_id }, `Passage ${preview.passage_id} · ${preview.heading}`, preview);
+                }}>{added ? "Added" : "Add passage"}</button>
+              </div>
+              <pre className="outpost-passage" tabIndex={0} aria-label="Passage text">{preview.text}</pre>
+              <p className="field__help">The lab saved this reply as a local passage upload. Unused previews can be removed in Storage.</p>
+            </>}
+          </section>}
+        </li>;
+      })}</ul>
       {results.next_page !== null && <button className="button" type="button" disabled={Boolean(pending)}
         onClick={() => search(results.next_page!)}>Next six results</button>}
     </> : <p role="status">No passages matched those words.</p>)}
-    {preview && <section aria-label="Passage preview">
-      <h3>Text returned by Outpost</h3>
-      <pre className="outpost-passage">{preview.text}</pre>
-      <p className="field__help">The lab saved this reply as a local passage upload. Add it to use these exact words as a source.
-        Unused previews can be removed in Storage.</p>
-      <button className="button" type="button" onClick={() => {
-        onAdd({ type: "outpost_mcp", receipt_id: preview.receipt_id }, `Passage ${preview.passage_id} · ${preview.heading}`);
-        setPreview(null);
-      }}>Add passage</button>
-    </section>}
   </div>;
 }

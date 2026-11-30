@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Route, type Routes } from "../../test/fakes";
@@ -67,7 +67,7 @@ describe("New dataset sources", () => {
     const { requests, fetch } = open({
       [root + "connect"]: { body: { endpoint: "http://127.0.0.1/mcp", available: true } },
       [root + "search"]: { body: { results: [{ passage_id: 42, kind: "document", label: "Test guide", excerpt: "A short excerpt." }], next_page: null } },
-      [root + "read"]: { body: { receipt_id: "0123456789ab", text: passage, passage_id: 42, heading: "Document: Test guide" } },
+      [root + "read"]: { body: { endpoint: "http://127.0.0.1/mcp", receipt_id: "0123456789ab", text: passage, passage_id: 42, heading: "Document: Test guide" } },
     });
     const outbound = () => fetch.mock.calls.filter(([url]) => String(url).includes("outpost-mcp"));
     await choose("outpost");
@@ -78,12 +78,31 @@ describe("New dataset sources", () => {
     expect(outbound()).toHaveLength(1);
     await userEvent.click(button("Search"));
     expect(screen.queryByText(/<script>/)).toBeNull();
-    await userEvent.click(button("Read passage 42"));
+    expect(outbound()).toHaveLength(2);
+    const result = screen.getByRole("button", { name: /^Passage 42/ });
+    const row = within(result.closest("li")!);
+    result.focus();
+    await userEvent.keyboard("{Enter}");
     expect(screen.getByText(/<script>plain text only/).textContent).toBe(passage);
-    await userEvent.click(button("Add passage"));
+    const addPassage = row.getByRole("button", {name: "Add passage"});
+    expect(addPassage.compareDocumentPosition(row.getByText(/<script>plain text only/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(addPassage);
+    expect(row.getByRole("button", { name: "Added" })).toBeDisabled();
+    expect(button("Make dataset")).toBeDisabled();
+    expect(button("Make dataset")).toHaveAccessibleDescription("Enter a dataset name.");
+    expect(screen.getByText("Enter a dataset name.")).toBeVisible();
+    await userEvent.click(button("Remove Passage 42 · Document: Test guide"));
+    expect(button("Make dataset")).toHaveAccessibleDescription("Enter a dataset name and add a source.");
+    await userEvent.click(row.getByRole("button", { name: "Add passage" }));
     expect(screen.getByLabelText("Mark this dataset private")).toBeChecked();
-    await make();
-    expect(outbound()).toHaveLength(3);
+    await userEvent.click(button("Search"));
+    await userEvent.click(screen.getByRole("button", { name: /^Passage 42/ }));
+    expect(screen.getByRole("button", { name: "Added" })).toBeDisabled();
+    await type("Name", "Collected");
+    expect(button("Make dataset")).toBeEnabled();
+    expect(button("Make dataset")).not.toHaveAccessibleDescription();
+    await userEvent.click(button("Make dataset"));
+    expect(outbound()).toHaveLength(4);
     expect(requests).toEqual([{name: "Collected", private: true, sources: [{type: "outpost_mcp", receipt_id: "0123456789ab"}]}]);
   });
 
@@ -115,16 +134,59 @@ describe("New dataset sources", () => {
     const { fetch } = open({
       [root + "connect"]: {body: {endpoint: "http://127.0.0.1/mcp", available: true}},
       [root + "search"]: {body: {results: [{passage_id: 19, kind: "document", display_text: line, label: "", excerpt: ""}], next_page: null}},
-      [root + "read"]: {body: {receipt_id: "123456789abc", passage_id: 19, heading: "Document: Maps", text: "Document: Maps\nVerified reply."}},
+      [root + "read"]: {body: {endpoint: "http://127.0.0.1/mcp", receipt_id: "123456789abc", passage_id: 19, heading: "Document: Maps", text: "Document: Maps\nVerified reply."}},
     });
     await choose("outpost");
     await type("Outpost address", "127.0.0.1{Enter}");
     await type("Search words", "rain{Enter}");
     expect(await screen.findByText(line)).toBeVisible();
-    await userEvent.click(button("Read passage 19"));
+    await userEvent.click(screen.getByRole("button", { name: /Maps \(revised\)/ }));
     const request = fetch.mock.calls.find(([url]) => String(url).endsWith("outpost-mcp/read"));
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({address: "http://127.0.0.1/mcp", passage_id: 19});
     expect(await screen.findByText(/Verified reply/)).toBeVisible();
+  });
+
+  it("keeps pending, cancelled and failed reads with the chosen result, ignoring late replies", async () => {
+    const root = "POST /api/datasets/outpost-mcp/";
+    let finish!: (value: Route) => void;
+    let signal: AbortSignal | undefined;
+    let secondReads = 0;
+    open({
+      [root + "connect"]: {body: {endpoint: "http://127.0.0.1/mcp", available: true}},
+      [root + "search"]: {body: {results: [
+        {passage_id: 1, kind: "note", label: "First note", excerpt: "First excerpt"},
+        {passage_id: 2, kind: "note", label: "Second note", excerpt: "Second excerpt"},
+      ], next_page: null}},
+      [root + "read"]: init => {
+        if (JSON.parse(String(init?.body)).passage_id === 1) {
+          signal = init?.signal ?? undefined;
+          return new Promise(resolve => { finish = resolve; });
+        }
+        if (!secondReads++) return {status: 502, body: {error: {code: "read_failed", message: "Passage unavailable."}}};
+        return {body: {endpoint: "http://127.0.0.1/mcp", receipt_id: "0123456789ab", passage_id: 2, heading: "Second note", text: "Second reply"}};
+      },
+    });
+    await choose("outpost");
+    await type("Outpost address", "127.0.0.1{Enter}");
+    await type("Search words", "rain{Enter}");
+    const first = await screen.findByRole("button", {name: /First note/});
+    const second = screen.getByRole("button", {name: /Second note/});
+    const firstRow = within(first.closest("li")!);
+    const secondRow = within(second.closest("li")!);
+    await userEvent.click(first);
+    expect(firstRow.getByRole("status")).toHaveTextContent(/reading/i);
+    await userEvent.click(firstRow.getByRole("button", {name: "Cancel request"}));
+    expect(signal?.aborted).toBe(true);
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(first);
+    await userEvent.click(second);
+    expect(signal?.aborted).toBe(true);
+    await act(async () => finish({body: {endpoint: "http://127.0.0.1/mcp", receipt_id: "111111111111", passage_id: 1, heading: "First note", text: "Stale reply"}}));
+    expect(screen.queryByText("Stale reply")).toBeNull();
+    expect(secondRow.getByRole("alert")).toHaveTextContent("Passage unavailable.");
+    await userEvent.click(secondRow.getByRole("button", {name: "Try again"}));
+    expect(await secondRow.findByText("Second reply")).toBeVisible();
+    expect(firstRow.queryByRole("button", {name: "Add passage"})).toBeNull();
   });
 
   it("cancels old Outpost searches on edits and never offers a result from the old address", async () => {
