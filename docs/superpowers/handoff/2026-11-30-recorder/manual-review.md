@@ -37,3 +37,11 @@ chat and embedding documentation. No live model calls were made.
 
 The original writer is preparing fixes privately during the controller's full gate.
 It will apply them after release, then report focused verification for re-review.
+
+## Scoped recheck
+
+Approved: all three Important findings and both reader improvements addressed,
+with no new issue. The reviewer executed the corrected lookup and refusal cases,
+approval/replay/changed-member cases, and scale-invariant vector ranking. It
+checked Stop and Continue against the actual training loop. The five changed
+pages are recorded in `/private/tmp/modellab-manual-fix-review.diff`.

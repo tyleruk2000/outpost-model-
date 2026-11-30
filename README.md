@@ -216,6 +216,8 @@ storage, the training worker, inspection) is ordinary application code; the
 - [Walkthrough](docs/walkthrough.md) follows a first model and shows the app.
 - [Concept guides](docs/concepts/README.md) show the calculations and link to
   their code and screens.
+- [Real-world AI systems](docs/real-world/README.md) follows documents through
+  search and cited chat, with examples for training, tools, evaluation and serving.
 - [Data pipeline](docs/data-pipeline.md), [Downloads and tasks](docs/downloads-and-tasks.md)
   and [Storage and training time](docs/storage-and-timing.md) explain the path from
   source files to saved weights.

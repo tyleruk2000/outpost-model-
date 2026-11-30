@@ -1023,3 +1023,224 @@ A file that packages a collection of articles for offline reading. The lab uses 
 A plot that orders words by how often they occur and shows each word’s count
 against its rank. The most frequently counted word has rank one. A pattern in the
 plotted words describes the text counted here.
+
+## Real-world AI systems
+
+The [real-world systems manual](real-world/README.md) uses these additional terms.
+
+### Abstention
+
+A system explicitly says it cannot answer or lacks the evidence required to
+answer. See [chat with evidence](real-world/rag.md).
+
+### Agent
+
+A system in which a model can choose what to do next, often by requesting
+tools in a loop. The surrounding application still sets permissions and
+limits. See [tool use and agents](real-world/agents.md).
+
+### Approximate nearest-neighbour index
+
+A data structure that reduces the work of finding nearby vectors and may
+miss items that an exact search would find. See [embeddings and search](real-world/search.md).
+
+### Bi-encoder
+
+An encoder used separately on a query and a passage. A search system can
+store passage vectors before it knows the query. See [embeddings and search](real-world/search.md).
+
+### BM25
+
+A keyword ranking method that uses term statistics and accounts for
+document or passage length. See [embeddings and search](real-world/search.md).
+
+### Citation marker
+
+An identifier in an answer that points to a supplied source. Checking that
+the source exists is separate from checking that it supports the claim.
+See [chat with evidence](real-world/rag.md).
+
+### Confusion matrix
+
+A table counting how often each expected category was assigned to each
+predicted category. See [tool use and agents](real-world/agents.md#route-first-when-the-job-is-predictable).
+
+### Cross-encoder
+
+A model that reads two inputs together. A search system can use it to
+score the relevance of a query and a candidate passage. See [embeddings and search](real-world/search.md).
+
+### Data leakage
+
+Information that should be withheld influences a model, transform or
+development decision and can make the reported performance misleading.
+See [the data workflow](real-world/data-workflow.md).
+
+### Dense search
+
+Search that ranks items by similarity between their dense numerical
+representations and the query representation. See [embeddings and search](real-world/search.md).
+
+### Embedding index
+
+A store of vectors associated with source items, with a way to retrieve
+nearby vectors for a query. See [embeddings and search](real-world/search.md).
+
+### Encoder
+
+A model or algorithm that turns an input into a representation. In search,
+it can turn a query or passage into a vector. See [embeddings and search](real-world/search.md).
+
+### Evidence coverage
+
+Which of the required supporting facts are available in the exact inputs
+that reached the answering stage. See [evaluation and experiments](real-world/evaluation.md).
+
+### Gradient accumulation
+
+Combining gradients from several smaller batches before applying one
+optimiser update. See [training and fine-tuning](real-world/training.md).
+
+### Human approval
+
+A check in which a person authorises a specific proposed action before it
+is executed. See [tool use and agents](real-world/agents.md).
+
+### Hybrid search
+
+Search that combines results from more than one matching method, such as
+keywords and vectors. See [embeddings and search](real-world/search.md).
+
+### Idempotency key
+
+An identifier used by an application to recognise retries of the same
+operation and return its recorded outcome without applying the change
+again. See [tool use and agents](real-world/agents.md).
+
+### Index revision
+
+An identifier for a published set of indexed records and the rules and
+inputs that produced it. See [the data workflow](real-world/data-workflow.md).
+
+### Lexical search (keyword search)
+
+Search that matches terms in the query to terms in indexed text, possibly
+after rules such as stemming. See [embeddings and search](real-world/search.md).
+
+### Mean reciprocal rank (MRR)
+
+The average, over queries, of one divided by the first relevant result's
+rank. A query with no relevant returned result contributes zero.
+See [evaluation and experiments](real-world/evaluation.md).
+
+### N-gram model (unigram, bigram)
+
+A model that uses statistics of short sequences of tokens. A bigram
+predictor counts token pairs and uses one preceding token. See [training and fine-tuning](real-world/training.md).
+
+### NDJSON (newline-delimited JSON)
+
+A stream or file containing one JSON value on each line. Native Ollama
+streaming uses this format. See [serving and operations](real-world/serving.md).
+
+### Observability
+
+The ability to work out what a system is doing from its logs, metrics and
+traces. See [serving and operations](real-world/serving.md).
+
+### Oracle context
+
+Hand-supplied evidence known to support an answer, used to test the
+answering stage separately from retrieval. See [evaluation and experiments](real-world/evaluation.md).
+
+### Passage chunk (chunking, overlap)
+
+One searchable extract of a document. Chunking divides text into such
+extracts. With overlap, adjacent extracts retain some of the same boundary
+text. See [embeddings and search](real-world/search.md).
+
+### Passage embedding
+
+A vector produced by encoding the contents of a passage, used to compare
+it with compatible query vectors. See [embeddings and search](real-world/search.md).
+
+### Percentile
+
+A value at a stated position in an ordered distribution. A reported
+latency percentile should name the method used to estimate it.
+See [serving and operations](real-world/serving.md).
+
+### Plan-and-execute
+
+A workflow that defines and checks a sequence of actions before carrying
+out its steps. Results or approvals can change what happens next.
+See [tool use and agents](real-world/agents.md).
+
+### Provenance
+
+Information about where an input or result came from, including the
+source version and steps that produced it. See [the data workflow](real-world/data-workflow.md).
+
+### Query rewriting
+
+Producing search text from a user's question and optional context while
+preserving the intended subject and constraints. See [chat with evidence](real-world/rag.md).
+
+### Recall at k
+
+The fraction of a query's labelled relevant items that appear among the
+first `k` results. See [evaluation and experiments](real-world/evaluation.md).
+
+### Reciprocal rank fusion (RRF)
+
+Combining ranked lists by adding a contribution that decreases with each
+item's rank in each list. See [embeddings and search](real-world/search.md).
+
+### Reranking (reranker)
+
+Scoring an existing candidate list again, usually with a method that can
+spend more work on each candidate. See [embeddings and search](real-world/search.md).
+
+### Retrieval-augmented generation (RAG)
+
+Giving a generator material retrieved from outside its weights at request
+time to help answer a question. See [chat with evidence](real-world/rag.md).
+
+### Routing
+
+Choosing a workflow, data source or handler for an input. See [tool use and agents](real-world/agents.md).
+
+### Server-sent events (SSE)
+
+An HTTP response format for sending a sequence of events from a server to
+a client. See [serving and operations](real-world/serving.md).
+
+### Side effect
+
+A change that persists outside a calculation, such as writing a booking
+to a register. See [tool use and agents](real-world/agents.md).
+
+### Smoothing
+
+Adjusting estimated probabilities to avoid assigning zero probability
+to plausible events that were absent from the training counts.
+See [training and fine-tuning](real-world/training.md).
+
+### Streaming
+
+Sending a result in parts before the full response is ready. See [serving and operations](real-world/serving.md).
+
+### Time to first visible content
+
+The elapsed time from sending a request to the first displayed answer
+text. Progress indicators can arrive earlier. See [serving and operations](real-world/serving.md).
+
+### Tool call
+
+A structured request to run a named operation with supplied arguments.
+The host decides what can run and returns a result. See [tool use and agents](real-world/agents.md).
+
+### Trace
+
+A set of related records describing the path of one request and the time
+spent in its parts. See [serving and operations](real-world/serving.md).

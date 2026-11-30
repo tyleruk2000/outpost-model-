@@ -52,6 +52,21 @@
     ]
   },
   {
+    "title": "Real-world AI systems",
+    "paths": [
+      "docs/real-world/README.md",
+      "docs/real-world/system-overview.md",
+      "docs/real-world/data-workflow.md",
+      "docs/real-world/training.md",
+      "docs/real-world/search.md",
+      "docs/real-world/rag.md",
+      "docs/real-world/agents.md",
+      "docs/real-world/evaluation.md",
+      "docs/real-world/serving.md",
+      "docs/real-world/first-project.md"
+    ]
+  },
+  {
     "title": "Reference",
     "paths": [
       "docs/glossary.md",

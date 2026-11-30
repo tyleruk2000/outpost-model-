@@ -146,6 +146,9 @@ Open the [Learning path](http://127.0.0.1:8321/learn) for diagrams and hands-on 
 
 ## Build a real document assistant
 
+Follow [Real-world AI systems](real-world/README.md) to build a small local
+manual finder, then compare search, cited answers and tool lookups.
+
 **Start with a task and a test.** For example: answer questions about a small collection of manuals and show the relevant passage. Write a few questions with expected supporting passages, plus questions the manuals cannot answer. This makes it possible to judge whether a change helps.
 
 **The application flow.** A screen collects the question. Server code searches for relevant passages and constructs the model input from instructions, those passages and the question. A model server generates an answer. The application shows the answer and source links, handles failures and lets the user stop it. Retrieved text is input, not trusted instructions.

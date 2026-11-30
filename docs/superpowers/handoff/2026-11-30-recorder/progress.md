@@ -120,3 +120,28 @@ typecheck and warning-free build passed. Logs:
 /private/tmp/modellab-handoff-gates-7eae5_cq/. The corrected implementation and
 report will be committed for the independent scoped recheck. The manual remained
 unchanged during this gate; its separate review findings are still open.
+
+Task 1 complete: c29a29a..faa609a, independent scoped review approved all five
+findings. Closed the task and its five findings. Remote named branch verified at
+faa609a92425ec7711b17bf52b891a089712e4ec. Hidden interrupted-creation staging
+folders are documented; they do not enter history/recovery and reset can remove
+lab-owned captures. Task 2 dispatched to recorder_runtime (astra/xhigh), initially
+read-only while the manual's gate runs, then implementation proceeds.
+
+Manual round 1 stable: all five findings corrected; 29 focused server and 21 web
+Guides tests pass, all 13 runnable blocks checked. All 21 Mermaid blocks unchanged
+from browser QA. Scoped reader recheck dispatched with
+/private/tmp/modellab-manual-fix-review.diff against the frozen original pages.
+
+Manual scoped reader review approved all five corrections with no new issue.
+Closed its five findings. Full gates running at /private/tmp/modellab-handoff-gates-ncztx9v3/.
+Runtime implementer remains read-only/private scratch until gate and commit release.
+Root also inspected the rendered mobile system diagram from the recorded QA image.
+
+Manual complete: independent reader review approved. Full server gate: 1,953
+passed, four platform skips in 136.53 seconds (137.79 seconds with startup).
+All 969 web tests, typecheck and build passed. All 13 browser journeys passed
+in 44.7 seconds; the temporary app shut down cleanly. Separate rendered manual
+QA covered all 21 diagrams on desktop/mobile in both themes. Closed lab-4gh.3.
+No runtime changes or new dependencies were needed for these reader pages.
+Runtime Task 2 may resume after this explicit-path manual commit.
