@@ -1,0 +1,12 @@
+services:
+  lab:
+    build:
+      args:
+        PYTORCH_WHEELS: cu132
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,0 +1,110 @@
+# Run Model lab in Docker
+
+Docker is optional. Running the lab directly with [`scripts/start.sh`](../scripts/start.sh)
+is the recommended way, especially on a Mac. Docker on a Mac cannot use the Apple
+GPU. The container trains on the CPU. Running directly lets the lab use the Apple
+GPU, and training speed depends on the model and settings.
+
+## Build and start
+
+Use Docker Desktop on a Mac or Docker Engine with the Compose plugin on Linux. On
+native Linux, use Engine 28.0.0 or later for local-only publishing. On earlier
+versions, hosts on the same local network segment can reach ports published to
+localhost. [Docker's port-publishing guide](https://docs.docker.com/engine/network/port-publishing/)
+
+Run the following commands from the repository.
+
+```sh
+docker compose build
+docker compose up -d
+docker compose ps
+```
+
+When the service is healthy, open <http://127.0.0.1:8321>. The default configuration
+publishes the port on the Docker host's loopback address. The lab checks the Host
+and Origin of requests and network mode is off. Use `docker compose logs lab` to
+read start-up errors and `docker compose down` to stop the service.
+
+The CPU image measured 1.04 GB (1,040,078,234 bytes) on Apple Silicon with Docker
+Desktop 4.19.0, using a Linux arm64 container. The volume and build cache use
+additional disk space.
+
+## Keep and back up your data
+
+The `lab-data` named volume holds the lab's data at `/data` inside the container.
+Stopping, rebuilding or replacing the container keeps this volume. The
+`--volumes` option on `docker compose down` removes the volume and its files.
+
+Run the following block from the repository. It stops the service and saves a
+new private archive in your home folder. To use another private folder, set
+`MODELLAB_BACKUP_DIR` to its path. The block prints the archive path after
+checking the contents, then restarts the service. If writing or checking the
+archive fails, it removes the partial file and leaves the service stopped.
+
+```sh
+(
+  set -eu
+  umask 077
+  backup=$(mktemp "${MODELLAB_BACKUP_DIR:-$HOME}/modellab-data.XXXXXXXX")
+  trap 'rm -f "$backup"' EXIT
+  docker compose stop
+
+  if ! docker compose run --rm --no-deps -T --entrypoint tar lab -C /data -czf - . > "$backup" ||
+     ! tar -tzf "$backup" >/dev/null; then
+    printf 'Backup failed. The lab is still stopped.\n' >&2
+    exit 1
+  fi
+
+  trap - EXIT
+  printf 'Backup saved at %s\n' "$backup"
+  docker compose up -d
+)
+```
+
+Keep the archive private when it includes the network access token. Back up
+folders mounted separately using their paths on the host.
+
+## Mount a folder of text
+
+Uncomment the bind mount example in [`compose.yaml`](../compose.yaml) and set
+`source` to an existing folder on the host. The example uses a neighbouring
+`outpost/docs` folder. The container reads it at `/texts` and the mount is
+read-only. Run `docker compose up -d` to apply the change. In **Datasets**, add
+a folder source using the container path `/texts`.
+
+## Connect from another computer
+
+You can use the [SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel) with
+the default published port. To use the lab's network mode on a trusted home
+network, mount a readable folder at `/texts` and edit [`compose.yaml`](../compose.yaml).
+
+1. Enable the commented `MODELLAB_NETWORK`, `MODELLAB_HOSTS` and `MODELLAB_ROOTS`
+   settings. In `MODELLAB_HOSTS`, put the Docker host's actual network name or
+   address, without the port. `MODELLAB_ROOTS: "/texts"` limits shared folder
+   access to that mount.
+2. Replace the loopback port mapping with `"8321:8321"` and run
+   `docker compose up -d`. This publishes the port on all of the Docker host's
+   interfaces. Keep it off the public internet.
+3. Open the Docker host's network address on port 8321. Copy the token from
+   `docker compose logs lab` after the first network-mode start. The lab saves it
+   at `/data/access-token` for later starts.
+
+The [network guide](running-on-another-machine.md#what-crosses-the-network)
+explains what travels over the connection and where to use a tunnel.
+
+## Use an NVIDIA GPU on Linux
+
+Use a Linux host with an NVIDIA GPU, a driver compatible with CUDA 13.2 and the
+NVIDIA Container Toolkit configured for Docker. The override requests one GPU
+and builds with the CUDA 13.2 edition of PyTorch. [NVIDIA Container Toolkit setup](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
+· [NVIDIA CUDA 13.2 driver requirements](https://docs.nvidia.com/cuda/archive/13.2.0/cuda-toolkit-release-notes/)
+
+```sh
+docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
+```
+
+The regular build and start commands switch back to the CPU image. Both builds
+use the same data volume for the same Compose project.
+
+The CUDA packages resolve for Linux arm64 and x86-64. The GPU image and training
+still need verification on an NVIDIA host.

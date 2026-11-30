@@ -1,0 +1,28 @@
+services:
+  lab:
+    build:
+      context: .
+    init: true
+    environment:
+      MODELLAB_BIND: "0.0.0.0"
+      MODELLAB_CONTAINER: "1"
+      # For network mode, set the host name or address people will use.
+      # MODELLAB_NETWORK: "1"
+      # MODELLAB_HOSTS: "192.168.1.20"
+      # MODELLAB_ROOTS: "/texts"
+    ports:
+      - "127.0.0.1:8321:8321"
+      # In network mode, replace the line above to publish on all interfaces.
+      # - "8321:8321"
+    volumes:
+      - lab-data:/data
+      # Optional folder of training text. Choose an existing folder.
+      # - type: bind
+      #   source: ../outpost/docs
+      #   target: /texts
+      #   read_only: true
+      #   bind:
+      #     create_host_path: false
+
+volumes:
+  lab-data:

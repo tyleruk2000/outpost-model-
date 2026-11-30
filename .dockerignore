@@ -1,0 +1,27 @@
+.git
+**/.git
+.agents
+.beads
+.claude
+.codex
+.dolt
+.superpowers
+**/.DS_Store
+**/.beads-credential-key
+**/.env*
+**/.netrc
+**/.npmrc
+**/.pypirc
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+data
+e2e
+
+# Only include working documents linked by learner-facing guides.
+docs/superpowers
+!docs/superpowers/specs/2026-11-28-model-lab-design.md
+!docs/superpowers/handoff/2026-11-29-deeper-look/task-27-report.md
+!docs/superpowers/handoff/2026-11-29-deeper-look/task-27-comparisons.jsonl

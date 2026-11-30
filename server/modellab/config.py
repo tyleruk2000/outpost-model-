@@ -125,7 +125,7 @@ def _network_host(name: str) -> str:
 
 
 def network_settings() -> Network:
-    """Find names on local interfaces without contacting another computer."""
+    """Read the listener and access settings without contacting another computer."""
     from modellab.hosts import LOOPBACK_HOSTS
 
     flag = os.environ.get("MODELLAB_NETWORK", "0").strip()
@@ -139,10 +139,14 @@ def network_settings() -> Network:
     except ValueError:
         raise LabError("bad_bind", "MODELLAB_BIND needs an IP address or localhost.", "Choose an address on this computer.") from None
     if not enabled:
-        if not local:
+        # The container needs a bridge listener. Its published port is local to
+        # the host, and the wildcard is never an accepted Host or Origin.
+        container_bind = bind == "0.0.0.0" and os.environ.get("MODELLAB_CONTAINER") == "1"
+        if not local and not container_bind:
             raise LabError("bad_bind", "MODELLAB_BIND must be local when network mode is off.",
                            "Use 127.0.0.1 or enable network mode and choose the folders to share.")
-        return Network(False, bind, tuple(dict.fromkeys((*LOOPBACK_HOSTS, bind))), (), machine)
+        hosts = tuple(dict.fromkeys((*LOOPBACK_HOSTS, bind))) if local else LOOPBACK_HOSTS
+        return Network(False, bind, hosts, (), machine)
     roots = []
     for raw in os.environ.get("MODELLAB_ROOTS", "").split(os.pathsep):
         if not raw.strip():

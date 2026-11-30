@@ -95,3 +95,10 @@ not available there. These observations are preparation, not completed fixes.
 SurpriseBody still uses keepPreviousData with the currently selected comparison
 for rendering; the final check should test a delayed response while changing
 run/step/comparison rather than assuming a stale legend is already corrected.
+
+Task28 beginner documentation pass should also define the new deployment terms
+introduced by Tasks30/31: Docker, container, image, named volume, host, published
+port, loopback and bind address. The Docker guide currently gives real verified
+commands; the final teaching pass should add a conceptual host/container/data
+box diagram and link those terms to the glossary without implying Mac GPU access
+inside the container. This is a teaching follow-up, not a missing runtime feature.

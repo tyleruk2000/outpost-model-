@@ -57,6 +57,8 @@ def main() -> None:
             print("Access token (shown once):", app.state.access.token.decode("ascii"), flush=True)
         else:
             print("Read the existing token from", app.state.data_dir / "access-token", flush=True)
+    elif network.bind == "0.0.0.0":
+        print("Container mode is on. Publish the port to 127.0.0.1 only on the Docker host.", flush=True)
     else:
         name = f"[{network.bind}]" if ":" in network.bind else network.bind
         print(f"Model lab: open http://{name}:{port}   (Ctrl-C stops it)", flush=True)
