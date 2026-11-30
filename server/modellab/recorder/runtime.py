@@ -110,8 +110,12 @@ def _run(args, *, data=b"", timeout=30, env=None, include_stderr=False):
     return output.decode().strip()
 
 
-def _save(path, value):
-    fd, temp = tempfile.mkstemp(dir=path.parent)
+def _save(path, value, *, stage=None):
+    if stage is None:
+        fd, temp = tempfile.mkstemp(dir=path.parent)
+    else:
+        temp = stage
+        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
         with os.fdopen(fd, "w") as file:
             json.dump(value, file, allow_nan=False)
@@ -275,7 +279,55 @@ class DockerRuntime:
             _save(receipt, prepared)
             return prepared
 
-    def _journal(self, handle=None):
+    def _pair_store(self, *, claim=True):
+        """Serialise claims by different state directories on the capture directory itself."""
+        fd = os.open(self.capture_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            marker = self.capture_root / ".runtime-owner.json"
+            identity = self.state / "capture-owner.json"
+            owner = _read(marker) if os.path.lexists(marker) else None
+            local = _read(identity) if os.path.lexists(identity) else None
+            state_path = str(self.state.resolve())
+            capture_path = str(self.capture_root.resolve())
+            if local is not None and (
+                not isinstance(local, dict) or local.get("state") != state_path
+                or local.get("captures") != capture_path or not isinstance(local.get("id"), str)
+                or not re.fullmatch(r"[a-f0-9]{32}", local["id"])
+            ):
+                raise ValueError("This runtime state is paired with a different capture store.")
+            if owner is not None:
+                if local is None or owner != local:
+                    raise ValueError("The capture store is paired with another runtime state.")
+                return local["id"]
+            if not claim:
+                return None
+            entries = os.listdir(fd)
+            if local is None:
+                if entries:
+                    raise ValueError("The existing capture store is unpaired. Choose an empty store for a new runtime.")
+                local = {"id": uuid.uuid4().hex, "state": state_path, "captures": capture_path}
+                _save(identity, local)
+            stage = self.capture_root / (".runtime-owner-" + local["id"] + ".pending")
+            if entries:
+                if entries != [stage.name]:
+                    raise ValueError("The existing capture store is unpaired. Choose an empty store for a new runtime.")
+                # Only this runtime's interrupted first claim can have written
+                # this private staging name. A crash may leave a partial JSON prefix.
+                stage_fd = os.open(stage, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(stage_fd, "rb") as pending:
+                    info = os.fstat(pending.fileno())
+                    expected = json.dumps(local, allow_nan=False).encode()
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid()
+                            or info.st_mode & 0o077 or not expected.startswith(pending.read(len(expected) + 1))):
+                        raise ValueError("The pending capture store pairing cannot be verified.")
+                stage.unlink()
+            _save(marker, local, stage=stage)
+            return local["id"]
+        finally:
+            os.close(fd)
+
+    def _read_journal(self):
         try:
             j = _read(self.state / "active.json")
         except FileNotFoundError:
@@ -284,12 +336,22 @@ class DockerRuntime:
                 or not isinstance(j["ids"], dict) or not j["ids"].keys() <= set(ROLES)
                 or any(not CID.fullmatch(i) for i in j["ids"].values())):
             raise ValueError("Invalid recorder ownership record.")
-        if handle is not None and handle != RuntimeHandle(j["session_id"], j["nonce"]):
-            raise ValueError("The handle does not own the active recorder.")
         if str(self.capture_root.resolve()) != j.get("capture_root"):
             raise ValueError("Select the original capture store before managing this recorder.")
+        pairing = self._pair_store(claim=False) if self.capture_root.exists() else None
+        if "store_pairing" in j and (pairing is None or j["store_pairing"] != pairing):
+            raise ValueError("The runtime journal does not match the capture store pairing.")
         if self._endpoint() != j["endpoint"]:
             raise ValueError("Select the original local Docker engine to manage this recorder.")
+        return j
+
+    def _journal_for(self, handle):
+        if (type(handle) is not RuntimeHandle or type(handle.session_id) is not str or type(handle.nonce) is not str
+                or not ID.fullmatch(handle.session_id) or not re.fullmatch(r"[a-f0-9]{32}", handle.nonce)):
+            raise ValueError("A matching active recorder handle is required.")
+        j = self._read_journal()
+        if handle.session_id != j["session_id"] or handle.nonce != j["nonce"]:
+            raise ValueError("The handle does not own the active recorder.")
         return j
 
     def _write(self, j):
@@ -322,32 +384,66 @@ class DockerRuntime:
             raise ValueError("Recorder ownership mismatch for " + role + ".")
         return item
 
+    def _settle_session(self, j, *, verified_legacy_worker=False):
+        if not self.capture_root.exists():
+            return
+        store = CaptureStore(self.capture_root)
+        try:
+            record = store.get(j["session_id"])
+        except FileNotFoundError:
+            return  # Startup can fail before creating a capture.
+        if (not record["active_turn_id"]
+                and not any(e["state"] == "recording" for e in record["exchanges"])
+                and not any(t["state"] == "recording" for t in record["turns"])):
+            return
+        proof = record["metadata"].get("runtime_owner_digest")
+        if proof != hashlib.sha256(j["nonce"].encode()).hexdigest() and not (proof is None and verified_legacy_worker):
+            raise ValueError("Cannot verify the owner of this unfinished or legacy capture. Its evidence was preserved.")
+        store.recover(j["session_id"])
+
     def _cleanup(self, j):
         # Inspect ALL names first. A mismatch anywhere refuses destructive work.
         roles = ("relay", "recorder", "probe", "outpost", "ollama")
         items = {role: self._owned(j, role, optional=True) for role in roles}
         volume = self._owned(j, "exchange", optional=True)
+        legacy = "store_pairing" not in j
+        if legacy:
+            # Older manifests have no writer digest. Keep the verified container
+            # present until scoped recovery is durable, including across a crash.
+            worker = items["recorder"]
+            if worker:
+                capture_path = str(self.capture_root.resolve() / j["session_id"])
+                if not any(m["Type"] == "bind" and m["Destination"] == "/captures/" + j["session_id"]
+                           and m["RW"] and _same_source("bind", capture_path, m["Source"],
+                                                        j.get("docker_os") == "Docker Desktop")
+                           for m in worker["Mounts"]):
+                    raise ValueError("The legacy recorder does not own the journalled evidence mount.")
+                if worker["State"]["Running"]:
+                    self._docker(j["endpoint"], "container", "stop", "--time", "5", worker["Id"])
+                if self._owned(j, "recorder")["State"]["Running"]:
+                    raise ValueError("The legacy recorder is still writing.")
+            self._settle_session(j, verified_legacy_worker=worker is not None)
         for role in roles:
             if items[role]:
                 self._docker(j["endpoint"], "container", "rm", "--force", items[role]["Id"])
         if volume:
             self._owned(j, "exchange")
             self._docker(j["endpoint"], "volume", "rm", self._name(j, "exchange"))
-        # Recovery is safe only after every owned writer has been excluded.
-        CaptureStore(self.capture_root).recover()
+        if not legacy:
+            self._settle_session(j)
         (self.state/"active.json").unlink()
         _sync(self.state)
 
     def recover(self):
         with self._locked():
             if (self.state/"active.json").exists():
-                self._cleanup(self._journal())
+                self._cleanup(self._read_journal())
             elif self.capture_root.exists():
-                CaptureStore(self.capture_root).recover()
+                self._pair_store(claim=False)  # Validate the binding without changing evidence.
 
     def stop(self, handle):
         with self._locked():
-            self._cleanup(self._journal(handle))
+            self._cleanup(self._journal_for(handle))
 
     def _create(self, j, role, image, network, options, command=()):
         name = self._name(j, role)
@@ -385,7 +481,7 @@ class DockerRuntime:
     def control(self, handle, operation, payload):
         validate_control(operation, payload)
         with self._locked():
-            return self._control(self._journal(handle), operation, payload)
+            return self._control(self._journal_for(handle), operation, payload)
 
     def outpost(self, handle, operation, payload):
         validate(operation, payload, OUTPOST, ("document_id",) if operation == "create" else ())
@@ -399,7 +495,7 @@ class DockerRuntime:
         if operation == "send" and len(payload["text"].encode("utf-16-le")) > 32000:
             raise ValueError("The question exceeds Outpost's limit.")
         with self._locked():
-            j = self._journal(handle)
+            j = self._journal_for(handle)
             if operation == "configure" and payload["tools"] != j["tools_enabled"]:
                 raise ValueError("Start a new session to change its recorded tools setting.")
             if operation in ("configure", "models", "test", "import", "send"):
@@ -516,7 +612,7 @@ class DockerRuntime:
 
     def check(self, handle):
         with self._locked():
-            j = self._journal(handle)
+            j = self._journal_for(handle)
             if self._control(j, "status", {})["active_turn_id"]:
                 raise ValueError("Finish the active turn before checking the setup.")
             return self._check(j)
@@ -535,6 +631,7 @@ class DockerRuntime:
                     or models == Path("/") or not all((models/d).is_dir() for d in ("manifests", "blobs"))):
                 raise ValueError("Use the configured capture and local Ollama model directories.")
             store = CaptureStore(captures)
+            self._pair_store(claim=False)
             if os.path.lexists(captures/session_id):
                 raise FileExistsError("The capture session already exists.")
             receipt = _read(self.state/"images.json")
@@ -560,6 +657,7 @@ class DockerRuntime:
             j = {**asdict(handle), "endpoint":endpoint, "model":model, "images":images, "ids":{},
                  "tools_enabled": self.tools_enabled, "capture_root": str(captures),
                  "docker_os": self._docker(endpoint, "info", "--format", "{{.OperatingSystem}}")}
+            j["store_pairing"] = self._pair_store()
             self._write(j)  # durable intention before the first Docker allocation
             try:
                 self._launch(j, "ollama")
@@ -594,7 +692,8 @@ class DockerRuntime:
                             "search.semantic.enabled":False, "ocr.auto":False}
                 if not expected.items() <= {k:v for k,v in settings.items() if k in expected}.items():
                     raise RuntimeFailure("Outpost did not apply the requested isolated settings.")
-                store.create(session_id, {"model":model, "source_revision":self.revision, "images":images,
+                store.create(session_id, {"runtime_owner_digest":hashlib.sha256(handle.nonce.encode()).hexdigest(),
+                                          "model":model, "source_revision":self.revision, "images":images,
                                           "model_digest":tag["digest"], "model_bytes":tag["size"],
                                           "ollama_version":tag["version"], "settings":expected})
                 volume = self._name(j, "exchange")

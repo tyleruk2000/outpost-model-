@@ -205,3 +205,23 @@ CaptureStore(sys.argv[1]).create("other", {"model": "local", "source_revision": 
     assert [r["id"] for r in restarted.list()] == ["healthy"]
     restarted.recover()
     assert restarted.get("healthy")["state"] == "interrupted"
+
+
+def test_scoped_recovery_changes_only_selected_session_and_refuses_invalid_ids(tmp_path):
+    from modellab.recorder.capture import CaptureStore
+
+    store = CaptureStore(tmp_path / "captures")
+    for name in ("ours", "other"):
+        s = store.create(name, {"model":"fixture:t", "source_revision":"rev"})
+        s.begin("turn", "Question?")
+    previous = store.get("other")
+    store.recover("ours")
+    assert store.get("ours")["turns"][0]["state"] == "interrupted"
+    assert store.get("other") == previous
+    (store.root / "linked").symlink_to(store.root / "other", target_is_directory=True)
+    for bad in ("../other", "linked"):
+        with pytest.raises((ValueError, OSError)):
+            store.recover(bad)
+    assert store.get("other") == previous
+    store.recover()
+    assert store.get("other")["turns"][0]["state"] == "interrupted"

@@ -184,8 +184,10 @@ class CaptureStore:
             shutil.rmtree(_id(session_id), dir_fd=parent)
             os.fsync(parent)
 
-    def recover(self):
-        for key in self._keys():
+    def recover(self, session_id=None):
+        """Recover only after the caller excludes every writer in the selected scope."""
+        keys = self._keys() if session_id is None else [_id(session_id)]
+        for key in keys:
             r = self.get(key)
             changed = r["active_turn_id"] is not None
             for turn in r["turns"]:

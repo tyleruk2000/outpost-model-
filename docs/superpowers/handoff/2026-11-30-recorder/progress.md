@@ -182,3 +182,64 @@ five skips (four platform checks and the separately executed Docker fixture) in
 138.70 seconds, 140.24 seconds including startup. All 969 web tests, typecheck and
 build passed. Logs /private/tmp/modellab-handoff-gates-3j9h0p3x/. Commit and fresh
 independent Task 2 review follow; Task 3 has not started implementation.
+
+Task 2 committed locally as 95a6f54, base 2134ba2. Independent reviewer
+review_recorder_runtime (astra/xhigh) has the scoped full diff at
+/private/tmp/modellab-recorder-task2-review.diff. Recorder_service (astra/high)
+is reading Task 3 and existing app/reset/task interfaces only; no implementation
+until explicit release after a clean Task 2 review. No task completion or live
+inference claim yet. The named remote remains at the reviewed manual commit.
+
+Task 2 independent review at 95a6f54 found four Important issues; recorded in
+task-2-review.md and child Beads. Fix round 1 goes to original recorder_runtime:
+missing handles, capture-store recovery ownership, independent mount-policy
+assertions and bounded/portable fixture preparation. Task 3 remains read-only.
+
+Task 2 round 1 ruling: permit an additive optional session-scoped CaptureStore
+recovery method, with unchanged default behaviour and direct core regressions.
+A legacy owned journal can exclude and recover its exact session only; it cannot
+prove that another session in an unclaimed store has no writer. Unknown unpaired
+non-empty stores must not be silently adopted for whole-store operations. Include
+this small core change in the scoped runtime re-review. No automatic migration of
+unknown stores is required for this unreleased runtime.
+
+Updated future pattern tickets lab-lsz.2, lab-djc.2 and lab-4gh.2 with the completed
+manual chapters and evidence. Their remaining scope is measured interactive lab
+lessons and verified feature links; they should reuse, not duplicate, the manual.
+
+Task 2 fix round 1 focused verification: 68 passed in 18.74 seconds, including
+real Docker and scoped core recovery. Full gate at
+/private/tmp/modellab-handoff-gates-f4he5_tr/ stopped with 1,989 passed/five skipped
+and one existing dataset-publication race assertion. It expected saved-run wording
+while a paired run still held the dataset; deletion was correctly refused.
+publication_test_race (sol/high) is fixing synchronisation in that test only, with
+focused evidence and separate review. No suite weakening or blind retry.
+
+Ruling: run the scoped runtime re-review against a frozen working-tree patch and
+SHA-256 manifest while the unrelated test fix proceeds. Runtime files stay fixed.
+This saves waiting without changing the reviewed bytes. A new full green gate and
+hash verification are still required before the explicit-path commit. Patch:
+/private/tmp/modellab-recorder-task2-fix-review.diff; hashes:
+/private/tmp/modellab-recorder-task2-fix-sha256.json.
+
+Task 2: fix round 1/5 (four original findings addressed, two new Important
+findings open: interrupted pairing publication and fixture negative-path cleanup;
+frozen working patch based on 95a6f54, not yet committed). Round 2 returns to the
+original runtime builder. The small additive core recovery API is reviewed.
+lab-72k test synchronisation fix has independent approval and exact deterministic
+red/green evidence in gate-publication-test-report.md; fresh full gates pending.
+
+Task 2 round 2 stable: both new failures reproduced, then four focused regression
+cases and all 72 combined focused tests passed (19.48 seconds including Docker).
+An intentionally failed real startup assertion also proved cleanup before fallback.
+Scoped re-review is reading /private/tmp/modellab-recorder-task2-round2-review.diff
+against the frozen round 1 files. New hashes are in
+/private/tmp/modellab-recorder-task2-round2-sha256.json. Full gates running at
+/private/tmp/modellab-handoff-gates-7wel_gpk/. No concurrent agent tests permitted.
+
+Task 2: fix round 2/5 (both new findings addressed, zero open). Independent scoped
+review approved. Final full gates passed: 1,994 server tests/five expected skips
+in 138.32 seconds, all 969 web tests, typecheck and build. Reviewed hashes matched.
+Logs /private/tmp/modellab-handoff-gates-7wel_gpk/. Closed Task 2 and its six findings,
+and the independently reviewed test-only lab-72k. Task 3 is now in_progress; release
+its original prepared agent only after the explicit-path commit below.

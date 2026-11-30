@@ -428,9 +428,13 @@ def test_deletion_during_run_publication(lab, monkeypatch, paired, delete_first)
         assert result.status_code == 200, result.text
         runs = result.json()["runs"] if paired else [result.json()]
         assert len(runs) == (2 if paired else 1)
+        # The queued variant can still hold a dataset lease while it loads its inputs.
         for run in runs:
             assert wait_for_status(lab.client, run["id"], "finished", "failed")["status"] == "finished"
-            assert f"run {run['id']}" in lab.client.delete(f"/api/datasets/{dataset.id}").json()["error"]["message"]
+        removed = lab.client.delete(f"/api/datasets/{dataset.id}")
+        assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+        for run in runs:
+            assert f"run {run['id']}" in removed.json()["error"]["message"]
 
 
 def test_a_building_dataset_must_be_cancelled_before_it_is_deleted(lab, tmp_path, monkeypatch):
