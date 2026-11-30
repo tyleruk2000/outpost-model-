@@ -52,11 +52,11 @@ def copied_run(lab, run: dict, steps: list[int], folder: str = "snapshots") -> s
     store = RunStore(lab.data_dir)
     new = store.create("gpt", run["config"])
     store.set_status(new.id, "finished")
-    source = store.snapshot_path(run["id"], 5)
+    source = torch.load(store.snapshot_path(run["id"], 5), map_location="cpu", weights_only=True)
     target = store.root / new.id / folder
     target.mkdir(exist_ok=True)
     for step in steps:
-        shutil.copyfile(source, target / f"step_{step}.pt")
+        torch.save({**source, "run_id": new.id, "step": step}, target / f"step_{step}.pt")
     return new.id
 
 
@@ -490,3 +490,17 @@ def test_a_turned_and_mirrored_copy_of_the_reference_fits_it_exactly(trained_lab
     assert found["fit"][0] == pytest.approx(0, abs=1e-3) and found["fit"][1] == 0
     for point, reference in zip(found["frames"][0], found["frames"][1], strict=True):
         assert (point["x"], point["y"]) == pytest.approx((reference["x"], reference["y"]), abs=1e-3)
+
+
+def test_a_substituted_snapshot_loses_only_its_frame(trained_lab, run):
+    from modellab.kinds.gpt_kind import load_verified_gpt
+
+    store = RunStore(trained_lab.data_dir)
+    rid = copied_run(trained_lab, run, [1, 2])
+    shutil.copyfile(store.snapshot_path(run["id"], 5), store.snapshot_path(rid, 2))
+    body = ok(attention(trained_lab, rid, ids=[1], steps=[1, 2]))
+    assert body["steps"] == [1] and body["missing"] == body["unreadable"] == [2]
+    info = store.get(rid)
+    with pytest.raises(LabError) as exc:
+        load_verified_gpt(store, info, 2, expected_evidence=info.config["input_evidence"], max_checkpoint_bytes=10_000_000)
+    assert exc.value.code == "input_evidence_mismatch"

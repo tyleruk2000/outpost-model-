@@ -16,7 +16,7 @@ build allows: a GPT built without MLPs has no neurons to show.
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, NotRequired, Protocol, TypedDict, overload
+from typing import TYPE_CHECKING, Literal, NotRequired, Protocol, TypedDict, overload
 
 from torch import Tensor
 
@@ -26,6 +26,9 @@ from modellab.model.edits import Ablation
 from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.training.runs import RunInfo, RunStore
+
+if TYPE_CHECKING:
+    from modellab.training.loop import GPTTrainingState
 
 # The optional views a kind may offer, and what each is, as a refusal names it.
 # Surprise, components, neurons and the timeline go through the adapter, so any kind
@@ -65,6 +68,11 @@ class TrainContext:
     resume_step: int | None  # the checkpoint to carry on from, or None to start afresh
     report_phases: Callable[[dict], None] | None = None  # hardware.jsonl, apart from training metrics
     token_location_name: str = "Lab data folder"
+    tokeniser_bytes: bytes | None = None
+    input_evidence: dict | None = None
+    # Consumed once by the fresh context the worker creates for this launch.
+    _worker_prepared_inputs: bool = False
+    _restored_gpt: "GPTTrainingState | None" = None
 
 
 class ArchInfo(TypedDict):

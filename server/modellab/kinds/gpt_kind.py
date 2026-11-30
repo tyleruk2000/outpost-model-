@@ -28,9 +28,9 @@ from modellab.model.edits import Ablation, Edits
 from modellab.model.gpt import GPT, PRESETS, Capture
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
-from modellab.tokenisers.store import load_tokeniser
-from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, train_gpt
-from modellab.training.runs import RunInfo
+from modellab.tokenisers.store import load_tokeniser, tokeniser_from_bytes
+from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, train_gpt, verify_step_inputs, step_file_version
+from modellab.training.runs import RunInfo, RunStore
 
 # The step size suits the model's size: a bigger model is knocked off course by a
 # step that a small one takes in its stride, so it learns with a smaller one.
@@ -874,27 +874,59 @@ class GPTKind:
         train_gpt(ctx)
 
     def load(self, run: RunInfo, checkpoint: Path, data_dir: Path, device: str) -> GPTAdapter:
-        """Rebuild the model from the checkpoint's own config, load its weights and
-        the run's lab tokeniser. `checkpoint` may be a full checkpoint or a snapshot:
-        only the weights and the config are read, which both hold."""
-        tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
-        # Loaded onto the CPU first, then moved: a checkpoint saved on one device then
-        # opens on any other.
+        """Load the step's model and frozen tokeniser. Older steps use their lab tokeniser."""
         saved = read_checkpoint(checkpoint)
-        try:
-            config = saved["config"]
-            # Building draws starting weights (overwritten below) from the shared
-            # generator, so it waits for anyone seeding it (see GLOBAL_RNG_LOCK).
-            with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
-                model = GPT(model_config(config, config["vocab_size"]))
-            model.load_state_dict(saved["model"])
-        except (KeyError, TypeError, ValueError, RuntimeError) as error:
-            # Readable, but its settings or weights do not make a model (edited, or from
-            # another version of the lab).
-            raise LabError(
-                "checkpoint_unreadable",
-                f"The checkpoint {checkpoint.name} does not hold a model this lab can rebuild ({type(error).__name__}).",
-                "Open another checkpoint",
-            ) from error
-        model.to(device).eval()  # evaluation mode: dropout is for training only
-        return GPTAdapter(model, tokeniser)
+        if "input_evidence" in run.config:
+            match = re.fullmatch(r"step_(\d+)\.pt", checkpoint.name)
+            step = int(match[1]) if match else saved.get("step")
+            raw = verify_step_inputs(saved, run, step, run.config["input_evidence"])
+            tokeniser = _saved_tokeniser(saved, raw)
+        else:
+            tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
+        return _rebuild(saved, tokeniser, device, checkpoint)
+
+
+def _saved_tokeniser(saved, raw):
+    try:
+        tokeniser = tokeniser_from_bytes(raw)
+        if tokeniser.vocab_size != saved["config"]["vocab_size"]:
+            raise ValueError("Different vocabulary sizes.")
+        return tokeniser
+    except (ValueError, KeyError, IndexError, TypeError) as error:
+        raise LabError("checkpoint_unreadable", "The step's saved tokeniser could not be rebuilt.",
+                       "Open another checkpoint.") from error
+
+
+def load_verified_gpt(store: RunStore, run: RunInfo, step: int, *, expected_evidence: dict,
+                      max_checkpoint_bytes: int) -> GPTAdapter:
+    """Open one causal GPT step on the CPU, bound to the comparison's exact inputs."""
+    if run.kind != "gpt" or type(step) is not int or step not in run.steps_available:
+        raise LabError("checkpoint_not_found", "Choose a saved step of a GPT run.", status=404)
+    if type(max_checkpoint_bytes) is not int or max_checkpoint_bytes < 1:
+        raise ValueError("The checkpoint byte limit must be a positive integer.")
+    with store.open_step(run, step) as entry, entry.for_kind() as path:
+        saved = read_checkpoint(path, max_checkpoint_bytes=max_checkpoint_bytes, expected_version=step_file_version(entry.stat()))
+        raw = verify_step_inputs(saved, run, step, expected_evidence)
+        if saved["config"].get("use_causal_mask", True) is not True:
+            raise _unavailable(NO_CAUSAL_MASK)
+        return _rebuild(saved, _saved_tokeniser(saved, raw), "cpu", path)
+
+
+def _rebuild(saved: dict, tokeniser: Tokeniser, device: str, checkpoint: Path) -> GPTAdapter:
+    try:
+        config = saved["config"]
+        # Building draws starting weights (overwritten below) from the shared
+        # generator, so it waits for anyone seeding it (see GLOBAL_RNG_LOCK).
+        with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
+            model = GPT(model_config(config, config["vocab_size"]))
+        model.load_state_dict(saved["model"])
+    except (KeyError, TypeError, ValueError, RuntimeError) as error:
+        # Readable, but its settings or weights do not make a model (edited, or from
+        # another version of the lab).
+        raise LabError(
+            "checkpoint_unreadable",
+            f"The checkpoint {checkpoint.name} does not hold a model this lab can rebuild ({type(error).__name__}).",
+            "Open another checkpoint",
+        ) from error
+    model.to(device).eval()  # evaluation mode: dropout is for training only
+    return GPTAdapter(model, tokeniser)

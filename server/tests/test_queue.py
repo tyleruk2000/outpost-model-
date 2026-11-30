@@ -617,3 +617,73 @@ def test_a_queued_run_whose_status_cannot_be_read_is_passed_over(lab, gate, monk
         worker._release_claim()
     for run in (broken, after):
         store.set_status(run.id, "stopped")
+
+
+@pytest.mark.parametrize("change", ["text", "shard", "tokeniser"])
+def test_changed_gpt_inputs_fail_before_queued_rewind_and_next_run_starts(lab, gate, change):
+    from modellab.datasets import store as datasets
+    from test_runs_api import sample_config, start
+
+    active = post(lab.client).json()
+    config = sample_config(lab, steps=2)
+    run = start(lab, config)
+    after = post(lab.client).json()
+    store = RunStore(lab.data_dir)
+    store.append_metric(run["id"], {"type": "run.step", "step": 8})
+    snapshot = store.snapshot_path(run["id"], 8)
+    snapshot.parent.mkdir(exist_ok=True)
+    snapshot.write_bytes(b"keep")
+    directory = lab.data_dir / "datasets" / config["dataset_id"]
+    if change == "text":
+        info = datasets.get_dataset(lab.data_dir, config["dataset_id"])
+        from pathlib import Path
+        source = datasets.split_source(lab.data_dir, info, "train")
+        path = Path(source["files"][0] if "files" in source else source["path"])
+        import pyarrow as pa
+        import pyarrow.parquet as parquet
+        table = parquet.read_table(path)
+        texts = table["text"].to_pylist()
+        texts[0] = ("Z" if texts[0][0] != "Z" else "Y") + texts[0][1:]
+        parquet.write_table(table.set_column(0, "text", pa.array(texts)), path)
+    elif change == "shard":
+        path = next((directory / "encoded" / config["tokeniser_id"]).glob("train-*.bin"))
+        with path.open("r+b") as changed:
+            original = changed.read(2)
+            changed.seek(0)
+            changed.write(b"\1\0" if original != b"\1\0" else b"\2\0")
+    else:
+        path = lab.data_dir / "tokenisers" / config["tokeniser_id"] / "tokeniser.json"
+        path.write_bytes(path.read_bytes() + b" ")
+
+    gate.open(active["id"])
+    failed = wait_for_status(lab.client, run["id"], "failed", "finished")
+    assert failed["status"] == "failed" and failed["error"]["code"] == "input_evidence_mismatch"
+    assert store.read_metrics(run["id"]) == [{"type": "run.step", "step": 8}]
+    assert snapshot.read_bytes() == b"keep"
+    wait_for_status(lab.client, after["id"], "running")
+
+
+def test_queued_continuation_checks_full_step_before_rewind(lab, gate):
+    from test_runs_api import sample_config, start, wait_for_status
+    from modellab.training.loop import read_checkpoint
+
+    config = sample_config(lab, steps=2, snapshot_interval=1)
+    rid = start(lab, config)["id"]
+    wait_for_status(lab.client, rid, "finished")
+    store = RunStore(lab.data_dir)
+    store.set_status(rid, "interrupted")
+    later = store.snapshot_path(rid, 3)
+    later.write_bytes(b"keep")
+    store.append_metric(rid, {"type": "run.step", "step": 3})
+    before = store.read_metrics(rid)
+    active = post(lab.client).json()
+    assert lab.client.post(f"/api/runs/{rid}/continue").json()["status"] == "queued"
+    after = post(lab.client).json()
+    path = store.checkpoint_path(rid, 2)
+    saved = read_checkpoint(path)
+    torch.save({**saved, "step": 1}, path)
+
+    gate.open(active["id"])
+    assert wait_for_status(lab.client, rid, "failed")["error"]["code"] == "input_evidence_mismatch"
+    assert store.read_metrics(rid) == before and later.read_bytes() == b"keep"
+    wait_for_status(lab.client, after["id"], "running")

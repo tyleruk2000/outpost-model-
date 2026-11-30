@@ -38,6 +38,7 @@ from modellab.kinds import registry
 from modellab.kinds.base import ModelAdapter, require_ability
 from modellab.tokenisers.base import Token, Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
+from modellab.training.loop import StepEvidenceMismatch
 from modellab.training.runs import RunInfo, RunStore
 
 MAX_STEPS = 60  # the most steps one timeline covers
@@ -135,8 +136,8 @@ def _timeline(data_dir: Path, run_id: str, steps: list[int] | None) -> tuple[Run
 # The errors a kind's `load` raises for one step's own file, as opposed to anything
 # the whole run shares (its tokeniser, its settings) or a fault in the code. Only
 # these cost a step its frame; anything else fails the request with its own code.
-# `GPTKind.load` (through `read_checkpoint`) wraps a damaged file and one it cannot
-# rebuild a model from alike as `checkpoint_unreadable`; no kind defines another.
+# The GPT loader also identifies a step belonging to different inputs or a different run
+# with StepEvidenceMismatch. A problem with the run's shared catalogue still propagates.
 STEP_FILE_ERRORS = {"checkpoint_unreadable"}
 
 
@@ -173,7 +174,7 @@ def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) ->
             if error.code == "checkpoint_not_found":
                 skipped.missing.append(step)
                 continue
-            if error.code not in STEP_FILE_ERRORS:
+            if error.code not in STEP_FILE_ERRORS and not isinstance(error, StepEvidenceMismatch):
                 raise
             skipped.missing.append(step)
             skipped.unreadable.append(step)

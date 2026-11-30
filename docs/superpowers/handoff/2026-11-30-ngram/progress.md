@@ -83,3 +83,15 @@ Task1 awaits controller full gates and explicit-path commit before completion.
 Controller complete gates green:2198server/5platform-or-opt-in skips,1009web, typecheck/build,19real browser journeys passed (52.6s). Browser temporary server shut down. All frozen product hashes match. Evidence2lunhh00 and modellab-model-assets-browser-my07hawd.
 
 Task1: complete (commits a338b00..fd379f4, review clean). lab-4gh.1.1.1 closed. Task2 GPT input evidence is next; no n-gram page is claimed complete yet.
+
+Task2 input-evidence implementation starts from ed28d91. Owner preview is now
+frozen at that reviewed commit; its approved Qwen download runs separately.
+Ruling: Task2 may proceed while the controller verifies the recorder from the
+frozen snapshot — no shared product writes or live server imports — pause heavy
+tests for acceptance if requested, then freeze before complete gates.
+
+Task2 fix round1/5: three findings addressed, none open; complete restore before rewind, per-invocation evidence and Timeline bad-frame isolation. Independent task-2-rereview-1.md approves spec and quality; 261 focused passes. Changes remain uncommitted pending shared gates; full gate g4tzkxn0 previously failed six Timeline fixtures, now covered by passing focused tests. Task3 may build on reviewed Task2 interfaces.
+
+Task3 dispatched to ngram_service (astra/high) after Task2 independent approval. New ngram store/service/routes plus narrow app/reset integration; disjoint from code-context UI and Outpost dataset work. Expensive benchmarks held during root candidate gates.
+
+Reviewed candidate gates passed:2248 server tests/5 skips,1010 web tests,typecheck,build;19 browser journeys passed53.7s. Evidence /private/tmp/modellab-handoff-gates-a7onr7mo and /private/tmp/modellab-model-assets-browser-sfat9b4d. All candidate source hashes match. New code-context/MCP/ngram-service work excluded from this frozen candidate.

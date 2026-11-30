@@ -40,6 +40,7 @@ delete fails (`delete_failed`) instead.
 
 import bisect
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy
@@ -76,6 +77,18 @@ def read_manifest(folder: Path) -> dict | None:
     return manifest if isinstance(manifest, dict) else None
 
 
+@dataclass(frozen=True)
+class SourceIdentity:
+    """The inputs used to choose or build an opened split in the encoding cache."""
+
+    dataset_id: str
+    tokeniser_id: str
+    tokeniser_sha256: str
+    split: str
+    text_sha256: str
+    location_id: str
+
+
 class TokenSource:
     """One split's token ids, read from its shards: `len(source)` ids, and
     `source[start:stop]` an int64 tensor of the ids from `start` up to `stop`, which may
@@ -85,6 +98,7 @@ class TokenSource:
     """
 
     def __init__(self, arrays: list[numpy.ndarray]) -> None:
+        self.identity: SourceIdentity | None = None
         self._arrays = [array for array in arrays if len(array)]
         self._offsets = [0]  # where each array starts in the sequence, and where the last ends
         for array in self._arrays:

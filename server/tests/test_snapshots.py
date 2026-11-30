@@ -544,3 +544,289 @@ def test_snapshots_removed_while_they_are_listed_are_none(tmp_path, monkeypatch)
 
     monkeypatch.setattr(Path, "iterdir", iterdir)
     assert store.get(run.id, measure=False).snapshots == []
+
+
+def test_verified_full_step_and_snapshot_use_saved_tokeniser_and_weights(lab):
+    from test_runs_api import sample_config, start, wait_for_status
+    from modellab.kinds.gpt_kind import load_verified_gpt
+    from modellab.training.loop import read_checkpoint
+
+    config = sample_config(lab, steps=2, snapshot_interval=1)
+    run_id = start(lab, config)["id"]
+    wait_for_status(lab.client, run_id, "finished")
+    store = RunStore(lab.data_dir)
+    run = store.get(run_id)
+    evidence = run.config["input_evidence"]
+    tokeniser = lab.data_dir / "tokenisers" / config["tokeniser_id"] / "tokeniser.json"
+    original = tokeniser.read_bytes()
+    tokeniser.write_bytes(b"damaged")
+    for step, path in [(1, store.snapshot_path(run_id, 1)), (2, store.checkpoint_path(run_id, 2))]:
+        saved = read_checkpoint(path)
+        assert saved["tokeniser_bytes"] == original and saved["input_evidence"] == evidence
+        adapter = load_verified_gpt(store, run, step, expected_evidence=evidence, max_checkpoint_bytes=path.stat().st_size)
+        assert torch.equal(adapter.embedding_table(), saved["model"]["tok_emb.weight"])
+        assert adapter.tokeniser.encode("First") == load_adapter(lab.data_dir, run_id, step).tokeniser.encode("First")
+        with pytest.raises(LabError):
+            load_verified_gpt(store, run, step, expected_evidence=evidence, max_checkpoint_bytes=path.stat().st_size - 1)
+
+
+@pytest.mark.parametrize("change", ["checkpoint", "tokeniser"])
+def test_continue_refuses_changed_evidence_before_history_is_rewound(lab, change):
+    from test_runs_api import sample_config, start, wait_for_status
+
+    config = sample_config(lab, steps=2, snapshot_interval=1)
+    run_id = start(lab, config)["id"]
+    wait_for_status(lab.client, run_id, "finished")
+    store = RunStore(lab.data_dir)
+    store.set_status(run_id, "interrupted")
+    store.append_metric(run_id, {"type": "run.step", "step": 3})
+    later = store.snapshot_path(run_id, 3)
+    later.write_bytes(b"keep")
+    before = store.read_metrics(run_id)
+    if change == "checkpoint":
+        other = start(lab, config)["id"]
+        wait_for_status(lab.client, other, "finished")
+        path = store.checkpoint_path(run_id, 2)
+        path.write_bytes(store.checkpoint_path(other, 2).read_bytes())
+        from modellab.kinds.gpt_kind import load_verified_gpt
+        run = store.get(run_id)
+        with pytest.raises(LabError):
+            load_verified_gpt(store, run, 2, expected_evidence=run.config["input_evidence"], max_checkpoint_bytes=path.stat().st_size)
+    else:
+        path = lab.data_dir / "tokenisers" / config["tokeniser_id"] / "tokeniser.json"
+        path.write_bytes(path.read_bytes() + b"\n")
+
+    response = lab.client.post(f"/api/runs/{run_id}/continue")
+    assert response.status_code == 409, response.json()
+    assert store.read_metrics(run_id) == before and later.read_bytes() == b"keep"
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_interrupted_chain_keeps_its_evidence_status_after_restart(tmp_path, legacy, monkeypatch):
+    from conftest import running_lab
+    from test_runs_api import sample_config, start, wait_for_status
+    from modellab.training.loop import read_checkpoint
+
+    data = tmp_path / "data"
+    with running_lab(data) as first:
+        config = sample_config(first, steps=4, checkpoint_interval=2, snapshot_interval=1)
+        run_id = start(first, config)["id"]
+        wait_for_status(first.client, run_id, "finished")
+    store = RunStore(data)
+    step_two = store.checkpoint_path(run_id, 2)
+    evidence = store.get(run_id).config["input_evidence"]
+    if legacy:
+        import json
+        path = store.root / run_id / "config.json"
+        record = json.loads(path.read_text())
+        del record["config"]["input_evidence"]
+        path.write_text(json.dumps(record))
+        saved = read_checkpoint(step_two)
+        for key in ("input_evidence", "tokeniser_bytes", "run_id"):
+            del saved[key]
+        del saved["config"]["input_evidence"]
+        torch.save(saved, step_two)
+    final_path = store.checkpoint_path(run_id, 4)
+    uninterrupted = read_checkpoint(final_path)
+    final_path.unlink()
+    store.set_status(run_id, "running")
+    from modellab.training import loop
+    actual_restore, actual_rewind = loop._restore, RunStore.rewind
+    events = []
+
+    def restored(saved, model, optimiser, generator):
+        step = actual_restore(saved, model, optimiser, generator)
+        events.append(("restored", step))
+        return step
+
+    def rewind(store, rid, step):
+        events.append(("rewind", step))
+        return actual_rewind(store, rid, step)
+
+    monkeypatch.setattr(loop, "_restore", restored)
+    monkeypatch.setattr(RunStore, "rewind", rewind)
+    with running_lab(data) as second:
+        assert store.get(run_id).status == "interrupted"
+        response = second.client.post(f"/api/runs/{run_id}/continue")
+        assert response.status_code == 200, response.json()
+        wait_for_status(second.client, run_id, "finished")
+    assert events == [("restored", 2), ("rewind", 2)]
+    resumed = read_checkpoint(final_path)
+    assert torch.equal(resumed["batch_rng"], uninterrupted["batch_rng"])
+    assert all(torch.equal(weight, uninterrupted["model"][key]) for key, weight in resumed["model"].items())
+    for path in (store.snapshot_path(run_id, 3), final_path):
+        saved = read_checkpoint(path)
+        if legacy:
+            assert "input_evidence" not in saved and "input_evidence" not in saved["config"]
+            assert "tokeniser_bytes" not in saved
+        else:
+            assert saved["input_evidence"] == saved["config"]["input_evidence"] == evidence
+
+
+@pytest.mark.parametrize("placement", ["placed", "archived"])
+def test_verified_comparison_uses_the_selected_storage(lab, tmp_path, placement):
+    from test_locations import add
+    from test_runs_api import sample_config, start, wait_for_status
+    from test_storage_runs import transfer
+    from modellab.kinds.gpt_kind import load_verified_gpt
+
+    config = sample_config(lab, steps=2, snapshot_interval=1)
+    disk = tmp_path / "weights"
+    if placement == "placed":
+        config["checkpoint_location_id"] = add(lab, disk)
+    else:
+        disk.mkdir()
+        assert lab.client.put("/api/settings", json={"archive_dir": str(disk)}).status_code == 200
+    run_id = start(lab, config)["id"]
+    wait_for_status(lab.client, run_id, "finished")
+    if placement == "archived":
+        transfer(lab, run_id, "archive")
+    store = RunStore(lab.data_dir)
+    run = store.get(run_id)
+    for step in (1, 2):
+        adapter = load_verified_gpt(store, run, step, expected_evidence=run.config["input_evidence"],
+                                    max_checkpoint_bytes=10_000_000)
+        assert not adapter.model.training and adapter.model.tok_emb.weight.device.type == "cpu"
+
+
+def test_checkpoint_replaced_after_scan_refuses_rewind(lab, monkeypatch):
+    from test_runs_api import sample_config, start, wait_for_status
+
+    config = sample_config(lab, steps=2, snapshot_interval=1)
+    rid, other = [start(lab, config)["id"] for _ in range(2)]
+    for run_id in (rid, other):
+        wait_for_status(lab.client, run_id, "finished")
+    store = RunStore(lab.data_dir)
+    store.set_status(rid, "interrupted")
+    later = store.snapshot_path(rid, 3)
+    later.write_bytes(b"keep")
+    store.append_metric(rid, {"type": "run.step", "step": 3})
+    rows = store.read_metrics(rid)
+    worker = lab.app.state.worker
+    actual = worker._rewind_verified
+
+    def replace(*args):
+        store.checkpoint_path(other, 2).replace(store.checkpoint_path(rid, 2))
+        return actual(*args)
+
+    monkeypatch.setattr(worker, "_rewind_verified", replace)
+    response = lab.client.post(f"/api/runs/{rid}/continue")
+    assert response.status_code == 409, response.json()
+    assert store.read_metrics(rid) == rows and later.read_bytes() == b"keep"
+
+
+def test_strict_comparison_checks_digest_and_causality_in_the_loaded_payload(lab):
+    from test_runs_api import sample_config, start, wait_for_status
+    from modellab.kinds.gpt_kind import load_verified_gpt
+    from modellab.training.loop import read_checkpoint
+
+    rid = start(lab, sample_config(lab, steps=1))["id"]
+    wait_for_status(lab.client, rid, "finished")
+    store = RunStore(lab.data_dir)
+    run = store.get(rid)
+    path = store.checkpoint_path(rid, 1)
+    saved = read_checkpoint(path)
+    for key, changed, reason in (("tokeniser_bytes", saved["tokeniser_bytes"] + b" ", "input_evidence_mismatch"),
+                                 ("config", {**saved["config"], "use_causal_mask": False}, "ability_unavailable")):
+        torch.save({**saved, key: changed}, path)
+        with pytest.raises(LabError) as exc:
+            load_verified_gpt(store, run, 1, expected_evidence=run.config["input_evidence"], max_checkpoint_bytes=10_000_000)
+        assert exc.value.code == reason
+
+
+def test_strict_comparison_rejects_a_legacy_step_available_in_explore(lab, ctx_factory):
+    from modellab.kinds.gpt_kind import load_verified_gpt
+
+    old = trained_run(lab, ctx_factory, steps=2)
+    store = RunStore(lab.data_dir)
+    run = store.get(old.id)
+    assert load_adapter(lab.data_dir, run.id, 2).tokeniser.vocab_size > 1
+    with pytest.raises(LabError) as exc:
+        load_verified_gpt(store, run, 2, expected_evidence=None, max_checkpoint_bytes=10_000_000)
+    assert exc.value.code == "input_evidence_mismatch"
+
+
+def test_strict_loader_requires_the_recorded_split_hashes_even_when_three_copies_agree(lab):
+    from test_runs_api import sample_config, start, wait_for_status
+    from modellab.kinds.gpt_kind import load_verified_gpt
+    from modellab.training.loop import read_checkpoint
+
+    rid = start(lab, sample_config(lab, steps=1))["id"]
+    wait_for_status(lab.client, rid, "finished")
+    store = RunStore(lab.data_dir)
+    run = store.get(rid)
+    incomplete = dict(run.config["input_evidence"])
+    del incomplete["splits"]
+    run.config["input_evidence"] = incomplete
+    path = store.checkpoint_path(rid, 1)
+    saved = read_checkpoint(path)
+    saved["input_evidence"] = saved["config"]["input_evidence"] = incomplete
+    torch.save(saved, path)
+    with pytest.raises(LabError, match="evidence"):
+        load_verified_gpt(store, run, 1, expected_evidence=incomplete, max_checkpoint_bytes=path.stat().st_size)
+
+
+def test_programmatic_verified_context_checks_its_actual_inputs_before_training(lab, ctx_factory):
+    from test_runs_api import sample_config, start, wait_for_status
+
+    rid = start(lab, sample_config(lab, steps=1))["id"]
+    wait_for_status(lab.client, rid, "finished")
+    store = RunStore(lab.data_dir)
+    # The fixture supplies shorter, in-memory splits and another tokeniser.
+    ctx, rows = ctx_factory(run=store.get(rid))
+    with pytest.raises(LabError, match="training|tokeniser"):
+        GPTKind().train(ctx)
+    assert rows == []
+
+
+@pytest.mark.parametrize("field", ["model", "optimiser", "batch_rng"])
+def test_unrestorable_full_step_preserves_later_history(lab, field):
+    from test_runs_api import sample_config, start, wait_for_status
+    from modellab.training.loop import read_checkpoint
+
+    rid = start(lab, sample_config(lab, steps=2, snapshot_interval=1))["id"]
+    wait_for_status(lab.client, rid, "finished")
+    store = RunStore(lab.data_dir)
+    store.set_status(rid, "interrupted")
+    later = store.snapshot_path(rid, 3)
+    later.write_bytes(b"keep")
+    store.append_metric(rid, {"type": "run.step", "step": 3})
+    before = store.read_metrics(rid)
+
+    path = store.checkpoint_path(rid, 2)
+    saved = read_checkpoint(path)
+    if field == "batch_rng":
+        saved[field] = torch.zeros(1, dtype=torch.uint8)
+    elif field == "model":
+        del saved[field]["tok_emb.weight"]
+    else:
+        saved[field]["param_groups"] = []
+    torch.save(saved, path)
+    response = lab.client.post(f"/api/runs/{rid}/continue")
+    assert response.status_code == 409, response.json()
+    assert response.json()["error"]["code"] == "checkpoint_unreadable"
+    assert store.get(rid).status == "interrupted"
+    assert store.read_metrics(rid) == before and later.read_bytes() == b"keep"
+
+
+def test_reused_programmatic_context_measures_inputs_each_time(lab, ctx_factory):
+    from test_runs_api import sample_config, start, wait_for_status
+    from modellab.training.worker import prepare_inputs
+
+    config = sample_config(lab, steps=1)
+    rid = start(lab, config)["id"]
+    wait_for_status(lab.client, rid, "finished")
+    store = RunStore(lab.data_dir)
+    ctx, rows = ctx_factory(run=store.get(rid))
+    inputs = prepare_inputs(lab.data_dir, config)
+    ctx.tokeniser = inputs.tokeniser
+    ctx.train_ids, ctx.val_ids = inputs.train_ids.tensor(), inputs.val_ids.tensor()
+    inputs.close()
+    GPTKind().train(ctx)
+    path = store.checkpoint_path(rid, 1)
+    first_save = path.read_bytes()
+    rows.clear()
+    ctx.train_ids.fill_(0)
+    with pytest.raises(LabError, match="evidence"):
+        GPTKind().train(ctx)
+    assert rows == [] and path.read_bytes() == first_save

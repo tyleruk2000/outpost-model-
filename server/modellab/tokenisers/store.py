@@ -10,6 +10,7 @@ by a background thread: it is listed as "training" at once, reports progress on 
 event bus, and becomes "ready" or "failed".
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -435,6 +436,41 @@ def list_tokenisers(data_dir: Path) -> list[TokeniserInfo]:
 
 def load_tokeniser(data_dir: Path, tokeniser_id: str) -> Tokeniser:
     """The trained tokeniser with this id, ready to encode and decode."""
+    return read_ready_tokeniser(data_dir, tokeniser_id).tokeniser
+
+
+@dataclass(frozen=True)
+class ReadyTokeniser:
+    """A trained tokeniser and the exact bytes from which it was constructed."""
+
+    id: str
+    raw: bytes
+    sha256: str
+    tokeniser: Tokeniser
+
+
+def tokeniser_from_bytes(raw: bytes) -> Tokeniser:
+    """Decode a saved tokeniser without opening a mutable catalogue path."""
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict) or data.get("type") not in TOKENISER_CLASSES:
+        raise ValueError("Unknown saved tokeniser type.")
+    return TOKENISER_CLASSES[data["type"]].from_json(data)
+
+
+def _raw_tokeniser(data_dir: Path, tokeniser_id: str) -> bytes:
+    try:
+        return (_tokeniser_dir(data_dir, tokeniser_id) / "tokeniser.json").read_bytes()
+    except OSError as error:
+        raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error
+
+
+def tokeniser_sha256(data_dir: Path, tokeniser_id: str) -> str:
+    """The digest of the current catalogue bytes, for checking a preparation is still current."""
+    return hashlib.sha256(_raw_tokeniser(data_dir, tokeniser_id)).hexdigest()
+
+
+def read_ready_tokeniser(data_dir: Path, tokeniser_id: str) -> ReadyTokeniser:
+    """Read once so cache selection, encoding, training and saving agree."""
     info = get_tokeniser(data_dir, tokeniser_id)
     if info.status != "ready":
         raise LabError(
@@ -451,7 +487,10 @@ def load_tokeniser(data_dir: Path, tokeniser_id: str) -> Tokeniser:
             "Make a new tokeniser of a type the lab offers.",
         )
     try:
-        data = json.loads((_tokeniser_dir(data_dir, tokeniser_id) / "tokeniser.json").read_text(encoding="utf-8"))
-        return tokeniser_class.from_json(data)
+        raw = _raw_tokeniser(data_dir, tokeniser_id)
+        tokeniser = tokeniser_from_bytes(raw)
+        if not isinstance(tokeniser, tokeniser_class) or tokeniser.vocab_size != info.vocab_size:
+            raise ValueError("The tokeniser differs from its catalogue description.")
+        return ReadyTokeniser(tokeniser_id, raw, hashlib.sha256(raw).hexdigest(), tokeniser)
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error

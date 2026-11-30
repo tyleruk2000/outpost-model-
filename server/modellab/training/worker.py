@@ -43,6 +43,7 @@ from torch import Tensor
 from modellab import hardware
 from modellab.config import pick_device
 from modellab.datasets.encoded import EncodeStopped, token_source
+from modellab.datasets.input_evidence import capture_evidence, mismatch
 from modellab.datasets.provenance import trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.datasets.store import using_dataset
@@ -52,7 +53,8 @@ from modellab.kinds import registry
 from modellab.kinds.base import ModelKind, TrainContext
 from modellab import locations
 from modellab.tokenisers.base import Tokeniser
-from modellab.tokenisers.store import get_tokeniser, load_tokeniser
+from modellab.tokenisers.store import get_tokeniser, read_ready_tokeniser
+from modellab.training.loop import GPTTrainingState, prepare_gpt_state, read_checkpoint, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
 
 logger = logging.getLogger(__name__)
@@ -79,6 +81,27 @@ class TrainInputs:
     train_ids: Tensor | TokenSource | None  # (N_train,): the training split, as token ids
     val_ids: Tensor | TokenSource | None  # (N_val,): the validation split, as token ids
 
+    tokeniser_bytes: bytes | None = None
+    evidence: dict | None = None
+
+    def close(self) -> None:
+        """Release the opened shard readers, including after a refused admission."""
+        for ids in (self.train_ids, self.val_ids):
+            if isinstance(ids, TokenSource):
+                ids.close()
+
+    def measure(self, data_dir: Path, config: dict, should_stop=None) -> dict:
+        """Hash both open splits and their source text with the bytes of the training tokeniser."""
+        if self.tokeniser_bytes is None:
+            # A caller may have constructed TrainInputs with the original three fields.
+            ready = read_ready_tokeniser(data_dir, config["tokeniser_id"])
+            if self.tokeniser is None or self.tokeniser.to_json() != ready.tokeniser.to_json():
+                raise mismatch("The supplied tokeniser differs from the saved tokeniser.")
+            self.tokeniser_bytes = ready.raw
+        self.evidence = capture_evidence(data_dir, config, self.tokeniser_bytes, self.train_ids, self.val_ids,
+                                         should_stop=should_stop)
+        return self.evidence
+
     def sizes(self) -> tuple[int, int]:
         """How many tokens each split has, 0 when the kind brings its own data."""
         if self.train_ids is None or self.val_ids is None:
@@ -100,18 +123,17 @@ def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool]
     if "dataset_id" not in config or "tokeniser_id" not in config:
         return TrainInputs(tokeniser=None, train_ids=None, val_ids=None)
     check_sampling(config)
-    tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
+    ready = read_ready_tokeniser(data_dir, config["tokeniser_id"])
 
     def encode(split) -> TokenSource:
         if should_stop is not None and should_stop():
             raise EncodeStopped
-        lid = config.get("token_location_id", "local")
-        destination = {"location_id": lid} if lid != "local" else {}
-        return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split, should_stop=should_stop, **destination)  # (N,)
+        return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split, should_stop=should_stop,
+                            frozen=ready, location_id=config.get("token_location_id", "local"))
 
     train_ids = encode("train")
     try:
-        return TrainInputs(tokeniser=tokeniser, train_ids=train_ids, val_ids=encode("val"))
+        return TrainInputs(ready.tokeniser, train_ids, encode("val"), tokeniser_bytes=ready.raw)
     except BaseException:
         train_ids.close()
         raise
@@ -134,7 +156,14 @@ def _recorded(data_dir: Path, new) -> dict:
     for role in ("token", "checkpoint"):
         if (lid := new.config.get(f"{role}_location_id", "local")) != "local":
             labels[f"{role}_location_name"] = locations.location_name(data_dir, lid)
-    return {**new.config, **labels, "trained_on": provenance}
+    config = {**new.config, **labels, "trained_on": provenance}
+    if new.kind == "gpt":
+        evidence = new.inputs.measure(data_dir, config)
+        if (provenance["tokeniser_sha256"] != evidence["tokeniser_sha256"]
+                or provenance["dataset_fingerprint"] != evidence["dataset_fingerprint"]):
+            raise mismatch("The training inputs changed while the run was being prepared.")
+        config["input_evidence"] = evidence
+    return config
 
 
 # Under this many parameters, "auto" means the CPU. A small model's steps are many small
@@ -174,10 +203,13 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInp
     sizes, and its device is here. Returns the inputs, so they are not built twice;
     `inputs` already built for the same dataset and tokeniser are checked, not rebuilt."""
     kind = registry.get(kind_id)
-    if inputs is None:
-        inputs = prepare_inputs(data_dir, config)
-    kind.validate(config, *inputs.sizes())
-    resolve_device(config, model_parameters(kind, config, inputs))
+    with ExitStack() as opened:
+        if inputs is None:
+            inputs = prepare_inputs(data_dir, config)
+            opened.callback(inputs.close)
+        kind.validate(config, *inputs.sizes())
+        resolve_device(config, model_parameters(kind, config, inputs))
+        opened.pop_all()
     return inputs
 
 
@@ -310,6 +342,13 @@ def _interrupted_summary(store: RunStore, run: RunInfo, active: str | None, devi
     steps = [row for row in store.read_metrics(run.id) if row.get("type") == "run.step"]
     return {**hardware.summarise(rows, steps, device, duration), "session": last.get("session"),
             "duration_incomplete": True}
+
+
+@dataclass
+class _PreparedCheckpoint:
+    state: GPTTrainingState
+    run_config: dict
+    version: tuple[int, ...]
 
 
 @dataclass
@@ -517,7 +556,40 @@ class TrainingWorker:
             status=409,
         )
 
-    def _rewind_verified(self, run, step):
+    def _prepare_continuation(self, run, step, inputs, device, should_stop=None):
+        """Verify the inputs and restore the chosen full GPT step before rewinding."""
+        if run.kind != "gpt":
+            return None
+        if "input_evidence" in run.config:
+            if inputs.measure(self.data_dir, run.config, should_stop) != run.config["input_evidence"]:
+                raise mismatch("The current training inputs differ from those recorded at admission.")
+        if step is None:
+            return None
+        with self.store.open_step(run, step, full_checkpoint=True) as entry, entry.for_kind() as path:
+            version = step_file_version(entry.stat())
+            payload = read_checkpoint(path, expected_version=version)
+        if "input_evidence" in run.config:
+            verify_step_inputs(payload, run, step, run.config["input_evidence"])
+            if payload["config"] != {**run.config, "vocab_size": inputs.tokeniser.vocab_size}:
+                raise mismatch("The saved full checkpoint differs from the run's training settings.")
+        state = prepare_gpt_state(run.config, inputs.tokeniser.vocab_size, device, saved=payload)
+        return _PreparedCheckpoint(state, run.config, version)
+
+    def _rewind_verified(self, run, step, inputs, checkpoint):
+        if run.kind == "gpt":
+            if inputs.evidence != run.config.get("input_evidence"):
+                raise mismatch("The run's recorded inputs changed before it could start.")
+            if (checkpoint is None) != (step is None):
+                raise mismatch("The selected full checkpoint changed before the run could start.")
+            if checkpoint is not None:
+                if (type(checkpoint.state.completed) is not int or checkpoint.state.completed != step
+                        or checkpoint.run_config != run.config):
+                    raise mismatch("The restored state differs from the selected run or step.")
+                with self.store.open_step(run, step, full_checkpoint=True) as selected:
+                    if step_file_version(selected.stat()) != checkpoint.version:
+                        raise mismatch("The selected checkpoint was replaced before the run could start.")
+                    self.store.rewind(run.id, step)
+                return
         # Rewind removes history and later snapshots. Verify the selected published
         # version before that change, in the immediate and queued continuations.
         if step is not None and run.config.get("checkpoint_location_id", "local") != "local":
@@ -555,7 +627,7 @@ class TrainingWorker:
         # The quick checks come first, so a refusal (or a run that only joins the
         # queue) does not wait for the inputs to load.
         with self._changed:
-            run, _ = self._startable(run_id, resume, step)
+            run, selected = self._startable(run_id, resume, step)
             if self._busy():
                 self.check_queue_room()
                 self._queue(run)
@@ -568,30 +640,31 @@ class TrainingWorker:
             self._hand_over_in_background()
             return
         kind = registry.get(run.kind)
-        if inputs is None:
-            inputs = prepare_inputs(self.data_dir, run.config)
-        device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
+        with ExitStack() as readers:
+            if inputs is None:
+                inputs = prepare_inputs(self.data_dir, run.config)
+                readers.callback(inputs.close)
+            device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
+            checkpoint = self._prepare_continuation(run, selected, inputs, device)
 
-        with self._changed:
-            # Checked again: another request may have started a run while this one loaded.
-            run, resume_step = self._startable(run_id, resume, step)
-            queued = self._busy()
-            if queued:
-                self.check_queue_room()
-                self._queue(run)
-            else:
-                if resume:
-                    # Steps after the checkpoint will be taken again, so their old rows and
-                    # snapshots go, and no model loaded from them is kept.
-                    self._rewind_verified(run, resume_step)
-                    registry.forget_adapters(run_id)
-                    run = self.store.get(run_id, measure=False)
-                try:
-                    self._launch(kind, run, device, inputs, resume_step)
-                except Exception:
-                    # Marked failed by `_launch`; any queued runs must not wait behind it.
-                    self._hand_over_in_background()
-                    raise
+            with self._changed:
+                # A competing request may have taken the worker during the scan.
+                run, resume_step = self._startable(run_id, resume, step)
+                queued = self._busy()
+                if queued:
+                    self.check_queue_room()
+                    self._queue(run)
+                else:
+                    if resume:
+                        self._rewind_verified(run, resume_step, inputs, checkpoint)
+                        registry.forget_adapters(run_id)
+                        run = self.store.get(run_id, measure=False)
+                    try:
+                        self._launch(kind, run, device, inputs, resume_step, restored=checkpoint.state if checkpoint else None)
+                        readers.pop_all()  # the training thread now owns the readers
+                    except Exception:
+                        self._hand_over_in_background()
+                        raise
         if queued:
             self._hand_over_in_background()
 
@@ -611,11 +684,15 @@ class TrainingWorker:
         (an experiment still records both of its runs).
         """
         with ExitStack() as readers:
+            first = readers.enter_context(ExitStack())
+            for inputs in {id(new.inputs): new.inputs for new in runs if new.inputs is not None}.values():
+                owner = first if inputs is runs[0].inputs else readers
+                owner.callback(inputs.close)
             for dataset_id in dict.fromkeys(new.config["dataset_id"] for new in runs if isinstance(new.config.get("dataset_id"), str)):
                 readers.enter_context(using_dataset(self.data_dir, dataset_id))
-            return self._create_runs(runs)
+            return self._create_runs(runs, first)
 
-    def _create_runs(self, runs: list[NewRun]) -> list[RunInfo]:
+    def _create_runs(self, runs: list[NewRun], first_readers: ExitStack) -> list[RunInfo]:
         kinds = [registry.get(new.kind) for new in runs]
         devices = [
             resolve_device(new.config, model_parameters(kind, new.config, new.inputs))
@@ -642,6 +719,7 @@ class TrainingWorker:
             if start_first:
                 try:
                     self._launch(kinds[0], created[0], devices[0], runs[0].inputs, resume_step=None)
+                    first_readers.pop_all()
                 except Exception:
                     logger.exception("Run %s was created but could not start", created[0].id)
         # If nothing is training now (the first failed to launch, or the worker was
@@ -693,48 +771,54 @@ class TrainingWorker:
         """
         while (claim := self._claim_next()) is not None:
             run_id, queued_at = claim
-            try:
-                self.store.require_local(run_id)
-                run = self.store.get(run_id, measure=False)
-                kind = registry.get(run.kind)
+            with ExitStack() as readers:
+                try:
+                    self.store.require_local(run_id)
+                    run = self.store.get(run_id, measure=False)
+                    kind = registry.get(run.kind)
 
-                # The same run can rejoin at the back while its old encode is waiting.
-                def abandoned() -> bool:
-                    return self._closing or not self._still_claimed(run_id, queued_at)
+                    # The same run can rejoin at the back while its old encode is waiting.
+                    def abandoned() -> bool:
+                        return self._closing or not self._still_claimed(run_id, queued_at)
 
-                inputs = prepare_inputs(self.data_dir, run.config, abandoned)
-                kind.validate(run.config, *inputs.sizes())
-                device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
-            except Exception as caught:  # whatever stops this run, the next may still start
+                    inputs = prepare_inputs(self.data_dir, run.config, abandoned)
+                    readers.callback(inputs.close)
+                    resume_step = run.checkpoints[-1] if run.checkpoints else None
+                    kind.validate(run.config, *inputs.sizes())
+                    device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
+                    checkpoint = self._prepare_continuation(run, resume_step, inputs, device, abandoned)
+                except Exception as caught:  # whatever stops this run, the next may still start
+                    with self._changed:
+                        self._release_claim()
+                        if self._closing or self._run_id is not None:
+                            return
+                        if self._still_claimed(run_id, queued_at):
+                            logger.warning("Queued run %s cannot start: %s", run_id, caught)
+                            self._record_failure_quietly(run_id, caught)
+                    continue
                 with self._changed:
                     self._release_claim()
                     if self._closing or self._run_id is not None:
                         return
-                    if self._still_claimed(run_id, queued_at):
-                        logger.warning("Queued run %s cannot start: %s", run_id, caught)
-                        self._record_failure_quietly(run_id, caught)
-                continue
-            with self._changed:
-                self._release_claim()
-                if self._closing or self._run_id is not None:
+                    if not self._still_claimed(run_id, queued_at):
+                        continue  # stopped (and perhaps queued again) while its inputs loaded
+                    try:
+                        run = self.store.get(run_id, measure=False)
+                        resume_step = run.checkpoints[-1] if run.checkpoints else None
+                        # As for a run carried on: rows and snapshots after the checkpoint go
+                        # (a fresh run has none), and no model loaded from them is kept.
+                        self._rewind_verified(run, resume_step, inputs, checkpoint)
+                        registry.forget_adapters(run_id)
+                        run = self.store.get(run_id, measure=False)
+                        self._launch(kind, run, device, inputs, resume_step, restored=checkpoint.state if checkpoint else None)
+                        readers.pop_all()
+                    except Exception as caught:
+                        # `_launch` marks its own failures; anything before it is marked here.
+                        logger.warning("Queued run %s could not be launched: %s", run_id, caught)
+                        if self._still_claimed(run_id, queued_at):
+                            self._record_failure_quietly(run_id, caught)
+                        continue
                     return
-                if not self._still_claimed(run_id, queued_at):
-                    continue  # stopped (and perhaps queued again) while its inputs loaded
-                try:
-                    resume_step = run.checkpoints[-1] if run.checkpoints else None
-                    # As for a run carried on: rows and snapshots after the checkpoint go
-                    # (a fresh run has none), and no model loaded from them is kept.
-                    self._rewind_verified(run, resume_step)
-                    registry.forget_adapters(run_id)
-                    run = self.store.get(run_id, measure=False)
-                    self._launch(kind, run, device, inputs, resume_step)
-                except Exception as caught:
-                    # `_launch` marks its own failures; anything before it is marked here.
-                    logger.warning("Queued run %s could not be launched: %s", run_id, caught)
-                    if self._still_claimed(run_id, queued_at):
-                        self._record_failure_quietly(run_id, caught)
-                    continue
-                return
 
     def _still_claimed(self, run_id: str, queued_at: str) -> bool:
         """Whether `run_id` still exists and waits in the queue from the same moment
@@ -775,7 +859,8 @@ class TrainingWorker:
         self._hand_over_in_background()
 
     def _launch(
-        self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, resume_step: int | None
+        self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, resume_step: int | None,
+        *, restored: GPTTrainingState | None = None,
     ) -> None:
         """Mark `run` running and start its thread. Call with `_changed` held, with no run active.
 
@@ -801,6 +886,10 @@ class TrainingWorker:
             wait_if_paused=self._wait_if_paused,
             should_stop=self._should_stop,
             resume_step=resume_step,
+            tokeniser_bytes=inputs.tokeniser_bytes,
+            input_evidence=inputs.evidence,
+            _worker_prepared_inputs=inputs.evidence is not None,
+            _restored_gpt=restored,
         )
         # Claimed before the thread starts, so the thread never runs as a run the
         # worker does not know about. The thread cannot finish (and clear it) before

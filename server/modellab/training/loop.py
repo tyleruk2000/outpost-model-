@@ -22,6 +22,7 @@ Shapes in the comments use the letters from `gpt.py`: B is the batch size, T the
 window length (`block_size`), V the vocabulary size.
 """
 
+import hashlib
 import math
 import os
 import pickle
@@ -30,17 +31,20 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import torch
 from torch import Tensor, nn
 
 from modellab import storage
+from modellab.datasets.input_evidence import capture_evidence, is_v1_evidence, mismatch
 from modellab.datasets.shards import EpochOrder, TokenSource
 from modellab.errors import LabError
 from modellab.kinds.base import TrainContext
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.model.sampling import generate
+from modellab.tokenisers.store import read_ready_tokeniser
 from modellab.training.schedule import lr_at
 from modellab.training.timing import Measure, PhaseTiming, untimed
 
@@ -342,11 +346,53 @@ def _save_tensors(saved: dict, target) -> None:
         torch.save(saved, target)  # the storage location already opened and pinned it
 
 
+def _saved_inputs(ctx: TrainContext) -> dict:
+    """Old chains cannot acquire a verified training history by saving a new step."""
+    if "input_evidence" not in ctx.run.config:
+        return {}
+    return {"run_id": ctx.run.id, "input_evidence": ctx.input_evidence,
+            "tokeniser_bytes": ctx.tokeniser_bytes}
+
+
+class StepEvidenceMismatch(LabError):
+    """The selected file fails its run or input check. Other frames may still open."""
+
+    def __init__(self, detail: str):
+        super().__init__("input_evidence_mismatch", detail, "Choose another saved step.", status=409)
+
+
+def verify_step_inputs(saved, run, step, expected_evidence) -> bytes:
+    """Check the evidence and tokeniser in the payload whose weights will be used."""
+    if "input_evidence" not in run.config:
+        raise LabError("input_evidence_mismatch", "This run has no record of the IDs it actually trained on.",
+                       "Train a new GPT reference on the baseline's dataset and tokeniser.", status=409)
+    recorded = run.config["input_evidence"]
+    if (run.kind != "gpt" or not is_v1_evidence(recorded) or not is_v1_evidence(expected_evidence)
+            or expected_evidence != recorded
+            or any(run.config.get(key) != recorded[key] for key in ("dataset_id", "tokeniser_id"))):
+        raise mismatch("The selected run does not have the expected training evidence.")
+    if saved.get("run_id") != run.id or type(saved.get("step")) is not int or saved["step"] != step:
+        raise StepEvidenceMismatch("The saved file belongs to a different run or step.")
+
+    config = saved.get("config")
+    file_records = (saved.get("input_evidence"), config.get("input_evidence") if isinstance(config, dict) else None)
+    if not all(is_v1_evidence(record) and record == expected_evidence for record in file_records):
+        raise StepEvidenceMismatch("The saved step does not share the selected run's training evidence.")
+    if any(config.get(key) != recorded[key] for key in ("dataset_id", "tokeniser_id")):
+        raise StepEvidenceMismatch("The saved step names different training inputs.")
+
+    raw = saved.get("tokeniser_bytes")
+    if not isinstance(raw, bytes) or hashlib.sha256(raw).hexdigest() != recorded["tokeniser_sha256"]:
+        raise StepEvidenceMismatch("The saved tokeniser bytes differ from the training evidence.")
+    return raw
+
+
 def save_checkpoint(
     ctx: TrainContext, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator, step: int
 ) -> None:
     """Save everything needed to explore the model at `step` or carry training on from it."""
     checkpoint = {
+        **_saved_inputs(ctx),
         "model": model.state_dict(),
         # The optimiser keeps a running average of each weight's gradients; carrying on
         # without it would make the next steps behave as if training had just begun.
@@ -373,6 +419,7 @@ def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:
     so many of them fit where a few checkpoints would, for watching the model learn.
     """
     snapshot = {
+        **_saved_inputs(ctx),
         "model": model.state_dict(),
         "step": step,
         "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
@@ -382,7 +429,13 @@ def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:
     ctx.report({"type": "run.snapshot", "run_id": ctx.run.id, "step": step})
 
 
-def read_checkpoint(path: Path) -> dict:
+def step_file_version(node: os.stat_result) -> tuple[int, ...]:
+    """Identify the selected file and detect writes while a checkpoint is being prepared."""
+    return node.st_dev, node.st_ino, node.st_size, node.st_mtime_ns, node.st_ctime_ns
+
+
+def read_checkpoint(path: Path, *, max_checkpoint_bytes: int | None = None,
+                    expected_version: tuple[int, ...] | None = None) -> dict:
     """The dictionary `save_checkpoint` (or `save_snapshot`) stored at `path`, loaded onto the CPU.
 
     A file cut short (the disk filled, the machine lost power) or not a checkpoint at
@@ -395,8 +448,16 @@ def read_checkpoint(path: Path) -> dict:
         # A step can be replaced after selection. Check the descriptor that Torch will
         # actually read; opening a replacement pipe must never wait for its writer.
         with open(path, "rb", opener=storage.open_nonblocking) as stream:
-            storage.require_regular_step(path, os.fstat(stream.fileno()).st_mode)
+            node = os.fstat(stream.fileno())
+            storage.require_regular_step(path, node.st_mode)
+            if expected_version is not None and step_file_version(node) != expected_version:
+                raise mismatch("The selected checkpoint changed before it was opened.")
+            if max_checkpoint_bytes is not None and node.st_size > max_checkpoint_bytes:
+                raise LabError("checkpoint_too_large", f"This saved step exceeds the {max_checkpoint_bytes}-byte limit.",
+                               "Choose a smaller saved step.", status=413)
             saved = torch.load(stream, map_location="cpu", weights_only=True)
+            if expected_version is not None and step_file_version(os.fstat(stream.fileno())) != expected_version:
+                raise mismatch("The selected checkpoint changed while it was being read.")
     except FileNotFoundError:
         raise
     except (MemoryError, torch.OutOfMemoryError) as error:
@@ -429,7 +490,10 @@ def restore_checkpoint(
     # Everything is loaded onto the CPU first. The batch generator lives on the CPU and
     # only takes a CPU state; the model and optimiser copy their tensors across to
     # whichever device the model's parameters are on as they load them.
-    saved = read_checkpoint(path)
+    return _restore(read_checkpoint(path), model, optimiser, generator)
+
+
+def _restore(saved: dict, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator) -> int:
     model.load_state_dict(saved["model"])
     optimiser.load_state_dict(saved["optimiser"])
     generator.set_state(saved["batch_rng"])
@@ -453,6 +517,57 @@ def check_finite(loss: float, grad_norm: float, step: int) -> None:
     )
 
 
+def _check_context_inputs(ctx: TrainContext) -> None:
+    """The worker has already measured these readers. Check direct callers' readers here."""
+    if "input_evidence" not in ctx.run.config:
+        return
+    expected = ctx.run.config["input_evidence"]
+    prepared, ctx._worker_prepared_inputs = ctx._worker_prepared_inputs, False
+    if not prepared:
+        ready = read_ready_tokeniser(ctx.data_dir, ctx.run.config["tokeniser_id"])
+        if ctx.tokeniser.to_json() != ready.tokeniser.to_json():
+            raise mismatch("The supplied tokeniser differs from the training tokeniser.")
+        ctx.tokeniser_bytes = ready.raw
+        ctx.input_evidence = capture_evidence(ctx.data_dir, ctx.run.config, ready.raw, ctx.train_ids, ctx.val_ids,
+                                              should_stop=ctx.should_stop)
+    if (not is_v1_evidence(expected) or ctx.input_evidence != expected or not isinstance(ctx.tokeniser_bytes, bytes)
+            or hashlib.sha256(ctx.tokeniser_bytes).hexdigest() != expected["tokeniser_sha256"]):
+        raise mismatch("The prepared inputs differ from the recorded training evidence.")
+
+
+@dataclass
+class GPTTrainingState:
+    """The live model, optimiser and batch generator used by the next training update."""
+
+    model: GPT
+    optimiser: torch.optim.AdamW
+    generator: torch.Generator
+    completed: int
+    cpu_rng_after_init: Tensor
+
+
+def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict | None = None) -> GPTTrainingState:
+    """Build the training objects and, for a continuation, load the actual saved state."""
+    # A Continue request can race with another launch. Building its temporary model must
+    # not advance a running model's generator. Install the training seed only at launch.
+    with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(config["seed"])
+        model = GPT(model_config(config, vocab_size)).to(device)
+        cpu_rng = torch.get_rng_state()
+    optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
+    generator = torch.Generator().manual_seed(config["seed"])
+    completed = 0
+    if saved is not None:
+        try:
+            completed = _restore(saved, model, optimiser, generator)
+        except torch.OutOfMemoryError:
+            raise
+        except (KeyError, TypeError, ValueError, RuntimeError, IndexError, AttributeError) as error:
+            raise LabError("checkpoint_unreadable", "The saved weights, optimiser or batch generator could not be restored.",
+                           "Choose a run with a readable full checkpoint.", status=409) from error
+    return GPTTrainingState(model, optimiser, generator, completed, cpu_rng)
+
+
 def train_gpt(ctx: TrainContext) -> None:
     """Train a GPT for the run in `ctx`, from scratch or from `ctx.resume_step`.
 
@@ -461,21 +576,28 @@ def train_gpt(ctx: TrainContext) -> None:
     `run.snapshot` row whenever it saves a snapshot. Between steps
     it waits while the run is paused, and on a stop it saves a checkpoint and returns.
     """
+    _check_context_inputs(ctx)
     config = ctx.run.config
     steps = config["steps"]
     batch_size, block_size = config["batch_size"], config["block_size"]
     # 0 (or a run from before snapshots existed) saves none.
     snapshot_interval = config.get("snapshot_interval", 0)
 
-    # The seed fixes the starting weights and the order of the batches, so the same
-    # settings always train the same model.
-    with GLOBAL_RNG_LOCK:  # the shared generator: see GLOBAL_RNG_LOCK
+    state, ctx._restored_gpt = ctx._restored_gpt, None
+    if state is None:
+        payload = None
+        if ctx.resume_step is not None:
+            with ctx.store.open_step(ctx.run, ctx.resume_step, full_checkpoint=True) as saved, saved.for_kind() as checkpoint:
+                payload = read_checkpoint(checkpoint)
+            if "input_evidence" in config:
+                verify_step_inputs(payload, ctx.run, ctx.resume_step, config["input_evidence"])
+        state = prepare_gpt_state(config, ctx.tokeniser.vocab_size, ctx.device, saved=payload)
+        del payload
+    model, optimiser, generator = state.model, state.optimiser, state.generator
+    completed = state.completed
+    with GLOBAL_RNG_LOCK:
         torch.manual_seed(config["seed"])
-        model = GPT(model_config(config, ctx.tokeniser.vocab_size)).to(ctx.device)
-        optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
-    # The batches are drawn on the CPU whatever the device, so a seed means the same
-    # batches everywhere.
-    generator = torch.Generator().manual_seed(config["seed"])
+        torch.set_rng_state(state.cpu_rng_after_init)
     # Random windows, the lab's default: each starts anywhere, so in a short run some
     # text is seen many times and some never. A run that samples in epochs reads the
     # text as pretraining does instead: cut into sequences that do not overlap, each
@@ -484,10 +606,6 @@ def train_gpt(ctx: TrainContext) -> None:
     if config.get("sampling") == "epochs":
         epochs = EpochOrder(len(ctx.train_ids), block_size, batch_size, config["seed"])
 
-    completed = 0  # how many optimiser updates have been made
-    if ctx.resume_step is not None:
-        with ctx.store.open_step(ctx.run, ctx.resume_step, full_checkpoint=True) as saved, saved.for_kind() as checkpoint:
-            completed = restore_checkpoint(checkpoint, model, optimiser, generator)
     # The step the latest checkpoint holds. A fresh run has nothing to save until it
     # has taken a step, and a resumed run's starting point is already saved.
     last_saved = completed

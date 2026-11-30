@@ -43,6 +43,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from queue import Empty
@@ -55,7 +56,7 @@ from modellab.datasets import token_location
 from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256, using_dataset
 from modellab.errors import LabError
 from modellab.tokenisers import encode_process
-from modellab.tokenisers.store import Publisher, get_tokeniser, load_tokeniser
+from modellab.tokenisers.store import Publisher, ReadyTokeniser, get_tokeniser, read_ready_tokeniser
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +95,12 @@ class _Job:
     def split_name(self) -> str:
         return SPLIT_NAMES[self.key[3]]
 
+    def identify(self, reader: sh.TokenSource) -> sh.TokenSource:
+        _, dataset, tokeniser, split, location = self.key
+        reader.identity = sh.SourceIdentity(dataset, tokeniser, self.tokeniser["sha256"], split,
+                                            self.made_from["text_sha256"], location)
+        return reader
+
     def writer(self) -> encode_process.ShardWriter:
         """A writer for this split's shards, carrying on from any it finished before."""
         dtype = self.tokeniser["dtype"]
@@ -104,6 +111,9 @@ class _Job:
 
 
 _jobs: dict[tuple[Path, str, str, str, str], _Job] = {}
+# Waiters open their own files after the writer finishes. Keep a different encode
+# from replacing those names between its publication and the last waiter's open.
+_opening: dict[tuple, tuple[tuple[str, str], int]] = {}
 _jobs_lock = threading.Lock()
 _manifest_lock = threading.Lock()  # one manifest is shared by a tokeniser's two splits
 _publishers: dict[Path, Publisher] = {}
@@ -150,17 +160,6 @@ def clear_temporary_files(data_dir: Path) -> list[Path]:
             path.unlink(missing_ok=True)
             removed.append(path)
     return removed
-
-
-def _tokeniser_entry(data_dir: Path, tokeniser_id: str, vocab_size: int) -> dict:
-    """The tokeniser as the manifest records it: id, vocabulary size, the dtype its ids
-    are kept in and the SHA-256 of its `tokeniser.json`."""
-    saved = Path(data_dir) / "tokenisers" / tokeniser_id / "tokeniser.json"
-    try:
-        digest = hashlib.sha256(saved.read_bytes()).hexdigest()
-    except OSError:
-        digest = None  # still training: `load_tokeniser` says so before anything is made
-    return {"id": tokeniser_id, "vocab_size": vocab_size, "sha256": digest, "dtype": sh.dtype_for(vocab_size)}
 
 
 def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split) -> dict:
@@ -249,6 +248,26 @@ def _kept(job: _Job) -> sh.TokenSource | None:
         return None
 
 
+@contextmanager
+def _opening_split(key, identity):
+    with _jobs_lock:
+        current, count = _opening.get(key, (identity, 0))
+        job = _jobs.get(key)
+        if current != identity or (job and (job.tokeniser["sha256"], job.made_from["text_sha256"]) != identity):
+            raise LabError("input_evidence_mismatch", "Different inputs are being opened for the same encoded split.",
+                           "Try again with the intended dataset and tokeniser.", status=409)
+        _opening[key] = (identity, count + 1)
+    try:
+        yield
+    finally:
+        with _jobs_lock:
+            _, remaining = _opening[key]
+            if remaining == 1:
+                del _opening[key]
+            else:
+                _opening[key] = (identity, remaining - 1)
+
+
 def token_source(
     data_dir: Path,
     dataset_id: str,
@@ -256,7 +275,7 @@ def token_source(
     split: Split,
     should_stop: Callable[[], bool] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
-    *, location_id: str = "local",
+    *, location_id: str = "local", frozen: ReadyTokeniser | None = None,
 ) -> sh.TokenSource:
     """The token ids of a dataset's `split` under a tokeniser, from its shards, kept or made now.
 
@@ -267,14 +286,22 @@ def token_source(
     """
     data_dir = Path(data_dir)
     with using_dataset(data_dir, dataset_id) as dataset:
-        return _open_or_encode(data_dir, dataset, tokeniser_id, split, should_stop, on_progress, location_id)
+        ready = frozen or read_ready_tokeniser(data_dir, tokeniser_id)
+        if ready.id != tokeniser_id:
+            raise LabError("input_evidence_mismatch", "The opened tokeniser has a different ID.", status=409)
+        key = (data_dir, dataset_id, tokeniser_id, split, location_id)
+        identity = (ready.sha256, split_text_sha256(data_dir, dataset, split))
+        with _opening_split(key, identity):
+            return _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id)
 
 
-def _open_or_encode(data_dir: Path, dataset: DatasetInfo, tokeniser_id: str, split: Split, should_stop, on_progress, location_id: str) -> sh.TokenSource:
+def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser, split: Split, should_stop, on_progress, location_id: str) -> sh.TokenSource:
     from modellab.datasets.builds import _builds_lock
 
     dataset_id = dataset.id
-    info = get_tokeniser(data_dir, tokeniser_id)  # raises tokeniser_not_found
+    tokeniser_id, tokeniser = ready.id, ready.tokeniser
+    identity = {"id": ready.id, "vocab_size": tokeniser.vocab_size, "sha256": ready.sha256,
+                "dtype": sh.dtype_for(tokeniser.vocab_size)}
     source = split_source(data_dir, dataset, split)
     key = (data_dir, dataset_id, tokeniser_id, split, location_id)
     folder = shard_folder(data_dir, dataset_id, tokeniser_id)
@@ -290,22 +317,24 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, tokeniser_id: str, spl
         probe = _Job(
             key,
             folder,
-            _tokeniser_entry(data_dir, tokeniser_id, info.vocab_size),
+            identity,
             _made_from(data_dir, dataset, source, split),
             source=source, placement=placement,
         )
         found = _kept(probe)
         if found is not None:
-            return found
-        tokeniser = load_tokeniser(data_dir, tokeniser_id)  # raises tokeniser_not_ready
+            return probe.identify(found)
         with _builds_lock, _jobs_lock:
             # Dataset deletion shares the build lock and refuses a registered writer.
             dataset_dir(data_dir, dataset_id)
             job = _jobs.get(key)
+            if job is not None and (job.tokeniser != identity or job.made_from != probe.made_from):
+                raise LabError("input_evidence_mismatch", "The inputs changed during encoding.",
+                               "Try again with the intended dataset and tokeniser.", status=409)
             if job is None:
                 job = probe
                 try:
-                    threading.Thread(target=_make, args=(job, tokeniser, info.type, source), name="encode", daemon=True).start()
+                    threading.Thread(target=_make, args=(job, tokeniser, tokeniser.type, source), name="encode", daemon=True).start()
                 except Exception as error:
                     raise LabError("encoding_failed", "The lab could not start the token encoder.",
                                    "Check that the machine can start another thread, then try again.", status=503) from error
@@ -333,8 +362,8 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, tokeniser_id: str, spl
         # the others' maps alone.
         if placement:
             with token_location.opened(placement) as external:
-                return sh.TokenSource.open(external, job.result, job.tokeniser["dtype"])
-        return sh.TokenSource.open(job.folder, job.result, job.tokeniser["dtype"])
+                return job.identify(sh.TokenSource.open(external, job.result, job.tokeniser["dtype"]))
+        return job.identify(sh.TokenSource.open(job.folder, job.result, job.tokeniser["dtype"]))
 
 
 def known_tokens(data_dir: Path, dataset_id: str, tokeniser_id: str, split: Split = "train", *, location_id: str = "local") -> int | None:
