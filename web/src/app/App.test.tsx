@@ -1,8 +1,7 @@
-import { screen } from "@testing-library/react";
-import { render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeEventSource, fakeFetch } from "../test/fakes";
 import { layers } from "../features/map/layers";
 import { testQueryClient } from "../test/render";
@@ -32,6 +31,8 @@ describe("routes", () => {
 
   it.each(navItems.map((item) => [item.label, item.path]))("has a page for %s", async (label, path) => {
     renderAt(path);
+    // Let the lazy route imports finish before waiting for the heading.
+    await act(() => vi.dynamicImportSettled());
     expect(await screen.findByRole("heading", { level: 1, name: label })).toBeInTheDocument();
   });
 

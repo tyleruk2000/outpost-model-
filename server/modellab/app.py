@@ -16,6 +16,8 @@ import torch
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
+from modellab.recorder import routes as recorder_routes
+from modellab.recorder.service import RecorderService
 from modellab import access, events, reset_data, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
@@ -173,6 +175,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Runs left queued by the last session wait their turn as before; the first starts
         # on a background thread, so the lab opens without waiting for its inputs to load.
+        await asyncio.to_thread(app.state.recorder.startup)
         app.state.worker.start_queued()
         # Downloads the person started and has not paused or cancelled carry on: the one
         # thing the lab does on the network at start-up, and only because they asked.
@@ -180,6 +183,7 @@ def create_app(
             app.state.downloads.start_scheduler()
         yield
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
+        await asyncio.to_thread(app.state.recorder.shutdown)
         await asyncio.to_thread(locations.stop_benchmarks, data_dir)
         await asyncio.to_thread(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
@@ -209,6 +213,7 @@ def create_app(
     app.state.data_dir = data_dir
     app.state.threads = threads
     app.state.bus = EventBus()
+    app.state.recorder = RecorderService(data_dir, app.state.bus)
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -246,7 +251,7 @@ def create_app(
         app.state.downloads_failure = error
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
-    app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker)
+    app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder)
     app.state.bus.listen(app.state.tasks.listen)
     registry.register_builtin()
     # Read the code excerpts now, so a broken region fails here, not on a request.
@@ -270,6 +275,7 @@ def create_app(
     app.include_router(locations.router)
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)
+    app.include_router(recorder_routes.router)
     # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
     app.include_router(openai_routes.router)
     # Last, so every API route above is matched first.

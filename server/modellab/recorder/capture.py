@@ -53,6 +53,30 @@ def _file(directory, name, create=False):
     return os.fdopen(fd, "wb" if create else "rb")
 
 
+def read_metadata(directory, name, limit):
+    """Read one bounded atomic snapshot by basename relative to its open directory."""
+    if not name or name in (".", "..") or "/" in name:
+        raise ValueError("Expected a recorder metadata basename.")
+    for _ in range(4):
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "rb", closefd=False) as source:
+                info = os.fstat(fd)
+                if stat.S_ISREG(info.st_mode) and info.st_nlink == 0:
+                    # A writer replaced this inode between open and validation.
+                    # Close it without reading, then validate the newly published file.
+                    continue
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+                    raise ValueError("Expected a bounded private recorder metadata file.")
+                data = source.read(limit + 1)
+                if len(data) > limit:
+                    raise ValueError("The recorder metadata exceeds its size limit.")
+                return data
+        finally:
+            os.close(fd)
+    raise ValueError("The recorder metadata changed repeatedly while opening it.")
+
+
 class _ManifestLimit(ValueError):
     """The manifest cannot fit while keeping room to settle admitted work."""
 
@@ -153,10 +177,8 @@ class CaptureStore:
                     pass
 
     def get(self, session_id):
-        with self.directory(session_id) as directory, _file(directory, "manifest.json") as f:
-            data = f.read(MAX_MANIFEST_BYTES + 1)
-        if len(data) > MAX_MANIFEST_BYTES:
-            raise ValueError("The session manifest exceeds its size limit.")
+        with self.directory(session_id) as directory:
+            data = read_metadata(directory, "manifest.json", MAX_MANIFEST_BYTES)
         record = json.loads(data)
         if record["id"] != session_id or record["schema_version"] != 1:
             raise ValueError("Invalid session manifest identity or format.")

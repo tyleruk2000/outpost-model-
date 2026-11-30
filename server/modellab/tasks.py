@@ -88,7 +88,8 @@ class TaskBoard:
     the list. `worker` is the training worker (its run and the queue's store).
     """
 
-    def __init__(self, data_dir: Path, worker) -> None:
+    def __init__(self, data_dir: Path, worker, recorder=None) -> None:
+        self.recorder = recorder
         self.data_dir = Path(data_dir)
         self.worker = worker
         self._lock = threading.Lock()
@@ -170,6 +171,8 @@ class TaskBoard:
         thread holding a register's lock may be publishing, and so waiting for the
         board's (`listen`)."""
         found = [*self._builds(), *self._conversions(), *self._tokenisers(), *self._encodes(), *self._neurons(), *self._training()]
+        if self.recorder is not None and (recorder_task := self.recorder.task()):
+            found.append(recorder_task)
         order = {"running": 0, "waiting": 1, "queued": 2}
         return sorted(found, key=lambda task: (order.get(task["state"], 3), task["started_at"] or ""))
 

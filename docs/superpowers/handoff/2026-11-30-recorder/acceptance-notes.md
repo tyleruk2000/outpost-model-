@@ -1,0 +1,22 @@
+# Task 5 real Ollama acceptance notes
+
+**Real inference remains open.** The protocol tests compare exact request and response body bytes at the fixture client, recorder files and fixture backend. Docker tests exercise real Outpost, offline isolation, document import and lifecycle using a constructed reply. Those checks establish fixture parity. They supply no independent measurement of a real generation. See `server/tests/test_recorder_proxy.py`, `test_recorder_runtime.py` and the Task 2 report.
+
+## Prerequisites
+
+Use the completed service/inspector, local Unix Docker engine, fresh private state/capture pair, prepared helper and verified Outpost image at revision `2ff2e7f16f9c621bedce2c154d15fdc171b2ce92`. Obtain the owner’s explicit asset choice. Supply a compatible local Linux Ollama image with `/bin/ollama serve`, sufficient RAM, a read-only local store with `blobs` and `manifests`, and the exact installed tag. Allow space for evidence above the 256 MiB capture reserve. Record image IDs, archive hash, Ollama version, model tag/digest/size and settings. Require the runtime isolation check, scoped native discovery and Outpost’s separate compatibility setup test before arming a turn.
+
+## Independent real-turn parity
+
+The saved bodies alone are one observation. An acceptance-only lab helper image can observe both existing socket boundaries without editing Outpost or Ollama. Keep the four roles, privileges, mounts and two network-none namespaces unchanged and record that helper’s image ID.
+
+- At the Outpost-facing socket in `relay.py:_bridge`, observe incoming reads and successful outgoing writes. At the fixed Ollama socket in `proxy.py:_Handler._request`, observe outgoing writes and incoming reads before the production parser. Tee actual bytes into an independent bounded HTTP/1 body decoder. Count only successful write slices. Remove transfer framing, preserve representation bytes and line endings, and hash incrementally. Emit method, normalised route, status, byte counts, SHA-256 and complete/partial status to existing private tmpfs. Read summaries from the owned helpers before stopping. No additional listener or packet-capture privileges are needed.
+- For completed exchanges, compare request length/hash at relay ingress, in the saved file and on the write towards Ollama. Compare response length/hash on the read from Ollama, in the saved file and on the write towards Outpost. Match requests and responses by connection and complete tuple, retaining multiplicity for retries. Flag missing or ambiguous matches. On cancellation, report observed prefixes and lengths separately. A successful write measures delivery to a socket. The native reply and saved assistant row provide separate application evidence. A fresh generation cannot verify the original reply’s bytes. If independent observations are unavailable, leave real-turn parity open.
+
+## Live cases
+
+1. **Retrieval and citations.** With tools off, ask a library-grounded question with no matching text. Check the exact saved reply for `nothing-found` and zero turn-owned generation POSTs. Import “The lantern locker’s paint code is TURQUOISE-731.” Require extraction `done`, positive `textChars` and matching extracted text. Ask for the code with a citation. Find the supplied passage in the real request. Compare raw output with Outpost’s saved `text`, `blocks`, `sources`, `used`, `unsupported`, `repointed` and `declined`. Preserve missing citations and wrong answers.
+2. **Follow-up and rounds.** Continue an owned conversation and inspect the actual history, options and protocol. Test tools in a separate tools-enabled session only when the model and Outpost report support. Record any tool calls, results and retries that actually occur.
+3. **Cancellation.** Request a long answer. When the specific new reply is writing and its generation exchange has started, cancel through the lab. Confirm Outpost stops, the capture settles with available bytes and the next turn receives no late exchanges. If completion wins, record it and retry. Socket closure alone cannot establish when backend computation stopped.
+
+Report observer timing and backend-reported token totals/durations separately. Per-section token counts, rendered token IDs, unseen retrieval candidates and hidden states remain unavailable. Stop owned resources, replay the evidence after restart and compare Outpost’s checkout and the Docker inventory with baseline.

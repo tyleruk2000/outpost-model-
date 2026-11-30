@@ -243,3 +243,203 @@ in 138.32 seconds, all 969 web tests, typecheck and build. Reviewed hashes match
 Logs /private/tmp/modellab-handoff-gates-7wel_gpk/. Closed Task 2 and its six findings,
 and the independently reviewed test-only lab-72k. Task 3 is now in_progress; release
 its original prepared agent only after the explicit-path commit below.
+
+Task 2 complete: 2134ba2..e4338e3, independent review clean and full gates green.
+Remote named branch verified at e4338e3363e6ebc3ddff26360b5ea155b28fb758.
+Recorder_service released for Task 3, base e4338e3. Ruling: Start may choose the
+exact local model tag and a tools_enabled boolean (default false), immutable per
+session. This enables the approved optional tool exercise without generic settings
+access or arbitrary hosts/paths/URLs. Recorder_guide (sol/high) is preparing private
+reader drafts under /private/tmp/modellab-recorder-guide/ only; it will await the
+Task 3 API contract before writing runnable control instructions.
+
+Private recorder guide preparation is ready at
+/private/tmp/modellab-recorder-guide/{draft.md,glossary-additions.md,report.md}.
+It has five locally parsed accessible diagrams and a checked offline raw-body
+inspection exercise. It still needs the reviewed Task 3 control example, real UI
+labels and source-link allowlist integration, then rendered/independent review.
+Task 4 should reuse this draft. Source-format notes distinguish the nonce-delimited
+passage pack from ambiguous individual markers and final persisted sources.
+
+Read-only real-model acceptance reconnaissance is preserved in acceptance-notes.md.
+It identifies observational socket hooks in the existing helpers for independent
+body hashes without editing Outpost/Ollama or changing offline topology. No assets
+were downloaded and no real inference was run.
+
+Task 3 stable implementation initially passed 108 focused checks, including the
+unchanged Node shim against a real loopback/multipart fixture. Full gate
+/private/tmp/modellab-handoff-gates-bz2d08b7/ had 2,030 passed/five expected skips
+and one Guides API catalogue mismatch. Original service agent is adding the four
+actual registered GET paths to guideApiPaths.json and running focused Guides
+checks. This extends its file ownership to that exact catalogue only.
+
+Task 3 independent review found four Important issues, saved verbatim in
+ task-3-review.md and child Beads: daemon shutdown cleanup, observed final-answer
+retention, reset protected-path coverage, and late Send reconciliation. Frozen
+reviewed bytes verified and copied to /private/tmp/modellab-recorder-task3-reviewed/.
+Fix round 1 returns to original recorder_service. No runtime changes authorised
+without coordination. Full gate /private/tmp/modellab-handoff-gates-fon50yww/ passed
+2,031 server tests/five skips (141.35 seconds), then hit one web route test deadline
+while Guides was still loading (968 passed). Diagnose synchronisation separately;
+do not weaken route assertions or silently retry the full suite.
+
+Owner steering: after the authorised work is finished, start Model lab on this Mac
+and provide its LAN IP/link and sign-in instructions for other home computers.
+This authorises the lab's documented protected network mode, not changes to Outpost,
+router forwarding or broader network/firewall changes. Preserve temporary test
+isolation meanwhile; the owner app stays stopped until final start. Verify the
+actual bind/address and authentication before reporting access ready.
+
+Task 4 read-only preparation is at /private/tmp/modellab-recorder-ui-preparation.md
+(recorder_ui, astra/high). Ruling: offer an explicit Test an empty library activity
+for the deliberate grounded zero-document experiment, while ordinary library
+questions require a usable imported document. It sends the real action and displays
+whatever Outpost actually returns; it must not fabricate a refusal or weaken runtime
+checks. This reconciles document-readiness guidance with the planned zero-call test.
+
+Web route failure diagnosed separately: cold lazy loading includes local Markdown
+catalogue evaluation, measured503ms in a focused trace; heading arrived778ms with
+no router errors. A private1.2s required-module delay deterministically reproduced
+15pass/1fail; awaiting dynamic imports inside React act retained the heading check
+and passed16 under the same delay. Patch and evidence are private; repository edit
+waits until the active service fix is stable. No production-route change proposed.
+
+Task 3 fix round1 stable: 124 focused server checks passed12.93s, three web catalogue
+checks passed2.29s. No core/runtime edits. Added a separately durable confirmed
+Outpost result endpoint/index/export so answer evidence survives capture failure.
+Scoped re-review at /private/tmp/modellab-recorder-task3-fix-review.diff, frozen
+hashes /private/tmp/modellab-recorder-task3-fix-sha256.json. Reviewer retained.
+The independently approved test-only lab-bok patch is being applied separately;
+all route heading assertions remain unchanged. Owner clarified network-mode term;
+explained home-network sign-in and Mac-owned compute/storage, Outpost unchanged.
+
+Task 3: fix round1/5 (four original findings addressed, one new Important open:
+confirmed-result ZIP members bypass free-space reserve; frozen working patch based
+on e4338e3, not committed). Original author owns round2 after full gate ends.
+Round1 reviewed baseline saved /private/tmp/modellab-recorder-task3-round1-reviewed/.
+Task 3: minor (deferred): result reader can accept a receipt with a different valid
+conversation than its durable turn binding; compare available identities while
+allowing crash-before-assistant-binding. Carry into final review.
+
+Round1 full gates passed at /private/tmp/modellab-handoff-gates-qbhnawph/:
+2,045 server tests/five expected skips in141.83s (143.68s command), all969 web tests,
+typecheck and build. Exact lab-bok candidate bytes verified by controller. Round2
+still needs targeted fix, scoped review and fresh final gates before Task3 commit.
+New minor tracked as lab-5rj.5.1.3.6 for final review; Important export issue .3.5.
+
+Task3 round2 stable: four export regressions reproduced then passed; all55 recorder
+checks pass6.80s. Metadata/results/raw bodies and ZIP overhead share the reserve.
+Scoped re-review uses /private/tmp/modellab-recorder-task3-round2-review.diff and
+hashes /private/tmp/modellab-recorder-task3-round2-sha256.json. No API/core/runtime
+changes; minor identity issue remains for final review. Final gates now running.
+
+Task3: fix round2/5 (export finding addressed, zero Important open; one deferred
+Minor tracked .3.6). Independent scoped review approved, all8 frozen hashes match.
+Final gate /private/tmp/modellab-handoff-gates-12v50hw8/ still running. Task4 waits
+for that result and explicit-path commit before implementation release.
+
+Owner addition: manual must teach common AI-assisted/vibe-coding patterns and
+copyable prompts, explicitly cross-feature integration audit and codebase health
+audit. Reopened manual parent only for this extension; original reviewed chapters
+remain complete. Add a detailed practical chapter with evidence requirements,
+diagrams, worked examples, prioritised Beads and verified follow-through. This is
+reader material, not permission to build the future Agents/Industry apps. Prepare
+privately while the recorder gate runs; coordinate shared Guides/glossary edits.
+
+Final round2 gate 12v50hw8 exposed a new recorder status-read failure during stopped
+cancellation: test_cancel_completion_race... [stopped-cancelled] read a GET result
+without operation (KeyError). 2,048 passed/five skipped/one failed143.93s. No cause
+claimed yet. Original service agent diagnosing actual error response and concurrent
+read/write path with focused evidence; no blind full retry or timeout increase.
+Reviewed round2 baseline saved /private/tmp/modellab-recorder-task3-round2-reviewed/.
+
+Cancellation status root cause reproduced deterministically: atomic replacement
+unlinks the old manifest inode between open and fstat; strict nlink==1 check then
+returns409 recorder_evidence. The test helper hid the response as KeyError.
+Ruling: allow a bounded reopen of just-unlinked regular metadata (manifest and host
+atomic sidecars/results). Close and reopen; never read the unlinked inode. Preserve
+strict raw-body/create behaviour and symlink/multiple-link/special-file refusal.
+Permit this small capture.py change and direct core tests in the service fix/review.
+Core/test baseline copied into the round2 snapshot. No runtime/Outpost changes.
+
+Task3 gate-race fix stable: metadata-only bounded reopen, four opens maximum; strict
+raw-body/create paths unchanged. Deterministic cancellation/sidecar publication and
+unsafe replacement tests:7red/1alreadygreen became8green.108focused recorder tests
+pass8.61s. Scoped round3 review at /private/tmp/modellab-recorder-task3-round3-review.diff,
+10file hashes /private/tmp/modellab-recorder-task3-round3-sha256.json. Fresh full gates
+running; task4 still waiting for reviewed green contract.
+
+Task3: fix round3/5 (status race addressed; one new Important open: metadata reader
+leaks opened directory descriptor when fdopen rejects before with enters). Preserve
+round3 baseline, then use fresh implementer at greater reasoning effort per fix-loop
+round4. Original4findings+export+race addressed; deferred binding-identity Minor
+remains. Final gate still running, do not edit until it finishes.
+
+New coding chapter private draft ready: /private/tmp/modellab-coding-patterns-guide/
+contains draft, glossary additions and integration notes.3accessible diagrams,
+7reusable prompts and filled-in audit. Independent manual_quality_review is auditing
+existing chapters and this draft for instructional value, with one confirmed missing
+Outpost request header already identified. No chapter repository edits yet.
+
+Round3 full gates c2n75atw are green (server command153.61s, web969/typecheck/build).
+Fresh recorder_descriptor_fix (astra/xhigh) owns only round4 descriptor-ownership
+fix, core tests and report; no API/runtime change. This is the available capability
+increase from original astra/high and gives fresh context per fix-loop. The prior
+cancellation read race is now reproduced/fixed; new descriptor failure is separate.
+
+Manual quality audit completed privately at /private/tmp/modellab-manual-quality-review.md.
+Material: Outpost POST missing request header; abstention incorrectly allows lucky
+unsupported answers; distinguish Ollama chat from built-in search encoder; coding
+example must map dataset/task/attempt IDs and persisted-vs-active state correctly.
+Writer is correcting private drafts/copies plus concrete high-value beginner routes,
+capstone facts/snapshots, evaluation controls and worked health-audit output. Defer
+extra real embedding exercise to lab-lf3 to avoid duplicate work. No repo docs edit
+during recorder gate; independent reader will re-review fixed candidates.
+
+Reader review preserved in manual-quality-review.md; four concrete corrections
+tracked lab-4gh.3.7.1–.4. Private coding writer owns fixes, same reader rechecks;
+remaining teaching recommendations are triaged in the preceding ruling. Extra
+real embedding exercise also carried into lab-lf3 notes. Round3 gate exact count
+was2,057serverpass/five skips152.33s; no test processes remain active.
+
+Task3: fix round4/5 (descriptor finding addressed, zero Important open; one deferred
+Minor .3.6). Independent scoped review approved before starting final gate. Ten-file
+hashmanifest /private/tmp/modellab-recorder-task3-round4-sha256.json; finalgatesrunning.
+Fresh implementer focused111pass8.75s, exact history descriptor closure proven.
+
+Manual private re-review confirms original material findings addressed. One new
+source attribution correction remains (DatasetDetail displays saved error, DatasetBuild
+owns Cancel/Retry controls); original writer fixing it plus two small evaluation
+precisions (unsupported facts rather than shared citation, evaluator prints excerpt).
+Scoped report /private/tmp/modellab-manual-quality-rereview.md. Publication still
+private; no external services/tests run by reader.
+
+Final gate f4zppn3s:2,059pass/five skips plus one docs link failure142.84s. Controller
+had copied the reader report with app-style absolute path:line Markdown links, which
+the repository rightly treats as nonexistent filenames. Normalised35 internal review
+pointers to plain code references, preserving report content/web citations; all21
+focused docs tests now pass0.27s. No product code change. Keep report/ledger updates
+plain while final gate reruns; no additional application fix round is needed.
+
+Owner refined the new coding pattern's name and scope to product-quality audit.
+Nine-file manual candidate had just passed reader review; writer now amends only
+that pattern/prompt/chooser/glossary privately. Include usefulness, understandable
+complete flows, consistent actual behaviour, state handling, accessibility, teaching
+value and honest claims; retain editorial/code evidence as supporting checks. No
+new product app scope or design approval needed. Re-review this small amendment
+before publication; prior material fixes stay approved.
+
+Task3 complete: independent review clear of Important findings; finalfullgates
+/private/tmp/modellab-handoff-gates-pbyeup8x/ passed2,060server/five expected skips
+143.78s (145.07scommand), all969web, typecheck/build. Tenreviewedhashesmatched.
+Closed Task3/.3.5/.3.7/.3.8; .3.6 Minor remains explicit finalreview work. Task4 is
+in_progress, released only after this checkpoint commit. No real inference claim.
+
+Ruling for next parallel work: plan's manual-M disjoint-writing exception applies
+to the owner-added coding chapter. Recorder UI initially owns its feature/routes/
+API/events/tasks web files only. Manual writer owns docs/real-world, glossary,
+Guides catalogue/assets while publishing its approved candidate. UI defers ALL docs
+and those shared files until manual writer reports stable; then ownership transfers.
+No broadgates/build/browser while either writer changes files. Root coordinates
+focused checks and final combined gate. This avoids overlapping edits and duplicate
+manual content while allowing the approved UI implementation to progress.

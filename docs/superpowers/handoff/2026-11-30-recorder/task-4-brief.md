@@ -37,6 +37,13 @@ No new dependencies or external assets. No Outpost edits.
    journey and each actual model exchange. Export exact evidence; delete stopped
    captures with clear selection/focus handling. Explain what the saved data holds.
 
+Controller ruling: provide a clearly named **Test an empty library** activity for
+the deliberate grounded question before import. It knowingly sends the real action
+to the isolated empty instance and shows the observed result, which may be a
+refusal without a model call. Ordinary library questions still require a usable
+imported document. This is an explicit lesson, not a fabricated expected answer
+or a bypass of server ownership/isolation checks.
+
 ## Inspector evidence and visuals
 
 Show question → supplied passages → instructions/history/tools → Ollama exchanges

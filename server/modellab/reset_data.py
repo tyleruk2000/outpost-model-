@@ -25,6 +25,8 @@ from modellab.settings import read_settings
 router = APIRouter()
 PHRASE = "DELETE MODEL LAB DATA"
 COLLECTIONS = {
+    "captures": "Recorder sessions, questions, supplied passages and raw model replies",
+    "recorder": "Recorder ownership and image preparation records",
     "datasets": "Datasets, copied source text and encoded text",
     "tokenisers": "Tokenisers",
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
@@ -126,12 +128,17 @@ def _inventory(data_dir: Path):
         if name != "settings.json" and (path.is_symlink() or not path.is_dir()):
             raise LabError("reset_unsafe_path", f"The {name} folder is linked or is not a folder.", "Inspect the data folder before resetting; no files were deleted.", status=409)
         visit(path)
-        entries.append({"path": name, "label": label})
+        entry = {"path": name, "label": label}
+        if name == "captures":
+            from modellab.recorder.capture import ID
+            entry["count"] = sum(1 for child in path.iterdir() if ID.fullmatch(child.name)
+                                 and not child.is_symlink() and child.is_dir())
+        entries.append(entry)
     return root, entries, digest.hexdigest()
 
 
 def _assert_idle(state):
-    if state.tasks.tasks():
+    if state.recorder.reset_busy() or state.tasks.tasks():
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
     if any(thread.name in WRITER_NAMES or thread.name.startswith(WRITER_PREFIXES) for thread in threading.enumerate()):
@@ -181,6 +188,7 @@ def reset(body: ResetRequest, request: Request):
         root, entries, fingerprint = _inventory(state.data_dir)
         if fingerprint != plan[1]:
             raise LabError("reset_preview_changed", "The lab data changed after the preview.", "Preview deletion again before confirming.", status=409)
+        state.recorder.protect_paths(root / entry["path"] for entry in entries)
         service = state.downloads
         if service is not None:
             # Check and close admission under the scheduler's own lock. No queued
@@ -208,6 +216,7 @@ def reset(body: ResetRequest, request: Request):
                     path.unlink()
                 else:
                     shutil.rmtree(path)  # never follows nested symbolic links
+            state.recorder.reset()
             state.storage = StorageService(state.data_dir, state.bus)
             with state.tasks._lock:
                 state.tasks._seen.clear()
