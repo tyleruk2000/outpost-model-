@@ -874,7 +874,7 @@ def test_probe_and_sampler_failure_keep_the_training_error_and_elapsed_time(lab,
         raise RuntimeError("sampler failed")
     def no_probe(_):
         raise OSError("probe failed")
-    def no_save(*args):
+    def no_save(*args, **kwargs):
         raise RuntimeError("write failed")
     monkeypatch.setattr(hardware.HardwareSampler, "start", no_sampler)
     monkeypatch.setattr(hardware, "_disk_free", no_probe)
@@ -965,7 +965,7 @@ def test_disk_label_failure_cannot_strand_worker(lab, monkeypatch):
     worker = lab.app.state.worker
     def offline_label(_):
         raise OSError("label offline")
-    def failed_save(*args):
+    def failed_save(*args, **kwargs):
         raise RuntimeError("original save failure")
 
     with monkeypatch.context() as patch:

@@ -80,12 +80,12 @@ Reuse the training queue, saved-step store, GPT inspection and browser fixture.
 step reader in `server/modellab/kinds/gpt_kind.py` and
 `server/tests/test_training_lesson_inspection.py`.
 
-- [ ] Write failing actual-checkpoint tests for a genuine same-run pair,
+- [x] Write failing actual-checkpoint tests for a genuine same-run pair,
   checkpoint replacement or removal between the reads, differing tokeniser
   or evidence, mismatched evaluation settings, corrupt or missing observation,
   unsupported storage and private acknowledgement. Test a token in just one
   side's leading five and compare its actual probability in both.
-- [ ] Add `POST /api/runs/{run_id}/training-lesson`, taking strict
+- [x] Add `POST /api/runs/{run_id}/training-lesson`, taking strict
   `earlier_step < later_step` nonnegative integers, a prompt limited to 1 KiB
   UTF-8 and optional strict `confirm_private`. Only compare a settled lesson
   run. Do the stored privacy check before returning any private output.
@@ -96,7 +96,7 @@ step reader in `server/modellab/kinds/gpt_kind.py` and
   versions before returning. Expose opaque revisions as in Chat. Hold one
   model at a time. Return a structured missing/changed/unreadable result
   with a recovery action.
-- [ ] Encode one prompt with the verified saved tokeniser and pass the same
+- [x] Encode one prompt with the verified saved tokeniser and pass the same
   retained IDs to both models. Expose unknown pieces and left truncation.
   Measure the raw next-token scores at the final position in CPU evaluation
   mode. Reuse the existing prompt/odds arithmetic and candidate ordering.
@@ -104,7 +104,7 @@ step reader in `server/modellab/kinds/gpt_kind.py` and
   probability of each of those candidates from both distributions. Read
   column 0 of the final observed token's embedding row from both saved
   models, with the actual coordinates, values and signed difference.
-- [ ] Return run/input identities, the exact steps and revisions, retained
+- [x] Return run/input identities, the exact steps and revisions, retained
   tokens/position, both evaluation records, weight and candidate results.
   Deliver only exact-step measurements. Missing loss/sample evidence stays
   unavailable. Send `Cache-Control: no-store`. Independently recompute the
@@ -200,3 +200,25 @@ provenance is stamped by the worker; both the runtime classifier and downstream
 UI must require the recorded marker. Public Python and generated snippets now
 distinguish explicit saved zero from fresh reconstruction. Task 2 is in progress;
 full phase integration gates follow the comparison/UI work.
+
+Task 2 complete and independently approved without findings. The endpoint compares
+actual full checkpoints, captures both file versions before reading either,
+checks the opened descriptors and both final paths, and holds one model at a time.
+It returns full-vocabulary odds for the union of leading candidates, the same
+retained input IDs, one actual embedding weight and exact-step observations.
+Missing measurements remain unavailable; unmatched recipes withhold the matched
+loss claim. The targeted gate passed 192 tests, including 41 comparison cases.
+Task 3/4 visual UI and real browser acceptance are now in progress.
+
+Integration gate note: the first complete server run passed 2,496 tests with five
+skips and found two outdated save-failure doubles in `test_hardware.py`. They
+rejected the new optional checkpoint observation argument before raising their
+intended errors. The minimal signature correction preserved both original error
+assertions; the hardware/lesson regression then passed 80 tests with three skips.
+The complete server gate is being rerun. Run it from `server/`: invoking pytest
+from the repository root also collects independent exercise directories.
+
+The complete server rerun passed **2,498 tests, five skips**, in 185.80 seconds.
+The two corrected failure doubles now exercise their intended exceptions.
+No production change was needed for those integration failures. The comparison
+backend is ready; phase completion still requires the visual UI and browser gates.

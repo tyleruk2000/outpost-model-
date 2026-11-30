@@ -116,3 +116,13 @@ Release: phase 2 committed as `465213e` and deployed as a frozen snapshot on the
 Mac. Signed-in LAN verification opened the experiment, found its input and start
 control, confirmed opening it sent no Chat generation request, and reported no
 page overflow or browser errors. User data and live Outpost remain unchanged.
+
+### Phase 3 comparison backend reviewed
+
+The actual initial checkpoint and matched-checkpoint comparison are implemented
+and independently approved. Task 1 passed 357 targeted regressions; Task 2 passed
+192, including 41 comparison cases. The comparison verifies both saved revisions,
+uses identical retained IDs and reports real probabilities and weight changes.
+The visual Train/Run lesson and full browser journey are in progress. Training
+guide diagrams and definitions now distinguish fixed token IDs from changing
+weights, saved initial models from reconstructions, and matched loss from accuracy.

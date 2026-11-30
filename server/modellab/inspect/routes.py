@@ -6,10 +6,10 @@ a run's saved steps (the timeline)."""
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from modellab.inspect import attribution, neuron_lesson, neurons, service, surprise, timeline, trace
+from modellab.inspect import attribution, neuron_lesson, neurons, service, surprise, timeline, trace, training_lesson
 from modellab.model.sampling import MAX_TEMPERATURE
 
 router = APIRouter()
@@ -200,6 +200,15 @@ def inspect_surprise(body: SurpriseRequest, request: Request) -> dict:
     return surprise.score_text(
         request.app.state.data_dir, body.run_id, body.step, body.text, body.ids, body.step2, body.run2
     )
+
+
+@router.post("/api/runs/{run_id}/training-lesson")
+def inspect_training_lesson(
+    run_id: str, body: training_lesson.TrainingLessonRequest, request: Request, response: Response
+) -> dict:
+    """Compare the same prompt on two exact, settled lesson checkpoints."""
+    response.headers["Cache-Control"] = "no-store"
+    return training_lesson.compare(request.app.state.data_dir, run_id, body)
 
 
 @router.post("/api/runs/{run_id}/neurons/build")

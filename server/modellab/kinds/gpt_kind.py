@@ -15,7 +15,7 @@ import copy
 import math
 import re
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import ClassVar, Self
 
@@ -32,7 +32,7 @@ from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser, tokeniser_from_bytes
 from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, read_checkpoint_with_version, train_gpt, verify_step_inputs, step_file_version
-from modellab.training.runs import RunInfo, RunStore
+from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
 # The step size suits the model's size: a bigger model is knocked off course by a
 # step that a small one takes in its stride, so it learns with a smaller one.
@@ -926,15 +926,37 @@ def _saved_tokeniser(saved, raw):
                        "Open another checkpoint.") from error
 
 
+def checkpoint_changed(step: int) -> LabError:
+    """A file selected for a comparison has since been replaced or removed."""
+    return LabError("checkpoint_changed", f"The saved file for step {step} changed during the comparison.",
+                    "Check the saved steps and compare them again.", status=409)
+
+
 def load_verified_gpt(store: RunStore, run: RunInfo, step: int, *, expected_evidence: dict,
-                      max_checkpoint_bytes: int, preflight=None) -> GPTAdapter:
+                      max_checkpoint_bytes: int, preflight=None, expected_version: tuple[int, ...] | None = None,
+                      full_checkpoint: bool = False, observe_lesson: Callable[[dict, object], None] | None = None
+                      ) -> GPTAdapter:
     """Open one causal GPT step on the CPU, bound to the comparison's exact inputs."""
     if run.kind != "gpt" or type(step) is not int or step not in run.steps_available:
         raise LabError("checkpoint_not_found", "Choose a saved step of a GPT run.", status=404)
     if type(max_checkpoint_bytes) is not int or max_checkpoint_bytes < 1:
         raise ValueError("The checkpoint byte limit must be a positive integer.")
-    with store.open_step(run, step, require_settled=True) as entry, entry.for_kind() as path:
-        saved = read_checkpoint(path, max_checkpoint_bytes=max_checkpoint_bytes, expected_version=step_file_version(entry.stat()))
+    if full_checkpoint:
+        require_full_checkpoint(run, step)
+    with store.open_step(run, step, full_checkpoint=full_checkpoint, require_settled=True) as entry, entry.for_kind() as path:
+        version = step_file_version(entry.stat())
+        if expected_version is not None and version != expected_version:
+            raise checkpoint_changed(step)
+        try:
+            saved = read_checkpoint(path, max_checkpoint_bytes=max_checkpoint_bytes, expected_version=version)
+        except LabError as error:
+            if expected_version is not None and error.code == "input_evidence_mismatch":
+                raise checkpoint_changed(step) from error
+            raise
+        if full_checkpoint and (not isinstance(saved.get("optimiser"), dict)
+                                or not isinstance(saved.get("batch_rng"), Tensor)):
+            raise LabError("checkpoint_unreadable", f"The file at step {step} does not hold a full checkpoint.",
+                           "Choose another full checkpoint.", status=409)
         raw = verify_step_inputs(saved, run, step, expected_evidence)
         if saved["config"].get("use_causal_mask", True) is not True:
             raise _unavailable(NO_CAUSAL_MASK)
@@ -958,7 +980,13 @@ def load_verified_gpt(store: RunStore, run: RunInfo, step: int, *, expected_evid
                 compatible_types = type(recorded) is type(value)
             if not compatible_types or recorded != value:
                 raise mismatch(f"The GPT architecture setting {field} differs between the run and its saved step.")
-        return _rebuild(saved, tokeniser, "cpu", path)
+        adapter = _rebuild(saved, tokeniser, "cpu", path)
+        # The reader checked this version against the actual descriptor before and after Torch read it.
+        adapter.checkpoint_version = version
+        adapter.checkpoint_step = step
+        if observe_lesson is not None:
+            observe_lesson(saved["config"], saved.get("lesson_evaluation"))
+        return adapter
 
 
 def _rebuild(saved: dict, tokeniser: Tokeniser, device: str, checkpoint: Path) -> GPTAdapter:
