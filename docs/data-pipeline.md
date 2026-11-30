@@ -32,6 +32,33 @@ was fetched, the licence of a public text, the Hub dataset's commit and the rows
 **At scale:** web crawls (Common Crawl), licensed corpora and code, kept in object storage
 (Amazon S3, Google Cloud Storage) rather than on one machine's disk.
 
+### Choose passages from a running Outpost
+
+In **Datasets → New dataset → Outpost library**, choose **Connect by address**.
+Enter the local address and port of Outpost as seen from the computer running
+Model lab. Here, `localhost` means the lab computer. Model Context Protocol
+(MCP) lets the lab ask Outpost to search and read. These actions collect text
+for a dataset. Training is a separate step. **Connect** checks the library tools
+at the displayed endpoint.
+**Search** sends your words to Outpost. It returns excerpts from up to 30
+matching passages in indexed documents and notes, six per page.
+
+**Read passage** asks for one numbered result and shows its complete tool reply.
+Outpost may shorten long passages. The lab keeps the returned heading, text and
+any shortening notice. **Add passage** adds that saved copy to the dataset.
+You can repeat the search and add individual passages in reading order.
+This interface provides search and passage reading. For a collection on disk,
+choose **Read a local folder**.
+
+**Make dataset** uses the saved passage even after Outpost goes offline. The
+source records the endpoint, passage number, returned heading, capture time,
+raw UTF-8 byte count and SHA-256. Cleaning and splitting act on the copy.
+Outpost supplies no original file identity or licence in its tool reply.
+Adding a household passage selects the dataset's private mark by default. You
+can change it before making the dataset. Storage lists each preview as a
+passage upload. Unused uploads expire on startup after 24 hours. Deleting a
+preview after making a dataset leaves the dataset's copy available.
+
 ## 2. Cleaning
 
 Cleaning happens between reading text and storing it, as named steps

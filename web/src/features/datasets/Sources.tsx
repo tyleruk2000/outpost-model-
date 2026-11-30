@@ -3,6 +3,7 @@ import { type FormEvent, useId, useState } from "react";
 import { systemQuery } from "../../api/queries";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { FolderPicker } from "../access/FolderPicker";
+import { OutpostMcpSource } from "./OutpostMcpSource";
 import { HubSource } from "./HubSource";
 import { RemoteSource } from "./RemoteSource";
 import { UploadSources } from "./UploadSources";
@@ -171,6 +172,19 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   </form>;
 }
 
+function OutpostSource({ onAdd }: { onAdd: AddSource }) {
+  const [mode, setMode] = useState("address");
+  return <>
+    <label className="field"><span className="field__label">Outpost source</span>
+      <select className="field__input" value={mode} onChange={event => setMode(event.target.value)}>
+        <option value="address">Connect by address</option>
+        <option value="folder">Read a local folder</option>
+      </select>
+    </label>
+    {mode === "address" ? <OutpostMcpSource onAdd={onAdd} /> : <LocalSource kind="outpost" onAdd={onAdd} />}
+  </>;
+}
+
 export function Sources({ onAdd }: { onAdd: AddSource }) {
   const [hub, setHub] = useState(false);
   const [kind, setKind] = useState<Kind>("folder");
@@ -202,6 +216,7 @@ export function Sources({ onAdd }: { onAdd: AddSource }) {
         </select>
       </label>
       {kind === "url" || kind === "public" ? <RemoteSource key={kind} kind={kind} onAdd={onAdd} />
+        : kind === "outpost" ? <OutpostSource onAdd={onAdd} />
         : kind === "upload" ? <UploadSources onAdd={onAdd} /> : <LocalSource key={kind} kind={kind} onAdd={onAdd} />}
       </div>}
     </div>

@@ -259,6 +259,13 @@ class SiteSource(_Source):
     max_pages: int = Field(default=200, ge=1, le=2000)
 
 
+class OutpostMcpSource(_Source):
+    """A passage already previewed and kept in the lab's upload store."""
+
+    type: Literal["outpost_mcp"]
+    receipt_id: str = Field(pattern=r"^[a-f0-9]{12}$")
+
+
 class OutpostSource(_Source):
     """An Outpost data directory and an optional notes export inside it."""
 
@@ -293,7 +300,7 @@ class ZimSource(_Source):
 
 
 Source = Annotated[
-    FolderSource | UploadSource | TextSource | SampleSource | UrlSource | PublicSource | HubSource | SiteSource | OutpostSource | ZimSource | ExportSource,
+    FolderSource | UploadSource | TextSource | SampleSource | UrlSource | PublicSource | HubSource | SiteSource | OutpostSource | OutpostMcpSource | ZimSource | ExportSource,
     Field(discriminator="type"),
 ]
 

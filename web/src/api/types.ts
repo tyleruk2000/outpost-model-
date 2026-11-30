@@ -216,6 +216,11 @@ export interface SkippedFile {
 }
 
 export interface DatasetSourceSummary {
+  endpoint?: string;
+  passage_id?: number;
+  heading?: string;
+  captured_at?: string;
+  sha256?: string;
   location_id?: string;
   storage_mode?: "in_place" | "copy";
   relative_path?: string;
@@ -330,6 +335,7 @@ export type DatasetSource =
   | { type: "public"; id: string; confirmed_bytes?: number }
   | { type: "site"; start_url: string; path_prefix: string; max_pages: number; same_host_only: true }
   | { type: "outpost"; path: string; notes_export?: string }
+  | { type: "outpost_mcp"; receipt_id: string }
   | { type: "export"; path: string }
   | ({ type: "zim"; path: string } & ({ article_count: number } | { title_prefix: string } | { titles: string[] }))
   | HubDatasetSource;

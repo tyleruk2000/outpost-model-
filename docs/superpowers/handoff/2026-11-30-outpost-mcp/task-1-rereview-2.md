@@ -1,0 +1,8 @@
+# Independent re-review of fix round 2
+
+**Approved. Both outstanding findings are addressed.**
+
+1. **Replacement of a child file during rollback — addressed.** The writer keeps its three file descriptors open across rename, parent-directory sync and any rollback. It writes directly to each descriptor, so closing it cannot flush buffered text back into a cleared file. Rollback truncates and syncs the original descriptors even when their files have moved. It claims each matching child in private staging and checks the identity it actually claimed before removal. If a different entry moved, an exclusive rename restores it. See `server/modellab/datasets/outpost_mcp_receipts.py:161`, line 182 and line 216. The route regressions at `server/tests/test_outpost_mcp_datasets.py:491` check replacement during sync and during the claim. Both require an empty moved original, intact replacement contents, HTTP 507 and a successful subsequent Read at a one-receipt quota.
+2. **Empty staging directory after a failed open — addressed.** The acquisition helper now handles failure to open the freshly created directory. Cleanup checks the entry’s identity before and after claiming it, and removes an empty directory. The regression covers both an ordinary open failure and replacement of the directory with one containing unrelated data. See `server/modellab/datasets/outpost_mcp_receipts.py:120`, line 144 and `server/tests/test_outpost_mcp_datasets.py:545`.
+
+I found no new breakage in the scoped changes. I compared the implementation and tests with the supplied pre-fix snapshot. The author’s verification records eight focused publication regressions and 101 server, privacy and reset tests passing. I did not rerun those suites.

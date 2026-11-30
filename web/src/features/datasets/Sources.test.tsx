@@ -44,6 +44,7 @@ describe("New dataset sources", () => {
     await type("Text", "My writing");
     await add();
     await choose("outpost");
+    await userEvent.selectOptions(screen.getByLabelText("Outpost source"), "folder");
     await type("Outpost data folder", "/books");
     await type("Notes export inside the folder (optional)", "notes.json");
     await add();
@@ -58,6 +59,111 @@ describe("New dataset sources", () => {
       { type: "text", title: "Journal", text: "My writing" },
       { type: "outpost", path: "/books", notes_export: "notes.json" },
     ], private: true, cleaning: [{ name: "exact_duplicates" }] }]);
+  });
+
+  it("previews and adds the exact Outpost passage with an offline receipt and visible privacy choice", async () => {
+    const root = "POST /api/datasets/outpost-mcp/";
+    const passage = "Document: Test guide\n<script>plain text only</script>\n(Cut short here: the rest is longer than can be sent.)";
+    const { requests, fetch } = open({
+      [root + "connect"]: { body: { endpoint: "http://127.0.0.1/mcp", available: true } },
+      [root + "search"]: { body: { results: [{ passage_id: 42, kind: "document", label: "Test guide", excerpt: "A short excerpt." }], next_page: null } },
+      [root + "read"]: { body: { receipt_id: "0123456789ab", text: passage, passage_id: 42, heading: "Document: Test guide" } },
+    });
+    const outbound = () => fetch.mock.calls.filter(([url]) => String(url).includes("outpost-mcp"));
+    await choose("outpost");
+    await type("Outpost address", "127.0.0.1");
+    expect(outbound()).toHaveLength(0);
+    await userEvent.click(button("Connect"));
+    await type("Search words", "rain");
+    expect(outbound()).toHaveLength(1);
+    await userEvent.click(button("Search"));
+    expect(screen.queryByText(/<script>/)).toBeNull();
+    await userEvent.click(button("Read passage 42"));
+    expect(screen.getByText(/<script>plain text only/).textContent).toBe(passage);
+    await userEvent.click(button("Add passage"));
+    expect(screen.getByLabelText("Mark this dataset private")).toBeChecked();
+    await make();
+    expect(outbound()).toHaveLength(3);
+    expect(requests).toEqual([{name: "Collected", private: true, sources: [{type: "outpost_mcp", receipt_id: "0123456789ab"}]}]);
+  });
+
+  it("shows canonical local destinations and disables unsupported addresses before contact", async () => {
+    const { fetch } = open();
+    await choose("outpost");
+    const input = screen.getByLabelText("Outpost address");
+    for (const [address, shown] of [
+      ["https://10.4.5.6:443/mcp", "https://10.4.5.6/mcp"],
+      ["[fdac:0:0:0:0:0:0:1]:80", "http://[fdac::1]/mcp"],
+      ["::1", "http://[::1]/mcp"], ["localhost:8080/mcp/", "http://localhost:8080/mcp"],
+    ]) {
+      fireEvent.change(input, { target: { value: address } });
+      expect(screen.getByText(`Connect checks the library tools at ${shown}.`)).toBeVisible();
+      expect(button("Connect")).toBeEnabled();
+    }
+    for (const value of ["127.1", "127.0.0.1//", "127.0.0.1/foo/../mcp",
+      "127.0.0.1:00080", "http://example.org", "https://[fe80::1]", "http://[fd::1]", "10.0.0.1?x"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(button("Connect")).toBeDisabled();
+      expect(screen.getByText(/Enter a supported local address/)).toBeVisible();
+    }
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes("outpost-mcp"))).toHaveLength(0);
+  });
+
+  it("shows ambiguous search text intact and reads only its validated number", async () => {
+    const line = "Passage 19 (document, Maps (revised): drainage): <b>Rain</b>.";
+    const root = "POST /api/datasets/outpost-mcp/";
+    const { fetch } = open({
+      [root + "connect"]: {body: {endpoint: "http://127.0.0.1/mcp", available: true}},
+      [root + "search"]: {body: {results: [{passage_id: 19, kind: "document", display_text: line, label: "", excerpt: ""}], next_page: null}},
+      [root + "read"]: {body: {receipt_id: "123456789abc", passage_id: 19, heading: "Document: Maps", text: "Document: Maps\nVerified reply."}},
+    });
+    await choose("outpost");
+    await type("Outpost address", "127.0.0.1{Enter}");
+    await type("Search words", "rain{Enter}");
+    expect(await screen.findByText(line)).toBeVisible();
+    await userEvent.click(button("Read passage 19"));
+    const request = fetch.mock.calls.find(([url]) => String(url).endsWith("outpost-mcp/read"));
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({address: "http://127.0.0.1/mcp", passage_id: 19});
+    expect(await screen.findByText(/Verified reply/)).toBeVisible();
+  });
+
+  it("cancels old Outpost searches on edits and never offers a result from the old address", async () => {
+    const root = "POST /api/datasets/outpost-mcp/";
+    let finish!: (value: Route) => void;
+    let signal: AbortSignal | undefined;
+    open({
+      [root + "connect"]: { body: { endpoint: "http://127.0.0.1/mcp", available: true } },
+      [root + "search"]: init => {
+        signal = init?.signal ?? undefined;
+        return new Promise(resolve => { finish = resolve; });
+      },
+    });
+    await choose("outpost");
+    await type("Outpost address", "127.0.0.1");
+    await userEvent.click(button("Connect"));
+    await type("Search words", "rain");
+    await userEvent.click(button("Search"));
+    expect(button("Cancel request")).toBeVisible();
+    await userEvent.type(screen.getByLabelText("Outpost address"), ":8080");
+    expect(signal?.aborted).toBe(true);
+    await act(async () => finish({ body: { results: [{ passage_id: 42, kind: "note", label: "Old address", excerpt: "Old" }], next_page: null } }));
+    expect(screen.queryByText("Old address")).toBeNull();
+    expect(screen.queryByLabelText("Search words")).toBeNull();
+  });
+
+  it("explains missing tools and empty results after an explicit retry", async () => {
+    const root = "POST /api/datasets/outpost-mcp/";
+    let attempts = 0;
+    open({
+      [root + "connect"]: () => ({ body: { endpoint: "http://127.0.0.1/mcp", available: ++attempts > 1 } }),
+      [root + "search"]: { body: { results: [], next_page: null } },
+    });
+    await choose("outpost");
+    await type("Outpost address", "127.0.0.1{Enter}");
+    expect(await screen.findByText(/library search and passage tools are unavailable/)).toBeVisible();
+    await userEvent.click(button("Connect"));
+    await type("Search words", "absent{Enter}");
+    expect(await screen.findByText("No passages matched those words.")).toBeVisible();
   });
 
   it("checks the address only on request, blocks a disk refusal and invalidates consent on edit", async () => {
@@ -147,7 +253,7 @@ describe("New dataset sources", () => {
     expect(button("Add source")).toBeDisabled();
     await userEvent.click(screen.getByLabelText(/unknown size, up to 2,000,012,345 bytes/));
     await add();
-    expect(screen.getByRole("list")).toHaveTextContent("up to 2,000,012,345 bytes");
+    expect(screen.getByRole("list", { name: "Sources in reading order" })).toHaveTextContent("up to 2,000,012,345 bytes");
     await make();
     expect(requests).toEqual([{ name: "Collected", sources: [{ type: "url", url: "https://example.org/novel", confirmed_bytes: "unknown", confirmed_limit_bytes: 2_000_012_345 }] }]);
   });

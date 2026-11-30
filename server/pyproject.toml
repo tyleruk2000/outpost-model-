@@ -6,6 +6,8 @@ requires-python = ">=3.13"
 dependencies = [
     "fastapi",
     "uvicorn",
+    # Cancellable, bounded requests to an explicitly selected local Outpost.
+    "httpx",
     "torch",
     # torch uses NumPy for tensor conversion and warns on import without it.
     "numpy",
@@ -24,7 +26,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest",
-    "httpx",
     "pytest-xdist>=3.8.0",
     "filelock>=4.3.2",
     "pyyaml>=6.0.4",

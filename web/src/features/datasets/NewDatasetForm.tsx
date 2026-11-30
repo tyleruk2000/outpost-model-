@@ -18,6 +18,8 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [entries, setEntries] = useState<{ key: number; source: DatasetSource; label: string }[]>([]);
+  const [privacyChoice, setPrivacyChoice] = useState<boolean | null>(null);
+  const privateByDefault = entries.some(entry => entry.source.type === "outpost_mcp");
   const sequence = useRef(0);
   const titleId = useId();
   const [lastAction, setLastAction] = useState("");
@@ -40,7 +42,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
     const form = new FormData(event.currentTarget);
     const cleaning = cleaningFrom(form);
     create.mutate({ name: name.trim(), sources: entries.map(entry => entry.source),
-      ...(form.has("private") ? { private: true } : {}), ...(cleaning.length ? { cleaning } : {}) });
+      ...(form.has("private") || privateByDefault ? { private: form.has("private") } : {}), ...(cleaning.length ? { cleaning } : {}) });
   }
   return <section className="dataset-builder" aria-labelledby={titleId}>
     <h2 className="form-panel__title" id={titleId}>New dataset</h2>
@@ -57,7 +59,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
             onChange={event => setName(event.target.value)} /></label>
         <h3>Sources in reading order</h3>
         {entries.length === 0 ? <p className="field__help">Add a source to start your dataset.</p> :
-          <ol className="source-list">{entries.map(entry => <li key={entry.key}><span>{entry.label}</span>{" "}
+          <ol className="source-list" aria-label="Sources in reading order">{entries.map(entry => <li key={entry.key}><span>{entry.label}</span>{" "}
             <button className="button button--small" type="button" aria-label={`Remove ${entry.label}`}
               onClick={() => {
                 setEntries(current => current.filter(item => item.key !== entry.key));
@@ -66,7 +68,8 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
               }}>Remove</button></li>)}</ol>}
         <span className="visually-hidden" role="status">{lastAction}</span>
         <DatasetCleaning />
-        <label className="choice"><input type="checkbox" name="private" />Mark this dataset private</label>
+        <label className="choice"><input type="checkbox" name="private" checked={privacyChoice ?? privateByDefault}
+          onChange={event => setPrivacyChoice(event.target.checked)} />Mark this dataset private</label>
         <p className="field__help">A model can repeat private writing word for word. Consider who could read it before sharing,
           exporting or serving a model trained on notes. To check your own model, try Surprise on a passage or prompt with the start of a note.</p>
         {entries.some(item => ["url", "public", "hub", "site"].includes(item.source.type)) &&

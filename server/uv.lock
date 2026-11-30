@@ -280,6 +280,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "numpy" },
     { name = "psutil" },
     { name = "pyarrow" },
@@ -293,7 +294,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "filelock" },
-    { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "pyyaml" },
@@ -302,6 +302,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "numpy" },
     { name = "psutil", specifier = ">=6" },
     { name = "pyarrow", specifier = ">=18" },
@@ -315,7 +316,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "filelock", specifier = ">=4.3.2" },
-    { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },

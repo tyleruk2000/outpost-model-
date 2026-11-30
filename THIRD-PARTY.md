@@ -37,7 +37,8 @@ controls, progress, history and detail views from Outpost's `apps/web/src/featur
 | [pytest](https://pytest.org/) (development) | 9.2.0 | MIT | The server's tests |
 | [pytest-xdist](https://pytest-xdist.readthedocs.io/) (development) | 3.8.0 | MIT | Running test modules on two workers |
 | [filelock](https://py-filelock.readthedocs.io/) (development) | 4.3.2 | MIT | Giving timing tests exclusive use of the workers |
-| [HTTPX](https://www.python-httpx.org/) (development) | 0.29.0 | BSD-3-Clause | The test client |
+| [HTTPX](https://www.python-httpx.org/) | 0.29.0 | BSD-3-Clause | Cancellable requests to a selected local Outpost and the test client |
+| [certifi](https://github.com/certifi/python-certifi) | 2026.11.20 | MPL-2.0 | The unmodified CA bundle used by HTTPX to verify HTTPS connections |
 | [PyYAML](https://pyyaml.org/) (development) | 6.0.4 | MIT (its `License` field) | Checking the Docker Compose files |
 | [Hatchling](https://hatch.pypa.io/) (build) | 1.33.0 | MIT | Building the `modellab` package |
 

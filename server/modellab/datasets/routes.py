@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError
 
 from modellab.config import REPO_ROOT
-from modellab.datasets import hub, pipeline, search
+from modellab.datasets import hub, outpost_mcp_routes, pipeline, search
 from modellab.datasets.builds import cancel_dataset, retry_dataset
 from modellab.datasets.cleaning import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
@@ -26,6 +26,7 @@ from modellab.datasets.uploads import receive_upload
 from modellab.errors import LabError
 
 router = APIRouter()
+router.include_router(outpost_mcp_routes.router)
 
 DEFAULT_SOURCE = REPO_ROOT.parent / "outpost" / "docs"
 
@@ -101,7 +102,8 @@ async def new_dataset(request: Request) -> dict:
         parsed.sources,
         state.bus,
         parsed.cleaning,
-        private=parsed.private,
+        private=(parsed.private if "private" in parsed.model_fields_set else
+                 any(source.type == "outpost_mcp" for source in parsed.sources or [])),
     )
     return asdict(made)
 

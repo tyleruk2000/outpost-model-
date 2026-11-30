@@ -31,6 +31,10 @@ function VisitedPages({ pages }: { pages: Visits }) {
 }
 
 function SourceFacts({ source }: { source: Source }) {
+  // Imported manifests carry historical fields whose values may be missing or malformed.
+  const receipt = source.type === "outpost_mcp" ? source : undefined;
+  const text = (value: unknown) => typeof value === "string" ? value : undefined;
+  const captured = text(receipt?.captured_at);
   const facts = [
     ["Hub dataset", source.hub_id], ["Previously named", source.renamed_from], ["Revision", source.revision],
     ["Configuration", source.config], ["Split", source.split], ["Columns", source.columns?.join(", ")],
@@ -41,6 +45,9 @@ function SourceFacts({ source }: { source: Source }) {
     ["Extra extensions", source.extensions?.join(", ")], ["Text column", source.text_column], ["Starting address", source.start_url],
     ["Path prefix", source.path_prefix], ["Page limit", source.max_pages], ["Notes export", source.notes_export],
     ["Title prefix", source.title_prefix], ["Article limit", source.article_count], ["Titles", source.titles?.join(", ")],
+    ["Outpost endpoint", text(receipt?.endpoint)], ["Passage number", typeof receipt?.passage_id === "number" && receipt.passage_id],
+    ["Returned heading", text(receipt?.heading)], ["Captured", captured && formatDate(captured)],
+    ["Raw reply SHA-256", text(receipt?.sha256)],
     ["Imported from", source.imported_from],
   ] as const;
   return <>
@@ -59,7 +66,7 @@ function SourceFacts({ source }: { source: Source }) {
 
 const labels: Record<string, string> = {
   folder: "Folder", upload: "Uploaded file", sample: "Built-in sample", text: "Pasted text", url: "Web address",
-  public: "Public text", hub: "Hugging Face", site: "Website", zim: "ZIM archive", outpost: "Outpost library", export: "Exported dataset",
+  public: "Public text", hub: "Hugging Face", site: "Website", zim: "ZIM archive", outpost: "Outpost library", outpost_mcp: "Outpost passage", export: "Exported dataset",
 };
 
 export function DatasetOrigins({ dataset }: { dataset: DatasetInfo }) {

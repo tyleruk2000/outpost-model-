@@ -54,3 +54,9 @@
 @media (max-width: 60rem) {
   .dataset-builder__body { grid-template-columns: minmax(0, 1fr); }
 }
+
+.outpost-passage {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+}

@@ -63,6 +63,7 @@ from modellab.datasets import build_process
 from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
 from modellab.datasets import hub, hub_rows, records
+from modellab.datasets import outpost_mcp_receipts as receipts
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
 from modellab.datasets.cleaning import CleaningStep, stored_steps
@@ -230,6 +231,8 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
             from modellab.datasets.site import check_start
 
             check_start(source.start_url, source.path_prefix)
+        elif isinstance(source, src.OutpostMcpSource):
+            receipts.read(data_dir, source.receipt_id)
         elif isinstance(source, src.UploadSource):
             up.get_upload(data_dir, source.id)
         elif isinstance(source, src.PublicSource):
@@ -283,6 +286,9 @@ def _label(data_dir: Path, source) -> str:
         return source.path
     if isinstance(source, src.SiteSource):
         return source.start_url
+    if isinstance(source, src.OutpostMcpSource):
+        receipt, _ = receipts.read(data_dir, source.receipt_id)
+        return f"Passage {receipt.passage_id} · {receipt.heading}"
     if isinstance(source, src.UploadSource):
         return up.get_upload(data_dir, source.id).name
     if isinstance(source, src.TextSource):
@@ -330,6 +336,9 @@ def needs_background(data_dir: Path, sources: list) -> bool:
                 if _child_file(entry["path"], entry["kind"]):
                     return True
                 total += entry["size"]
+        elif isinstance(source, src.OutpostMcpSource):
+            receipt, _ = receipts.read(data_dir, source.receipt_id)
+            total += receipt.bytes
         elif isinstance(source, src.UploadSource):
             info = up.get_upload(data_dir, source.id)
             if _child_file(info.name, ex.kind_for_name(info.name)):
@@ -477,7 +486,11 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: st
                 copied += size
             text += size
             continue
-        if isinstance(source, src.UploadSource):
+        if isinstance(source, src.OutpostMcpSource):
+            receipt, _ = receipts.read(data_dir, source.receipt_id)
+            size = receipt.bytes
+            copied += size
+        elif isinstance(source, src.UploadSource):
             size = up.get_upload(data_dir, source.id).bytes
             copied += size
         elif isinstance(source, src.TextSource):
@@ -679,6 +692,13 @@ def _gather(
                 else:
                     add(entry["path"], Path(root) / relative, entry["kind"], size=entry["size"], **discovered,
                         linked=bool(source.location_id), text_column=source.text_column)
+        elif isinstance(source, src.OutpostMcpSource):
+            receipt, data = receipts.read(data_dir, source.receipt_id, touch=True)
+            budget.take(receipt.bytes, summary["label"])
+            copy = kept / f"{number}-passage-{receipt.passage_id}.txt"
+            copy.write_bytes(data)
+            summary.update(receipt.provenance())
+            add(summary["label"], copy, "text", format="text")
         elif isinstance(source, src.UploadSource):
             budget.take(up.get_upload(data_dir, source.id).bytes, summary["label"])
             info, path = up.use_upload(data_dir, source.id)
@@ -983,7 +1003,9 @@ _request_uploads: dict[tuple[Path, str], set[str]] = {}
 
 
 def _upload_ids(sources: list | None) -> set[str]:
-    return {source.id for source in sources or () if isinstance(source, src.UploadSource)}
+    ids = {source.id for source in sources or () if isinstance(source, src.UploadSource)}
+    ids.update(source.receipt_id for source in sources or () if isinstance(source, src.OutpostMcpSource))
+    return ids
 
 
 @contextmanager
