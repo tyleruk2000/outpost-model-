@@ -352,6 +352,7 @@ def status(data_dir: Path, run_id: str, step: int | None, *, bus: Publisher | No
     ready. Raises `run_not_found` or `checkpoint_not_found`."""
     store = RunStore(data_dir)
     _, step = _resolve(store, run_id, step)
+    key = (Path(data_dir), run_id, step)
     with _lock:
         job = _current if _current is not None and _current.is_for(data_dir, run_id, step) else None
         if job is not None and not job.published:
@@ -359,6 +360,7 @@ def status(data_dir: Path, run_id: str, step: int | None, *, bus: Publisher | No
                 "state": "stopping" if job.stop.is_set() else "building", "phase": job.phase, "done": job.done, "total": job.total,
                 "windows": job.windows, "error": None, **_window_fields(None),
             }
+        observed = _failures.get(key)
     index = _read_index(store, run_id, step)
     if index is not None:
         windows = index["header"]["windows"]
@@ -366,15 +368,19 @@ def status(data_dir: Path, run_id: str, step: int | None, *, bus: Publisher | No
             "state": "ready", "phase": None, "done": windows, "total": windows, "windows": windows,
             "error": None, **_window_fields(index["header"]),
         }
-    key = (Path(data_dir), run_id, step)
-    with _lock:
-        failure = _failures.get(key)
-        if failure is not None and failure.identity != _file_identity(store, run_id, step):
-            del _failures[key]
-            failure = None
+    error = None
+    if observed is not None:
+        identity = _file_identity(store, run_id, step)
+        with _lock:
+            failure = _failures.get(key)
+            if failure is not None and failure.identity == identity:
+                if bus is None or failure.bus is bus:
+                    error = failure.error
+            elif failure is observed:
+                del _failures[key]
     return {
         "state": "none", "phase": None, "done": 0, "total": 0, "windows": 0,
-        "error": failure.error if failure and (bus is None or failure.bus is bus) else None, **_window_fields(None),
+        "error": error, **_window_fields(None),
     }
 
 
@@ -502,7 +508,11 @@ def _not_finite() -> LabError:
 
 
 def _file_identity(store: RunStore, run_id: str, step: int) -> tuple | None:
-    """The path, device, inode and file times of these weights, or None if gone."""
+    """The path, device, inode and file times of these weights, or None if gone.
+
+    Call outside _lock. Reset can hold the storage transfer lock while reading
+    the current neuron job, and resolving these weights needs that storage lock.
+    """
     try:
         run = store.get(run_id, measure=False)
         with store.open_step(run, step) as saved:
@@ -661,9 +671,10 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
                 "message": f"Building the neuron index failed ({type(caught).__name__}).",
                 "hint": "Try building it again; if it fails again, the lab's log has the details.",
             }
-        with _lock:
-            if not job.stop.is_set() and job.identity is not None and job.identity == _file_identity(store, job.run_id, job.step):
-                _failures[(job.data_dir, job.run_id, job.step)] = _Failure(bus, job.identity, error)
+        if not job.stop.is_set() and job.identity is not None and _step_exists(store, job):
+            with _lock:
+                if _current is job and not job.stop.is_set():
+                    _failures[(job.data_dir, job.run_id, job.step)] = _Failure(bus, job.identity, error)
         try:
             bus.publish({"type": "neurons.failed", **event, "error": error})
         except Exception:

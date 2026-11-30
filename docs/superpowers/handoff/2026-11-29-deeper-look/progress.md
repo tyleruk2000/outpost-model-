@@ -522,3 +522,26 @@ browser13/13 twice in44.6s and44.2s (commands45.13s/44.70s). Evidence:
 `/private/tmp/modellab-final-verified-v4jz9l44/`. Server ran alone with private
 data; browser servers closed normally. Actual SDK recheck also passed normal
 flows and the real413 response. Save the wave, then its one scoped rereview.
+
+Scoped review of 973a2d9 confirms all eleven original groups and .90 addressed,
+but identifies new Important .91: neuron failure identity reads under its lock
+invert reset's storage-transfer/neuron lock order. The reviewer independently
+confirmed both paths. This is a real load-bearing regression, not a waived nit.
+Ruling: make one bounded correction with the same final-wave implementer and
+independently recheck it, despite the skill's one-rereview cap — the newer
+owner-pasted handoff explicitly requires resolving actionable findings and a
+clean review before declaring completion; leaving a known reset deadlock would
+violate that instruction — costs an extra scoped review and verification run,
+without expanding feature scope. Owner library decision remains pending.
+
+Correction .91: the original implementer moved checkpoint identity reads outside
+the neuron lock and guards updates against a replaced job/error. Both bounded
+regressions fail against archived 973a2d9 (9.70s) and release their fixtures;
+the corrected neuron/reset/task-board suites pass 82 tests in19.98s. The real
+reset route returns409 reset_busy and reporting finishes; an older status read
+cannot remove a later retry failure. Full final-tree gates are running.
+
+Correction .91 full pre-commit gates: server1,923 passed, four platform skips,
+130.87s (132.09s command); web969 passed, typecheck and warning-free production
+build pass. Evidence /private/tmp/modellab-final-91-qkale66z/. Browser journeys
+are repeating twice; results and the independent scoped verdict follow.

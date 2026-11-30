@@ -718,3 +718,97 @@ def test_failure_is_scoped_to_the_checkpoint_and_closing_app(lab, ctx_factory, m
     replacement.write_bytes(saved.read_bytes())
     replacement.replace(saved)
     assert status(lab, run.id)["error"] is None
+
+
+def test_reset_refuses_a_worker_waiting_to_record_its_failure(lab, ctx_factory, monkeypatch):
+    from test_reset_data import preview, reset
+    from modellab import reset_data, storage
+
+    run = train_by_hand(lab, ctx_factory)
+    events = record_events(lab.app.state.bus)
+    in_scan, fail_scan, checking_weights = threading.Event(), threading.Event(), threading.Event()
+
+    def failed_scan(*args, **kwargs):
+        in_scan.set()
+        assert fail_scan.wait(5)
+        raise LabError("read_failed", "The sample could not be read.")
+
+    monkeypatch.setattr(neurons, "scan", failed_scan)
+    ok(build(lab, run.id))
+    original_idle, transfer = reset_data._assert_idle, storage.transfer_lock
+
+    def check_idle(state):
+        # Reset holds the storage lock from here until it has checked the task board.
+        fail_scan.set()
+        assert checking_weights.wait(5)
+        original_idle(state)
+
+    class BoundedTransferLock:
+        def __enter__(self):
+            if threading.current_thread() is worker:
+                checking_weights.set()
+                # Let the identity read unwind if reset and the worker deadlock.
+                if not transfer.acquire(timeout=3):
+                    raise TimeoutError("Reset blocked the failing neuron worker")
+            else:
+                transfer.acquire()
+
+        def __exit__(self, *exc):
+            transfer.release()
+
+    try:
+        assert in_scan.wait(5)
+        worker = neurons._current.thread
+        plan = preview(lab)
+        with monkeypatch.context() as patch:
+            patch.setattr(reset_data, "_assert_idle", check_idle)
+            patch.setattr(storage, "transfer_lock", BoundedTransferLock())
+            assert error(reset(lab, plan), 409)["code"] == "reset_busy"
+            reported = failure_of(events)
+            assert reported["code"] == "read_failed"
+    finally:
+        fail_scan.set()
+    assert status(lab, run.id)["error"] == reported
+
+
+def test_status_check_preserves_a_newer_failure_during_its_identity_read(lab, ctx_factory, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    run = train_by_hand(lab, ctx_factory)
+    failures = iter(["first_failure", "retry_failure"])
+
+    def failed_scan(*args, **kwargs):
+        raise LabError(next(failures), "The sample could not be read.")
+
+    monkeypatch.setattr(neurons, "scan", failed_scan)
+    assert build_and_wait(lab, run.id)["error"]["code"] == "first_failure"
+    saved = RunStore(lab.data_dir).checkpoint_path(run.id, 4)
+
+    def replace_weights():
+        replacement = saved.with_suffix(".new")
+        replacement.write_bytes(saved.read_bytes())
+        replacement.replace(saved)
+
+    replace_weights()  # the status read will see that the first failure is stale
+
+    checking_weights, release = threading.Event(), threading.Event()
+    original_identity = neurons._file_identity
+
+    def check_weights(*args):
+        identity = original_identity(*args)
+        if not checking_weights.is_set():  # pause only the first (status) read
+            checking_weights.set()
+            assert release.wait(5), "A status read blocked the retry"
+        return identity
+
+    monkeypatch.setattr(neurons, "_file_identity", check_weights)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        old_status = pool.submit(neurons.status, lab.data_dir, run.id, 4)
+        try:
+            assert checking_weights.wait(5)
+            replace_weights()  # the retry belongs to later weights than that status read
+            assert build_and_wait(lab, run.id)["error"]["code"] == "retry_failure"
+        finally:
+            release.set()
+        assert old_status.result(timeout=5)["error"] is None
+    assert status(lab, run.id)["error"]["code"] == "retry_failure"

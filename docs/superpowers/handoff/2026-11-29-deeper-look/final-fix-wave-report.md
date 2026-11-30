@@ -110,3 +110,47 @@ the previously intermittent failure deterministic without editing the guide.
 
 All verification processes from this correction have exited. The controller
 retains the remaining web gates and the independent rereview.
+
+## Scoped rereview correction .28.91
+
+Reset holds the storage transfer lock while its task board checks the active
+neuron job. Both recording a failed build and checking its saved error used
+to hold the neuron lock while resolving checkpoint identity. That resolution
+enters `RunStore._info` and takes the storage transfer lock.
+
+In `server/modellab/inspect/neurons.py`, the worker now checks the checkpoint
+outside the neuron lock, then records the failure only if it still owns the
+job and the job has not been stopped. Status snapshots the observed error,
+reads identity outside the lock, then checks the current record. It returns
+an error for matching weights and publisher. It prunes a stale record only
+if it is the same object it originally observed. The other neuron lock
+sections use in-memory state, the local index path, the final local rename
+or worker startup. None of those paths takes the transfer lock.
+
+`server/tests/test_neurons.py` now exercises both orderings with events and
+bounded waits. A real reset request holds storage while the failed worker
+enters the storage lock through its real checkpoint lookup. Reset answers
+HTTP 409 `reset_busy`. The worker then publishes its error, finishes and
+makes the same error visible through the status endpoint. A separate read
+pauses after seeing changed weights. While it waits, a retry on a later
+replacement checkpoint records its own failure. The older request returns
+without clearing the retry's error. This report is the third changed path.
+
+The final two regression tests were also run against a private copy of
+`server/modellab` from `git archive 973a2d9`. The commands below use `server`
+for the absolute path of the working tree's server directory and `probe` for
+`/private/tmp/modellab-91-reset-EDaOZJ`.
+
+```sh
+cd "$probe/original/server"
+"$server/.venv/bin/python" -m pytest -q -n 0 --basetemp="$probe/red-storage-lock" "$server/tests/test_neurons.py" -k "reset_refuses_a_worker or status_check_preserves_a_newer_failure" --tb=short
+cd "$server"
+.venv/bin/python -m pytest -q -n 0 --basetemp="$probe/final-related" tests/test_neurons.py tests/test_reset_data.py tests/test_tasks.py
+```
+
+On 973a2d9 both tests failed in 9.70 seconds. The worker's bounded wait
+expired, leaving its error absent from status, and the held status read
+blocked the retry until its five-second timeout. Both fixtures shut down.
+On the corrected tree all 82 neuron, reset and task-board tests passed in
+19.98 seconds, including both regressions. The focused test processes have
+exited. Full gates and the independent recheck are assigned to the controller.
