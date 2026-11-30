@@ -310,3 +310,7 @@ findings addressed. Final server 1,740 passed/four skips in 120.60 seconds; web
 measurement test synchronisation fix also passed six repeated journeys. Local
 lab and disposable servers remain stopped. Tests used local folders, not a
 physical NAS. Commit follows; next Task 27 export verification.
+
+Task 35 saved as cdabb07 (base 8004061), with all 22 review/check children and
+lab-hny.36 closed. Task 27 next; preparation notes are read-only findings, not
+export verification.
