@@ -388,3 +388,166 @@ test("previews and confirms a local data reset without accidental keyboard submi
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(section.getByRole("button", { name: "Preview deletion" })).toBeVisible();
 });
+
+/** Wait for the measurement started by this keypress, even if a previous one is still charted. */
+async function measureFolder(page: Page, main: Locator, name: string) {
+  const card = main.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  const timestamp = () => card.locator("time").evaluateAll(times => times[0]?.getAttribute("datetime") ?? null);
+  const previous = await timestamp();
+  const button = card.getByRole("button", { name: `Test speed of ${name}`, exact: true });
+  await reachByTab(page, button);
+  await expect(button).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => {
+    const current = await timestamp();
+    return current !== null && current !== previous;
+  }, { message: `A fresh speed measurement for ${name}` }).toBe(true);
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`measures two temporary storage folders by keyboard at phone width in ${theme} theme`, async ({ page }) => {
+    const { mkdtemp, rmdir, readdir } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const external = await mkdtemp(join(tmpdir(), "modellab-speed-e2e-"));
+    const label = "Second test folder " + theme;
+    try {
+      await page.setViewportSize({width:390, height:844});
+      await page.addInitScript(selected => localStorage.setItem("modellab.theme", selected), theme);
+      await page.goto("/storage");
+      const main = page.locator('main[tabindex="-1"]');
+      await main.focus();
+      const name = main.getByLabel("Location name", {exact:true});
+      await reachByTab(page, name);
+      await name.fill(label);
+      await page.keyboard.press("Tab");
+      await expect(main.getByLabel("Folder on the server")).toBeFocused();
+      await page.keyboard.type(external);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(main.getByRole("heading", {name: label, exact: true})).toBeVisible();
+      await measureFolder(page, main, "Lab data folder");
+      const chart = main.getByRole("list", {name:"Sequential transfer speeds"});
+      await expect(chart.getByText("Lab data folder", {exact:true})).toBeVisible();
+      await measureFolder(page, main, label);
+      await expect(chart.getByText(label, {exact:true})).toBeVisible();
+      await expect(main.getByRole("list", {name:"Average small read time"}).getByText(label, {exact:true})).toBeVisible();
+      await checkPhoneWidth(page);
+      await reachByTab(page, main.getByRole("button", {name:"Forget " + label}));
+      await page.keyboard.press("Enter");
+      await expect(name).toBeFocused();
+      expect(await readdir(external)).toEqual([]);
+    } finally {
+      await rmdir(external);
+    }
+  });
+}
+
+test("reads measured training phases on two storage locations at desktop and phone widths", async ({ page, request }, testInfo) => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const second = await mkdtemp(join(tmpdir(), "modellab-phase-e2e-"));
+  try {
+    const location = await request.post("/api/storage/locations", { data: { name: "Second token folder", path: second } });
+    expect(location.ok()).toBeTruthy();
+    const made = await request.post("/api/datasets", { data: { name: "Timing sample", sources: [{ type: "sample" }] } });
+    expect(made.ok()).toBeTruthy();
+    const datasetId = (await made.json()).id;
+    await expect.poll(async () => (await (await request.get(`/api/datasets/${datasetId}`)).json()).status).toBe("ready");
+    const tokeniser = await request.post("/api/tokenisers", { data: { dataset_id: datasetId, type: "char" } });
+    expect(tokeniser.ok()).toBeTruthy();
+    const pair = await request.post("/api/experiments", { data: {
+      catalogue_id: "local_against_nas", dataset_id: datasetId, tokeniser_id: (await tokeniser.json()).id,
+      variant_location_id: (await location.json()).id, overrides: { steps: 14, batch_size: 2, block_size: 8, device: "cpu" },
+    } });
+    expect(pair.ok()).toBeTruthy();
+    const experiment = await pair.json();
+    const runId = experiment.runs[1].id;
+    await expect.poll(async () => (await (await request.get(`/api/runs/${runId}`)).json()).status).toBe("finished");
+    for (const theme of ["light", "dark"] as const) {
+      const phone = theme === "dark";
+      await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+      await page.goto("/train/experiments");
+      await page.evaluate(theme => localStorage.setItem("modellab.theme", theme), theme);
+      await page.reload();
+      await expect(page.getByRole("combobox", { name: "Second token location" })).toContainText("Second token folder");
+      await page.goto(`/experiments/${experiment.id}`);
+      const look = page.getByRole("region", { name: "What to look for" }).getByRole("link", { name: /Time per training step/i });
+      await look.focus();
+      await page.keyboard.press("Enter");
+      const compareHeading = page.getByRole("heading", { name: "Time per training step", exact: true });
+      await expect(compareHeading).toBeFocused();
+      const runLink = page.getByRole("region", { name: `Phase timings for ${runId}` }).getByRole("link", { name: `Run ${runId}` });
+      await runLink.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: "Where the time goes", exact: true })).toBeFocused();
+      const section = page.getByRole("region", { name: "Where the time goes", exact: true });
+      const slider = section.getByRole("slider", { name: /Inspect a group of steps/ });
+      await expect(section).toContainText("14 measured steps");
+      await expect(section).toContainText("Second token folder");
+      await expect(section).toContainText("fitted in memory");
+      await slider.focus();
+      await page.keyboard.press("Home");
+      await expect(section.getByRole("table", { name: /steps 1–10/i })).toBeVisible();
+      await page.keyboard.press("End");
+      await expect(section.getByRole("table", { name: /steps 11–14/i })).toBeVisible();
+      if (phone) await checkPhoneWidth(page);
+      const screenshot = testInfo.outputPath(`measured-phases-${theme}.png`);
+      await section.screenshot({ path: screenshot });
+      await testInfo.attach(`measured-phases-${theme}`, { path: screenshot, contentType: "image/png" });
+      await page.goto(`/runs/compare?ids=${experiment.run_ids.join(",")}`);
+      const comparison = page.getByRole("region", { name: "Time per training step", exact: true });
+      await expect(comparison.getByRole("table", { name: "All measured steps" })).toHaveCount(2);
+      await expect(comparison).toContainText("Lab data folder");
+      await expect(comparison).toContainText("Second token folder");
+      if (phone) await checkPhoneWidth(page);
+    }
+  } finally {
+    await rm(second, { recursive: true, force: true });
+  }
+});
+test("reads a folder in place and chooses a download drive at phone width", async ({ page, request }, testInfo) => {
+  const fs = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const disk = await fs.mkdtemp(join(tmpdir(), "modellab-location-"));
+  const books = join(disk, "books");
+  await fs.mkdir(books);
+  await fs.writeFile(join(books, "lesson.txt"), "Each training step adjusts the model. ".repeat(50));
+  const label = "Reading room " + testInfo.testId;
+  let datasetId = "";
+  let locationId = "";
+  let previous = "local";
+  try {
+    const response = await request.post("/api/storage/locations", { data: { name: label, path: disk } });
+    expect(response.status()).toBe(201);
+    locationId = (await response.json()).id;
+    previous = (await (await request.get("/api/downloads/settings")).json()).download_location_id ?? "local";
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/datasets");
+    await page.getByRole("button", { name: "New dataset" }).first().click();
+    await page.getByLabel("Source location").selectOption(locationId);
+    await page.getByLabel("Folder within the location").fill("books");
+    await page.getByRole("button", { name: "Add source", exact: true }).click();
+    await page.getByLabel("Name", { exact: true }).fill(label);
+    const created = page.waitForResponse(response => response.url().endsWith("/api/datasets") && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Make dataset" }).click();
+    datasetId = (await (await created).json()).id;
+    await page.getByRole("link", { name: label, exact: true }).click();
+    await expect(page.getByText(/originals stay on their registered drive/)).toBeVisible();
+    await checkPhoneWidth(page);
+    await page.goto("/downloads");
+    await page.getByLabel("Location for new downloads").selectOption(locationId);
+    await page.getByRole("button", { name: "Save settings" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Download settings saved.")).toBeVisible();
+    await checkPhoneWidth(page);
+    expect(await fs.readdir(books)).toEqual(["lesson.txt"]);
+  } finally {
+    await request.put("/api/downloads/settings", { data: { download_location_id: previous } });
+    if (datasetId) await request.delete("/api/datasets/" + datasetId);
+    if (locationId) await request.delete("/api/storage/locations/" + locationId);
+    await fs.rm(disk, { recursive: true, force: true });
+  }
+});

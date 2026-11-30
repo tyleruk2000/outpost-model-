@@ -173,3 +173,17 @@ describe("Deleting a run", () => {
     expect(status).toHaveTextContent("Deleted 3 snapshots. Run files now total 1.3 MB less.");
   });
 });
+
+it("names the external checkpoint disk before deleting a run", async () => {
+  fakeFetch({});
+  renderDelete(compareRun(A, {checkpoint_location_connected:true, config:{checkpoint_location_id:"abc", checkpoint_location_name:"Shared disk"}}));
+  await userEvent.click(screen.getByRole("button", {name:"Delete this run"}));
+  expect(screen.getByRole("group", {name:"Delete this run?"})).toHaveTextContent("Shared disk");
+});
+
+it("disables snapshot and run deletion when the saved weights are disconnected", () => {
+  fakeFetch({});
+  renderDelete(compareRun(A, {checkpoint_location_connected:false}));
+  expect(screen.getByRole("button", {name:"Delete the snapshots"})).toBeDisabled();
+  expect(screen.getByRole("button", {name:"Delete this run"})).toBeDisabled();
+});

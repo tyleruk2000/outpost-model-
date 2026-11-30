@@ -20,6 +20,7 @@ import { tokeniserQuery } from "../tokenisers/queries";
 import { kindsQuery } from "../train/queries";
 import { CheckpointList } from "./CheckpointList";
 import { DeleteRun } from "./DeleteRun";
+import { WhereTimeGoes } from "./WhereTimeGoes";
 import { Hardware } from "./Hardware";
 import { LayerStats } from "./LayerStats";
 import { useRunMetrics } from "./metrics";
@@ -30,7 +31,7 @@ import { SampleViewer } from "./SampleViewer";
 import { timelinePath } from "./Timeline";
 
 /** The teaching topics of the run view, in the order of the sections they explain. */
-const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints", "hardware"];
+const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints", "hardware", "bottlenecks"];
 
 function explainId(topic: ExplainTopic): string {
   return `explain-${topic}`;
@@ -168,6 +169,9 @@ export function RunView() {
       <RunSection title="Hardware" topic="hardware">
         <Hardware run={info} steps={metrics.data?.steps ?? EMPTY_STEPS} />
       </RunSection>
+      <RunSection title="Where the time goes" topic="bottlenecks">
+        <WhereTimeGoes run={info} />
+      </RunSection>
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
         {!archiveOffline(info) && kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("timeline") ? (
@@ -176,7 +180,7 @@ export function RunView() {
           </p>
         ) : null}
         <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")}
-          offline={archiveOffline(info)} oneStep={!info.archived && (kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false)}
+          offline={archiveOffline(info)} oneStep={info.token_location_connected !== false && !archiveOffline(info) && !info.archived && (kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false)}
         />
       </RunSection>
       <RunSection title="Delete">

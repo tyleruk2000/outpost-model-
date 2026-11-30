@@ -205,6 +205,9 @@ export interface SkippedFile {
 }
 
 export interface DatasetSourceSummary {
+  location_id?: string;
+  storage_mode?: "in_place" | "copy";
+  relative_path?: string;
   type: string;
   label: string;
   files: number;
@@ -269,6 +272,7 @@ export type DatasetStatus = "ready" | "building" | "failed";
 
 /** `datasets/store.py` `DatasetInfo`: `GET /api/datasets`, `GET /api/datasets/{id}`. */
 export interface DatasetInfo {
+  source_availability?: { connected: boolean; message?: string; hint?: string };
   id: string;
   name: string;
   /** The first folder source, when present. */
@@ -308,7 +312,7 @@ export interface HubDatasetSource {
 
 export type DatasetSource =
   | { type: "sample" }
-  | { type: "folder"; path: string; extensions?: string[]; text_column?: string }
+  | { type: "folder"; path: string; location_id?: string; storage_mode?: "in_place" | "copy"; extensions?: string[]; text_column?: string }
   | { type: "upload"; id: string; text_column?: string }
   | { type: "text"; title: string; text: string }
   | { type: "url"; url: string; text_column?: string; confirmed_bytes?: number | "unknown"; confirmed_limit_bytes?: number }
@@ -503,6 +507,8 @@ export type RunConfig = Record<string, unknown>;
 
 /** `training/runs.py` `RunInfo`: `GET /api/runs`, `GET /api/runs/{id}`, and every run action. */
 export interface RunInfo {
+  checkpoint_location_connected?: boolean | null;
+  token_location_connected?: boolean | null;
   archived?: boolean;
   archive_bytes?: number;
   archive_connected?: boolean | null;
@@ -589,6 +595,7 @@ export interface NewExperiment {
   tokeniser_id: string;
   /** The variant's tokeniser, for an experiment whose `needs` names one. */
   variant_tokeniser_id?: string | null;
+  variant_location_id?: string | null;
   /** Changes applied to both runs (a number of steps, say). */
   overrides?: RunConfig;
 }
@@ -867,7 +874,25 @@ export interface EncodingProgressEvent {
   total: number;
 }
 
-export type RunEvent = RunStepRow | RunEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
+/** One non-overlapping interval of GPT training phases, stored with the hardware readings. */
+export type TrainingPhase = "data" | "transfer" | "forward" | "backward" | "optimiser" | "evaluation" | "checkpoint" | "snapshot" | "other";
+export interface RunPhaseRow {
+  type: "run.phases";
+  run_id: string;
+  session: string;
+  start_step: number;
+  step: number;
+  steps: number;
+  seconds: Record<TrainingPhase, number>;
+  elapsed_s: number;
+  device: string;
+  read_mode: "memory" | "mapped";
+  location_name: string;
+  logical_bytes: number;
+  logical_mb_per_s: number | null;
+}
+
+export type RunEvent = RunPhaseRow | RunStepRow | RunEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
 export type TokeniserEvent = TokeniserProgressEvent | TokeniserReadyEvent | TokeniserFailedEvent;
 /** Published by `inspect/neurons.py` while a neuron index is scanned (counted in windows). */
 export interface NeuronsProgressEvent {
@@ -1334,6 +1359,7 @@ export interface Excerpt {
 
 /** Every excerpt name the server has (`source/excerpts.py` `TITLES`). */
 export type ExcerptName =
+  | "storage_speed"
   | "archive_run"
   | "download_plan"
   | "dataset_reader"
@@ -1736,6 +1762,9 @@ export interface Snippet {
 /** DownloadRecords.to_dto in downloads/records.py, including its damaged view. */
 export type DownloadState = "queued" | "running" | "verifying" | "paused" | "needs_attention" | "completed" | "cancelled";
 export interface Download {
+  location_id?: string;
+  location_name?: string;
+  location_connected?: boolean;
   id: string;
   title: string;
   url: string;
@@ -1763,6 +1792,7 @@ export interface Download {
 }
 
 export interface DownloadSettings {
+  download_location_id?: string;
   concurrency: number;
   rate_limit_bytes_per_second: number | null;
 }

@@ -64,6 +64,7 @@ class SettingsChange(BaseModel):
     null is no limit."""
 
     model_config = ConfigDict(extra="forbid")
+    download_location_id: str | None = Field(default=None, pattern=r"^(local|[a-f0-9]{32})$")
     concurrency: StrictInt | None = Field(default=None, ge=1, le=MAX_CONCURRENCY)
     rate_limit_bytes_per_second: StrictInt | None = Field(default=None, ge=MIN_RATE_LIMIT)
 
@@ -73,6 +74,8 @@ def change_settings(body: SettingsChange, request: Request) -> dict:
     changes = {name: getattr(body, name) for name in body.model_fields_set}
     if "concurrency" in changes and changes["concurrency"] is None:
         del changes["concurrency"]  # null is not a number of downloads at once
+    if changes.get("download_location_id") is None:
+        changes.pop("download_location_id", None)
     return _service(request).update_settings(changes)
 
 
@@ -101,7 +104,8 @@ def check_size(body: SizeCheck, request: Request) -> dict:
     # Asked in the request, so held to a short first-byte time: a server that does not
     # answer in 10 seconds is said so, rather than keeping the page waiting.
     found = fetcher.probe(body.url, replace(service.rules, first_byte_seconds=min(service.rules.first_byte_seconds, CHECK_SECONDS)))
-    free = hardware._probe(service.free_bytes, service.root)
+    lid = service.settings.get("download_location_id", "local")
+    free = service._destination_free(lid)
     size = found["bytes"]
     cap = max_dataset_bytes()
     return {
@@ -114,7 +118,7 @@ def check_size(body: SizeCheck, request: Request) -> dict:
         # As a download and a build will judge it: the reserve now (1 GB, or three
         # checkpoints of the run ahead) and what the downloads under way still have to write.
         "reserve_bytes": (reserve := service.reserve()),
-        "pending_bytes": (pending := service.pending_bytes()),
+        "pending_bytes": (pending := service.pending_bytes(location_id=lid)),
         "fits": None if size is None or free is None else free - pending - size >= reserve,
     }
 

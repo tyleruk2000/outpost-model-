@@ -36,6 +36,7 @@ from modellab.kinds.base import TrainContext
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.model.sampling import generate
 from modellab.training.schedule import lr_at
+from modellab.training.timing import Measure, PhaseTiming, untimed
 
 # How many batches each evaluation averages its losses over. One batch is a noisy
 # measure; twenty give a steadier curve at a modest cost.
@@ -168,6 +169,7 @@ def training_step(
     targets: Tensor,
     lr: float,
     grad_clip: float,
+    measure: Measure = untimed,
 ) -> tuple[float, float]:
     """One optimiser update on one batch: inputs (B, T), targets (B, T).
 
@@ -175,13 +177,14 @@ def training_step(
     has two halves, below: work out every weight's gradient, then move the weights.
     (The lab's "One step" view stops between the two to look at the gradients.)
     """
-    _, loss = compute_gradients(model, optimiser, inputs, targets)  # loss: a single number
-    grad_norm = update_weights(model, optimiser, lr, grad_clip)
+    _, loss = compute_gradients(model, optimiser, inputs, targets, measure)  # loss: a single number
+    with measure("optimiser"):
+        grad_norm = update_weights(model, optimiser, lr, grad_clip)
     return loss.item(), grad_norm
 
 
 def compute_gradients(
-    model: GPT, optimiser: torch.optim.Optimizer, inputs: Tensor, targets: Tensor
+    model: GPT, optimiser: torch.optim.Optimizer, inputs: Tensor, targets: Tensor, measure: Measure = untimed
 ) -> tuple[Tensor, Tensor]:
     """The first half of a training step: the forward pass, then backpropagation.
 
@@ -192,10 +195,12 @@ def compute_gradients(
     optimiser.zero_grad(set_to_none=True)
 
     # Forward: the model's guesses and how wrong they were.
-    logits, loss = model(inputs, targets)  # (B, T, V) and a single number
+    with measure("forward"):
+        logits, loss = model(inputs, targets)  # (B, T, V) and a single number
 
     # Backward: the gradient of the loss with respect to every weight.
-    loss.backward()
+    with measure("backward"):
+        loss.backward()
     return logits, loss
 
 
@@ -314,7 +319,6 @@ def save_checkpoint(
     ctx: TrainContext, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator, step: int
 ) -> None:
     """Save everything needed to explore the model at `step` or carry training on from it."""
-    path = ctx.store.checkpoint_path(ctx.run.id, step)
     checkpoint = {
         "model": model.state_dict(),
         # The optimiser keeps a running average of each weight's gradients; carrying on
@@ -327,12 +331,10 @@ def save_checkpoint(
         "batch_rng": generator.get_state(),
     }
     # Save under a temporary name and rename, so a half-written file is never listed.
-    temporary = path.with_name(f".{path.name}.tmp")
-    torch.save(checkpoint, temporary)
-    temporary.replace(path)
+    ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: torch.save(checkpoint, target))
     # A run stopped just after a snapshot saves a checkpoint at the same step; the
     # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
-    ctx.store.snapshot_path(ctx.run.id, step).unlink(missing_ok=True)
+    ctx.store.discard_snapshot(ctx.run.id, step)
     ctx.report({"type": "run.checkpoint", "run_id": ctx.run.id, "step": step})
 
 
@@ -343,17 +345,13 @@ def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:
     averages for every weight. A snapshot leaves those (and the batch generator) out,
     so many of them fit where a few checkpoints would, for watching the model learn.
     """
-    path = ctx.store.snapshot_path(ctx.run.id, step)
-    path.parent.mkdir(exist_ok=True)
     snapshot = {
         "model": model.state_dict(),
         "step": step,
         "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
     }
     # Under a temporary name and renamed, as a checkpoint is.
-    temporary = path.with_name(f".{path.name}.tmp")
-    torch.save(snapshot, temporary)
-    temporary.replace(path)
+    ctx.store.save_step(ctx.run.id, "snapshots", step, lambda target: torch.save(snapshot, target))
     ctx.report({"type": "run.snapshot", "run_id": ctx.run.id, "step": step})
 
 
@@ -447,11 +445,13 @@ def train_gpt(ctx: TrainContext) -> None:
 
     completed = 0  # how many optimiser updates have been made
     if ctx.resume_step is not None:
-        checkpoint = ctx.store.checkpoint_path(ctx.run.id, ctx.resume_step)
-        completed = restore_checkpoint(checkpoint, model, optimiser, generator)
+        with ctx.store.open_step(ctx.run, ctx.resume_step, full_checkpoint=True) as saved, saved.for_kind() as checkpoint:
+            completed = restore_checkpoint(checkpoint, model, optimiser, generator)
     # The step the latest checkpoint holds. A fresh run has nothing to save until it
     # has taken a step, and a resumed run's starting point is already saved.
     last_saved = completed
+    timing = PhaseTiming(ctx, completed) if config.get("measure_phases") and ctx.report_phases else None
+    measure = timing.measure if timing else untimed
 
     model.train()
     while completed < steps:
@@ -459,43 +459,57 @@ def train_gpt(ctx: TrainContext) -> None:
         ctx.wait_if_paused()
         if ctx.should_stop():
             if last_saved != completed:
-                save_checkpoint(ctx, model, optimiser, generator, completed)
+                with timing.active() if timing else untimed("step"):
+                    with measure("checkpoint"):
+                        save_checkpoint(ctx, model, optimiser, generator, completed)
+            if timing:
+                timing.flush(completed, force=True)
             return
 
+        if timing:
+            timing.flush(completed)
         step = completed + 1
-        started = time.perf_counter()
-        starts = None if epochs is None else epochs.starts(step)  # (B,), or None for random ones
-        inputs, targets = get_batch(ctx.train_ids, batch_size, block_size, generator, starts)  # (B, T) each
-        # The learning rate for this step: still warming up, or decaying. The warm-up
-        # reaches the full rate at step `warmup_steps`, and step 1 already moves a little.
-        lr = lr_at(step, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"], total_steps=steps)
-        loss, grad_norm = training_step(
-            model, optimiser, inputs.to(ctx.device), targets.to(ctx.device), lr, config["grad_clip"]
-        )
-        seconds = time.perf_counter() - started
-        # Checked before anything is reported, so no NaN ever reaches the charts or disk.
-        check_finite(loss, grad_norm, step)
-        completed = step
+        with timing.active() if timing else untimed("step"):
+            started = time.perf_counter()
+            with measure("data"):
+                starts = None if epochs is None else epochs.starts(step)  # (B,), or None for random ones
+                inputs, targets = get_batch(ctx.train_ids, batch_size, block_size, generator, starts)  # (B, T) each
+            # The learning rate for this step: still warming up, or decaying. The warm-up
+            # reaches the full rate at step `warmup_steps`, and step 1 already moves a little.
+            lr = lr_at(step, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"], total_steps=steps)
+            with measure("transfer"):
+                inputs, targets = inputs.to(ctx.device), targets.to(ctx.device)
+            loss, grad_norm = training_step(model, optimiser, inputs, targets, lr, config["grad_clip"], measure)
+            seconds = time.perf_counter() - started
+            # Checked before anything is reported, so no NaN ever reaches the charts or disk.
+            check_finite(loss, grad_norm, step)
+            completed = step
 
-        row = {
-            "type": "run.step",
-            "run_id": ctx.run.id,
-            "step": step,
-            "loss": loss,
-            "lr": lr,
-            "grad_norm": grad_norm,
-            "tokens_per_s": batch_size * block_size / seconds,
-        }
-        if epochs is not None:
-            row["epoch"] = epochs.epoch(step)  # which pass over the text, from 1
-            row["epochs_done"] = epochs.epochs_done(step)  # passes so far, as a fraction
-        ctx.report(row)
-        is_last = step == steps
-        if step % config["eval_interval"] == 0 or is_last:
-            ctx.report(evaluate(ctx, model, step))
-        if step % config["checkpoint_interval"] == 0 or is_last:
-            save_checkpoint(ctx, model, optimiser, generator, step)
-            last_saved = step
-        # A step with a full checkpoint needs no snapshot: the checkpoint holds the same weights.
-        elif snapshot_interval > 0 and step % snapshot_interval == 0:
-            save_snapshot(ctx, model, step)
+            row = {
+                "type": "run.step",
+                "run_id": ctx.run.id,
+                "step": step,
+                "loss": loss,
+                "lr": lr,
+                "grad_norm": grad_norm,
+                "tokens_per_s": batch_size * block_size / seconds,
+            }
+            if epochs is not None:
+                row["epoch"] = epochs.epoch(step)  # which pass over the text, from 1
+                row["epochs_done"] = epochs.epochs_done(step)  # passes so far, as a fraction
+            ctx.report(row)
+            is_last = step == steps
+            if step % config["eval_interval"] == 0 or is_last:
+                with measure("evaluation"):
+                    evaluation = evaluate(ctx, model, step)
+                ctx.report(evaluation)
+            if step % config["checkpoint_interval"] == 0 or is_last:
+                with measure("checkpoint"):
+                    save_checkpoint(ctx, model, optimiser, generator, step)
+                last_saved = step
+            # A step with a full checkpoint needs no snapshot: the checkpoint holds the same weights.
+            elif snapshot_interval > 0 and step % snapshot_interval == 0:
+                with measure("snapshot"):
+                    save_snapshot(ctx, model, step)
+        if timing and last_saved == completed:
+            timing.flush(completed, force=True)

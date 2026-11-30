@@ -92,6 +92,8 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   return (
     <section className="run-header" aria-label="Run status">
       <ArchiveNotice run={run} restore />
+      {run.token_location_connected != null && <p className="note">Training token file on {String(run.config.token_location_name ?? "the chosen location")}.
+        {run.token_location_connected ? " Connected." : " Disconnected. Reconnect that folder before continuing training. Saved weights on a connected disk can still be opened."}</p>}
       <p className="run-header__note">This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned. Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible.</p>
       <div className="run-header__status">
         <RunStatusWord status={run.status} />
@@ -115,7 +117,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {run.status === "running" && !stopAsked ? button("pause", "Pause") : null}
         {run.status === "paused" ? button("resume", "Resume", true) : null}
         {run.status === "running" || run.status === "paused" ? button("stop", "Stop") : null}
-        {resumable && !run.archived ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
+        {resumable && !run.archived && run.checkpoint_location_connected !== false && run.token_location_connected !== false ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
       </div>
       {action.isError ? (
         <div className="run-header__refusal">

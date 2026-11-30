@@ -231,6 +231,8 @@ def get_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
             "Wait for it to finish." if info.status == "building" else "Retry it, or delete it and make it again.",
             status=409,
         )
+    from modellab.datasets.linked import check_originals
+    check_originals(data_dir, info)
     return info
 
 
@@ -260,6 +262,9 @@ def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val
     directory = dataset_dir(data_dir, info.id)
     # How long the split's text is, in characters, so a reader of it in pieces can say how far it has got.
     chars = info.train_chars if split == "train" else info.val_chars
+    from modellab.datasets.linked import direct_source
+    if linked := direct_source(data_dir, info, split, chars):
+        return linked
     if info.format_version >= 2:
         files = [str(path) for path in records.split_files(directory, info.data_files, split)]
         return {"kind": "records", "files": files, "chars": chars}
@@ -268,6 +273,8 @@ def split_source(data_dir: Path, info: DatasetInfo, split: Literal["train", "val
 
 def read_source(source: dict) -> str:
     """The text a `split_source` describes (records rebuilt into the split's text)."""
+    if source["kind"] == "linked":
+        return "".join(iter_source(source))
     if source["kind"] == "records":
         return records.read_split_text([Path(path) for path in source["files"]])
     return Path(source["path"]).read_bytes().decode("utf-8")
@@ -278,6 +285,10 @@ def iter_source(source: dict, piece_chars: int = 4_000_000):
     split is never held whole; the pieces joined are `read_source`'s text."""
     import codecs
 
+    if source["kind"] == "linked":
+        from modellab.datasets.linked import pieces
+        yield from pieces(source, piece_chars)
+        return
     if source["kind"] == "records":
         yield from records.iter_split_text([Path(path) for path in source["files"]], piece_chars)
         return
@@ -322,8 +333,12 @@ def _users(data_dir: Path, dataset_id: str) -> list[str]:
     from modellab.tokenisers.store import list_tokenisers
     from modellab.training.runs import RunStore
 
+    from modellab.datasets.encoded import is_encoding
+
     users = [f"tokeniser {info.id}" for info in list_tokenisers(data_dir) if info.dataset_id == dataset_id]
     users += [f"run {run.id}" for run in RunStore(data_dir).list() if run.config.get("dataset_id") == dataset_id]
+    if is_encoding(data_dir, dataset_id):
+        users.append("an active token encoder")
     return users
 
 
@@ -364,6 +379,15 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
                 "Delete what uses it first.",
                 status=409,
             )
+        if not directory.is_symlink():
+            from modellab.datasets.token_location import remove_dataset_files
+            from modellab.downloads import service as downloads
+            if service := downloads.available(data_dir):
+                for item in service.for_dataset(dataset_id):
+                    if item.get("location_connected") is False:
+                        raise LabError("location_offline", "A download belonging to this dataset is unavailable.",
+                                       "Reconnect its original location before deleting the dataset.", 409)
+            remove_dataset_files(data_dir, dataset_id)
         if directory.is_symlink():
             _remove_folder(directory, f"the dataset {dataset_id}")
             staged = None

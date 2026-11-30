@@ -27,6 +27,7 @@ import { autoReason, type TrainingShape } from "./estimateHelpers";
 import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, twentySnapshots } from "./form";
 import { estimateQuery, startRun } from "./queries";
 import { ordinal, queuePlace, shortId } from "./queue";
+import { locationsQuery } from "../storage/locations";
 import { SettingRow } from "./SettingRow";
 
 /** How the GPT's settings are grouped on the form. Fields a kind has that are not here go last; switches go in their own group. */
@@ -74,6 +75,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
   const runs = useQuery(runsQuery);
   const formId = useId();
   const { fields, presets } = kind.settings;
+  const locations = useQuery({ ...locationsQuery, enabled: fields.some((field) => field.name === "token_location_id" || field.name === "checkpoint_location_id") });
   // A field named in the address (`/train?learning_rate=0.0003`, as a failed run links
   // here) starts with that value; every other field with its default.
   const [params] = useSearchParams();
@@ -174,6 +176,18 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
       "aria-describedby": problem ? `${problemId} ${helpId}` : helpId,
       "aria-invalid": problem ? true : false,
     };
+    if (field.name === "token_location_id" || field.name === "checkpoint_location_id") {
+      return <>
+        <select {...common} className="field__input" value={values[field.name] ?? "local"} onChange={(event) => change(field.name, event.target.value)}>
+          <option value="local">Lab data folder</option>
+          {locations.data?.locations.filter((location) => location.id !== "local").map((location) =>
+            <option key={location.id} value={location.id} disabled={!location.connected}>{location.name}{location.connected ? "" : " (disconnected)"}</option>)}
+        </select>
+        {locations.isPending && <span role="status">Checking other locations…</span>}
+        {locations.isError && <ErrorState error={locations.error} retry={() => void locations.refetch()} />}
+        <Link to="/storage">Manage storage locations</Link>
+      </>;
+    }
     if (field.name === "dataset_id") {
       return (
         <>
@@ -203,6 +217,9 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
           ))}
         </select>
       );
+    }
+    if (field.type === "switch" && !field.removes) {
+      return <input type="checkbox" {...common} checked={values[field.name] === "true"} onChange={(event) => change(field.name, String(event.target.checked))} />;
     }
     if (field.type === "choice") {
       // The device field lists only what this computer has, as `/api/system` reports it.
@@ -283,8 +300,8 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     return input;
   };
 
-  const shown = fields.filter((field) => isEditable(field) && field.type !== "switch");
-  const switches = fields.filter((field) => field.type === "switch");
+  const shown = fields.filter((field) => isEditable(field) && (field.type !== "switch" || !field.removes));
+  const switches = fields.filter((field) => field.type === "switch" && field.removes);
   // A field the groups above do not name goes in the group its `group` names, if there
   // is one, else under "Other settings": a new setting appears without changes here.
   const named = new Set(GROUPS.flatMap((group) => group.names));

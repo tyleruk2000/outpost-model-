@@ -5,6 +5,7 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { LocationsPanel } from "./LocationsPanel";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { useStorage } from "./queries";
 import { StorageItemRow } from "./StorageItemRow";
@@ -35,6 +36,7 @@ export function StorageScreen() {
         <code>{data.data_dir}</code>
         <p><strong className="num">{formatBytes(data.free_bytes)} free</strong> of <span className="num">{formatBytes(data.total_bytes)}</span> on this disk.</p>
       </section>
+      <LocationsPanel />
       <ArchiveSetting archive={data.archive} />
       <section className="section storage-card" aria-labelledby="storage-items">
         <h2 className="section__title" id="storage-items">Stored items</h2>

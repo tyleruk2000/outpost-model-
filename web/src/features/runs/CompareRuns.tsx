@@ -9,6 +9,7 @@
  * two runs.
  */
 
+import { ComparePhases } from "./WhereTimeGoes";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -335,6 +336,7 @@ export function CompareView({ ids }: CompareViewProps) {
         </aside>
       ) : null}
       {lossParts}
+      <ComparePhases runs={runs} />
       <Section title="Settings that differ">
         <SettingsThatDiffer runs={runs} fields={fields} />
       </Section>

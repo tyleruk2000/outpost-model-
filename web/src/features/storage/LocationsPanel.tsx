@@ -1,0 +1,109 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../../api/client";
+import { BarList } from "../../components/BarList";
+import { ExplainPanel } from "../../components/ExplainPanel";
+import { formatBytes } from "../../components/format";
+import { LearningFlow } from "../../components/LearningFlow";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { locationsQuery, type LocationInfo } from "./locations";
+
+const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });
+
+function Measurements({ locations }: { locations: LocationInfo[] }) {
+  const rows = locations.filter((location) => location.benchmark !== null);
+  if (!rows.length) return <Empty title="No speed measurements yet" hint="Start with the lab data folder. Once you have added another folder, test it too and compare the bars." />;
+  return <div className="storage-card">
+    <h3>Reading and writing one file in order</h3>
+    <p>Each bar shows how many megabytes moved per second during that folder’s latest test. A longer bar means more bytes per second. Reading and saving model files can involve long stretches like these.</p>
+    <BarList label="Sequential transfer speeds" valueName="Read" compareName="Write"
+      items={rows.map(({id, name, benchmark}) => ({key: id, label: name, value: benchmark!.read_mb_s, compare: benchmark!.write_mb_s}))}
+      format={(value) => numbers.format(value) + " MB/s"} />
+    <h3>Fetching small pieces from different positions</h3>
+    <p>This chart shows the average wait for one small read. A shorter bar means a shorter wait. Training can ask for windows of tokens far apart in a file.</p>
+    <BarList label="Average small read time" items={rows.map(({id, name, benchmark}) => ({key: id, label: name, value: benchmark!.random_read_ms}))}
+      format={(value) => numbers.format(value) + " ms"} />
+    <p>Recently used bytes may already be in the computer’s memory. These measurements include that cache. To see how much of a training run was spent getting batches, turn on phase timing on Train and follow its Where the time goes link under Stored items.</p>
+  </div>;
+}
+
+type Action = { action: "add"; name: string; path: string } | {action: "measure" | "forget"; location: LocationInfo};
+
+export function LocationsPanel() {
+  const client = useQueryClient();
+  const query = useQuery(locationsQuery);
+  const [name, setName] = useState("");
+  const [path, setPath] = useState("");
+  const [notice, setNotice] = useState("");
+  const firstInput = useRef<HTMLInputElement>(null);
+  const change = useMutation({
+    mutationFn: async (request: Action) => {
+      if (request.action === "add") return api.post("/api/storage/locations", {name: request.name, path: request.path});
+      const endpoint = "/api/storage/locations/" + encodeURIComponent(request.location.id);
+      return request.action === "measure" ? api.post(endpoint + "/benchmark") : api.delete(endpoint);
+    },
+    onSuccess: async (_, request) => {
+      if (request.action === "add") {
+        setName("");
+        setPath("");
+        setNotice(request.name + " added. You can now choose this folder when you add data or set up a run.");
+      } else if (request.action === "forget") {
+        firstInput.current?.focus();
+        setNotice(request.location.name + " removed from the list. Its files are kept.");
+      } else {
+        setNotice("Speed test requested for " + request.location.name + ".");
+      }
+      await Promise.all([client.invalidateQueries({queryKey: locationsQuery.queryKey}),
+        client.invalidateQueries({queryKey:["train", "experiments", "catalogue"]})]);
+    },
+  });
+  const data = query.data?.locations;
+  return <section className="section storage-card" aria-labelledby="locations-heading">
+    <h2 className="section__title" id="locations-heading">Storage locations</h2>
+    <p>A location is a folder on the computer running Model lab. It can also be a shared drive mounted on that computer, such as network-attached storage (NAS). Find the folder path on the computer running the server.</p>
+    <LearningFlow label="Where the files go during training" steps={[
+      {label: "Source text", detail: "Your original documents. Read them in place or keep a separate copy when you add a dataset."},
+      {label: "Token file", detail: "A tokeniser turns text into numbered pieces. On Train, choose where to keep the file of numbers that supplies each batch."},
+      {label: "Saved weights", detail: "After updates, a run saves what it has learnt as checkpoints or snapshots. Choose their folder independently on Train."},
+    ]} />
+    {query.isPending && <Loading label="Checking storage locations" />}
+    {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
+    {data && <>
+      <form className="storage-form" onSubmit={(event) => {
+        event.preventDefault();
+        if (name.trim() && path.trim() && !change.isPending) change.mutate({action:"add", name:name.trim(), path:path.trim()});
+      }}>
+        <label className="field"><span className="field__label">Location name</span>
+          <input ref={firstInput} className="field__input" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="field"><span className="field__label">Folder on the server</span>
+          <input className="field__input field__input--mono" required value={path} onChange={(event) => setPath(event.target.value)} /></label>
+        <div className="storage-actions"><button type="submit" className="button" aria-disabled={change.isPending || undefined}>Add location</button></div>
+      </form>
+      <p>Adding a folder records its identity in the lab’s local settings. Reading source documents leaves that folder untouched. Choosing it for output lets the lab create its own folder there. Testing speed writes one temporary 256 MB file there, flushes it, reads it back and removes it. Allow enough free space for that file.</p>
+      <ul className="storage-items">{data.map((location) => <li className="storage-item" key={location.id}>
+        <h3>{location.name}</h3><code>{location.path}</code>
+        <p>{location.connected && location.free_bytes !== null && location.total_bytes !== null ?
+          <><span className="num">{formatBytes(location.free_bytes)}</span> free of <span className="num">{formatBytes(location.total_bytes)}</span>.</> :
+          "Disconnected. Reconnect the original folder and refresh. Its saved records are kept."}</p>
+        {location.benchmark && <p>Last test <time dateTime={location.benchmark.measured_at}>{new Date(location.benchmark.measured_at).toLocaleString("en-GB")}</time> · {formatBytes(location.benchmark.bytes)} sequentially · {location.benchmark.random_reads} reads of {formatBytes(location.benchmark.random_bytes)} each.</p>}
+        <div className="storage-actions">
+          <button type="button" className="button button--small" disabled={!location.connected} aria-disabled={change.isPending || location.measuring || undefined}
+            onClick={() => { if (!location.measuring && !change.isPending) change.mutate({action:"measure",location}); }}>Test speed of {location.name}</button>
+          {location.id !== "local" && <button className="button button--small" type="button" aria-disabled={location.measuring || change.isPending || undefined}
+            onClick={() => { if (!location.measuring && !change.isPending) change.mutate({action:"forget",location}); }}>Forget {location.name}</button>}
+        </div>
+        {location.measuring && <p role="status">Measuring {location.name}…</p>}
+        {location.error && <p role="alert">{location.error} Check the location before trying again.</p>}
+      </li>)}</ul>
+      <div className="storage-actions"><button type="button" className="button button--small" onClick={() => void query.refetch()}>Refresh locations</button></div>
+      <p role="status">{change.isPending
+        ? (change.variables.action === "add" ? "Adding location…" : change.variables.action === "forget" ? "Forgetting location…" : "Starting the speed test…")
+        : notice}</p>
+      {change.isError && <ErrorState error={change.error} />}
+      <Measurements locations={data} />
+      <p><Link to="/train">Open Train</Link> to choose a folder for the token file and another for saved weights.</p>
+    </>}
+    <ExplainPanel topic="storage_speed" />
+  </section>;
+}

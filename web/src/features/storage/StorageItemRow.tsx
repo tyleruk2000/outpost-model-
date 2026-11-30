@@ -67,7 +67,7 @@ export function StorageItemRow({ item, run, connected, reading, onDeleted }: Pro
   const active = run && isActive(run);
   const busy = change.isPending || reading?.status === "running";
   const missingArchive = item.archived === true && (!connected || run?.archive_connected === false);
-  const unavailable = Boolean(item.error) || (isRun && (!run || active || missingArchive));
+  const unavailable = Boolean(item.error) || (isRun && (!run || active || missingArchive || run.checkpoint_location_connected === false));
   const blocked = busy || unavailable;
   const archivedBytes = item.archived_bytes ?? 0;
 
@@ -76,15 +76,17 @@ export function StorageItemRow({ item, run, connected, reading, onDeleted }: Pro
       <div>
         <h3 id={titleId}>{isRun && !item.error ? <Link to={"/runs/" + encodeURIComponent(item.id)}>{item.name}</Link> : item.name}</h3>
         <p className="section__note">{names[item.type]}{item.name !== item.id && <> · <code>{item.id}</code></>}
-          {item.archived && " · Archived"}</p>
+          {item.archived && " · Archived"}
+          {run?.checkpoint_location_connected != null && <> · Saved weights on {String(run.config.checkpoint_location_name ?? "the chosen location")} ({run.checkpoint_location_connected ? "connected" : "disconnected"})</>}</p>
       </div>
       <div className="storage-item__size">
         <span className="num">{item.bytes === null ? "Size unknown" : formatBytes(item.bytes)}</span>
         {item.archived && item.bytes !== null && <p>{formatBytes(item.bytes - archivedBytes)} local · {formatBytes(archivedBytes)} in archive (last recorded)</p>}
       </div>
     </div>
+    {isRun && !item.error && <p><Link to={"/runs/" + encodeURIComponent(item.id) + "#where-the-time-goes"}>Where the time goes</Link></p>}
     <div className="storage-actions">
-      {isRun && <button className="button button--small" type="button" disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
+      {isRun && run?.checkpoint_location_connected == null && <button className="button button--small" type="button" disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
         onClick={() => { if (!busy) change.mutate(item.archived ? "restore" : "archive"); }}>{item.archived ? "Restore" : "Archive"}</button>}
       <button ref={opener} className="button button--small" type="button" disabled={blocked} aria-expanded={asking}
         onClick={() => { change.reset(); setAsking(true); }}>Delete</button>
@@ -98,7 +100,9 @@ export function StorageItemRow({ item, run, connected, reading, onDeleted }: Pro
     }}>
       <h4 ref={question} id={titleId + "-question"} tabIndex={-1}>Delete {item.name}?</h4>
       <p>This permanently removes {item.type} <code>{item.id}</code>{isRun ? ", including its metrics and saved steps" : " from the lab"}.
-        {item.archived && " Its files in the archive are removed too."}</p>
+        {item.archived && " Its files in the archive are removed too."}
+        {run?.checkpoint_location_connected != null && <> The checkpoints and snapshots on <strong>{String(run.config.checkpoint_location_name ?? "the chosen location")}</strong> are removed too.</>}
+        {item.type === "dataset" && " This also removes its lab-owned token files and downloaded payloads on named locations. Original source documents are kept."}</p>
       <div className="storage-actions">
         <button className="button button--small" type="button" disabled={unavailable} aria-disabled={busy || undefined} onClick={() => { if (!busy) change.mutate("delete"); }}>Confirm deletion</button>
         <button className="button button--small" type="button" disabled={change.isPending} onClick={keep}>Keep it</button>

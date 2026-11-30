@@ -714,7 +714,7 @@ def _download_needed(dataset_id: str, source, files: list[dict], confirmed: int 
 
 
 def gather(
-    source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None, room=None, take=None, give=None
+    source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None, room=None, take=None, give=None, place_all=False
 ) -> tuple[Path, dict]:
     """Take a `HubSource`'s text into `kept/<number>-<name>.txt`; returns that file and a
     summary of where it came from (its provenance).
@@ -779,7 +779,7 @@ def gather(
     if allowed < files[0]["size"]:
         raise _download_needed(dataset_id, source, files, confirmed=allowed)
     taken_bytes = 0
-    downloading = bool(large) and download is not None and source.confirmed_bytes is not None
+    downloading = download is not None and (place_all or (bool(large) and source.confirmed_bytes is not None))
     checksums: dict[str, str] = {}
     if downloading:
         checksums = _checksums(dataset_id, conversion or _CONVERSION_BRANCH, source.config, source.split, should_stop)
@@ -820,7 +820,7 @@ def gather(
                     give(file["size"])
                 raise
         taken_bytes += file["size"]
-        downloaded = downloading and file["size"] > FILE_LIMIT
+        downloaded = downloading and (place_all or file["size"] > FILE_LIMIT)
         if downloaded:
             sha256 = checksums.get(file.get("filename"))
             name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}-{file.get('filename') or index}", "hub.parquet")

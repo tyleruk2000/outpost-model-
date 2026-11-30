@@ -49,6 +49,9 @@ export interface ShardsStage {
   stage: "shards";
   encodings: {
     tokeniser_id: string;
+    location_id?: string;
+    location_name?: string;
+    connected?: boolean;
     dtype: "uint16" | "uint32";
     splits: Record<string, { tokens: number; shards: number; bytes: number }>;
     example?: { file: string; bytes: string[]; ids: number[]; texts: string[] | null };

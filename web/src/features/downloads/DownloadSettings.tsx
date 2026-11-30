@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../api/client";
 import type { DownloadLists, DownloadSettings } from "../../api/types";
 import { ErrorState, Loading } from "../../components/StateViews";
+import { locationsQuery } from "../storage/locations";
 import { planKey, settingsKey, useSettings } from "./queries";
 
 function SettingsForm({ settings }: { settings: DownloadSettings }) {
@@ -10,6 +11,8 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
   // Fields the person has not edited follow changes made in another tab.
   const [concurrency, setConcurrency] = useState<number>();
   const [rate, setRate] = useState<string>();
+  const locations = useQuery(locationsQuery);
+  const [destination, setDestination] = useState<string>();
   const stored = settings.rate_limit_bytes_per_second;
   const rateText = rate ?? (stored === null ? "" : String(stored / 1000));
   const change = useMutation({
@@ -18,17 +21,30 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
       client.setQueryData(settingsKey, saved);
       setConcurrency(undefined);
       setRate(undefined);
+      setDestination(undefined);
       void client.invalidateQueries({ queryKey: planKey });
     },
   });
-  const dirty = concurrency !== undefined || rate !== undefined;
+  const dirty = concurrency !== undefined || rate !== undefined || destination !== undefined;
   return <form className="dl-settings" onSubmit={(event) => {
     event.preventDefault();
     const fields: Partial<DownloadSettings> = {};
     if (concurrency !== undefined) fields.concurrency = concurrency;
     if (rate !== undefined) fields.rate_limit_bytes_per_second = rate === "" ? null : Math.round(Number(rate) * 1000);
+    if (destination !== undefined) fields.download_location_id = destination;
     change.mutate(fields);
   }}>
+    <label className="field"><span className="field__label">Location for new downloads</span>
+      <select className="field__input" value={destination ?? settings.download_location_id ?? "local"} disabled={change.isPending}
+        onChange={event => setDestination(event.target.value)}>
+        <option value="local">Lab data folder</option>
+        {locations.data?.locations.filter(item => item.id !== "local").map(item =>
+          <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
+      </select></label>
+    {locations.isPending && <p role="status">Loading download locations…</p>}
+    {locations.isError && <p className="dl-meta">Could not read download locations. <button className="button" type="button" onClick={() => void locations.refetch()}>Try locations again</button></p>}
+    <p className="dl-meta">New downloads write their partial and checked files here. Existing transfers keep their original location.
+      Add a mounted drive on Storage to list it here.</p>
     <label className="field"><span className="field__label">Downloads at once</span>
       <select className="field__input num" value={concurrency ?? settings.concurrency} disabled={change.isPending}
         onChange={(event) => setConcurrency(Number(event.target.value))}>

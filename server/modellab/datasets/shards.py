@@ -47,6 +47,7 @@ import torch
 from torch import Tensor
 
 from modellab.errors import LabError
+from modellab.downloads.safefs import Folder
 
 SHARD_BYTES = 64 * 1024**2  # about this many bytes of ids per shard
 MAP_ABOVE_BYTES = 16 * 1024**2  # a split larger than this is mapped, not read into memory
@@ -100,6 +101,18 @@ class TokenSource:
         for shard in shards:
             if shard["tokens"] == 0:
                 continue  # an empty file cannot be mapped; it holds nothing anyway
+            if isinstance(folder, Folder):
+                from modellab.datasets.token_location import unavailable
+                with folder.open(shard["file"], "rb") as stream:
+                    import os
+                    node = os.fstat(stream.fileno())
+                    if (node.st_size != shard["tokens"] * kind.itemsize or
+                            shard.get("identity") != [node.st_dev, node.st_ino, node.st_mtime_ns, node.st_ctime_ns]):
+                        raise unavailable()
+                    array = (numpy.fromfile(stream, dtype=kind, count=shard["tokens"]) if whole else
+                             numpy.memmap(stream, dtype=kind, mode="r", shape=(shard["tokens"],)))
+                    arrays.append(array)
+                continue
             path = Path(folder) / shard["file"]
             if whole:
                 arrays.append(numpy.fromfile(path, dtype=kind, count=shard["tokens"]))
@@ -122,6 +135,11 @@ class TokenSource:
         `encoded.token_source` gets a source of its own, so closing one (the worker, when
         a run ends) never touches another reader's; only the source's owner closes it."""
         self._arrays, self._offsets = [], [0]
+
+    @property
+    def itemsize(self) -> int:
+        """Bytes used by a stored token before it is expanded to a training tensor."""
+        return self._arrays[0].dtype.itemsize if self._arrays else 0
 
     @property
     def mapped(self) -> bool:

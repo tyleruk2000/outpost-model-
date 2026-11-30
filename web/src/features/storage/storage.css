@@ -32,3 +32,13 @@
 .storage-item__size p { color: var(--ink-2); font-size: var(--text-sm); font-family: var(--font-mono); }
 .storage-confirm { background: var(--surface-sunken); padding: var(--space-3); }
 .storage-progress progress { max-inline-size: 100%; accent-color: var(--accent); }
+
+/* A long server path or a code line may scroll inside its own control, while the
+   single content column stays within the phone viewport. */
+.storage-card { grid-template-columns: minmax(0, 1fr); }
+.storage-card .explain, .storage-card .learning-flow { min-inline-size: 0; }
+@media (max-width: 480px) {
+  .storage-card .bar-list__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .storage-card .bar-list--comparing .bar-list__row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .storage-card .bar-list__label { grid-column: 1 / -1; white-space: normal; }
+}

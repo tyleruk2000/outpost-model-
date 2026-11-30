@@ -48,3 +48,21 @@ required learning outcomes explicitly and show how the real measurements connect
 to the introductory arithmetic. Guides need real rendering of tables, code-copy,
 anchors, bundled images and diagrams; the current small Markdown component must
 not silently display unsupported document syntax as if the requirement were met.
+
+## Final teaching audit (lab-hny.28.6)
+
+The owner reaffirmed learning through doing. For each core journey, the audit
+should start from an empty lab and check: a reason for the activity; a concrete
+first action; clear input provenance; a picture of what the app does; units and
+plain definitions next to controls; a visible result; one change to try; and a
+question that helps the learner interpret the result. Define training from scratch,
+fine-tuning, evaluation and using a trained model separately. Explain embedding
+models and how retrieval differs from changing a model's weights. Clearly label
+later, unbuilt workflows and connect current experiments to those future tasks.
+
+Known document refresh points: README still describes a pre-Mac-testing baseline
+and loopback-only operation; architecture still describes the original three
+configuration variables and older routes. Rewrite these around the final verified
+features after Tasks 30/31, rather than adding contradictory footnotes. Explain
+what each execution option changes for files, compute and access. Every displayed
+measurement needs its units and limits; a chart's correlation is not proof of cause.

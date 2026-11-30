@@ -252,3 +252,61 @@ and Settings reset). Task 22 and its 22 review findings, beginner subtickets
 lab-hny.28.1–.5 and Mac baseline lab-hny.43 are closed with the evidence above.
 Task 35 is lab-hny.36 and is now in progress; its preparation notes preserve the
 placement, security and reset integration requirements.
+
+Owner direction reaffirmed after push 8004061: learning by doing is the first
+priority, assuming no knowledge of LLMs/models. Explain each action, show its
+process/results visually, offer an experiment and teach interpretation. Complete
+Deeper look first, then other actionable tickets with clear requirements; defer
+items needing owner decisions until the end. Future aims include training,
+fine-tuning, evaluation, embedding models and an adapted Llama for Outpost, while
+Outpost itself remains read-only. Do not present those later projects as built.
+Use models/effort appropriate to each bounded agent assignment. A final hands-on
+teaching audit is now a child of Task 28 rather than reopening the completed
+first-pass purpose/provenance tickets.
+
+Owner steering: tokens shown as letters caused confusion. Explain character and
+byte-pair tokenisers using actual encoded text and make the practical byte-pair
+path prominent. The lab is to use real models, real weights and real measurements,
+with a clear path to doing the work outside the app using standard tools. More
+data alone must not be represented as sufficient: explain capacity, compute,
+quality and evaluation. In Task 28 replace the introductory toy-neuron presentation
+with an actual model calculation and an honest empty state; the earlier ruling
+allowing a separate toy illustration is superseded for this presentation. Retain
+conceptual diagrams, but do not substitute invented numbers for model evidence.
+New Task 28 children cover tokenisation choices and outside-the-lab workflows.
+
+Task 35 first implementation passed focused checks and four real Chromium journeys,
+but two fresh reviews found 14 important and four minor gaps. Recorded as
+lab-hny.36.1–.18 in task-35-review-findings.md. Fix round 1 is in progress across
+storage/recovery, data/download integrity and timing/UI owners. Numeric phase
+arithmetic and controlled-pair settings passed review; no complete Task 35 or clean
+full gate is claimed. Both reviewers are retained for narrow re-review. The tests
+used real CPU training and two folders on this Mac's disk, not an actual NAS.
+
+Task 35 fix round 1/5: timing and data/storage UI reviews approved, including a
+follow-up that replaces stale active-run completion totals with the latest timed
+step. The server review accepted the other fixes but found three remaining
+recovery cases in the amended code, tracked as lab-hny.36.19–.21: a first
+read-only token placement leaving an empty receipt folder; an offline local
+download payload drive blocking a healthy external destination; and durable
+local provisioning intention before external writes. Original implementers are
+handling these in round 2. No full Task 35 completion claimed.
+
+Task 35 fix round 2/5: all three remaining recovery findings accepted by the
+independent server reviewer. The restart case also verifies that a replacement
+folder is refused and the original drive can reconnect; reset retains external
+bytes. No open Task 35 review findings. Final corrected-tree gate running.
+
+Final Task 35 server gate: 1,740 passed/four skips in 120.60 seconds. Web
+863/typecheck/build passed. A browser rerun after the download fixes exposed an
+intermittent speed-test keyboard journey failure (11 passed, one failed): the
+dark-theme case saw the local chart saved by the preceding case, and its external
+request did not start. Tracked lab-hny.36.22; investigating actual request/readiness
+ordering before commit. This is not recorded as a passing final browser gate.
+
+Task 35 complete: both independent reviews approved and all 22 review/check
+findings addressed. Final server 1,740 passed/four skips in 120.60 seconds; web
+863/typecheck/build passed; final Chromium 12 passed in 33.9 seconds. The
+measurement test synchronisation fix also passed six repeated journeys. Local
+lab and disposable servers remain stopped. Tests used local folders, not a
+physical NAS. Commit follows; next Task 27 export verification.

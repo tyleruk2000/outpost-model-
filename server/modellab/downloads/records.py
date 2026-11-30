@@ -142,15 +142,39 @@ class DownloadRecords:
         self.data_dir = Path(data_dir)
         # Resolved once, here: a downloads folder (or its `files`) moved elsewhere with a link
         # is the person's own choice; every check after this is of the entries inside them.
+        self._lock = threading.RLock()
+        self._local_payload_identity = None
+        self._payload_receipt_damaged = False
         with Folder.at(self.data_dir / FOLDER, create=True) as root:
             self.root = root.path
-        with Folder.at(self.root / FILES, create=True) as files:
-            self.files_root = files.path
+            entry = root.lstat(FILES)
+            if entry is not None and stat.S_ISLNK(entry.st_mode):
+                self.files_root = Folder.configured_path(self.root / FILES)
+                try:
+                    raw = root.read(".local-payload")
+                    if raw is not None:
+                        saved = json.loads(raw)
+                        if saved["path"] == str(self.files_root):
+                            pair = saved["identity"]
+                            if not isinstance(pair, list) or len(pair) != 2 or not all(type(n) is int for n in pair):
+                                raise ValueError("invalid payload identity")
+                            self._local_payload_identity = tuple(pair)
+                except (OSError, ValueError, TypeError, KeyError):
+                    self._payload_receipt_damaged = True
+                try:
+                    with self._payload_root("local"):
+                        pass  # capture a first identity when online
+                except LabError:
+                    pass  # the external queue still opens
+            else:
+                with Folder.at(self.root / FILES, create=True) as files:
+                    self.files_root = files.path
+                    node = files.stat()
+                    self._local_payload_identity = (node.st_dev, node.st_ino)
         self.bus = bus or _Quiet()
         self.attempts = attempts
         self.reserve_bytes = reserve_bytes
         self.free_bytes = free_bytes
-        self._lock = threading.RLock()
         self._wake = threading.Condition(self._lock)
         self._records: dict[str, dict] = {}
         self._workers: dict = {}
@@ -182,15 +206,104 @@ class DownloadRecords:
         return Folder.registered(self.root)
 
     @contextlib.contextmanager
+    def _payload_root(self, location_id):
+        """The verified filesystem that will hold a new download at this location."""
+        if location_id == "local":
+            offline = LabError("location_offline", "The local download drive is unavailable.",
+                               "Reconnect its original folder or choose another destination for new downloads.", 409)
+            if self._payload_receipt_damaged:
+                raise offline
+            try:
+                opened = Folder.registered(self.files_root)
+            except OSError as error:
+                raise offline from error
+            with opened as folder:
+                node = folder.stat()
+                pair = (node.st_dev, node.st_ino)
+                with self._lock:
+                    if self._local_payload_identity is None:
+                        with self._root() as root:
+                            root.write(".local-payload", _json({"path": str(self.files_root), "identity": pair}), durable=True, strict=True)
+                        self._local_payload_identity = pair
+                    elif pair != self._local_payload_identity:
+                        raise offline
+                yield folder
+            return
+        from modellab.locations import location_root, owned_folder
+        with contextlib.ExitStack() as stack:
+            try:
+                folder = stack.enter_context(owned_folder(self.data_dir, location_id, "downloads"))
+            except FileNotFoundError:
+                # A first transfer will create the private downloads folder on this drive.
+                folder = stack.enter_context(location_root(self.data_dir, location_id))
+            yield folder
+
+    def _destination_free(self, location_id):
+        with self._payload_root(location_id) as folder:
+            if location_id == "local":
+                return hardware._probe(self.free_bytes, folder.path)
+            return folder.free_bytes()
+
+    def _reported_free(self, location_id):
+        """An unavailable destination has no free-space reading in saved views."""
+        try:
+            return self._destination_free(location_id)
+        except LabError as error:
+            if error.code != "location_offline":
+                raise
+            return None
+
+    def _destination_device(self, location_id):
+        with self._payload_root(location_id) as folder:
+            return folder.stat().st_dev
+
+    @property
+    def local_payload_device(self):
+        return self._local_payload_identity[0] if self._local_payload_identity else None
+
+    def _record_device(self, record, local_device):
+        # External folder identities were measured on open descriptors and saved at creation.
+        return record["folder_identity"][0] if record.get("location_id", "local") != "local" else local_device
+
+    @staticmethod
+    def _file_key(location_id, download_id, name):
+        base = f"{FOLDER}/{FILES}" if location_id == "local" else f".modellab-{location_id}/downloads"
+        return f"{base}/{download_id}/{name}"
+
+    @contextlib.contextmanager
     def _own(self, record: dict, create: bool = False):
         """The download's own folder, `downloads/files/<id>/`, each step opened without
         following a link; made if `create`."""
-        with Folder.registered(self.files_root) as files, files.folder(record["id"], create=create) as own:
+        lid = record.get("location_id", "local")
+        if lid != "local":
+            from modellab import locations
+            initial = create and "folder_identity" not in record
+            try:
+                if initial:
+                    with locations.owned_folder(self.data_dir, lid, "downloads", create=True) as parent:
+                        parent.mkdir(record["id"])
+                        parent.fsync(strict=True)
+                with locations.owned_folder(self.data_dir, lid, "downloads", record["id"]) as own:
+                    node = own.stat()
+                    identity = [node.st_dev, node.st_ino]
+                    if initial and not own.names():
+                        record["folder_identity"] = identity
+                    if record.get("folder_identity") != identity:
+                        raise LabError("location_offline", "The original download folder is unavailable.",
+                                       "Reconnect the original drive and try again.", 409)
+                    yield own
+            except FileNotFoundError as error:
+                raise LabError("location_offline", "The original download folder is missing.",
+                               "Restore its original folder and retry.", 409) from error
+            return
+        with self._payload_root("local") as files, files.folder(record["id"], create=create) as own:
             yield own
 
     def folder_of(self, record: dict) -> Path:
         """The download's own folder, `downloads/files/<id>/` (for messages and for the
         reader of a finished file; every operation on it goes through `_own`)."""
+        if record.get("location_id", "local") != "local":
+            return Path(record["location_path"]) / Path(record["file_path"]).parent
         return self.files_root / record["id"]
 
     def file_path(self, record: dict) -> Path:
@@ -248,8 +361,11 @@ class DownloadRecords:
             return final
 
     def _remove_folder_if_empty(self, record: dict) -> None:
+        if record.get("location_id", "local") != "local":
+            # Retain its tiny directory while the local record can still be displayed.
+            return
         try:
-            with Folder.registered(self.files_root) as files:
+            with self._payload_root("local") as files:
                 files.remove_folder_if_empty(record["id"])
         except (FileNotFoundError, UnsafeFile):
             pass
@@ -283,7 +399,14 @@ class DownloadRecords:
             return f"its state {record.get('state')!r} is not one the lab knows"
         if not isinstance(name, str) or name != safe_file_name(name, "download") or name in (".", ".."):
             return "its file name is not one the lab would make"
-        if record.get("file_path") != f"{FOLDER}/{FILES}/{download_id}/{name}":
+        lid = record.get("location_id", "local")
+        if not isinstance(lid, str) or (lid != "local" and not re.fullmatch(r"[a-f0-9]{32}", lid)):
+            return "its storage location ID is invalid"
+        if lid != "local" and (not isinstance(record.get("location_path"), str) or
+                not isinstance(record.get("folder_identity"), list) or len(record["folder_identity"]) != 2 or
+                not all(type(n) is int for n in record["folder_identity"])):
+            return "its storage folder identity is missing"
+        if record.get("file_path") != self._file_key(lid, download_id, name):
             return "its file path is not in its own folder"
         for field, default in _FIELD_DEFAULTS.items():
             record.setdefault(field, list(default) if isinstance(default, list) else default)
@@ -360,6 +483,9 @@ class DownloadRecords:
             stored = {}
         settings = dict(DEFAULT_SETTINGS)
         if isinstance(stored, dict):
+            lid = stored.get("download_location_id")
+            if isinstance(lid, str) and (lid == "local" or re.fullmatch(r"[a-f0-9]{32}", lid)):
+                settings["download_location_id"] = lid
             concurrency = stored.get("concurrency")
             if isinstance(concurrency, int) and not isinstance(concurrency, bool) and 1 <= concurrency <= MAX_CONCURRENCY:
                 settings["concurrency"] = concurrency
@@ -375,6 +501,11 @@ class DownloadRecords:
     def _load(self) -> None:
         """Read every record once (the only walk of the folder), lining up the ones the
         last session left mid-transfer with what happens now."""
+        try:
+            with self._payload_root("local"):
+                local_online = True
+        except LabError:
+            local_online = False
         with self._root() as root:
             for name in root.names():
                 if name.startswith(".") and name.endswith(".tmp"):
@@ -395,6 +526,18 @@ class DownloadRecords:
                     self._quarantine(root, name, "cannot be read")
                     continue
                 problem = self._problem(record, name.removesuffix(".json"))
+                if problem is None and (record.get("location_id", "local") != "local" or not local_online):
+                    try:
+                        with self._own(record):
+                            pass
+                    except (OSError, LabError) as error:
+                        self._records[record["id"]] = record
+                        if record["state"] in ("running", "verifying", "queued"):
+                            record["state"] = "needs_attention"
+                            record["error"] = {"code": "location_offline", "message": str(error),
+                                               "hint": "Reconnect the original location, then choose Retry."}
+                            self._save(record)
+                        continue
                 if problem is None:
                     for kind, file in (("partial file", self.part_path(record)), ("file", self.file_path(record))):
                         if problem is None and (reason := self._unsafe(record, file)) is not None:
@@ -409,6 +552,13 @@ class DownloadRecords:
                     self._remove(record, self.file_path(record))
                 if record["state"] in UNFINISHED:
                     held = self.own_size(record, self.part_path(record)) or 0
+                    if (record.get("location_id", "local") != "local" and held == 0 and record["received_bytes"] and
+                            self.own_size(record, self.file_path(record)) is None):
+                        record["state"] = "needs_attention"
+                        record["error"] = {"code": "download_missing", "message": "The saved partial file is missing.",
+                                           "hint": "Restore the original partial file, then choose Retry."}
+                        self._save(record)
+                        continue
                     if held != record["received_bytes"]:
                         # Trusted by its size: the checksum at the end checks every byte anyway.
                         self._event(record, record["state"], f"The partial file holds {held:,} bytes where {record['received_bytes']:,} were recorded; it carries on from what it holds.")
@@ -561,7 +711,27 @@ class DownloadRecords:
         """A download as the API gives it: its record's fields, with live speed, time left and a message."""
         speed = self._bytes_per_second(record["id"]) if record["state"] == "running" else None
         total, received = record.get("total_bytes"), record["received_bytes"]
+        location = {}
+        if record.get("location_id", "local") != "local":
+            try:
+                with self._own(record) as folder:
+                    connected = True
+                    if record["state"] == "completed" and not record.get("placed"):
+                        connected = folder.size(record["file_name"]) == record["received_bytes"]
+                    elif record["state"] == "paused" and record["received_bytes"]:
+                        connected = folder.size(record["file_name"] + PART_SUFFIX) is not None
+            except (LabError, OSError):
+                connected = False
+            location = {"location_id": record["location_id"], "location_name": record.get("location_name"),
+                        "location_connected": connected}
+        else:
+            try:
+                with self._payload_root("local"):
+                    pass
+            except LabError:
+                location = {"location_id": "local", "location_name": "Local download drive", "location_connected": False}
         return {
+            **location,
             "id": record["id"],
             "title": record["title"],
             "url": record["url"],
@@ -655,8 +825,8 @@ class DownloadRecords:
                 "part_path": record["file_path"] + PART_SUFFIX,
                 "placed_at": record.get("placed_at"),
                 "placed": record.get("placed"),
-                "data_dir": str(self.data_dir),
-                "free_bytes": hardware._probe(self.free_bytes, self.root),
+                "data_dir": record.get("location_path", str(self.data_dir)),
+                "free_bytes": (self._reported_free(record.get("location_id", "local")) if dto.get("location_connected", True) else None),
                 "reserve_bytes": self.reserve_bytes,
             },
             "timing": {
@@ -708,8 +878,10 @@ class DownloadRecords:
             })  # fmt: skip
         counted = [item for item in queue if item["phase"] in ("active", "waiting")]
         finishes = [item["finishes_in_seconds"] for item in counted]
-        pending = sum(item["remaining_bytes"] or 0 for item in queue if item["phase"] != "attention")
-        free = hardware._probe(self.free_bytes, self.root)
+        local_device = self.local_payload_device
+        local_ids = {record["id"] for record in records if self._record_device(record, local_device) == local_device}
+        pending = sum(item["remaining_bytes"] or 0 for item in queue if item["phase"] != "attention" and item["id"] in local_ids)
+        free = self._reported_free("local")
         return {
             "concurrency": self.settings["concurrency"],
             "rate_limit_bytes_per_second": limit,

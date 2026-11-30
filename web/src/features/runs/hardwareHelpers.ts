@@ -19,6 +19,12 @@ import { useLiveEvents } from "../../api/events";
 import type { HardwareSummary, LabEvent, RunHardwareRow, RunStepRow } from "../../api/types";
 import { runPath } from "./queries";
 
+const DEVICE_NAMES: Record<string, string> = { cpu: "the CPU", mps: "Apple's GPU (mps)", cuda: "an NVIDIA GPU (cuda)" };
+
+export function trainingDeviceName(device: string): string {
+  return DEVICE_NAMES[device] ?? device;
+}
+
 export function hardwareKey(id: string) {
   return ["runs", id, "hardware"] as const;
 }

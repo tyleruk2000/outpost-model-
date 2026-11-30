@@ -19,8 +19,7 @@ this in the app. Save anything you want to keep before confirming.
 
 Your original source files outside the lab's data folder, external archive
 locations, the application code and a connected Outpost server are not deleted.
-Archived runs lose their local catalogue entries; keep a backup if you need to
-use them again. Unrecognised files in the data folder are kept. Your browser's colour theme is
+Downloaded files, token files, checkpoints and snapshots on named external locations stay there. Reset removes the local catalogue and its connections to those files and to archived runs. Back up the local data folder before resetting if you want to reopen them later. Unrecognised files in the data folder are kept. Your browser's colour theme is
 also kept.
 
 The lab refuses to reset while work is active. Stop or wait for training,

@@ -67,6 +67,8 @@ describe("switches", () => {
   it("names the switches a run turned on, and none for a run made before switches", () => {
     expect(switchesOn(fields, { use_mlp: false, use_position: true, use_layer_norm: false })).toEqual(["No layer norm", "No MLP"]);
     expect(switchesOn(fields, { n_layer: 2 })).toEqual([]);
+    const timer = { ...useMlp, name: "measure_phases", label: "Measure training phases", removes: false, group: "Where it runs" };
+    expect(switchesOn([...fields, timer], { measure_phases: true })).toEqual([]);
   });
 });
 

@@ -12,7 +12,7 @@ import { DatasetSplitNote } from "./DatasetSplitNote";
 import { DatasetStory } from "./DatasetStory";
 import { DatasetOrigins } from "./DatasetOrigins";
 import { Pipeline } from "./Pipeline";
-import { datasetIsReady, datasetQuery, datasetStateLabels } from "./queries";
+import { datasetIsReady, datasetIsUsable, datasetQuery, datasetStateLabel } from "./queries";
 import { Stats } from "./Stats";
 
 function SplitBar({ train, val }: { train: number; val: number }) {
@@ -61,10 +61,13 @@ function DetailBody({ info }: { info: DatasetInfo }) {
   const view = views.find((name) => name.toLowerCase() === params.get("view")) ?? "Overview";
   return <>
     <p className="dataset-meta">
-      <span className={`status status--${info.status ?? "ready"}`}>{datasetStateLabels[info.status ?? "ready"]}</span>
+      <span className={`status status--${info.status ?? "ready"}`}>{datasetStateLabel(info)}</span>
       {info.private && <span className="dataset-private">Private</span>}
       <span>Made {formatDate(info.created_at)}</span>
     </p>
+    {info.source_availability?.connected === false && <p role="status" className="note">
+      <strong>Source unavailable.</strong> {info.source_availability.message} {info.source_availability.hint}
+    </p>}
     {datasetIsReady(info) ? <>
       <nav aria-label="Dataset views" className="dataset-views">
         {views.map((name) => <Link key={name} aria-current={name === view ? "page" : undefined}
@@ -93,7 +96,7 @@ export function DatasetDetail() {
   const info = dataset.data;
   return <Page title={info?.name ?? "Dataset"}
     lede={<><Link to="/datasets">All datasets</Link>{info && <> · <span className="num">{info.id}</span></>}</>}
-    actions={info && datasetIsReady(info) && <Link className="button" to={`/tokenisers?dataset=${encodeURIComponent(info.id)}`}>Make a tokeniser from it</Link>}>
+    actions={info && datasetIsUsable(info) && <Link className="button" to={`/tokenisers?dataset=${encodeURIComponent(info.id)}`}>Make a tokeniser from it</Link>}>
     {dataset.isPending ? <Loading label="Loading the dataset" />
       : dataset.isError ? <ErrorState error={dataset.error} retry={() => void dataset.refetch()} />
       : <DetailBody key={id} info={dataset.data} />}

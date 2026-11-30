@@ -74,6 +74,10 @@ class FolderSource(_FileSource):
     _root_identity: list[int] = PrivateAttr(default_factory=list)
     _entries: list[dict] | None = PrivateAttr(default=None)
 
+    _resolved_path: str | None = PrivateAttr(default=None)
+    location_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    storage_mode: Literal["in_place", "copy"] | None = None
+
     type: Literal["folder"]
     path: str = Field(min_length=1)
     extensions: list[str] | None = None  # read as plain text, as well as the defaults
@@ -132,6 +136,7 @@ class UrlSource(_FileSource):
     counted as it arrives). For an unknown size, confirmed_limit_bytes preserves the
     ceiling shown when the person approved this source, including across restarts."""
 
+    download_location_id: str | None = Field(default=None, pattern=r"^(local|[a-f0-9]{32})$")
     type: Literal["url"]
     url: str = Field(min_length=1, max_length=2000)
     confirmed_bytes: Annotated[int, Field(ge=1)] | Literal["unknown"] | None = None
@@ -148,6 +153,7 @@ class PublicSource(_Source):
     """One of `PUBLIC_TEXTS`, by its id, fetched once when the dataset is made; one over
     50 MB is downloaded, once its size is confirmed (`confirmed_bytes`, its `bytes`)."""
 
+    download_location_id: str | None = Field(default=None, pattern=r"^(local|[a-f0-9]{32})$")
     type: Literal["public"]
     id: str
     confirmed_bytes: int | None = Field(default=None, ge=1)
@@ -181,6 +187,7 @@ class HubSource(_Source):
     `max_dataset_bytes`). Parquet files over 50 MB are downloaded, once the person
     has confirmed `confirmed_bytes`: at least the total of those files."""
 
+    download_location_id: str | None = Field(default=None, pattern=r"^(local|[a-f0-9]{32})$")
     type: Literal["hub"]
     id: str
     config: str

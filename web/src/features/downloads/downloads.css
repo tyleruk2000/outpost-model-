@@ -6,6 +6,7 @@
   background: var(--surface-panel);
   overflow-wrap: anywhere;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -48,4 +49,11 @@
   block-size: 100%;
   min-inline-size: var(--line-width);
   background: var(--status-info);
+}
+
+.dl-settings,
+.dl-settings > .field,
+.dl-settings .field__input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }

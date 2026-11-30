@@ -29,7 +29,7 @@ from modellab.kinds import registry
 KIND = "gpt"
 
 # The settings an experiment's request may not change: the request names them itself.
-OWN_SETTINGS = {"dataset_id", "tokeniser_id"}
+OWN_SETTINGS = {"dataset_id", "tokeniser_id", "token_location_id", "checkpoint_location_id"}
 
 _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
@@ -56,12 +56,12 @@ class Experiment(TypedDict):
     where: str  # the screen and panel to open
     base: dict  # changes to the Tiny preset for the baseline run
     variant: dict  # changes to the Tiny preset for the variant run
-    needs: list[Literal["variant_tokeniser"]]  # what the request must bring besides a dataset and tokeniser
+    needs: list[Literal["variant_tokeniser", "variant_location"]]  # what the request must bring besides a dataset and tokeniser
     # What real runs showed: "summary" (a sentence), "settings" (what was run),
     # "numbers" ({name: {"baseline": [mean, lowest, highest], "variant": [...]}}, over
     # three seeds) and "check" (the difference that held in all three, in the form
     # `scripts/calibrate_experiments.py` reads), or None for an effect that did not.
-    measured: dict
+    measured: dict | None
 
 
 def _entry(id, title, question, look_for, why, where, base, variant, measured, needs=()) -> Experiment:
@@ -479,9 +479,22 @@ CATALOGUE: list[Experiment] = [
 ]
 
 
+# This comparison is measured on the person's own folders. The calibrated model
+# experiments above have recorded outcomes; a folder's speed has to be tried here.
+STORAGE_PAIR = _entry(
+    "local_against_nas", "Local disk against the NAS",
+    "How much time does preparing the same batch take when its token file lives on another drive?",
+    "Compare milliseconds per step for preparing data. Check the read mode and the model's forward time beside it.",
+    "Small training splits fit in memory. Larger ones use a memory map. The system can keep recently used "
+    "parts in memory, even when the original file lives on a network drive. The second run may benefit from this.",
+    "Runs → Compare → Time per training step",
+    {"measure_phases": True}, {"measure_phases": True}, None, needs=["variant_location"],
+)
+
+
 def find(catalogue_id: str) -> Experiment:
     """The catalogue entry with this id; raises `experiment_not_in_catalogue`."""
-    for entry in CATALOGUE:
+    for entry in [*CATALOGUE, STORAGE_PAIR]:
         if entry["id"] == catalogue_id:
             return entry
     raise LabError(
@@ -516,7 +529,8 @@ def _check_overrides(entry: Experiment, overrides: dict) -> None:
 
 
 def build_configs(
-    entry: Experiment, dataset_id: str, tokeniser_id: str, variant_tokeniser_id: str | None, overrides: dict
+    entry: Experiment, dataset_id: str, tokeniser_id: str, variant_tokeniser_id: str | None, overrides: dict,
+    variant_location_id: str | None = None,
 ) -> tuple[dict, dict]:
     """The baseline's and the variant's settings: the GPT's defaults, then the Tiny
     preset, then the entry's changes for that run, then the request's `overrides`
@@ -531,7 +545,13 @@ def build_configs(
         return {**defaults, **tiny, **changes, **overrides, "dataset_id": dataset_id, "tokeniser_id": tokeniser}
 
     variant_tokeniser = variant_tokeniser_id if "variant_tokeniser" in entry["needs"] else tokeniser_id
-    return config(entry["base"], tokeniser_id), config(entry["variant"], variant_tokeniser)
+    baseline, variant = config(entry["base"], tokeniser_id), config(entry["variant"], variant_tokeniser)
+    if "variant_location" in entry["needs"]:
+        if not variant_location_id or variant_location_id == "local":
+            raise LabError("variant_location_needed", "This pair needs a second storage location.",
+                           "Choose a registered folder on another drive.")
+        baseline["token_location_id"], variant["token_location_id"] = "local", variant_location_id
+    return baseline, variant
 
 
 class ExperimentStore:

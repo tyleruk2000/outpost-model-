@@ -70,6 +70,17 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
     ].join("\n\n"),
     excerpt: "evaluate",
   },
+  bottlenecks: {
+    title: "Which part of a step took the time?",
+    body: [
+      "A training step turns examples of text into an adjustment to the model. Timing puts a clock around each part. A large band means that part took a large share of the measured time. A small band leaves little time to save there in this run.",
+      "A millisecond is a thousandth of a second. For each group the lab divides the seconds for a phase by the number of completed steps, then multiplies by 1,000. A checkpoint saved once in that group contributes a little to its average per step. Its share is the seconds spent saving divided by the group's total active seconds.",
+      "Open a timed run and move the slider to a group containing a checkpoint. Find its saving time in the table. Move to the previous group and compare. A change in the total bar height can come from evaluation or saving even when the model's predictions take the same time.",
+      "To test storage, keep the text, model, seed and checkpoint folder fixed. Train twice with the token files in two locations and compare the batch preparation time per step. A small split is read into memory once before the measured steps. A large split uses a memory map. Recently accessed parts may already be in the computer's memory. Repeating the test can change the result.",
+      "For the batches used to update the weights, the batch builder asks for both the inputs and their next-token targets. Logical bytes count both requests at the token file's stored width. Evaluation reads are timed separately with the rest of the evaluation and are excluded from the byte count and read rate. The operating system can reuse the same bytes. These counts cannot tell how many bytes crossed a network or reached a disk.",
+    ].join("\n\n"),
+    excerpt: "get_batch",
+  },
   hardware: {
     title: "What the hardware is doing",
     body: [
@@ -81,7 +92,7 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
       "**How busy the GPU was** comes from NVIDIA's `nvidia-smi` program, with the card's temperature: the share of the time in which the card was running any work. PyTorch has no way to ask how busy Apple's GPU is, so on a Mac the lab shows its memory only and says so, rather than guess. macOS itself shows it: open Activity Monitor and choose Window → GPU History while a run trains.",
       "**Why a small model is not faster on a GPU.** Every step is a long series of separate sums: a matrix product, an addition, a softmax, each launched on its own. On a GPU each one has to be sent to the card, and the card waits for the next; for a small model, each sum is over in less time than sending it takes, so the time goes in the sending and in copying the batch across, not in the arithmetic. A GPU pays off when each sum is big enough to keep its many cores busy. That is why \"auto\" picks the CPU for a model of under a million parameters. Try one run on each device with the same settings, and compare their speed.",
       "**Why the GPU can be little used while training is slow.** The card waits whenever the work it needs is somewhere else: the processor deciding what to launch next, the batch being cut from the text on the CPU and copied across, an evaluation writing its sample one token at a time, a checkpoint being written to disk. Busy is also not full: the figure counts time in which any work at all was running, so one small sum keeps it high while most of the card's cores do nothing.",
-      "**Disk** is what the run's folder holds, measured every 30 seconds (a checkpoint is about three times the weights, a snapshot about the weights once), and the free space on the disk that holds it. When less than three checkpoints' worth is free, the run page warns you, once; when less than two is, the lab stops the run as Stop would, so its last checkpoint is saved while it still fits with one to spare, and the runs waiting in the queue stay queued until you start or carry on a run again.",
+      "**Run size** is measured every 30 seconds. For a run saving weights on a second drive it combines the local run records with the recorded sizes of its checkpoints and snapshots there. **Free disk** is the available space on the drive chosen for checkpoints and snapshots. When less than three checkpoints' worth is free, the run page warns you, once; when less than two is, the lab stops the run as Stop would, so its last checkpoint is saved while it still fits with one to spare, and the runs waiting in the queue stay queued until you start or carry on a run again.",
       "The peaks are the highest of the readings, every two seconds, so a briefer peak between two of them is missed. Teams training large models watch the same kinds of numbers beside their loss curves, in tools such as TensorBoard and Weights & Biases.",
     ].join("\n\n"),
     excerpt: "hardware_sample",
@@ -117,9 +128,9 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
     body: [
       "An experiment is two runs that differ in one thing: a **baseline** and a **variant**. Both start from the Tiny preset and the form's defaults (500 steps, seed 0), with the experiment's change on top, and train on the dataset and tokeniser you choose. Both use the same seed, so the difference between them is the change's, give or take what chance alone can do: at this size, a few hundredths on the final validation loss.",
       "**Run both** creates the two runs and queues them, the baseline first: with nothing else training, the baseline starts at once and the variant follows it. Both carry the experiment's name, and the experiment's page compares their losses and samples.",
-      "Each entry keeps two things apart. **What to look for** is the difference to compare. **What happened when this was run** is the record: both runs as set here, on the built-in sample with the character tokeniser (57 characters), for seeds 0, 1 and 2. The numbers are the mean over the three seeds, with the lowest and highest in brackets; the line under them is the difference that held in all three. On another dataset or tokeniser the numbers will differ.",
+      "The model and training-setting experiments have a reference measurement. **What to look for** is the difference to compare. **What happened when this was run** is the record: both runs as set here, on the built-in sample with the character tokeniser (57 characters), for seeds 0, 1 and 2. The numbers are the mean over the three seeds, with the lowest and highest in brackets; the line under them is the difference that held in all three. On another dataset or tokeniser the numbers will differ.",
       "Where the textbook effect did not appear at this size, the entry says what did instead: without layer norm the model learned more slowly but did not break down; a context of 8 tokens, with as many tokens a step, ended about the same as a context of 64, slightly lower (1.86 against 1.89); untying the weights made no more difference than the seed. An explanation the runs did not test is marked as such.",
-      "The full story of each experiment, and how to run the measurements again, is in `docs/experiments.md`.",
+      "The reference measurements are in `docs/experiments.md`. The storage experiment measures the two folders you choose. Compare its own recorded intervals, device and completed steps.",
     ].join("\n\n"),
   },
   compare_runs: {

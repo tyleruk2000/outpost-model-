@@ -23,6 +23,7 @@ import { capitalised, describeCheck, measureName, spread } from "../train/Experi
 import { catalogueQuery } from "../train/queries";
 import { ordinal } from "../train/queue";
 import { brokenMeasureOf, checkHolds, measureOf } from "./compare";
+import { ComparePhases } from "./WhereTimeGoes";
 import { CompareView } from "./CompareRuns";
 import { experimentQuery, formatLoss, lossesQuery, shortId } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
@@ -31,8 +32,9 @@ import "./runs.css";
 type Role = "baseline" | "variant";
 const ROLE_NAMES: Record<Role, string> = { baseline: "Baseline", variant: "Variant" };
 
-/** The panel a `where` names, on this page: the loss chart or the samples of the comparison below. */
+/** The panel a `where` names, on this page: the corresponding section of the comparison below. */
 function whereAnchor(where: string): string | null {
+  if (/time per training step|where the time goes/i.test(where)) return "#where-the-time-goes";
   if (/sample/i.test(where)) return "#compare-samples";
   if (/loss/i.test(where)) return "#compare-loss";
   return null;
@@ -49,18 +51,18 @@ function roleOf(run: RunInfo, index: number): Role {
 }
 
 /** What a run that did not finish means for the comparison; null for one that finished or is still on its way. */
-function unfinished(run: RunInfo, role: Role): string | null {
+function unfinished(run: RunInfo, role: Role, calibrated: boolean): string | null {
   const who = `The ${role}`;
   const where = `at step ${formatCount(run.step)} of ${formatCount(run.total_steps)}`;
-  const shorter = `Its losses end there, so the two runs are compared over different lengths of training, and its numbers are not comparable with the measured result, which is after ${formatCount(run.total_steps)} steps. It can carry on from its last checkpoint on its own page.`;
+  const shorter = calibrated ? `Its losses end there, so the two runs are compared over different lengths of training, and its numbers are not comparable with the measured result, which is after ${formatCount(run.total_steps)} steps. It can carry on from its last checkpoint on its own page.` : "The comparison uses the work recorded up to that point.";
   if (run.status === "stopped") return `${who} was stopped ${where}. ${shorter}`;
   if (run.status === "interrupted") return `${who} was cut off ${where} when the lab stopped. ${shorter}`;
   if (run.status === "failed") {
     const why = run.error ? `: ${run.error.message}` : ".";
     const meaning =
-      run.error?.code === "loss_not_finite"
+      calibrated && run.error?.code === "loss_not_finite"
         ? "Breaking down can be the result itself. When this experiment was measured, a run that broke down was judged by the evaluations it made before it did, and a number it never reached counted as infinitely high; your pair is judged the same way below."
-        : "The comparison covers only the steps it took, and its numbers are not comparable with the measured result.";
+        : "The comparison covers only the completed work it recorded.";
     return `${who} failed at step ${formatCount(run.step)}${why.endsWith(".") ? why : `${why}.`} ${meaning}`;
   }
   return null;
@@ -285,7 +287,8 @@ export function ExperimentPage() {
   const roles = runs.map(roleOf);
   const baseline = runs[roles.indexOf("baseline")];
   const variant = runs[roles.indexOf("variant")];
-  const notes = runs.map((run, index) => unfinished(run, roles[index] as Role)).filter((note): note is string => note !== null);
+  const storagePair = experiment.catalogue_id === "local_against_nas";
+  const notes = runs.map((run, index) => unfinished(run, roles[index] as Role, !!entry?.measured)).filter((note): note is string => note !== null);
   for (const [index, runId] of experiment.run_ids.entries()) {
     if (!runs.some((run) => run.id === runId)) {
       notes.push(`The ${index === 0 ? "baseline" : "variant"} (run ${shortId(runId)}) has been deleted, so there is nothing to compare the other run with.`);
@@ -298,7 +301,7 @@ export function ExperimentPage() {
   const broken: Role | null =
     brokeDown(variant) && baseline?.status === "finished" ? "variant" : brokeDown(baseline) && variant?.status === "finished" ? "baseline" : null;
   const resultReady = bothFinished || broken !== null;
-  const anchor = whereAnchor(experiment.where);
+  const anchor = runs.length >= 2 || storagePair ? whereAnchor(experiment.where) : null;
 
   return (
     <Page title={experiment.title} lede={lede}>
@@ -319,7 +322,9 @@ export function ExperimentPage() {
           ))}
         </aside>
       ) : null}
-      {resultReady && baseline && variant ? (
+      {storagePair ? (
+        <p className="section__note">This pair measures your storage locations. Compare the milliseconds per step and check how many completed steps each timing record covers.</p>
+      ) : resultReady && baseline && variant ? (
         entry?.measured ? (
           <YourResult measured={entry.measured} baseline={baseline} variant={variant} broken={broken} />
         ) : catalogue.isError ? (
@@ -336,7 +341,7 @@ export function ExperimentPage() {
         <h2 className="section__title">Why it happens</h2>
         <p className="section__note">{experiment.why}</p>
       </section>
-      {runs.length >= 2 ? <CompareView ids={runs.map((run) => run.id)} /> : null}
+      {runs.length >= 2 ? <CompareView ids={runs.map((run) => run.id)} /> : storagePair ? <ComparePhases runs={runs} /> : null}
       <div className="explain-pair">
         <ExplainPanel topic="experiments" />
         <ExplainPanel topic="compare_runs" />

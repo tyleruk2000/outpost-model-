@@ -109,7 +109,13 @@ def _opened_files(manifest, skipped, progress):
                 if progress:
                     progress(done, len(manifest), entry["path"])
                 continue
+            if entry.get("linked"):
+                from modellab.datasets.linked import version
+                entry["version"] = version(os.fstat(handle.fileno()))
             yield done, entry, handle
+            if entry.get("linked") and version(os.fstat(handle.fileno())) != entry["version"]:
+                raise LabError("source_changed", f"The source file {entry['path']} changed during preparation.",
+                               "Try again after the source has finished changing.")
 
 
 def prepare_source(manifest: list[Entry], out: Path, progress: Progress, max_bytes: int) -> None:
@@ -202,6 +208,9 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
             if "stored_documents" in entry:
                 doc["stored_documents"] = entry["stored_documents"]
             doc["source_chars"] = {int(index) + entry["source_base"]: count for index, count in entry["stored_source_chars"].items()}
+        if entry.get("linked"):
+            doc["original"] = {"relative": entry["relative"], "version": entry["version"], "kind": entry["kind"],
+                               "path": entry["path"], "chars": chars}
         files.append(doc)
         by_format[fmt] += chars
 

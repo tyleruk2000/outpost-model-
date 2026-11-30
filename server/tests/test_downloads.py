@@ -1489,23 +1489,9 @@ def test_a_set_aside_record_is_listed_and_removed_over_http(api):
 # ---------------------------------------------------------------- nothing under the downloads folder followed
 
 
-def test_nothing_in_the_download_manager_touches_its_folder_but_through_safefs():
-    """Every read, write, rename and deletion under the downloads folder goes through
-    `downloads/safefs.py`, which never follows a link. This holds the rest of the package
-    to that, so a later change cannot quietly go round it:
-
-    - modules that reach files (`os`, `shutil`, `pathlib`, `tempfile`, `io`, `builtins`,
-      `glob`, `fcntl`, `importlib`) may be imported only for the names allowed below, which
-      cannot open, follow or remove anything by a path: `os.fsync` (on a descriptor the
-      module already holds) and `pathlib.Path` (a type, for joining names; its file
-      methods are caught by the next rule);
-    - no file method (`open`, `unlink`, `rename`, `read_text`, ...) is called on anything
-      but a `safefs.Folder`, bound in a `with` from one of the manager's folder helpers;
-    - no `open()`, `__import__()`, `eval()`, `exec()`, nor `getattr` on one of those
-      modules, which would reach the same functions by another name.
-    """
+def _unguarded_download_file_operations(package):
+    """Report operations reaching files outside a recognised safefs folder."""
     import ast
-    from pathlib import Path as P
 
     reaching = {"os", "shutil", "pathlib", "tempfile", "io", "builtins", "glob", "fcntl", "importlib"}
     allowed = {("os", "fsync"), ("pathlib", "Path")}
@@ -1513,19 +1499,35 @@ def test_nothing_in_the_download_manager_touches_its_folder_but_through_safefs()
                     "iterdir", "lstat", "stat", "symlink_to", "hardlink_to", "fdopen", "truncate", "rename", "replace_file",
                     "exists", "is_file", "is_dir", "touch", "chmod", "resolve_file"}  # fmt: skip
     folder_helpers = {"_root", "_own", "at", "folder"}  # what binds a `safefs.Folder`
-    package = P(dl.__file__).parent
     found = []
     for path in sorted(package.glob("*.py")):
         if path.name == "safefs.py":
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         folders = set()
+        checked_location_receivers = set()
+        for scope in ast.walk(tree):
+            if not isinstance(scope, ast.FunctionDef):
+                continue
+            imports_registry = any(isinstance(node, ast.ImportFrom) and node.module == "modellab"
+                                   and any(name.name == "locations" and name.asname is None for name in node.names)
+                                   for node in ast.walk(scope))
+            if imports_registry:
+                for block in (node for node in ast.walk(scope) if isinstance(node, ast.With)):
+                    for item in block.items:
+                        call = item.context_expr
+                        if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "owned_folder"
+                                and isinstance(call.func.value, ast.Name) and call.func.value.id == "locations"
+                                and isinstance(item.optional_vars, ast.Name)):
+                            checked_location_receivers.update(n for stmt in block.body for n in ast.walk(stmt)
+                                                              if isinstance(n, ast.Name) and n.id == item.optional_vars.id)
         for node in ast.walk(tree):
             if isinstance(node, ast.With):
                 for item in node.items:
                     call = item.context_expr
-                    if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr in folder_helpers
-                            and isinstance(item.optional_vars, ast.Name)):  # fmt: skip
+                    if not isinstance(call, ast.Call) or not isinstance(item.optional_vars, ast.Name):
+                        continue
+                    if isinstance(call.func, ast.Attribute) and call.func.attr in folder_helpers:
                         folders.add(item.optional_vars.id)
         for node in ast.walk(tree):
             where = f"{path.name}:{getattr(node, 'lineno', '?')}"
@@ -1550,9 +1552,42 @@ def test_nothing_in_the_download_manager_touches_its_folder_but_through_safefs()
                     found.append(f"{where} getattr({node.args[0].id}, ...)")
                 elif isinstance(function, ast.Attribute) and function.attr in file_methods:
                     receiver = function.value
-                    if not (isinstance(receiver, ast.Name) and receiver.id in folders):
+                    if not (isinstance(receiver, ast.Name) and receiver.id in folders) and receiver not in checked_location_receivers:
                         found.append(f"{where} .{function.attr}()")
-    assert found == []
+    return found
+
+
+def test_nothing_in_the_download_manager_touches_its_folder_but_through_safefs():
+    """Every read, write, rename and deletion under the downloads folder goes through
+    `downloads/safefs.py`, which never follows a link. This holds the rest of the package
+    to that, so a later change cannot quietly go round it:
+
+    - modules that reach files (`os`, `shutil`, `pathlib`, `tempfile`, `io`, `builtins`,
+      `glob`, `fcntl`, `importlib`) may be imported only for the names allowed below, which
+      cannot open, follow or remove anything by a path: `os.fsync` (on a descriptor the
+      module already holds) and `pathlib.Path` (a type, for joining names; its file
+      methods are caught by the next rule);
+    - no file method (`open`, `unlink`, `rename`, `read_text`, ...) is called on anything
+      but a `safefs.Folder`, bound in a `with` from one of the manager's folder helpers;
+    - no `open()`, `__import__()`, `eval()`, `exec()`, nor `getattr` on one of those
+      modules, which would reach the same functions by another name.
+    """
+    from pathlib import Path
+
+    assert _unguarded_download_file_operations(Path(dl.__file__).parent) == []
+
+
+def test_download_file_guard_rejects_unchecked_paths_and_lookalike_folder_helpers(tmp_path):
+    (tmp_path / "unsafe.py").write_text(
+        "from pathlib import Path\n"
+        "from another_project import locations\n"
+        "def touched(path):\n"
+        "    Path(path).mkdir()\n"
+        "    with locations.owned_folder(path) as unchecked:\n"
+        "        unchecked.unlink('data')\n"
+    )
+    assert _unguarded_download_file_operations(tmp_path) == ["unsafe.py:4 .mkdir()", "unsafe.py:6 .unlink()"]
+
 
 def test_a_reason_file_that_is_a_link_is_replaced_not_written_through_nor_read(tmp_path):
     victim = victim_file(tmp_path, b"secret contents")
@@ -1863,3 +1898,44 @@ def test_older_completed_record_is_verified_in_place_once(site, manager, monkeyp
         with service.wait(done["id"], lambda: False).open() as stream:
             assert stream.read() == text
     assert calls == ["edition.txt"]
+
+
+def test_external_file_remains_on_its_selected_drive_after_a_verified_dataset_build(site, api, small_limits, tmp_path):
+    from modellab.datasets.store import load_split
+    from test_data_locations import location
+
+    lab, manager, _ = api
+    disk = tmp_path / "removable"
+    lid = location(lab, disk)
+    response = lab.client.put("/api/downloads/settings", json={"download_location_id": lid})
+    assert response.status_code == 200, response.text
+    body = story_text(150_000)
+    site.files["book.txt"] = Served(body, drops=[75_000])
+    source = {"type": "url", "url": site.url("book.txt"), "confirmed_bytes": len(body)}
+    response = lab.client.post("/api/datasets", json={"name": "A book", "sources": [source]})
+    info = made(lab, response.json()["id"])
+    assert info.status == "ready", info.error
+    record = manager.get(info.sources[0]["download_id"])
+    assert record["location_id"] == lid and (disk / record["file_path"]).read_bytes() == body
+    assert manager.detail(record["id"])["integrity"]["sha256_actual"] == hashlib.sha256(body).hexdigest()
+    assert any(request["range"] == "bytes=75000-" for request in site.requests)
+    assert not list((lab.data_dir / "datasets" / info.id / "sources").iterdir())
+    disk.rename(tmp_path / "away")
+    assert load_split(lab.data_dir, info.id, "train") + load_split(lab.data_dir, info.id, "val") == body.decode()
+    assert manager.detail(record["id"])["download"]["location_connected"] is False
+
+
+def test_a_small_url_can_keep_its_download_on_a_registered_drive(site, api, small_limits, tmp_path):
+    from test_data_locations import location
+
+    lab, service, _ = api
+    disk = tmp_path / "drive"
+    lid = location(lab, disk)
+    lab.client.put("/api/downloads/settings", json={"download_location_id": lid})
+    body = story_text(16_000)
+    site.files["small.txt"] = Served(body)
+    source = {"type": "url", "url": site.url("small.txt")}
+    built = made(lab, lab.client.post("/api/datasets", json={"name": "Small", "sources": [source]}).json()["id"])
+    assert built.status == "ready", built.error
+    [download] = service.for_dataset(built.id)
+    assert (disk / download["file_path"]).read_bytes() == body

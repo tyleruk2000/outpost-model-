@@ -22,7 +22,7 @@ import calibrate_experiments as calibration  # noqa: E402
 # Few steps, so an experiment's two runs finish in a second or two.
 QUICK = {"steps": 3, "eval_interval": 3, "warmup_steps": 1}
 
-SWITCHES = [field["name"] for field in GPTKind().settings()["fields"] if field["type"] == "switch"]
+SWITCHES = [field["name"] for field in GPTKind().settings()["fields"] if field.get("group") == "Break it"]
 
 CLASSICS = [
     "learning_rate_too_high",

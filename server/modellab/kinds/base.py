@@ -63,6 +63,8 @@ class TrainContext:
     wait_if_paused: Callable[[], None]  # returns at once, or when a paused run is resumed
     should_stop: Callable[[], bool]  # true once the person has asked the run to stop
     resume_step: int | None  # the checkpoint to carry on from, or None to start afresh
+    report_phases: Callable[[dict], None] | None = None  # hardware.jsonl, apart from training metrics
+    token_location_name: str = "Lab data folder"
 
 
 class ArchInfo(TypedDict):
@@ -287,7 +289,7 @@ class ModelKind(Protocol):
         """The settings form: `{"presets": {...}, "fields": [{"name", "label", "type",
         "default", "min", "max", "help", "too_low", "too_high"}]}`.
 
-        A field of type "switch" (true or false) has `removes`, `group`, `look_for`
+        A switch that removes a model part has `removes`, `group`, `look_for`
         and `why` in place of `too_low` and `too_high`; see the GPT's break-it switches."""
         ...
 

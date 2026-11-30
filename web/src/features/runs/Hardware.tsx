@@ -17,7 +17,7 @@ import { LineChart } from "../../components/LineChart";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { formatDuration } from "../train/estimateHelpers";
-import { summariseSoFar, useRunHardware } from "./hardwareHelpers";
+import { summariseSoFar, trainingDeviceName, useRunHardware } from "./hardwareHelpers";
 import { isActive } from "./queries";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
@@ -71,8 +71,6 @@ function lastOf<T>(rows: RunHardwareRow[], read: (row: RunHardwareRow) => T | nu
   return null;
 }
 
-const DEVICE_NAMES: Record<string, string> = { cpu: "the CPU", mps: "Apple's GPU (mps)", cuda: "an NVIDIA GPU (cuda)" };
-
 function Figures({ summary, live, rows }: { summary: HardwareSummary; live: boolean; rows: RunHardwareRow[] }) {
   const peak = (what: string) => (live ? `${what[0]?.toUpperCase()}${what.slice(1)}, peak so far` : `Peak ${what}`);
   const threads = lastOf(rows, (row) => row.threads);
@@ -82,7 +80,7 @@ function Figures({ summary, live, rows }: { summary: HardwareSummary; live: bool
     <dl className="hardware-figures">
       <div>
         <dt>Device</dt>
-        <dd>{DEVICE_NAMES[summary.device] ?? summary.device}</dd>
+        <dd>{trainingDeviceName(summary.device)}</dd>
       </div>
       <div>
         <dt>{live ? "Training for" : "Time training"}</dt>
@@ -123,12 +121,13 @@ function Figures({ summary, live, rows }: { summary: HardwareSummary; live: bool
 }
 
 export interface HardwareChartsProps {
+  externalWeights: string | null;
   rows: RunHardwareRow[];
   steps: RunStepRow[];
 }
 
 /** The charts alone, from the readings and steps given. */
-export const HardwareCharts = memo(function HardwareCharts({ rows, steps }: HardwareChartsProps) {
+export const HardwareCharts = memo(function HardwareCharts({ rows, steps, externalWeights }: HardwareChartsProps) {
   const speed = useMemo(() => [{ name: "Tokens per second", points: steps.map((row) => ({ x: row.step, y: row.tokens_per_s })), colour: 4 }], [steps]);
   const processor = useMemo(() => [{ name: "Processor use", points: points(rows, (row) => row.cpu_percent), colour: 5 }], [rows]);
 
@@ -175,7 +174,8 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps }: Hard
   const hasGpuUse = (gpuUse[0]?.points.length ?? 0) > 0;
 
   const folderUnit = byteUnit(largest(rows, (row) => row.run_bytes));
-  const folder = useMemo(() => [{ name: "Run folder", points: points(rows, (row) => row.run_bytes, folderUnit.divisor), colour: 7, dots: true }], [rows, folderUnit.divisor]);
+  const folderLabel = externalWeights ? "Run files" : "Run folder";
+  const folder = useMemo(() => [{ name: folderLabel, points: points(rows, (row) => row.run_bytes, folderUnit.divisor), colour: 7, dots: true }], [rows, folderUnit.divisor, folderLabel]);
   const diskUnit = byteUnit(largest(rows, (row) => row.disk_free_bytes));
   const disk = useMemo(() => [{ name: "Free disk", points: points(rows, (row) => row.disk_free_bytes, diskUnit.divisor), colour: 8 }], [rows, diskUnit.divisor]);
   const torchThreads = lastOf(rows, (row) => row.torch_threads);
@@ -234,14 +234,14 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps }: Hard
       ) : null}
       <div className="run-chart-pair">
         <div className="run-chart">
-          <h3 className="hardware__title">Run folder</h3>
-          <LineChart series={folder} xLabel="Step" yLabel={`Run folder (${folderUnit.unit})`} height={150} />
-          <p className="run-chart__note">Measured every 30 seconds (the dots): it grows with each checkpoint and snapshot.</p>
+          <h3 className="hardware__title">{folderLabel}</h3>
+          <LineChart series={folder} xLabel="Step" yLabel={`${folderLabel} (${folderUnit.unit})`} height={150} />
+          <p className="run-chart__note">{externalWeights ? `Includes the local run records and the recorded size of weights on ${externalWeights}.` : "The folder grows with each checkpoint and snapshot."} The dots are measurements taken every 30 seconds.</p>
         </div>
         <div className="run-chart">
           <h3 className="hardware__title">Free disk</h3>
           <LineChart series={disk} xLabel="Step" yLabel={`Free disk (${diskUnit.unit})`} formatY={formatFine} height={150} />
-          <p className="run-chart__note">On the disk holding the run folder. Below three checkpoints' worth the lab warns; below two it saves one last checkpoint and stops the run.</p>
+          <p className="run-chart__note">Free space on the disk holding {externalWeights ?? "Lab data folder"}, where this run saves its checkpoints and snapshots. The lab warns below three checkpoints’ worth of space and saves one last checkpoint before stopping below two.</p>
         </div>
       </div>
     </>
@@ -257,6 +257,8 @@ export interface HardwareProps {
 export function Hardware({ run, steps }: HardwareProps) {
   const hardware = useRunHardware(run.id);
   const live = isActive(run);
+  const placed = typeof run.config.checkpoint_location_id === "string" && run.config.checkpoint_location_id !== "local";
+  const externalWeights = placed ? String(run.config.checkpoint_location_name || run.config.checkpoint_location_id) : null;
   const rows = hardware.data;
   const device = typeof run.config.device === "string" && run.config.device !== "auto" ? run.config.device : (lastOf(rows ?? [], (row) => row.gpu?.kind) ?? "cpu");
   const summary = useMemo(
@@ -285,7 +287,7 @@ export function Hardware({ run, steps }: HardwareProps) {
       <>
         {hardware.isError ? <ErrorState error={hardware.error} retry={() => void hardware.refetch()} /> : null}
         <Figures summary={summary} live={live} rows={rows} />
-        <HardwareCharts rows={rows} steps={steps} />
+        <HardwareCharts rows={rows} steps={steps} externalWeights={externalWeights} />
       </>
     );
   }

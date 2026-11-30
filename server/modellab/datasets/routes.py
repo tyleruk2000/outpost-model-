@@ -44,7 +44,7 @@ class NewDataset(BaseModel):
 @router.get("/api/datasets")
 def datasets(request: Request) -> list[dict]:
     """Every dataset, newest first, including any still building or that failed."""
-    return [asdict(info) for info in list_datasets(request.app.state.data_dir)]
+    return [_dataset_details(request.app.state.data_dir, info, documents=False) for info in list_datasets(request.app.state.data_dir)]
 
 
 # The most a request to make a dataset may hold: pasted text up to its limit, and room
@@ -128,9 +128,19 @@ def public_texts() -> list[dict]:
     return [{"sha256": None, **entry, "needs_download": entry["bytes"] > MAX_BYTES} for entry in PUBLIC_TEXTS]
 
 
+def _dataset_details(data_dir, info, *, documents=True):
+    from modellab.datasets.linked import availability
+    result = asdict(info)
+    if state := availability(data_dir, info, documents=documents):
+        result["source_availability"] = state
+    for source in result.get("sources", []):
+        source.pop("documents", None)
+    return result
+
+
 @router.get("/api/datasets/{dataset_id}")
 def dataset(dataset_id: str, request: Request) -> dict:
-    return asdict(read_dataset(request.app.state.data_dir, dataset_id))
+    return _dataset_details(request.app.state.data_dir, read_dataset(request.app.state.data_dir, dataset_id))
 
 
 @router.delete("/api/datasets/{dataset_id}")

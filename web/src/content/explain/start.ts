@@ -44,10 +44,20 @@ export const entries: Record<StartTopic, ExplainEntry> = {
       "The lab keeps training and validation passages in separate files. Each row carries its text, its source and a position measured in characters in the document. The dataset card describes the split so someone opening the export can see which passages were held back.",
     ].join("\n\n"),
   },
+  storage_speed: {
+    title: "What the speed test measures",
+    body: [
+      "Pressing the speed-test button starts a test on the server. The lab writes fresh bytes to its own temporary file and asks the operating system to flush them before it stops the write clock. It opens the file again and times reading it from beginning to end.",
+      "The first chart divides the file size by the measured time. One MB is one million bytes. A larger MB/s value means that this test transferred more data each second. The second chart times small reads from scattered positions. A millisecond is one thousandth of a second.",
+      "The operating system may keep a recently written file in memory. A NAS can cache files too. Two measurements on the same folder can differ as the network, cache and other work change. A speed test alone cannot tell you what slowed a run.",
+      "Try the same training settings with the token file on each location. Compare the recorded phase times. Small token files fit in memory before training starts. With larger, memory-mapped files, the operating system supplies the pages the run needs, sometimes from memory and sometimes from storage.",
+    ].join("\n\n"),
+    excerpt: "storage_speed",
+  },
   storage: {
     title: "Where a run keeps its saved steps",
     body: [
-      "Training writes the active run’s checkpoints and snapshots to the local data folder. Other run operations can wait while the lab checks and switches the saved files at the end of a transfer.",
+      "Training writes new checkpoints and snapshots to the folder chosen on Train. The default is the local data folder. Other run operations can wait while the lab checks and switches the saved files at the end of a transfer.",
       "Archiving copies a run’s checkpoints and snapshots into the chosen folder. The lab checks the copied file sizes before it removes the source files. The settings, metrics and samples stay local, so you can still read a run’s charts with the drive unplugged.",
       "Explore and Chat can open the saved weights directly from a connected archive. Reading them can take longer on a shared drive. Restore the run to bring the files back before continuing training or opening One step.",
     ].join("\n\n"),

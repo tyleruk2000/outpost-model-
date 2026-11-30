@@ -240,6 +240,11 @@ class Folder:
             directory.close()
             raise
 
+    @staticmethod
+    def configured_path(path: Path) -> Path:
+        """Resolve an operator-configured downloads symlink even while its target is offline."""
+        return path.resolve()
+
     @classmethod
     def registered(cls, path: Path) -> "Folder":
         """Reopen a canonical directory chosen at registration without resolving it again."""
@@ -253,6 +258,11 @@ class Folder:
         """Space available on the open directory's filesystem."""
         space = os.fstatvfs(self._fd) if self._fd is not None else os.statvfs(self.path)
         return space.f_bavail * space.f_frsize
+
+    def capacity(self) -> tuple[int, int]:
+        """Available and total bytes on the filesystem of this pinned folder."""
+        space = os.fstatvfs(self._fd) if self._fd is not None else os.statvfs(self.path)
+        return space.f_bavail * space.f_frsize, space.f_blocks * space.f_frsize
 
     def mkdir(self, name: str) -> None:
         """Create an empty directory exclusively."""

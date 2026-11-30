@@ -107,7 +107,7 @@ export function switchValue(field: SettingField, on: boolean): string {
  */
 export function switchesOn(fields: SettingField[], config: Record<string, unknown>): string[] {
   return fields
-    .filter((field) => field.type === "switch")
+    .filter((field) => field.type === "switch" && field.removes)
     .filter((field) => {
       const value = config[field.name];
       return typeof value === "boolean" && switchIsOn(field, String(value));

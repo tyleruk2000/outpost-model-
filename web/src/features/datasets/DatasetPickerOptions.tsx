@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Link } from "react-router";
 import type { DatasetInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { datasetStateLabels } from "./queries";
+import { datasetStateLabel } from "./queries";
 
 export function ReadyDatasetOption({ item }: { item: DatasetInfo }) {
   return <option value={item.id}>
@@ -17,7 +17,9 @@ export function UnavailableDatasets({ items, hasReady = true }: { items: Dataset
     {hasReady && <>{items.length === 1 ? "1 more dataset is" : `${formatCount(items.length)} more datasets are`} not ready. </>}
     {items.map((item, i) => <Fragment key={item.id}>
       {i > 0 && " · "}
-      <Link to={`/datasets/${encodeURIComponent(item.id)}`}>{item.name} ({datasetStateLabels[item.status ?? "ready"]})</Link>
+      <Link to={`/datasets/${encodeURIComponent(item.id)}`}>{item.name} ({datasetStateLabel(item)})</Link>
     </Fragment>)}
+    {items.some(item => item.source_availability?.connected === false) &&
+      <> Reconnect the original source drive or folder to use its dataset again. Open the dataset to see which source needs attention.</>}
   </span>;
 }

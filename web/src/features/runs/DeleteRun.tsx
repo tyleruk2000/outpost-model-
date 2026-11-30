@@ -78,6 +78,8 @@ export function DeleteRun({ run }: { run: RunInfo }) {
 
   const busy = removeRun.isPending || removeSnapshots.isPending;
   const active = isActive(run);
+  const destination = run.checkpoint_location_connected != null
+    ? String(run.config.checkpoint_location_name ?? "the chosen storage location") : null;
   const ask = (what: Asking) => {
     removeRun.reset();
     removeSnapshots.reset();
@@ -117,7 +119,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             ref={snapshotButton}
             type="button"
             className="button"
-            disabled={busy || active}
+            disabled={busy || active || archiveOffline(run)}
             aria-describedby={active ? `${run.id}-delete-why` : undefined}
             onClick={() => ask("snapshots")}
           >
@@ -157,6 +159,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
           <p>
             This removes the run's folder, <code>runs/{run.id}/</code> in the data folder{run.archived && " and its saved steps in the archive"}, including{" "}
             {plural(run.checkpoints.length, "checkpoint", "checkpoints")}, {plural(snapshots.length, "snapshot", "snapshots")}, its metrics and samples.{" "}
+            {destination && <>The checkpoints and snapshots on <strong>{destination}</strong> are deleted too. </>}
             {typeof run.disk_bytes === "number" ? (
               <>
                 File sizes total <strong>{formatBytes(run.disk_bytes)}</strong>{run.archived && " across the data folder and archive, using the last recorded archive size"}.
@@ -191,7 +194,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
           <p>
             This deletes run {shortId(run.id)}'s {plural(snapshots.length, "snapshot", "snapshots")} ({describeSteps(snapshots)}) and keeps its{" "}
             {plural(run.checkpoints.length, "checkpoint", "checkpoints")}, which can still be explored and carried on from. Those steps can no longer be
-            explored. It cannot be undone.
+            explored. {destination && <>The snapshot files will be removed from <strong>{destination}</strong>. </>}It cannot be undone.
           </p>
           <p>
             {perSnapshot !== null ? (
@@ -208,7 +211,7 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             )}
           </p>
           <div className="delete-run__buttons">
-            <button type="button" className="button button--danger" disabled={busy || active || run.archived} onClick={() => removeSnapshots.mutate({ count: snapshots.length, bytes: run.disk_bytes ?? null })}>
+            <button type="button" className="button button--danger" disabled={busy || active || run.archived || archiveOffline(run)} onClick={() => removeSnapshots.mutate({ count: snapshots.length, bytes: run.disk_bytes ?? null })}>
               {removeSnapshots.isPending ? "Deleting…" : `Delete ${plural(snapshots.length, "snapshot", "snapshots")}`}
             </button>
             <button type="button" className="button" disabled={busy} onClick={keep}>

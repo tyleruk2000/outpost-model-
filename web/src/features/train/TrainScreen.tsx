@@ -10,7 +10,7 @@ import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
-import { datasetIsReady, datasetsQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { tokenisersQuery } from "../tokenisers/queries";
 import { Experiments } from "./Experiments";
 import { kindsQuery } from "./queries";
@@ -53,9 +53,8 @@ export function TrainScreen() {
   else if (tokenisers.isError) form = <ErrorState error={tokenisers.error} retry={retry} />;
   else if (kinds.isPending || datasets.isPending || tokenisers.isPending) form = <Loading label="Loading the settings" />;
   else {
-    // Only a ready dataset can be trained on; one still being built, or one that failed, is left out.
-    const ready = datasets.data.filter(datasetIsReady);
-    const notReady = datasets.data.filter((item) => !datasetIsReady(item));
+    const ready = datasets.data.filter(datasetIsUsable);
+    const notReady = datasets.data.filter((item) => !datasetIsUsable(item));
     // One kind today (the GPT); a picker arrives with the second.
     const kind = kinds.data[0];
     if (datasets.data.length === 0) {

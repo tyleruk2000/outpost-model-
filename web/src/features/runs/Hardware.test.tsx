@@ -169,6 +169,16 @@ describe("Hardware section", () => {
     expect(await (await hardwareSection()).findByRole("alert")).toHaveTextContent("hardware.jsonl is not a whole row");
   });
 
+  it("names the checkpoint drive separately from the combined run size", async () => {
+    const info = run({ config: { checkpoint_location_id: "a".repeat(32), checkpoint_location_name: "Studio drive" } });
+    fakeFetch(routes([reading(2, 100, { run_bytes: 2e6 })], info));
+    renderRun();
+    const section = await hardwareSection();
+    await section.findByRole("figure", { name: "Run files (MB) against step" });
+    expect(section.getByText(/includes the local run records/i)).toHaveTextContent("Studio drive");
+    expect(section.getByText(/free space on/i)).toHaveTextContent("Studio drive");
+  });
+
   it("draws memory against the machine's total, processor use and the disk, with figures, and appends live readings", async () => {
     fakeFetch(routes([reading(0, 100, { run_bytes: 2e6 }), reading(10, 102), reading(20, 104)]));
     renderRun();

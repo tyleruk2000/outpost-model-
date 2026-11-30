@@ -187,3 +187,13 @@ describe("Storage", () => {
     expect(await screen.findByText("No stored items")).toBeVisible();
   });
 });
+
+it("links a stored run to its timing section and names external weights in the deletion question", async () => {
+  fakeEventSource();
+  const user = userEvent.setup();
+  open({"/api/runs": {body: [{id:run.id,status:"finished",checkpoint_location_connected:true,config:{checkpoint_location_id:"abc",checkpoint_location_name:"Shared drive"}}]}});
+  const row = within(await screen.findByRole("group", {name:run.name}));
+  expect(row.getByRole("link", {name:"Where the time goes"})).toHaveAttribute("href", "/runs/r#where-the-time-goes");
+  await user.click(row.getByRole("button", {name:"Delete"}));
+  expect(row.getByRole("group", {name:"Delete A run?"})).toHaveTextContent("Shared drive");
+});

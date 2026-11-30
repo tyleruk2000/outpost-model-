@@ -23,6 +23,7 @@ function DownloadRow({ download: d, onLeaveGroup }: { download: Download; onLeav
       {d.bytes_per_second !== null && <span>{speedLabel(d.bytes_per_second)}</span>}
       {d.eta_seconds !== null && <span>about {timeLeft(d.eta_seconds)} left</span>}
     </p>}
+    {d.location_name && <p className="dl-meta">{d.location_name}{d.location_connected === false ? " · disconnected" : ""}</p>}
     {d.message && <p className="dl-meta">{d.message}</p>}
     {d.error && <p className="dl-problem">{d.error.message}{d.error.hint && ` ${d.error.hint}`}</p>}
   </li>;

@@ -184,6 +184,14 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
     checked = []
     confirmed = 0  # what the sources' confirmed sizes come to together, held to the cap too
     for source in sources:
+        if isinstance(source, (src.UrlSource, src.PublicSource, src.HubSource)):
+            manager = downloads.available(data_dir)
+            lid = source.download_location_id or (manager.settings.get("download_location_id", "local") if manager else "local")
+            if lid != "local":
+                from modellab.locations import location_root
+                with location_root(data_dir, lid):
+                    pass
+            source = source.model_copy(update={"download_location_id": lid})
         size = source.confirmed_bytes if isinstance(getattr(source, "confirmed_bytes", None), int) else None
         # A Hub source's confirmed bytes are a ceiling, charged a file at a time as each is
         # fetched (`hub.gather`), so a split larger than the cap can still give a small text.
@@ -192,6 +200,18 @@ def check_sources(data_dir: Path, source_dir: str | None, sources: list | None) 
             if confirmed > size:
                 _check_cap("The sources together", confirmed, plural=True)
         if isinstance(source, (src.FolderSource, src.OutpostSource, src.ExportSource)):
+            if isinstance(source, src.FolderSource) and source.location_id:
+                from modellab.datasets.linked import source_folder
+                with source_folder(data_dir, source.location_id, source.path) as opened:
+                    source._resolved_path = str(opened.path)
+                    node = opened.stat()
+                    source._root_identity = [node.st_dev, node.st_ino]
+                source.storage_mode = source.storage_mode or "in_place"
+                checked.append(source)
+                continue
+            if isinstance(source, src.FolderSource) and source.storage_mode:
+                raise LabError("bad_source_folder", "This folder choice needs a registered location.",
+                               "Choose a storage location for this folder.")
             folder = _check_local_source(data_dir, source.path)
             source = source.model_copy(update={"path": str(folder)})
             if isinstance(source, src.FolderSource):
@@ -281,7 +301,7 @@ def _scan_folder(data_dir, source, *, quick, should_stop):
         Path(data_dir).mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=data_dir, prefix=".dataset-scan-") as scratch:
             out = Path(scratch)
-            scan = [{"root": source.path, "extensions": source.extensions, "root_identity": source._root_identity, "quick": quick}]
+            scan = [{"root": source._resolved_path or source.path, "extensions": source.extensions, "root_identity": source._root_identity, "quick": quick}]
             if READ_IN_CHILD:
                 result = _read_in_child(scan, out, should_stop, lambda *_: None, read=build_process.scan_folder)
             else:
@@ -381,14 +401,18 @@ class _Budget:
         self.used = max(0, self.used - size)
 
 
-def _room_for_file(data_dir: Path, dataset_id: str, size: int, key: str, url: str) -> None:
+def _room_for_file(data_dir: Path, dataset_id: str, size: int, key: str, url: str, location_id: str = "local") -> None:
     """Room for one file a Hub source is about to fetch: what of it is still to come (all
     of it, or what its download, begun before, has left), with every other download under
     way counted, the dataset's own others among them."""
     service = downloads.service_for(data_dir)
     begun = service.find(dataset_id, key, url, size)
     needed = size if begun is None else (0 if begun["state"] == "completed" else max(0, size - begun["received_bytes"]))
-    _check_room(data_dir, needed, 0, 0, "now", except_id=begun["id"] if begun else None)
+    lid = begun.get("location_id", "local") if begun else location_id
+    if lid != "local":
+        service.check_room(needed, begun["id"] if begun else None, lid)
+    else:
+        _check_room(data_dir, needed, 0, 0, "now", except_id=begun["id"] if begun else None)
 
 
 def _check_room(
@@ -403,8 +427,9 @@ def _check_room(
     if service is None:  # downloads unavailable: the disk is still checked, with the 1 GB floor and nothing pending
         free, reserve, pending = hardware._probe(hardware._disk_free, Path(data_dir)), downloads.DISK_RESERVE_BYTES, 0
     else:
-        free = hardware._probe(service.free_bytes, service.root)
-        reserve, pending = service.reserve(), service.pending_bytes(except_id=except_id, except_dataset=except_dataset)
+        free = hardware._probe(service.free_bytes, data_dir)
+        reserve = service.reserve()
+        pending = service.pending_bytes(except_id=except_id, except_dataset=except_dataset, device=Path(data_dir).stat().st_dev)
     if free is None:
         return
     needed = downloaded + written + cleaned
@@ -447,6 +472,8 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: st
             for entry in source._entries or []:
                 largest = max(largest, entry["size"])
                 size += entry["size"]
+            if source.storage_mode == "copy":
+                copied += size
             text += size
             continue
         if isinstance(source, src.UploadSource):
@@ -468,13 +495,18 @@ def _planned(data_dir: Path, sources: list, cleaning: list[dict], dataset_id: st
                 size = confirmed  # downloaded, then moved into the dataset: on the disk once
                 url = src.public_text(source.id)["url"] if isinstance(source, src.PublicSource) else source.url
                 begun = service.find(dataset_id, f"source {index}", url, size) if dataset_id and service else None
-                if begun is None:
+                lid = begun.get("location_id", "local") if begun else source.download_location_id or "local"
+                if service and service._destination_device(lid) != Path(data_dir).stat().st_dev:
+                    needed = size if begun is None else max(0, size - begun["received_bytes"])
+                    service.check_room(needed, begun["id"] if begun else None, lid)
+                elif begun is None:
                     downloaded += size
                 elif begun["state"] != "completed":
                     downloaded += max(0, size - begun["received_bytes"])
             elif confirmed != "unknown":
                 size = src.MAX_BYTES if not isinstance(confirmed, int) else confirmed
-                copied += size
+                if source.download_location_id in (None, "local"):
+                    copied += size
         text += size
         largest = max(largest, size)
     written = copied + int(text * RECORDS_PER_TEXT_BYTE)
@@ -500,7 +532,7 @@ def _unchanged_download():
                        "Check the download and retry the dataset.") from error
 
 
-def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, used: list[_Used]):
+def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, used: list[_Used], location_id: str = "local"):
     """`download(url, size, sha256, label, key, file_name, keep_as) -> CompletedFile` for a build:
     the download made for this dataset's `key` (carried on, resumed or retried if the
     dataset was made before), else a new one; waited for, its progress published as
@@ -516,7 +548,7 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
             found = service.start(
                 url, label, file_name, expected_bytes=size, sha256=sha256,
                 purpose={"kind": "dataset", "dataset_id": dataset_id, "key": key, "source": index},
-                note=f"Started for a dataset: {label}.", limit_bytes=limit,
+                note=f"Started for a dataset: {label}.", limit_bytes=limit, location_id=location_id,
             )  # fmt: skip
         elif found["state"] == "paused":
             found = service.resume(found["id"])  # the person made the dataset again: they want it
@@ -601,7 +633,11 @@ def _gather(
             budget.take(result["bytes"], summary["label"])
             if isinstance(source, src.ExportSource):
                 for origin in result["sources"] or [summary]:
-                    summaries.append({**origin, "imported_from": source.path, "_import_private": result["private"]})
+                    # An export contains standalone passages. Its origin describes the old lab;
+                    # machine-specific identities must never be adopted as live source links.
+                    provenance = {k: v for k, v in origin.items() if k not in
+                                  ("storage_mode", "location_id", "relative_path", "root_identity", "documents")}
+                    summaries.append({**provenance, "imported_from": source.path, "_import_private": result["private"]})
                 manifest.extend({**entry, "source_base": source_index, "source": source_index + entry["source"]} for entry in result["files"])
             else:
                 summary.update(source.model_dump(), bytes=result["bytes"])
@@ -613,12 +649,32 @@ def _gather(
 
         if isinstance(source, src.FolderSource):
             summary.update(path=source.path, extensions=source.extensions, text_column=source.text_column)
+            if source.location_id:
+                summary.update(location_id=source.location_id, storage_mode=source.storage_mode,
+                               relative_path=source.path, root_identity=source._root_identity)
             for entry in _scan_folder(data_dir, source, quick=False, should_stop=should_stop):
                 relative = entry["relative"]
                 budget.take(entry["size"], f"{source.path}/{relative}")
-                add(entry["path"], Path(source.path) / relative, entry["kind"], size=entry["size"],
-                    root=source.path, relative=relative, root_identity=source._root_identity, identity=entry["identity"],
-                    text_column=source.text_column)
+                root = source._resolved_path or source.path
+                discovered = {"root": root, "relative": relative, "root_identity": source._root_identity,
+                              "identity": entry["identity"]}
+                if source.storage_mode == "copy":
+                    copy = kept / f"{number}-{len(manifest)}-{src.safe_file_name(Path(relative).name)}"
+                    with ex.open_discovered(discovered) as stream, copy.open("xb") as target:
+                        from modellab.datasets.linked import version
+                        initial = version(os.fstat(stream.fileno()))
+                        if initial[2] != entry["size"]:
+                            raise LabError("source_changed", "The original file changed size. Try again once it is settled.")
+                        left = initial[2]
+                        while left and (block := stream.read(min(left, 1024 * 1024))):
+                            target.write(block)
+                            left -= len(block)
+                        if left or version(os.fstat(stream.fileno())) != initial:
+                            raise LabError("source_changed", "The original file changed during the copy.")
+                    add(entry["path"], copy, entry["kind"], size=entry["size"], text_column=source.text_column)
+                else:
+                    add(entry["path"], Path(root) / relative, entry["kind"], size=entry["size"], **discovered,
+                        linked=bool(source.location_id), text_column=source.text_column)
         elif isinstance(source, src.UploadSource):
             budget.take(up.get_upload(data_dir, source.id).bytes, summary["label"])
             info, path = up.use_upload(data_dir, source.id)
@@ -638,10 +694,11 @@ def _gather(
         elif isinstance(source, src.HubSource):
             progress_for = _progress_for(dataset_id, index, bus)
             decode = _decoder(staging, should_stop, progress_for, data_dir)
-            download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
+            download = _downloader(data_dir, dataset_id, index, bus, should_stop, used, source.download_location_id or "local")
             text, provenance = hub.gather(
                 source, kept, number, should_stop, progress_for, decode, download=download,
-                room=lambda size, key, url: _room_for_file(data_dir, dataset_id, size, key, url), take=budget.take, give=budget.give,
+                room=lambda size, key, url: _room_for_file(data_dir, dataset_id, size, key, url, source.download_location_id or "local"),
+                take=budget.take, give=budget.give, **({"place_all": True} if source.download_location_id not in (None, "local") else {}),
             )  # fmt: skip
             summary.update(provenance)
             add(summary["label"], text, "text", format="parquet")
@@ -656,7 +713,15 @@ def _gather(
                 summary["text_column"] = source.text_column
             name = src.safe_file_name(url.rstrip("/").rsplit("/", 1)[-1].split("?", 1)[0], "download")
             unknown = size == "unknown"  # the person confirmed a file whose server states no size, up to the cap
-            if source.confirmed_bytes is not None and (unknown or size > src.MAX_BYTES):
+            external = source.download_location_id not in (None, "local")
+            if external and size is None:
+                # Ask for the size first; registering a destination does not increase the
+                # amount the person authorised the lab to fetch.
+                from modellab.downloads.fetcher import probe
+                size = probe(url)["bytes"]
+                if size is None or size > src.MAX_BYTES:
+                    raise _not_confirmed(url, size)
+            if external or (source.confirmed_bytes is not None and (unknown or size > src.MAX_BYTES)):
                 limit = None
                 if unknown:
                     limit = budget.left()
@@ -664,7 +729,7 @@ def _gather(
                         limit = min(limit, source.confirmed_limit_bytes)
                 else:
                     budget.take(size, summary["label"])  # before any of it is fetched
-                download = _downloader(data_dir, dataset_id, index, bus, should_stop, used)
+                download = _downloader(data_dir, dataset_id, index, bus, should_stop, used, source.download_location_id or "local")
                 completed = download(url, None if unknown else size, sha256, summary["label"], f"source {index}", name,
                                 f"{number}-{name}", limit)  # fmt: skip
                 if unknown:
@@ -846,6 +911,9 @@ def _finished(info: DatasetInfo, sources: list, summaries: list[dict], result: d
         for index, summary in enumerate(summaries)
     ]
     folders = [source.path for source in sources if isinstance(source, src.FolderSource)]
+    for index, summary in enumerate(summaries):
+        if summary.get("storage_mode") == "in_place":
+            summary["documents"] = [doc.pop("original") for doc in result["files"] if doc["source"] == index and "original" in doc]
     return replace(
         info,
         source_dir=folders[0] if folders else None,
@@ -900,8 +968,11 @@ def reserve_uploads(data_dir: Path, dataset_id: str, sources: list | None):
     key = (Path(data_dir), dataset_id)
     with _builds_lock:
         _request_uploads[key] = _upload_ids(sources)
+    from modellab.locations import reserve_locations
+    lids = [getattr(source, field, None) for source in sources or () for field in ("location_id", "download_location_id")]
     try:
-        yield
+        with reserve_locations(data_dir, *lids):
+            yield
     finally:
         with _builds_lock:
             del _request_uploads[key]
@@ -1037,7 +1108,7 @@ def _publish_build(directory: Path, staging: Path, finished: DatasetInfo, used: 
                     with item.completed.open():
                         pass
                 for item in used:
-                    if item.keep_as is not None:
+                    if item.keep_as is not None and service.get(item.download_id).get("location_id", "local") == "local":
                         service.move_into(item.download_id, dataset.path / "sources" / item.keep_as, item.completed)
             _write_json(directory / "info.json", asdict(finished))
         except BaseException:

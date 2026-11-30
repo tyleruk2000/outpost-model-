@@ -75,7 +75,8 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
     disk = disk_estimate(body.config, vocab_size) if disk_estimate is not None else None
     data = None
     if isinstance(body.config.get("dataset_id"), str) and isinstance(body.config.get("tokeniser_id"), str):
-        tokens = known_tokens(request.app.state.data_dir, body.config["dataset_id"], body.config["tokeniser_id"])
+        tokens = known_tokens(request.app.state.data_dir, body.config["dataset_id"], body.config["tokeniser_id"],
+                             location_id=body.config.get("token_location_id", "local"))
         if all(key in body.config for key in ("batch_size", "block_size", "steps")):
             data = sampling_plan(body.config, tokens)
     return {"parameters": parameters, "device": resolve_device(body.config, parameters), "disk": disk, "data": data}

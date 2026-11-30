@@ -76,7 +76,7 @@ export function DatasetActions({ dataset }: { dataset: DatasetInfo }) {
         {confirming ? <div className="dataset-confirm" role="group" aria-label="Confirm deletion" onKeyDown={(event) => {
           if (event.key === "Escape" && !change.isPending) { event.preventDefault(); keepDataset(); }
         }}>
-          <p>Delete {dataset.name} and its stored text? This cannot be undone.</p>
+          <p>Delete {dataset.name}? The lab removes its saved text, token files and downloads belonging to this dataset, including files on other drives. You keep your original source files in the folders you chose. This cannot be undone.</p>
           <button className="button" type="button" disabled={change.isPending} ref={keep} onClick={keepDataset}>Keep dataset</button>
           <button className="button" type="button" disabled={change.isPending} onClick={() => change.mutate("delete", {
             // This callback belongs to the detail that asked. It detaches when the person leaves.

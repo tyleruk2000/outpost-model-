@@ -37,7 +37,14 @@ export function datasetIsReady(dataset: DatasetInfo): boolean {
   return (dataset.status ?? "ready") === "ready";
 }
 
-export const datasetStateLabels = { ready: "Ready", building: "Building", failed: "Failed" };
+export function datasetIsUsable(dataset: DatasetInfo): boolean {
+  return datasetIsReady(dataset) && dataset.source_availability?.connected !== false;
+}
+
+export function datasetStateLabel(dataset: DatasetInfo): string {
+  if (datasetIsReady(dataset) && !datasetIsUsable(dataset)) return "Source unavailable";
+  return { ready: "Ready", building: "Building", failed: "Failed" }[dataset.status ?? "ready"];
+}
 
 export function sourceDescription(dataset: DatasetInfo): string {
   const sources = dataset.sources ?? [];

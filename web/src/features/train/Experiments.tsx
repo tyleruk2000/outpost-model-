@@ -14,6 +14,7 @@ import type { CatalogueEntry, DatasetInfo, ExperimentRecord, KindInfo, Measured,
 import { formatCount } from "../../components/format";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { locationsQuery } from "../storage/locations";
 import { typeLabel } from "../tokenisers/queries";
 import { switchIsOn } from "./form";
 import { catalogueQuery, experimentPath, startExperiment } from "./queries";
@@ -210,6 +211,11 @@ interface EntryProps {
 function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, busy, pending, refusal, onRun }: EntryProps) {
   const id = useId();
   const needsVariant = entry.needs.includes("variant_tokeniser");
+  const needsLocation = entry.needs.includes("variant_location");
+  const locations = useQuery({ ...locationsQuery, enabled: needsLocation });
+  const [chosenLocation, setLocation] = useState("");
+  const external = locations.data?.locations.filter((item) => item.id !== "local") ?? [];
+  const second = external.find((item) => item.id === chosenLocation && item.connected) ?? external.find((item) => item.connected);
   // An experiment that compares two tokenisers was measured with characters for the
   // baseline and byte pairs for the variant, so each picker offers only its own kind,
   // whatever the shared picker holds.
@@ -221,11 +227,12 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
     ? (characters.find((item) => item.id === chosenBaseline) ?? characters.find((item) => item.id === tokeniserId) ?? characters[0])?.id
     : tokeniserId;
   const variantId = (bytePairs.find((item) => item.id === chosenVariant) ?? bytePairs[0])?.id;
-  const ready = datasetId !== undefined && baselineId !== undefined && (!needsVariant || variantId !== undefined);
+  const ready = datasetId !== undefined && baselineId !== undefined && (!needsVariant || variantId !== undefined) && (!needsLocation || !!second);
 
   const run = () => {
     if (!ready || datasetId === undefined || baselineId === undefined) return;
     const body: NewExperiment = { catalogue_id: entry.id, dataset_id: datasetId, tokeniser_id: baselineId };
+    if (needsLocation && second) body.variant_location_id = second.id;
     if (needsVariant) body.variant_tokeniser_id = variantId ?? null;
     onRun(body);
   };
@@ -239,7 +246,8 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
         </h3>
         <p className="experiment__question">{entry.question}</p>
         <p className="experiment__meta">
-          Baseline: {describeChanges(entry.base, fields)} Variant: {describeChanges(entry.variant, fields)}
+          {needsLocation ? "Both runs use the same model, text, seed and checkpoint folder. Only the location of their token files changes."
+            : <>Baseline: {describeChanges(entry.base, fields)} Variant: {describeChanges(entry.variant, fields)}</>}
         </p>
       </div>
       <div className="experiment__body">
@@ -255,7 +263,7 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
         {entry.measured ? (
           <MeasuredResult measured={entry.measured} titleId={`${id}-measured`} />
         ) : (
-          <p className="experiment__meta">This experiment has not been measured yet.</p>
+          <p className="experiment__meta">{needsLocation ? "Run the pair to measure these two locations on this machine." : "This experiment has not been measured yet."}</p>
         )}
       </div>
       <div className="experiment__actions">
@@ -279,6 +287,17 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
             />
           </>
         ) : null}
+        {needsLocation && (locations.isPending ? <Loading label="Loading storage locations" /> :
+          locations.isError ? <ErrorState error={locations.error} retry={() => void locations.refetch()} /> :
+          <>
+            <label className="experiment__variant"><span className="field__label">Second token location</span>
+              <select className="field__input" value={second?.id ?? ""} onChange={(event) => setLocation(event.target.value)}>
+                {!second && <option value="">Choose a connected folder</option>}
+                {external.map(item => <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
+              </select>
+            </label>
+            {!second && <p>Reconnect a registered folder or <Link to="/storage">add a location on Storage</Link> to run the pair.</p>}
+          </>)}
         <button type="button" className="button button--primary" disabled={!ready || busy} onClick={run}>
           {pending ? "Starting…" : "Run both"}
         </button>
@@ -389,7 +408,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
           )}
         </div>
         <p className="field__help">
-          Every result below was measured with a character tokeniser, so a character one is chosen first. The experiment that compares characters
+          The reference runs use a character tokeniser, so a character one is chosen first. The experiment that compares characters
           with byte pairs has a picker for each of its runs.
         </p>
         <UnavailableDatasets items={notReady} />

@@ -193,7 +193,9 @@ class Lab:
         from modellab.datasets.encoded import token_source
 
         config = RunStore(self.data_dir).get(run_id, measure=False).config
-        return token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split)
+        location = config.get("token_location_id", "local")
+        placement = {"location_id": location} if location != "local" else {}
+        return token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split, **placement)
 
     def trainer(self, run_id: str, step: int = 0) -> "Trainer":
         """`run_id`'s model and optimiser as its full checkpoint at `step` left them, or,
@@ -226,7 +228,8 @@ class Lab:
         optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
         batches = torch.Generator().manual_seed(config["seed"])
         if step:
-            restore_checkpoint(store.checkpoint_path(run_id, step), model, optimiser, batches)
+            with store.open_step(run, step, full_checkpoint=True) as saved, saved.for_kind() as path:
+                restore_checkpoint(path, model, optimiser, batches)
         model.train()  # dropout on, as in the loop
         epochs = None
         if config.get("sampling") == "epochs":

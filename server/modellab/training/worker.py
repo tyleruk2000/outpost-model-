@@ -47,6 +47,7 @@ from modellab.errors import LabError
 from modellab.events import EventBus
 from modellab.kinds import registry
 from modellab.kinds.base import ModelKind, TrainContext
+from modellab import locations
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import get_tokeniser, load_tokeniser
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
@@ -98,7 +99,9 @@ def prepare_inputs(data_dir: Path, config: dict) -> TrainInputs:
     tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
 
     def encode(split) -> TokenSource:
-        return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split)  # (N,)
+        lid = config.get("token_location_id", "local")
+        destination = {"location_id": lid} if lid != "local" else {}
+        return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split, **destination)  # (N,)
 
     return TrainInputs(tokeniser=tokeniser, train_ids=encode("train"), val_ids=encode("val"))
 
@@ -116,7 +119,11 @@ def _recorded(data_dir: Path, new) -> dict:
         # through the same not-found error as the initial input check.
         get_tokeniser(data_dir, new.config["tokeniser_id"])
         raise
-    return {**new.config, "trained_on": provenance}
+    labels = {}
+    for role in ("token", "checkpoint"):
+        if (lid := new.config.get(f"{role}_location_id", "local")) != "local":
+            labels[f"{role}_location_name"] = locations.location_name(data_dir, lid)
+    return {**new.config, **labels, "trained_on": provenance}
 
 
 # Under this many parameters, "auto" means the CPU. A small model's steps are many small
@@ -438,6 +445,15 @@ class TrainingWorker:
             status=409,
         )
 
+    def _rewind_verified(self, run, step):
+        # Rewind removes history and later snapshots. Verify the selected published
+        # version before that change, in the immediate and queued continuations.
+        if step is not None and run.config.get("checkpoint_location_id", "local") != "local":
+            with self.store.open_step(run, step, full_checkpoint=True):
+                self.store.rewind(run.id, step)
+        else:
+            self.store.rewind(run.id, step or 0)
+
     def _set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:
         """Record a status and announce it."""
         self.store.set_status(run_id, status, error)
@@ -495,7 +511,7 @@ class TrainingWorker:
                 if resume:
                     # Steps after the checkpoint will be taken again, so their old rows and
                     # snapshots go, and no model loaded from them is kept.
-                    self.store.rewind(run_id, resume_step or 0)
+                    self._rewind_verified(run, resume_step)
                     registry.forget_adapters(run_id)
                     run = self.store.get(run_id, measure=False)
                 try:
@@ -623,7 +639,7 @@ class TrainingWorker:
                     resume_step = run.checkpoints[-1] if run.checkpoints else None
                     # As for a run carried on: rows and snapshots after the checkpoint go
                     # (a fresh run has none), and no model loaded from them is kept.
-                    self.store.rewind(run_id, resume_step or 0)
+                    self._rewind_verified(run, resume_step)
                     registry.forget_adapters(run_id)
                     run = self.store.get(run_id, measure=False)
                     self._launch(kind, run, device, inputs, resume_step)
@@ -682,6 +698,10 @@ class TrainingWorker:
         run that never began) and the run is marked failed with the reason.
         """
         run_id = run.id
+        def report_phases(row):
+            self.store.append_hardware(run_id, row)
+            self.bus.publish(row)
+
         ctx = TrainContext(
             run=run,
             store=self.store,
@@ -691,6 +711,8 @@ class TrainingWorker:
             val_ids=inputs.val_ids,
             device=device,
             report=lambda row: self._report(run_id, row),
+            report_phases=report_phases,
+            token_location_name=run.config.get("token_location_name", "Lab data folder"),
             wait_if_paused=self._wait_if_paused,
             should_stop=self._should_stop,
             resume_step=resume_step,
@@ -744,6 +766,10 @@ class TrainingWorker:
 
             def record(row: dict) -> None:
                 # First, so a disk too full to write the row to still stops the run.
+                if run.config.get("checkpoint_location_id", "local") != "local":
+                    row["disk_free_bytes"] = self._destination_free(run_id)
+                    if "run_bytes" in row:
+                        row["run_bytes"] = self.store.get(run_id).disk_bytes
                 guard.check(row)
                 self.store.append_hardware(run_id, row)
                 self.bus.publish(row)
@@ -755,12 +781,25 @@ class TrainingWorker:
             logger.exception("Run %s trains without its hardware recorded: the sampler could not start", run_id)
             return None
 
+    def _destination_free(self, run_id):
+        try:
+            return hardware._disk_free(self.store.checkpoint_disk(run_id))
+        except (OSError, LabError):
+            return None
+
+    def _weights_disk(self, run_id):
+        config = self.store.get(run_id, measure=False).config
+        name = config.get("checkpoint_location_name")
+        if name is None:
+            name = locations.location_name(self.data_dir, config.get("checkpoint_location_id", "local"))
+        return f"the saved-weights location {name!r}"
+
     def _warn_low_disk(self, run_id: str, free: int, size: int) -> None:
         """Record and announce that `run_id`'s disk has under three checkpoints' worth free."""
         warning = {
             "code": "disk_low",
             "message": (
-                f"Only {hardware.gigabytes(free)} is free on the disk that holds this run's folder: "
+                f"Only {hardware.gigabytes(free)} is free on {self._weights_disk(run_id)}: "
                 f"less than three more checkpoints ({hardware.gigabytes(3 * size)})."
             ),
             "hint": (
@@ -782,8 +821,8 @@ class TrainingWorker:
             self._low_disk = {
                 "code": "disk_low",
                 "message": (
-                    f"Training stopped: only {hardware.gigabytes(free)} is free on the disk that holds this "
-                    f"run's folder, less than two checkpoints ({hardware.gigabytes(2 * size)})."
+                    f"Training stopped: only {hardware.gigabytes(free)} is free on {self._weights_disk(run_id)}, "
+                    f"less than two checkpoints ({hardware.gigabytes(2 * size)})."
                 ),
             }
             self._stop_requested = True
@@ -886,7 +925,7 @@ class TrainingWorker:
             return f"{type(error).__name__}: {error}"
         try:
             size = self._checkpoint_bytes()
-            free = hardware._disk_free(self.store.root / run_id)
+            free = self._destination_free(run_id)
         except Exception:
             return None
         if size and free is not None and free < size:
@@ -915,7 +954,7 @@ class TrainingWorker:
         )
         found = low_disk or {
             "code": "disk_low",
-            "message": "Training stopped: the disk that holds this run's folder ran out of space while it was saving.",
+            "message": f"Training stopped: {self._weights_disk(run_id)} ran out of space while it was saving.",
         }
         return {**found, "hint": hint, **({"detail": detail} if detail else {})}
 

@@ -572,9 +572,11 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
         # The token ids are kept per dataset and tokeniser, and made (if not yet) away
         # from this thread: a byte-pair encode in a child process (`datasets/encoded.py`).
         try:
+            location = store.get(job.run_id, measure=False).config.get("token_location_id", "local")
+            placement = {"location_id": location} if location != "local" else {}
             ids = token_source(
                 job.data_dir, dataset_id, tokeniser_id, "train",
-                should_stop=job.stop.is_set, on_progress=preparing,
+                should_stop=job.stop.is_set, on_progress=preparing, **placement,
             )  # (N,)
         except EncodeStopped as stopped:
             raise BuildStopped from stopped

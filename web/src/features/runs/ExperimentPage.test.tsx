@@ -141,3 +141,35 @@ describe("Experiment page", () => {
     expect(result).toHaveTextContent("In your two runs it holds: ∞ against 1.900.");
   });
 });
+
+describe("storage measurements on the experiment page", () => {
+  beforeEach(() => fakeEventSource());
+  it.each(["stopped", "interrupted", "failed", "finished", "running"] as const)(
+    "uses recorded intervals when a pair member is %s and a catalogue entry has no calibration", async status => {
+      const runs = [
+        compareRun(A, { experiment: tag("baseline"), config: { measure_phases: true }, step: 20, total_steps: 20 }),
+        compareRun(B, { experiment: tag("variant"), config: { measure_phases: true }, status, step: 12, total_steps: 20,
+          error: status === "failed" ? {code:"loss_not_finite",message:"The next update failed.",hint:"Reduce the learning rate."} : null }),
+      ];
+      const measured = { type:"run.phases", session:"s1", start_step:1, step:10, steps:10,
+        seconds:{data:.1,transfer:0,forward:.2,backward:.3,optimiser:.4,evaluation:0,checkpoint:0,snapshot:0,other:0},
+        elapsed_s:1,device:"mps",read_mode:"memory",location_name:"Mounted drive",logical_bytes:2048,logical_mb_per_s:.02048 };
+      const record = { ...experimentRecord(runs), catalogue_id:"local_against_nas", title:"Local disk against the NAS", where:"Runs → Compare → Time per training step" };
+      fakeFetch(routes(runs, {
+        [`/api/experiments/${EXPERIMENT}`]: { body:record },
+        "/api/experiments/catalogue": { body:[{ ...catalogueList[0], id:record.catalogue_id, needs:["variant_location"], measured:null }] },
+        [`/api/runs/${A}/phases`]: { body:[] },
+        [`/api/runs/${B}/phases`]: { body:[{ ...measured, run_id:B }] },
+      }));
+      renderPage();
+      const variant = await screen.findByRole("region", { name: `Phase timings for ${B}` });
+      const coverage = status === "running" ? "The latest timed step is 10" : "10 of 12 completed steps in 1 recorded interval";
+      await waitFor(() => expect(variant).toHaveTextContent(coverage));
+      expect(await screen.findByText(/0 of 20 completed steps have a recorded timing/i)).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/not comparable with the measured result|infinitely high|when this experiment was measured|the result is compared here once/i);
+      const link = within(screen.getByRole("region",{name:"What to look for"})).getByRole("link",{name:record.where});
+      expect(link).toHaveAttribute("href","#where-the-time-goes");
+      expect(document.getElementById(link.getAttribute("href")!.slice(1))).toHaveTextContent("Time per training step");
+    }
+  );
+});

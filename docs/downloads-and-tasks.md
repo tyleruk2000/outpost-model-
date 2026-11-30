@@ -58,9 +58,7 @@ download, once you have confirmed its size:
 
 Without the confirmation the dataset fails with `download_not_confirmed`, naming the
 size. While a dataset waits for its downloads it shows as building; the download's own
-progress is on the Downloads page. A downloaded file is read where it is, and only once
-the dataset is ready is it moved into the dataset's `sources/` folder (a web file) or
-removed (a Hub Parquet file, whose text the dataset keeps). Cancelling the dataset
+progress is on the Downloads page. A downloaded file is read where it is. With the local destination, a web file moves into the dataset's `sources/` folder and a Hub Parquet file is removed after the dataset is ready. With a registered destination, the checked file stays on that drive. The dataset keeps its prepared passages locally and the Downloads page shows the original’s location. Cancelling the dataset
 pauses its downloads; retrying it carries them on; deleting it cancels them. If the lab
 stops while a dataset waits, the dataset is marked interrupted when it starts again but
 its download carries on; retrying the dataset then uses the finished file.
@@ -73,7 +71,7 @@ stated size may take only what is left, counted as it arrives), and again as the
 read. Large files are read a piece at a time at every stage, so memory stays about the
 same whatever the dataset's size ([the data pipeline](data-pipeline.md#large-datasets)).
 
-**Disk.** Downloads and dataset builds always leave free the larger of 1 GB and three
+**Disk.** The lab checks the drive that will hold the file. Queued downloads in different folders on the same filesystem share that drive’s available space. Prepared passages use space in the lab data folder. Downloads and dataset builds always leave free the larger of 1 GB and three
 checkpoints of the run training now (or first in the queue), so a download does not
 push a run into its low-disk stop. A transfer works the reserve out again every few
 seconds, so a run queued after it began is counted within about five seconds. Before a dataset is made, the disk must hold what it
@@ -159,11 +157,9 @@ name is left alone; and if the downloads folder cannot be read at all, the lab s
 anyway, every downloads route answers `downloads_unavailable` (503) with the reason, and
 everything else works. The downloads folder itself, and `files` in it, may be links (to
 keep downloads on another disk, say): they are resolved once, when the lab starts, and
-the checks apply to everything inside them.
+the checks apply to everything inside them. When `downloads/files` is a link, `downloads/.local-payload` keeps its configured target and the device and directory numbers measured on opening it. The lab derives the target from the configured link and compares that identity on reopening. If the drive is missing at start-up, local downloads keep their history and progress. The space reading is unknown until the original folder returns. Downloads on other registered drives can still run. Reset removes the local receipt and link and leaves the linked drive’s files in place.
 
-A download's record is a file, and the lab never takes a path from it: every file of a
-download is in `downloads/files/<id>/`, named from its id. A record edited by hand whose
-path is not exactly that, whose folder leads elsewhere, whose partial or final file is a
+The lab derives a download’s folder from its ID. In the lab data folder this is `downloads/files/<id>/`. On a registered drive the lab opens the recorded location, checks its identity and private marker, then opens `downloads/<id>/` inside its own marked folder and checks the download directory’s identity. It uses the checked directory to open the file. The saved path is for display. An unplugged drive leaves the local download record and its byte count available. A record edited by hand whose path differs from the expected form, whose folder leads elsewhere, whose partial or final file is a
 link, a hard-linked file or anything but a plain file, or whose fields (every one the lab
 reads) are not of the kinds the lab writes,
 is set aside at start-up (renamed `<id>.quarantined`, with its reason beside it in
@@ -179,7 +175,7 @@ next start.
 
 ### How a download keeps going
 
-- The file is written to `downloads/files/<id>/<name>.part` and renamed to its final name
+- The file is written as `<name>.part` in its chosen download folder and renamed to its final name
   only once it is whole and checked.
 - After a break it asks for the rest with `Range`, naming the version it has with
   `If-Range` (a strong ETag, or the date). A server that sends the whole file instead,
@@ -231,7 +227,7 @@ next start.
 | Message | What to do |
 | --- | --- |
 | "… is more than the 50 MB the lab fetches in one go, so it is downloaded in the background, once you confirm its size." | Check the size and make the dataset again with it confirmed. |
-| "There is not room for this: it needs … more (and … for the downloads already under way), and the disk has … free, of which the lab always leaves …" | Free space on the disk holding the data folder, or choose a smaller source. |
+| "There is not room for this: it needs … more (and … for the downloads already under way), and the disk has … free, of which the lab always leaves …" | Free space on the drive selected for this download, or choose a smaller source. |
 | "There is not room to make this dataset: it needs about … (… downloaded, … for its text and records, …), and the disk has … free …" | Free space, or make the dataset from less. |
 | "The disk ran low while the dataset was being made …, so it was stopped and what it had written was removed." | Free space, then retry the dataset. |
 | "This download's partial file is a link, so the lab will not read or write it." | Cancel it; the lab writes only plain files in its own folder. |
@@ -257,6 +253,28 @@ runs are listed with their place in the queue. A character tokeniser of a traini
 split over 50 million characters is trained in the background (like a byte-pair one)
 and listed too. The list is read from what each kind of
 work already keeps in memory and publishes as it goes; it adds no kind of work.
+
+## Training from another storage location
+
+On **Storage**, give an existing server-side folder a name. A share on another computer must already be mounted on the server. Registration records the folder’s identity locally. The first time you choose it for output, the lab creates its own private folder there.
+
+```mermaid
+flowchart LR
+  Source[Original documents] --> Split[Prepared training and validation splits]
+  Split --> IDs[File of token IDs on the chosen disk]
+  IDs --> Batch[Batch of examples in memory]
+  Batch --> Update[Update the model weights]
+  Update --> Saved[Checkpoint or snapshot on its chosen disk]
+```
+
+- **Datasets** can read source documents in place. The lab keeps split information and any prepared files in its data folder; it leaves the source documents alone. A copy can be used after the source folder disconnects.
+- **Downloads and tasks** lets you choose a destination for new downloads. Existing downloads keep their recorded destinations.
+- **Train** has separate choices for the token files and saved weights. Reading a batch uses the token IDs. A checkpoint contains the weights and the information needed to continue training. A snapshot contains the weights for inspecting a saved step.
+- **Storage** can measure a folder on request. A long sequential read or write measures moving a whole temporary file. A random read measures fetching a short piece from a scattered position. The second chart shows how long one such request took on average. The OS may already have the bytes in memory, especially just after the test wrote them.
+- **Runs** can record phases when **Measure training phases** is on. The data phase includes fetching, copying and assembling the training batch. Logical byte counts add up the input and target tokens requested, even when the two windows overlap. Only some of those bytes might have needed new disk or network traffic; the lab does not measure that traffic. Waiting for an accelerator at phase boundaries makes the timings easier to assign and can slow training.
+- In the guided experiment **Local disk against the NAS**, pick a registered second folder. Both runs use the same training settings except for their token-file location. Compare the measured milliseconds per step. A small split is read into memory at start-up, so later batch preparation may hardly differ. For a large memory-mapped split, a batch may have to wait for the operating system to bring pages in. The largest phase points to something to investigate; it cannot identify the cause on its own.
+
+A disconnected location keeps its catalogue entry. Reconnect the original folder at its registered path to regain access. The local history and charts remain available when a run’s saved weights are offline.
 
 ## At scale
 

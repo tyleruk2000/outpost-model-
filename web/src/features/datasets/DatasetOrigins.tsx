@@ -48,6 +48,9 @@ function SourceFacts({ source }: { source: Source }) {
       {facts.map(([label, value]) => value != null && value !== false && value !== "" &&
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
+    {source.storage_mode && <p className="note">{source.storage_mode === "copy"
+      ? "The lab copied the originals into this dataset. You can use its prepared passages after disconnecting the source drive."
+      : "The originals stay on their registered drive. The lab keeps its prepared passages and source record in the data folder."}</p>}
     {source.note && <p className="note">{source.note}</p>}
     {source.download_id && <Link to={`/downloads/${encodeURIComponent(source.download_id)}`}>See the download</Link>}
     {source.pages && <VisitedPages pages={source.pages} />}

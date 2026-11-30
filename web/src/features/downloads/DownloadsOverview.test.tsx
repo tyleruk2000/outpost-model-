@@ -174,3 +174,18 @@ describe("Downloads and tasks", () => {
   });
 
 });
+
+it("saves the chosen location for new downloads and identifies an offline file", async () => {
+  fakeEventSource();
+  const lid = "ab".repeat(16);
+  const requests = open({ "/api/storage/locations": { body: { locations: [
+    { id: "local", name: "Lab data folder", connected: true }, { id: lid, name: "Books", connected: true },
+  ] } }, "/api/downloads": { body: { ...lists, in_progress: [{ ...measured, location_name: "Old drive", location_connected: false }] } },
+  "PUT /api/downloads/settings": { body: { ...settings, download_location_id: lid } } });
+  expect(await screen.findByText(/Old drive.*disconnected/)).toBeVisible();
+  await screen.findByRole("option", { name: "Books" });
+  await userEvent.selectOptions(screen.getByLabelText("Location for new downloads"), lid);
+  await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  await waitFor(() => expect(requests.mock.calls.some(([, init]) => init?.method === "PUT" &&
+    JSON.parse(String(init.body)).download_location_id === lid)).toBe(true));
+});

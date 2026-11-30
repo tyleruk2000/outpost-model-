@@ -155,7 +155,7 @@ export function useLiveConnection(): LiveConnection {
 }
 
 /** Events that report progress without changing a stored run or tokeniser. */
-const PROGRESS_EVENTS = new Set<string>(["run.step", "run.eval", "run.hardware", "tokeniser.progress"]);
+const PROGRESS_EVENTS = new Set<string>(["run.step", "run.eval", "run.hardware", "run.phases", "tokeniser.progress"]);
 
 /** Which queries to refetch: every query whose key starts with `queryKey`, or only that key with `exact`. */
 export interface RefreshFilter {

@@ -28,6 +28,7 @@ from modellab.openai import routes as openai_routes
 from modellab.snippets import routes as snippets_routes
 from modellab.source import excerpts
 from modellab.source import routes as source_routes
+from modellab import locations
 from modellab.storage import StorageService
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training, stop_training
@@ -124,6 +125,7 @@ def create_app(
     data_dir: Path,
     web_dist: Path = WEB_DIST,
     allowed_hosts: Iterable[str] = LOOPBACK_HOSTS,
+    allowed_storage_folders: Iterable[Path] | None = None,
 ) -> FastAPI:
     """Build the app around `data_dir`, which holds all of its state and is created if
     missing, serving the built web app from `web_dist` (which need not exist yet).
@@ -147,6 +149,7 @@ def create_app(
             app.state.downloads.start_scheduler()
         yield
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
+        await asyncio.to_thread(locations.stop_benchmarks, data_dir)
         await asyncio.to_thread(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
         app.state.bus.close()
@@ -172,6 +175,7 @@ def create_app(
     app.state.data_dir = data_dir
     app.state.threads = threads
     app.state.bus = EventBus()
+    locations.configure_policy(app, data_dir, allowed_storage_folders)
     app.state.storage = StorageService(data_dir, app.state.bus)
     app.state.storage.recover()
     storage_routes.clear_interrupted_deletes(data_dir)
@@ -221,6 +225,7 @@ def create_app(
     app.include_router(settings.router)
     app.include_router(reset_data.router)
     app.include_router(storage_routes.router)
+    app.include_router(locations.router)
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)
     # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.

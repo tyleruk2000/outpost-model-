@@ -32,7 +32,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, get_args
 
-from modellab import storage
+from modellab import locations, storage
+from modellab.training import placed_weights
 from modellab.errors import LabError
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 
@@ -81,6 +82,8 @@ class RunInfo:
     # stopping the run (the disk running low); cleared when the run next starts.
     warning: dict | None = None
     archived: bool = False
+    checkpoint_location_connected: bool | None = None
+    token_location_connected: bool | None = None
     archive_bytes: int = 0  # recorded at archive time, available even with the disk offline
     archive_connected: bool | None = None  # None for a local run
 
@@ -274,8 +277,18 @@ class RunStore:
         its tag if it belongs to a guided experiment (see `RunInfo.experiment`), and
         `run_id` its id if one was chosen with `new_id`."""
         run_id = run_id or self.new_id()
+        with locations.reserve_locations(self.root.parent, config.get("checkpoint_location_id"), config.get("token_location_id")):
+            return self._create(kind, config, experiment, run_id)
+
+    def _create(self, kind, config, experiment, run_id):
         directory = self.root / run_id
         (directory / "checkpoints").mkdir(parents=True)
+        if (location_id := config.get("checkpoint_location_id", "local")) != "local":
+            try:
+                placed_weights.initialise(directory, location_id)
+            except BaseException:
+                shutil.rmtree(directory)
+                raise
         # The status file is written before config.json, because config.json is what
         # makes the run exist: a run that is found always has a status.
         now = _creation_time()
@@ -396,7 +409,23 @@ class RunStore:
                 checkpoints, snapshots = archive.checkpoints, archive.snapshots
                 if measure:
                     disk_bytes += archive.bytes
+            token_connected = None
+            if (token_lid := stored["config"].get("token_location_id", "local")) != "local":
+                try:
+                    with locations.location_root(self.root.parent, token_lid):
+                        token_connected = True
+                except LabError:
+                    token_connected = False
+            placement_connected = None
+            if stored["config"].get("checkpoint_location_id", "local") != "local":
+                placed = self._placed(directory)
+                placement_connected = placed_weights.available(directory, placed)
+                checkpoints, snapshots = (placed_weights.steps(placed, k) for k in ("checkpoints", "snapshots"))
+                if measure:
+                    disk_bytes += sum(version[2] for files in placed["files"].values() for version in files.values())
         return RunInfo(
+            checkpoint_location_connected=placement_connected,
+            token_location_connected=token_connected,
             id=stored["id"],
             kind=stored["kind"],
             config=stored["config"],
@@ -452,16 +481,17 @@ class RunStore:
             _write_json(path, {**_read_json(path), **fields})
 
     def append_hardware(self, run_id: str, row: dict) -> None:
-        """Add one `run.hardware` row to hardware.jsonl."""
-        with open(self._run_dir(run_id) / "hardware.jsonl", "a", encoding="utf-8") as file:
+        """Append one machine sample or phase interval to their shared log."""
+        with _status_lock, open(self._run_dir(run_id) / "hardware.jsonl", "a", encoding="utf-8") as file:
             file.write(json.dumps(row, allow_nan=False) + "\n")
 
-    def read_hardware(self, run_id: str) -> list[dict]:
-        """Every hardware row recorded so far, in order; none for a run from before they were."""
+    def read_hardware(self, run_id: str, row_type: str = "run.hardware") -> list[dict]:
+        """Machine samples or phase intervals in file order. Old runs may have neither."""
         path = self._run_dir(run_id) / "hardware.jsonl"
         if not path.is_file():
             return []
-        return [row for _, row in _parse_metrics(run_id, path.read_text(encoding="utf-8"), "hardware.jsonl")]
+        return [row for _, row in _parse_metrics(run_id, path.read_text(encoding="utf-8"), "hardware.jsonl")
+                if row.get("type") == row_type]
 
     def folder_bytes(self, run_id: str) -> int:
         """What the run's folder holds now, from one walk of it."""
@@ -469,6 +499,9 @@ class RunStore:
 
     def latest_checkpoint_bytes(self, run_id: str) -> int | None:
         """The size of the run's latest full checkpoint, or None if it has none."""
+        if placed := self._placement(run_id):
+            steps = placed_weights.steps(placed, "checkpoints")
+            return placed["files"]["checkpoints"][f"step_{steps[-1]}.pt"][2] if steps else None
         checkpoints, _ = _list_steps(self._run_dir(run_id))
         if not checkpoints:
             return None
@@ -526,7 +559,7 @@ class RunStore:
             _write_json(directory / "status.json", {**current, "step": step, **losses})
         for later in self.get(run_id, measure=False).snapshots:
             if later > step:
-                self.snapshot_path(run_id, later).unlink(missing_ok=True)
+                self.discard_snapshot(run_id, later)
         self.drop_stale_neuron_indexes(run_id)
 
     def clear_temporary_files(self) -> list[Path]:
@@ -557,14 +590,59 @@ class RunStore:
                     removed.append(path)
         return removed
 
+    def _placed(self, directory):
+        record = placed_weights.load(directory)
+        if record is None or record["location_id"] != _read_json(directory / "config.json")["config"].get("checkpoint_location_id"):
+            raise LabError("placed_weights_changed", "The local record for the saved weights is missing.",
+                           "Check the run folder and reconnect its original storage location.", 409)
+        return record
+
+    def _placement(self, run_id):
+        directory = self._run_dir(run_id)
+        config = _read_json(directory / "config.json")["config"]
+        return self._placed(directory) if config.get("checkpoint_location_id", "local") != "local" else None
+
+    def save_step(self, run_id: str, kind: str, step: int, writer):
+        """Publish the complete checkpoint or snapshot, directly on the run's chosen disk."""
+        if kind not in ("checkpoints", "snapshots"):
+            raise ValueError("Unknown saved-step type")
+        directory = self._run_dir(run_id)
+        if placed := self._placement(run_id):
+            placed_weights.save(directory, placed, kind, step, writer)
+            return
+        path = self.checkpoint_path(run_id, step) if kind == "checkpoints" else self.snapshot_path(run_id, step)
+        path.parent.mkdir(exist_ok=True)
+        temporary = path.with_name(f".{path.name}.tmp")
+        writer(temporary)
+        temporary.replace(path)
+
+    def discard_snapshot(self, run_id: str, step: int):
+        """Remove only this run's snapshot for the given step."""
+        if placed := self._placement(run_id):
+            placed_weights.discard(self._run_dir(run_id), placed, "snapshots", step)
+        else:
+            self.snapshot_path(run_id, step).unlink(missing_ok=True)
+
+    def checkpoint_disk(self, run_id):
+        """The destination whose free space limits the next checkpoint."""
+        directory = self._run_dir(run_id)
+        if placed := self._placement(run_id):
+            with placed_weights.root(directory, placed) as folder:
+                return folder.path
+        return directory
+
     def require_local(self, run_id: str) -> None:
         """Refuse work that needs the run here while it is archived or being transferred."""
         with storage.transfer_lock:
             storage.require_local(self._run_dir(run_id))
+            self.checkpoint_disk(run_id)
 
-    def open_step(self, run: RunInfo, step: int):
+    def open_step(self, run: RunInfo, step: int, *, full_checkpoint: bool = False):
         """Open a readable step, keeping an archived file pinned until the reader finishes."""
-        folder = "checkpoints" if step in run.checkpoints else "snapshots"
+        folder = "checkpoints" if full_checkpoint or step in run.checkpoints else "snapshots"
+        if run.config.get("checkpoint_location_id", "local") != "local":
+            directory = self._run_dir(run.id)
+            return placed_weights.open_step(directory, self._placed(directory), folder, step)
         return storage.open_step(self._run_dir(run.id), folder, step)
 
     def checkpoint_path(self, run_id: str, step: int) -> Path:
@@ -619,6 +697,8 @@ class RunStore:
             if directory.is_symlink():
                 _remove(directory, f"the run {run_id}")
                 return
+            if placed := self._placement(run_id):
+                placed_weights.delete_files(directory, placed, ("snapshots", "checkpoints"))
             if storage.delete_archive(directory):
                 return  # the archived delete took care of both folders
             staged = stage_delete(directory)
@@ -636,7 +716,10 @@ class RunStore:
                     "Delete the link or use a local run.", status=409,
                 )
             storage.require_local(directory)
-            _remove(directory / "snapshots", f"the snapshots of run {run_id}")
+            if placed := self._placement(run_id):
+                placed_weights.delete_files(directory, placed, ("snapshots",))
+            else:
+                _remove(directory / "snapshots", f"the snapshots of run {run_id}")
             self.drop_stale_neuron_indexes(run_id)
 
     # Last, because inside the class body this name hides the built-in `list` from

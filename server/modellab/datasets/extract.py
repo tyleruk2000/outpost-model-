@@ -309,6 +309,8 @@ def discover_files(folder: Path, extensions: list[str] | None, identity: list[in
                 try:
                     metadata = child.stat(follow_symlinks=False)
                     if stat.S_ISDIR(metadata.st_mode):
+                        if child.name.startswith(".modellab-"):
+                            continue
                         with directory.folder(child.name) as nested:
                             if not walk(nested, name, depth + 1):
                                 return False

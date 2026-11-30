@@ -144,7 +144,7 @@ def test_gradient_clipping_at_zero_is_off():
 
 def test_settings_list_switches_with_look_for_text(lab):
     fields = lab.client.get("/api/kinds").json()[0]["settings"]["fields"]
-    switches = [field for field in fields if field["type"] == "switch"]
+    switches = [field for field in fields if field.get("group") == "Break it"]
     assert [field["name"] for field in switches] == SWITCHES
     for field in switches:
         # The value is the config's: True keeps the part. The switch a person sees is on

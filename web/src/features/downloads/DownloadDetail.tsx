@@ -179,7 +179,8 @@ function SavedFacts({ detail }: { detail: DownloadDetailData }) {
         <section className="section download-detail__section" aria-labelledby="download-destination">
           <h2 className="section__title" id="download-destination">Destination</h2>
           <dl className="facts">
-            <Fact label="Data folder"><code>{destination.data_dir}</code></Fact>
+            {download.location_name && <Fact label="Storage location">{download.location_name}{download.location_connected === false ? " · disconnected" : ""}</Fact>}
+            <Fact label={download.location_name ? "Location folder" : "Data folder"}><code>{destination.data_dir}</code></Fact>
             {download.state === "cancelled" ? <Fact label="File">The partial file was removed.</Fact>
               : destination.placed === "removed" ? <Fact label="File">Removed after the dataset read it.</Fact>
               : <Fact label={download.state === "completed" ? "File path" : "File path when complete"}><code>{destination.placed_at ?? destination.file_path}</code></Fact>}

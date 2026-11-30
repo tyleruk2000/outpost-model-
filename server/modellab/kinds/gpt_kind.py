@@ -13,6 +13,7 @@ reads the MLP neurons (`mlp_activations`), and runs the model with parts switche
 
 import copy
 import math
+import re
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -313,6 +314,24 @@ FIELDS: list[dict] = [
         "takes about as long as the sums.",
         choices=DEVICES,
     ),
+    _field(
+        "measure_phases", "Measure training phases", "switch", False, None, None,
+        "Record where each step spends time, from preparing the text to saving the model.",
+        "Leave off for ordinary training.", "Timing waits for GPU work to finish at each mark, which can slow the run.",
+        group="Where it runs",
+    ),
+    _field(
+        "token_location_id", "Training token files", "text", "local", None, None,
+        "Where to keep this run's encoded training and validation text.",
+        "Small splits are loaded into memory before training.", "Large splits are read from their token files as needed.",
+        group="Where it runs",
+    ),
+    _field(
+        "checkpoint_location_id", "Checkpoints and snapshots", "text", "local", None, None,
+        "Where this run saves the weights it learns and the information needed to carry on.",
+        "The lab data folder is the default.", "Reconnect the chosen folder to open or continue the saved model.",
+        group="Where it runs",
+    ),
     # The break-it switches. Each value is the `GPTConfig` field of the same name:
     # True (the default) keeps the part. The form shows each as a switch that is on
     # when the part is removed (`"removes": True`), under the group "Break it".
@@ -408,6 +427,8 @@ def _check_field(field: dict, value) -> None:
         raise _refuse(f"{name} must be text, not {value!r}.")
     if type == "choice" and value not in field["choices"]:
         raise _refuse(f"{name} must be one of {', '.join(field['choices'])}, not {value!r}.")
+    if name in {"token_location_id", "checkpoint_location_id"} and value != "local" and not re.fullmatch(r"[0-9a-f]{32}", value):
+        raise _refuse(f"{name} must name the lab data folder or a registered storage location.")
     if type == "text" and value == "":
         raise _refuse(f"{name} must not be empty.")
     if field["min"] is not None and value < field["min"]:
@@ -818,7 +839,7 @@ class GPTKind:
             # A switch left out keeps its part, as in a run made before switches existed,
             # and a run without a snapshot interval saves no snapshots.
             if field["name"] not in config and (
-                field["type"] == "switch" or field["name"] in ("snapshot_interval", "sampling")
+                field["type"] == "switch" or field["name"] in ("snapshot_interval", "sampling", "token_location_id", "checkpoint_location_id")
             ):
                 continue
             if field["name"] not in config:

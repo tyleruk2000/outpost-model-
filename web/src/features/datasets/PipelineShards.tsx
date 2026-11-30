@@ -4,9 +4,11 @@ import type { ShardsStage } from "./pipelineTypes";
 
 export function PipelineShards({ stage }: { stage: ShardsStage }) {
   if (!stage.encodings.length) return <p>No token shards have been saved. The lab writes them when it needs the encoded text.</p>;
-  return stage.encodings.map(({ tokeniser_id, dtype, splits, example }) => (
-    <section key={tokeniser_id} className="pipeline__sample" aria-label={"Shards from " + tokeniser_id}>
+  return stage.encodings.map(({ tokeniser_id, location_id, location_name, connected, dtype, splits, example }) => (
+    <section key={tokeniser_id + (location_id ?? "local")} className="pipeline__sample" aria-label={"Shards from " + tokeniser_id}>
       <h4>Tokeniser <code>{tokeniser_id}</code></h4>
+      {location_name && <p>Token files on <strong>{location_name}</strong>. {connected === false &&
+        "The saved files are unavailable. These counts come from the last completed encoding. Reconnect the original drive to read the files."}</p>}
       <p>Stored as <code>{dtype}</code>, least significant byte first.</p>
       <ul>
         {Object.entries(splits).map(([split, counts]) => (

@@ -26,6 +26,7 @@ import json
 import multiprocessing
 import os
 import sys
+import uuid
 from array import array
 from collections.abc import Iterator
 from multiprocessing.context import SpawnProcess
@@ -63,18 +64,36 @@ class ShardWriter:
     else is ignored and the split is encoded from the start.
     """
 
-    def __init__(self, folder: Path, split_name: str, dtype: str, shard_tokens: int, made_from: dict) -> None:
+    def __init__(self, folder: Path, split_name: str, dtype: str, shard_tokens: int, made_from: dict, placement: dict | None = None) -> None:
+        self.placement = placement
+        self._temporary = None
         self.folder, self.split_name, self.dtype = Path(folder), split_name, dtype
         self.shard_tokens, self.made_from = shard_tokens, made_from
         self.shards: list[dict] = []  # {"file", "tokens", "end_char", "sha256"}
         self.resume_char = 0  # where in the text to carry on from
         try:
-            kept = json.loads(progress_path(folder, split_name).read_text(encoding="utf-8"))
+            if placement:
+                from modellab.datasets import token_location
+                from modellab.downloads.safefs import Folder
+                with Folder.registered(self.folder) as local:
+                    token_location.restore_publication(local, placement, split_name, made_from)
+                    token_location.clear_partial(local, placement, split_name)
+                    raw = local.read(f".{split_name}.progress.json")
+                kept = json.loads(raw) if raw is not None else {"made_from": made_from, "shards": []}
+                if kept["made_from"] != made_from or kept.get("dtype", dtype) != dtype:
+                    raise token_location.unavailable()
+                with token_location.opened(placement) as external:
+                    token_location.validate_shards(split_name, kept["shards"], dtype=dtype, folder=external)
+            else:
+                kept = json.loads(progress_path(folder, split_name).read_text(encoding="utf-8"))
             if kept["made_from"] == made_from and all(self._intact(shard) for shard in kept["shards"]):
                 self.shards = kept["shards"]
                 self.resume_char = self.shards[-1]["end_char"] if self.shards else 0
-        except (OSError, ValueError, KeyError, TypeError, IndexError):
-            pass  # nothing to resume
+        except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+            if placement:
+                from modellab.datasets.token_location import unavailable
+                raise unavailable() from error
+            # A local cache with no usable progress is encoded again.
         self._buffer = array(TYPECODES[dtype])
         self._end_char = self.resume_char
         self._tokens = 0
@@ -89,9 +108,21 @@ class ShardWriter:
         # attempt truncates any unfinished temporary file before writing its bytes.
         if self._partial is not None:
             self._partial.close()
+            if self.placement and self._temporary:
+                from modellab.datasets import token_location
+                with token_location.opened(self.placement) as folder:
+                    node = folder.lstat(self._temporary)
+                    if node and os.path.samestat(node, self._temporary_node):
+                        folder.unlink(self._temporary)
 
     def _intact(self, shard: dict) -> bool:
         """Whether a shard recorded as finished is there, whole and unchanged (its size and SHA-256)."""
+        if self.placement:
+            from modellab.datasets import token_location
+            with token_location.opened(self.placement) as folder, folder.open(shard["file"], "rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != shard["sha256"]:
+                    raise token_location.unavailable()
+            return True
         path = self.folder / shard["file"]
         if not path.is_file() or path.stat().st_size != shard["tokens"] * ITEM_BYTES[self.dtype]:
             return False
@@ -112,7 +143,18 @@ class ShardWriter:
         """Append packed ids to the unpublished shard, hashing those same bytes."""
         name = shard_name(self.split_name, len(self.shards))
         if self._partial is None:
-            self._partial = (self.folder / f".{name}.tmp").open("wb")
+            if self.placement:
+                from modellab.datasets.token_location import opened
+                with opened(self.placement) as folder:
+                    self._temporary = f".{name}.{uuid.uuid4().hex}.tmp"
+                    self._partial = folder.open(self._temporary, "xb")
+                    self._temporary_node = os.fstat(self._partial.fileno())
+                from modellab.downloads.safefs import Folder
+                with Folder.registered(self.folder) as local:
+                    receipt = {"name": self._temporary, "identity": [self._temporary_node.st_dev, self._temporary_node.st_ino]}
+                    local.write(f".{self.split_name}.partial.json", json.dumps(receipt).encode(), durable=True, strict=True)
+            else:
+                self._partial = (self.folder / f".{name}.tmp").open("wb")
         if sys.byteorder != "little":
             self._buffer.byteswap()
         self._partial.write(self._buffer)
@@ -122,14 +164,32 @@ class ShardWriter:
     def _write(self) -> None:
         name = shard_name(self.split_name, len(self.shards))
         self._flush()
-        temporary = Path(self._partial.name)
-        self._partial.close()
+        shard = {"file": name, "tokens": self._tokens, "end_char": self._end_char, "sha256": self._digest.hexdigest()}
+        self.shards.append(shard)
+        if self.placement:
+            from modellab.datasets import token_location
+            from modellab.downloads.safefs import Folder
+            self._partial.flush()
+            os.fsync(self._partial.fileno())
+            with Folder.registered(self.folder) as local:
+                pending = {"temporary": self._temporary, "identity": token_location.version(os.fstat(self._partial.fileno())),
+                           "progress": {"made_from": self.made_from, "dtype": self.dtype, "shards": self.shards}}
+                local.write(f".{self.split_name}.pending.json", json.dumps(pending).encode(), durable=True, strict=True)
+                self._temporary = None  # the journal now owns the file
+                token_location.restore_publication(local, self.placement, self.split_name, self.made_from)
+                local.unlink(f".{self.split_name}.partial.json")
+                saved = json.loads(local.read(f".{self.split_name}.progress.json"))
+                self.shards[-1] = saved["shards"][-1]
+            self._partial.close()
+        else:
+            temporary = Path(self._partial.name)
+            self._partial.close()
+            os.replace(temporary, self.folder / name)
         self._partial = None
-        os.replace(temporary, self.folder / name)  # a new file: a reader's map of an old one stays valid
-        self.shards.append({"file": name, "tokens": self._tokens, "end_char": self._end_char,
-                            "sha256": self._digest.hexdigest()})  # fmt: skip
         self._tokens = 0
         self._digest = hashlib.sha256()
+        if self.placement:
+            return
         record = progress_path(self.folder, self.split_name)
         temporary = record.with_name(record.name + ".tmp")
         temporary.write_text(json.dumps({"made_from": self.made_from, "shards": self.shards}), encoding="utf-8")
@@ -191,7 +251,7 @@ def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue)
         tokeniser = BPETokeniser.from_json(tokeniser_json)
         # Read a piece at a time, so a large split is never held whole.
         total = source["chars"]
-        with ShardWriter(Path(job["folder"]), job["split_name"], job["dtype"], job["shard_tokens"], job["made_from"]) as writer:
+        with ShardWriter(Path(job["folder"]), job["split_name"], job["dtype"], job["shard_tokens"], job["made_from"], job.get("placement")) as writer:
             reported = writer.resume_char
             queue.put(("progress", reported, total))  # loaded: encoding starts now
             for end, ids in bpe_stream(tokeniser, iter_source(source), writer.resume_char):

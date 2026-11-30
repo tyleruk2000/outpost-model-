@@ -40,7 +40,7 @@ export function ResetData() {
   return <section className="section settings-card" aria-labelledby="settings-reset">
     <h2 className="section__title" id="settings-reset">Delete lab data</h2>
     <p>Permanently delete the lab’s datasets, tokenisers, runs, uploaded copies, downloads and saved settings. This cannot be undone.</p>
-    <p>Original source files, Outpost, external archives, the app’s code and unrecognised files in the data folder are kept. Your browser’s colour theme is kept. Archived runs lose their local catalogue entries; keep a backup if you need to use them again.</p>
+    <p>Original source files, Outpost, external archives, the app’s code and unrecognised files in the data folder are kept. Your browser’s colour theme is kept. Files on named storage locations are kept too, including downloaded files, encoded tokens and saved weights. Reset removes their local catalogue entries and folder connections. Back up the local catalogue if you need to use these runs again.</p>
     {!plan && <div><button ref={previewButton} type="button" className="button" disabled={preview.isPending || remove.isPending || remove.isSuccess}
       onClick={() => { remove.reset(); preview.mutate(); }}>Preview deletion</button></div>}
     {preview.isPending && <Loading label="Reading the deletion preview" />}

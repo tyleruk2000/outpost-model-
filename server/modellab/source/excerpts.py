@@ -33,6 +33,7 @@ REPO_ROOT = PACKAGE_DIR.parent.parent
 # app or the docs may ask for, so each must have a region (a test checks it).
 TITLES: dict[str, str] = {
     "download_plan": "Estimating when downloads will finish",
+    "storage_speed": "Reading the temporary speed-test file",
     "archive_run": "Copying a run’s saved weights to or from the archive",
     "dataset_reader": "How a source becomes text",
     "dataset_record": "The columns in a passage record",

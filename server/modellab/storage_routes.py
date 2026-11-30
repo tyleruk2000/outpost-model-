@@ -42,7 +42,7 @@ def _storage_item(state, kind: str, item_id: str) -> dict:
         try:
             run = state.worker.store.get(item_id)
         except LabError as error:
-            if error.code != "archive_files":
+            if error.code not in {"archive_files", "placed_weights_changed"}:
                 raise
             # An unreadable archive record makes both the file sizes and their location unknown.
             return {"type": kind, "id": item_id, "name": "Run", "bytes": None, "archived": None,
@@ -99,6 +99,9 @@ def storage(request: Request) -> dict:
 
 def _transfer(request: Request, run_id: str, action: str) -> dict:
     state = request.app.state
+    if state.worker.store.get(run_id, measure=False).config.get("checkpoint_location_id", "local") != "local":
+        raise LabError("external_run", "This run already keeps its weights on a named location.",
+                       "Reconnect its location to read or resume it. Archiving is available for locally saved weights.", 409)
     return state.worker.storage_operation(run_id, lambda: state.storage.start(run_id, action))
 
 

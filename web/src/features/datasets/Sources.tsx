@@ -3,6 +3,7 @@ import { type FormEvent, useId, useState } from "react";
 import { HubSource } from "./HubSource";
 import { RemoteSource } from "./RemoteSource";
 import { UploadSources } from "./UploadSources";
+import { locationsQuery } from "../storage/locations";
 import { defaultSourceQuery } from "./queries";
 
 import { type AddSource, ColumnField, SourceField, columnFrom } from "./SourceFields";
@@ -17,17 +18,40 @@ type LocalKind = Exclude<Kind, "upload" | "url" | "public">;
 
 function FolderFields({ extensions, setExtensions }: { extensions: string[]; setExtensions: (next: string[]) => void }) {
   const suggestion = useQuery(defaultSourceQuery);
+  const locations = useQuery(locationsQuery);
+  const [location, setLocation] = useState("");
   const [typed, setTyped] = useState<string | null>(null);
   const [extra, setExtra] = useState("");
   const note = useId();
-  const path = typed ?? suggestion.data?.path ?? "";
+  const path = typed ?? (location ? "" : suggestion.data?.path ?? "");
   const normalised = "." + extra.trim().replace(/^\./, "").toLowerCase();
   const canAdd = /^\.[a-z0-9_+-]{1,16}$/.test(normalised) && !extensions.includes(normalised);
   const addExtension = () => { if (canAdd) { setExtensions([...extensions, normalised]); setExtra(""); } };
   return <>
-    <SourceField label="Folder" name="path" required value={path} onChange={event => setTyped(event.target.value)}
+    <label className="field"><span className="field__label">Source location</span>
+      <select className="field__input" value={location} name="location_id"
+        onChange={event => { setLocation(event.target.value); setTyped(null); }}>
+        <option value="">Folder on this machine</option>
+        {locations.data?.locations.filter(item => item.id !== "local").map(item =>
+          <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
+      </select>
+    </label>
+    {locations.isPending && <p role="status">Reading registered locations…</p>}
+    {locations.isError && <p className="field__help">Could not read registered locations. <button type="button" className="button" onClick={() => void locations.refetch()}>Try locations again</button></p>}
+    {location && <>
+      <label className="field"><span className="field__label">Original files</span>
+        <select name="storage_mode" className="field__input"><option value="in_place">Read in place</option>
+          <option value="copy">Copy into the lab</option></select></label>
+      <p className="field__help">Read in place leaves your files on this drive. The originals must stay connected whenever the lab uses this dataset.
+        Copy into the lab keeps a separate copy of each selected file so you can unplug the drive.</p>
+      <details><summary>What will training read?</summary><p>For a linked folder containing plain text without cleaning, the lab reads the original files to make token IDs.
+        For cleaned, structured or mixed sources, it reads the passages it prepared in the lab data folder.
+        Training reads those token IDs. Choose their location when starting the run.</p></details>
+    </>}
+    <SourceField label={location ? "Folder within the location" : "Folder"} name="path" required value={path} onChange={event => setTyped(event.target.value)}
       aria-describedby={note} spellCheck={false} />
     <p id={note} className="field__help">
+      {location && "Enter a relative path such as books, or a dot for the whole location. "}
       {suggestion.isPending && "Looking for the Outpost guides… "}
       {suggestion.isError && `The lab could not suggest a folder (${suggestion.error.message}). Type a folder path. `}
       {suggestion.data?.exists === false && path === suggestion.data.path &&
@@ -61,7 +85,8 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     }
     switch (kind) {
       case "folder":
-        onAdd({ type: kind, path, ...(extensions.length ? { extensions } : {}), ...columnFrom(form) }, path);
+        onAdd({ type: kind, path, ...(field("location_id") ? { location_id: field("location_id"),
+          storage_mode: field("storage_mode") === "copy" ? "copy" : "in_place" } as const : {}), ...(extensions.length ? { extensions } : {}), ...columnFrom(form) }, path);
         break;
       case "sample":
         onAdd({ type: kind }, sourceNames.sample);

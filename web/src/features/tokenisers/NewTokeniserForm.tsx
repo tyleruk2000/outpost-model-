@@ -10,7 +10,7 @@ import type { TokeniserInfo, TokeniserType } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
-import { datasetIsReady, datasetsQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { BPE_VOCAB, createTokeniser, tokenisersQuery } from "./queries";
 
 export interface NewTokeniserFormProps {
@@ -38,8 +38,8 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
     },
   });
 
-  const list = (datasets.data ?? []).filter(datasetIsReady);
-  const unavailable = (datasets.data ?? []).filter((item) => !datasetIsReady(item));
+  const list = (datasets.data ?? []).filter(datasetIsUsable);
+  const unavailable = (datasets.data ?? []).filter((item) => !datasetIsUsable(item));
   // The chosen dataset if it exists, else the newest.
   const dataset = list.find((item) => item.id === chosenDataset) ?? list[0];
 

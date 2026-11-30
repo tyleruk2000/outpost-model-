@@ -55,11 +55,23 @@ def read_settings(data_dir: Path) -> dict:
         settings["archive_dir"] = stored["archive_dir"]
         if isinstance(stored.get("archive_id"), str):
             settings["archive_id"] = stored["archive_id"]
+    for key in ("storage_locations", "location_benchmarks"):
+        if isinstance(stored.get(key), dict):
+            settings[key] = stored[key]
     return settings
 
 
 def _public(settings: dict) -> dict:
-    return {name: value for name, value in settings.items() if name != "archive_id"}
+    return {name: value for name, value in settings.items() if name not in {"archive_id", "storage_locations", "location_benchmarks"}}
+
+
+def sync_registry_directory(data_dir: Path) -> None:
+    """Persist the registry filename after replacement, propagating any flush failure."""
+    descriptor = os.open(data_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def update_settings(data_dir: Path, changes: dict) -> dict:
@@ -72,13 +84,21 @@ def update_settings(data_dir: Path, changes: dict) -> dict:
         if "archive_dir" in changes and changes["archive_dir"] is None:
             settings.pop("archive_dir", None)
             settings.pop("archive_id", None)
+        # Later changes to unrelated settings also replace the entire file. Once it
+        # contains the ownership journal, each replacement must preserve its durability.
+        owns_external_files = "storage_locations" in settings
         path = Path(data_dir) / SETTINGS_FILE
         # In the same folder, so the rename cannot cross file systems.
         handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as file:
                 file.write(json.dumps(settings, indent=2))
+                if owns_external_files:
+                    file.flush()
+                    os.fsync(file.fileno())
             os.replace(temporary, path)
+            if owns_external_files:
+                sync_registry_directory(path.parent)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise

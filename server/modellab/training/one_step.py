@@ -78,7 +78,7 @@ BIG_MODEL_STEPS = 5
 # again and again: the inputs prepared most recently are kept (one entry, keyed by the
 # dataset and tokeniser, which never change once made).
 _inputs_lock = threading.Lock()
-_kept_inputs: tuple[tuple[str, str, str], TrainInputs] | None = None
+_kept_inputs: tuple[tuple[str, str, str, str], TrainInputs] | None = None
 
 # One request at a time: each works on the one kept session (below) and holds
 # PyTorch's shared generator while it steps.
@@ -183,13 +183,19 @@ def _inputs(data_dir: Path, run: RunInfo) -> TrainInputs:
     or the ones kept from the last request on the same dataset and tokeniser."""
     global _kept_inputs
     config = run.config
-    key = (str(data_dir), config["dataset_id"], config["tokeniser_id"])
+    lid = config.get("token_location_id", "local")
+    key = (str(data_dir), config["dataset_id"], config["tokeniser_id"], lid)
     try:
         # Checked every time, kept or not, so a dataset or tokeniser removed since is noticed.
         get_dataset(data_dir, config["dataset_id"])
         get_tokeniser(data_dir, config["tokeniser_id"])
         with _inputs_lock:
             if _kept_inputs is not None and _kept_inputs[0] == key:
+                if lid != "local":
+                    from modellab.datasets.token_location import split_inventory, unavailable
+                    for split in ("train", "validation"):
+                        if split_inventory(data_dir, config["dataset_id"], config["tokeniser_id"], lid, split) is None:
+                            raise unavailable()
                 return _kept_inputs[1]
         inputs = prepare_inputs(data_dir, config)
     except LabError as error:
@@ -455,7 +461,8 @@ def _new_session(key: tuple, run: RunInfo, store: RunStore, inputs: TrainInputs,
     completed = 0
     if step is not None:
         try:
-            completed = restore_checkpoint(store.checkpoint_path(run.id, step), model, optimiser, batches)
+            with store.open_step(run, step, full_checkpoint=True) as saved, saved.for_kind() as path:
+                completed = restore_checkpoint(path, model, optimiser, batches)
         except FileNotFoundError as error:
             raise LabError(
                 "checkpoint_not_found",

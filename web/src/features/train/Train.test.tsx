@@ -457,6 +457,14 @@ describe("Train", () => {
     expect(screen.getByText(/1 more dataset is not ready/)).toBeInTheDocument();
   });
 
+  it.each(["/train", "/train/experiments"])("keeps disconnected sources out of new work on %s", async path => {
+    fakeFetch(routes({ "/api/datasets": { body: [{ ...dataset, status: "ready", source_availability: { connected: false } }] } }));
+    renderTrain(path);
+    expect(await screen.findByRole("link", { name: /Sample.*Source unavailable/ })).toBeVisible();
+    expect(screen.getByText(/Reconnect/)).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "Dataset" })).toBeNull();
+  });
+
   it("says when no dataset is ready yet", async () => {
     fakeFetch(routes({ "/api/datasets": { body: [{ ...dataset, status: "building" }] } }));
     renderTrain();

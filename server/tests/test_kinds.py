@@ -205,7 +205,7 @@ def test_settings_describe_every_config_field_and_the_presets():
     settings = GPTKind().settings()
     # The break-it switches are checked in test_switches.py.
     fields = {field["name"]: field for field in settings["fields"] if field["type"] != "switch"}
-    assert set(fields) == set(TINY_RUN_CONFIG)
+    assert set(fields) == set(TINY_RUN_CONFIG) | {"token_location_id", "checkpoint_location_id"}
     for field in fields.values():
         assert field["type"] in {"int", "float", "text", "choice"}
         assert field["label"] and field["help"] and field["too_low"] and field["too_high"]

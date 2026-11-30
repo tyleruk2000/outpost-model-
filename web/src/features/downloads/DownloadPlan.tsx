@@ -85,7 +85,7 @@ export function DownloadPlanPanel() {
           </dl>
           <QueueTimeline queue={plan.queue} />
         </>}
-        <DiskSpace disk={plan.disk} />
+        <div><h3>Local download drive</h3><DiskSpace disk={plan.disk} /></div>
       </>}
     </section>
   );

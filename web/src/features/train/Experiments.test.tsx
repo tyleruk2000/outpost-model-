@@ -279,3 +279,19 @@ describe("describeCheck", () => {
     expect(describeCheck({ metric: "share_over_1", op: "baseline_above", value: 0.5 })).toBe("the baseline's share of steps whose gradient was over 1.0 was above 50%");
   });
 });
+
+it("starts the storage pair using a connected second token location", async () => {
+  fakeEventSource();
+  const pair = { ...noPosition, id: "local_against_nas", title: "Local disk against the NAS", needs: ["variant_location"], measured: null };
+  let sent: unknown;
+  fakeFetch(routes({
+    "/api/experiments/catalogue": {body:[pair]},
+    "/api/storage/locations": {body:{locations:[{id:"local",name:"Lab data folder",connected:true},{id:"loft",name:"Loft share",connected:true},{id:"away",name:"Unplugged",connected:false}]}},
+    "POST /api/experiments": (init) => { sent = JSON.parse(String(init?.body)); return {body:{id:"pair",runs:[]}}; },
+  }));
+  renderExperiments();
+  const picker = await screen.findByRole("combobox", {name:"Second token location"});
+  expect(within(picker).getByRole("option", {name:/unplugged/i})).toBeDisabled();
+  await userEvent.click(within(entryOf(pair.title)).getByRole("button", {name:"Run both"}));
+  await waitFor(() => expect(sent).toMatchObject({catalogue_id:pair.id,variant_location_id:"loft"}));
+});

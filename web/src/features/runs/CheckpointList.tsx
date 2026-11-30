@@ -72,7 +72,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
                 <td className="data-table__num">{row ? formatLoss(row.train_loss) : "–"}</td>
                 <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>
                 <td>
-                  {offline ? "Archive not connected" : <span className="checkpoints__links">
+                  {offline ? "Saved weights disconnected" : <span className="checkpoints__links">
                     <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
                     <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
                     {oneStep ? <Link to={oneStepPath(runId, step)}>Open one step from step {step}</Link> : null}

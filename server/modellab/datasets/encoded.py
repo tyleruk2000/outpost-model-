@@ -51,6 +51,7 @@ from typing import Literal
 from torch import Tensor
 
 from modellab.datasets import shards as sh
+from modellab.datasets import token_location
 from modellab.datasets.store import DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256
 from modellab.errors import LabError
 from modellab.tokenisers import encode_process
@@ -74,11 +75,12 @@ class EncodeStopped(Exception):
 class _Job:
     """One encode in progress, shared by everyone waiting for it."""
 
-    key: tuple[Path, str, str, str]
+    key: tuple[Path, str, str, str, str]
     folder: Path  # where the shards go
     tokeniser: dict  # the manifest's description of the tokeniser (`_tokeniser_entry`)
     made_from: dict  # what the split's text is and was read from (`_made_from`)
     source: dict | None = None  # where to read the text (`store.split_source`)
+    placement: dict | None = None
     waiters: int = 0
     done: int = 0  # characters encoded so far
     total: int = 0  # characters in the text
@@ -95,19 +97,24 @@ class _Job:
     def writer(self) -> encode_process.ShardWriter:
         """A writer for this split's shards, carrying on from any it finished before."""
         dtype = self.tokeniser["dtype"]
-        return encode_process.ShardWriter(self.folder, self.split_name, dtype, sh.shard_tokens(dtype), self._progress_key())
+        return encode_process.ShardWriter(self.folder, self.split_name, dtype, sh.shard_tokens(dtype), self._progress_key(), self.placement)
 
     def _progress_key(self) -> dict:
         return {"tokeniser": self.tokeniser, "text": self.made_from}
 
 
-_jobs: dict[tuple[Path, str, str, str], _Job] = {}
+_jobs: dict[tuple[Path, str, str, str, str], _Job] = {}
 _jobs_lock = threading.Lock()
 _manifest_lock = threading.Lock()  # one manifest is shared by a tokeniser's two splits
 _publishers: dict[Path, Publisher] = {}
 
 # How many encodes have been made (for the tests, which check the cache is shared).
 encodes = 0
+
+
+def is_encoding(data_dir: Path, dataset_id: str) -> bool:
+    with _jobs_lock:
+        return any(key[:2] == (data_dir, dataset_id) for key in _jobs)
 
 
 def publish_to(data_dir: Path, bus: Publisher) -> None:
@@ -153,6 +160,8 @@ def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split) ->
     or of the text file an older dataset keeps) and each file it is read from, with its
     size and modification time."""
     directory = dataset_dir(data_dir, info.id)
+    if source["kind"] == "linked":
+        return {"text_sha256": split_text_sha256(data_dir, info, split), "originals": source["documents"]}
     paths = [Path(path) for path in source["files"]] if source["kind"] == "records" else [Path(source["path"])]
     files = []
     for path in paths:
@@ -180,22 +189,46 @@ def _same_text(job: _Job, entry: dict) -> bool:
         manifest = sh.read_manifest(job.folder)
         if manifest is not None and job.split_name in manifest.get("splits", {}):
             manifest["splits"][job.split_name]["made_from"] = job.made_from
-            _write_manifest(job.folder, manifest)
+            _write_manifest(job.folder, manifest, external=bool(job.placement))
     return True
 
 
 def _kept(job: _Job) -> sh.TokenSource | None:
     """The split's shards, if the manifest says they are complete and were made from
     this text by this tokeniser, and every shard is there at its size; else None."""
-    manifest = sh.read_manifest(job.folder)
+    if job.placement:
+        from modellab.downloads.safefs import Folder
+        with Folder.registered(job.folder) as local:
+            raw = local.read(sh.MANIFEST)
+            try:
+                manifest = json.loads(raw) if raw is not None else None
+            except ValueError as exc:
+                raise token_location.unavailable() from exc
+            if not (manifest or {}).get("splits", {}).get(job.split_name):
+                with token_location.opened(job.placement) as placed:
+                    if (placed.lstat(encode_process.shard_name(job.split_name, 0)) is not None
+                            and local.read(f".{job.split_name}.progress.json") is None
+                            and local.read(f".{job.split_name}.pending.json") is None):
+                        raise token_location.unavailable()
+            if manifest is not None and (manifest.get("version") != CACHE_VERSION or manifest.get("tokeniser") != job.tokeniser):
+                raise token_location.unavailable()
+    else:
+        manifest = sh.read_manifest(job.folder)
     if manifest is None or manifest.get("version") != CACHE_VERSION or manifest.get("tokeniser") != job.tokeniser:
         return None
     entry = manifest.get("splits", {}).get(job.split_name)
     if not isinstance(entry, dict):
         return None
     if entry.get("made_from") != job.made_from and not _same_text(job, entry):
+        if job.placement:
+            raise token_location.unavailable()
         return None
+    if job.placement:
+        with token_location.opened(job.placement) as folder:
+            token_location.check_split(job.split_name, entry, job.tokeniser["dtype"], folder, expected_chars=job.source["chars"])
+            return sh.TokenSource.open(folder, entry["shards"], job.tokeniser["dtype"])
     try:
+        token_location.check_split(job.split_name, entry, job.tokeniser["dtype"])
         size = encode_process.ITEM_BYTES[job.tokeniser["dtype"]]
         for shard in entry["shards"]:
             if (job.folder / shard["file"]).stat().st_size != shard["tokens"] * size:
@@ -203,7 +236,7 @@ def _kept(job: _Job) -> sh.TokenSource | None:
         if sum(shard["tokens"] for shard in entry["shards"]) != entry["tokens"]:
             return None
         return sh.TokenSource.open(job.folder, entry["shards"], job.tokeniser["dtype"])
-    except (OSError, KeyError, TypeError, ValueError):
+    except (OSError, KeyError, TypeError, ValueError, LabError):
         logger.warning("The shards in %s cannot be read; they are made again", job.folder, exc_info=True)
         return None
 
@@ -215,6 +248,7 @@ def token_source(
     split: Split,
     should_stop: Callable[[], bool] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
+    *, location_id: str = "local",
 ) -> sh.TokenSource:
     """The token ids of a dataset's `split` under a tokeniser, from its shards, kept or made now.
 
@@ -223,24 +257,37 @@ def token_source(
     stops waiting and `EncodeStopped` is raised. Raises `dataset_not_found`,
     `tokeniser_not_found`, `tokeniser_not_ready`, or `encoding_failed`.
     """
+    from modellab.datasets.builds import _builds_lock
+
     data_dir = Path(data_dir)
     dataset = get_dataset(data_dir, dataset_id)  # raises dataset_not_found
     info = get_tokeniser(data_dir, tokeniser_id)  # raises tokeniser_not_found
     source = split_source(data_dir, dataset, split)
-    key = (data_dir, dataset_id, tokeniser_id, split)
+    key = (data_dir, dataset_id, tokeniser_id, split, location_id)
+    folder = shard_folder(data_dir, dataset_id, tokeniser_id)
+    placement = None
+    if location_id != "local":
+        # Validate the registered ID before using it as a component of the metadata folder.
+        from modellab.locations import location_name
+        location_name(data_dir, location_id)
+        with _builds_lock:
+            dataset_dir(data_dir, dataset_id)
+            folder, placement = token_location.prepare(data_dir, dataset_id, tokeniser_id, location_id)
     while True:
         probe = _Job(
             key,
-            shard_folder(data_dir, dataset_id, tokeniser_id),
+            folder,
             _tokeniser_entry(data_dir, tokeniser_id, info.vocab_size),
             _made_from(data_dir, dataset, source, split),
-            source=source,
+            source=source, placement=placement,
         )
         found = _kept(probe)
         if found is not None:
             return found
         tokeniser = load_tokeniser(data_dir, tokeniser_id)  # raises tokeniser_not_ready
-        with _jobs_lock:
+        with _builds_lock, _jobs_lock:
+            # Dataset deletion shares the build lock and refuses a registered writer.
+            dataset_dir(data_dir, dataset_id)
             job = _jobs.get(key)
             if job is None:
                 job = _jobs[key] = probe
@@ -266,10 +313,13 @@ def token_source(
             raise job.error
         # Each caller opens its own source, so closing one (a run that ended) leaves
         # the others' maps alone.
+        if placement:
+            with token_location.opened(placement) as external:
+                return sh.TokenSource.open(external, job.result, job.tokeniser["dtype"])
         return sh.TokenSource.open(job.folder, job.result, job.tokeniser["dtype"])
 
 
-def known_tokens(data_dir: Path, dataset_id: str, tokeniser_id: str, split: Split = "train") -> int | None:
+def known_tokens(data_dir: Path, dataset_id: str, tokeniser_id: str, split: Split = "train", *, location_id: str = "local") -> int | None:
     """How many tokens a split has under a tokeniser, if that is known without encoding
     it: from its shards' manifest, or, for a character tokeniser, its number of
     characters (one token each). None otherwise, or if the dataset or tokeniser is not
@@ -277,11 +327,17 @@ def known_tokens(data_dir: Path, dataset_id: str, tokeniser_id: str, split: Spli
     try:
         dataset = get_dataset(data_dir, dataset_id)
         info = get_tokeniser(data_dir, tokeniser_id)
-        manifest = sh.read_manifest(shard_folder(data_dir, dataset_id, tokeniser_id))
-        entry = (manifest or {}).get("splits", {}).get(SPLIT_NAMES[split])
+    except (LabError, OSError):
+        return None
+    try:
+        if location_id == "local":
+            manifest = sh.read_manifest(shard_folder(data_dir, dataset_id, tokeniser_id))
+            entry = (manifest or {}).get("splits", {}).get(SPLIT_NAMES[split])
+        else:
+            entry = token_location.split_inventory(data_dir, dataset_id, tokeniser_id, location_id, SPLIT_NAMES[split])
         if isinstance(entry, dict) and entry.get("made_from", {}).get("text_sha256") == split_text_sha256(data_dir, dataset, split):
             return int(entry["tokens"])
-    except (LabError, OSError, KeyError, TypeError, ValueError):
+    except (OSError, KeyError, TypeError, ValueError):
         return None
     if info.type == "char":
         return dataset.train_chars if split == "train" else dataset.val_chars
@@ -303,7 +359,7 @@ def encoded_split(
 
 
 def _publish(job: _Job) -> None:
-    data_dir, dataset_id, tokeniser_id, split = job.key
+    data_dir, dataset_id, tokeniser_id, split, location_id = job.key
     bus = _publishers.get(data_dir)
     if bus is not None:
         bus.publish({
@@ -311,6 +367,7 @@ def _publish(job: _Job) -> None:
             "dataset_id": dataset_id,
             "tokeniser_id": tokeniser_id,
             "split": split,
+            **({"location_id": location_id} if location_id != "local" else {}),
             "done": job.done,
             "total": job.total,
         })
@@ -357,7 +414,7 @@ def _encode_in_child(job: _Job, tokeniser, source: dict) -> list[dict]:
     split's shards."""
     dtype = job.tokeniser["dtype"]
     instructions = {
-        "folder": str(job.folder), "split_name": job.split_name, "dtype": dtype,
+        "placement": job.placement, "folder": str(job.folder), "split_name": job.split_name, "dtype": dtype,
         "shard_tokens": sh.shard_tokens(dtype), "made_from": job._progress_key(),
     }  # fmt: skip
     process, queue = encode_process.start(tokeniser.to_json(), source, instructions)
@@ -402,25 +459,38 @@ def _record(job: _Job, shards: list[dict]) -> None:
         manifest = sh.read_manifest(job.folder)
         if manifest is None or manifest.get("version") != CACHE_VERSION or manifest.get("tokeniser") != job.tokeniser:
             manifest = {"version": CACHE_VERSION, "dataset_id": job.key[1], "tokeniser": job.tokeniser, "splits": {}}
+        if job.placement:
+            from modellab.locations import location_name
+            manifest.update(location_id=job.key[4], location_name=location_name(job.key[0], job.key[4]))
         manifest["splits"][job.split_name] = {
             "tokens": sum(shard["tokens"] for shard in shards),
             "shards": shards,
             "made_from": job.made_from,
         }
-        _write_manifest(job.folder, manifest)
+        _write_manifest(job.folder, manifest, external=bool(job.placement))
+    if job.placement:
+        from modellab.downloads.safefs import Folder
+        with Folder.registered(job.folder) as local:
+            local.unlink(f".{job.split_name}.progress.json")
+        return
     encode_process.progress_path(job.folder, job.split_name).unlink(missing_ok=True)
     # A split encoded again into fewer shards leaves no higher-numbered ones behind.
     for path in job.folder.glob(f"{job.split_name}-*.bin"):
         if path.name not in {shard["file"] for shard in shards}:
             path.unlink(missing_ok=True)
-    old_cache_path(*job.key).unlink(missing_ok=True)
+    old_cache_path(*job.key[:4]).unlink(missing_ok=True)
 
 
-def _write_manifest(folder: Path, manifest: dict) -> None:
-    """Write the shards' manifest through a temporary file; call with `_manifest_lock` held."""
-    temporary = folder / f".{sh.MANIFEST}.tmp"
-    temporary.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    os.replace(temporary, folder / sh.MANIFEST)
+def _write_manifest(folder: Path, manifest: dict, *, external: bool = False) -> None:
+    """Save the complete shard inventory under the manifest lock."""
+    if external:
+        from modellab.downloads.safefs import Folder
+        with Folder.registered(folder) as local:
+            local.write(sh.MANIFEST, json.dumps(manifest, indent=2).encode(), durable=True, strict=True)
+    else:
+        temporary = folder / f".{sh.MANIFEST}.tmp"
+        temporary.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        os.replace(temporary, folder / sh.MANIFEST)
 
 
 def _make(job: _Job, tokeniser, tokeniser_type: str, source: dict) -> None:

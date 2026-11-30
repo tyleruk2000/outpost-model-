@@ -247,3 +247,20 @@ describe("New dataset sources", () => {
     await waitFor(() => expect(requests).toEqual([{ name: "Collected", sources: [{ type: "upload", id: "csv-id", text_column: "content" }] }]));
   });
 });
+
+it("adds the selected registered folder and explains where training reads its files", async () => {
+  const id = "bc".repeat(16);
+  const { requests } = open({ "/api/storage/locations": { body: { locations: [
+    { id: "local", name: "Lab data folder", connected: true },
+    { id, name: "Reading room", connected: true },
+  ] } } });
+  await screen.findByRole("option", { name: "Reading room" });
+  await userEvent.selectOptions(screen.getByLabelText("Source location"), id);
+  await type("Folder within the location", "books");
+  expect(screen.getByText(/originals must stay connected/i)).toBeVisible();
+  await add();
+  await make();
+  expect(requests).toEqual([{ name: "Collected", sources: [
+    { type: "folder", path: "books", location_id: id, storage_mode: "in_place" },
+  ] }]);
+});

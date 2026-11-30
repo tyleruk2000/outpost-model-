@@ -1,0 +1,33 @@
+.phase-readout, .phase-chart, .compare-phases > section {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.phase-readout p, .phase-chart figure, .compare-phases h3 { margin: 0; }
+.phase-average { font: var(--text-lg) var(--font-mono); }
+.phase-axis { color: var(--ink-2); font: var(--text-sm) var(--font-mono); }
+.phase-axis--ends { display: flex; justify-content: space-between; }
+.phase-chart figure { display: grid; gap: var(--space-2); }
+.phase-chart svg {
+  width: 100%;
+  height: calc(var(--space-8) * 3);
+  background: var(--surface-sunken);
+  border-block-end: var(--line-width) solid var(--chart-axis);
+}
+.phase-chart input { width: 100%; margin: 0; }
+.phase-table { width: 100%; }
+.phase-table caption { text-align: start; padding-block: var(--space-3); font-weight: 600; }
+.phase-table th { white-space: normal; }
+.phase-definition { display: block; font-weight: normal; color: var(--ink-2); }
+.phase-swatch {
+  display: inline-block;
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  margin-inline-end: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.compare-phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4); }
+.compare-phases > section { border: var(--line-width) solid var(--line-2); padding: var(--space-4); border-radius: var(--radius-md); }
+
+#where-the-time-goes { scroll-margin-block-start: calc(var(--header-height) + var(--space-4)); }

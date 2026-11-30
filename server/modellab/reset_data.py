@@ -31,7 +31,7 @@ COLLECTIONS = {
     "experiments": "Saved experiment records",
     "uploads": "Uploaded copies",
     "downloads": "Downloads, partial files, history and download settings",
-    "settings.json": "Lab settings, including the archive connection and chat API switch",
+    "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.

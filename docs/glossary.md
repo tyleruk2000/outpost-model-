@@ -101,6 +101,10 @@ One layer of the model: attention, then the feed-forward layer, each applied to 
 layer-normed copy of the residual stream and added back to it. See
 [the residual stream](concepts/residual-stream.md).
 
+### Bottleneck (training phases, Measure training phases, `measure_phases`)
+
+The part that limits how fast work can finish. The phase chart measures where a run spent the most active time. To test a suspected cause, change one thing and compare the time for the same work.
+
 ### Branching
 
 In Step through, clicking a candidate other than the token drawn: that step is asked for
@@ -148,6 +152,10 @@ A continuation generated from the messages a program sends to a model. The lab r
 ### Chat template
 
 A rule that converts a list of messages and roles into the sequence of text or tokens a particular model expects. The lab can read a supported conversation column as text when building a dataset.
+
+### Checkpoints and snapshots (`checkpoint_location_id`)
+
+The storage setting that chooses where this run writes its saved model weights. The lab keeps the local run record so its results can still be read when the drive is away.
 
 ### Checkpoint
 
@@ -459,6 +467,10 @@ A program some Hugging Face datasets need to run to produce their data. The lab 
 runs a dataset's code: it reads only the Parquet files the Hub has converted the data
 into, so a dataset with a script and no conversion cannot be used.
 
+### Logical bytes
+
+The number of bytes that the batch builder asks for when reading token windows for weight updates. Evaluation reads are included in evaluation time and excluded from the logical byte count. Overlapping inputs and targets count twice. The operating system can serve repeated requests from memory, so physical storage traffic can differ.
+
 ### Logit
 
 The model's raw score for one token as the next token; softmax turns a row of logits
@@ -526,6 +538,10 @@ given probability `p` costs `−ln p` nats. One nat is about 1.443 bits. See [lo
 
 The tokens whose embedding rows point most nearly the same way as a chosen token's, by
 cosine similarity. See [embeddings](concepts/embeddings.md).
+
+### Network-attached storage (NAS)
+
+A device that shares files across a network. Mount the shared folder on the computer running Model lab, then add its path on Storage. A connection can slow down or a file may already be in memory. The speed test measures what happened during one test.
 
 ### Neuron
 
@@ -667,6 +683,10 @@ See [the data pipeline](data-pipeline.md#5-the-loader).
 *(setting)* How many steps between checkpoints; one is also saved at the last step and
 when a run is stopped. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Sequential read or write
+
+Reading or writing the bytes of a file in order. Storage reports sequential transfer speed in megabytes per second. Its separate random-read measurement times fetching short pieces from different positions.
+
 ### Seed (`seed`)
 
 *(setting)* The number random draws start from, so the same settings give the same
@@ -768,6 +788,10 @@ it reacts to its absence too, so it can be far larger or smaller than the part's
 
 The first 90% of each file of a dataset: the text the model trains on, and the tokeniser
 is trained on. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Training token files (`token_location_id`)
+
+The files of token numbers a run reads for its training and validation batches. Putting these files on a second drive leaves the original text where it was.
 
 ### Training steps (`steps`)
 

@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from modellab import hardware
+from modellab import hardware, locations
 from modellab.datasets import provenance
 from modellab.errors import LabError
 from modellab.training import experiments, one_step
@@ -59,6 +59,7 @@ class NewExperiment(BaseModel):
     tokeniser_id: str
     # The variant's tokeniser, for an experiment that compares two (its `needs` says so).
     variant_tokeniser_id: str | None = None
+    variant_location_id: str | None = None
     overrides: dict = Field(default_factory=dict)
 
 
@@ -143,6 +144,12 @@ def run_hardware(run_id: str, request: Request) -> list[dict]:
     """The run's `run.hardware` rows, in order, thinned evenly to at most
     `hardware.MAX_ROWS`; none for a run trained before they were recorded."""
     return hardware.thin(_store(request).read_hardware(run_id))
+
+
+@router.get("/api/runs/{run_id}/phases")
+def run_phases(run_id: str, request: Request) -> list[dict]:
+    """Every measured interval. Keep all durations so shares and step averages are exact."""
+    return _store(request).read_hardware(run_id, "run.phases")
 
 
 @router.get("/api/hardware")
@@ -235,9 +242,12 @@ def delete_snapshots(run_id: str, request: Request) -> dict:
 
 
 @router.get("/api/experiments/catalogue")
-def catalogue() -> list[dict]:
+def catalogue(request: Request) -> list[dict]:
     """Every guided experiment the lab offers, with its two runs' changes to the Tiny preset."""
-    return [dict(entry) for entry in experiments.CATALOGUE]
+    entries = list(experiments.CATALOGUE)
+    if len(locations.list_locations(request.app.state.data_dir)) > 1:
+        entries.append(experiments.STORAGE_PAIR)
+    return [dict(entry) for entry in entries]
 
 
 @router.post("/api/experiments")
@@ -259,11 +269,16 @@ def new_experiment(body: NewExperiment, request: Request) -> dict:
     worker.check_queue_room(2)
     data_dir = request.app.state.data_dir
     configs = experiments.build_configs(
-        entry, body.dataset_id, body.tokeniser_id, body.variant_tokeniser_id, body.overrides
+        entry, body.dataset_id, body.tokeniser_id, body.variant_tokeniser_id, body.overrides, body.variant_location_id
     )
-    # Two runs on the same dataset and tokeniser share one encoding of it.
+    if "variant_location" in entry["needs"]:
+        storage = locations.location_status(data_dir, body.variant_location_id)
+        if not storage["connected"]:
+            raise LabError("location_offline", f"The storage location {storage['name']!r} is disconnected.",
+                           "Reconnect the folder before starting this pair.", 409)
+    # Share one reader only when the dataset, tokeniser and token placement agree.
     baseline_inputs = check_can_train(data_dir, experiments.KIND, configs[0])
-    same_text = configs[1]["tokeniser_id"] == configs[0]["tokeniser_id"]
+    same_text = all(configs[1].get(key) == configs[0].get(key) for key in ("tokeniser_id", "token_location_id"))
     variant_inputs = check_can_train(data_dir, experiments.KIND, configs[1], baseline_inputs if same_text else None)
 
     # The record is written first, naming the runs about to be made, so no run ever

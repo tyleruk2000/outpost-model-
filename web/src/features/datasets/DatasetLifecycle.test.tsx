@@ -60,6 +60,10 @@ it("shows only the available actions, displays cancellation and retry results, a
   await user.click(screen.getByRole("button", { name: "Retry build" }));
   await user.click(await screen.findByRole("button", { name: "Delete dataset" }));
   expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+  const confirmation = screen.getByRole("group", { name: "Confirm deletion" });
+  expect(confirmation).toHaveTextContent(/token files.*downloads/i);
+  expect(confirmation).toHaveTextContent(/other drives/i);
+  expect(confirmation).toHaveTextContent(/original source files.*keep|keep.*original source files/i);
   await user.click(screen.getByRole("button", { name: "Keep dataset" }));
   expect(screen.queryByRole("button", { name: "Confirm deletion" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Delete dataset" }));
@@ -100,6 +104,7 @@ it("shows recorded Hub provenance, crawl decisions and the stored local preview 
 
 it("only offers ready datasets to a tokeniser and explains what happened to the others", async () => {
   fakeFetch({ "/api/datasets": { body: [dataset, { ...dataset, id: "bb", name: "Draft", status: "failed" },
+    { ...dataset, id: "zz", name: "Shelf", status: "ready", source_availability: { connected: false } },
     { ...dataset, id: "cc", name: "Guides", status: undefined }] } });
   renderWithApp(<NewTokeniserForm datasetId={dataset.id} onCancel={() => {}} onCreated={() => {}} />);
   const picker = await screen.findByRole("combobox", { name: "Dataset" });
@@ -108,6 +113,8 @@ it("only offers ready datasets to a tokeniser and explains what happened to the 
   expect(within(picker).getByRole("option", { name: /Guides.*Ready/ })).toBeVisible();
   expect(screen.getByRole("link", { name: /Books.*Building/ })).toBeVisible();
   expect(screen.getByRole("link", { name: /Draft.*Failed/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: /Shelf.*Source unavailable/ })).toBeVisible();
+  expect(screen.getByText(/Reconnect/)).toBeVisible();
 });
 
 it("prevents creating a tokeniser until a dataset is ready", async () => {
@@ -191,4 +198,15 @@ it("finishes deleting from the cache without leaving a screen opened during the 
   expect(client.getQueryData(["datasets"])).toEqual([]);
   expect(client.getQueryData(["datasets", dataset.id])).toBeUndefined();
   expect(screen.getByRole("heading", { name: "Settings destination" })).toBeVisible();
+});
+
+
+it("retains a disconnected dataset’s saved details and explains how to use it again", async () => {
+  fakeFetch({ [path]: { body: { ...dataset, status: "ready", preview: "Recorded preview",
+    source_availability: { connected: false, message: "Bookshelf is offline.", hint: "Reconnect Bookshelf." } } } });
+  renderDataset();
+  expect(await screen.findByText("Recorded preview")).toBeVisible();
+  expect(screen.getByText(/Reconnect Bookshelf/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Make a tokeniser from it" })).toBeNull();
+  expect(screen.queryByText("Ready")).toBeNull();
 });
