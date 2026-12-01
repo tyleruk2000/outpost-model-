@@ -72,6 +72,7 @@ def system(request: Request) -> dict:
     state = request.app.state
     return {
         "network": state.network.enabled,
+        "access_token_required": state.network.enabled and state.network.require_access_token,
         "machine": state.network.machine,
         "roots": list(map(str, state.network.roots)),
         "version": software_version(),
@@ -216,7 +217,9 @@ def create_app(
     # makes no outbound request, so they are off (with the schema they read).
     app = FastAPI(title="Model lab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.network = network
-    app.state.access = access.Access(data_dir) if network.enabled else None
+    if network.enabled and not network.require_access_token:
+        access.check_data_directory(data_dir)
+    app.state.access = access.Access(data_dir) if network.enabled and network.require_access_token else None
     app.state.data_dir = data_dir
     app.state.embedding_corpus_lock = Lock()
     app.state.embedding_inspect_lock = Lock()

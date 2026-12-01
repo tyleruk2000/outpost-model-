@@ -45,10 +45,31 @@ The server keeps the token in `access-token` inside its data folder, readable an
 - Folder sources, portable dataset exports saved on the server, archives and registered storage locations must be inside a shared root. Choose the smallest folders you want people with access to use. An archive or registered location must also meet its usual storage checks.
 - The lab ordinarily uses its hostname and the addresses of its network interfaces. To choose the names it accepts, set `MODELLAB_HOSTS` to comma-separated names or IP addresses, such as `MODELLAB_HOSTS=lab-machine,192.168.1.20`. Use the actual name or address of your computer, without a port. An accepted name must resolve to an interface where the lab is listening. For example, a bind to a specific home-network IP address only listens on that address.
 - Network mode listens on all IPv4 interfaces by default. To listen on just one, add `MODELLAB_BIND=192.168.1.20` with the machine's actual address. `PORT` changes the listening port.
-- Programs using the OpenAI-compatible API need that API switched on in **Settings**. Enter a reachable lab address and port, followed by `/v1`, as the program's base URL. Only a loopback connection is exempt from the access token. Other connections use the token as a Bearer API key, even when the program runs on the lab computer. Browser sign-in only covers the lab's web app. Keep the key out of addresses, source code and shared logs.
+- Programs using the OpenAI-compatible API need that API switched on in **Settings**. Enter a reachable lab address and port, followed by `/v1`, as the program's base URL. With the default access-token protection, only a loopback connection is exempt from the token. Other connections use the token as a Bearer API key, even when the program runs on the lab computer. Browser sign-in only covers the lab's web app. Keep the key out of addresses, source code and shared logs.
 
 ### What crosses the network
 
 With a direct `http://` connection, the token, sign-in cookie, prompts, replies and files travel without encryption. Someone able to observe or change that traffic could read it or gain access. Use this mode only on a network you trust. Keep the lab off the public internet and leave router port forwarding disabled. For access away from home, use the SSH tunnel above or an encrypted private network such as Tailscale with access restricted to the people who should use the lab.
 
 A local forwarding service can make remote traffic appear to come from the lab computer itself. Keep such a service private and authenticated. The lab uses the address of the actual connection for its local exemption.
+
+## Choose whether this deployment requires an access token
+
+`MODELLAB_REQUIRE_ACCESS_TOKEN` defaults to `1`: network connections need the
+access token. Set it to `0` before starting the server to remove that sign-in
+requirement. Anyone who can reach this deployment can then use its training,
+downloads, settings and data controls. The startup message states which mode
+is active. Restart the server when changing this setting.
+
+```sh
+MODELLAB_NETWORK=1 MODELLAB_REQUIRE_ACCESS_TOKEN=0 MODELLAB_ROOTS="$HOME/lab-texts" scripts/start.sh
+```
+
+Host/origin checks, the selected shared folders, private-data acknowledgements
+and reset confirmation still apply. This setting does not expose every folder
+on the computer. It also removes the Bearer-token requirement for the optional
+OpenAI-compatible API when that API is switched on in Settings.
+
+Set `MODELLAB_REQUIRE_ACCESS_TOKEN=1` again, or leave it unset, to restore the
+normal requirement. Disabling sign-in leaves any existing token file untouched;
+re-enabling reuses it. The server creates no token file while protection is off.

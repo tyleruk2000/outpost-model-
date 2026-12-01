@@ -32,6 +32,20 @@ ATTEMPTS = 8
 DELAY_SECONDS = 0.1
 
 
+def check_data_directory(data_dir):
+    """Retain network data ownership checks even when credentials are disabled."""
+    error = LabError("unsafe_access_directory", "Network mode needs a private, owned data folder.",
+                     "Use a folder you own that other users cannot write to.")
+    try:
+        path = Path(data_dir).absolute()
+        with Folder.anchored(path.parent.resolve() / path.name) as folder:
+            node = folder.stat()
+            if node.st_uid != os.geteuid() or node.st_mode & 0o022:
+                raise error
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise error from exc
+
+
 def load_token(data_dir):
     """Read a checked, owner-only token, or exclusively publish one complete new token."""
     error = LabError("unsafe_access_token", "The lab could not safely open access-token in its data folder.",
@@ -115,7 +129,7 @@ class AccessMiddleware:
         self.app, self.access, self.binding = app, access, binding
 
     def authenticated(self, scope, peer, path):
-        if loopback(peer) or (path == "/api/access" and scope.get("method") == "POST"):
+        if self.access is None or loopback(peer) or (path == "/api/access" and scope.get("method") == "POST"):
             return True  # the exchange checks the submitted token in its own handler
         headers = Headers(scope=scope)
         credential = None
@@ -150,6 +164,9 @@ class AccessMiddleware:
 async def sign_in(request: Request):
     """Set a host-only browser cookie after a bounded, same-origin token exchange."""
     access = request.app.state.access
+    if access is None:
+        return JSONResponse({"signed_in": True, "access_token_required": False},
+                            headers={"Cache-Control": "no-store"})
     body = bytearray()
     credential = b""
     if request.headers.get("content-type", "").partition(";")[0].lower() == "application/json":

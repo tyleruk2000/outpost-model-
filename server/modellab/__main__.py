@@ -53,7 +53,9 @@ def main() -> None:
                 continue
             name = f"[{host}]" if ":" in host else host
             print(f"  http://{name}:{port}", flush=True)
-        if app.state.access.created:
+        if app.state.access is None:
+            print("Access token disabled: anyone who can reach this lab can use it.", flush=True)
+        elif app.state.access.created:
             print("Access token (shown once):", app.state.access.token.decode("ascii"), flush=True)
         else:
             print("Read the existing token from", app.state.data_dir / "access-token", flush=True)

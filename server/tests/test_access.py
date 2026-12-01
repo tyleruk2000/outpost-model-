@@ -382,7 +382,9 @@ def test_startup_root_tuple_is_not_resolved_again(network, monkeypatch):
     assert policies_for(data) == (app.state.network.roots,)
 
 
-def test_a_replaced_lab_data_directory_refuses_requests_and_worker_snapshots(network):
+@pytest.mark.parametrize("token_required", ["0", "1"])
+def test_a_replaced_lab_data_directory_refuses_requests_and_worker_snapshots(network, monkeypatch, token_required):
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", token_required)
     from modellab.path_policy import snapshot, WorkerPolicy, confined_path
     root, data = network
     with remote(create_app(data), "127.0.0.1") as client:
@@ -532,3 +534,65 @@ def test_completion_body_bound_precedes_json_and_follows_access_and_switch(netwo
         assert set(error) == {"code", "type", "param", "message"}
         assert (error["code"], error["type"], error["param"]) == ("request_too_large", "invalid_request_error", None)
         assert "128" in error["message"]
+
+
+def test_explicit_token_opt_out_keeps_network_boundaries(network, monkeypatch):
+    root, data = network
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "0")
+    app = create_app(data)
+    with remote(app) as api:
+        result = api.get("/api/system")
+        assert result.status_code == 200
+        assert result.json()["access_token_required"] is False
+        assert not (data / "access-token").exists()
+        assert api.get("/api/system", headers={"Host": "evil.test"}).status_code == 400
+        assert api.put("/api/settings", json={"openai_api": True}, headers={"Origin": "http://evil.test"}).status_code == 403
+        assert api.put("/api/settings", json={"openai_api": True}).status_code == 200
+        assert api.get("/v1/models").status_code == 200
+        signin = api.post("/api/access", json={"token": "irrelevant"})
+        assert signin.json() == {"signed_in": True, "access_token_required": False}
+        assert "set-cookie" not in signin.headers
+        assert api.get("/api/browse", params={"path": str(root.parent)}).status_code == 403
+        app.state.reset_gate.failed = True
+        assert api.get("/api/system").json()["error"]["code"] == "reset_failed"
+
+
+def test_token_opt_out_does_not_read_or_replace_existing_secret(network, monkeypatch):
+    _, data = network
+    with remote(create_app(data)) as api:
+        assert api.get("/api/system").status_code == 401
+    path = data / "access-token"
+    original = path.read_bytes()
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "0")
+    from modellab import access
+    with monkeypatch.context() as guard:
+        def unexpected_read(*args, **kwargs):
+            raise AssertionError("Disabled authentication must not read the credential")
+        guard.setattr(access, "load_token", unexpected_read)
+        with remote(create_app(data)) as api:
+            assert api.get("/api/system").status_code == 200
+    assert path.read_bytes() == original
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "1")
+    with remote(create_app(data)) as api:
+        assert api.get("/api/system").status_code == 401
+        assert api.get("/api/system", headers={"Authorization": "Bearer " + original.decode().strip()}).json()["access_token_required"] is True
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("value", ["", "false", "yes", "2"])
+def test_invalid_token_requirement_refused(network, monkeypatch, value):
+    _, data = network
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", value)
+    with pytest.raises(LabError, match="MODELLAB_REQUIRE_ACCESS_TOKEN"):
+        create_app(data)
+
+
+@pytest.mark.parametrize("mode", [0o777, 0o770, 0o722])
+def test_token_opt_out_retains_private_data_directory_check(network, monkeypatch, mode):
+    _, data = network
+    data.mkdir(mode=mode)
+    data.chmod(mode)
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "0")
+    with pytest.raises(LabError, match="private|owned"):
+        create_app(data)
+    assert not (data / "access-token").exists()
