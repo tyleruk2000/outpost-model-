@@ -20,13 +20,12 @@ def sleeping_decode(manifest, out, progress):
     time.sleep(60)
 
 
-def measure_streamed_build(folder: str, size: int, queue) -> None:
-    """In a child process of its own: make `size` bytes of plain text, build it read a
-    piece at a time and encode its training split, then build it again read whole, and
-    put on `queue` how far the peak memory rose for each (bytes) and both fingerprints.
+def measure_large_build(folder: str, size: int, queue, *, read_whole: bool) -> None:
+    """Build a deterministic large text in a fresh child and report peak growth in bytes.
 
-    The pieces, row groups and streaming threshold are scaled down from the lab's (8 MiB
-    pieces, files over 64 MiB) in proportion, so a 12 MB text stands for a large one.
+    The streamed case includes encoding its training split in the same memory window.
+    The whole-read control gets its own warmed process so earlier peaks cannot mask it.
+    Scale the piece size, row groups and streaming threshold down for the 16 MB fixture.
     """
     import random
     import resource
@@ -40,7 +39,7 @@ def measure_streamed_build(folder: str, size: int, queue) -> None:
     from modellab.tokenisers.char import CharTokeniser
 
     build_process.PIECE_BYTES, build_process.CLEAN_CHARS, records.ROW_GROUP_CHARS = 256 * 1024, 128_000, 64_000
-    build_process.STREAM_ABOVE_BYTES = 1024**2
+    build_process.STREAM_ABOVE_BYTES = 10**12 if read_whole else 1024**2
     unit = 1 if sys.platform == "darwin" else 1024  # ru_maxrss is bytes on macOS, kilobytes on Linux
 
     def status(field: str) -> int | None:
@@ -68,6 +67,7 @@ def measure_streamed_build(folder: str, size: int, queue) -> None:
         return status("VmHWM") or resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
 
     folder = Path(folder)
+    folder.mkdir()
     rng = random.Random(0)
     words = [f"w{i}" for i in range(5000)]
     block = "".join(" ".join(rng.choice(words) for _ in range(rng.randint(20, 120))) + ".\n\n" for _ in range(1500))
@@ -84,10 +84,14 @@ def measure_streamed_build(folder: str, size: int, queue) -> None:
 
     build(tiny, folder / "warm")  # every module and pool in use, before the baseline
     base = stage_start()
-    streamed = build(text_path, folder / "streamed")
-    built = peak() - base
+    dataset_dir = folder / "dataset"
+    result = build(text_path, dataset_dir)
+    measured = {"built": peak() - base, "fingerprint": result["fingerprint"]}
+    if read_whole:
+        queue.put(measured)
+        return
     # Encode its training split with a character tokeniser, as training would, a piece at a time.
-    source = {"kind": "records", "files": [str(folder / "streamed" / entry["path"]) for entry in streamed["data_files"] if entry["split"] == "train"]}
+    source = {"kind": "records", "files": [str(dataset_dir / entry["path"]) for entry in result["data_files"] if entry["split"] == "train"]}
     seen: set[str] = set()
     for piece in store.iter_source(source, 128_000):  # pieces of 4 million characters, scaled down too
         seen.update(piece)
@@ -97,14 +101,8 @@ def measure_streamed_build(folder: str, size: int, queue) -> None:
     for end, piece in encoded._slices(store.iter_source(source, 128_000), 128_000, 0):
         writer.add(end, tokeniser.encode(piece))
     writer.close()
-    streamed_and_encoded = peak() - base
-    build_process.STREAM_ABOVE_BYTES = 10**12  # read whole, as before
-    base = stage_start()
-    whole = build(text_path, folder / "whole")
-    queue.put({
-        "built": built, "encoded": streamed_and_encoded, "whole": peak() - base,
-        "fingerprints": [streamed["fingerprint"], whole["fingerprint"]],
-    })  # fmt: skip
+    measured["encoded"] = peak() - base
+    queue.put(measured)
 
 
 def read_require_child(manifest, out, progress, **options):

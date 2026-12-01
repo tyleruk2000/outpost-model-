@@ -6,7 +6,7 @@ The memory ceiling is measured, not asserted from the code: a child process buil
 16 MB text with the lab's piece sizes scaled down in proportion, and its peak memory is
 held to twice the text's size, less than reading it whole needs (its bytes and its text
 together are already that), and well under what a whole read is measured to take in
-the same child.
+a separately warmed child.
 """
 
 import multiprocessing
@@ -86,17 +86,29 @@ def test_a_large_build_stays_under_a_memory_ceiling_far_below_reading_it_whole(t
 
     size = 16_000_000
     context = multiprocessing.get_context("spawn")
-    queue = context.Queue()
-    child = context.Process(target=dataset_children.measure_streamed_build, args=(str(tmp_path), size, queue))
-    child.start()
-    try:
-        measured = queue.get(timeout=60)
-    finally:
-        child.join(10)
+
+    def measure(name, *, read_whole):
+        queue = context.Queue()
+        child = context.Process(
+            target=dataset_children.measure_large_build,
+            args=(str(tmp_path / name), size, queue),
+            kwargs={"read_whole": read_whole},
+        )
+        child.start()
+        try:
+            result = queue.get(timeout=60)
+        finally:
+            child.join(10)
+            queue.close()
+        assert child.exitcode == 0
+        return result
+
+    streamed = measure("streamed", read_whole=False)
+    whole = measure("whole", read_whole=True)
     ceiling = 2 * size
-    assert measured["fingerprints"][0] == measured["fingerprints"][1]  # the same dataset either way
-    assert measured["built"] < ceiling and measured["encoded"] < ceiling, measured
-    assert measured["whole"] > ceiling, measured  # the measurement would catch a build that held it whole
+    assert streamed["fingerprint"] == whole["fingerprint"]
+    assert streamed["built"] < ceiling and streamed["encoded"] < ceiling, streamed
+    assert whole["built"] > ceiling, whole  # the measurement would catch a build that held it whole
 
 
 def test_the_sources_are_held_to_the_per_dataset_cap(tmp_path, monkeypatch):
