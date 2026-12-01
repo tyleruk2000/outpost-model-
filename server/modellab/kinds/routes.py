@@ -10,7 +10,7 @@ from modellab.datasets.shards import sampling_plan
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.kinds.memory import gpt_memory, scratch_memory
-from modellab.tokenisers.store import load_tokeniser
+from modellab.tokenisers.store import ReadyTokeniser, read_ready_tokeniser
 from modellab.training.embedding_input import encoder_settings, resolve_embedding_inputs
 from modellab.training.loop import model_config
 from modellab.training.worker import resolve_device
@@ -41,15 +41,15 @@ def kinds() -> list[dict]:
     ]
 
 
-def _vocab_size(request: Request, config: dict) -> int | None:
-    """The vocabulary size of the lab tokeniser `config` names, or None when it names
+def _ready_tokeniser(request: Request, config: dict) -> ReadyTokeniser | None:
+    """The ready lab tokeniser `config` names, or None when it names
     none, or one that is missing or not ready: the form may still be being filled in,
     and starting the run checks the tokeniser properly."""
     tokeniser_id = config.get("tokeniser_id")
     if not isinstance(tokeniser_id, str):
         return None
     try:
-        return load_tokeniser(request.app.state.data_dir, tokeniser_id).vocab_size
+        return read_ready_tokeniser(request.app.state.data_dir, tokeniser_id)
     except LabError:
         return None
 
@@ -84,9 +84,12 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
         return result
     # Every split is taken to be long enough: only the settings are checked here.
     kind.validate(body.config, sys.maxsize, sys.maxsize)
-    vocab_size = _vocab_size(request, body.config)
+    tokeniser = _ready_tokeniser(request, body.config)
+    vocab_size = tokeniser.tokeniser.vocab_size if tokeniser else None
     if kind_id == "gpt":
-        parameters, disk = kind.parameter_and_disk_estimate(body.config, vocab_size)
+        parameters, disk = kind.parameter_and_disk_estimate(
+            body.config, vocab_size, tokeniser_bytes=len(tokeniser.raw) if tokeniser else 0,
+        )
     else:
         count = getattr(kind, "parameter_count", None)
         parameters = count(body.config, vocab_size) if count is not None else None

@@ -16,6 +16,7 @@ import math
 import re
 import threading
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self
 
@@ -32,7 +33,10 @@ from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser, tokeniser_from_bytes
 from modellab.training.lesson import is_training_lesson
-from modellab.training.loop import GLOBAL_RNG_LOCK, model_config, read_checkpoint, read_checkpoint_with_version, train_gpt, verify_step_inputs, step_file_version
+from modellab.training.loop import (
+    GLOBAL_RNG_LOCK, model_config, read_checkpoint, read_checkpoint_with_version, saves_initial_checkpoint,
+    step_file_version, train_gpt, verify_step_inputs,
+)
 from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
 # The step size suits the model's size: a bigger model is knocked off course by a
@@ -49,6 +53,38 @@ LEARNING_RATES = {"tiny": 3e-3, "small": 1e-3, "medium": 6e-4}
 SNAPSHOT_BYTES_PER_ENTRY = 340
 CHECKPOINT_BYTES_PER_ENTRY = 1_150
 CHECKPOINT_FIXED_BYTES = 5_056
+# Allow for additional metadata. The RNG states and the frozen tokeniser payload
+# are counted separately.
+INPUT_EVIDENCE_BYTES = 2_500
+INITIAL_OPTIMISER_BYTES = 1_000
+LESSON_EVALUATION_BYTES = 2_500
+
+
+@dataclass(frozen=True)
+class GPTStepBytes:
+    """Approximate file sizes for the three types of saved state."""
+
+    checkpoint: int
+    snapshot: int
+    initial: int
+
+
+def _step_bytes(model: GPT, parameters: int, config: dict, tokeniser_bytes: int) -> GPTStepBytes:
+    # A tied output projection shares the embedding's numbers, which are saved once.
+    weights = parameters * FLOAT32_BYTES
+    entries = len(model.state_dict())
+    evidence = tokeniser_bytes + INPUT_EVIDENCE_BYTES if tokeniser_bytes else 0
+    snapshot = weights + SNAPSHOT_BYTES_PER_ENTRY * entries + evidence
+    # AdamW holds two running averages per updated weight, plus its step counters.
+    checkpoint = 3 * weights + CHECKPOINT_BYTES_PER_ENTRY * entries + CHECKPOINT_FIXED_BYTES + evidence
+    lesson = is_training_lesson(config)
+    evaluation = LESSON_EVALUATION_BYTES if lesson else 0
+    lesson_bytes = CHECKPOINT_FIXED_BYTES + evaluation if lesson else 0
+    # Before the first update there are no AdamW averages. A full zero still holds
+    # the optimiser settings, the batch RNG and the CPU RNG for the next update.
+    initial = (snapshot + 2 * CHECKPOINT_FIXED_BYTES + INITIAL_OPTIMISER_BYTES + evaluation
+               if saves_initial_checkpoint(config) else 0)
+    return GPTStepBytes(checkpoint + lesson_bytes, snapshot, initial)
 
 
 def checkpoint_count(steps: int, checkpoint_interval: int) -> int:
@@ -282,11 +318,20 @@ FIELDS: list[dict] = [
         "Saving rarely leaves few points in the run to explore or compare.",
     ),
     _field(
+        "save_initial", "Save starting weights", "switch", True, None, None,
+        "Save a checkpoint at step 0 before the first training update so you can inspect "
+        "what the same model starts with and see what changes. The tokeniser is already "
+        "fitted. Saving the starting weights takes extra disk space.",
+        "Turn off to save only after training updates.",
+        "Leave on to keep a starting point for comparison.",
+        group="Evaluations, checkpoints and snapshots",
+    ),
+    _field(
         "snapshot_interval", "Snapshot every", "int", 0, 0, 100_000,
-        "How many steps between snapshots, 0 for none. A snapshot is the model's weights "
-        "alone, without the optimiser's running averages: about a third of the size of a "
-        "checkpoint. Explore, Chat and the timeline open it like a checkpoint, but a run "
-        "cannot carry on from it. A step that saves a checkpoint saves no snapshot.",
+        "How many steps between snapshots, 0 for none. A snapshot saves the model's "
+        "weights for inspection. It is about a third of the size of a checkpoint after "
+        "an update. Explore, Chat and the timeline open snapshots. Continue uses a full "
+        "checkpoint. A step that saves a checkpoint saves no snapshot.",
         "Snapshots very often fill the disk quickly and slow training down a little.",
         "Few snapshots leave few frames for watching the model change over the run.",
     ),
@@ -829,42 +874,39 @@ class GPTKind:
             model = GPT(model_config(config, vocab_size))
         return model.parameter_count()
 
-    def disk_estimate(self, config: dict, vocab_size: int | None) -> dict | None:
+    def disk_estimate(self, config: dict, vocab_size: int | None, *, tokeniser_bytes: int = 0) -> dict | None:
         """What a run with `config` will write in checkpoints and snapshots, with
         `vocab_size` tokens: `{"checkpoint_bytes", "snapshot_bytes", "total_bytes"}`
         for all of each together, and how many of each (`"checkpoints"`,
         `"snapshots"`). Metrics are left out: they are small beside the model files.
         None without a vocabulary size."""
-        return self.parameter_and_disk_estimate(config, vocab_size)[1]
+        return self.parameter_and_disk_estimate(config, vocab_size, tokeniser_bytes=tokeniser_bytes)[1]
 
-    def parameter_and_disk_estimate(self, config: dict, vocab_size: int | None) -> tuple[int | None, dict | None]:
+    def step_bytes(self, config: dict, vocab_size: int, *, tokeniser_bytes: int = 0) -> GPTStepBytes:
+        """Estimate file sizes individually so disk guards budget for a mature checkpoint."""
+        with torch.device("meta"):
+            model = GPT(model_config(config, vocab_size))
+        return _step_bytes(model, model.parameter_count(), config, tokeniser_bytes)
+
+    def parameter_and_disk_estimate(self, config: dict, vocab_size: int | None, *,
+                                    tokeniser_bytes: int = 0) -> tuple[int | None, dict | None]:
         """Count parameters and estimate saved bytes on the same shape-only model."""
         if vocab_size is None:
             return None, None
         with torch.device("meta"):
             model = GPT(model_config(config, vocab_size))
         parameters = model.parameter_count()
-        entries = len(model.state_dict())
-        # A tied output projection shares the embedding's numbers, which are saved once.
-        weights = parameters * FLOAT32_BYTES
-        # A snapshot is the weights; a checkpoint adds AdamW's two running averages of
-        # every weight (each the same size as the weights).
-        per_snapshot = weights + SNAPSHOT_BYTES_PER_ENTRY * entries
-        per_checkpoint = 3 * weights + CHECKPOINT_BYTES_PER_ENTRY * entries + CHECKPOINT_FIXED_BYTES
+        sizes = _step_bytes(model, parameters, config, tokeniser_bytes)
         steps, checkpoint_interval = config["steps"], config["checkpoint_interval"]
         checkpoints = checkpoint_count(steps, checkpoint_interval)
-        if is_training_lesson(config):
-            checkpoints += 1
-            # Include the CPU random state, and budget a full checkpoint at step 0
-            # so the worker's per-checkpoint disk guard covers the larger later saves.
-            per_checkpoint += CHECKPOINT_FIXED_BYTES
         snapshots = snapshot_count(steps, checkpoint_interval, config.get("snapshot_interval", 0))
-        checkpoint_bytes, snapshot_bytes = checkpoints * per_checkpoint, snapshots * per_snapshot
+        checkpoint_bytes = checkpoints * sizes.checkpoint + sizes.initial
+        snapshot_bytes = snapshots * sizes.snapshot
         return parameters, {
             "checkpoint_bytes": checkpoint_bytes,
             "snapshot_bytes": snapshot_bytes,
             "total_bytes": checkpoint_bytes + snapshot_bytes,
-            "checkpoints": checkpoints,
+            "checkpoints": checkpoints + int(sizes.initial > 0),
             "snapshots": snapshots,
         }
 

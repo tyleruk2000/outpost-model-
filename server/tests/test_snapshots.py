@@ -197,9 +197,12 @@ def test_the_estimate_is_close_to_what_a_tiny_run_wrote(ctx_factory):
 
 
 def test_post_estimate_gives_parameters_device_and_disk(lab, ctx_factory):
+    from modellab.tokenisers.store import read_ready_tokeniser
+
     run = trained_run(lab, ctx_factory)  # for a stored tokeniser
     config = {**TINY_RUN_CONFIG, "tokeniser_id": run.config["tokeniser_id"], "device": "auto", "snapshot_interval": 10}
-    vocab = load_adapter(lab.data_dir, run.id, None).tokeniser.vocab_size
+    ready = read_ready_tokeniser(lab.data_dir, config["tokeniser_id"])
+    vocab = ready.tokeniser.vocab_size
 
     response = lab.client.post("/api/kinds/gpt/estimate", json={"config": config})
 
@@ -207,7 +210,7 @@ def test_post_estimate_gives_parameters_device_and_disk(lab, ctx_factory):
     body = response.json()
     assert body["parameters"] == GPTKind().parameter_count(config, vocab)
     assert body["device"] == "cpu"  # "auto" is the CPU for a model this small
-    assert body["disk"] == GPTKind().disk_estimate(config, vocab)
+    assert body["disk"] == GPTKind().disk_estimate(config, vocab, tokeniser_bytes=len(ready.raw))
 
 
 def test_post_estimate_refuses_a_bad_config_and_an_unknown_kind(lab):

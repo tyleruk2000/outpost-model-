@@ -159,6 +159,21 @@ flowchart LR
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
 | Why does the same model answer differently? | In **Chat → Try a temperature experiment**, enter one message and choose **Run both replies**. The lab holds the saved model, message and seed fixed, then changes temperature. Compare the recorded first pieces and their own chances; **Explain this reply** opens the real decision inspector. |
 
+### See a model before it has learned
+
+New GPT runs have **Save starting weights** checked on Train. Open the run's
+**Checkpoints** table and choose **step 0** to see the actual model before its
+first update, then compare a later saved step. The tokeniser already knows its
+pieces and IDs; the model's adjustable numbers have not yet practised predicting
+the next piece. [Follow initialisation and the first update](docs/concepts/one-training-step.md#before-training-an-existing-model-with-no-practice-yet).
+
+![An ordinary run with actual starting weights at step 0 and later saves at steps 2 and 3](docs/screenshots/starting-checkpoint.png)
+
+This authored three-update CPU run saved real files at 0, 2 and 3. Its blank
+loss cells mean no evaluation was recorded at those saved steps. Saving weights
+does not itself measure loss. Older runs without a saved zero keep their real history;
+the lab does not invent a missing starting checkpoint.
+
 ### Prepare the evidence for search
 
 Open **Embeddings → Open the field-station example**. A corpus is the collection

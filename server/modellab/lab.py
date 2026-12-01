@@ -47,7 +47,7 @@ from modellab.model.edits import Edits
 from modellab.model.gpt import GPT, Capture, GPTConfig
 from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
-from modellab.training.lesson import is_training_lesson
+from modellab.training.loop import saves_initial_checkpoint
 from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
 if TYPE_CHECKING:
@@ -64,10 +64,10 @@ _OFFLINE_ROOTS: set[Path | tuple[int, int]] = set()
 def trainer_checkpoint(run: RunInfo, step: int | None) -> int | None:
     """Resolve a saved training start, with None for a fresh reconstruction.
 
-    Older callers passed 0 for fresh weights on ordinary runs. That still works
-    when there is no saved step 0. A lesson's step 0 refers to its saved weights.
+    An explicit zero selects the checkpoint when the run saves starting weights.
+    For other runs, zero with no saved step zero still means a fresh copy.
     """
-    if step == 0 and 0 not in run.steps_available and not is_training_lesson(run.config):
+    if step == 0 and 0 not in run.steps_available and not saves_initial_checkpoint(run.config):
         return None
     if step is not None:
         require_full_checkpoint(run, step)
@@ -352,11 +352,12 @@ class Lab:
     def trainer(self, run_id: str, step: int | None = None) -> "Trainer":
         """`run_id`'s model and optimiser from its full checkpoint at `step`, with the
         batches it would draw next. Pass None to reconstruct fresh weights from the seed.
-        Step 0 still reconstructs fresh weights on ordinary runs without a saved step 0.
+        When the run saves starting weights, explicitly requesting step 0 requires its
+        full checkpoint. For other runs, step 0 without a saved file means fresh weights.
         The model is a copy of its own, in training mode.
 
-        Raises `run_not_found`, `needs_full_checkpoint` for a step with only a snapshot
-        (it holds no optimiser), and the errors of `text`.
+        Raises `run_not_found`, `checkpoint_not_found` for a missing saved step,
+        `needs_full_checkpoint` for a step with only a snapshot, and the errors of `text`.
         """
         from modellab.datasets.shards import EpochOrder
         from modellab.tokenisers.store import load_tokeniser

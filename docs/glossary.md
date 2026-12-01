@@ -975,6 +975,16 @@ Drawing an item without removing it from the available choices, so it can be dra
 *(setting)* How many steps between checkpoints; one is also saved at the last step and
 when a run is stopped. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Save starting weights (`save_initial`)
+
+*(setting)* Save the newly constructed GPT model at **step 0**, before its first
+training update. Its tokeniser already has a vocabulary, but the model has not
+learned from any training batch. Embedding and linear weights start from random
+values; some other parameters start from fixed defaults such as zero biases.
+The checkpoint lets you inspect those actual starting values and continue training
+from them. It takes additional disk space. Older runs without a saved step 0 do
+not acquire one retrospectively. See [one training step](concepts/one-training-step.md).
+
 ### Seed (`seed`)
 
 *(setting)* The number random draws start from, so the same settings give the same

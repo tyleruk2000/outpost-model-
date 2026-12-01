@@ -39,7 +39,7 @@ const GROUPS: { title: string; names: string[] }[] = [
   { title: INPUT_GROUP, names: ["dataset_id", "tokeniser_id"] },
   { title: "The model", names: ["n_layer", "n_head", "n_embd", "block_size", "dropout"] },
   { title: "Training", names: ["batch_size", "steps", "learning_rate", "warmup_steps", "weight_decay", "grad_clip", "seed"] },
-  { title: "Evaluations, checkpoints and snapshots", names: ["eval_interval", "checkpoint_interval", "snapshot_interval", "sample_prompt"] },
+  { title: "Evaluations, checkpoints and snapshots", names: ["eval_interval", "checkpoint_interval", "save_initial", "snapshot_interval", "sample_prompt"] },
   { title: "Where it runs", names: ["device"] },
 ];
 
@@ -239,7 +239,13 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
       );
     }
     if (field.type === "switch" && !field.removes) {
-      return <input type="checkbox" {...common} checked={values[field.name] === "true"} onChange={(event) => change(field.name, String(event.target.checked))} />;
+      return <>
+        <input type="checkbox" {...common} checked={values[field.name] === "true"} onChange={(event) => change(field.name, String(event.target.checked))} />
+        {field.name === "save_initial" && <span className="field__help">
+          <Link to="/train/lesson">Short training experiment</Link>{" · "}
+          <Link to="/guides/concepts-parameters">What are parameters?</Link>
+        </span>}
+      </>;
     }
     if (field.type === "choice") {
       // The device field lists only what this computer has, as `/api/system` reports it.

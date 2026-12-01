@@ -539,6 +539,9 @@ def build_configs(
     _check_overrides(entry, overrides)
     settings = registry.get(KIND).settings()
     defaults = {field["name"]: field["default"] for field in settings["fields"]}
+    # The ordinary Train form opts in. An experiment keeps its existing cadence
+    # unless its own request chooses to save the starting weights as well.
+    defaults["save_initial"] = False
     tiny = settings["presets"]["tiny"]
 
     def config(changes: dict, tokeniser: str) -> dict:

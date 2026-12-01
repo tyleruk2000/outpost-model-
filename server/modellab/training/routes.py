@@ -132,7 +132,8 @@ def start_training_lesson(body: NewTrainingLessonRun, request: Request) -> dict:
                        "Choose a tokeniser fitted on the selected dataset.", status=409)
     # The ordinary input path also checks that the tokeniser is ready.
     settings = registry.get("gpt").settings()
-    defaults = {field["name"]: field["default"] for field in settings["fields"]}
+    # The strict lesson's own marker has always required step zero.
+    defaults = {field["name"]: field["default"] for field in settings["fields"] if field["name"] != "save_initial"}
     config = {
         **defaults, **settings["presets"]["tiny"], **body.model_dump(), LESSON_MARKER: LESSON_VERSION,
         "device": "cpu", "batch_size": 4, "block_size": 64, "steps": 24, "warmup_steps": 4,

@@ -353,6 +353,18 @@ describe("One step", () => {
 });
 
 describe("Checkpoint list", () => {
+  it("shows that an active opted-in run is waiting for the starting weights", () => {
+    renderWithApp(<CheckpointList runId={RUN} checkpoints={[]} evals={[]} interval={100} initialSaveState="waiting" />);
+    expect(screen.getByText(/Starting weights appear once the run saves them before its first update/)).toBeInTheDocument();
+  });
+
+  it("labels the saved zero and leaves its unmeasured losses empty", () => {
+    renderWithApp(<CheckpointList runId={RUN} checkpoints={[0, 2]} evals={[]} interval={2} oneStep />);
+    const initial = screen.getByRole("rowheader", { name: "0 · starting weights" }).closest("tr")!;
+    expect(within(initial).getAllByRole("cell").slice(0, 2).map(cell => cell.textContent)).toEqual(["–", "–"]);
+    expect(within(initial).getByRole("link", { name: "Open step 0 in Explore" })).toHaveAttribute("href", `/explore?run=${RUN}&step=0`);
+  });
+
   it("links each full checkpoint, and fresh weights, to one step when the kind offers it", () => {
     renderWithApp(<CheckpointList runId={RUN} checkpoints={[100, 200]} evals={[]} interval={100} oneStep />);
     expect(screen.getByRole("link", { name: "Open one step from step 200" })).toHaveAttribute("href", `/runs/${RUN}/one-step?step=200`);

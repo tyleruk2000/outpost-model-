@@ -51,6 +51,7 @@ from modellab.errors import LabError
 from modellab.events import EventBus
 from modellab.kinds import registry
 from modellab.kinds.base import ModelKind, TrainContext
+from modellab.kinds.gpt_kind import GPTKind
 from modellab import locations
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import get_tokeniser, read_ready_tokeniser
@@ -60,7 +61,7 @@ from modellab.training.embedding_input import (
     resolve_embedding_inputs,
 )
 from modellab.training.embedding_saved import checkpoint_changed, entry_version, read_embedding_step, unreadable
-from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION, has_training_lesson_marker
+from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION, has_training_lesson_marker, is_training_lesson
 from modellab.training.loop import GPTTrainingState, prepare_gpt_state, read_checkpoint, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
 
@@ -244,6 +245,20 @@ def resolve_device(config: dict, parameters: int | None = None) -> str:
     return pick_device()
 
 
+def _check_initial_room(data_dir: Path, kind: GPTKind, config: dict, inputs: TrainInputs) -> None:
+    """Check room for the first write without requiring all scheduled saves to fit today."""
+    size = kind.step_bytes(config, inputs.tokeniser.vocab_size,
+                           tokeniser_bytes=len(inputs.tokeniser_bytes or b"")).initial
+    with locations.location_root(data_dir, config.get("checkpoint_location_id", "local")) as folder:
+        try:
+            free = hardware._disk_free(folder.path)
+        except OSError:
+            return  # the actual save will still report a disk error
+    if free < size:
+        raise LabError("disk_low", f"The starting checkpoint needs about {size:,} bytes, and the selected drive has "
+                       f"{free:,} bytes free.", "Free space or choose a different location for saved weights.", status=507)
+
+
 def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInputs | None = None) -> TrainInputs:
     """Everything a new run is checked for before it is created: its kind exists, its
     tokeniser and dataset load, its settings pass the kind's checks against the splits'
@@ -257,6 +272,8 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInp
         _check_input_kind(kind_id, inputs)
         kind.validate(config, *inputs.sizes())
         resolve_device(config, model_parameters(kind, config, inputs))
+        if isinstance(kind, GPTKind) and config.get("save_initial") is True:
+            _check_initial_room(data_dir, kind, config, inputs)
         opened.pop_all()
     return inputs
 
@@ -283,6 +300,12 @@ def checkpoint_estimate(kind: ModelKind, config: dict, inputs: TrainInputs) -> i
     if not disk or not disk.get("checkpoints"):
         return None
     return disk["checkpoint_bytes"] // disk["checkpoints"]
+
+
+def _checkpoint_reservation(mature: int, pending_initial: int) -> int:
+    """The downloader reserves a multiple of this size. Round up its share of zero."""
+    each, remainder = divmod(pending_initial, hardware.WARN_CHECKPOINTS)
+    return mature + each + int(remainder > 0)
 
 
 def _disk_errno(error: BaseException) -> int | None:
@@ -462,6 +485,8 @@ class TrainingWorker:
         self._low_disk: dict | None = None
         # The size of one checkpoint of the active run, or None while it is not known.
         self._checkpoint_bytes: Callable[[], int | None] = lambda: None
+        self._initial_checkpoint_bytes = 0
+        self._initial_checkpoint_pending = False
 
     @property
     def active_run_id(self) -> str | None:
@@ -480,28 +505,37 @@ class TrainingWorker:
         return self._run_id is not None or self._starting is not None or bool(self.store.queue())
 
     def checkpoint_bytes_ahead(self) -> int | None:
-        """One full checkpoint's size for the run training now, or else for the first in
-        the queue (its latest checkpoint, or its kind's estimate), or None with neither.
-        Downloads and dataset builds leave three of these free (`downloads.service`), so
-        they never push a run into the low-disk stop (`hardware.LowDiskGuard`)."""
+        """Per-checkpoint disk allowance for downloads, or None with no run ahead.
+
+        Downloads leave three of these free. When an initial file is still pending,
+        the combined allowance also leaves space for that file before the larger ones.
+        """
         with self._changed:
             active, size = self._run_id, self._checkpoint_bytes
+            pending_initial = self._initial_checkpoint_bytes if self._initial_checkpoint_pending else 0
         if active is not None:
-            return size() or self.store.latest_checkpoint_bytes(active)
+            mature = size() or self.store.latest_checkpoint_bytes(active)
+            return _checkpoint_reservation(mature, pending_initial) if mature else None
         queued = self.store.queue()
         if not queued:
             return None
         try:
             run = self.store.get(queued[0], measure=False)
             latest = self.store.latest_checkpoint_bytes(run.id)
-            if latest:
+            if latest and (run.kind != "gpt" or any(step > 0 for step in run.checkpoints)):
                 return latest
             if run.kind == "embedding":
                 # No read or re-fit is needed just to keep a queued run's disk space free.
                 return CHECKPOINT_LIMIT
             tokeniser_id = run.config.get("tokeniser_id")
+            kind = registry.get(run.kind)
+            if isinstance(kind, GPTKind) and tokeniser_id:
+                tokeniser = read_ready_tokeniser(self.data_dir, tokeniser_id)
+                sizes = kind.step_bytes(run.config, tokeniser.tokeniser.vocab_size,
+                                        tokeniser_bytes=len(tokeniser.raw) if "input_evidence" in run.config else 0)
+                return _checkpoint_reservation(sizes.checkpoint, 0 if run.checkpoints else sizes.initial)
             vocab_size = get_tokeniser(self.data_dir, tokeniser_id).vocab_size if tokeniser_id else None
-            estimate = getattr(registry.get(run.kind), "disk_estimate", None)
+            estimate = getattr(kind, "disk_estimate", None)
             disk = estimate(run.config, vocab_size) if estimate is not None else None
             return disk["checkpoint_bytes"] // disk["checkpoints"] if disk and disk.get("checkpoints") else None
         except LabError:
@@ -589,13 +623,19 @@ class TrainingWorker:
             self.store.delete_snapshots(run_id)
 
     def _latest_continue_step(self, run: RunInfo) -> int | None:
-        """Guard a scratch run's committed history even when its files disappear."""
+        """Guard committed history when a run's saved weights disappear."""
         latest = run.checkpoints[-1] if run.checkpoints else None
         if run.kind == "embedding":
             recorded = self.store.latest_recorded_embedding_checkpoint(run.id)
             if recorded is not None and (latest is None or latest < recorded):
                 raise LabError("embedding_checkpoint_missing", f"The encoder's latest committed step {recorded} is missing.",
                                "Restore that exact checkpoint before continuing this run.", status=409)
+        elif run.kind == "gpt" and run.config.get("save_initial") is True and not is_training_lesson(run.config):
+            if latest is None and (run.step > 0 or any(
+                row.get("type") in {"run.checkpoint", "run.step"} for row in self.store.read_metrics(run.id)
+            )):
+                raise LabError("checkpoint_not_found", "This run's saved weights are missing.",
+                               "Restore a saved checkpoint or start a new run.", status=409)
         return latest
 
     def _startable(self, run_id: str, resume: bool, step: int | None = None) -> tuple[RunInfo, int | None]:
@@ -1015,6 +1055,8 @@ class TrainingWorker:
         self._stop_seen = False
         self._low_disk = None
         self._checkpoint_bytes = lambda: None
+        self._initial_checkpoint_bytes = 0
+        self._initial_checkpoint_pending = kind.id == "gpt" and resume_step is None
         self._device = device
         self._step_now = resume_step or 0
         try:
@@ -1043,7 +1085,13 @@ class TrainingWorker:
         trains unwatched) if that cannot start. Call with `_changed` held."""
         run_id = run.id
         try:
-            per_checkpoint = checkpoint_estimate(kind, run.config, inputs)
+            if isinstance(kind, GPTKind) and inputs.tokeniser is not None:
+                tokeniser_bytes = len(inputs.tokeniser_bytes or b"") if "input_evidence" in run.config else 0
+                sizes = kind.step_bytes(run.config, inputs.tokeniser.vocab_size, tokeniser_bytes=tokeniser_bytes)
+                per_checkpoint = sizes.checkpoint
+                self._initial_checkpoint_bytes = sizes.initial
+            else:
+                per_checkpoint = checkpoint_estimate(kind, run.config, inputs)
             # The kind's estimate if it has one, else the size of the run's latest checkpoint.
             self._checkpoint_bytes = lambda: per_checkpoint or self.store.latest_checkpoint_bytes(run_id)
             guard = hardware.LowDiskGuard(
@@ -1275,6 +1323,8 @@ class TrainingWorker:
     def _report(self, run_id: str, row: dict) -> None:
         """Write a reported row to metrics.jsonl and publish it."""
         self.store.append_metric(run_id, row)
+        if row.get("type") == "run.checkpoint" and row.get("step") == 0:
+            self._initial_checkpoint_pending = False
         self.bus.publish(row)
         if row.get("type") == "run.step" and isinstance(row.get("step"), int):
             # All the hardware sampler reads of the run: one number, set here.

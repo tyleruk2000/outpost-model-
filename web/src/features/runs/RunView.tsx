@@ -218,6 +218,8 @@ export function RunView() {
 
   const lesson = !encoder && isTrainingLesson(info);
   const earliest = savedSteps(info)[0];
+  const savesStartingWeights = info.kind === "gpt" && (lesson || config.save_initial === true);
+  const initialSaveState = savesStartingWeights && info.step === 0 ? (isActive(info) ? "waiting" : "ended") : undefined;
 
   return (
     <Page title={title} lede={lede}>
@@ -247,6 +249,7 @@ export function RunView() {
           </p>
         ) : null}
         <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} embedding={encoder}
+          initialSaveState={initialSaveState}
           offline={archiveOffline(info)} oneStep={info.token_location_connected !== false && !archiveOffline(info) && !info.archived && (kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false)}
         />
         {encoder && <a className="run-section__explain-link" href="#explain-encoder-checkpoints">What a saved encoder update holds</a>}

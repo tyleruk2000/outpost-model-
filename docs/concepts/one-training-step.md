@@ -107,12 +107,58 @@ advance the training batches or update the weights. Each later measurement is
 saved with its own step. Matching the evaluation recipe and encoded data lets us
 compare prediction loss on the same windows in each split.
 
-Ordinary training runs may have no saved step 0. **Fresh weights** in the One step
-explorer reconstructs a model from its settings and seed in memory. That is a
-useful experiment, but it is not a historical saved checkpoint. In Python,
-`lab.trainer(run_id, step=None)` requests that fresh reconstruction;
-`step=0` loads a guided run's actual initial checkpoint. Older ordinary runs
-without a saved zero retain their earlier `step=0`-means-fresh behaviour.
+### Before training: an existing model with no practice yet
+
+A new model is not an empty file waiting for the training text to be copied into
+it. The training software first constructs arrays of numbers with the sizes you
+selected. Embedding and linear weights start with random values. Biases start
+at zero, and normalisation has its own fixed starting values. The model can
+already make predictions using these numbers, but it has not practised on your
+text.
+
+```mermaid
+flowchart TD
+  accTitle: How a model starts before it learns
+  accDescr: The fitted tokeniser supplies the vocabulary size. Model settings determine the arrays. Initialisation fills them with starting numbers. A saved step zero preserves those numbers before examples are used for an update.
+  V["Already fitted tokeniser: fixed pieces and IDs"] --> S["Choose sizes: vocabulary, width and layers"]
+  S --> I["Construct the model: fill its arrays with starting numbers"]
+  I --> Z["Optional step 0: save those exact starting numbers"]
+  I --> P["Use training examples to predict and check"]
+  P --> U["First update: change the numbers using the prediction errors"]
+```
+
+**Where does the text go?** A batch of token IDs enters as temporary input.
+Looking up each ID reads a row from the embedding table. The model calculates
+predictions, compares them with the next IDs in the source text, then adjusts
+its parameters. The checkpoint saves those parameters and the state needed to
+continue. It does not store each batch as a new row of knowledge. Repeated
+updates can nevertheless teach patterns and sometimes memorise text.
+
+On **Train**, **Save starting weights** is checked for new GPT runs. It saves
+an actual full checkpoint at step 0 before the first update, using extra disk
+space. Open **Runs → Checkpoints → step 0** to inspect it. An ordinary run does
+not automatically record a loss measurement at zero, so its empty loss cells
+mean **not measured**. The guided 24-step lesson separately measures its baseline.
+
+**No saved model yet** means a run has not published a checkpoint or snapshot:
+it may be queued, preparing inputs, or have stopped before saving. **Saved step 0**
+means these weights were saved before any training updates, even if the run has
+since trained further. **Saved step N** means those weights were saved after N
+updates. These are different states.
+
+Older runs may have no saved step 0; the lab cannot recover an actual historical
+file that was never saved. **Fresh weights** in One step deliberately constructs
+a new model from its settings and seed in memory. In Python,
+`lab.trainer(run_id, step=None)` requests that fresh copy. `step=0` loads the
+actual initial checkpoint when present. For the guided lesson and runs with
+**Save starting weights** enabled, a missing requested zero is an error. Legacy
+or explicitly opted-out ordinary runs retain their earlier missing-zero fresh
+copy behaviour. Use `None` when you mean a fresh copy.
+
+For commands you can run yourself, start with the
+[two-Terminal training lesson](../run-a-training-lesson.md). It identifies which
+terminal runs the server, which runs the Python script, and where the saved
+files are written.
 
 ### Read a comparison without guessing what the numbers mean
 

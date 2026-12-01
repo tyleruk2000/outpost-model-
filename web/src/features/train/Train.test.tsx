@@ -58,7 +58,9 @@ function fakeEstimate(config: RunConfig, best: SystemInfo["device"] = "cpu"): Ki
   const { n_layer: L, n_embd: C, block_size: T, steps, checkpoint_interval, snapshot_interval } = config as { [name in "n_layer" | "n_embd" | "block_size" | "steps" | "checkpoint_interval" | "snapshot_interval"]: number };
   const V = VOCAB[String(config.tokeniser_id)] ?? 0;
   const parameters = V * C + T * C + L * (12 * C * C + 13 * C) + 2 * C;
-  const checkpoints = Math.ceil(steps / checkpoint_interval);
+  const laterCheckpoints = Math.ceil(steps / checkpoint_interval);
+  const initialCheckpoint = config.save_initial === true ? 1 : 0;
+  const checkpointBytes = (laterCheckpoints * 12 + initialCheckpoint * 4) * parameters;
   // As `gpt_kind.snapshot_count`: none where a checkpoint is saved (both multiples, and the last step).
   const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
   const lcm = (a: number, b: number) => (a * b) / gcd(a, b);
@@ -68,11 +70,11 @@ function fakeEstimate(config: RunConfig, best: SystemInfo["device"] = "cpu"): Ki
     parameters,
     device: config.device !== "auto" ? (config.device as SystemInfo["device"]) : parameters < 1_000_000 ? "cpu" : best,
     disk: {
-      checkpoints,
+      checkpoints: laterCheckpoints + initialCheckpoint,
       snapshots,
-      checkpoint_bytes: checkpoints * parameters * 12,
+      checkpoint_bytes: checkpointBytes,
       snapshot_bytes: snapshots * parameters * 4,
-      total_bytes: (checkpoints * 12 + snapshots * 4) * parameters,
+      total_bytes: checkpointBytes + snapshots * parameters * 4,
     },
   };
 }
@@ -444,13 +446,33 @@ describe("Train", () => {
     fakeFetch(routes());
     renderTrain();
     const group = await screen.findByRole("group", { name: "Break it" });
-    for (const field of fields.filter((item) => item.type === "switch")) {
+    for (const field of fields.filter((item) => item.type === "switch" && item.removes)) {
       const toggle = within(group).getByRole("checkbox", { name: field.label });
       expect(toggle).not.toBeChecked();
       expect(within(group).getByText(field.help)).toBeInTheDocument();
       expect(within(group).getByText(field.look_for ?? "")).toBeInTheDocument();
       expect(within(group).getByText(field.why ?? "")).toBeInTheDocument();
     }
+  });
+
+  it.each([true, false])("submits the initial checkpoint setting as %s", async (saveInitial) => {
+    const user = userEvent.setup();
+    let posted: RunConfig | undefined;
+    fakeFetch(routes({ "POST /api/runs": (init) => {
+      posted = JSON.parse(String(init?.body)).config;
+      return { body: run() };
+    } }));
+    renderTrain();
+    const group = await screen.findByRole("group", { name: "Evaluations, checkpoints and snapshots" });
+    const setting = within(group).getByRole("checkbox", { name: "Save starting weights" });
+    expect(setting).toBeChecked();
+    expect(setting).toHaveAccessibleDescription(/before the first training update.*disk space/);
+    expect(within(group).getByRole("link", { name: "Short training experiment" })).toHaveAttribute("href", "/train/lesson");
+    expect(within(group).getByRole("link", { name: "What are parameters?" })).toHaveAttribute("href", "/guides/concepts-parameters");
+    if (!saveInitial) await user.click(setting);
+    await user.click(screen.getByRole("button", { name: "Start training" }));
+    expect(await screen.findByText("Run page 123456789abc")).toBeInTheDocument();
+    expect(posted).toMatchObject({ save_initial: saveInitial });
   });
 
   it("sends a switch that removes a part as false, and says the run will be marked", async () => {
@@ -480,9 +502,9 @@ describe("Train", () => {
     fakeFetch(routes({ "POST /api/kinds/gpt/estimate": estimateRoute("cpu", seen) }));
     renderTrain();
     const estimate = await screen.findByTestId("estimate");
-    // Tiny: 2 checkpoints of 110,336 × 12 bytes and no snapshots.
+    // Tiny: two mature checkpoints plus one with the starting weights and no snapshots.
     await waitFor(() => expect(estimate).toHaveTextContent("110,336 parameters"));
-    expect(estimate).toHaveTextContent(/2 checkpoints, 2.6 MB/);
+    expect(estimate).toHaveTextContent(/3 checkpoints, 3.1 MB/);
     expect(estimate).toHaveTextContent(/no snapshots/);
     await user.click(screen.getByRole("checkbox", { name: "No causal mask" }));
     const snapshots = screen.getByLabelText("Snapshot every");

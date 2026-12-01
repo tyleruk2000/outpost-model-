@@ -193,6 +193,21 @@ describe("Run view", () => {
     fakeEventSource();
   });
 
+  it.each([
+    ["queued", "Starting weights appear once the run saves them before its first update."],
+    ["running", "Starting weights appear once the run saves them before its first update."],
+    ["stopped", "This run ended with no saved starting weights."],
+    ["failed", "This run ended with no saved starting weights."],
+  ] as const)("describes a %s run before the starting checkpoint is available", async (status, message) => {
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ status, step: 0, config: { ...run().config, save_initial: true } }) },
+      [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [], evals: [] } },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const checkpoints = await screen.findByRole("region", { name: "Checkpoints" });
+    expect(checkpoints).toHaveTextContent(message);
+  });
+
   it("only teaches the encoder objective and keeps its shared measurements and saved weights", async () => {
     fakeFetch(routes({
       [`/api/runs/${RUN_ID}`]: { body: run({ kind: "embedding", status: "finished", config: {}, checkpoints: [0, 2] }) },

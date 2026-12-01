@@ -224,13 +224,25 @@
           "too_high": "Saving rarely leaves few points in the run to explore or compare."
         },
         {
+          "name": "save_initial",
+          "label": "Save starting weights",
+          "type": "switch",
+          "default": true,
+          "min": null,
+          "max": null,
+          "help": "Save a checkpoint at step 0 before the first training update so you can inspect what the same model starts with and see what changes. The tokeniser is already fitted. Saving the starting weights takes extra disk space.",
+          "too_low": "Turn off to save only after training updates.",
+          "too_high": "Leave on to keep a starting point for comparison.",
+          "group": "Evaluations, checkpoints and snapshots"
+        },
+        {
           "name": "snapshot_interval",
           "label": "Snapshot every",
           "type": "int",
           "default": 0,
           "min": 0,
           "max": 100000,
-          "help": "How many steps between snapshots, 0 for none. A snapshot is the model's weights alone, without the optimiser's running averages: about a third of the size of a checkpoint. Explore, Chat and the timeline open it like a checkpoint, but a run cannot carry on from it. A step that saves a checkpoint saves no snapshot.",
+          "help": "How many steps between snapshots, 0 for none. A snapshot saves the model's weights for inspection. It is about a third of the size of a checkpoint after an update. Explore, Chat and the timeline open snapshots. Continue uses a full checkpoint. A step that saves a checkpoint saves no snapshot.",
           "too_low": "Snapshots very often fill the disk quickly and slow training down a little.",
           "too_high": "Few snapshots leave few frames for watching the model change over the run."
         },

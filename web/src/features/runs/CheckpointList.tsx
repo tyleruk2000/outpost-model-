@@ -22,9 +22,10 @@ export interface CheckpointListProps {
   oneStep?: boolean;
   offline?: boolean;
   embedding?: boolean;
+  initialSaveState?: "waiting" | "ended";
 }
 
-export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false, offline = false, embedding = false }: CheckpointListProps) {
+export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false, offline = false, embedding = false, initialSaveState }: CheckpointListProps) {
   if (embedding) return checkpoints.length ? <ul className="encoder-checkpoints" aria-label="Encoder checkpoints">
     {[...checkpoints].reverse().map(step => <li key={step}>
       <strong>{step === 0 ? "Update 0 · starting weights" : `Update ${formatCount(step)}`}</strong>
@@ -36,16 +37,21 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
   </ul> : <p className="run-chart__note">No encoder checkpoint yet. The run saves its starting weights before the first update.</p>;
   const fresh = oneStep ? (
     <p className="run-chart__note">
-      <Link to={oneStepPath(runId, null)}>Open one step from fresh weights</Link>: the run's first training step, taken apart.
+      <Link to={oneStepPath(runId, null)}>Open one step from fresh weights</Link>{" "}to calculate one update on a newly built copy.
     </p>
   ) : null;
   if (checkpoints.length === 0) {
+    let note = "No checkpoint yet. One is saved when the run stops or ends.";
+    if (initialSaveState === "waiting") {
+      note = "No checkpoint yet. Starting weights appear once the run saves them before its first update.";
+    } else if (initialSaveState === "ended") {
+      note = "This run ended with no saved starting weights.";
+    } else if (interval) {
+      note = `No checkpoint yet. The first is saved at step ${formatCount(interval)}, or sooner if the run stops or ends.`;
+    }
     return (
       <>
-        <p className="run-chart__note">
-          No checkpoint yet.{" "}
-          {interval ? `The first is saved at step ${formatCount(interval)}, or sooner if the run stops or ends.` : "One is saved when the run stops or ends."}
-        </p>
+        <p className="run-chart__note">{note}</p>
         {fresh}
       </>
     );
@@ -78,7 +84,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
             return (
               <tr key={step}>
                 <th scope="row" className="data-table__num">
-                  {formatCount(step)}
+                  {step === 0 ? "0 · starting weights" : formatCount(step)}
                 </th>
                 <td className="data-table__num">{row ? formatLoss(row.train_loss) : "–"}</td>
                 <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>

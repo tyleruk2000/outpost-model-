@@ -122,6 +122,11 @@ def model_config(config: dict, vocab_size: int) -> GPTConfig:
     )
 
 
+def saves_initial_checkpoint(config: dict) -> bool:
+    """The guided lesson always saves zero. Ordinary runs must opt in explicitly."""
+    return is_training_lesson(config) or config.get("save_initial") is True
+
+
 # [excerpt: optimiser]
 def make_optimiser(model: nn.Module, learning_rate: float, weight_decay: float) -> torch.optim.AdamW:
     """AdamW, with weight decay on the matrices (and embedding tables) only.
@@ -408,9 +413,10 @@ def save_checkpoint(
         # an uninterrupted run would have.
         "batch_rng": generator.get_state(),
     }
-    if lesson_evaluation is not None:
+    if lesson_evaluation is not None or (step == 0 and saves_initial_checkpoint(ctx.run.config)):
         with GLOBAL_RNG_LOCK:
             checkpoint["cpu_rng"] = torch.get_rng_state()
+    if lesson_evaluation is not None:
         checkpoint["lesson_evaluation"] = lesson_evaluation
     # Save under a temporary name and rename, so a half-written file is never listed.
     ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
@@ -581,8 +587,10 @@ def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict
     if saved is not None:
         try:
             completed = _restore(saved, model, optimiser, generator)
-            if is_training_lesson(config):
+            lesson = is_training_lesson(config)
+            if lesson or (completed == 0 and saves_initial_checkpoint(config)):
                 cpu_rng = torch.Generator().set_state(saved["cpu_rng"]).get_state()
+            if lesson:
                 saved_evaluation = saved.get("lesson_evaluation")
         except torch.OutOfMemoryError:
             raise
@@ -631,8 +639,8 @@ def train_gpt(ctx: TrainContext) -> None:
 
     Reports a `run.step` row after every step, a `run.eval` row every `eval_interval`
     steps and at the end, a `run.checkpoint` row whenever it saves a checkpoint and a
-    `run.snapshot` row whenever it saves a snapshot. A guided lesson also measures
-    and saves its initial weights. Between steps
+    `run.snapshot` row whenever it saves a snapshot. A fresh run may save its initial
+    weights, which the guided lesson also measures. Between steps
     it waits while the run is paused, and on a stop it saves a checkpoint and returns.
     """
     _check_context_inputs(ctx)
@@ -666,22 +674,21 @@ def train_gpt(ctx: TrainContext) -> None:
     if config.get("sampling") == "epochs":
         epochs = EpochOrder(len(ctx.train_ids), block_size, batch_size, config["seed"])
 
-    # A resumed run's starting point is already saved. An ordinary fresh run can
-    # first save after an update. The lesson's initial checkpoint is handled below.
+    # A resumed run's starting point is already saved. Fresh runs that save their
+    # starting weights do so below, before drawing a batch or making an update.
     last_saved = completed
     timing = PhaseTiming(ctx, completed) if config.get("measure_phases") and ctx.report_phases else None
     measure = timing.measure if timing else untimed
 
     model.train()
-    if recipe is not None:
-        if ctx.resume_step is None:
-            ctx.wait_if_paused()
-            if ctx.should_stop():
-                return
-            with timing.active() if timing else untimed("step"):
-                _save_training_checkpoint(ctx, state, 0, measure, recipe)
-        elif ctx.resume_step == 0:
-            _recover_initial_evaluation(ctx, state)
+    if ctx.resume_step is None and saves_initial_checkpoint(config):
+        ctx.wait_if_paused()
+        if ctx.should_stop():
+            return
+        with timing.active() if timing else untimed("step"):
+            _save_training_checkpoint(ctx, state, 0, measure, recipe)
+    elif ctx.resume_step == 0 and recipe is not None:
+        _recover_initial_evaluation(ctx, state)
     while completed < steps:
         # Pause and stop are honoured here, between steps, never half-way through one.
         ctx.wait_if_paused()
