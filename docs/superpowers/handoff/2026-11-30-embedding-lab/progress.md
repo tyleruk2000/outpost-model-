@@ -1224,3 +1224,100 @@ Prompt correction and training-measurement review remain unfinished. Shared
 reader/shell is handed to task11A after saving its exact pre-timeline bytes;
 next release must freeze and stage reviewed prompt/metrics bytes explicitly,
 without reverting or accidentally including unfinished timeline work.
+
+### Prompt and measurements correction progress
+
+Task10 round1/5:5of6Importantaddressed,1partlyopen; all3previousMinorsaddressed.
+Round2/5 handles oversized replacement source classification/stale generation,
+and the small fresh-draft expiry regression. Root visual review additionally
+requests compact legend labels in attention maps while retaining exact raw
+cell/focus/table values. Shared prompt/timeline edits are coordinated.
+
+Task12 review requires6corrections: system activity must be passive (Recorder
+reset admission can mutate/fail), preserve selected save through Runs, show
+throughput independently of hardware, retain recordedzero readouts on log axes,
+label layer gradients as previous-update/post-clipping, and identify legacy
+configured clipping separately. Original-author round1/5 also addresses neutral
+missing-hardware copy, capacity-line truth and count-only task sampling.
+Root public prompt/metrics guides ran both programmes verbatim, including
+offline arithmetic. Promptpracticeb9f0cf00dd7b and separate measuredCPUrun
+0d372c695865 (12updates,1536inputpositions); finalreviewedsource rerunstilldue.
+
+Task10 correction round2/5: all6Important and4Minorfindings addressed.
+Independent specification and quality approved the exact27path pre-timeline
+source at /private/tmp/modellab-prompt-fix2-source.8ks5012r. Root has verified
+allhashes and frozen source mapping in
+/private/tmp/modellab-reviewed-prompt-release-sources.json. Do not stage current
+shared shell/checkpoint/PromptPanel including unfinishedtimeline. Refreshed
+attention images have measuredgap>=4CSSpx while exact cell/table data remains.
+Task10 release awaits combined final gates; task12 stillcorrecting.
+
+Task13 author starts concise exact handoff/lifetime contract, using the newly
+reviewed prompt provider and current Chat sourceaudit. Sharedintegration waits
+for task11A owner; root approves contracts, no ownerquestion is pending.
+
+Task10 minor deferred to final whole-app teaching review/lab-3uy: activation
+intro says blocks add updates; verify actual use_residual=false copy describes
+replacement rather than addition. This was observed outside the final correction
+diff and does not reopen that scoped review. Numerical optional-build tests are
+separate evidence. Prompt attention legend overlap itself is fixed and reviewed.
+
+### Prompt and metrics final release candidate
+
+Task12 round1/5: all6Important and3Minor findings addressed; independent
+specification and quality approved. One new minor malformed-pairing decoder
+robustness finding is filed as lab-g3c.12.1 for the current final fix wave.
+No extension of the closed scoped correction loop.
+
+Task10/12 final combined source is frozen from42c6324 plus reviewed explicit
+owned bytes at /private/tmp/modellab-prompt-metrics-release-9brs4io4 (89paths).
+Ongoing timeline/Chat bytes excluded. Root public guides and actual final
+metrics screenshots included; full gates and verbatim terminal checks running.
+
+Task11A completed author checks (57server,147web,types,7Chromium) and is in
+independent review at patch b1657900e835cd800390e2331fc9e09533a0fdef8692178f3b1ae78605bfe6cd.
+Task11B pure no-filesystem retained-set planner may proceed in disjoint files;
+writer mutation interfaces require root review first. Shared A files reserved.
+Task13 exact Chat receipt contract approved; independent store/Chat components
+under implementation, shared microscope integration waits A review.
+
+Task11A correction round1/5 dispatched to original author: retain verified
+primary revision across playback wrap; occurrence-bound whole-cohort projection
+verification on Back; workspace-owned private prompt expiry with pre-render
+guards; Stop reading explicitly pauses shared playback. Four Important findings
+from independent review were reproduced. No reviewer mutation of working source.
+Minor deferred to final review: add actual wider-gap and independent per-frame
+prompt probability proof before claiming those exact acceptance demonstrations.
+PartB pure planner paused while author fixesA; its files remain separate.
+
+Teaching closeout source audit dispatched on disjoint read-only scope. It will
+reconcile the older all-page and manual matrices against released features,
+then identify concrete remaining groups under lab-3uy/lab-tu7. The new durable
+teaching-closeout-brief.md includes all known review minors and ownership.
+
+Task10/12 combined web1357/types/build passed; both exact public guide
+programmes passed on final source including offline arithmetic. Browser suite
+52passed/3optional skipped, with one old first-model assertion still expecting
+Training loss (each step) after the approved label became Update batch loss.
+The captured accessible tree proves the real numeric readout at step1. Root
+aligned only the two expected step1/40 labels; full first-model journey reruns.
+No product change or reduced assertion scope. Full server gate still running.
+
+### Prompt and training measurements released
+
+Tasks10 and12: complete, independently reviewed, committed and deployed in
+03445183576274e8eb0b1fc1ef9bee17fb7e9e75. Gates and exact two test-only stale
+assertion corrections are in microscope-prompt-metrics-gates.md. Independent
+review confirmed both corrections preserve strict numerical/keyboard/access
+checks. Final documentation checks21passed. Public terminal programmes run
+verbatim on final source including offline calculations.
+
+Live PID86567 on localhost and192.168.1.232:8321. System, microscope and both
+new guide routes200 on both hosts, access_token_requiredfalse, activity.busyfalse.
+Original dataset78ea14288ad0/tokeniser19bd5592ed1e/run5bfc349a500d metadata200.
+No owner-data/Outpost mutations. Task12 minor lab-g3c.12.1 remains explicitly
+open for final fix wave; accelerator extensionlab-7va stays parked.
+
+Teaching source closeout found PromptReadout already conditions residual wording
+on actual use_residual, including frozen released code; no copy fix needed.
+Residual-off focused evidence will be reconciled in the final matrix.
