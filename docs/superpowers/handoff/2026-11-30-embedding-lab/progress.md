@@ -1550,3 +1550,11 @@ one dataset, one tokeniser and one run. Deployment verification follows.
 RAG discussion does not expand implementation scope: lab-djc.3-.6 remain
 deferred. Suggested next scoped lesson is local notes -> retrieved passages ->
 exact model input -> actual answer before tuning comparisons or Notion sync.
+
+Combined reader deployed at f9a05c129b716c0660f4ac3e3d6afe93009d8e2d,
+PID51432, http://192.168.1.232:8321. The idle-checked restart kept the original
+data directory and access settings. Localhost and LAN both return 200 and serve
+the new reader asset. Catalogue ID sets match the pre-update inventory, and
+reading every saved page still yields exactly 1,888 training / 217 validation
+characters. Closed lab-024. Application changes pushed to main; this final
+record changes only the ledger and Beads. No Outpost changes or data deletion.
