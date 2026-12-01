@@ -14,10 +14,11 @@ import { runsQuery } from "../../api/queries";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
+import { microscopePath } from "../microscope/paths";
 import { shortId } from "../runs/queries";
 import { findChatPoint, type ChatPoint } from "./chatPoint";
 import { ExploreView } from "./ExploreView";
-import { chooseRun, readParams, savedSteps, type ExploreParams } from "./state";
+import { chooseRun, chooseStep, readParams, savedSteps, type ExploreParams } from "./state";
 import "./explore.css";
 
 const TITLE = "Explore";
@@ -44,8 +45,11 @@ export function ExploreScreen() {
   const params = readParams(search);
   const runs = useQuery(runsQuery);
 
-  const frame = (content: ReactNode) => (
-    <Page title={TITLE} guide="explore" lede={LEDE}>
+  const frame = (content: ReactNode, run?: RunInfo) => (
+    <Page title={TITLE} guide="explore" lede={LEDE}
+      actions={<Link className="button" to={microscopePath(run?.id, run ? chooseStep(run, params.step) ?? undefined : undefined)}>
+        Open in Model microscope
+      </Link>}>
       {content}
     </Page>
   );
@@ -95,7 +99,7 @@ export function ExploreScreen() {
   if (archiveOffline(run)) return frame(<>
     <ArchiveNotice run={run} />
     <Link to="/runs">Choose another run</Link>
-  </>);
+  </>, run);
   if (savedSteps(run).length === 0) {
     return frame(
       <Empty
@@ -107,9 +111,10 @@ export function ExploreScreen() {
           </Link>
         }
       />,
+      run,
     );
   }
   const point = chatKey ? findChatPoint(chatKey, params.run, params.step) : null;
   return frame(<><ArchiveNotice run={run} />{point ? <ChatPointView key={chatKey} point={point} run={run} runs={promptRuns} params={params} />
-    : <ExploreView run={run} runs={promptRuns} params={params} />}</>);
+    : <ExploreView run={run} runs={promptRuns} params={params} />}</>, run);
 }

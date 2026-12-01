@@ -87,6 +87,7 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
       </select>
     </label>}
     {form}
+    {!experiments && id === "gpt" && <p><Link to="/microscope">Open Model microscope</Link> to follow a saved model from text to updated weights.</p>}
     {!experiments && kind?.id === "gpt" && <RunTrainingByHand stage="training" />}
     {!experiments && id === "gpt" && <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>}
     {id === "gpt" && <>

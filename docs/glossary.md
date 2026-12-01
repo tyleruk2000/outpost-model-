@@ -221,6 +221,13 @@ A saved copy of a run at one step: the weights, the optimiser's running averages
 where the random batches had got to. Explore and Chat open checkpoints. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Checkpoint revision
+
+An identifier for the particular saved model file version and frozen tokeniser
+that an inspection used. After verification, the microscope carries it when it
+checks that saved state again, keeping results tied to the selected version. If that version cannot be verified,
+the view reports the problem. See [saved-model observations](architecture.md#exact-saved-model-observations).
+
 ### Checkpoints and snapshots (`checkpoint_location_id`)
 
 The storage setting that chooses where this run writes its saved model weights. The lab keeps the local run record so its results can still be read when the drive is away.
@@ -333,6 +340,13 @@ local card explaining how to read the files and how the text was split.
 A digest that identifies the contents recorded for a dataset. The lab computes it
 from its split text hashes, cleaning settings and split rule. Two datasets can
 have the same fingerprint and different names.
+
+### Derivative
+
+How quickly one value changes when another changes by a very small amount. During
+training, a weight's gradient describes how the loss changes with that weight,
+holding the batch and other weights fixed. See
+[loss and gradients](concepts/loss-and-gradients.md).
 
 ### Dead neuron (dead)
 
@@ -679,7 +693,10 @@ Building a model whose adjustable behaviour is learned from examples using an ob
 
 ### Manifest
 
-A record describing a set of files. The dataset manifest lists the split, byte count, row count and checksum of each Parquet file written by the lab.
+A record describing saved data. The dataset manifest lists the split, byte count,
+row count and checksum of each Parquet file written by the lab. The microscope's
+saved-model manifest records the verified file version, model shape, counts,
+settings and frozen tokeniser identity. Its raw JSON shows that summary.
 
 ### MCP (Model Context Protocol)
 
@@ -823,7 +840,8 @@ stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md)
 
 One adjustable number inside a model. Examples include a weight that multiplies
 an input and a bias that adds an offset. Informally, “weights” can refer to all
-of a model's parameters. See [parameters](concepts/parameters.md).
+of a model's parameters. **Unique parameters** counts a shared weight table once,
+even when several parts of the model use it. See [parameters](concepts/parameters.md).
 
 ### Parameter-efficient fine-tuning (PEFT)
 
@@ -1095,6 +1113,14 @@ greedy choice that takes the highest score directly. Scratch encoder training
 accepts 0.05 through 1, always positive. See [sampling](concepts/sampling.md)
 and [encoder training](embedding-training.md).
 
+### Tensor
+
+An array of numbers with a shape. A single number has no axes; a vector has one
+axis; a matrix has rows and columns. For example, prediction scores for four
+windows, sixteen positions per window and thirty-two vocabulary entries have
+shape `4 × 16 × 32`. Weights, activations and gradients can all be tensors, with
+different roles in the model. See [one training step](concepts/one-training-step.md).
+
 ### Tensor parallelism
 
 Dividing a tensor operation, such as a large matrix multiplication, across devices. The devices must exchange intermediate results, so communication bandwidth and latency matter as well as arithmetic speed. See [GPU infrastructure](concepts/gpu-infrastructure.md).
@@ -1280,6 +1306,13 @@ drawn as a point. See [embeddings](concepts/embeddings.md).
 *(setting)* For how many steps the learning rate climbs from 0 to its full size; 0
 switches warm-up off. See
 [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Weight data
+
+The bytes occupied by the model's unique parameter arrays. For this lab's
+float32 GPT weights, each number uses four bytes. A saved full checkpoint also
+contains training state and metadata; running the model needs working memory
+for its calculations. See [memory estimates](storage-and-timing.md).
 
 ### Weight decay (`weight_decay`)
 

@@ -159,6 +159,27 @@ flowchart LR
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
 | Why does the same model answer differently? | In **Chat → Try a temperature experiment**, enter one message and choose **Run both replies**. The lab holds the saved model, message and seed fixed, then changes temperature. Compare the recorded first pieces and their own chances; **Explain this reply** opens the real decision inspector. |
 
+### Follow each stage in the Model microscope
+
+Open **Model microscope** beside Explore, or use a saved checkpoint's microscope
+link in Runs. Choose the saved model you want to inspect, then select a stage in
+**From text to updated weights**. Each stage explains what it does, why it matters,
+its inputs and outputs, and what stays fixed or changes during training.
+
+![The Model microscope showing an actual saved starting model and the embedding stage](docs/screenshots/model-microscope-dark.png)
+
+The summary shows verified file sizes and parameter counts, with help beside each
+term. Choose a second saved step to compare its build and file details. Training
+can change the numbers while their count stays the same. Open the phase disclosure
+for before-training, training and inference explanations, or the raw manifest for
+the exact server response. **Source and terminal guide** links to the Python code
+and runnable training instructions. [Light-theme view](docs/screenshots/model-microscope-light.png).
+
+This authored CPU run has an actual starting checkpoint at step 0, a weights-only
+snapshot at step 2 and a final full checkpoint at step 3. The screenshot compares
+0 and 3. The workspace's summary describes those saved files; use its separately
+labelled Explore links to follow a prompt's calculation through the model.
+
 ### See a model before it has learned
 
 New GPT runs have **Save starting weights** checked on Train. Open the run's

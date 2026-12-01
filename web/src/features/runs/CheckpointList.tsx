@@ -11,6 +11,7 @@ import { oneStepPath } from "./oneStepHelpers";
 import { formatLoss } from "./queries";
 import { TableScroll } from "../../components/TableScroll";
 import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
+import { microscopePath } from "../microscope/paths";
 
 export interface CheckpointListProps {
   runId: string;
@@ -33,6 +34,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
         <Link to={inspectEncoderPath(runId, step)}>Inspect encoder at update {step}</Link>
         <Link to={evaluateEncoderPath(runId, step)}>Evaluate this encoder at update {step}</Link>
       </span>}
+      <Link to={microscopePath(runId, step)}>Open step {step} in Model microscope</Link>
     </li>)}
   </ul> : <p className="run-chart__note">No encoder checkpoint yet. The run saves its starting weights before the first update.</p>;
   const fresh = oneStep ? (
@@ -89,11 +91,14 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
                 <td className="data-table__num">{row ? formatLoss(row.train_loss) : "–"}</td>
                 <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>
                 <td>
-                  {offline ? "Saved weights disconnected" : <span className="checkpoints__links">
-                    <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
-                    <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
-                    {oneStep ? <Link to={oneStepPath(runId, step)}>Open one step from step {step}</Link> : null}
-                  </span>}
+                  <span className="checkpoints__links">
+                    {offline ? "Saved weights disconnected" : <>
+                      <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
+                      <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
+                      {oneStep ? <Link to={oneStepPath(runId, step)}>Open one step from step {step}</Link> : null}
+                    </>}
+                    <Link to={microscopePath(runId, step)}>Open step {step} in Model microscope</Link>
+                  </span>
                 </td>
               </tr>
             );

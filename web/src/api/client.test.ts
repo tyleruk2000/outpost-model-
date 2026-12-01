@@ -59,6 +59,21 @@ describe("api.post", () => {
   });
 });
 
+describe("api.postJsonText", () => {
+  it("preserves an exact integer while passing the abort and no-store options through", async () => {
+    const raw = '{"seed":4611686018427387903}';
+    const signal = new AbortController().signal;
+    const fetch = fakeFetch({ "POST /api/x": { text: raw } });
+    await expect(api.postJsonText("/api/x", { step: 0 }, { signal, cache: "no-store" })).resolves.toBe(raw);
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ body: '{"step":0}', signal, cache: "no-store" });
+  });
+
+  it("keeps the lab error and recovery hint on refusal", async () => {
+    fakeFetch({ "POST /api/x": { status: 409, body: conflict } });
+    await expect(api.postJsonText("/api/x", {})).rejects.toMatchObject(conflict.error);
+  });
+});
+
 describe("NDJSON transfers", () => {
   it("posts exactly the selected file bytes with an abort signal", async () => {
     const file = new File(["{\"name\":\"café\"}\n"], "corpus.jsonl");

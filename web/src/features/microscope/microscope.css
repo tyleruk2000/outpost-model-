@@ -1,0 +1,325 @@
+.microscope-selectors,
+.microscope-state,
+.microscope-empty,
+.microscope-stage,
+.microscope-comparison {
+  min-inline-size: 0;
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+
+.microscope-selectors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.microscope-selectors select {
+  inline-size: 100%;
+  min-block-size: var(--space-7);
+}
+
+.microscope-state {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-inline-start: var(--space-2) solid var(--accent);
+}
+
+.microscope-state__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.microscope-state h2,
+.microscope-empty h2,
+.microscope-flow h2,
+.microscope-comparison-error {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.microscope-state p,
+.microscope-empty p,
+.microscope-flow__title p,
+.microscope-sources p,
+.microscope-comparison p {
+  max-inline-size: var(--measure);
+  margin-block: var(--space-1) 0;
+  color: var(--ink-2);
+}
+
+.microscope-state__facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.microscope-state__facts dt,
+.microscope-stage dt,
+.microscope-comparison__help dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.microscope-state__facts dd {
+  margin: var(--space-1) 0 0;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.microscope-empty {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.microscope-empty__path {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.microscope-empty__path li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+}
+
+.microscope-empty__path span {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.microscope-empty__path li + li::before {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--space-4));
+  inset-block-start: var(--space-3);
+  content: "→";
+}
+
+.microscope-empty__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.microscope-flow {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.microscope-flow__stages {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.microscope-flow__stages button {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-block-start: var(--space-1) solid var(--stage-accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  color: var(--ink-1);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.microscope-flow__stages button:nth-child(-n + 3) {
+  --stage-accent: var(--section-tokenisers);
+}
+
+.microscope-flow__stages button:nth-child(n + 4):nth-child(-n + 6) {
+  --stage-accent: var(--section-explore);
+}
+
+.microscope-flow__stages button:nth-child(n + 7) {
+  --stage-accent: var(--section-train);
+}
+
+.microscope-flow__stages button small {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+
+.microscope-flow__stages button:hover {
+  background: var(--surface-hover);
+}
+
+.microscope-flow__stages button[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.microscope-flow__arrow {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(100% + var(--space-1));
+  inset-block-start: var(--space-3);
+  color: var(--ink-3);
+  font-weight: var(--weight-regular);
+  pointer-events: none;
+}
+
+.microscope-stage {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.microscope-stage h3 {
+  margin-block: 0 var(--space-1);
+  font-size: var(--text-lg);
+}
+
+.microscope-stage p,
+.microscope-stage dd,
+.microscope-comparison__help dd {
+  margin: 0;
+}
+
+.microscope-stage__intro p {
+  max-inline-size: var(--measure);
+}
+
+.microscope-stage__io,
+.microscope-stage__phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.microscope-stage__io {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.microscope-stage__io div {
+  padding-block-start: var(--space-2);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.microscope-stage dt,
+.microscope-comparison__help dt {
+  margin-block-end: var(--space-1);
+  font-weight: var(--weight-bold);
+}
+
+.microscope-stage__evidence {
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--space-1) solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-wash);
+  overflow-wrap: anywhere;
+}
+
+.microscope-sources {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.microscope-comparison,
+.microscope-reopen {
+  padding: var(--space-4);
+}
+
+.microscope-comparison summary,
+.microscope-details summary {
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.microscope-comparison__help {
+  margin-block-start: var(--space-3);
+}
+
+.microscope-comparison .table-scroll,
+.microscope-details pre,
+.microscope-details .microscope-stage__phases {
+  margin-block-start: var(--space-3);
+}
+
+.microscope-comparison .data-table th,
+.microscope-comparison .data-table td {
+  white-space: nowrap;
+}
+
+.microscope-details {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.microscope-details pre {
+  max-inline-size: 100%;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 74rem) {
+  .microscope-flow__stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .microscope-flow__stages button:nth-child(3n) .microscope-flow__arrow {
+    display: none;
+  }
+}
+
+@media (max-width: 34rem) {
+  .microscope-state__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .microscope-selectors {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .microscope-stage__io,
+  .microscope-stage__phases {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .microscope-empty,
+  .microscope-stage {
+    padding: var(--space-4);
+  }
+}

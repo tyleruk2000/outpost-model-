@@ -20,6 +20,7 @@ export const navItems: NavItem[] = [
     relatedPaths: ["/runs/:id", "/runs/:id/one-step", "/runs/:id/timeline", "/experiments/:id"],
   },
   { path: "/explore", label: "Explore", accent: "explore", relatedPaths: ["/explore/*"] },
+  { path: "/microscope", label: "Model microscope", utility: true },
   { path: "/chat", label: "Chat", accent: "chat", relatedPaths: ["/chat/*"] },
   { path: "/ngram", label: "N-gram lab", utility: true, relatedPaths: ["/ngram/:modelId"] },
   { path: "/embeddings", label: "Embeddings", utility: true, relatedPaths: ["/embeddings/:bundleId"] },

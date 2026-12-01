@@ -120,6 +120,14 @@ export const api = {
   post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("POST", path, body, options);
   },
+  /** Keep the original JSON text, including integers beyond JavaScript's exact range. */
+  async postJsonText(path: string, body: unknown, { signal, cache }: RequestOptions & { cache?: RequestCache } = {}): Promise<string> {
+    const response = await send(path, {
+      method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal, cache,
+    });
+    return response.text();
+  },
   /** Send the selected file bytes as NDJSON without wrapping or rewriting them. */
   async postJsonLines<T>(path: string, file: File, options: RequestOptions = {}): Promise<T> {
     const response = await send(path, {

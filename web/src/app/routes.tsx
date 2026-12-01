@@ -89,6 +89,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading Explore" />,
           },
           {
+            path: "microscope",
+            lazy: async () => ({ Component: (await import("../features/microscope/MicroscopeScreen")).MicroscopeScreen }),
+            HydrateFallback: () => <Loading label="Loading the model microscope" />,
+          },
+          {
             path: "chat/*",
             lazy: async () => ({ Component: (await import("../features/chat/ChatScreen")).ChatScreen }),
             HydrateFallback: () => <Loading label="Loading Chat" />,

@@ -1,0 +1,358 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { RunInfo } from "../../api/types";
+import { appRoutes } from "../../app/routes";
+import { fakeEventSource, fakeFetch, type Route } from "../../test/fakes";
+import { testQueryClient } from "../../test/render";
+
+const id = "0123456789ab";
+const otherId = "123456789abc";
+const route = `/microscope?run=${id}`;
+const endpoint = `POST /api/runs/${id}/model-state`;
+const revision = (step: number) => String(step + 1).repeat(64);
+
+function run(overrides: Partial<RunInfo> = {}): RunInfo {
+  return {
+    id, kind: "gpt", status: "finished", step: 6, total_steps: 6, checkpoints: [0, 6], snapshots: [3],
+    steps_available: [0, 3, 6], created_at: "2026-12-01T10:00:00Z", last_train_loss: null,
+    last_val_loss: null, error: null, config: { trained_on: { dataset_id: "authored-data", dataset_private: false } },
+    ...overrides,
+  };
+}
+
+function saved(step: number, runId = id) {
+  return {
+    run_id: runId, step, revision: revision(step), kind: "gpt",
+    format: step === 3 ? "snapshot" : "checkpoint", file_bytes: 120_000 + step,
+    architecture: {
+      vocab_size: 29, n_layer: 2, n_head: 2, n_embd: 16, block_size: 8, head_size: 8, dropout: 0,
+      use_position: true, use_causal_mask: false, use_residual: true, use_layer_norm: true,
+      use_mlp: true, tie_weights: true, parameter_count: 27_132, parameter_bytes: 108_528,
+    },
+    settings: { seed: 1, batch_size: 2, steps: 6, learning_rate: 0.01, weight_decay: 0.1, warmup_steps: 0,
+      grad_clip: 1, sampling: "random" },
+    tokeniser: { id: "authored-tokeniser", type: "char", sha256: "a".repeat(64) },
+    capabilities: ["architecture"],
+  };
+}
+
+type Answer = (init?: RequestInit) => Route | Promise<Route>;
+function setup(path: string, listing: RunInfo[] | Answer, answer?: Answer) {
+  const fetch = fakeFetch({
+    "/api/system": { body: { device: "cpu", devices: ["cpu"] } },
+    "/api/runs?read_only=true": typeof listing === "function" ? listing : { body: listing },
+    "/api/runs": { body: [] },
+    [endpoint]: answer ?? (init => ({ body: saved(body(init).step) })),
+    [`POST /api/runs/${otherId}/model-state`]: init => ({ body: saved(body(init).step, otherId) }),
+  });
+  const client = testQueryClient();
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  return { router, fetch, client };
+}
+
+function body(init?: RequestInit): { step: number; confirm_private: boolean; expected_revision?: string } {
+  return JSON.parse(String(init?.body));
+}
+
+function pending() {
+  let resolve!: (response: Route) => void;
+  const reply = new Promise<Route>(done => { resolve = done; });
+  return { reply, resolve };
+}
+
+function refusal(code: string, message: string, status = 409): Route {
+  return { status, body: { error: { code, message } } };
+}
+
+const primary = () => screen.getByRole("combobox", { name: "Saved step" });
+const secondary = () => screen.getByRole("combobox", { name: "Compare with" });
+const summary = () => screen.getByRole("region", { name: "Saved model state" });
+
+beforeEach(() => {
+  fakeEventSource();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+describe("the microscope route", () => {
+  it("shows loading and a visual explanation when there are no runs", async () => {
+    const catalogue = pending();
+    const { fetch } = setup("/microscope", () => catalogue.reply);
+    expect(await screen.findByText(/Loading training runs/)).toBeVisible();
+    await act(() => catalogue.resolve({ body: [] }));
+    expect(await screen.findByRole("heading", { name: "No saved model yet" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Train a model" })).toHaveAttribute("href", "/train");
+    expect(screen.getByRole("link", { name: "Try a short training experiment" })).toHaveAttribute("href", "/train/lesson");
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
+  });
+
+  it.each(["queued", "running", "stopped"] as const)("shows a %s run without saves without inventing weights", async status => {
+    const { fetch } = setup(route, [run({ status, step: 0, checkpoints: [], steps_available: [] })]);
+    expect(await screen.findByRole("heading", { name: "No saved weights yet" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open the training run" })).toHaveAttribute("href", `/runs/${id}`);
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
+  });
+
+  it("leaves a pending storage operation in Runs", async () => {
+    const { fetch } = setup(`${route}&step=3`, [run({ checkpoint_operation_pending: true })]);
+    expect(await screen.findByRole("heading", { name: "A saved-weights operation is pending" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open the training run" })).toHaveAttribute("href", `/runs/${id}`);
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
+  });
+
+  it("says the saved storage is disconnected without reading any weights", async () => {
+    const { fetch } = setup(`${route}&step=3`, [run({ archived: true, archive_connected: false })]);
+    expect(await screen.findByRole("heading", { name: "Saved weights disconnected" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open Storage" })).toHaveAttribute("href", "/storage");
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
+  });
+
+  it("picks and pins the latest real step without calling a legacy positive save initial or finished", async () => {
+    const { router, client } = setup(route, [run({ status: "stopped", checkpoints: [2], steps_available: [2] })]);
+    expect(await screen.findByRole("heading", { name: "Saved step 2" })).toBeVisible();
+    expect(router.state.location.search).toBe(`?run=${id}&step=2`);
+    expect(screen.queryByRole("option", { name: /Before training/ })).not.toBeInTheDocument();
+    act(() => client.setQueryData(["runs", "read-only-catalogue"], [run({ status: "running", steps_available: [0, 2, 3, 6] })]));
+    expect(await within(primary()).findByRole("option", { name: /Saved step 6/i })).toBeVisible();
+    expect(primary()).toHaveValue("2"); // It was explicitly selected before the catalogue changed.
+  });
+
+  it("offers the real step zero, snapshot and final save with exact checkpoint metadata", async () => {
+    const user = userEvent.setup();
+    const { router } = setup(route, [run()]);
+    expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" })).toBeVisible();
+    expect(within(summary()).getByText("120,006 bytes")).toBeVisible();
+    const help = screen.getByRole("button", { name: "Help with unique parameters" });
+    await user.click(help);
+    expect(screen.getByRole("region", { name: "About unique parameters" })).toHaveTextContent(/adjustable numbers.*A table shared by two parts counts once/);
+    await user.keyboard("{Escape}");
+    expect(help).toHaveFocus();
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    await user.selectOptions(primary(), "0");
+    expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+    await user.selectOptions(primary(), "3");
+    expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
+    expect(within(summary()).getByText("Weights-only snapshot")).toBeVisible();
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+    await act(() => router.navigate(1));
+    expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
+  });
+
+  it.each(["untrusted words", "9007199254740993", "-1", "7"])("refuses exact unavailable or invalid URL step %s", async step => {
+    const { fetch } = setup(`${route}&step=${encodeURIComponent(step)}`, [run()]);
+    expect(await screen.findByRole("heading", { name: "Requested step unavailable" })).toBeVisible();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
+    expect(primary()).not.toHaveValue("6");
+  });
+
+  it("links scratch back to its own inspection", async () => {
+    const { fetch } = setup(`${route}&step=3`, [run({ kind: "embedding" })]);
+    expect(await screen.findByRole("heading", { name: "This model has its own inspector" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Inspect the scratch encoder" })).toHaveAttribute("href", `/embeddings/inspect?run=${id}&step=3`);
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
+  });
+
+  it("scopes consent to one run and keeps URL and browser storage free of prompt, token IDs and consent", async () => {
+    const privateData = { trained_on: { dataset_id: "private-data-id", dataset_name: "Private notebook", dataset_private: true } };
+    const user = userEvent.setup();
+    const requests: Array<ReturnType<typeof body>> = [];
+    const { router, client } = setup(`${route}&step=0&text=secret+prompt&ids=3,7&confirm_private=true`, [
+      run({ config: privateData }), run({ id: otherId, config: privateData }),
+    ], init => { requests.push(body(init)); return { body: saved(0) }; });
+    const choice = await screen.findByRole("checkbox", { name: "Use this private model" });
+    expect(choice).not.toBeChecked();
+    expect(requests).toEqual([]);
+    expect(router.state.location.search).toBe(`?run=${id}&step=0`);
+    await user.click(choice);
+    expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+    expect(requests).toEqual([{ step: 0, confirm_private: true }]);
+    await user.click(choice);
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Training run" }), otherId);
+    expect(await screen.findByRole("checkbox", { name: "Use this private model" })).not.toBeChecked();
+    expect(router.state.location.search).not.toMatch(/private-data-id|secret|confirm|ids/);
+    expect(JSON.stringify(client.getQueryCache().getAll().map(query => query.queryKey))).not.toContain("secret prompt");
+    expect(JSON.stringify(localStorage)).not.toMatch(/private-data-id|secret|confirm/);
+    expect(JSON.stringify(sessionStorage)).not.toMatch(/private-data-id|secret|confirm/);
+  });
+
+  it("honours a server privacy refusal after the run header changed", async () => {
+    const answers: Array<ReturnType<typeof body>> = [];
+    const user = userEvent.setup();
+    setup(`${route}&step=0`, [run()], init => {
+      const request = body(init);
+      answers.push(request);
+      return request.confirm_private ? { body: saved(0) } : refusal("private_training_data", "Use requires consent", 403);
+    });
+    expect(await screen.findByRole("checkbox", { name: "Use this private model" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Use this private model" }))
+      .toHaveAccessibleDescription(/this run uses private training data.*weights trained on it may retain/);
+    expect(answers).toEqual([{ step: 0, confirm_private: false }]);
+    await user.click(screen.getByRole("checkbox", { name: "Use this private model" }));
+    expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+    expect(answers.at(-1)).toEqual({ step: 0, confirm_private: true });
+  });
+
+  it("carries the pinned revision through a private refusal and explicit consent", async () => {
+    const user = userEvent.setup();
+    const calls: Array<ReturnType<typeof body>> = [];
+    const replacement = { ...saved(0), revision: "f".repeat(64) };
+    setup(`${route}&step=0`, [run()], init => {
+      const request = body(init);
+      calls.push(request);
+      if (calls.length === 1) return { body: saved(0) };
+      if (!request.confirm_private) return refusal("private_training_data", "Use requires consent", 403);
+      if (request.expected_revision) return refusal("checkpoint_changed", "The saved file changed.");
+      return { body: replacement };
+    });
+
+    await screen.findByRole("heading", { name: "Before training — saved step 0" });
+    await user.click(screen.getByRole("button", { name: "Verify saved state again" }));
+    const choice = await screen.findByRole("checkbox", { name: "Use this private model" });
+    expect(choice).not.toBeChecked();
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+    await user.click(choice);
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls.at(-1)).toEqual({ step: 0, confirm_private: true, expected_revision: revision(0) });
+    expect(await screen.findByText("The saved file changed.")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reopen step 0" }));
+    expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+    expect(calls.at(-1)).toEqual({ step: 0, confirm_private: true });
+  });
+
+  it("describes private training at run scope when inspecting the saved starting weights", async () => {
+    const user = userEvent.setup();
+    setup(`${route}&step=0&compare=3`, [run({
+      config: { trained_on: { dataset_id: "private-data", dataset_name: "Private notebook", dataset_private: true } },
+    })]);
+
+    const choice = await screen.findByRole("checkbox", { name: "Use this private model" });
+    expect(choice).toHaveAccessibleDescription(/This run uses the private dataset “Private notebook”.*weights trained on it may retain/);
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+    await user.click(choice);
+    expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+    expect(await screen.findByRole("table", { name: "Saved state comparison" })).toBeVisible();
+  });
+
+  it("removes the primary manifest if its comparison reports a new consent requirement", async () => {
+    setup(`${route}&step=0&compare=3`, [run()], init => {
+      const { step } = body(init);
+      return step === 0 ? { body: saved(0) } : refusal("private_training_data", "Use requires consent", 403);
+    });
+    expect(await screen.findByRole("checkbox", { name: "Use this private model" })).not.toBeChecked();
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Raw manifest for step 0")).not.toBeInTheDocument();
+  });
+
+  it("loads A and B in series and discloses original JSON without rounding an exact seed", async () => {
+    const first = pending();
+    const calls: number[] = [];
+    const raw = JSON.stringify(saved(0)).replace('"seed":1', '"seed":4611686018427387903');
+    setup(`${route}&step=0&compare=3`, [run()], init => {
+      expect(init?.cache).toBe("no-store");
+      const { step } = body(init);
+      calls.push(step);
+      return step === 0 ? first.reply : { body: saved(step) };
+    });
+    expect(await screen.findByText(/Checking selected saved step/)).toBeVisible();
+    await waitFor(() => expect(calls).toEqual([0]));
+    await act(() => first.resolve({ text: raw, headers: { "Content-Type": "application/json" } }));
+    const table = await screen.findByRole("table", { name: "Saved state comparison" });
+    expect(within(table).getByText("120,003 bytes")).toBeVisible();
+    expect(within(table).getAllByText("27,132", { selector: "td" })).toHaveLength(2);
+    expect(calls).toEqual([0, 3]);
+    await userEvent.click(screen.getByText("Raw manifest for step 0"));
+    expect(screen.getByText(raw, { selector: "pre" })).toBeVisible();
+  });
+
+  it("aborts a delayed old response and never displays it under a new selection", async () => {
+    const old = pending();
+    let previous: AbortSignal | null | undefined;
+    const user = userEvent.setup();
+    setup(`${route}&step=0`, [run()], init => {
+      const { step } = body(init);
+      if (step !== 0) return { body: saved(step) };
+      previous = init?.signal;
+      return old.reply;
+    });
+    await waitFor(() => expect(previous).toBeDefined());
+    await user.selectOptions(primary(), "3");
+    expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
+    expect(previous?.aborted).toBe(true);
+    await act(() => old.resolve({ body: saved(0) }));
+    expect(screen.queryByRole("heading", { name: "Before training — saved step 0" })).not.toBeInTheDocument();
+    expect(within(summary()).getByText("120,003 bytes")).toBeVisible();
+  });
+
+  it("pins on refresh, retries busy once per action and requires reopening stale evidence", async () => {
+    const calls: Array<ReturnType<typeof body>> = [];
+    const user = userEvent.setup();
+    setup(`${route}&step=0`, [run()], init => {
+      calls.push(body(init));
+      if (calls.length === 2) return refusal("model_state_busy", "Another inspection is in progress.");
+      if (calls.length === 3) return refusal("checkpoint_changed", "The saved file changed.");
+      return { body: { ...saved(0), ...(calls.length > 3 ? { revision: "f".repeat(64) } : {}) } };
+    });
+    await screen.findByRole("heading", { name: "Before training — saved step 0" });
+    await user.click(screen.getByRole("button", { name: "Verify saved state again" }));
+    expect(await screen.findByText("Another inspection is in progress.")).toBeVisible();
+    expect(calls).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("The saved file changed.")).toBeVisible();
+    expect(calls.slice(1).map(call => call.expected_revision)).toEqual([revision(0), revision(0)]);
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reopen step 0" }));
+    expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+    expect(calls.at(-1)).toEqual({ step: 0, confirm_private: false });
+  });
+
+  it("shows a deleted comparison as a failure without moving the verified primary", async () => {
+    const user = userEvent.setup();
+    setup(`${route}&step=0`, [run()], init => body(init).step === 3
+      ? refusal("checkpoint_not_found", "The selected saved file is missing.", 404) : { body: saved(0) });
+    await screen.findByRole("heading", { name: "Before training — saved step 0" });
+    await user.selectOptions(secondary(), "3");
+    expect(await screen.findByText("The selected saved file is missing.")).toBeVisible();
+    expect(primary()).toHaveValue("0");
+    expect(secondary()).toHaveValue("3");
+    expect(within(summary()).getByText("120,000 bytes")).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Saved state comparison" })).not.toBeInTheDocument();
+  });
+
+  it("clears an unavailable comparison when only the primary save remains", async () => {
+    const user = userEvent.setup();
+    const { router } = setup(`${route}&step=0&compare=3`, [run({ checkpoints: [0], steps_available: [0] })]);
+
+    expect(await screen.findByRole("heading", { name: "Requested comparison unavailable" })).toBeVisible();
+    await screen.findByRole("heading", { name: "Before training — saved step 0" });
+    expect(secondary()).toHaveValue("3");
+    expect(secondary()).toBeEnabled();
+    await user.selectOptions(secondary(), "");
+    expect(router.state.location.search).toBe(`?run=${id}&step=0`);
+    expect(screen.queryByRole("heading", { name: "Requested comparison unavailable" })).not.toBeInTheDocument();
+    expect(within(summary()).getByText("120,000 bytes")).toBeVisible();
+  });
+
+  it("shows one beginner lesson at a time and moves between stages by keyboard", async () => {
+    setup(`${route}&step=0`, [run()]);
+    const text = await screen.findByRole("tab", { name: "Saved text" });
+    expect(screen.getAllByRole("tab")).toHaveLength(9);
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+    text.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Tokeniser" })).toHaveFocus();
+    const lesson = screen.getByRole("tabpanel", { name: "Tokeniser" });
+    expect(lesson).toBeVisible();
+    expect(within(lesson).getByText("Why it matters")).toBeVisible();
+    expect(within(lesson).getByText(/A fixed vocabulary gives the network/)).toBeVisible();
+    expect(within(lesson).getByText(/The entry may have changed/)).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Open tokeniser catalogue entry" })).toHaveAttribute("href", "/tokenisers/authored-tokeniser");
+  });
+});

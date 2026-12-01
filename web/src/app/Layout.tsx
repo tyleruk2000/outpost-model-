@@ -161,7 +161,9 @@ function LabLayout() {
   const system = useQuery(systemQuery);
   const { pathname } = useLocation();
   const current = currentNavItem(pathname);
-  const readOnly = useMatch("/ngram/:modelId?") !== null;
+  const ngram = useMatch("/ngram/:modelId?");
+  const microscope = useMatch("/microscope");
+  const readOnly = ngram !== null || microscope !== null;
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -191,7 +193,7 @@ function LabLayout() {
                 data-section-accent={item.accent ?? "utility"}
                 aria-current={item === current ? "page" : undefined}
               >
-                {!item.utility && <span className="nav-link__number" aria-hidden="true">{index + 1}</span>}
+                {!item.utility && <span className="nav-link__number" aria-hidden="true">{navItems.slice(0, index + 1).filter(entry => !entry.utility).length}</span>}
                 {item.label}
               </Link>
             </li>
