@@ -194,7 +194,7 @@ describe("Hardware section", () => {
     expect(section.getByRole("figure", { name: "Tokens per second against step" })).toHaveTextContent("Tokens per second 20,000 at step 20");
     expect(section.getByText("Process memory, peak so far").nextSibling).toHaveTextContent("520 MB");
     expect(section.getByText("Mean speed").nextSibling).toHaveTextContent("20,000 tokens/s");
-    expect(section.getByText(/trained on the CPU, so there is no GPU memory/)).toBeInTheDocument();
+    expect(section.getByText("GPU memory readings are unavailable for this run.")).toBeInTheDocument();
     expect(section.getByText("PyTorch compute threads").nextSibling).toHaveTextContent("4");
     expect(section.getByText("Process threads, all told").nextSibling).toHaveTextContent("9");
     expect(section.getByText(/100% is all 8 of this machine's hardware threads/)).toHaveTextContent("shows about 50%");
@@ -219,23 +219,25 @@ describe("Hardware section", () => {
     expect(gpu).toHaveTextContent("Held by tensors 0.4 at step 10");
     expect(section.getByRole("note")).toHaveTextContent("no way to ask how busy Apple's GPU is");
     expect(section.getByRole("note")).toHaveTextContent("Activity Monitor");
-    expect(section.queryByRole("figure", { name: "GPU busy (%) against step" })).not.toBeInTheDocument();
+    expect(section.queryByRole("figure", { name: "Whole GPU busy (%) against step" })).not.toBeInTheDocument();
     expect(section.getByText("GPU memory, peak so far").nextSibling).toHaveTextContent("400 MB");
   });
 
-  it("on an NVIDIA card, draws how busy it was, or says nvidia-smi did not answer", async () => {
+  it("names successful whole-GPU readings and leaves the reason neutral when a probe is missing", async () => {
     const cuda: GpuSample = { kind: "cuda", allocated_bytes: GB, reserved_bytes: 2 * GB, utilisation: 37, temperature_c: 64, total_bytes: 24 * GB };
     fakeFetch(routes([reading(0, 100, { gpu: cuda }), reading(10, 102, { gpu: cuda })]));
     const { unmount } = renderRun();
     let section = await hardwareSection();
-    expect(await section.findByRole("figure", { name: "GPU busy (%) against step" })).toHaveTextContent("GPU busy 37 at step 10");
+    expect(await section.findByRole("figure", { name: "Whole GPU busy (%) against step" })).toHaveTextContent("Whole GPU busy 37 at step 10");
     expect(section.getByText("GPU temperature").nextSibling).toHaveTextContent("64 °C");
     unmount();
 
-    fakeFetch(routes([reading(0, 100, { gpu: { ...cuda, utilisation: null, temperature_c: null } })]));
+    fakeFetch(routes([reading(0, 100, { gpu: { ...cuda, utilisation: null, temperature_c: null, total_bytes: null } })]));
     renderRun();
     section = await hardwareSection();
-    expect(await section.findByRole("note")).toHaveTextContent("nvidia-smi program, which was not found or did not answer");
+    expect(await section.findByRole("note")).toHaveTextContent("GPU utilisation is unavailable for these readings.");
+    expect(section.getByText("GPU memory capacity was unavailable.")).toBeVisible();
+    expect(section.queryByText(/dashed line is all the card's memory/)).not.toBeInTheDocument();
   });
 
   it("shows unavailable time for legacy readings without a session clock", async () => {

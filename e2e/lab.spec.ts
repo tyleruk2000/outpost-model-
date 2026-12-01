@@ -205,9 +205,9 @@ async function expectLossChartFromStep1To40(page: Page): Promise<void> {
   await expect(chart).toBeVisible();
   await expect(loss.getByRole("list", { name: "Latest values" })).toContainText("Validation loss");
   await chart.press("Home");
-  await expect(loss.getByText(/^Step 1: Training loss \(each step\) \d/)).toBeVisible();
+  await expect(loss.getByText(/^Step 1: Update batch loss \d/)).toBeVisible();
   await chart.press("End");
-  await expect(loss.getByText(/^Step 40: Training loss \(each step\) \d/)).toBeVisible();
+  await expect(loss.getByText(/^Step 40: Update batch loss \d/)).toBeVisible();
 }
 
 test("a reload in the middle of a run carries on with the live view", async ({ page }) => {

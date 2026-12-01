@@ -37,6 +37,21 @@ def test_nothing_under_way_is_an_empty_list(lab):
     assert tasks(lab) == []
 
 
+def test_system_counts_registered_work_without_reading_descriptive_metadata(lab, monkeypatch):
+    monkeypatch.setitem(builds._builds, "a" * 12, builds._Build(lab.data_dir, set()))
+    monkeypatch.setitem(builds._builds, "b" * 12, builds._Build(lab.data_dir.parent / "other", set()))
+
+    def no_metadata(*_args):
+        pytest.fail("The status endpoint loaded descriptive task metadata.")
+
+    monkeypatch.setattr(lab.app.state.tasks, "_dataset_name", no_metadata)
+    monkeypatch.setattr(lab.app.state.recorder, "task", no_metadata)
+    response = lab.client.get("/api/system")
+    assert response.status_code == 200
+    assert response.json()["activity"]["tasks"] == 1
+    assert response.json()["activity"]["busy"] is True
+
+
 def test_progress_event_during_listing_keeps_counts_and_units_together(lab, monkeypatch):
     board = lab.app.state.tasks
     dataset_id = "a" * 12

@@ -1987,3 +1987,20 @@ Projecting several saved embedding tables using one reference mean and one set
 of directions. This keeps the axes consistent when comparing saved states. It
 does not recreate missing intermediate states or show the model's complete
 understanding. See [saved embedding movement](inspect-embedding-movement.md).
+
+### Weight movement (Measure weight updates, `measure_weight_updates`)
+
+The L2 distance between the actual parameter values immediately before and after
+one optimiser update. The optional CPU GPT measurement copies each unique
+parameter once; tied weights are counted once. It includes the optimiser's actual
+effect and is different from gradient norm or displacement between distant saved
+checkpoints. It adds memory and measurement time. Missing old measurements remain
+unavailable. See [training measurements](read-training-measurements.md).
+
+### Remaining update work
+
+An estimate based on a short sequence of fresh measured update durations. It
+excludes queueing, evaluation and saving, so it is not a promised wall-clock
+completion time. The lab withdraws it when the input readings are stale, missing
+or no longer part of the current live running segment. See
+[the measurement scope](read-training-measurements.md#work-and-resources).

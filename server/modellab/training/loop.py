@@ -54,6 +54,7 @@ from modellab.training.lesson import (
 )
 from modellab.training.schedule import lr_at
 from modellab.training.timing import Measure, PhaseTiming, untimed
+from modellab.training.weight_updates import WeightUpdateMeasurement
 
 # The evaluation sample: how long, how adventurous, and from which seed. A fixed seed
 # means samples from different steps differ only because the model has changed.
@@ -187,6 +188,8 @@ def training_step(
     lr: float,
     grad_clip: float,
     measure: Measure = untimed,
+    *,
+    weight_measurement: WeightUpdateMeasurement | None = None,
 ) -> tuple[float, float]:
     """One optimiser update on one batch: inputs (B, T), targets (B, T).
 
@@ -196,7 +199,7 @@ def training_step(
     """
     _, loss = compute_gradients(model, optimiser, inputs, targets, measure)  # loss: a single number
     with measure("optimiser"):
-        grad_norm = update_weights(model, optimiser, lr, grad_clip)
+        grad_norm = update_weights(model, optimiser, lr, grad_clip, weight_measurement=weight_measurement)
     return loss.item(), grad_norm
 
 
@@ -239,7 +242,8 @@ def compute_gradients(
     return logits, loss
 
 
-def update_weights(model: GPT, optimiser: torch.optim.Optimizer, lr: float, grad_clip: float) -> float:
+def update_weights(model: GPT, optimiser: torch.optim.Optimizer, lr: float, grad_clip: float,
+                   *, weight_measurement: WeightUpdateMeasurement | None = None) -> float:
     """The second half: cap the size of the gradients, then let the optimiser move
     every weight at this step's learning rate `lr`. Returns the combined size of the
     gradients before clipping."""
@@ -247,7 +251,11 @@ def update_weights(model: GPT, optimiser: torch.optim.Optimizer, lr: float, grad
     grad_norm = clip_gradients(model, grad_clip)
     for group in optimiser.param_groups:
         group["lr"] = lr
+    if weight_measurement is not None:
+        weight_measurement.before_update()
     optimiser.step()
+    if weight_measurement is not None:
+        weight_measurement.after_update()
     return grad_norm
 
 
@@ -667,6 +675,8 @@ def train_gpt(ctx: TrainContext) -> None:
         state = prepare_gpt_state(config, ctx.tokeniser.vocab_size, ctx.device, saved=payload)
         del payload
     model, optimiser, generator = state.model, state.optimiser, state.generator
+    weight_measurement = (WeightUpdateMeasurement(optimiser, ctx.device)
+                          if config.get("measure_weight_updates") is True else None)
     completed = state.completed
     with GLOBAL_RNG_LOCK:
         torch.manual_seed(config["seed"])
@@ -718,12 +728,17 @@ def train_gpt(ctx: TrainContext) -> None:
             lr = lr_at(step, base_lr=config["learning_rate"], warmup_steps=config["warmup_steps"], total_steps=steps)
             with measure("transfer"):
                 inputs, targets = inputs.to(ctx.device), targets.to(ctx.device)
-            loss, grad_norm = training_step(model, optimiser, inputs, targets, lr, config["grad_clip"], measure)
+            if weight_measurement is None:
+                loss, grad_norm = training_step(model, optimiser, inputs, targets, lr, config["grad_clip"], measure)
+            else:
+                loss, grad_norm = training_step(model, optimiser, inputs, targets, lr, config["grad_clip"], measure,
+                                                weight_measurement=weight_measurement)
             seconds = time.perf_counter() - started
             # Checked before anything is reported, so no NaN ever reaches the charts or disk.
             check_finite(loss, grad_norm, step)
             completed = step
 
+            input_tokens = inputs.numel()
             row = {
                 "type": "run.step",
                 "run_id": ctx.run.id,
@@ -731,8 +746,17 @@ def train_gpt(ctx: TrainContext) -> None:
                 "loss": loss,
                 "lr": lr,
                 "grad_norm": grad_norm,
-                "tokens_per_s": batch_size * block_size / seconds,
+                "grad_clip": config["grad_clip"],
+                "input_tokens": input_tokens,
+                "step_duration_s": seconds,
+                "tokens_per_s": input_tokens / seconds,
             }
+            if weight_measurement is not None:
+                row["weight_update_measure_s"] = weight_measurement.seconds
+                if weight_measurement.norm is None:
+                    row["weight_update_unavailable"] = "non_finite"
+                else:
+                    row["weight_update_norm"] = weight_measurement.norm
             if epochs is not None:
                 row["epoch"] = epochs.epoch(step)  # which pass over the text, from 1
                 row["epochs_done"] = epochs.epochs_done(step)  # passes so far, as a fraction

@@ -49,6 +49,8 @@ export interface HeatmapProps {
   /** How many of the strongest cells to name in words (0 for none). */
   strongest?: number;
   formatValue?: (value: number) => string;
+  /** Format only the scale labels, independently of the cell readouts. */
+  formatLegendValue?: (value: number) => string;
   /** Shown beside the legend. */
   note?: ReactNode;
   /** Draw the labels beside the map when there are few enough (on by default); the readout uses them either way. */
@@ -233,6 +235,7 @@ export const Heatmap = memo(function Heatmap({
   maxCell = 28,
   strongest = 3,
   formatValue: format = formatValue,
+  formatLegendValue,
   note,
   drawLabels = true,
   compact = false,
@@ -427,7 +430,7 @@ export const Heatmap = memo(function Heatmap({
             domain={rowScale ? [range[0], 1] : range}
             scale={scale}
             curve={curve}
-            format={rowScale ? (value) => `${Math.round(value * 100)}%` : format}
+            format={formatLegendValue ?? (rowScale ? (value) => `${Math.round(value * 100)}%` : format)}
             none={isNone ? noneLabel : undefined}
             caption={legendCaption}
           />

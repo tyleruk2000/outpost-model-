@@ -49,6 +49,8 @@
       "docs/compare-tokenisers.md",
       "docs/count-saved-tokens.md",
       "docs/inspect-embedding-movement.md",
+      "docs/follow-a-prediction.md",
+      "docs/read-training-measurements.md",
       "docs/outpost-recorder.md",
       "docs/embedding-lab.md",
       "docs/embedding-training.md",

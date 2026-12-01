@@ -227,6 +227,59 @@ separately, so their difference is not presented as learning alone.
 The guide explains the first update, each stage's purpose and supported saves.
 [Dark-theme desktop view](docs/screenshots/training-debugger-dark.png) · [Narrow dark](docs/screenshots/training-debugger-dark-390.png) · [Narrow light](docs/screenshots/training-debugger-light-390.png).
 
+### Follow a prompt through an actual model
+
+In **Model microscope → Prompt inspector**, enter text and choose **Follow the
+input**. The token strip connects the text to its exact IDs. Predictions show
+raw scores and full-vocabulary probabilities; Attention shows a selected head's
+matrix and token connections; Activations follows a selected position through
+the real layers. Use the same input at step0 and a later save to inspect what
+training actually changed.
+
+![Actual next-token probabilities at an initial and later saved model](docs/screenshots/prompt-predictions-1440-dark.png)
+
+![One real attention head shown as a matrix and weighted token connections](docs/screenshots/prompt-attention-1440-dark.png)
+
+![The selected token's temporary representations inside the saved model](docs/screenshots/prompt-activations-1440-dark.png)
+
+[Narrow prediction view](docs/screenshots/prompt-predictions-390-light.png) ·
+[Narrow attention view](docs/screenshots/prompt-attention-390-light.png) ·
+[Narrow activation view](docs/screenshots/prompt-activations-390-light.png).
+These images use an authored small CPU model and actual selected input; the
+later state is a real snapshot, not an interpolated animation.
+
+Generation is a separate explicit action. Its recorded choices retain the
+input window, base chances and sampling settings. An input-dependent activation
+is temporary; the saved weight that helped calculate it stays unchanged during
+this inspection. Attention alone is not an explanation of reasoning.
+
+[Follow the diagrams and run the same prediction from a terminal](docs/follow-a-prediction.md).
+The second programme recalculates softmax and checks causal rows from exported
+numbers after the server stops.
+
+### Read measurements around a saved model
+
+**Model microscope → Training measurements** places selected-save markers on
+the existing loss, learning-rate, gradient, speed and resource charts. It names
+which readings came from the practice batch, a separate evaluation or a hardware
+sample. Missing historical measurements remain unavailable.
+
+![Training measurements at actual saved steps, with chart markers and separate evidence scopes](docs/screenshots/training-measurements-1440-dark.png)
+
+[Light desktop view](docs/screenshots/training-measurements-1440-light.png) ·
+[Narrow dark view](docs/screenshots/training-measurements-390-dark.png) ·
+[Narrow light view](docs/screenshots/training-measurements-390-light.png).
+
+For a new supported CPU GPT run, **Measure weight updates** records the actual
+before/after distance across unique parameters. This optional setting is off
+by default and its extra tensor memory appears in the training estimate. A
+large update is movement, not proof of improvement. Compare actual prediction
+and held-back loss measurements to assess the result.
+
+[Read the measurement scopes and train a small instrumented run by hand](docs/read-training-measurements.md).
+The guide explains the computer work, extra memory, perplexity and live timing
+estimate, with raw recorded fields and an offline calculation.
+
 ### Watch embedding rows change between real saves
 
 **Model microscope → Embedding maps** projects the selected saves' actual token

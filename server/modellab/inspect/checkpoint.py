@@ -42,6 +42,7 @@ MAX_MODEL_BYTES = 32 * 1024**2
 _ID = re.compile("[0-9a-f]{12}")
 _BUILD_FLAGS = ("use_position", "use_causal_mask", "use_residual", "use_layer_norm", "use_mlp", "tie_weights")
 T = TypeVar("T")
+P = TypeVar("P")
 
 
 class StateRequest(BaseModel):
@@ -502,20 +503,26 @@ def _public_read_errors():
                        "Check that its storage is connected and readable.", status=503) from error
 
 
-def _observe_selected(data_dir: Path, sources: tuple[Source, ...],
-                      measure: Callable[[RunStore, _Selection, Source], T]) -> tuple[T, ...]:
-    """Pin one or two states, measure each once, then recheck both before publication."""
+@contextmanager
+def _selected_sources(data_dir: Path, sources: tuple[Source, ...]):
+    """Select exact identities and recheck them after the caller assembles its result."""
     if not 1 <= len(sources) <= 2:
         raise ValueError("Select one or two saved steps.")
     with _public_read_errors():
         store = RunStore(data_dir)
         with storage.transfer_lock:
             selected = tuple(_select(store, source.run_id, source.request) for source in sources)
-        values = tuple(measure(store, item, source) for item, source in zip(selected, sources, strict=True))
+        yield store, selected
         with storage.transfer_lock:
             for item in selected:
                 _recheck(store, item)
-        return values
+
+
+def _observe_selected(data_dir: Path, sources: tuple[Source, ...],
+                      measure: Callable[[RunStore, _Selection, Source], T]) -> tuple[T, ...]:
+    """Pin one or two states, measure each once, then recheck both before publication."""
+    with _selected_sources(data_dir, sources) as (store, selected):
+        return tuple(measure(store, item, source) for item, source in zip(selected, sources, strict=True))
 
 
 def _observe(data_dir: Path, sources: tuple[Source, ...],
@@ -541,6 +548,51 @@ def observe(data_dir: Path, sources: tuple[Source, ...],
     """Synchronously admit and measure one or two exact steps, including across runs."""
     with admission() as admitted:
         return admitted(data_dir, sources, measure)
+
+
+def _observe_eval(
+    data_dir: Path, sources: tuple[Source, ...], *, max_archive_bytes: int,
+    prepare: Callable[[Manifest, ReadyTokeniser], P],
+    materialise: Callable[[GPT, dict[str, torch.Tensor]], GPT],
+    evaluate: Callable[[GPT, P, Callable[[], None]], T],
+    finish: Callable[[tuple[T, ...]], bytes], check_stop: Callable[[], None],
+) -> bytes:
+    """Calculate on disposable CPU eval models through trusted, request-local callbacks."""
+    if any(source.request.expected_revision is None or source.include_optimiser for source in sources):
+        raise LabError("prompt_source_incomplete", "Choose exact saved revisions for the prompt.",
+                       "Reopen the selected saved steps and calculate again.", status=409)
+
+    def run_arm(store, item):
+        check_stop()
+        with _checked_archive(store, item) as (checked, manifest, schema, tokeniser):
+            plan = prepare(manifest, tokeniser)
+            check_stop()
+            _recheck(store, item)
+            check_stop()
+            weights, _ = _checked_cpu_weights(checked)
+            model = materialise(schema, weights)
+        del checked, schema, weights, tokeniser
+        check_stop()
+        return evaluate(model, plan, check_stop)
+
+    check_stop()
+    with _selected_sources(data_dir, sources) as (store, selected):
+        if any(item.version[2] > max_archive_bytes for item in selected):
+            raise LabError("checkpoint_revision_unavailable", "A selected saved file exceeds the 32 MiB prompt limit.",
+                           "Reopen the saved steps and choose a smaller file.", status=413)
+        arms = tuple(run_arm(store, item) for item in selected)
+        check_stop()
+        raw = finish(arms)
+        check_stop()
+    check_stop()
+    return raw
+
+
+@contextmanager
+def evaluation_admission():
+    """Reserve the same saved-state slot before dispatching an exact evaluation."""
+    with admission():
+        yield _observe_eval
 
 
 def observe_embedding(data_dir: Path, source: Source, *, check_shape: Callable[[int, int], None],

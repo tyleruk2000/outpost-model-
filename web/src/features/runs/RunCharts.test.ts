@@ -12,14 +12,15 @@ describe("lossVerdict", () => {
   });
 
   it("describes close measured losses without claiming generalisation", () => {
-    expect(lossVerdict([evalRow(100, 2.1, 2.15)])).toContain("close together");
+    expect(lossVerdict([evalRow(100, 2.1, 2.15)])).toContain("0.050 nats per token above");
   });
 
-  it("describes a rise as possible overfitting and names the measured minimum", () => {
+  it("describes the measured rise and gap without diagnosing overfitting", () => {
     const verdict = lossVerdict([evalRow(500, 2, 1.9), evalRow(1000, 1, 2.2), evalRow(5000, 0.15, 4.37)]);
     expect(verdict).toContain("At step 5,000 the validation loss is 4.370");
     expect(verdict).toContain("lowest, 1.900, at step 500");
-    expect(verdict).toContain("may indicate overfitting");
+    expect(verdict).toContain("4.220 nats per token above");
+    expect(verdict).not.toContain("overfitting");
     expect(verdict).not.toContain("does best on new text");
   });
 });

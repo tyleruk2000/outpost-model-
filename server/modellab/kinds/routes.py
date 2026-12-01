@@ -13,6 +13,7 @@ from modellab.kinds.memory import gpt_memory, scratch_memory
 from modellab.tokenisers.store import ReadyTokeniser, read_ready_tokeniser
 from modellab.training.embedding_input import encoder_settings, resolve_embedding_inputs
 from modellab.training.loop import model_config
+from modellab.training.weight_updates import weight_update_budget
 from modellab.training.worker import resolve_device
 
 router = APIRouter()
@@ -104,5 +105,8 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
     device = resolve_device(body.config, parameters)
     memory = None
     if kind_id == "gpt" and vocab_size is not None and parameters is not None:
-        memory = gpt_memory(model_config(body.config, vocab_size), parameters, body.config["batch_size"], device)
+        measurement = (weight_update_budget(parameters, device)
+                       if body.config.get("measure_weight_updates") is True else None)
+        memory = gpt_memory(model_config(body.config, vocab_size), parameters, body.config["batch_size"], device,
+                            weight_update_measurement=measurement)
     return {"parameters": parameters, "device": device, "disk": disk, "data": data, "memory": memory}

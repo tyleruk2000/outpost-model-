@@ -23,7 +23,7 @@ is written at a time) and V is the vocabulary size.
 """
 
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import NotRequired, TypedDict
 
 import torch
@@ -66,6 +66,10 @@ class GenStep(TypedDict):
     cache_used: bool  # whether this step ran with the key-value cache
     computed_positions: int  # how many positions were run through the model
     reused_positions: int  # how many positions' keys and values came from the cache
+
+
+class NonFiniteDistribution(ValueError):
+    """An observed native choice has a non-finite score or probability."""
 
 
 def adjust(logits: Tensor, temperature: float, top_k: int | None) -> Tensor:
@@ -229,6 +233,7 @@ def generate(
     use_cache: bool = True,
     forced: dict[int, int] | None = None,
     record_draw: bool = False,
+    observe_decision: Callable[[GenStep, tuple[int, ...], Tensor, Tensor], None] | None = None,
 ) -> Iterator[GenStep]:
     """Continue the prompt `ids` by up to `max_new_tokens` tokens, one step at a time.
 
@@ -236,7 +241,9 @@ def generate(
     growing. The same model, prompt, settings and `seed` always give the same tokens,
     with or without the cache (up to rounding). `forced` maps a step index to a token
     id to take instead of the sampled one, to see where a different choice would have
-    led.
+    led. The optional synchronous observer receives the selected step, exact
+    pre-choice window, native logits and adjusted probabilities. It should
+    copy only the data its caller will retain.
     """
     if not ids:
         raise ValueError("Generation needs at least one token to start from.")
@@ -266,6 +273,8 @@ def generate(
 
         # 2. Reshape the probabilities with temperature and top-k.
         probs = adjust(logits, temperature, top_k)  # (V,)
+        if observe_decision is not None and (not bool(logits.isfinite().all()) or not bool(probs.isfinite().all())):
+            raise NonFiniteDistribution()
 
         # 3. Pick one. The random draw is made even when the token is forced, so the
         # draws for later steps are the same as they would have been without forcing.
@@ -290,5 +299,7 @@ def generate(
             draw.update(forced=index in forced, logit=float(logits[picked]), prob=float(probs[picked]),
                         base_prob=float(F.softmax(logits, dim=-1)[picked]))
             step["sampling_evidence"] = draw
+        if observe_decision is not None:
+            observe_decision(step, tuple(sequence[-model.config.block_size - 1:-1]), logits, probs)
         yield step
     # [/excerpt]

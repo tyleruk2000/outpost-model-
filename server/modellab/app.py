@@ -33,11 +33,12 @@ from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import TrustedHostMiddleware
 from modellab.inspect import (
-    model_debugger_routes, model_projections_routes, model_state_routes, model_target_routes,
+    model_debugger_routes, model_projections_routes, model_prompt_routes, model_state_routes, model_target_routes,
     model_tensor_routes, model_token_frequency_routes, neurons,
 )
 from modellab.inspect.model_debugger_host import make_capture_jobs
 from modellab.inspect.model_projections_host import make_projection_jobs
+from modellab.inspect.model_prompt_host import PromptWork
 from modellab.inspect.model_token_frequency_host import make_frequency_jobs
 from modellab.inspect import routes as inspect_routes
 from modellab.lab import Lab
@@ -74,8 +75,22 @@ def software_version():
 
 
 @system_router.get("/api/system")
-def system(request: Request) -> dict:
+def system(request: Request, response: Response) -> dict:
     state = request.app.state
+    active_run, queued, training_busy = state.worker.work_status()
+    inspections = {
+        "debugger": int(state.debugger_jobs.occupied),
+        "projections": int(state.projection_jobs.occupied),
+        "token_frequencies": int(state.token_frequency_jobs.occupied),
+        "prompt": int(state.prompt_work.occupied),
+    }
+    task_count = state.tasks.count(training=int(active_run is not None) + queued)
+    download_count = state.downloads.active_count if state.downloads is not None else 0
+    # These registers have separate locks. This describes observed activity and
+    # does not acquire any lease or issue permission to stop a changing system.
+    busy = bool(training_busy or task_count or download_count or any(inspections.values())
+                or state.ngram.busy() or state.recorder.activity_busy)
+    response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
         "access_token_required": state.network.enabled and state.network.require_access_token,
@@ -85,7 +100,8 @@ def system(request: Request) -> dict:
         "cpu_count": os.cpu_count(),
         "memory_bytes": psutil.virtual_memory().total,
         "free_disk_bytes": shutil.disk_usage(state.data_dir).free,
-        "activity": {"active_run": state.worker.active_run_id, "queued": len(state.worker.store.queue())},
+        "activity": {"active_run": active_run, "queued": queued, "tasks": task_count, "downloads": download_count,
+                     "inspections": inspections, "busy": busy},
         "device": pick_device(),
         "devices": available_devices(),
         "torch_version": torch.__version__,
@@ -237,6 +253,7 @@ def create_app(
     app.state.ngram = NgramService(data_dir)
     app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.projection_jobs = make_projection_jobs(data_dir)
+    app.state.prompt_work = PromptWork(data_dir)
     app.state.token_frequency_jobs = make_frequency_jobs(data_dir)
     app.state.recorder = RecorderService(data_dir, app.state.bus)
     roots = network.roots if network.enabled else None
@@ -300,6 +317,7 @@ def create_app(
     app.include_router(model_tensor_routes.router)
     app.include_router(model_debugger_routes.router)
     app.include_router(model_projections_routes.router)
+    app.include_router(model_prompt_routes.router)
     app.include_router(model_token_frequency_routes.router)
     app.include_router(chat_routes.router)
     app.include_router(source_routes.router)

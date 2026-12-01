@@ -61,6 +61,15 @@ describe("Train memory estimate", () => {
     expect(screen.getByTestId("estimate-disk")).toHaveTextContent("3.4 kB");
   });
 
+  it("adds the exact retained and scratch arrays for the optional weight measurement", () => {
+    const memory = { ...estimate.memory, training: { ...estimate.memory.training, device: "cpu" as const,
+      weight_update_measurement: { before_copy_bytes: 1000, scratch_bytes: 65536 } } };
+    renderWithApp(<MemoryEstimate memory={memory} disk={estimate.disk} kind="gpt" />);
+    expect(screen.getByText("Weight update measurement")).toBeVisible();
+    expect(screen.getByText(/holds 1,000 bytes of starting values and uses 65,536 bytes of working arrays/)).toBeVisible();
+    expect(screen.getByText("71 kB")).toBeVisible();
+  });
+
   it("does not display a cache amount for noncausal GPT", () => {
     const memory = { ...estimate.memory, inference: { device: "cpu" as const, weight_bytes: 1000 } };
     renderWithApp(<Estimate {...props} estimate={{ ...estimate, memory }} />);

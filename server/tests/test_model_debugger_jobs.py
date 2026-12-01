@@ -71,6 +71,14 @@ def completed(actual_capture, verify=lambda: None):
     return producer
 
 
+def assert_public_debugger_activity(lab, occupied):
+    activity = lab.client.get("/api/system").json()["activity"]
+    assert activity == {
+        "active_run": None, "queued": 0, "tasks": 0, "downloads": 0, "busy": occupied,
+        "inspections": {"debugger": int(occupied), "projections": 0, "token_frequencies": 0, "prompt": 0},
+    }
+
+
 def test_no_store_routes_consume_once_and_require_exact_source(actual_capture, make_jobs):
     start, capture = actual_capture
     checked = []
@@ -106,7 +114,7 @@ def test_no_store_routes_consume_once_and_require_exact_source(actual_capture, m
         assert invalid.status_code == 422 and invalid.headers["cache-control"] == "no-store"
 
 
-def test_cancel_while_working_keeps_slot_until_worker_has_released_admission(actual_capture):
+def test_cancel_while_working_keeps_slot_until_worker_has_released_admission(actual_capture, lab, monkeypatch):
     start, capture = actual_capture
     entered, release, closed = Event(), Event(), Event()
 
@@ -125,10 +133,14 @@ def test_cancel_while_working_keeps_slot_until_worker_has_released_admission(act
             closed.set()
 
     jobs = CaptureJobs(admit)
+    monkeypatch.setattr(lab.app.state, "debugger_jobs", jobs)
     try:
+        assert_public_debugger_activity(lab, False)
         pending = ticket(start, jobs.start(start))
         assert entered.wait(5)
+        assert_public_debugger_activity(lab, True)
         assert jobs.cancel(pending).phase == "cancelled"
+        assert_public_debugger_activity(lab, True)
         with pytest.raises(LabError) as busy:
             jobs.start(start)
         assert busy.value.code == "debugger_busy"
@@ -137,9 +149,10 @@ def test_cancel_while_working_keeps_slot_until_worker_has_released_admission(act
         release.set()
         jobs.shutdown(timeout=2)
     assert closed.is_set()
+    assert_public_debugger_activity(lab, False)
 
 
-def test_concurrent_claim_and_accepted_cancel_during_recheck_never_publish(actual_capture, make_jobs):
+def test_concurrent_claim_and_accepted_cancel_during_recheck_never_publish(actual_capture, make_jobs, lab, monkeypatch):
     start, _capture = actual_capture
     rechecking, release = Event(), Event()
 
@@ -148,12 +161,15 @@ def test_concurrent_claim_and_accepted_cancel_during_recheck_never_publish(actua
         assert release.wait(5)
 
     jobs = make_jobs(completed(actual_capture, verify))
+    monkeypatch.setattr(lab.app.state, "debugger_jobs", jobs)
     claim = ticket(start, jobs.start(start))
-    pause_until(lambda: jobs._job.phase == "ready")
+    pause_until(lambda: jobs._job.phase == "ready" and not jobs.occupied)
+    assert_public_debugger_activity(lab, False)
     with ThreadPoolExecutor(1) as audio:
         request = audio.submit(jobs.status, claim)
         try:
             assert rechecking.wait(5)
+            assert_public_debugger_activity(lab, True)
             assert jobs.status(claim).phase == "verifying"
             assert jobs.cancel(claim).phase == "cancelled"
             with pytest.raises(LabError) as busy:
@@ -163,6 +179,7 @@ def test_concurrent_claim_and_accepted_cancel_during_recheck_never_publish(actua
             release.set()
         result = request.result(5)
     assert result.phase == "cancelled" and result.capture is None
+    assert_public_debugger_activity(lab, False)
 
 
 def test_stale_ready_claim_rejects_archived_values(actual_capture, make_jobs):

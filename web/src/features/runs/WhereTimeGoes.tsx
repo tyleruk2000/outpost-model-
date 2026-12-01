@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { RunInfo, RunPhaseRow, TrainingPhase } from "../../api/types";
+import type { ChartMarker } from "../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { isActive } from "./queries";
 import { trainingDeviceName } from "./hardwareHelpers";
@@ -130,7 +131,7 @@ function MeasuredPhases({ rows, compact, completed }: { rows: RunPhaseRow[]; com
   </div>;
 }
 
-function PhaseData({ run, compact }: { run: RunInfo; compact: boolean }) {
+function PhaseData({ run, compact, selectedMarkers }: { run: RunInfo; compact: boolean; selectedMarkers?: ChartMarker[] | undefined }) {
   const query = usePhases(run.id);
   if (query.isPending) return <Loading label="Loading the phase timings" />;
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
@@ -140,15 +141,27 @@ function PhaseData({ run, compact }: { run: RunInfo; compact: boolean }) {
     const coverage = completed === null ? "" : `0 of ${number.format(completed)} completed steps have a recorded timing. `;
     return <Empty title="No completed timing interval" hint={coverage + "The lab writes an interval after up to ten steps, at a checkpoint or when a run stops after an update."} />;
   }
-  return <MeasuredPhases rows={query.data} compact={compact} completed={completed} />;
+  const rows = query.data;
+  return <>
+    {selectedMarkers?.map(marker => {
+      const interval = rows.find(row => row.start_step <= marker.x && row.step >= marker.x);
+      return <p key={marker.x}>{marker.label} {number.format(marker.x)}. {interval
+        ? `A recorded timing interval covers steps ${number.format(interval.start_step)}–${number.format(interval.step)}. Its durations describe the whole interval.`
+        : "No recorded training phase interval covers this step."}</p>;
+    })}
+    {run.config.measure_weight_updates === true && <p>The optimiser phase includes the optional weight measurement.</p>}
+    <MeasuredPhases rows={rows} compact={compact} completed={completed} />
+  </>;
 }
 
-export function WhereTimeGoes({ run, compact = false }: { run: RunInfo; compact?: boolean }) {
+export function WhereTimeGoes({ run, compact = false, selectedMarkers }: {
+  run: RunInfo; compact?: boolean; selectedMarkers?: ChartMarker[];
+}) {
   return <>
     {!compact && <TimingHeading title="Where the time goes" />}
     {run.kind === "embedding" ? <Empty title="No phase breakdown for this encoder"
       hint="Hardware shows the processor, memory and speed readings the lab recorded." />
-      : run.config.measure_phases === true ? <PhaseData run={run} compact={compact} />
+      : run.config.measure_phases === true ? <PhaseData run={run} compact={compact} selectedMarkers={selectedMarkers} />
       : <Empty title="Phase timing was off or unavailable for this run" hint="For a new GPT run, select Measure training phases under Where it runs on Train." />}
   </>;
 }

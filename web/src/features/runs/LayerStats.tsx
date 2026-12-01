@@ -9,7 +9,7 @@ import type { LayerStat, RunEvalRow } from "../../api/types";
 import { formatValue } from "../../components/chart";
 import { formatCount } from "../../components/format";
 import { Histogram } from "../../components/Histogram";
-import { LineChart } from "../../components/LineChart";
+import { LineChart, type ChartMarker } from "../../components/LineChart";
 
 /** Which part of the model a parameter belongs to, from its name (`model/gpt.py`). */
 export function partOf(name: string): string {
@@ -34,7 +34,9 @@ function defaultParameter(names: string[]): string | undefined {
   return names.find((name) => name.endsWith("attn.qkv.weight")) ?? names[0];
 }
 
-export const LayerStats = memo(function LayerStats({ evals }: { evals: RunEvalRow[] }) {
+export const LayerStats = memo(function LayerStats({ evals, selectedMarkers }: {
+  evals: RunEvalRow[]; selectedMarkers?: ChartMarker[];
+}) {
   const pickerId = useId();
   const sliderId = useId();
   const names = useMemo(() => evals[evals.length - 1]?.layers.map((layer) => layer.name) ?? [], [evals]);
@@ -53,16 +55,16 @@ export const LayerStats = memo(function LayerStats({ evals }: { evals: RunEvalRo
     });
     const grads = evals.flatMap((row) => {
       const layer = find(row);
-      return layer && layer.grad_norm !== null ? [{ x: row.step, y: layer.grad_norm }] : [];
+      return row.step > 0 && layer && layer.grad_norm !== null ? [{ x: row.step, y: layer.grad_norm }] : [];
     });
     return {
       weights: [{ name: "Weight norm", points: weights, colour: 1, dots: true }],
-      grads: [{ name: "Gradient norm", points: grads, colour: 7, dots: true }],
+      grads: [{ name: "Gradient norm after clipping", points: grads, colour: 7, dots: true }],
     };
   }, [evals, name]);
 
   if (evals.length === 0 || name === undefined) {
-    return <p className="run-chart__note">Weights and gradients are recorded at each evaluation; the first comes at the first evaluation.</p>;
+    return <p className="run-chart__note">An evaluation records each parameter’s weights and any gradient left by the preceding update. The initial weights have no preceding update.</p>;
   }
   const row = evals[index] as RunEvalRow;
   const layer = row.layers.find((item) => item.name === name);
@@ -107,9 +109,11 @@ export const LayerStats = memo(function LayerStats({ evals }: { evals: RunEvalRo
           />
         </div>
       </div>
+      <p className="run-chart__note">These charts show <code>{name}</code> when each evaluation was recorded.
+        The gradient is from the preceding training update, after any clipping. Evaluation leaves it unchanged.</p>
       <div className="run-chart-pair">
-        <LineChart series={series.weights} xLabel="Step" yLabel="Weight norm" markers={markers} labelMarkers={false} height={160} />
-        <LineChart series={series.grads} xLabel="Step" yLabel="Gradient norm" markers={markers} labelMarkers={false} logY height={160} />
+        <LineChart series={series.weights} xLabel="Step" yLabel="Weight norm" markers={markers} selectedMarkers={selectedMarkers} labelMarkers={false} height={160} />
+        <LineChart series={series.grads} xLabel="Step" yLabel="Gradient norm after clipping" markers={markers} selectedMarkers={selectedMarkers} labelMarkers={false} logY={!selectedMarkers} height={160} />
       </div>
       {layer ? (
         <div className="run-chart-pair">
@@ -118,11 +122,12 @@ export const LayerStats = memo(function LayerStats({ evals }: { evals: RunEvalRo
             <Histogram histogram={layer.weight_hist} label={`Weights of ${name} at step ${row.step}`} colour={1} />
           </div>
           <div className="layers__hist">
-            <h3 className="layers__hist-title">Gradients at step {formatCount(row.step)}</h3>
-            {layer.grad_hist ? (
-              <Histogram histogram={layer.grad_hist} label={`Gradients of ${name} at step ${row.step}`} colour={7} />
+            <h3 className="layers__hist-title">Gradient from the preceding update</h3>
+            {row.step > 0 && layer.grad_hist ? (
+              <Histogram histogram={layer.grad_hist} label={`Gradient of ${name} after clipping, update ending at step ${row.step}`} colour={7} />
             ) : (
-              <p className="run-chart__note">This parameter had no gradient at this step.</p>
+              <p className="run-chart__note">{row.step === 0 ? "The initial weights have no preceding update or gradient."
+                : "This parameter had no gradient in the preceding update."}</p>
             )}
           </div>
         </div>
@@ -137,7 +142,7 @@ function LayerTable({ layers, chosen, step, onChoose }: { layers: LayerStat[]; c
   return (
     <div className="table-scroll">
       <table className="data-table layers__table">
-        <caption className="visually-hidden">Every parameter's weight and gradient norms at step {step}</caption>
+        <caption className="visually-hidden">Parameter weight norms at evaluation step {step} and gradient norms from the preceding update</caption>
         <thead>
           <tr>
             <th scope="col">Parameter at step {formatCount(step)}</th>
@@ -145,7 +150,7 @@ function LayerTable({ layers, chosen, step, onChoose }: { layers: LayerStat[]; c
               Weight norm
             </th>
             <th scope="col" className="data-table__num">
-              Gradient norm
+              Preceding update's gradient norm after clipping
             </th>
           </tr>
         </thead>
@@ -163,7 +168,8 @@ function LayerTable({ layers, chosen, step, onChoose }: { layers: LayerStat[]; c
                 </span>
                 <span className="layers__value">{formatValue(layer.weight_norm)}</span>
               </td>
-              <td className="data-table__num">{layer.grad_norm === null ? "none" : formatValue(layer.grad_norm)}</td>
+              <td className="data-table__num">{step === 0 ? "No preceding update"
+                : layer.grad_norm === null ? "No gradient" : formatValue(layer.grad_norm)}</td>
             </tr>
           ))}
         </tbody>

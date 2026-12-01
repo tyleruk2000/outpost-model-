@@ -1,0 +1,59 @@
+.training-measurements,
+.training-measurements__detail-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.training-measurements p {
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+}
+
+.training-measurements__saves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-3);
+}
+
+.training-measurements__save,
+.training-measurements__detail {
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.training-measurements__save {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  border-inline-start: var(--space-1) solid var(--accent);
+}
+
+.training-measurements__save div + div,
+.training-measurements__detail-body {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.training-measurements__save h4 {
+  margin-block-end: var(--space-1);
+  font-size: var(--text-md);
+}
+
+.training-measurements__values {
+  margin-block: var(--space-1) 0;
+  padding-inline-start: var(--space-5);
+}
+
+.training-measurements__detail summary {
+  cursor: pointer;
+  font-weight: var(--weight-bold);
+}
+
+.training-measurements__detail[open] > summary {
+  margin-block-end: var(--space-3);
+}

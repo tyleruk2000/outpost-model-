@@ -19,7 +19,7 @@ from pathlib import Path
 from modellab.errors import LabError
 from .capture import CaptureStore, FREE_RESERVE_BYTES, ID, MAX_MANIFEST_BYTES, read_metadata
 from . import model_assets
-from .runtime import DockerRuntime, RuntimeFailure
+from .runtime import DockerRuntime, RuntimeFailure, capture_pair_observed
 from .worker import LIMIT, encode
 
 POLL_SECONDS = 0.3
@@ -184,6 +184,21 @@ class RecorderService:
 
     def _lease(self):
         return any(os.path.lexists(self.runtime.state / name) for name in ("active.json", "model-preparation.json"))
+
+    @property
+    def task_running(self) -> bool:
+        """Whether the board has a Recorder task, without reading its private details."""
+        with self._lock:
+            return self.operation is not None and self.operation["state"] == "running"
+
+    @property
+    def activity_busy(self) -> bool:
+        """Sample Recorder work without acquiring ownership, recovering or reading captures."""
+        with self._lock:
+            if (self._owner is None or self.handle or self.cleanup_error or self._lease() or self._exporting
+                    or self._thread is not None and self._thread.is_alive()):
+                return True
+            return not capture_pair_observed(self.runtime.state, self.runtime.capture_root)
 
     def reset_busy(self):
         with self._lock:

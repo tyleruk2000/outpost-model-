@@ -360,6 +360,13 @@ FIELDS: list[dict] = [
         group="Where it runs",
     ),
     _field(
+        "measure_weight_updates", "Measure weight updates", "switch", False, None, None,
+        "Record how far the model's weights move in each update.",
+        "Choose CPU and a model whose extra measurement arrays fit within 64 MiB.",
+        "The lab holds a copy of the weights and compares every value after each update.",
+        group="Where it runs",
+    ),
+    _field(
         "token_location_id", "Training token files", "text", "local", None, None,
         "Where to keep this run's encoded training and validation text.",
         "The lab data folder is the default.", "Reconnect the chosen folder to read its saved token files.",

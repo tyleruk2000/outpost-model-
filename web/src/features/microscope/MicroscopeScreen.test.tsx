@@ -546,3 +546,50 @@ it("keeps an embedding row pinned when the tensor catalogue reports a stale revi
   expect(screen.queryByRole("button", { name: "Show values" })).toBeNull();
   expect(fetch.mock.calls.filter(([path]) => path === "/api/model-tensors/catalogue")).toHaveLength(1);
 });
+
+describe("the prompt observation route", () => {
+  it("waits for both verified saves and opens attention without starting a calculation", async () => {
+    const user = userEvent.setup();
+    const compare = pending();
+    const { router, fetch } = setup(`${route}&step=0&compare=3&panel=layers`, [run()], init =>
+      body(init).step === 0 ? { body: saved(0) } : compare.reply);
+    const stage = await screen.findByRole("tabpanel", { name: "Transformer layers" });
+    expect(await screen.findByText(/Checking comparison step/)).toBeVisible();
+    expect(within(stage).queryByRole("link", { name: "Follow attention for your text" })).not.toBeInTheDocument();
+    await act(() => compare.resolve({ body: saved(3) }));
+    const link = await within(stage).findByRole("link", { name: "Follow attention for your text" });
+    expect(link).toHaveAttribute("href", `${route}&step=0&compare=3&panel=layers&view=prompt`);
+    link.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Follow an actual prediction" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "What to inspect" })).toHaveValue("attention");
+    expect(router.state.location.search).toContain("step=0&compare=3");
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/model-prompt/"))).toBe(false);
+  });
+
+  it("withholds the prompt form for a missing requested comparison", async () => {
+    const user = userEvent.setup();
+    const { fetch } = setup(`${route}&step=0&compare=8&view=prompt`, [run()]);
+    expect(await screen.findByRole("heading", { name: "Requested comparison unavailable" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Follow the input" })).not.toBeInTheDocument();
+    await user.selectOptions(secondary(), "");
+    expect(await screen.findByRole("button", { name: "Follow the input" })).toBeVisible();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/model-prompt/"))).toBe(false);
+  });
+});
+
+it("keeps the training measurements panel behind both verified saves", async () => {
+  const comparison = pending();
+  const endpoint = `/api/runs/${id}/metrics`;
+  const { router, fetch } = setup(`${route}&step=0&compare=3&view=metrics`, [run()], init =>
+    body(init).step === 0 ? { body: saved(0) } : comparison.reply, {
+    [endpoint]: { body: { steps: [], evals: [] } },
+  });
+  expect(await screen.findByText(/Checking comparison step/)).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Training measurements" })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.some(([url]) => url === endpoint)).toBe(false);
+  await act(() => comparison.resolve({ body: saved(3) }));
+  expect(await screen.findByRole("heading", { name: "Training measurements" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Compared saved step 3" })).toBeVisible();
+  expect(router.state.location.search).toBe(`?run=${id}&step=0&compare=3&view=metrics`);
+});

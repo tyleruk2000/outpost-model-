@@ -198,6 +198,14 @@ class DownloadService(DownloadRecords):
 
     # ------------------------------------------------------------ starting and controlling
 
+    @property
+    def active_count(self) -> int:
+        """Count pending transfers and workers that still have work to settle."""
+        with self._lock:
+            pending = {record["id"] for record in self._records.values()
+                       if record["state"] in ("queued", "running", "verifying")}
+            return len(pending | self._workers.keys())
+
     def reserve(self) -> int:
         """The free disk downloads (and dataset builds) always leave: `reserve_bytes`
         (1 GB), or three checkpoints of the run training now (or first in the queue) if

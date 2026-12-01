@@ -4,7 +4,7 @@ import type { Device, DiskEstimate, MemoryEstimate as MemoryEstimateData } from 
 import { formatBytes, formatCount } from "../../components/format";
 import "./MemoryEstimate.css";
 
-type Segment = { name: string; bytes: number; series: "weights" | "gradients" | "moments" | "cache" };
+type Segment = { name: string; bytes: number; series: "weights" | "gradients" | "moments" | "cache" | "measurement" };
 const DEVICE_LABEL: Record<Device, string> = { cpu: "CPU", mps: "MPS", cuda: "CUDA" };
 
 function MemoryStack({ segments, scale }: { segments: Segment[]; scale: number }) {
@@ -55,6 +55,7 @@ export function MemoryEstimate({ memory, disk, kind }: {
   kind: "gpt" | "embedding";
 }) {
   const { weights, training, inference } = memory;
+  const measurement = training.weight_update_measurement;
   const cache = inference.kv_cache;
   const trainingSegments: Segment[] = [
     { name: "Weights (FP32)", bytes: weights.bytes, series: "weights" },
@@ -62,9 +63,15 @@ export function MemoryEstimate({ memory, disk, kind }: {
     { name: "AdamW moments", bytes: training.adamw_moment_bytes, series: "moments" },
   ];
   const runtimeSegments: Segment[] = [{ name: "Weights (FP32)", bytes: inference.weight_bytes, series: "weights" }];
+  let trainingSubtotal = training.core_tensor_bytes;
+  if (measurement) {
+    const bytes = measurement.before_copy_bytes + measurement.scratch_bytes;
+    trainingSegments.push({ name: "Weight update measurement", bytes, series: "measurement" });
+    trainingSubtotal += bytes;
+  }
   if (cache) runtimeSegments.push({ name: "Key-value cache", bytes: cache.max_payload_bytes_per_sequence, series: "cache" });
   // Compare both working-memory bars on the same scale. The saved files have their own total.
-  const scale = Math.max(training.core_tensor_bytes, inference.weight_bytes + (cache?.max_payload_bytes_per_sequence ?? 0), 1);
+  const scale = Math.max(trainingSubtotal, inference.weight_bytes + (cache?.max_payload_bytes_per_sequence ?? 0), 1);
 
   return (
     <section className="memory-estimate" aria-label="Memory and saved files">
@@ -72,7 +79,9 @@ export function MemoryEstimate({ memory, disk, kind }: {
       <div className="memory-estimate__stage">
         <h4>Training on {DEVICE_LABEL[training.device]}</h4>
         <MemoryStack segments={trainingSegments} scale={scale} />
-        <p>Accounted subtotal <strong className="num">{formatBytes(training.core_tensor_bytes)}</strong></p>
+        <p>Accounted subtotal <strong className="num">{formatBytes(trainingSubtotal)}</strong></p>
+        {measurement && <p>The weight measurement holds {formatCount(measurement.before_copy_bytes)} bytes of starting values
+          and uses {formatCount(measurement.scratch_bytes)} bytes of working arrays. Allocator overhead is separate.</p>}
         {training.batch_ids_bytes !== null && (
           <p>Input and target IDs in one batch <span className="num">{formatBytes(training.batch_ids_bytes)}</span></p>
         )}

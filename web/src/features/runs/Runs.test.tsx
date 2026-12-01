@@ -189,6 +189,23 @@ describe("Runs list", () => {
 });
 
 describe("Run view", () => {
+  it("returns to the saved primary and comparison steps from Training measurements", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ checkpoints: [0, 3], snapshots: [2], steps_available: [0, 2, 3] }) } }));
+    renderAt(`/runs/${RUN_ID}?step=2&compare=0`);
+    expect(await screen.findByRole("link", { name: "Read training measurements at saved step 2" }))
+      .toHaveAttribute("href", `/microscope?run=${RUN_ID}&step=2&compare=0&view=metrics`);
+  });
+
+  it("reports a removed requested save and keeps a direct visit's latest-save default", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ checkpoints: [0, 3] }) } }));
+    const { unmount } = renderAt(`/runs/${RUN_ID}?step=2&compare=0`);
+    expect(await screen.findByText("The saved step requested for training measurements is unavailable.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Read training measurements at saved step/ })).not.toBeInTheDocument();
+    unmount();
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByRole("link", { name: "Read training measurements at saved step 3" }))
+      .toHaveAttribute("href", `/microscope?run=${RUN_ID}&step=3&view=metrics`);
+  });
   beforeEach(() => {
     fakeEventSource();
   });
@@ -287,8 +304,8 @@ describe("Run view", () => {
     fakeFetch(routes());
     renderAt(`/runs/${RUN_ID}`);
     const chart = await screen.findByRole("figure", { name: "Loss against step" });
-    expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Training loss (each step) 4.3 at step 2");
-    expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Validation loss 3.9 at step 2");
+    expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Update batch loss 4.3 at step 2");
+    expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Validation loss on held-back text 3.9 at step 2");
     await waitFor(() => expect(within(chart).getByText("ln 96 = 4.56")).toBeInTheDocument());
   });
 
@@ -307,13 +324,13 @@ describe("Run view", () => {
     fakeFetch(routes());
     renderAt(`/runs/${RUN_ID}`);
     const chart = await screen.findByRole("figure", { name: "Loss against step" });
-    const lines = () => chart.querySelector('path[data-series="Training loss (each step)"]')?.getAttribute("d")?.split("L").length;
+    const lines = () => chart.querySelector('path[data-series="Update batch loss"]')?.getAttribute("d")?.split("L").length;
     expect(lines()).toBe(2);
     act(() => {
       eventSources[0]?.emit(step(3, 4.05));
       eventSources[0]?.emit({ ...step(3, 4.05), run_id: "someoneelse1" });
     });
-    await waitFor(() => expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Training loss (each step) 4.05 at step 3"));
+    await waitFor(() => expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Update batch loss 4.05 at step 3"));
     expect(lines()).toBe(3);
     // The same step heard twice is drawn once.
     act(() => eventSources[0]?.emit(step(3, 4.05)));
@@ -413,7 +430,7 @@ describe("Run view", () => {
     const picker = await screen.findByRole("combobox", { name: "Parameter" });
     await user.selectOptions(picker, "tok_emb.weight");
     expect(screen.getByRole("img", { name: "Weights of tok_emb.weight at step 2" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Gradients of tok_emb.weight at step 2" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Gradient of tok_emb.weight after clipping, update ending at step 2" })).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: "Weight norm against step" })).toBeInTheDocument();
   });
 

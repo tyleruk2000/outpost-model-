@@ -217,3 +217,16 @@ manual finder, then compare search, cited answers and tool lookups.
 **The next level of understanding.** Work through vectors and matrices, probability, derivatives, numerical optimisation, dataset design and software testing. Reproduce a small result, explain its failure cases and measure a change. The code excerpts, NumPy examples and exercises in this repository are places to practise; the learning path is a foundation rather than a claim to cover all of AI.
 
 **Check your understanding.** Which parts of the lab’s method transfer to a classifier? Preparing examples, defining an objective, training, evaluating and using the result. Generating one text token after another is specific to this model’s task.
+
+## Follow one prediction and its training history
+
+After you have saved a small model, open [Follow a prediction](follow-a-prediction.md).
+Enter a short input, read its actual IDs, then compare its chances before and
+after training. Attention and activation diagrams follow the calculation inside
+those same saved weights. The guide's terminal programme prints actual arrays;
+its offline programme rebuilds the chances from the raw scores.
+
+Then read [Training measurements](read-training-measurements.md). Match a saved
+step to the readings around it and distinguish batch practice from held-back
+checks. The optional CPU measurement lets you compare actual optimiser movement
+with the prediction changes, without confusing a large update with improvement.

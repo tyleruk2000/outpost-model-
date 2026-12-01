@@ -13,9 +13,10 @@ import { memo, useMemo } from "react";
 import type { HardwareSummary, RunHardwareRow, RunInfo, RunStepRow } from "../../api/types";
 import type { Point } from "../../components/chart";
 import { byteUnit, formatBytes, formatCount } from "../../components/format";
-import { LineChart } from "../../components/LineChart";
+import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { formatDuration } from "../train/estimateHelpers";
 import { summariseSoFar, trainingDeviceName, useRunHardware } from "./hardwareHelpers";
 import { isActive } from "./queries";
@@ -26,8 +27,7 @@ const fineSizes = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
 const formatFine = (value: number) => fineSizes.format(value);
 const percents = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
-const CUDA_NO_USE =
-  "How busy the card is and its temperature come from NVIDIA's nvidia-smi program, which was not found or did not answer, so they are not shown.";
+const CUDA_NO_USE = "GPU utilisation is unavailable for these readings.";
 
 /**
  * What 100% means on this machine, and why a run that keeps PyTorch fully busy can
@@ -51,7 +51,7 @@ function points(rows: RunHardwareRow[], read: (row: RunHardwareRow) => number | 
   const found: Point[] = [];
   for (const row of rows) {
     const value = read(row);
-    if (value !== null && value !== undefined) found.push({ x: row.step, y: value / divisor });
+    if (value !== null && value !== undefined && Number.isFinite(value)) found.push({ x: row.step, y: value / divisor });
   }
   return found;
 }
@@ -136,10 +136,14 @@ export interface HardwareChartsProps {
   rows: RunHardwareRow[];
   steps: RunStepRow[];
   encoder?: boolean;
+  selectedMarkers?: ChartMarker[] | undefined;
+  recordedDevice?: string;
+  includeSpeed?: boolean;
 }
 
 /** The charts alone, from the readings and steps given. */
-export const HardwareCharts = memo(function HardwareCharts({ rows, steps, externalWeights, encoder = false }: HardwareChartsProps) {
+export const HardwareCharts = memo(function HardwareCharts({ rows, steps, externalWeights, encoder = false,
+  selectedMarkers, recordedDevice = "unknown", includeSpeed = true }: HardwareChartsProps) {
   const speed = useMemo(() => [{ name: "Tokens per second", points: steps.map((row) => ({ x: row.step, y: row.tokens_per_s })), colour: 4 }], [steps]);
   const processor = useMemo(() => [{ name: "Processor use", points: points(rows, (row) => row.cpu_percent), colour: 5 }], [rows]);
 
@@ -167,22 +171,23 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
   );
 
   const gpuKind = lastOf(rows, (row) => row.gpu?.kind);
-  const gpuNote = lastOf(rows, (row) => row.gpu?.note);
+  const gpuNote = lastOf(rows, row => row.gpu?.kind === gpuKind ? row.gpu?.note : undefined);
   const gpuTotal = lastOf(rows, (row) => row.gpu?.total_bytes);
   const gpuUnit = byteUnit(Math.max(gpuTotal ?? 0, largest(rows, (row) => row.gpu?.reserved_bytes ?? row.gpu?.allocated_bytes)));
   const gpuMemory = useMemo(
     () => [
       { name: "Held by tensors", points: points(rows, (row) => row.gpu?.allocated_bytes, gpuUnit.divisor), colour: 3 },
-      { name: "Set aside for the lab", points: points(rows, (row) => row.gpu?.reserved_bytes, gpuUnit.divisor), colour: 3, faint: true },
+      { name: gpuKind === "mps" ? "Held by Metal for the lab" : "Reserved by PyTorch",
+        points: points(rows, (row) => row.gpu?.reserved_bytes, gpuUnit.divisor), colour: 3, faint: true },
     ],
-    [rows, gpuUnit.divisor],
+    [rows, gpuKind, gpuUnit.divisor],
   );
   const gpuReferences = useMemo(() => {
     if (gpuTotal === null) return [];
     const label = gpuKind === "mps" ? `Metal's recommended most, ${formatBytes(gpuTotal)}` : `the card's memory, ${formatBytes(gpuTotal)}`;
     return [{ y: gpuTotal / gpuUnit.divisor, label }];
   }, [gpuTotal, gpuKind, gpuUnit.divisor]);
-  const gpuUse = useMemo(() => [{ name: "GPU busy", points: points(rows, (row) => row.gpu?.utilisation), colour: 6 }], [rows]);
+  const gpuUse = useMemo(() => [{ name: "Whole GPU busy", points: points(rows, (row) => row.gpu?.utilisation), colour: 6 }], [rows]);
   const hasGpuUse = (gpuUse[0]?.points.length ?? 0) > 0;
 
   const folderUnit = byteUnit(largest(rows, (row) => row.run_bytes));
@@ -197,13 +202,13 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
   return (
     <>
       <div className="run-chart-pair">
-        <div className="run-chart">
+        {includeSpeed && <div className="run-chart">
           <h3 className="hardware__title">Speed</h3>
-          <LineChart series={speed} xLabel="Step" yLabel="Tokens per second" height={170} />
-        </div>
+          <LineChart series={speed} xLabel="Step" yLabel="Tokens per second" selectedMarkers={selectedMarkers} height={170} />
+        </div>}
         <div className="run-chart">
           <h3 className="hardware__title">Processor</h3>
-          <LineChart series={processor} xLabel="Step" yLabel="Processor use (% of the whole machine)" height={170} />
+          <LineChart series={processor} xLabel="Step" yLabel="Processor use (% of the whole machine)" selectedMarkers={selectedMarkers} height={170} />
           <p className="run-chart__note">
             {processorNote(logical, physical, torchThreads)}
           </p>
@@ -212,23 +217,29 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
       <div className="run-chart-pair">
         <div className="run-chart">
           <h3 className="hardware__title">Memory</h3>
-          <LineChart series={memory} xLabel="Step" yLabel={`Memory (${memoryUnit.unit})`} references={memoryReferences} height={170} />
-          <p className="run-chart__note">The dashed line is all the machine's memory. A large part of what the lab's process holds is PyTorch and the lab itself, before any model.</p>
+          <LineChart series={memory} xLabel="Step" yLabel={`Memory (${memoryUnit.unit})`} references={memoryReferences}
+            selectedMarkers={selectedMarkers} height={170} />
+          <p className="run-chart__note">{memoryTotal !== null && "The dashed line is all the machine's memory. "}
+            The lab process holds PyTorch, model arrays and other work it is doing. Other processes use memory too.</p>
         </div>
         {gpuKind !== null ? (
           <div className="run-chart">
             <h3 className="hardware__title">GPU memory</h3>
-            <LineChart series={gpuMemory} xLabel="Step" yLabel={`GPU memory (${gpuUnit.unit})`} references={gpuReferences} height={170} />
+            <LineChart series={gpuMemory} xLabel="Step" yLabel={`GPU memory (${gpuUnit.unit})`} references={gpuReferences}
+              selectedMarkers={selectedMarkers} height={170} />
             <p className="run-chart__note">
               {gpuKind === "mps"
-                ? "On a Mac the GPU shares the machine's memory, so this is part of the memory beside it too. The dashed line is what Metal recommends one program use at most."
-                : "The dashed line is all the card's memory. PyTorch keeps memory it has freed set aside to use again, so what is set aside is above what tensors hold."}
+                ? "On a Mac the GPU shares the machine's memory. Memory held by Metal can include the tensors, so reading these counters separately avoids double-counting."
+                : "PyTorch's reserved memory includes the allocations its tensors are using."}
+              {gpuTotal !== null && (gpuKind === "mps" ? " The dashed line is Metal's recommended limit." : " The dashed line is all the card's memory.")}
             </p>
+            {gpuTotal === null && <p className="run-chart__note">GPU memory capacity was unavailable.</p>}
+            {!gpuMemory.some(series => series.points.length) && <p className="run-chart__note">GPU memory readings are unavailable.</p>}
           </div>
         ) : (
           <div className="run-chart">
             <h3 className="hardware__title">GPU memory</h3>
-            <p className="run-chart__note">This run trained on the CPU, so there is no GPU memory to show: the model lives in the memory beside this.</p>
+            <p className="run-chart__note">{recordedDevice === "cpu" ? "This run used the CPU for training." : "GPU memory readings are unavailable for this run."}</p>
           </div>
         )}
       </div>
@@ -236,10 +247,13 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
         <div className="run-chart">
           <h3 className="hardware__title">How busy the GPU was</h3>
           {hasGpuUse ? (
-            <LineChart series={gpuUse} xLabel="Step" yLabel="GPU busy (%)" height={150} />
+            <>
+              <LineChart series={gpuUse} xLabel="Step" yLabel="Whole GPU busy (%)" selectedMarkers={selectedMarkers} height={150} />
+              <p className="run-chart__note">This percentage measures the whole GPU, including work from other programs.</p>
+            </>
           ) : (
             <p className="run-chart__note hardware__missing" role="note">
-              {gpuKind === "mps" ? (gpuNote ?? "PyTorch has no way to ask how busy Apple's GPU is. macOS shows it in Activity Monitor: Window, then GPU History.") : CUDA_NO_USE}
+              {gpuNote ?? (gpuKind === "mps" ? "PyTorch has no way to ask how busy Apple's GPU is. macOS shows it in Activity Monitor: Window, then GPU History." : CUDA_NO_USE)}
             </p>
           )}
         </div>
@@ -247,13 +261,13 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
       <div className="run-chart-pair">
         <div className="run-chart">
           <h3 className="hardware__title">{folderLabel}</h3>
-          <LineChart series={folder} xLabel="Step" yLabel={`${folderLabel} (${folderUnit.unit})`} height={150} />
+          <LineChart series={folder} xLabel="Step" yLabel={`${folderLabel} (${folderUnit.unit})`} selectedMarkers={selectedMarkers} height={150} />
           <p className="run-chart__note">{externalWeights ? `Includes the local run records and the recorded size of weights on ${externalWeights}.`
             : encoder ? "The folder holds the run records and full checkpoints." : "The folder grows with each checkpoint and snapshot."} The dots are measurements taken every 30 seconds.</p>
         </div>
         <div className="run-chart">
           <h3 className="hardware__title">Free disk</h3>
-          <LineChart series={disk} xLabel="Step" yLabel={`Free disk (${diskUnit.unit})`} formatY={formatFine} height={150} />
+          <LineChart series={disk} xLabel="Step" yLabel={`Free disk (${diskUnit.unit})`} selectedMarkers={selectedMarkers} formatY={formatFine} height={150} />
           {encoder ? <p className="run-chart__note">Free space on {externalWeights ?? "the lab data drive"}, where the encoder saves its full checkpoints.</p>
             : <p className="run-chart__note">Free space on the disk holding {externalWeights ?? "Lab data folder"}, where this run saves its checkpoints and snapshots. Once it knows a checkpoint’s size, the lab warns below three checkpoints’ worth of space and requests a stop below two. The GPT tries to save any unsaved steps.</p>}
         </div>
@@ -266,16 +280,61 @@ export interface HardwareProps {
   run: RunInfo;
   /** The run's steps, for the speed; empty before the first. */
   steps: RunStepRow[];
+  selectedMarkers?: ChartMarker[];
+  includeSpeed?: boolean;
 }
 
-export function Hardware({ run, steps }: HardwareProps) {
+/** Keep same-step samples distinct and report neighbouring coordinates when no sample matches. */
+function HardwareReadings({ rows, marker }: { rows: RunHardwareRow[]; marker: ChartMarker }) {
+  let previous = Number.NEGATIVE_INFINITY;
+  let next = Number.POSITIVE_INFINITY;
+  const exact = [];
+  for (const row of rows) {
+    if (row.step === marker.x) exact.push(row);
+    else if (row.step < marker.x) previous = Math.max(previous, row.step);
+    else next = Math.min(next, row.step);
+  }
+  const found = exact.length ? exact : rows.filter(row => row.step === previous || row.step === next);
+  const heading = `Hardware readings for ${marker.label.toLowerCase()} ${formatCount(marker.x)}`;
+  const cell = (value: number | null | undefined) => value != null && Number.isFinite(value) ? String(value) : "Unavailable";
+  return <details className="run-chart__detail">
+    <summary>{heading}</summary>
+    <p>{exact.length ? "These readings were labelled with this step by the sampler."
+      : "There is no reading labelled with this step. The table shows any closest earlier and later samples."}</p>
+    <p>Each step is the last update reported when the sample was taken. The readings describe the lab process or machine at that instant.</p>
+    {found.length > 20 && <p>Showing the last 20 of {formatCount(found.length)} samples at these steps.</p>}
+    <TableScroll label={heading}>
+      <table className="data-table">
+        <caption className="visually-hidden">{heading}</caption>
+        <thead><tr>{["Measured step", "Unix time (s)", "Session", "Process CPU (%)", "Process RSS (bytes)",
+          "Available system RAM (bytes)", "Total system RAM (bytes)", "GPU tensors (bytes)", "GPU reserved or driver (bytes)", "Whole GPU busy (%)"]
+          .map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{found.slice(-20).map((row, index) => <tr key={`${row.session}-${row.t}-${index}`}>
+          <th scope="row">{formatCount(row.step)}</th>
+          <td className="num">{cell(row.t)}</td>
+          <td>{row.session ?? "Unavailable"}</td>
+          <td className="num">{cell(row.cpu_percent)}</td>
+          <td className="num">{cell(row.rss_bytes)}</td>
+          <td className="num">{cell(row.system_free_bytes)}</td>
+          <td className="num">{cell(row.system_total_bytes)}</td>
+          <td className="num">{cell(row.gpu?.allocated_bytes)}</td>
+          <td className="num">{cell(row.gpu?.reserved_bytes)}</td>
+          <td className="num">{cell(row.gpu?.utilisation)}</td>
+        </tr>)}</tbody>
+      </table>
+    </TableScroll>
+  </details>;
+}
+
+export function Hardware({ run, steps, selectedMarkers, includeSpeed = true }: HardwareProps) {
   const hardware = useRunHardware(run.id);
   const encoder = run.kind === "embedding";
   const live = isActive(run);
   const placed = typeof run.config.checkpoint_location_id === "string" && run.config.checkpoint_location_id !== "local";
   const externalWeights = placed ? String(run.config.checkpoint_location_name || run.config.checkpoint_location_id) : null;
   const rows = hardware.data;
-  const device = typeof run.config.device === "string" && run.config.device !== "auto" ? run.config.device : (lastOf(rows ?? [], (row) => row.gpu?.kind) ?? "cpu");
+  const device = run.hardware_summary?.device ?? lastOf(rows ?? [], row => row.gpu?.kind)
+    ?? (run.config.device === "cpu" && rows?.length ? "cpu" : "unknown");
   const summary = useMemo(
     () => (!live && run.hardware_summary ? run.hardware_summary : summariseSoFar(
             rows ?? [],
@@ -306,7 +365,9 @@ export function Hardware({ run, steps }: HardwareProps) {
       <>
         {hardware.isError ? <ErrorState error={hardware.error} retry={() => void hardware.refetch()} /> : null}
         <Figures summary={summary} live={live} rows={rows} encoder={encoder} />
-        <HardwareCharts rows={rows} steps={steps} externalWeights={externalWeights} encoder={encoder} />
+        <HardwareCharts rows={rows} steps={steps} externalWeights={externalWeights} encoder={encoder}
+          selectedMarkers={selectedMarkers} recordedDevice={device} includeSpeed={includeSpeed} />
+        {selectedMarkers?.map(marker => <HardwareReadings key={marker.x} rows={rows} marker={marker} />)}
       </>
     );
   }

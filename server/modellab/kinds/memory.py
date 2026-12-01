@@ -24,11 +24,14 @@ def _fp32_memory(parameters: int, device: str, *, batch_ids_bytes: int | None = 
     }
 
 
-def gpt_memory(architecture: GPTConfig, parameters: int, batch_size: int, device: str) -> dict:
+def gpt_memory(architecture: GPTConfig, parameters: int, batch_size: int, device: str,
+               *, weight_update_measurement: dict[str, int] | None = None) -> dict:
     """The named training arrays and nominal cache payload for a proposed GPT."""
     context = architecture.block_size
     # A batch holds two (B, T) int64 matrices: input IDs and next-token target IDs.
     result = _fp32_memory(parameters, device, batch_ids_bytes=2 * batch_size * context * INT64_BYTES)
+    if weight_update_measurement is not None:
+        result["training"]["weight_update_measurement"] = weight_update_measurement
     if architecture.use_causal_mask:
         # One sequence in each layer retains keys and values, each with width
         # n_embd across all heads. Actual backing storage and temporaries can differ.

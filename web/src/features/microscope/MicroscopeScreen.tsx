@@ -27,6 +27,7 @@ const LEDE = "Open one saved model and follow what happens from text to a weight
 const viewLabels = {
   architecture: "Architecture", tensors: "Saved tensors", targets: "Training data and targets",
   "token-frequencies": "Token frequencies", embeddings: "Embedding maps", debugger: "Training debugger",
+  prompt: "Prompt inspector", metrics: "Training measurements",
 };
 const ArchitecturePanel = lazy(() => import("./architecture/ArchitecturePanel").then(module => ({ default: module.ArchitecturePanel })));
 const TargetPanel = lazy(() => import("./targets/TargetPanel").then(module => ({ default: module.TargetPanel })));
@@ -34,6 +35,13 @@ const TokenFrequencyPanel = lazy(() => import("./tokenFrequencies/TokenFrequency
   .then(module => ({ default: module.TokenFrequencyPanel })));
 const EmbeddingsPanel = lazy(() => import("./embeddings/EmbeddingsPanel").then(module => ({ default: module.EmbeddingsPanel })));
 const DebuggerPanel = lazy(() => import("./debugger/DebuggerPanel").then(module => ({ default: module.DebuggerPanel })));
+const PromptPanel = lazy(() => import("./prompt/PromptPanel").then(module => ({ default: module.PromptPanel })));
+const TrainingMeasurementsPanel = lazy(() => import("./metrics/TrainingMeasurementsPanel")
+  .then(module => ({ default: module.TrainingMeasurementsPanel })));
+const promptStages = {
+  ids: "Follow these tokens into a prediction", embeddings: "Follow your token lookup",
+  layers: "Follow attention for your text", predictions: "Follow a prediction from your text",
+} as const;
 
 const privateRefusal: PrivateModelWarning = {
   code: "private_training_data", dataset_id: "", dataset_name: "",
@@ -197,6 +205,11 @@ function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, v
     ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "architecture" })}` : undefined;
   const frequencyPath = canInspectSave && stage === "tokeniser"
     ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "token-frequencies" })}` : undefined;
+  const promptLabel = promptStages[stage as keyof typeof promptStages];
+  const promptLink = canInspectSave && promptLabel ? {
+    label: promptLabel,
+    path: `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "prompt" })}`,
+  } : undefined;
   return <MicroscopeSelectionContext.Provider value={selection}>
     {!progress && <Loading label="Checking selected saved step" />}
     {primaryResult && "error" in primaryResult &&
@@ -210,7 +223,7 @@ function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, v
     {view === undefined
       ? <>
         <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run}
-          architecturePath={architecturePath} frequencyPath={frequencyPath} />
+          architecturePath={architecturePath} frequencyPath={frequencyPath} promptLink={promptLink} />
         {primary && comparison && <SavedComparison run={run} primary={primary.manifest} comparison={comparison.manifest} />}
         {primary && <SavedSources key={primary.selection.revision} primary={primary} comparison={comparison} />}
       </>
@@ -224,6 +237,10 @@ function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, v
         {view === "embeddings" && <EmbeddingsPanel {...actions} openTensorRow={openTensorRow} pinStep={pinStep}
           availableSteps={savedSteps(run).map(saved => ({ step: saved, label: stepTitle(run, saved) }))} />}
         {view === "debugger" && <DebuggerPanel {...actions} />}
+        {view === "prompt" && <PromptPanel {...actions} architecture={primary.manifest.architecture}
+          initialView={stage === "layers" ? "attention" : stage === "embeddings" ? "activations" : "prediction"} />}
+        {view === "metrics" && <TrainingMeasurementsPanel run={run} step={primary.manifest.step}
+          comparisonStep={comparison?.manifest.step} vocabSize={primary.manifest.architecture.vocab_size} />}
       </Suspense>}
   </MicroscopeSelectionContext.Provider>;
 }

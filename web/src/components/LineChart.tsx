@@ -47,6 +47,8 @@ export interface LineChartProps {
   logY?: boolean;
   /** Vertical lines at these x values (checkpoints, evaluations). */
   markers?: ChartMarker[];
+  /** Saved selections get their own style and can be read even between data points. */
+  selectedMarkers?: ChartMarker[] | undefined;
   /** Write the markers' labels on the chart (when there are few); the readout names them either way. */
   labelMarkers?: boolean;
   /** Horizontal dashed lines at these y values, labelled (a baseline, a limit). */
@@ -85,6 +87,7 @@ export function asideLabelYs(ys: number[]): number[] {
 const DEFAULT_WIDTH = 640;
 /** Marker labels are drawn only when there are this few; otherwise the readout names them. */
 const MAX_MARKER_LABELS = 6;
+const NO_MARKERS: ChartMarker[] = [];
 const integers = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
 function defaultFormatX(value: number): string {
@@ -109,8 +112,8 @@ function useWidth(fallback: number) {
 }
 
 /** Every x value of every series, sorted, each once: the places the cursor can stop. */
-function allXs(series: ChartSeries[]): number[] {
-  let xs: number[] = [];
+function allXs(series: ChartSeries[], markers: ChartMarker[]): number[] {
+  let xs = [...new Set(markers.map(marker => marker.x))].sort((a, b) => a - b);
   // Each series is sorted by x, so merging them one by one keeps the result sorted
   // in linear time: this runs on every redraw of a live chart.
   for (const one of series) {
@@ -148,6 +151,7 @@ export function LineChart({
   logX = false,
   logY = false,
   markers: allMarkers = [],
+  selectedMarkers = NO_MARKERS,
   labelMarkers = true,
   references = [],
   referenceLabelsAside = false,
@@ -164,15 +168,18 @@ export function LineChart({
   const plotHeight = Math.max(40, height - MARGIN.top - MARGIN.bottom);
   const name = `${yLabel} against ${xLabel.toLowerCase()}`;
 
-  // A log axis cannot show zero or less, so such points are left out of it.
+  // A log y-axis changes what can be drawn, while the readout keeps measured values.
+  const readable = useMemo(
+    () => logX ? series.map(one => ({ ...one, points: one.points.filter(point => point.x > 0) })) : series,
+    [series, logX],
+  );
   const shown = useMemo(
-    () => (logX || logY ? series.map(one => ({
-      ...one, points: one.points.filter(point => (!logX || point.x > 0) && (!logY || point.y > 0)),
-    })) : series),
-    [series, logX, logY],
+    () => logY ? readable.map(one => ({ ...one, points: one.points.filter(point => point.y > 0) })) : readable,
+    [readable, logY],
   );
   const markers = useMemo(() => logX ? allMarkers.filter(marker => marker.x > 0) : allMarkers, [allMarkers, logX]);
-  const xs = useMemo(() => allXs(shown), [shown]);
+  const selected = useMemo(() => logX ? selectedMarkers.filter(marker => marker.x > 0) : selectedMarkers, [selectedMarkers, logX]);
+  const xs = useMemo(() => allXs(readable, selected), [readable, selected]);
 
   const scales = useMemo(() => {
     const [x0, x1] = extent([...xs, ...markers.map((marker) => marker.x)]);
@@ -222,7 +229,7 @@ export function LineChart({
   const colourOf = (one: ChartSeries, index: number) => `var(--series-${one.colour ?? index + 1})`;
 
   const nearestAt = (x: number) =>
-    shown.map((one) => {
+    readable.map((one) => {
       const index = nearestIndex(one.points, x);
       return index === -1 ? null : (one.points[index] as Point);
     });
@@ -267,14 +274,24 @@ export function LineChart({
   let readout = "";
   const cursorPoints = cursor === null ? [] : nearestAt(cursor);
   if (cursor !== null) {
-    const parts = shown.flatMap((one, index) => {
+    const parts = readable.flatMap((one, index) => {
       const point = cursorPoints[index];
       if (!point) return [];
       const where = point.x === cursor ? "" : ` at ${xLabel.toLowerCase()} ${formatX(point.x)}`;
-      return [`${one.name} ${formatY(point.y)}${where}`];
+      const scale = logY && point.y <= 0 ? " (cannot be plotted on a log scale)" : "";
+      return [`${one.name} ${formatY(point.y)}${where}${scale}`];
     });
+    const saved = selected.filter((marker) => marker.x === cursor).map((marker) => marker.label);
     const here = markers.filter((marker) => marker.x === cursor).map((marker) => marker.label);
-    readout = `${xLabel} ${formatX(cursor)}: ${parts.join(", ")}${here.length ? `; ${here.join(", ")}` : ""}`;
+    const where = `${xLabel} ${formatX(cursor)}`;
+    if (saved.length) {
+      const detail = cursorPoints.some(point => point?.x === cursor)
+        ? parts.join(", ")
+        : `No measurement at this step.${parts.length ? ` Nearby: ${parts.join(", ")}` : ""}`;
+      readout = `${where}: ${saved.join(", ")}. ${detail}`;
+    } else {
+      readout = `${where}: ${parts.join(", ")}${here.length ? `; ${here.join(", ")}` : ""}`;
+    }
   }
 
   const path = (points: Point[]) =>
@@ -317,24 +334,22 @@ export function LineChart({
             <text className="chart__label" x={plotWidth} y={plotHeight + 30} textAnchor="end">
               {xLabel}
             </text>
-            {markers.map((marker) => (
-              <g key={`m${marker.x}${marker.label}`} className="chart__marker" transform={`translate(${toX(marker.x).toFixed(1)},0)`}>
+            {[...markers.filter(marker => !selected.some(save => save.x === marker.x)), ...selected].map((marker) => {
+              const index = selected.indexOf(marker);
+              const saved = index !== -1;
+              const right = toX(marker.x) > plotWidth * 0.75;
+              return <g key={`m${marker.x}${marker.label}`} className={`chart__marker${saved ? " chart__marker--selected" : ""}`}
+                transform={`translate(${toX(marker.x).toFixed(1)},0)`}>
                 <title>{`${marker.label}, ${xLabel.toLowerCase()} ${formatX(marker.x)}`}</title>
                 <line y1={0} y2={plotHeight} />
-                {labelMarkers && markers.length <= MAX_MARKER_LABELS ? (
+                {saved || (labelMarkers && markers.length <= MAX_MARKER_LABELS) ? (
                   // Labels near the right edge run leftwards, so they are not cut off.
-                  toX(marker.x) > plotWidth * 0.75 ? (
-                    <text x={-3} y={9} textAnchor="end">
-                      {marker.label}
-                    </text>
-                  ) : (
-                    <text x={3} y={9}>
-                      {marker.label}
-                    </text>
-                  )
+                  <text x={right ? -3 : 3} y={9 + Math.max(0, index) * 12} textAnchor={right ? "end" : "start"}>
+                    {marker.label}
+                  </text>
                 ) : null}
-              </g>
-            ))}
+              </g>;
+            })}
             {references
               .filter((reference) => !logY || reference.y > 0)
               .map((reference) => (
@@ -386,7 +401,7 @@ export function LineChart({
               <g className="chart__cursor">
                 <line x1={toX(cursor)} x2={toX(cursor)} y1={0} y2={plotHeight} />
                 {cursorPoints.map((point, index) =>
-                  point ? (
+                  point && (!logY || point.y > 0) ? (
                     <circle
                       key={(shown[index] as ChartSeries).name}
                       cx={toX(point.x)}
@@ -418,7 +433,7 @@ export function LineChart({
       <figcaption className="chart__caption">
         <span className="chart__y-label">{yLabel}</span>
         <ul className="chart__legend" aria-label="Latest values">
-          {shown.map((one, index) => {
+          {readable.map((one, index) => {
             const last = one.points[one.points.length - 1];
             return (
               <li key={one.name} className="chart__legend-item">
@@ -432,6 +447,7 @@ export function LineChart({
                 {last ? (
                   <>
                     {one.name} <span className="num">{formatY(last.y)}</span> at {xLabel.toLowerCase()} {formatX(last.x)}
+                    {logY && last.y <= 0 ? " (cannot be plotted on a log scale)" : ""}
                   </>
                 ) : (
                   <>{one.name}: none yet</>

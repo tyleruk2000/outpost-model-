@@ -35,7 +35,8 @@ def test_reports_step_eval_and_checkpoint_rows(ctx_factory):
 
     steps = of_type(rows, "run.step")
     assert [row["step"] for row in steps] == list(range(1, 41))
-    assert set(steps[0]) == {"type", "run_id", "step", "loss", "lr", "grad_norm", "tokens_per_s"}
+    assert set(steps[0]) == {"type", "run_id", "step", "loss", "lr", "grad_norm", "grad_clip",
+                            "input_tokens", "step_duration_s", "tokens_per_s"}
     assert steps[0]["run_id"] == ctx.run.id
     # Step n uses lr_at(n), so even the first update moves the weights.
     config = ctx.run.config

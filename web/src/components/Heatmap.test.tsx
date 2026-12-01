@@ -65,6 +65,16 @@ describe("Heatmap", () => {
     expect(painted.map((cell) => cell.colour)).toEqual(["#0000aa", "#777777", "#aa0000"]);
   });
 
+  it("can shorten the legend without changing exact cell values", () => {
+    fakeCanvas();
+    const value = 0.123456789;
+    render(<Heatmap label="Attention" values={[[value]]} domain={[0, 1]} curve="sqrt"
+      formatValue={String} formatLegendValue={number => `${Number((100 * number).toFixed(1))}%`} />);
+    expect(screen.getByRole("img", { name: /Colour scale/ })).toHaveAccessibleName(/up to 1.6%.*up to 100%/);
+    fireEvent.keyDown(screen.getByRole("group", { name: /Attention/ }), { key: "ArrowRight" });
+    expect(screen.getByTestId("heatmap-readout")).toHaveTextContent(String(value));
+  });
+
   it("can reserve the neutral diverging colour for exact zero", () => {
     const painted = fakeCanvas();
     document.documentElement.style.setProperty("--diverge-neg-1", "#ddddff");

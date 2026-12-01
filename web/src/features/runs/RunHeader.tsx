@@ -14,6 +14,8 @@ import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { ArchiveNotice } from "../storage/ArchiveNotice";
+import { RecentWork } from "../microscope/metrics/RecentWork";
+import { useRecentUpdates } from "../microscope/metrics/recentUpdates";
 import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
@@ -60,6 +62,8 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const retry = typeof run.config.learning_rate === "number" ? retryRate(run.config.learning_rate, rateMinimum) : null;
   // Set when Stop is accepted: the run saves a checkpoint before it stops.
   const [stopAsked, setStopAsked] = useState(false);
+  const recent = useRecentUpdates(run.id, run.status === "running" && !stopAsked);
+  const speed = recent.at(-1)?.tokens_per_s;
   const action = useMutation({
     mutationKey: runActionKey(run.id),
     mutationFn: (name: RunAction) => runAction(run.id, name),
@@ -106,9 +110,11 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
             step {formatCount(step)} of {formatCount(run.total_steps)}
           </span>
         </span>
-        {latest && active ? <span className="run-header__speed num">{speeds.format(latest.tokens_per_s)} tokens/s</span> : null}
+        {speed !== undefined && Number.isFinite(speed) && speed > 0
+          ? <span className="run-header__speed num">{speeds.format(speed)} tokens/s</span> : null}
         {stopAsked && active ? <span className="run-header__note">Saving a checkpoint, then stopping…</span> : null}
       </div>
+      {!stopAsked && <RecentWork run={run} updates={recent} />}
       {removed.length > 0 ? (
         <p className="run-header__removed">
           Built with parts removed: {removed.join(", ")}. See Break it on the Train screen for what each leaves out.

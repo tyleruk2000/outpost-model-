@@ -139,3 +139,30 @@ it("spaces powers of ten equally along a logarithmic rank axis and keeps the ran
   expect(xs[1]! - xs[0]!).toBeCloseTo(xs[2]! - xs[1]!, 1);
   expect(container.querySelector(".chart__legend")).toHaveTextContent("1 at rank 100");
 });
+
+it("keeps selected saved steps keyboard-readable without moving nearby data", async () => {
+  const user = userEvent.setup();
+  const { container } = render(<LineChart xLabel="Step" yLabel="Loss" series={[validation]}
+    selectedMarkers={[{ x: 0, label: "Saved step" }, { x: 3, label: "Compared save" }]} />);
+  const plot = screen.getByRole("group", { name: /loss against step/i });
+  act(() => plot.focus());
+  await user.keyboard("{Home}");
+  expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 0: Saved step. No measurement at this step. Nearby: Validation loss 4.1 at step 2");
+  await user.keyboard("{ArrowRight}{ArrowRight}");
+  expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 3: Compared save. No measurement at this step. Nearby: Validation loss 4.1 at step 2");
+  expect(container.querySelectorAll(".chart__marker--selected")).toHaveLength(2);
+});
+
+it.each([false, true])("announces a measured zero at the selected step with log scale %s", async (logY) => {
+  const user = userEvent.setup();
+  const zero = { name: "Batch loss", points: [{ x: 2, y: 0 }, { x: 3, y: 1 }], dots: true };
+  const { container } = render(<LineChart xLabel="Step" yLabel="Loss" series={[zero]} logY={logY}
+    selectedMarkers={[{ x: 2, label: "Selected save" }]} />);
+  act(() => screen.getByRole("group", { name: /loss against step/i }).focus());
+  await user.keyboard("{Home}");
+  const readout = screen.getByTestId("chart-readout");
+  expect(readout).toHaveTextContent("Step 2: Selected save. Batch loss 0");
+  expect(readout).not.toHaveTextContent("No measurement");
+  if (logY) expect(readout).toHaveTextContent("cannot be plotted on a log scale");
+  expect(container.querySelectorAll(".chart__dot")).toHaveLength(logY ? 1 : 2);
+});

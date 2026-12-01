@@ -1,0 +1,202 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError } from "../../../api/client";
+import { MicroscopeSelectionContext } from "../selection";
+import { PromptPanel } from "./PromptPanel";
+import { generatePrompt, type GeneratePrompt, type ObservePrompt, type Piece, type PromptGeneration, type PromptObservation } from "./promptApi";
+
+const source = { runId: "0123456789ab", step: 0, revision: "a".repeat(64), confirmPrivate: true };
+const timeout = 15 * 60 * 1000;
+const unknown: Piece = { id: 0, text: "�", kind: "unknown", bytes_hex: null };
+const partial: Piece = { id: 195, text: "�", kind: "partial_utf8", bytes_hex: "c3" };
+
+function evidence(piece: Piece = unknown): PromptObservation {
+  return {
+    version: 1, mode: "cpu_eval_uncached", dtype: "float32",
+    input: { kind: "text", ids: [piece.id], pieces: [piece], first: 0, total: 1,
+      position: 0, absolute_position: 0, inspector_crop: 0 },
+    primary: {
+      source: {
+        run_id: source.runId, step: source.step, revision: source.revision, format: "checkpoint",
+        tokeniser: { id: source.runId, type: piece.kind === "partial_utf8" ? "bpe" : "char", sha256: "b".repeat(64) },
+        architecture: { n_layer: 1, n_head: 1, n_embd: 1, block_size: 4, vocab_size: 256, dropout: 0.1,
+          use_position: false, use_causal_mask: true, use_residual: true, use_layer_norm: true, use_mlp: true, tie_weights: true },
+      },
+      embedding: { token: [1], position: null, combined: [1] },
+      evidence: { kind: "prediction", logits: Array(256).fill(0), probabilities: Array(256).fill(1 / 256), top: [piece] },
+    },
+    comparison: null,
+    candidates: { ids: [piece.id], pieces: [piece], primary_omitted_mass: 255 / 256, comparison_omitted_mass: null },
+  };
+}
+
+function generated(piece: Piece = unknown): PromptGeneration {
+  const from = evidence(piece);
+  return {
+    version: 1, mode: "cpu_eval_uncached", dtype: "float32", source: from.primary.source, input: from.input,
+    settings: { mode: "sample", steps: 1, seed: "71", temperature: 0.7, top_k: 4 },
+    accumulated_ids: [piece.id, piece.id],
+    steps: [{ index: 0, ids: [piece.id], first: 0, total: 1, token: piece,
+      logits: Array(256).fill(0), probabilities: Array(256).fill(1 / 256), adjusted: Array(256).fill(1 / 256),
+      selected_probability: 1 / 256, selected_base_probability: 1 / 256,
+      draw: { point: 0.1, lower: 0, upper: 1, sampled_id: piece.id }, candidates: [piece] }],
+  };
+}
+
+function panel(read: ObservePrompt, generate?: GeneratePrompt, onReopen?: (step: number) => void) {
+  return render(<MemoryRouter><MicroscopeSelectionContext.Provider value={{ primary: source }}>
+    <PromptPanel read={read} generate={generate} onReopen={onReopen} />
+  </MicroscopeSelectionContext.Provider></MemoryRouter>);
+}
+const text = () => screen.getByRole("textbox", { name: "Text for the model" });
+
+async function submit() {
+  fireEvent.change(text(), { target: { value: "Authored private prompt" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Follow the input" })));
+}
+
+async function generateOnce() {
+  fireEvent.change(screen.getByRole("combobox", { name: "Choose how to generate" }), { target: { value: "sample" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generate pieces" })));
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("submitted prompt expiry", () => {
+  it.each(["stopped", "failed", "control edit", "working"] as const)("expires the original input after %s", async state => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const read: ObservePrompt = (_pair, _body, stop) => {
+      signal = stop;
+      if (state === "failed") return Promise.reject(new ApiError({ status: 503, code: "prompt_timeout", message: "Timed out." }));
+      if (state === "control edit") return Promise.resolve(evidence());
+      return new Promise(() => {});
+    };
+    panel(read);
+    await submit();
+    expect(text()).toHaveValue("Authored private prompt");
+    if (state === "stopped") fireEvent.click(screen.getByRole("button", { name: "Stop reading" }));
+    if (state === "failed") expect(screen.getByRole("alert")).toHaveTextContent("Timed out.");
+    if (state === "control edit") {
+      expect(screen.getByRole("heading", { name: "Scores and chances" })).toBeVisible();
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Token position" }), { target: { value: "0" } });
+    }
+    act(() => vi.advanceTimersByTime(timeout - 1));
+    expect(text()).toHaveValue("Authored private prompt");
+    act(() => vi.advanceTimersByTime(1));
+    expect(text()).toHaveValue("");
+    if (state === "working" || state === "stopped") expect(signal?.aborted).toBe(true);
+  });
+
+  it("aborts in-flight generation when the originating input expires", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    panel(async () => evidence(), (_source, _request, stop) => {
+      signal = stop;
+      return new Promise(() => {});
+    });
+    await submit();
+    await generateOnce();
+    expect(screen.getByRole("button", { name: "Stop generation" })).toBeVisible();
+    act(() => vi.advanceTimersByTime(timeout));
+    expect(text()).toHaveValue("");
+    expect(signal?.aborted).toBe(true);
+    expect(screen.queryByRole("button", { name: "Stop generation" })).not.toBeInTheDocument();
+  });
+
+  it("expires a fresh draft by its own deadline after replacing a submitted prompt", async () => {
+    vi.useFakeTimers();
+    panel(async () => evidence());
+    await submit();
+    expect(screen.getByRole("heading", { name: "Scores and chances" })).toBeVisible();
+    act(() => vi.advanceTimersByTime(timeout - 1));
+    fireEvent.change(text(), { target: { value: "A fresh draft" } });
+    expect(screen.queryByRole("heading", { name: "Scores and chances" })).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(timeout - 1));
+    expect(text()).toHaveValue("A fresh draft");
+    act(() => vi.advanceTimersByTime(1));
+    expect(text()).toHaveValue("");
+  });
+});
+
+it("removes previous data and reopens the saved selection after generation reports deletion", async () => {
+  const reopen = vi.fn();
+  const generate = vi.fn<GeneratePrompt>()
+    .mockResolvedValueOnce(generated())
+    .mockRejectedValueOnce(new ApiError({ status: 404, code: "checkpoint_not_found", message: "The saved step disappeared." }));
+  panel(async () => evidence(), generate, reopen);
+  await submit();
+  await generateOnce();
+  expect(screen.getByText("Pieces actually generated")).toBeVisible();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Continue from these pieces" })));
+  expect(screen.getByRole("alert")).toHaveTextContent("The saved step disappeared.");
+  expect(screen.queryByText("Pieces actually generated")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Scores and chances" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Continue from these pieces" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Reopen step 0" }));
+  expect(reopen).toHaveBeenCalledWith(0);
+});
+
+it("uses the same reopen flow if the successful HTTP response cannot verify the generated source", async () => {
+  vi.spyOn(api, "postJsonText").mockResolvedValueOnce("Invalid response");
+  panel(async () => evidence(), generatePrompt, vi.fn());
+  await submit();
+  await generateOnce();
+  expect(screen.getByRole("alert")).toHaveTextContent("The generated pieces could not be verified");
+  expect(screen.getByRole("button", { name: "Reopen step 0" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Scores and chances" })).not.toBeInTheDocument();
+});
+
+it.each([
+  { code: "checkpoint_revision_unavailable", invalidates: true },
+  { code: "prompt_budget", invalidates: false },
+])("handles a generation 413 with $code", async ({ code, invalidates }) => {
+  const generate = vi.fn<GeneratePrompt>()
+    .mockResolvedValueOnce(generated())
+    .mockRejectedValueOnce(new ApiError({ status: 413, code, message: "The request exceeds its size limit." }))
+    .mockResolvedValueOnce(generated());
+  panel(async () => evidence(), generate, vi.fn());
+  await submit();
+  await generateOnce();
+  const continuation = () => screen.queryByRole("button", { name: "Continue from these pieces" });
+  await act(async () => fireEvent.click(continuation()!));
+  expect(screen.getByRole("alert")).toHaveTextContent("The request exceeds its size limit.");
+  const reopen = screen.queryByRole("button", { name: "Reopen step 0" });
+  const scores = screen.queryByRole("heading", { name: "Scores and chances" });
+  const choices = screen.queryByRole("heading", { name: "Pieces actually generated" });
+  if (invalidates) {
+    expect(reopen).toBeVisible();
+    expect(scores).not.toBeInTheDocument();
+    expect(choices).not.toBeInTheDocument();
+    expect(continuation()).not.toBeInTheDocument();
+  } else {
+    expect(reopen).not.toBeInTheDocument();
+    expect(scores).toBeVisible();
+    expect(choices).toBeVisible();
+    await act(async () => fireEvent.click(continuation()!));
+    expect(generate).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  }
+});
+
+it.each([unknown, partial])("distinguishes $kind and keeps the recorded generation settings", async piece => {
+  panel(async () => evidence(piece), async () => generated(piece));
+  await submit();
+  await generateOnce();
+  fireEvent.change(screen.getByRole("textbox", { name: "Seed" }), { target: { value: "88" } });
+  expect(screen.getByText("Seed 71 · temperature 0.7 · top-k 4", { exact: false })).toBeVisible();
+  const strip = screen.getByRole("listbox", { name: "Generated pieces" });
+  const generatedPiece = within(strip).getByRole("option", {
+    name: piece.kind === "unknown" ? /generated, the unknown token/ : /generated, starts or ends inside a Unicode code point/,
+  });
+  expect(generatedPiece).toBeVisible();
+  const inputPiece = screen.getByRole("list", { name: "Retained input pieces" });
+  expect(inputPiece).toHaveTextContent(piece.kind === "unknown" ? "unknown token" : "inside a Unicode code point");
+  expect(inputPiece).not.toHaveTextContent(piece.kind === "unknown" ? "inside a Unicode code point" : "unknown token");
+  const scores = screen.getByRole("region", { name: "Scores and chances" });
+  expect(within(scores).getByText(piece.kind === "unknown" ? "Unknown token" : "Partial Unicode piece", { exact: false })).toBeVisible();
+});

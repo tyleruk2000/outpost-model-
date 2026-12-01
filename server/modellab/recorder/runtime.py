@@ -147,13 +147,31 @@ def _sync(directory):
         os.close(fd)
 
 
-def _read(path):
+def _read(path, *, limit=LIMIT):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as source:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > LIMIT:
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
             raise ValueError("Invalid recorder state file.")
         return json.load(source)
+
+
+def capture_pair_observed(state: Path, captures: Path) -> bool:
+    """Read only the small pairing records. Missing or unclear evidence stays uncertain."""
+    local_file = state / "capture-owner.json"
+    if not os.path.lexists(captures):
+        return not os.path.lexists(local_file)
+    try:
+        if not stat.S_ISDIR(state.lstat().st_mode) or not stat.S_ISDIR(captures.lstat().st_mode):
+            return False
+        local = _read(local_file, limit=4096)
+        marker = _read(captures / ".runtime-owner.json", limit=4096)
+        return (isinstance(local, dict) and marker == local
+                and local.get("state") == str(state.resolve())
+                and local.get("captures") == str(captures.resolve())
+                and isinstance(local.get("id"), str) and re.fullmatch(r"[a-f0-9]{32}", local["id"]) is not None)
+    except (OSError, ValueError):
+        return False
 
 
 class DockerRuntime:

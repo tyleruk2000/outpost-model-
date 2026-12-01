@@ -176,6 +176,13 @@ class TaskBoard:
         order = {"running": 0, "waiting": 1, "queued": 2}
         return sorted(found, key=lambda task: (order.get(task["state"], 3), task["started_at"] or ""))
 
+    def count(self, *, training: int) -> int:
+        """Count registered work without loading names, subjects or progress details."""
+        tokens, characters = self._tokeniser_ids()
+        return (len(self._build_ids()) + len(self._conversion_ids()) + len(tokens) + len(characters)
+                + len(self._encode_jobs()) + int(self._neuron_job() is not None) + training
+                + int(self.recorder is not None and self.recorder.task_running))
+
     def _dataset_name(self, dataset_id: str) -> str:
         from modellab.datasets.store import read_dataset
         from modellab.errors import LabError
@@ -185,15 +192,18 @@ class TaskBoard:
         except LabError:
             return dataset_id
 
-    def _builds(self) -> list[dict]:
+    def _build_ids(self) -> list[str]:
         from modellab.datasets import builds
-        from modellab.downloads import service as downloads
 
         with builds._builds_lock:
-            ids = [dataset_id for dataset_id, build in builds._builds.items() if build.data_dir == self.data_dir]
+            return [dataset_id for dataset_id, build in builds._builds.items() if build.data_dir == self.data_dir]
+
+    def _builds(self) -> list[dict]:
+        from modellab.downloads import service as downloads
+
         service = downloads._services.get(self.data_dir.resolve())
         found = []
-        for dataset_id in ids:
+        for dataset_id in self._build_ids():
             task = self._task(
                 "dataset_build", dataset_id, f"Making the dataset {self._dataset_name(dataset_id)}",
                 "running", {"dataset_id": dataset_id}, waiting_for=None,
@@ -210,21 +220,29 @@ class TaskBoard:
             found.append(task)
         return found
 
-    def _conversions(self) -> list[dict]:
+    def _conversion_ids(self) -> list[str]:
         from modellab.datasets import store
 
         with store._converting_lock:
-            ids = [dataset_id for folder, dataset_id in store._converting if Path(folder) == self.data_dir]
+            return [dataset_id for folder, dataset_id in store._converting if Path(folder) == self.data_dir]
+
+    def _conversions(self) -> list[dict]:
         return [self._task("dataset_conversion", dataset_id, f"Converting {self._dataset_name(dataset_id)} to records", "running",
-                           {"dataset_id": dataset_id}, unit="documents") for dataset_id in ids]  # fmt: skip
+                           {"dataset_id": dataset_id}, unit="documents") for dataset_id in self._conversion_ids()]  # fmt: skip
+
+    def _tokeniser_ids(self) -> tuple[list[str], set[str]]:
+        from modellab.tokenisers import store
+
+        with store._children_lock:
+            bpe = [tokeniser_id for tokeniser_id, (folder, _) in store._children.items() if Path(folder) == self.data_dir]
+            chars = {tokeniser_id for tokeniser_id, (folder, _) in store._char_training.items() if Path(folder) == self.data_dir}
+            return bpe, chars
 
     def _tokenisers(self) -> list[dict]:
         from modellab.errors import LabError
         from modellab.tokenisers import store
 
-        with store._children_lock:
-            ids = [tokeniser_id for tokeniser_id, (folder, _) in store._children.items() if Path(folder) == self.data_dir]
-            chars = {tokeniser_id for tokeniser_id, (folder, _) in store._char_training.items() if Path(folder) == self.data_dir}
+        ids, chars = self._tokeniser_ids()
         found = []
         for tokeniser_id in [*ids, *sorted(chars)]:
             kind = "character" if tokeniser_id in chars else "byte-pair"
@@ -238,13 +256,15 @@ class TaskBoard:
                                     unit="merges" if kind == "byte-pair" else None))  # fmt: skip
         return found
 
-    def _encodes(self) -> list[dict]:
+    def _encode_jobs(self):
         from modellab.datasets import encoded
 
         with encoded._jobs_lock:
-            jobs = [job for key, job in encoded._jobs.items() if Path(key[0]) == self.data_dir]
+            return [job for key, job in encoded._jobs.items() if Path(key[0]) == self.data_dir]
+
+    def _encodes(self) -> list[dict]:
         found = []
-        for job in jobs:
+        for job in self._encode_jobs():
             _, dataset_id, tokeniser_id, split = job.key
             split_name = "training" if split == "train" else "validation"
             found.append(self._task(
@@ -254,12 +274,16 @@ class TaskBoard:
             ))  # fmt: skip
         return found
 
-    def _neurons(self) -> list[dict]:
+    def _neuron_job(self):
         from modellab.inspect import neurons
 
         with neurons._lock:
             job = neurons._current
-        if job is None or job.data_dir != self.data_dir:
+            return job if job is not None and job.data_dir == self.data_dir else None
+
+    def _neurons(self) -> list[dict]:
+        job = self._neuron_job()
+        if job is None:
             return []
         return [self._task(
             "neuron_index", f"{job.run_id}/{job.step}", f"Building the neuron index of run {job.run_id} at step {job.step:,}", "running",

@@ -17,6 +17,74 @@ def test_system_reports_a_device(lab):
     assert body["threads"] == torch_threads() == torch.get_num_threads()
 
 
+def test_system_reports_only_public_inspection_activity(lab):
+    expected = {
+        "active_run": None, "queued": 0, "tasks": 0, "downloads": 0, "busy": False,
+        "inspections": {"debugger": 0, "projections": 0, "token_frequencies": 0, "prompt": 0},
+    }
+
+    def activity():
+        response = lab.client.get("/api/system")
+        assert response.status_code == 200
+        assert response.headers.get("cache-control") == "no-store"
+        return response.json()["activity"]
+
+    assert activity() == expected
+    with lab.app.state.prompt_work.admission():
+        assert activity() == {**expected, "busy": True, "inspections": {**expected["inspections"], "prompt": 1}}
+    assert activity() == expected
+
+
+@pytest.mark.parametrize("paired_here", [False, True])
+def test_system_samples_recorder_pair_without_recovering_or_changing_it(lab, monkeypatch, paired_here):
+    from modellab.recorder.capture import CaptureStore
+    from modellab.recorder.runtime import DockerRuntime
+
+    service = lab.app.state.recorder
+    local = service.runtime
+    runtime = local if paired_here else DockerRuntime(lab.data_dir.parent / "other", capture_root=local.capture_root)
+    runtime.capture_root.mkdir(mode=0o700)
+    with runtime._locked():
+        runtime._pair_store()
+    CaptureStore(runtime.capture_root).create("fixture", {"model": "fixture:local", "source_revision": "fixture"})
+    paths = [path for path in lab.data_dir.rglob("*") if path.is_file()]
+    before = {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in paths}
+    owner = service._owner
+    recoveries = []
+    real = local.recover
+
+    def watched():
+        recoveries.append(True)
+        return real()
+
+    monkeypatch.setattr(local, "recover", watched)
+    for _ in range(2):
+        response = lab.client.get("/api/system")
+        assert response.status_code == 200, response.json()
+        assert response.json()["activity"]["busy"] is (not paired_here)
+    assert recoveries == []
+    assert service._owner == owner and service.cleanup_error is None
+    assert {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in paths} == before
+
+
+def test_system_reports_a_pending_recorder_lease_without_touching_it(lab):
+    service = lab.app.state.recorder
+    service.runtime.state.mkdir(mode=0o700)
+    lease = service.runtime.state / "active.json"
+    lease.write_text('{"fixture":"unsettled"}')
+    try:
+        before = lease.stat().st_mtime_ns
+        for _ in range(2):
+            response = lab.client.get("/api/system")
+            assert response.status_code == 200
+            assert response.json()["activity"]["busy"] is True
+        assert lease.read_text() == '{"fixture":"unsettled"}'
+        assert lease.stat().st_mtime_ns == before
+        assert service.cleanup_error is None
+    finally:
+        lease.unlink()
+
+
 def test_create_app_makes_the_data_dir(lab):
     assert lab.data_dir.is_dir()
     assert lab.app.state.data_dir == lab.data_dir

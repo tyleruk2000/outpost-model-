@@ -191,7 +191,14 @@ export interface SystemInfo {
   cpu_count: number | null;
   memory_bytes: number;
   free_disk_bytes: number;
-  activity: { active_run: string | null; queued: number };
+  activity: {
+    active_run: string | null;
+    queued: number;
+    tasks?: number;
+    downloads?: number;
+    inspections?: { debugger: number; projections: number; token_frequencies: number; prompt: number };
+    busy?: boolean;
+  };
   device: Device;
   devices: Device[];
   torch_version: string;
@@ -518,6 +525,7 @@ export interface MemoryEstimate {
     adamw_moment_bytes: number;
     core_tensor_bytes: number;
     batch_ids_bytes: number | null;
+    weight_update_measurement?: { before_copy_bytes: number; scratch_bytes: number };
     notes: ("activations_and_workspace_excluded" | "rollback_working_copies_excluded")[];
   };
   inference: {
@@ -593,6 +601,8 @@ export interface GPTConfig {
   checkpoint_interval: number;
   /** 0 for none; left out by runs made before snapshots. */
   snapshot_interval?: number;
+  /** Optional CPU measurement. When absent, updates take no extra tensor copies. */
+  measure_weight_updates?: boolean;
   sample_prompt: string;
   device: "auto" | Device;
   /** The break-it switches: true keeps the part. Left out by runs made before switches, which keep every part. */
@@ -812,8 +822,16 @@ export interface RunStepRow {
   lr: number;
   /** The gradient's size before clipping. */
   grad_norm: number;
+  /** Limit used by this native GPT update. Zero switches clipping off. */
+  grad_clip?: number;
   tokens_per_s: number;
   input_tokens?: number;
+  step_duration_s?: number;
+  epoch?: number;
+  epochs_done?: number;
+  weight_update_norm?: number;
+  weight_update_measure_s?: number;
+  weight_update_unavailable?: "non_finite";
 }
 
 /** Equal-width buckets from `min` to `max`: `training/loop.py` `histogram`. */

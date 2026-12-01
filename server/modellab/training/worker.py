@@ -64,6 +64,7 @@ from modellab.training.embedding_saved import checkpoint_changed, entry_version,
 from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION, has_training_lesson_marker, is_training_lesson
 from modellab.training.loop import GPTTrainingState, prepare_gpt_state, read_checkpoint, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
+from modellab.training.weight_updates import weight_update_budget
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,14 @@ def resolve_device(config: dict, parameters: int | None = None) -> str:
     return pick_device()
 
 
+def _training_device(kind: ModelKind, config: dict, inputs: TrainInputs) -> str:
+    parameters = model_parameters(kind, config, inputs)
+    device = resolve_device(config, parameters)
+    if kind.id == "gpt" and config.get("measure_weight_updates") is True and parameters is not None:
+        weight_update_budget(parameters, device)
+    return device
+
+
 def _check_initial_room(data_dir: Path, kind: GPTKind, config: dict, inputs: TrainInputs) -> None:
     """Check room for the first write without requiring all scheduled saves to fit today."""
     size = kind.step_bytes(config, inputs.tokeniser.vocab_size,
@@ -271,7 +280,7 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInp
             opened.callback(inputs.close)
         _check_input_kind(kind_id, inputs)
         kind.validate(config, *inputs.sizes())
-        resolve_device(config, model_parameters(kind, config, inputs))
+        _training_device(kind, config, inputs)
         if isinstance(kind, GPTKind) and config.get("save_initial") is True:
             _check_initial_room(data_dir, kind, config, inputs)
         opened.pop_all()
@@ -493,6 +502,12 @@ class TrainingWorker:
         """The run being trained (or paused) now, or None."""
         with self._changed:
             return self._run_id
+
+    def work_status(self) -> tuple[str | None, int, bool]:
+        """Snapshot the active run, waiting count and whether training owns work."""
+        with self._changed:
+            queued = len(self.store.queue())
+            return self._run_id, queued, self._run_id is not None or self._starting is not None or queued > 0
 
     def shares_cpu_generator(self) -> bool:
         """Whether this kind may use the CPU dropout generator without the GPT's lock."""
@@ -786,7 +801,7 @@ class TrainingWorker:
             if inputs is None or run.kind == "embedding":
                 inputs = prepare_training_inputs(self.data_dir, run.kind, run.config, recorded=True)
                 readers.callback(inputs.close)
-            device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
+            device = _training_device(kind, run.config, inputs)
             checkpoint = self._prepare_continuation(run, selected, inputs, device)
 
             with self._changed:
@@ -842,7 +857,7 @@ class TrainingWorker:
     def _create_runs(self, runs: list[NewRun], first_readers: ExitStack) -> list[RunInfo]:
         kinds = [registry.get(new.kind) for new in runs]
         devices = [
-            resolve_device(new.config, model_parameters(kind, new.config, new.inputs))
+            _training_device(kind, new.config, new.inputs)
             for kind, new in zip(kinds, runs, strict=True)
         ]
         # What each trains on, worked out before the lock: it may hash an older dataset's text.
@@ -933,7 +948,7 @@ class TrainingWorker:
                     readers.callback(inputs.close)
                     if run.kind != "embedding":
                         kind.validate(run.config, *inputs.sizes())
-                    device = resolve_device(run.config, model_parameters(kind, run.config, inputs))
+                    device = _training_device(kind, run.config, inputs)
                     checkpoint = self._prepare_continuation(run, resume_step, inputs, device, abandoned)
                 except Exception as caught:  # whatever stops this run, the next may still start
                     with self._changed:

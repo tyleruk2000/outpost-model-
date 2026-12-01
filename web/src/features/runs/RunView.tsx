@@ -8,7 +8,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { memo, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import type { RunStepRow } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
@@ -20,6 +20,7 @@ import { archiveOffline } from "../storage/ArchiveNotice";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { kindsQuery } from "../train/queries";
 import { LineChart } from "../../components/LineChart";
+import { microscopeSearch, readMicroscopeRoute } from "../microscope/paths";
 import { inputEvidence } from "../embeddings/scratchApi";
 import { prepareEvidencePath } from "../embeddings/evidenceLinks";
 import { FitSummary } from "../embeddings/FitSummary";
@@ -113,6 +114,7 @@ function numberSetting(config: Record<string, unknown>, name: string): number | 
 
 export function RunView() {
   const { id = "" } = useParams();
+  const [search] = useSearchParams();
   const run = useQuery(runQuery(id));
   const metrics = useRunMetrics(id);
   const tokeniserId = run.data?.kind === "gpt" && typeof run.data.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
@@ -217,7 +219,13 @@ export function RunView() {
   }
 
   const lesson = !encoder && isTrainingLesson(info);
-  const earliest = savedSteps(info)[0];
+  const saved = savedSteps(info);
+  const earliest = saved[0];
+  const { step: requestedSave, compare: requestedComparison } = readMicroscopeRoute(search);
+  const anchor = requestedSave === undefined ? saved.at(-1)
+    : typeof requestedSave === "number" && saved.includes(requestedSave) ? requestedSave : undefined;
+  const comparison = typeof requestedComparison === "number" && requestedComparison !== anchor
+    && saved.includes(requestedComparison) ? requestedComparison : undefined;
   const savesStartingWeights = info.kind === "gpt" && (lesson || config.save_initial === true);
   const initialSaveState = savesStartingWeights && info.step === 0 ? (isActive(info) ? "waiting" : "ended") : undefined;
 
@@ -232,6 +240,14 @@ export function RunView() {
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
       {info.kind === "gpt" && <RunTrainingByHand key={`terminal-${info.id}`} stage={lesson ? "comparison" : "training"} />}
       {refetchError}
+      {info.kind === "gpt" && !archiveOffline(info) && (anchor !== undefined ? <>
+        <p className="run-chart__note"><Link to={`/microscope?${microscopeSearch({
+          runId: info.id, step: anchor, ...(comparison !== undefined ? { compare: comparison } : {}), view: "metrics",
+        })}`}>Read training measurements at saved step {anchor}</Link></p>
+        {requestedComparison !== undefined && comparison === undefined &&
+          <p className="run-chart__note">The requested comparison save is unavailable.</p>}
+      </> : requestedSave !== undefined
+        ? <p className="run-chart__note">The saved step requested for training measurements is unavailable.</p> : null)}
       {body}
       <RunSection title="Hardware" topic={encoder ? undefined : "hardware"}>
         <Hardware run={info} steps={metrics.data?.steps ?? EMPTY_STEPS} />

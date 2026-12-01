@@ -52,6 +52,7 @@
 .memory-estimate__segment--gradients { background: var(--series-2); }
 .memory-estimate__segment--moments { background: var(--series-7); }
 .memory-estimate__segment--cache { background: var(--series-3); }
+.memory-estimate__segment--measurement { background: var(--series-5); }
 
 .memory-estimate__legend {
   display: grid;
