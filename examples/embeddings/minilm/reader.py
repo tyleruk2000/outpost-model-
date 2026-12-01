@@ -207,6 +207,15 @@ def load_base(path: Path) -> "MiniLM":
 def load_base_for_training(path: Path) -> "tuple[MiniLM, dict[str, bytes]]":
     """Return the checked encoder and the original non-weight files from the same read."""
     receipt, data = read_verified(path, BASE)
+    try:
+        weights = load(data.pop("model.safetensors"))
+    except SafetensorError as error:
+        raise AssetError("The pinned MiniLM safetensors payload could not be read.") from error
+    return encoder_from_verified(data, weights, receipt), data
+
+
+def encoder_from_verified(data, weights, receipt, *, source="base", lineage=None):
+    """Construct the encoder from already verified small files and named tensors."""
     config = checked_config(json.loads(data["config.json"]))
     sentence = json.loads(data["sentence_bert_config.json"])
     pooling = json.loads(data["1_Pooling/config.json"])
@@ -220,12 +229,6 @@ def load_base_for_training(path: Path) -> "tuple[MiniLM, dict[str, bytes]]":
     if sentence.get("max_seq_length") != STRETCH_TOKENS or pooling != expected_pooling:
         raise AssetError("The MiniLM sentence length or pooling configuration differs from the pinned model.")
     tokeniser = checked_tokeniser(data)
-    # Use explicit constructors from verified memory. There is no Hub lookup,
-    # automatic architecture selection, remote code or alternative weight format.
-    try:
-        weights = load(data.pop("model.safetensors"))
-    except SafetensorError as error:
-        raise AssetError("The pinned MiniLM safetensors payload could not be read.") from error
     with torch.device("meta"):
         model = BertModel(config)
     position_ids = checked_weights(weights, model.state_dict(), config.max_position_embeddings)
@@ -233,7 +236,7 @@ def load_base_for_training(path: Path) -> "tuple[MiniLM, dict[str, bytes]]":
     model.load_state_dict(weights, strict=True, assign=True)
     model.embeddings.position_ids = position_ids
     model.embeddings.token_type_ids = torch.zeros_like(position_ids)
-    return MiniLM(model.eval(), tokeniser, receipt), data
+    return MiniLM(model.eval(), tokeniser, receipt, source=source, lineage=lineage)
 
 
 def utf16_prefix(text: str) -> tuple[str, int, int]:
@@ -292,10 +295,12 @@ def forward_pool(model: BertModel, batch: Batch, *, trace: bool = False):
 
 
 class MiniLM:
-    def __init__(self, model: BertModel, tokeniser: Tokenizer, receipt: AssetReceipt):
+    def __init__(self, model: BertModel, tokeniser: Tokenizer, receipt: AssetReceipt, *, source="base", lineage=None):
         self.model = model
         self._tokeniser = tokeniser
         self.receipt = receipt
+        self.source = source
+        self.lineage = lineage
         config = model.config
         self.architecture = Architecture(
             config.model_type, config.hidden_size, config.num_hidden_layers, config.num_attention_heads,
