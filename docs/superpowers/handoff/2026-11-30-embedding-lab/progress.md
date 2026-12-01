@@ -1005,3 +1005,118 @@ A catalogue-detail link is explicitly current, not a promise of pinned detail.
 Task 8 B exact frozen-stream frequencies waits for task 7 to release the shared
 input/cancellation seam. Cache hits will fully reverify bounded source evidence.
 Detailed tokeniser and projection briefs preserve next work and acceptance.
+
+### Comparison and projection preparation
+
+Task 8 A is independently reviewing the exact 14-file comparison patch. Its
+focused gates are 142 server checks, 53 web tests/types and two real Chromium
+flows. Root ran docs/compare-tokenisers.md verbatim on an A-only frozen source
+with private practice run 7f860833022e: actual BPE fitting, three texts including
+Unicode and empty input, and fitted-byte revision reuse all passed. The practice
+server stopped and its data was removed. The receipt preserves source/document
+hashes. README images are the actual authored 1440 px comparison cards.
+
+The first review identified partial-UTF8 teaching wording and an overbroad
+manual claim about file replacement. The full report and correction are pending;
+A is not yet released, and task 8 remains open for exact occurrence counting.
+
+Task 9's new-only numerical core has 24 focused passing checks, including actual
+native saved 0/2/3 arrays and independent SVD/cosine comparisons. The fixed
+reference contract and detailed brief remain binding. An independent numerical
+review is in progress. No app integration, projections UI or completed-feature
+claim is made. Source admission, current claims, lifecycle and graphical evidence
+are still required after the debugger releases shared ownership.
+
+Root drafted docs/inspect-training-update.md with the nine-stage why table,
+loss and AdamW explanations, two diagrams and explicit local client/offline
+record-reading programs. These commands await execution against the integrated
+debugger. Its author now also owns the narrow opt-in encoded input descriptor
+receipt hook, so the exact bytes verified before the child can be rechecked
+after it finishes and when the ready recording is claimed. Default input readers
+must remain unchanged.
+
+Task 8 A correction round 1/5 is with the original author for the three
+important review findings (mixed UTF-8 preview/boundary evidence, honest revision
+scope, and the second card's narrow keyboard evidence). The author also owns
+the small comparison-guide/README wording corrections in this round; root
+will rerun the edited manual program and copy refreshed screenshots.
+
+Task 9 numerical core correction round 1/5: 1 addressed, 0 open. The independent
+review approved both specification and quality after cosine endpoint scores were
+bounded before sorting and truncation. The concrete proportional-row cutoff
+regression and prior unequal-but-rounded case pass; all 25 focused tests pass.
+The original authored saved-frame receipt remains numerically unchanged.
+
+The projection author is now authorised for new-only worker/protocol and
+standalone UI work. Shared native reader, app/reset and microscope shell remain
+reserved until the debugger is reviewed. Provider/API boundaries need agreement
+before service expansion. No complete projection feature or browser proof is
+claimed yet. Detailed metrics teaching/measurement brief now accompanies task 12.
+
+Root executed both debugger terminal programs verbatim on an isolated frozen
+backend with private practice run f9973d927e88: step 0 to update 1, B4 by T64,
+training loss 4.062545299530029 and separate evaluation-after loss
+3.8428964614868164. The exported recording is 32,879 bytes. The practice server
+was stopped before the second program read all nine stages offline. Source and
+document hashes are retained in the temporary manual proof. The product still
+awaits independent integration review and full release gates.
+
+### Integrated debugger review and comparison correction
+
+Task 7 integration correction round 1/5 is with the original author. Two P2
+findings require safe public error mapping on delayed ready claims and checking
+the capture's 128-shard inventory ceiling before a named-volume shard scan.
+The numerical core is unchanged except one snapshot-specific error tuple.
+Independent real overlap/private-change/device-refusal checks pass. The author
+will also qualify the inherited unbounded run config/status metadata read;
+detailed follow-up lab-fg3 records that separate shared policy work.
+
+Task 8 A correction evidence is complete: 147 focused server checks, 74 web
+tests/types and seven Chromium flows. Mixed complete/partial UTF-8 pieces and
+re-encoding across an excerpt boundary are covered by real fitted files. Both
+390 px cards have keyboard evidence in both themes. Shared TokenStrip wording
+and its dependent assertions were included in the explicit correction scope.
+Duplicate JSON keys are now refused. Root reran the corrected terminal program
+verbatim, including its explicit port argument, on private run 1576e64493cd.
+All three inputs and saved revision checks passed; server/data cleanup completed.
+Current guide SHA-256 is
+5d0d1963ca94ffc27e4274254a54f88dc6576f74ae92fdbbf2b1e25366b738e0.
+The refreshed README images come from the final correction browser fixture.
+The independent reviewer is now checking the scoped correction.
+
+### Debugger and saved-tokeniser comparison released
+
+Independent debugger and comparison correction reviews now approve both
+specification and quality. Projection numerical core was separately reviewed
+and committed as 2779cf8; its full product integration remains open.
+
+Combined release 7e50119d6d05e62b56fd678b909cac2948636101 passed on one
+frozen source: 3,031 server tests/9 skipped, 1,300 web tests, types/build,
+46 normal Chromium journeys/3 optional-runtime skips and 23 documentation
+and guide checks. Both terminal guides ran verbatim again on the final source,
+including offline debugger-record reading after stopping its practice server.
+See microscope-debugger-comparison-gates.md and the independent reports.
+
+Deployed that release as PID 62216. Local and LAN microscope/comparison pages,
+system and the owner's saved dataset/tokeniser/run metadata each return 200.
+Both system responses confirm access_token_required false. Owner data retained;
+no Outpost changes. Task 7 is complete. Task 8 remains open: comparison A is
+released, exact frozen-stream frequency counting B is being integrated.
+
+Shared ownership: frequency author owns model_targets.py, app.py, reset_data.py,
+MicroscopeScreen.tsx and paths.ts for the next integration; projection author
+owns checkpoint.py and new projection provider files. Other shared changes
+require an explicit handover. The next prompt inspector is initially new-only.
+Detailed task-11 retention, task-12 metrics and task-13 Chat briefs preserve
+the outstanding requirements and verification. Larger integrations stay parked.
+
+Ruling: task 10 may initially use a bounded, request-owned cooperative CPU
+thread with cancellation checks between native operations, retaining the shared
+lease until it actually settles. Accept only after measured admitted runtime,
+concurrent training/RNG isolation and reset/disconnect evidence. CPU evaluation
+of accelerator-origin saved weights is allowed but labelled a reconstruction,
+not a reproduction of accelerator arithmetic. Raw attention means the actual
+post-softmax mixing values; no duplicate attention engine or pre-mask score
+seam is required. Explicit suffix choice, full-vocabulary probabilities and
+strict compatible A/B identity remain mandatory. Costs if wrong: isolate the
+forward in a child and revise admission limits before release.

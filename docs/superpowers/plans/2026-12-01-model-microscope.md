@@ -153,10 +153,15 @@ Implement an explicitly started bounded smallmodel CPU capture of actual inputpr
 Next: design capture hook/lifetime/budget on clone and numerical acceptance before animation. Acceptance: before/loss/gradient/moment/update/after match independently run real step; full raw selectedarrays, AdamW explanation not plainSGD, replay checksumunchanged/no optimiser calls, cancellation/repeatedrequests/private/versionfailure, dropout/seed, missingoptimiser/snapshot refusal or labelled weights-only mode; actual small fixture with all9stages.
 
 - [x] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and deployed as `7e50119` on 1 December. The combined debugger/
+comparison gate record contains 3,031 server passes/9 skips, 1,300 web tests,
+types/build, 46 normal browser passes/3 optional skips and 23 documentation
+checks. Both guides ran verbatim on the frozen source.
 
 ## 8. Saved-tokeniser comparison and measured token frequencies — lab-g3c.8
 
@@ -184,7 +189,7 @@ Use shared-reference projection or explicitly documented rotation/reflection ali
 
 Next: extract reusable projection contract and strictactualframe playback; then3Dcomponent with accessible coordinate/numeric alternative (dependency choice justified). Acceptance: known numerical projections/rawvectors/cosineneighbours, stableA/Borientation/sign handling, constant/lowrankvectors, missingreplacedreference, selectedtoken persists, cachebounded/cancellation, noGPUallocation; 3Dkeyboardrotation/reset/fullscreen and actual realrun comparison.
 
-- [ ] Scoped design/API brief checked against source.
+- [x] Scoped design/API brief checked against source.
 - [ ] Meaningful tests and actual numerical fixture.
 - [ ] Implementation and manual workflow/educational copy.
 - [ ] Independent review corrected and verified.
