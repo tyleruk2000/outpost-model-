@@ -11,6 +11,7 @@ import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
 import { byteHex, bytesOf, pieceCaption, pieceLength, type RuleIndex } from "./tokeniserOriginModel";
+import { summariseVocabulary, VocabularyConstruction, vocabularyLengthGroup, VocabularyOverview } from "./VocabularyOverview";
 
 /** How many rows to draw at once; a filter finds the rest. */
 const ROW_LIMIT = 300;
@@ -31,22 +32,43 @@ export interface VocabTableProps {
 
 export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect }: VocabTableProps) {
   const [filter, setFilter] = useState("");
+  const [lengthFilter, setLengthFilter] = useState<{ revision: string; length: number } | null>(null);
   const titleId = useId();
+  const resultsId = useId();
   const bpe = type === "bpe";
+  const saved = vocab.data;
+  const summary = useMemo(() => saved ? summariseVocabulary(saved.tokens, bpe, graph) : undefined, [saved, bpe, graph]);
+  const length = lengthFilter?.revision === saved?.revision && lengthFilter && summary?.counts.has(lengthFilter.length)
+    ? lengthFilter.length
+    : null;
+  const selectedRule = selectedId === undefined ? undefined : graph?.rules.get(selectedId);
+  const operands = useMemo(() => selectedRule && saved
+    ? saved.tokens.filter(({ id }) => id === selectedRule.left.id || id === selectedRule.right.id)
+    : [], [saved, selectedRule]);
 
   const matching = useMemo(() => {
-    const all = vocab.data?.tokens ?? [];
+    const all = saved?.tokens ?? [];
     const wanted = filter.trim();
-    if (wanted === "") return all;
+    if (wanted === "" && length === null) return all;
     // A number finds that id; anything else finds tokens containing the text.
     const id = /^\d+$/.test(wanted) ? Number(wanted) : null;
-    return all.filter((token) => token.id === id || token.text.includes(filter) || visibleText(token.text).includes(filter));
-  }, [vocab.data, filter]);
+    return all.filter((token) => {
+      if (length !== null && vocabularyLengthGroup(token, bpe, graph) !== length) return false;
+      return wanted === "" || token.id === id || token.text.includes(filter) || visibleText(token.text).includes(filter);
+    });
+  }, [saved, filter, length, bpe, graph]);
+
+  const inspect = (token: Token) => {
+    if (!saved) return;
+    onSelect(token, saved.revision);
+    onInspect();
+  };
 
   let body;
   if (vocab.isPending) body = <Loading label="Loading the vocabulary" />;
   else if (vocab.isError) body = <ErrorState error={vocab.error} retry={() => void vocab.refetch()} />;
-  else if (matching.length === 0) body = <p className="section__note">No token matches “{filter}”.</p>;
+  else if (!saved?.tokens.length) body = <p className="section__note">No tokens were saved in this vocabulary.</p>;
+  else if (matching.length === 0) body = <p className="section__note">No tokens match the current filters.</p>;
   else
     body = (
       <>
@@ -55,7 +77,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
             <thead>
               <tr>
                 <th scope="col" className="data-table__num">
-                  Id
+                  ID
                 </th>
                 <th scope="col">Token</th>
                 {bpe ? (
@@ -63,7 +85,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
                     <th scope="col">Bytes</th>
                     <th scope="col">Made from</th>
                     <th scope="col" className="data-table__num">
-                      Pair seen
+                      Pairs when learned
                     </th>
                   </>
                 ) : (
@@ -81,12 +103,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
                     <td className="data-table__num">
                       <button type="button" className="button button--small" aria-label={`Inspect vocabulary ID ${token.id}`}
                         aria-pressed={selectedId === token.id}
-                        onClick={() => {
-                          if (vocab.data) {
-                            onSelect(token, vocab.data.revision);
-                            onInspect();
-                          }
-                        }}>{token.id}</button>
+                        onClick={() => inspect(token)}>{token.id}</button>
                     </td>
                     <td>
                       <code className="vocab__token" title={JSON.stringify(caption)}>
@@ -120,18 +137,28 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
         </div>
         {matching.length > ROW_LIMIT ? (
           <p className="section__note">
-            Showing the first {formatCount(ROW_LIMIT)} of {formatCount(matching.length)}; type in the filter to find others.
+            Showing the first {formatCount(ROW_LIMIT)} of {formatCount(matching.length)}. Search by text or ID to find others.
           </p>
         ) : null}
       </>
     );
 
   return (
-    <section className="section" aria-labelledby={titleId}>
+    <section className="section vocabulary-overview__table" aria-labelledby={titleId}>
+      <h2 className="section__title" id={titleId}>Vocabulary</h2>
+      {vocab.isSuccess && saved && summary && summary.total > 0 && (
+        <>
+          <VocabularyOverview bpe={bpe} hasRules={graph !== undefined} summary={summary} filter={length} controls={resultsId}
+            onFilter={length => setLengthFilter(length === null ? null : { revision: saved.revision, length })} />
+          {selectedRule && <VocabularyConstruction rule={selectedRule}
+            canInspect={id => operands.some(token => token.id === id)}
+            onInspect={id => {
+              const token = operands.find(token => token.id === id);
+              if (token) inspect(token);
+            }} />}
+        </>
+      )}
       <div className="section__header">
-        <h2 className="section__title" id={titleId}>
-          Vocabulary
-        </h2>
         <label className="vocab__filter">
           <span className="field__label">Find a token</span>
           <input
@@ -145,7 +172,12 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
         </label>
       </div>
       <p className="section__note">Find a piece by text or ID. Choose its ID to open it in the same inspector.</p>
-      {body}
+      <div id={resultsId} className="vocabulary-overview__results section">
+        {vocab.isSuccess && saved && saved.tokens.length > 0 && <p className="section__note" role="status">
+          {formatCount(matching.length)} {matching.length === 1 ? "matching entry" : "matching entries"}
+        </p>}
+        {body}
+      </div>
     </section>
   );
 }

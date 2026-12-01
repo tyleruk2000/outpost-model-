@@ -222,3 +222,28 @@ it("labels the original source highlight while inspecting a child and restores t
   await user.click(inspector().getByRole("button", { name: "Back to parent ID 256" }));
   expect(inspector().getByRole("heading", { name: "Selected in the saved excerpt" })).toBeVisible();
 });
+
+it("keeps the vocabulary searchable while withholding sizes from a mismatched saved graph", async () => {
+  const left = { id: 65, text: "A" };
+  const right = { id: 66, text: "B" };
+  const token = { id: 256, text: "AB" };
+  const rule = { index: 0, left, right, new: token, count: 3 };
+  let rulesRevision = "older";
+  mount({
+    [tokeniserUrl]: { body: { ...info, type: "bpe", vocab_size: 257 } },
+    [vocab]: { body: { revision: "saved", tokens: [left, right, token] } },
+    [merges]: () => ({ body: { revision: rulesRevision, merges: [rule] } }),
+    [encode]: { body: { revision: "saved", tokens: [], unknown: [] } },
+  });
+  const user = userEvent.setup();
+  await user.click(await screen.findByText("Browse the saved vocabulary", { exact: true }));
+  await user.click(await screen.findByRole("button", { name: "Inspect vocabulary ID 256" }));
+  expect(await inspector().findByRole("alert")).toHaveTextContent("The saved tokeniser changed.");
+  expect(screen.getByText(/Byte sizes are unavailable without matching saved rules/)).toBeVisible();
+  expect(screen.queryByRole("group", { name: "How ID 256 was made" })).not.toBeInTheDocument();
+  rulesRevision = "saved";
+  await user.click(inspector().getByRole("button", { name: "Reload saved pieces" }));
+  expect(await screen.findByRole("button", { name: "2 bytes, 1 piece" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Inspect vocabulary ID 256" }));
+  expect(await screen.findByRole("group", { name: "How ID 256 was made" })).toBeVisible();
+});
