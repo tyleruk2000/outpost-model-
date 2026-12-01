@@ -10,8 +10,9 @@ commits or subagents. Root integrates and owns shared docs/Beads.
 Training software gets its expected answers from the original token sequence.
 For a window of T+1 actual IDs, inputs are positions0..T−1 and targets are1..T.
 The model receives the input sequence and predicts a next token at every position.
-The causal mask prevents each position from reading future input positions during
-its prediction. Multiple windows form a B×T batch. No person or second model
+When enabled in this actual build, the causal mask prevents each position from
+reading future input positions during its prediction. A deliberately disabled
+mask must be shown as disabled, including the resulting future-token access. Multiple windows form a B×T batch. No person or second model
 labels these next-token targets. Tokens may be characters, bytes or learned
 pieces; never force illustrative word boundaries onto the actual tokeniser.
 

@@ -14,8 +14,9 @@ plan still lists unfinished work. Beads contains detailed resume descriptions.
   evidence is in minilm-saved-report.md and minilm-saved-review.md here.
   Root repeated143optionaltests. This is not a MiniLM RunStore/UI integration.
 - Manual Batch2, Spark runtime/UI, Delta lesson and platform chapter:005d267.
-- MLflow lesson and manual Chat CLI are reviewed working-tree changes pending
-  their documentation/browser checkpoint, not abandoned integrations.
+- MLflow lesson, manual Chat CLI and teaching release: **30f5429**, reviewed and
+  released. These working lessons remain in the current app; they do not unblock
+  or automatically restart the larger integrations below.
 
 Temporary `/private/tmp` environments/assets/logs are local acceptance evidence,
 not portable dependencies. Follow pinned optional-project READMEs to recreate

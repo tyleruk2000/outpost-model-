@@ -818,3 +818,110 @@ Pinned oversized references report revisionunavailable, not proof of replacement
 Next numerical task has detailed microscope-tensors-brief.md; target/batch task
 has microscope-targets-brief.md. Both preserve exact actualdata and explicit
 unavailable states. They are not implemented yet.
+
+Workspace implementation update: route, serial exact observations, revision pins,
+private consent, entry links and nine-stage lessons typecheck. Sol implementer
+is running focused tests and preparing a disposable real CPU/browser fixture.
+Root requested explicit why rationale at every stage and current-catalogue versus
+frozen-source link wording; these are required before review. Root added glossary
+entries for checkpoint revision, derivative and tensor, pending workspace review.
+
+Detailed captured-step specification is now microscope-debugger-brief.md and
+linked from lab-g3c.7. It separates capture (one actual isolated update) from
+immutable replay (no model/optimiser execution), actual training dropout from
+separate evaluation, and next-batch evidence from invented historical batches.
+The target brief explicitly reflects a disabled causal mask when selected.
+
+### Workspace review and tensor work
+
+Workspace initial report:1,258webtests/types/build and three authored Chromium
+journeys pass. Exact21-file patch and four sanitised1440/390screenshots in
+`/private/tmp/modellab-microscope-workspace-report.md`. Independent review found
+threeP2s: pin identity lost across consent changes; stalecomparison cannotclear
+whenonlyone save remains; private step0 warning incorrectly says alreadytrained.
+Fix round1/5 sent to original author. No workspace deploy yet.
+
+Root corrected glossary precision and added weight-data/manifest clarification.
+Advisory mask-off teaching is explicitly covered by the target explorer brief.
+Shared older private-data notices have a detailed follow-up lab-3uy.1; microscope
+copy is fixed locally in this round so shared consent behaviour stays unchanged.
+
+Tensor implementer assigned lab-g3c.4. Owns new tensor backend/helpers/tests and
+new frontend subdirectory; existing workspace frontend remains reserved until
+its corrections pass. Authorised narrow opt-in checkpoint_decode.py extension
+retains validated optimiser data through the same supported-container/CPU decode.
+Default reader behaviour stays unchanged. Optimiser names must map from native
+meta-model parameter groups, scheduled per-group LR must be distinguished from
+base LR, missing/invalid moments remain unavailable and no replay is promised.
+The two implementations have disjoint owned paths; no shared frontend edits
+until workspace review clearance. Root integrates exact separate patches.
+
+### Shared microscope workspace released:e61b91b
+
+lab-g3c.3 fixround1/5:3addressed,0open, independent spec/quality approval.
+Added and independently reviewed the actualprivateCPUbrowsercase. Rootfrozen
+web1261/types/build,docs21,fullnormalbrowser38passed/3optional-skips. Unchanged
+foundation server retains its2865/9skip gate; tensorwork explicitlyexcluded.
+README has reviewed actualdesktop screenshots and precise scope. Durable
+microscope-workspace-report/review/gates record all evidence.
+
+Deployed immutablee61b91b04030e78f8754a3991449a01ac6529213,PID36197,
+http://192.168.1.232:8321/microscope. Local/LANsystem200/tokenfalse, original
+savedrecordsGET200; exactnewmodel-state route returns structuredrun_not_found
+for an authored absentID without opening ownerweights. Currentliveincludes
+foundation andsharedworkspace, not newtensorwork. NoOutpostchange.
+
+Tensoragent cleared to integrate view=tensors on committedworkspace. Standalone
+backend/exports/optimiser tests andwebtests pass; actualprivatebrowserproof is
+checking narrowtableoverflow/focus before finalreview. Rootadding sourceguide
+allowlist andglossary/manualworkflow for thisnextslice. Sharedolderprivatecopy
+follow-up remains detailedopenlab-3uy.1.
+
+### Tensor review and actual target explorer
+
+Task lab-g3c.4: independent specification and quality review requests one P2
+correction. An expressly selected but unavailable comparison must withhold tensor
+reads and downloads, rather than fall back to A alone. Fix round 1/5 assigned to
+the original implementer; the primary overview may remain available. Numerical
+values, statistics, optimiser mapping, exports, figures and terminal guide passed
+the same review. No tensor release yet.
+
+Root executed both new guide programs verbatim on an authored private 24-step
+practice run. The API read steps 0 and 12; after stopping the practice server,
+NumPy opened the exported arrays with pickle loading disabled. Local receipt:
+`/private/tmp/modellab-tensor-manual-proof.json`. No owner data was used.
+
+Task lab-g3c.6 is now in progress. The approved contract separates a current
+prepared-text excerpt, a verified saved input-stream window and a reproducible
+next batch. It does not call reconstructed data a recorded historical batch.
+Current input authorisation, split and ID-stream verification, bounded native
+batch RNG and an inputs-only observation are explicit requirements. The author
+may edit new modules and approved dataset/native batching hooks; shared reader
+and microscope shell files remain reserved until the tensor release.
+
+Task lab-g3c.5 is in read-only contract assessment. No implementation has been
+authorised on its shared dependencies yet. Larger integrations remain parked;
+the resume map now records the released MLflow/manual Chat teaching work.
+
+### Tensor slice released: 31af53f
+
+Task lab-g3c.4: fix round 1/5, 1 addressed, 0 open. The independent reviewer
+verified the final hashes and reran the regression. Root froze the 18 implementation
+paths plus teaching material, excluding ongoing targets/architecture work. Root
+full web 1,267 passed, types/build passed, full normal Chromium 39 passed with
+3 optional-runtime skips, documentation/guide checks 23 passed including final
+release records. The unchanged reviewed server retains its 2,899 passed/9 skipped
+gate. The task is closed; durable report/review/gates record exact evidence.
+
+Deployed `31af53fdee386b1c4a6eb305400a2cdcfc7b0182`, PID 43184, at
+http://192.168.1.232:8321/microscope. Local and LAN app/system routes return 200;
+`access_token_required` is false on both. Original dataset, tokeniser and run
+metadata return 200. The new tensor route returns structured run_not_found for
+an authored absent ID without reading owner weights. No Outpost changes.
+
+Shared checkpoint reader, decoder and app registration now belong to task 6's
+author for its approved inputs-only observation. Architecture owns narrow shell,
+paths and tensor-selector integration. Approved detailed contracts are retained
+in microscope-targets-contract.md and microscope-architecture-contract.md here.
+Task 5 is now in progress. A read-only debugger contract assessment is underway;
+no debugger implementation has started.

@@ -36,8 +36,8 @@ Next: define typed request/response/error and reader lifetime in a scoped brief;
 - [x] Release evidence, README/screenshots and Bead status.
 
 Reviewed implementation checkpoint: `2df3f14`. Full core2,865passed/9skipped;
-see microscope-foundation-report/review/gates in the current handoff. Deployment
-will accompany the shared workspace; current live app remainsdd7534b.
+see microscope-foundation-report/review/gates in the current handoff. It was deployed with the shared workspace in `e61b91b`; the subsequent tensor
+release is `31af53f`.
 
 ## 2. Save and teach the real model before its first update — lab-g3c.2
 
@@ -69,11 +69,15 @@ Existing ExploreView/Pipeline/FlowView, Runs Timeline/Scrubber, TrainingLessonEv
 
 Next: define typed shared selection and route contract on foundation APIs; add a lightweight shell and one real end-to-end initial→later flow. Acceptance: every opened panel uses same checkpoint revision and retained IDs; switching invalidates stale results/cancels requests; absent0honest; no eager GPU/full analyses; keyboard/back-forward/fullscreen focus; authored real run and stable deep links; source/CLI details reachable.
 
-- [ ] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Scoped design/API brief checked against source.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and deployed as `e61b91b`, including actual public and private CPU
+browser proofs, full1,261webtests and38browserchecks. See the workspace
+report/review/gates in the current handoff.
 
 ## 4. Actual tensors, distributions, differences and raw exports — lab-g3c.4
 
@@ -85,11 +89,16 @@ Compare two exact compatible states B−A at matching coordinates, with stable s
 
 Next: catalogue/slice contract and tests against independently opened tensors, then UI; optimiser/difference/export can be sequential subcommits. Acceptance: ties,optionalcomponents,nonfinite/constantvalues, bounds and workbudgets, JSON/CSV/npy reopen equality, shape/dtype mismatch refusal, A/B replacement races/private/archive, CPU-only no training mutation, actual numerical browser fixture.
 
-- [ ] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Scoped design/API brief checked against source.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and released as `31af53f`. The actual numerical export, manual
+workflow and correction evidence are in microscope-tensors-report/review/gates
+in the current handoff. Full web 1,267; browser 39 passed with 3 optional skips;
+server 2,899 passed with 9 skips; documentation and guide checks 23 passed.
 
 ## 5. Dynamic architecture and component inspector — lab-g3c.5
 
@@ -99,7 +108,7 @@ Generate the architecture graph from actual loaded model modules/configuration, 
 
 Next: define deterministic graph/role mapping per supported kind from foundation manifest; accessible expand/collapse tree first then pan/zoom/fullscreen graphical view. Acceptance: Tiny/custom/optionalflags/tieduntied/encoderunsupported or supportedexact graph matches instantiated modules; parameter totals count ties once; node-to-tensor mapping exact; keyboardallactions, zoomreset/focusescape, rawdata alternative, both themes/desktop/narrow. Memory means component tensorpayload, not total runtime RAM.
 
-- [ ] Scoped design/API brief checked against source.
+- [x] Scoped design/API brief checked against source.
 - [ ] Meaningful tests and actual numerical fixture.
 - [ ] Implementation and manual workflow/educational copy.
 - [ ] Independent review corrected and verified.
@@ -115,7 +124,7 @@ Two truthful modes: a selected real excerpt encoded as a labelled teaching examp
 
 Next: inspect encoded/shards batch reader and One step batch construction; define exact stream provenance and boundary fields before UI. Acceptance: x/y equal independently drawn actual tensors for multiple windows/short/Unicode/BPE; last target and mask strict; selected token visibleprefix exact; no source fabrication, missinginputs/private/offline handled; input/target numeric tables and per-token connections, real fixture browser and checkpoint0 links.
 
-- [ ] Scoped design/API brief checked against source.
+- [x] Scoped design/API brief checked against source.
 - [ ] Meaningful tests and actual numerical fixture.
 - [ ] Implementation and manual workflow/educational copy.
 - [ ] Independent review corrected and verified.
