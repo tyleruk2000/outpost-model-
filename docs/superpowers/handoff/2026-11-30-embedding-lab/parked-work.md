@@ -88,3 +88,42 @@ Parked: matched multi-model comparison and subsequent tuning. Keep recorder help
 
 Acceptance: replayable offline comparison over fixed cases, true model/context/template identities, actual traces/answers and honest measurement scopes; error/timeouts/partial captures visible. Only after baseline evidence identifies a training gap move to lab-036; changing retrieval/prompt versus fine-tuning must be separable. No API-key assumption, cloud model requirement, live switch or Outpost source edit.
 
+
+### lab-7va — accelerator weight-update measurements
+
+
+Discovered while implementing current microscope lab-g3c.12. That first optional
+measurement is native CPU FP32 GPT only, off by default. This follow-up extends
+the same actual after-minus-before norm to supported accelerator runs; it is not
+a request to infer movement from gradient norm or differences between saves.
+
+Read current handoff microscope-metrics-brief.md, source-audit and contract.
+Inspect the final measure_weight_updates implementation, shape-only memory
+estimates/admission, training.loop update ordering and hardware probes before
+editing. Preserve CPU definition: unique optimiser-owned parameters, ties counted
+once, actual L2 displacement, precision and scope stated, zero actual update
+retained, non-finite optional evidence unavailable.
+
+Design before adding device support. Decide device-resident retained buffer and
+chunked arithmetic versus scheduled transfer, account for exact extra payload and
+allocator/workspace overhead, and define timing/synchronisation boundaries. Do
+not add implicit whole-model GPU-to-CPU copies or claim asynchronous operations
+have completed without evidence. Preserve model/optimiser/RNG and normal timing
+when disabled. Default remains off; reject unsupported device/layout explicitly.
+
+Use disposable native training on the actual available Apple MPS host and a real
+authorised CUDA runner when available. No installation or SSH mutation of live
+Outpost. Unavailable hardware remains untested, not a pass. Independent reference
+from matched initial weights/AdamW state and actual native update must agree
+within a justified device/precision tolerance. Check ties, optional layers,
+clipping/decay, zero LR, memory admission before allocation, cancellation/error,
+continue/rewind and exact metric JSON fields.
+
+Profile controlled matching enabled/disabled runs after warm-up at several sizes
+and thread settings. Report measured copy/reduction cost, extra peak device/RAM
+bytes and distribution of update times with device/software/config scope. Check
+that final training values remain equivalent; performance claims must match the
+measurement, including synchronisation cost. Update UI help, memory estimate,
+manual commands, capability flags and unsupported states. Independent review,
+actual device evidence and normal repository gates required before advertising
+support. The current CPU release need not wait for unavailable CUDA hardware.

@@ -174,10 +174,13 @@ Add explicit cancellable background counting of actual token IDs over selected v
 Next: compare submitted text first, then background histogram with explicit work choice. Acceptance: samebytesbothencoders,Unicode/unknown/whitespace,exact countsagainst independentstream, cancellation/resume/cacheinvalidation, no work on openinghelp, private/unknownhistory labels, keyboard/narrow/full-table search.
 
 - [x] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and deployed as `fec300d` on1December. Full numerical, browser,
+manual and release evidence is in microscope-frequency-projection-gates.
 
 ## 9. Real 2D and 3D embeddings across checkpoints — lab-g3c.9
 
@@ -190,10 +193,13 @@ Use shared-reference projection or explicitly documented rotation/reflection ali
 Next: extract reusable projection contract and strictactualframe playback; then3Dcomponent with accessible coordinate/numeric alternative (dependency choice justified). Acceptance: known numerical projections/rawvectors/cosineneighbours, stableA/Borientation/sign handling, constant/lowrankvectors, missingreplacedreference, selectedtoken persists, cachebounded/cancellation, noGPUallocation; 3Dkeyboardrotation/reset/fullscreen and actual realrun comparison.
 
 - [x] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and deployed as `fec300d` on1December. Full numerical, browser,
+manual and release evidence is in microscope-frequency-projection-gates.
 
 ## 10. Attention, activation and prediction evidence panels — lab-g3c.10
 
@@ -205,7 +211,7 @@ Prediction shows fullvocab-normalised actual logits/probabilities then bounded c
 
 Next: typed bounded prompt capture shape, then independent attention/activation/prediction UI increments. Acceptance: numericalequalto actualforward and softmax, causalandnoncausal/optionalMLP/norm/residual variants, checkpointselection coherent, fixedvschangedinput, boundsconcurrency/private/stale; rawtable alternatives and browser hoverkeyboardconnection focus.
 
-- [ ] Scoped design/API brief checked against source.
+- [x] Scoped design/API brief checked against source.
 - [ ] Meaningful tests and actual numerical fixture.
 - [ ] Implementation and manual workflow/educational copy.
 - [ ] Independent review corrected and verified.

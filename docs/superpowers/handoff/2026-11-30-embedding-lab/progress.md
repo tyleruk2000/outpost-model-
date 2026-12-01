@@ -1120,3 +1120,107 @@ post-softmax mixing values; no duplicate attention engine or pre-mask score
 seam is required. Explicit suffix choice, full-vocabulary probabilities and
 strict compatible A/B identity remain mandatory. Costs if wrong: isolate the
 forward in a child and revise admission limits before release.
+
+### Exact frequency counts and embedding integration reviews
+
+Task 8 B complete author patch is independently reviewed. Correction round1/5
+addresses two P2 findings: preserve safe actionable quota/change/unsafe source
+errors in background and delayed claims, and link the verified Tokeniser stage
+directly to frozen counts. Original author owns those fixes and a narrow optional
+ProcessDiagram link prop. Projection integration is frozen and independently
+reviewing; its pure numerical core remains the approved committed version.
+
+Root executed the counting terminal guide on separate practice c5f40ef3412f:
+17,802 train and 1,977 validation IDs, shared57entry frozen vocabulary; full count
+sums and identity checks passed. Root executed BOTH updated embedding programs
+on practice7659210e98af: real0/12/24,57by64 table, exported coordinates and raw rows;
+the second program reproduced both selected points after stopping the server.
+Proofs retain source/document hashes. Practice servers/data were cleaned up.
+README screenshots use actual independent browser fixtures, never owner data.
+
+Task10 author owns new-only native prompt evaluator/UI and the narrow optional
+observer in sampling.py. Exclude this unfinished work from the next combined
+frequency/projection release. Shared checkpoint/app/shell handover waits until
+this release's review corrections have settled. Metrics source audit now records
+actual writer fields, timing scopes, rewind behaviour and missing measurements.
+
+Projection integration review has confirmed cached coordinate page/filter/point
+reveals must check the cohort before displaying additional values, and replaced
+extra/reference pins need an explicit functioning reopen path. The ready status
+response also needs serialisation inside the publication lease with terminal
+source/expiry/revocation checks. These accepted findings enter original-author
+correction round1 after the full reviewer report. Ordinary camera motion stays
+local; this is not a continuous filesystem watcher.
+
+Task8B correction round1/5:2 addressed,0 open. Independent rereview passes both
+specification and quality, all24frozenhashes match. Corrected provider reasons
+and verified-stage link have actual HTTP/component/browser evidence. Full release
+gates and deployment remain outstanding; task8 stays open until those complete.
+
+Task9 correction round1/5 is with the original author: occupied ready encoding,
+checked new cached numeric reveals, explicit extra/reference reopen, truthful
+settling cancellation, safe missing-run/storage-busy reasons. The minor form-limit
+disclosure will also be completed; it is not an independent release blocker.
+
+Task10's staged native calculations/generation passed16authored and51existing
+sampling/Chat tests, plus a real concurrent training isolation comparison. Root
+has released checkpoint.py ONLY for its new exact prompt provider; app/reset/shell
+remain reserved for the projection correction. Do NOT include these unfinished
+prompt/sampling edits in the next frequency/projection release. The exact
+pre-prompt reader is frozen at /private/tmp/modellab-frequency-projection-release-checkpoint.py
+with SHA256 e1c335ac7fcaee16ddd367de5fb43c6046f037c5a4ad302ca5aeff77a2ab9240.
+Use that file when freezing/testing/staging that release; stage its tested bytes
+without overwriting the prompt author's working file. Sampling.py comes from
+committed HEAD in that release. All new prompt modules/tests remain excluded.
+
+### Frequency and projection release candidate; prompt and measurements follow
+
+Task9 correction round1/5 addressed6 findings. Scoped review found one new
+P2 in cancellation during a refused Start. Original-author round2/5 resolves
+that retry path; independent spec and quality rereview approved,7 total
+addressed,0 open. Frozen hashes and two-file correction match the reviewed
+source. Combined task8B/9 gates, manual execution and release remain next.
+
+Ruling: prompt author may now integrate shared app/reset/reader/shell. The
+frequency/projection release uses six explicit pre-prompt files recorded in
+/private/tmp/modellab-frequency-projection-release-overrides.json, plus the
+reviewed frequency ProcessDiagram. It freezes and stages those tested bytes
+without replacing the author's worktree. Prompt, metrics and sampling edits
+are excluded from this release.
+
+Task12 CPU-only opt-in actual update magnitude is implementing against its
+approved contract. lab-7va now records accelerator follow-up design, profiling,
+exact arithmetic and no-disabled-overhead acceptance in detail. Task11 A/B
+proposal is recorded; mutation interfaces still need root review before B.
+
+Task10 correction round1/5 dispatched to original author,6 Important findings:
+predecode reauthorisation after preparation, independent submitted-input expiry,
+stale generation disposal/settings provenance, exact piece/kind labels,
+contextual teaching, and cancellation/deadline while queued before native work.
+Minor representable generation-end bound and native top-k/histogram edge proofs
+are included as narrow approved amendments; console environment noise recorded.
+Root drafted actual prompt terminal/offline calculation guide, awaiting checks.
+
+Task11 is split into detailed children: lab-g3c.11.1 shared exact saved-frame
+playback (implementing), lab-g3c.11.2 owned safe post-save retention, and
+lab-g3c.11.3 policy preview/confirmation/teaching (depends on .11.2). A reader
+version inventory may admit120 explicitly chosen actual saves per playback
+cohort; the manual picker remains unthinned. Stop at cohort end and offer the
+next deliberate cohort, never silently adopt a later file version. Shared
+reader/shell handover coordinates with prompt correction. B remains planned.
+
+### Frequency and embedding maps released
+
+Tasks8 and9: complete, reviewed and deployed in fec300d66873e801d66464dfdf76f6d9943ee4ba.
+3,101server passed/9skip;1,324webtests; types/build;51normalChromium/3optional skip;
+21documentation and22guide tests; final imagery rebuilt. Both public guides
+ran verbatim on final source, including offline original-vector projection.
+Full evidence: microscope-frequency-projection-gates.md. Live PID76464 serves
+localhost and192.168.1.232:8321; system and both guides200, auth requirementfalse
+as authorised; original dataset78ea14288ad0/tokeniser19bd5592ed1e/run5bfc349a500d
+metadata200. No owner-data deletion, test training or Outpost changes.
+
+Prompt correction and training-measurement review remain unfinished. Shared
+reader/shell is handed to task11A after saving its exact pre-timeline bytes;
+next release must freeze and stage reviewed prompt/metrics bytes explicitly,
+without reverting or accidentally including unfinished timeline work.
