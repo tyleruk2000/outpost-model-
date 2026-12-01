@@ -200,6 +200,12 @@ def checked_weights(weights: dict[str, torch.Tensor], expected: dict[str, torch.
 
 def load_base(path: Path) -> "MiniLM":
     """Load only checked bytes into a concrete CPU BERT model and fast tokeniser."""
+    encoder, _ = load_base_for_training(path)
+    return encoder
+
+
+def load_base_for_training(path: Path) -> "tuple[MiniLM, dict[str, bytes]]":
+    """Return the checked encoder and the original non-weight files from the same read."""
     receipt, data = read_verified(path, BASE)
     config = checked_config(json.loads(data["config.json"]))
     sentence = json.loads(data["sentence_bert_config.json"])
@@ -227,7 +233,7 @@ def load_base(path: Path) -> "MiniLM":
     model.load_state_dict(weights, strict=True, assign=True)
     model.embeddings.position_ids = position_ids
     model.embeddings.token_type_ids = torch.zeros_like(position_ids)
-    return MiniLM(model.eval(), tokeniser, receipt)
+    return MiniLM(model.eval(), tokeniser, receipt), data
 
 
 def utf16_prefix(text: str) -> tuple[str, int, int]:

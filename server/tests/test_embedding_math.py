@@ -51,6 +51,49 @@ def test_invalid_contrastive_rows_are_refused_before_softmax(positive, allowed):
         contrastive_loss(torch.zeros((1, 2)), torch.tensor(positive), torch.tensor(allowed), temperature=0.2)
 
 
+def test_sharing_objective_preserves_scratch_errors_and_keeps_excluded_gradient_zero():
+    from modellab.training.embedding import ContrastiveLoss, contrastive_loss
+    from modellab.training.embedding_math import (
+        InvalidContrastiveBatch, NonfiniteContrastiveScores, masked_contrastive_loss,
+    )
+
+    cosine = torch.tensor([[0.0, 0.5, -0.5, 100.0], [0.0, 1.0, -0.5, 0.5]], requires_grad=True)
+    positive = torch.tensor([[True, True, False, False], [False, False, False, True]])
+    allowed = torch.tensor([[True, True, True, False], [True, False, True, True]])
+    shared = masked_contrastive_loss(cosine, positive, allowed, temperature=0.5)
+    scratch = contrastive_loss(cosine, positive, allowed, temperature=0.5)
+    assert type(shared) is type(scratch) is ContrastiveLoss
+    assert all(torch.equal(getattr(shared, field), value) for field, value in vars(scratch).items())
+    assert shared.positive_mass[0].item() == pytest.approx((1 + math.e) / (1 + math.e + math.exp(-1)))
+    shared.mean.backward()
+    assert cosine.grad[0, 3].item() == cosine.grad[1, 1].item() == 0.0
+    assert cosine.grad[0, :2].lt(0).all()
+
+    with pytest.raises(InvalidContrastiveBatch):
+        masked_contrastive_loss(cosine, positive, positive, temperature=0.5)
+    with pytest.raises(LabError) as bad_batch:
+        contrastive_loss(cosine, positive, positive, temperature=0.5)
+    assert (bad_batch.value.code, bad_batch.value.message, bad_batch.value.status) == (
+        "invalid_embedding_batch", "Every score row needs a known positive and a reviewed negative.", 400,
+    )
+
+    bad_scores = cosine.detach().clone()
+    bad_scores[0, 3] = torch.inf
+    with pytest.raises(NonfiniteContrastiveScores):
+        masked_contrastive_loss(bad_scores, positive, allowed, temperature=0.5)
+    with pytest.raises(LabError) as bad_values:
+        contrastive_loss(bad_scores, positive, allowed, temperature=0.5)
+    assert (bad_values.value.code, bad_values.value.message, bad_values.value.status) == (
+        "embedding_unreadable", "The training score matrix contains non-finite values.", 409,
+    )
+
+    with pytest.raises(LabError) as bad_temperature:
+        contrastive_loss(cosine, positive, allowed, temperature=True)
+    assert (bad_temperature.value.code, bad_temperature.value.message) == (
+        "invalid_embedding_config", "Temperature must be between 0.05 and 1.",
+    )
+
+
 def test_real_bundles_fit_only_train_text_and_keep_per_query_grade_masks():
     from modellab.training.embedding import build_training_batch, prepare_embedding_data
 

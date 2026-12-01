@@ -19,6 +19,7 @@ from modellab.embeddings import PairBundle, eligible_candidates
 from modellab.embeddings.corpus import MAX_PASSAGES, canonical, digest, sha
 from modellab.errors import LabError
 from modellab.model.encoder import CONTEXT, MAX_ENCODER_ROWS, EncodedText, EncoderConfig, EncoderTokeniser, ScratchEncoder, pack_encodings
+from modellab.training.embedding_math import ContrastiveLoss, InvalidContrastiveBatch, NonfiniteContrastiveScores, masked_contrastive_loss
 from modellab.training.loop import GLOBAL_RNG_LOCK, clip_gradients, make_optimiser
 
 MANIFEST_VERSION = 1
@@ -217,44 +218,16 @@ def _temperature(value) -> None:
         raise LabError("invalid_embedding_config", "Temperature must be between 0.05 and 1.")
 
 
-@dataclass(frozen=True)
-class ContrastiveLoss:
-    """Measured loss and probabilities over the same masked score rows."""
-
-    allowed_logsumexp: Tensor
-    positive_logsumexp: Tensor
-    probabilities: Tensor
-    positive_mass: Tensor
-    per_query: Tensor
-    mean: Tensor
-
-
 def contrastive_loss(cosine: Tensor, positive_mask: Tensor, allowed_mask: Tensor, *,
                      temperature: float = DEFAULT_TEMPERATURE) -> ContrastiveLoss:
     """Measure the negative log probability mass on all known positives in each row."""
     _temperature(temperature)
-    if (cosine.ndim != 2 or not all(cosine.shape)
-            or positive_mask.shape != cosine.shape or allowed_mask.shape != cosine.shape
-            or positive_mask.dtype != torch.bool or allowed_mask.dtype != torch.bool
-            or cosine.dtype != torch.float32 or any(t.device.type != "cpu" for t in (cosine, positive_mask, allowed_mask))
-            or (positive_mask & ~allowed_mask).any()
-            or not positive_mask.any(dim=1).all()
-            or not (allowed_mask & ~positive_mask).any(dim=1).all()):
-        raise LabError("invalid_embedding_batch", "Every score row needs a known positive and a reviewed negative.")
-
-    logits = cosine / temperature  # (B, P)
-    allowed_logits = logits.masked_fill(~allowed_mask, -torch.inf)  # (B, P)
-    positive_logits = logits.masked_fill(~positive_mask, -torch.inf)  # (B, P)
-    if not torch.isfinite(logits).all():
-        raise LabError("embedding_unreadable", "The training score matrix contains non-finite values.", status=409)
-    # Excluded scores contribute neither probability nor gradient. A known
-    # positive counts in both sums, so lowering the loss favours the whole set.
-    allowed = torch.logsumexp(allowed_logits, dim=1)  # (B,)
-    known = torch.logsumexp(positive_logits, dim=1)  # (B,)
-    per_query = allowed - known  # (B,)
-    probabilities = torch.softmax(allowed_logits, dim=1)  # (B, P)
-    positive_mass = probabilities.masked_fill(~positive_mask, 0.0).sum(dim=1)  # (B,)
-    return ContrastiveLoss(allowed, known, probabilities, positive_mass, per_query, per_query.mean())
+    try:
+        return masked_contrastive_loss(cosine, positive_mask, allowed_mask, temperature=temperature)
+    except InvalidContrastiveBatch as error:
+        raise LabError("invalid_embedding_batch", str(error)) from error
+    except NonfiniteContrastiveScores as error:
+        raise LabError("embedding_unreadable", str(error), status=409) from error
 
 
 @dataclass(frozen=True)

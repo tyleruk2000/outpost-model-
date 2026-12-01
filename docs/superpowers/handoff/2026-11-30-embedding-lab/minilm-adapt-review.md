@@ -1,0 +1,32 @@
+# Independent MiniLM A2 review
+
+**Specification verdict — changes required.** One failed-update path advances the published numerical progress even though the caller receives an exception.
+
+**Code-quality verdict — changes required.** The mutation guard ends before the update result and metadata have been constructed. This is the same blocking issue.
+
+## Blocking finding
+
+**P1. Protect the complete in-place update through receipt creation and publication.** In `examples/embeddings/minilm/adapt.py:427`, AdamW has already changed the weights and moments. Lines 429–441 still allocate a coordinate, tensors, results, a set update and a metrics dictionary. These operations are outside the poison guard at lines 374–391. In particular, `result.metrics()` at line 441 runs after publishing the sampler, dropout RNG, completed step and seen passage IDs. Its failure can leave the trainer available for another update with a step the caller never received.
+
+I ran one focused injected-failure probe with the generated six-layer model in `tests/test_adapt.py`, one CPU thread, the candidate checkout on PYTHONPATH and the locked optional interpreter. I replaced only `UpdateResult.metrics` with a function raising `MemoryError`, an allocation failure possible while converting its tuples and coordinate to a dictionary. The real forward, backward and AdamW all ran. After the failed call the state had completed step 1, cursor 2, changed dropout RNG, five seen passages, no last metrics and poisoned false. The next call returned step 2.
+
+Keep the previous progress metadata available until the whole post-AdamW receipt is ready. Build it and the new seen set off-state. Include the complete mutation-to-publication interval in the fail-closed handling, preserving or restoring the old numerical progress and poisoning the state on failure before a complete result. Add a focused regression after a previously successful step which injects a post-AdamW receipt failure, checks the saved metadata and both streams, and verifies that the next call refuses to run. A copy of the full model or optimiser is unnecessary.
+
+## Other A2 findings
+
+- The same pure Torch function performs both objectives. The scratch wrapper retains its public class/function imports, configuration check before shape checks, invalid-batch code and message, and nonfinite-score 409. Per-query reductions use every admitted positive and only that row's permitted denominator. The receipt controls retained native score gradients and compared them to an independent FP64 calculation.
+- The four-row chunks receive separate padding, real input tensors and masks. Nonreentrant recomputation runs with CPU RNG preservation under train mode. Literal input PAD positions remain attended. Autocast is disabled through the full kernel and AdamW. The caller's per-module training flags and CPU RNG restore on forward/backward exit. The sampler handles the short tail and draws the next permutation at the next update. Existing test coverage includes a failed forward and an AdamW call which throws after changing weights; the finding concerns a later failure.
+- Independent inspection of the pinned safetensors header gave 39 trainable matrices and 62 trainable vectors. All 17 stored tensor-digest inventories have precisely those 101 names for both gradients and moments, with step, first moment and second moment each present. The two pooler tensors stay outside both groups. The fixed learning rate, matrix decay, zero bias/scale decay, betas, epsilon, disabled foreach/fused/amsgrad and clipping match the plan. The recorded 22,565,376 gradient elements and separate pooler identity checks agree with the run evidence.
+- I verified all six candidate file hashes, checked that the specified patch reverse-applies to the candidate, and verified all 47 acceptance files against their SHA-256 manifest. Each of six matched FP32/autocast trace pairs and named tensor digest pairs was byte-identical. The first direct-forward pair matched as well. The five isolated acceptance processes each checked their loaded module graph for FastAPI, Pydantic and pydantic-core. The full 127 core and 103 optional tests and 17 actual updates are implementer evidence, not reruns during this review.
+- I separately exercised batch construction and trace encoding with **synthetic** maximum-size rows, 4 questions, 512 passages, 256 positions each, all five-digit content IDs, 96-character query IDs and a distinct synthetic score matrix. All 512 passages were kept in 128 four-row passage chunks. The trace used 1,735,042 bytes, below the 2 MiB bound. This was a shape and trace probe only. Pinned-model numerical controls cover up to six passages. Peak memory/time for an actual 512-passage update remains unmeasured and should be carried to later admission.
+- Review scope was A2. A1 stayed frozen. Durable continuation, trace file publication, held-out retrieval and integration belong to later increments.
+
+## Correction 1 re-review
+
+**Specification verdict — approved for A2. Code-quality verdict — approved for A2.** The single blocking finding is resolved.
+
+The correction covers the first possible AdamW mutation through the return of the completed receipt. The replacement seen-passage set is constructed separately, and all receipt allocations finish before publishing any progress. On an exception the guard poisons the trainer and restores the previous completed step, sampler, dropout state, seen passages and metrics.
+
+I reran the two direct regression tests for AdamW and receipt failure in the locked optional interpreter. Both passed, with 21 unrelated cases deselected. I also independently interrupted the second generated-model update after publication had set the completed counter to 2, on the subsequent seen-passage assignment. The interruption propagated, all five progress fields returned to the exact previous objects and another update was refused. This exercises partial metadata publication beyond the original allocation fault.
+
+Both supplied patch digests and all six final source hashes matched. The final patch reverse-applied in strict check mode. I compared the separate corrected and original pinned first-update evidence. The actual trace and named weight, gradient and moment digest records matched byte for byte, and the step observations and private RNGs matched after excluding elapsed time. The original measured limit of six passages per pinned update still applies. Actual memory and time at 512 passages remain for A3 before queue admission.
