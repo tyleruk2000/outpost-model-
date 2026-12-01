@@ -11,6 +11,7 @@ import {
   displayPiece, documentLabel, pieceIsPartial,
   type EncodedOriginPick, type InputSpan, type RuleIndex, type SourceExcerpt, type SourcePage, type SourceSplit,
 } from "../tokenisers/tokeniserOriginModel";
+import { DatasetSplitHelp, splitMeaning } from "./DatasetTeaching";
 import "./DataViewer.css";
 
 export interface DataViewerOrigin {
@@ -191,14 +192,30 @@ function SplitPages({ datasetId, split, tokeniser, origin }: ViewerProps & { spl
 
 export function DataViewer({ datasetId, tokeniser, origin }: ViewerProps) {
   const [split, setSplit] = useState<SourceSplit>("train");
+  const splitId = useId();
+  const meaningId = useId();
   return <section className="section data-viewer" aria-label="Saved dataset text">
     <h2 className="section__title">Saved dataset text</h2>
-    <label className="field">
-      <span className="field__label">Dataset split</span>
-      <select className="field__input" value={split} onChange={event => setSplit(event.target.value as SourceSplit)}>
+    <div className="field">
+      <div className="context-help-row">
+        <label className="field__label" htmlFor={splitId}>Dataset split</label>
+        <DatasetSplitHelp term="Dataset split" />
+      </div>
+      <select className="field__input data-viewer__split" id={splitId} aria-describedby={meaningId} value={split}
+        onChange={event => setSplit(event.target.value as SourceSplit)}>
         <option value="train">Training</option><option value="val">{origin ? "Validation (held back)" : "Validation"}</option>
       </select>
-    </label>
+      <p className="section__note" id={meaningId} aria-live="polite">{splitMeaning[split]}</p>
+    </div>
+    <figure className="data-viewer__branch" aria-label="What the saved splits are used for">
+      <figcaption>Saved text</figcaption>
+      <ul role="list">
+        <li><strong>Training</strong>Practise and update</li>
+        <li><strong>Validation</strong>Check predictions</li>
+      </ul>
+    </figure>
+    <p className="section__note">Browsing either split leaves the model unchanged.
+      Encoding with the chosen tokeniser turns the saved text into token IDs.</p>
     <SplitPages key={`${datasetId}/${split}`} datasetId={datasetId} split={split} tokeniser={tokeniser} origin={origin} />
   </section>;
 }

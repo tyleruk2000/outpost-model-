@@ -4,7 +4,63 @@
   gap: var(--space-3);
   min-inline-size: 0;
 }
-.data-viewer .field { max-inline-size: 16rem; }
+.data-viewer__split,
+.data-viewer__source-field { max-inline-size: 16rem; }
+
+.data-viewer__branch {
+  inline-size: min(100%, 24rem);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.data-viewer__branch figcaption {
+  position: relative;
+  padding-block-end: var(--space-3);
+  color: var(--ink-1);
+  font-weight: var(--weight-medium);
+}
+
+.data-viewer__branch figcaption::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  block-size: var(--space-3);
+  border-inline-start: var(--line-width) solid var(--line-control);
+}
+
+.data-viewer__branch ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3) 0 0;
+  list-style: none;
+  background: linear-gradient(var(--line-control), var(--line-control)) center top / calc(50% + var(--space-3) / 2) var(--line-width) no-repeat;
+}
+
+.data-viewer__branch li {
+  position: relative;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.data-viewer__branch li::before {
+  content: "";
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  block-size: calc(var(--space-3) + var(--line-width));
+  border-inline-start: var(--line-width) solid var(--line-control);
+}
+
+.data-viewer__branch strong {
+  display: block;
+  color: var(--ink-1);
+}
 .data-viewer__buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .data-viewer__text,
 .data-viewer__pieces {

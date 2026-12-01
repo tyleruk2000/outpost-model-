@@ -83,9 +83,70 @@ it("uses the open tokeniser only on request and clears its pieces when the page 
   await userEvent.click(screen.getByRole("button", { name: "Tokenise this page" }));
   expect(await screen.findByText("8 3", { selector: "pre" })).toBeVisible();
   expect(encoded).toContain("ab");
-  expect(screen.getByRole("listbox", { name: "Token pieces on this page" })).toBeVisible();
+  const pieces = screen.getByRole("listbox", { name: "Token pieces on this page" });
+  const selectedPiece = within(pieces).getAllByRole("option")[0]!;
+  await userEvent.click(selectedPiece);
+  expect(selectedPiece).toHaveAttribute("aria-selected", "true");
+  const help = screen.getByRole("button", { name: "Help with Dataset split" });
+  await userEvent.click(help);
+  expect(screen.getByRole("region", { name: "About Dataset split" })).toBeVisible();
+  expect(selectedPiece).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{Escape}");
+  expect(selectedPiece).toHaveAttribute("aria-selected", "true");
   await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("cd", { selector: "pre" })).toBeVisible();
   expect(screen.queryByText("8 3", { selector: "pre" })).not.toBeInTheDocument();
   expect(encoded).not.toContain("cd");
+});
+
+it("teaches the selected split beside the field without rereading the selected page", async () => {
+  const fetch = fakeFetch({
+    [datasetUrl]: { body: dataset },
+    [first]: { body: { start: 0, text: "Practice text", next: null } },
+    [val]: { body: { start: 0, text: "Held-back text", next: null } },
+  });
+  mount("/datasets/" + dataset.id + "?view=data");
+  expect(await screen.findByText("Practice text", { selector: "pre" })).toBeVisible();
+  const split = screen.getByRole("combobox", { name: "Dataset split" });
+  expect(split).toHaveAccessibleDescription(/supplies practice examples.*learned weights/);
+  await userEvent.selectOptions(split, "val");
+  expect(await screen.findByText("Held-back text", { selector: "pre" })).toBeVisible();
+  expect(split).toHaveAccessibleDescription(/held back.*without updating the weights/);
+  const count = fetch.mock.calls.length;
+  const help = screen.getByRole("button", { name: "Help with Dataset split" });
+  await userEvent.click(help);
+  const panel = screen.getByRole("region", { name: "About Dataset split" });
+  expect(panel).toHaveTextContent(/lower validation loss.*factual accuracy/i);
+  expect(split).toHaveValue("val");
+  expect(fetch.mock.calls).toHaveLength(count);
+});
+
+it("reuses the split explanations alongside the actual counts on Overview", async () => {
+  fakeFetch({ [datasetUrl]: { body: dataset } });
+  mount("/datasets/" + dataset.id);
+  const split = within(await screen.findByRole("region", { name: "Training and validation" }));
+  expect(split.getByText(/characters \(100%\)/)).toHaveTextContent("Training 10 characters (100%)");
+  expect(split.getByText(/supplies practice examples/)).toBeVisible();
+  await userEvent.click(split.getByRole("button", { name: "Help with Training and validation" }));
+  expect(split.getByRole("region", { name: "About Training and validation" })).toHaveTextContent(/lower validation loss/i);
+});
+
+
+it.each([
+  { history: "retained import", fields: {
+      sources: [{ type: "text", label: "Imported diary", files: 1, chars: 100, imported_from: "/fixtures/diary" }],
+      cleaning: { steps: [] },
+    }, expected: /The lab kept the split points from the imported documents/ },
+  { history: "ordinary", fields: { cleaning: { steps: [] } }, expected: /The last 10% of each document/ },
+  { history: "import with unavailable cleaning history", fields: {
+      sources: [{ type: "text", label: "Imported diary", files: 1, chars: 100, imported_from: "/fixtures/diary" }],
+    }, expected: /Cleaning history is unavailable.*cannot tell whether this build kept the imported split/ },
+])("shows the saved split explanation for $history on Overview", async ({ fields, expected }) => {
+  fakeFetch({ [datasetUrl]: { body: { ...dataset, ...fields, train_chars: 75, val_chars: 25, split_rule: {
+    rule: "The last 10% of each document, by characters, is held back for validation.",
+    seed: null, unit: "document", validation_fraction: 0.1,
+  } } } });
+  mount("/datasets/" + dataset.id);
+  const split = within(await screen.findByRole("region", { name: "Training and validation" }));
+  expect(split.getByText(expected)).toBeVisible();
 });

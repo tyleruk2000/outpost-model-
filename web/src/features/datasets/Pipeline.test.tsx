@@ -5,12 +5,20 @@ import type { DatasetInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { Pipeline } from "./Pipeline";
+import { PipelineProcessor } from "./PipelineProcessor";
 
 const dataset: DatasetInfo = {
   id: "aaaaaaaaaaaa", name: "Field notebook", source_dir: null, files: [], skipped: [],
   train_chars: 4, val_chars: 1, preview: "plant", created_at: "2026-11-29",
 };
 const route = "/api/datasets/aaaaaaaaaaaa";
+const ordinaryRule = {
+  rule: "The last 10% of each document, by characters, is held back for validation.",
+  seed: null, unit: "document", validation_fraction: 0.1,
+};
+const importedSource = {
+  type: "text", label: "Imported field notebook", imported_from: "/fixtures/notebook", files: 1, chars: 100,
+};
 const examples = { train: { file: "data/train-part.parquet", row: { source: 0, doc: "field.txt", doc_index: 0, position: 10, chars: 4, text: "plan" } } };
 const records = {
   stage: "records", format: "parquet", bytes: 135,
@@ -84,8 +92,8 @@ it.each([
 });
 
 it("teaches the Python split when a new dataset records its rule", async () => {
-  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([records]) } });
-  renderWithApp(<Pipeline dataset={{ ...dataset, split_rule: records.split_rule }} />);
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([{ ...records, split_rule: ordinaryRule }]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, split_rule: ordinaryRule }} />);
   const preparation = await screen.findByRole("region", { name: "Text preparation" });
   expect(within(preparation).getByRole("list", { name: "Text preparation steps" }))
     .toHaveTextContent(/Extract.*Clean.*Split with Python.*Save records/);
@@ -235,4 +243,81 @@ it("reports saved record totals for a conversion whose split sizes contradict th
   expect(await screen.findByText(/Conversion preserved/)).toBeVisible();
   expect(screen.getByRole("region", { name: "validation records" })).toHaveTextContent("Characters 25");
   expect(screen.queryByText(/last 10%|Split seed/)).toBeNull();
+});
+
+const convertedDataset = { at: "today", old_files: ["train.txt", "val.txt"], old_files_kept: true };
+const retainedRule = { ...records.split_rule, validation_fraction: null, stored_split_rows: true };
+
+it.each([
+  { history: "new Python", fields: { split_rule: ordinaryRule },
+    claim: /Python holds back the final tenth of each prepared document/ },
+  { history: "an import with cleaning", fields: { split_rule: ordinaryRule, sources: [importedSource],
+    cleaning: { steps: [{ name: "whitespace" }] } },
+    claim: /Python holds back the final tenth of each prepared document/ },
+  { history: "an import with no cleaning history", fields: { split_rule: ordinaryRule, sources: [importedSource] },
+    claim: /Cleaning history is unavailable.*cannot tell whether this build kept the imported split/ },
+  { history: "unrecognised historical rule prose", fields: { split_rule: { ...ordinaryRule,
+    rule: "Hold back a tenth chosen from each document." } },
+    claim: /The current character counts cannot tell us how those assignments were made/ },
+  { history: "new Spark", fields: { processor: "spark", processor_receipt: sparkReceipt } as const,
+    claim: /Spark holds back the final tenth of each prepared document/ },
+  { history: "preserved import", fields: { split_rule: retainedRule },
+    claim: /Imported rows keep their existing split labels/ },
+  { history: "mixed sources", fields: { split_rule: retainedRule, files: [{ path: "new.txt", chars: 100 }] },
+    claim: /For new documents, Python uses the final tenth/ },
+  { history: "converted mixed sources", fields: { converted: convertedDataset, split_rule: retainedRule },
+    claim: /Existing training and validation text went straight into the corresponding records/ },
+  { history: "unknown old records", fields: {},
+    claim: /character counts cannot tell us how those assignments were made/ },
+  { history: "Spark without split evidence", fields: { processor: "spark" } as const,
+    claim: /character counts cannot tell us how those assignments were made/ },
+])("explains $history without changing the saved evidence", async ({ fields, claim }) => {
+  const fetch = fakeFetch({});
+  renderWithApp(<PipelineProcessor dataset={{ ...dataset, ...fields }} />);
+  const preparation = within(screen.getByRole("region", { name: "Text preparation" }));
+  const details = preparation.getByText("How splitting works", { selector: "summary" });
+  expect(details.parentElement).not.toHaveAttribute("open");
+  await userEvent.click(details);
+  const expanded = within(details.parentElement!);
+  expect(expanded.getByText(claim)).toBeVisible();
+  expect(expanded.getByText(/Illustrative example/)).toBeVisible();
+  expect(expanded.getByText(/data leakage/)).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("explains each remaining preparation stage and distinguishes examples from recorded cleaning", async () => {
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, cleaning: { steps: [] } }} />);
+  const prep = within(await screen.findByRole("region", { name: "Text preparation" }));
+  for (const [name, claim] of [
+    ["How extraction works", /PDF.*text layer/],
+    ["How cleaning works", /No cleaning rules were recorded for this dataset/],
+    ["How saving works", /saved training and validation text/],
+  ] as const) {
+    const summary = prep.getByText(name, { selector: "summary" });
+    await userEvent.click(summary);
+    const expanded = within(summary.parentElement!);
+    expect(expanded.getByText(claim)).toBeVisible();
+    expect(expanded.getByText(/Illustrative example/)).toBeVisible();
+    expect(expanded.getByRole("link")).toHaveAttribute("href", expect.stringContaining("/guides/data-pipeline"));
+  }
+});
+
+
+it("teaches the retained 75/25 cuts from an export without historical row markers", async () => {
+  const stored = { ...records, split_rule: ordinaryRule,
+    splits: { train: { rows: 1, chars: 75, text_sha256: "train" }, validation: { rows: 1, chars: 25, text_sha256: "val" } },
+  };
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([stored]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, split_rule: ordinaryRule, sources: [importedSource], cleaning: { steps: [] },
+    files: [{ path: "field.txt", chars: 100 }], train_chars: 75, val_chars: 25 }} />);
+  const preparation = within(screen.getByRole("region", { name: "Text preparation" }));
+  expect(preparation.getByRole("heading", { name: "Keep imported split points" })).toBeVisible();
+  expect(preparation.queryByRole("heading", { name: "Split with Python" })).not.toBeInTheDocument();
+  await userEvent.click(preparation.getByText("How splitting works", { selector: "summary" }));
+  expect(preparation.getByText(/An imported document keeps the amount of text assigned to each split/)).toBeVisible();
+  expect(await screen.findByRole("region", { name: "train records" })).toHaveTextContent("Characters 75");
+  expect(screen.getByRole("region", { name: "validation records" })).toHaveTextContent("Characters 25");
+  expect(screen.getByText(/The lab kept the split points from the imported documents/)).toBeVisible();
+  expect(screen.queryByText(ordinaryRule.rule, { exact: false })).not.toBeInTheDocument();
 });
