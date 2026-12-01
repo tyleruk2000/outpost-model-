@@ -448,3 +448,47 @@ and starting code-point offset in the cleaned document. Dataset separators have
 no document owner. Flattened legacy text has no invented document coordinates.
 These are locations in the current saved split, not evidence that a historical
 BPE merge fired at those positions. Ordinary page responses remain unchanged.
+
+
+## Exact saved-model observations
+
+`POST /api/runs/{run_id}/model-state` reads an explicitly selected saved GPT
+checkpoint or snapshot. The strict JSON body has `step`, optional
+`expected_revision`, and `confirm_private` (false unless explicitly supplied).
+It returns a prompt-free manifest: the exact run, step and revision, saved
+format and file bytes, the verified model shape and unique parameter bytes,
+selected numerical training settings, frozen tokeniser identity and read-only
+model-view capabilities. It does not claim that training can resume just because
+a full checkpoint contains an optimiser and generator record.
+
+The reader in `server/modellab/inspect/checkpoint.py` observes one or two
+independently authorised sources. A callback can copy bounded windows of actual
+CPU parameter values. It must retain only bounded results; the model expires
+when the callback ends. Nothing is kept in the older path-only adapter cache.
+Two-source results are published only after both sources pass their final checks.
+
+A revision identifies the selected saved version and frozen tokeniser; it is
+compatible with Chat's existing revision identifier, not a portable file hash.
+Missing explicit steps never fall back to the latest. Privacy and source identity
+are checked before each arm's bytes are read and again before native decoding
+and after calculations. Registered and archived placements retain their existing
+storage checks. Inspection neither recovers pending placement nor changes the
+live training model, its adapters or its random-number stream.
+
+The reader admits one observation at a time. Each source file is limited to
+96 MiB and unique float32 parameters to 32 MiB; a copied window contains at most
+1,024 cells. There are additional GPT shape and container metadata limits.
+These bounds control work, not total operating-system memory consumption: a full
+checkpoint also contains training state, and decoding needs temporary copies.
+The native writer's supported ZIP records are validated and republished into a
+single bounded container before CPU weights-only decoding. The endpoint does
+not accept arbitrary uploaded checkpoints or paths. Unsupported formats and
+model kinds require deliberate implementation.
+
+An oversized unpinned file returns `checkpoint_too_large`. If a caller supplies
+an expected revision but the file exceeds the inspection limit, the response is
+`checkpoint_revision_unavailable`: the reader cannot establish whether that
+revision still matches without reading the frozen tokeniser evidence. The UI
+must not describe this as proof that the file changed. Refresh the available
+steps and explicitly choose an inspectable state. The route adds
+`Cache-Control: no-store` to successful responses and its handled errors.

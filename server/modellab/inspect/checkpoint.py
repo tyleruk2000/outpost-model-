@@ -1,0 +1,393 @@
+"""An exact, short-lived CPU view of one or two selected saved GPT states."""
+import json
+import os
+import re
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from threading import BoundedSemaphore
+from typing import Literal, TypeVar
+
+import torch
+from pydantic import BaseModel, ConfigDict, Field
+
+from modellab import storage
+from modellab.chat.inspector import revision
+from modellab.datasets.input_evidence import is_v1_evidence, mismatch
+from modellab.datasets.provenance import require_private_training_confirmation
+from modellab.downloads.safefs import Folder, UnsafeFile
+from modellab.errors import LabError
+from modellab.inspect import checkpoint_decode as decode
+from modellab.inspect import checkpoint_metadata as header
+from modellab.kinds.gpt_kind import GPTAdapter, checkpoint_changed
+from modellab.model.gpt import GPT, GPTConfig
+from modellab.ngram.store import checked_tokeniser
+from modellab.training.loop import model_config, step_file_version, verify_step_inputs
+from modellab.training.runs import RunInfo, RunStore
+
+_slot = BoundedSemaphore(1)
+MAX_MODEL_BYTES = 32 * 1024**2
+MAX_WINDOW = 1024
+_ID = re.compile("[0-9a-f]{12}")
+_BUILD_FLAGS = ("use_position", "use_causal_mask", "use_residual", "use_layer_norm", "use_mlp", "tie_weights")
+T = TypeVar("T")
+
+
+class StateRequest(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+    step: int = Field(ge=0, le=10**18 - 1)
+    expected_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    confirm_private: bool = False
+
+
+@dataclass(frozen=True)
+class Source:
+    """A run and its explicitly requested, independently authorised saved step."""
+    run_id: str
+    request: StateRequest
+
+
+@dataclass(frozen=True)
+class TokeniserIdentity:
+    id: str
+    type: Literal["char", "bpe"]
+    sha256: str
+
+
+class TrainingSettings(BaseModel):
+    """Only numerical controls and the known sampling modes may leave the checkpoint."""
+    model_config = ConfigDict(strict=True, frozen=True, allow_inf_nan=False)
+    seed: int = Field(ge=0, le=2**63 - 1)
+    batch_size: int = Field(gt=0, le=2**31 - 1)
+    steps: int = Field(gt=0, le=2**31 - 1)
+    learning_rate: float = Field(ge=0)
+    weight_decay: float = Field(ge=0)
+    warmup_steps: int = Field(ge=0, le=2**31 - 1)
+    grad_clip: float = Field(ge=0)
+    sampling: Literal["random", "epochs"] = "random"
+
+
+@dataclass(frozen=True)
+class Architecture:
+    vocab_size: int
+    n_layer: int
+    n_head: int
+    n_embd: int
+    block_size: int
+    dropout: float
+    use_position: bool
+    use_causal_mask: bool
+    use_residual: bool
+    use_layer_norm: bool
+    use_mlp: bool
+    tie_weights: bool
+    head_size: int
+    parameter_count: int
+    parameter_bytes: int
+
+
+@dataclass(frozen=True)
+class Manifest:
+    run_id: str
+    step: int
+    revision: str
+    kind: Literal["gpt"]
+    format: Literal["checkpoint", "snapshot"]
+    file_bytes: int
+    architecture: Architecture
+    settings: TrainingSettings
+    tokeniser: TokeniserIdentity
+    capabilities: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _Selection:
+    run: RunInfo
+    request: StateRequest
+    format: Literal["checkpoint", "snapshot"]
+    version: tuple[int, ...]
+
+
+class Observation:
+    """Only immutable facts leave the read callback. The CPU state expires on return."""
+
+    def __init__(self, manifest: Manifest, weights: dict[str, torch.Tensor]):
+        self._manifest = manifest
+        self._weights: dict[str, torch.Tensor] | None = weights
+
+    @property
+    def manifest(self) -> Manifest:
+        return self._manifest
+
+    def parameter_window(self, name: str, start: int, count: int) -> tuple[float, ...]:
+        """Consecutive values in row-major order from a validated named GPT parameter."""
+        if self._weights is None:
+            raise RuntimeError("This checkpoint observation has closed.")
+        weight = self._weights.get(name)
+        if (weight is None or type(start) is not int or type(count) is not int
+                or not 1 <= count <= MAX_WINDOW or start < 0 or start + count > weight.numel()):
+            raise ValueError("Choose a bounded window within a named parameter.")
+        return tuple(weight.view(-1)[start:start + count].tolist())
+
+    def _close(self):
+        self._weights = None
+
+
+def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
+    if not _ID.fullmatch(run_id):
+        raise LabError("run_not_found", "There is no run with this id.", "Choose a run from the list.", status=404)
+    run = store.get(run_id, measure=False, recover_placed=False)
+    if run.kind != "gpt":
+        raise LabError("model_state_unsupported", "This inspection supports saved GPT runs.",
+                       "Choose a saved GPT run.", status=409)
+    provenance = run.config.get("trained_on")
+    if not isinstance(provenance, dict) or type(provenance.get("dataset_private")) is not bool:
+        raise mismatch("This run has no verified record of its training data privacy.")
+    if not request.confirm_private:
+        try:
+            require_private_training_confirmation(run.config)
+        except LabError:
+            raise LabError("private_training_data", "This model was trained on a private dataset.",
+                           "Confirm viewing this run's private model state.", status=403) from None
+    storage.require_idle(store.root / run_id)
+    return run
+
+
+@contextmanager
+def _descriptor(store: RunStore, run: RunInfo, step: int) -> Iterator:
+    with store.open_step(run, step, require_settled=True) as entry:
+        if entry.file is not None:  # named placement and archives already pin a safe descriptor
+            yield entry.file
+        else:
+            folder = "checkpoints" if step in run.checkpoints else "snapshots"
+            directory = store.root.parent.resolve() / "runs" / run.id / folder
+            with Folder.anchored(directory) as parent, parent.open(f"step_{step}.pt", "rb") as stream:
+                yield stream
+
+
+def _select(store: RunStore, run_id: str, request: StateRequest) -> _Selection:
+    run = _run(store, run_id, request)
+    if request.step not in run.steps_available:
+        if request.expected_revision is not None:
+            raise checkpoint_changed(request.step)
+        raise LabError("checkpoint_not_found", "The selected step has no saved weights.",
+                       "Choose a step from this run's saved steps.", status=404)
+    evidence = run.config.get("input_evidence")
+    if not is_v1_evidence(evidence) or not _ID.fullmatch(evidence["tokeniser_id"]):
+        raise mismatch("This run has no verified record of its saved tokeniser and training inputs.")
+    _architecture(run.config, run.config.get("vocab_size", 1))
+    with _descriptor(store, run, request.step) as stream:
+        version = step_file_version(os.fstat(stream.fileno()))
+    if version[2] > decode.MAX_FILE_BYTES:
+        if request.expected_revision is not None:
+            raise LabError("checkpoint_revision_unavailable", "The selected revision cannot be verified within the file size limit.",
+                           "Refresh the saved steps and choose a smaller file.", status=409)
+        raise decode.too_large()
+    return _Selection(run, request, "checkpoint" if request.step in run.checkpoints else "snapshot", version)
+
+
+def _architecture(config, vocab) -> GPTConfig:
+    try:
+        shape = model_config(config, vocab)
+    except (KeyError, TypeError) as error:
+        raise decode.unreadable() from error
+    for value, maximum in ((shape.n_layer, 12), (shape.n_head, 16), (shape.n_embd, 1024),
+                           (shape.block_size, 1024), (vocab, 8192)):
+        if type(value) is not int or value < 1:
+            raise decode.unreadable()
+        if value > maximum:
+            raise decode.too_large()
+    if (shape.n_embd % shape.n_head or type(shape.dropout) not in (int, float)
+            or not 0 <= shape.dropout <= 1 or any(type(getattr(shape, key)) is not bool for key in _BUILD_FLAGS)):
+        raise decode.unreadable()
+    return shape
+
+
+@contextmanager
+def _checked_descriptor(store: RunStore, selected: _Selection):
+    """Reauthorise and pin the current descriptor together, before reading any payload bytes."""
+    run, request = selected.run, selected.request
+    with ExitStack() as held:
+        try:
+            with storage.transfer_lock:
+                current = _run(store, run.id, request)
+                # JSON distinguishes boolean switches from numerically equal 0/1.
+                if (current.created_at != run.created_at or current.archived != run.archived
+                        or json.dumps(current.config, sort_keys=True) != json.dumps(run.config, sort_keys=True)
+                        or request.step not in current.steps_available
+                        or (request.step in current.checkpoints) != (selected.format == "checkpoint")):
+                    raise checkpoint_changed(request.step)
+                stream = held.enter_context(_descriptor(store, current, request.step))
+                if step_file_version(os.fstat(stream.fileno())) != selected.version:
+                    raise checkpoint_changed(request.step)
+        except FileNotFoundError as error:
+            raise checkpoint_changed(request.step) from error
+        except LabError as error:
+            if error.code in {"run_not_found", "checkpoint_not_found", "model_state_unsupported"}:
+                raise checkpoint_changed(request.step) from error
+            raise
+        yield stream
+
+
+def _recheck(store: RunStore, selected: _Selection):
+    with _checked_descriptor(store, selected):
+        pass
+
+
+def _bytes(store, selected):
+    with _checked_descriptor(store, selected) as stream:
+        size = selected.version[2]
+        raw = stream.read(size + 1)
+        if len(raw) != size or step_file_version(os.fstat(stream.fileno())) != selected.version:
+            raise checkpoint_changed(selected.request.step)
+        return raw
+
+
+def _manifest(selected: _Selection, saved: dict) -> Manifest:
+    run, step = selected.run, selected.request.step
+    evidence = run.config["input_evidence"]
+    raw = verify_step_inputs(saved, run, step, evidence)
+    config = saved["config"]
+    shape = _architecture(config, config.get("vocab_size"))
+    if shape != _architecture(run.config, run.config.get("vocab_size", shape.vocab_size)):
+        raise mismatch("The run and saved step have different model settings.")
+    privacy = run.config.get("trained_on", {}).get("dataset_private")
+    if type(privacy) is not bool or config.get("trained_on", {}).get("dataset_private") is not privacy:
+        raise mismatch("The run and saved step do not share a verified privacy record.")
+    full = selected.format == "checkpoint"
+    if full:
+        optimiser, rng = saved.get("optimiser"), saved.get("batch_rng")
+        if (type(optimiser) is not dict or type(optimiser.get("state")) is not dict
+                or type(optimiser.get("param_groups")) is not list or not optimiser["param_groups"]
+                or not isinstance(rng, header.Tensor) or len(rng.shape) != 1 or rng.storage.item_bytes != 1):
+            raise decode.unreadable()
+    elif "optimiser" in saved or "batch_rng" in saved or "cpu_rng" in saved:
+        raise decode.unreadable()
+    tokeniser = checked_tokeniser(raw)
+    if tokeniser.vocab_size != shape.vocab_size:
+        raise mismatch("The saved tokeniser and model have different vocabulary sizes.")
+
+    # Native model construction on meta supplies the complete expected key/shape
+    # inventory, including disabled branches, with no parameter allocation or random draw.
+    with torch.device("meta"):
+        schema = GPT(shape)
+    count = schema.parameter_count()
+    if 4 * count > MAX_MODEL_BYTES:
+        raise decode.too_large()
+    weights = saved["model"]
+    expected = schema.state_dict()
+    if weights.keys() != expected.keys() or any(
+        not isinstance(weights[key], header.Tensor) or weights[key].storage.item_bytes != 4
+        or weights[key].shape != tensor.shape for key, tensor in expected.items()
+    ):
+        raise decode.unreadable()
+    # A file cannot promise tying but store two separate tables, or silently
+    # share parameters which the actual model declares independently learned.
+    groups = {}
+    for name, param in schema.named_parameters(remove_duplicate=False):
+        groups.setdefault(id(param), set()).add(weights[name].storage.key)
+    storage_count = len({tensor.storage.key for tensor in weights.values()})
+    if any(len(group) != 1 for group in groups.values()) or storage_count != len(groups):
+        raise decode.unreadable()
+    adapter = GPTAdapter(schema, tokeniser)
+    adapter.checkpoint_version = selected.version
+    actual = revision(adapter)
+    if selected.request.expected_revision is not None and selected.request.expected_revision != actual:
+        raise checkpoint_changed(step)
+    architecture = Architecture(**vars(shape), head_size=shape.n_embd // shape.n_head, parameter_count=count,
+                                parameter_bytes=4 * count)
+    # Weight inspection establishes read-only model abilities. Replaying an update also
+    # requires validated optimiser, RNG and training inputs, outside this observation.
+    capabilities = tuple(ability for ability in adapter.describe()["abilities"] if ability != "one_step")
+    return Manifest(run.id, step, actual, "gpt", selected.format, selected.version[2], architecture,
+                    TrainingSettings.model_validate(config),
+                    TokeniserIdentity(evidence["tokeniser_id"], tokeniser.type, evidence["tokeniser_sha256"]),
+                    capabilities)
+
+
+def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observation], T]) -> T:
+    try:
+        checked = decode.metadata(_bytes(store, selected))
+        metadata = checked.metadata
+        manifest = _manifest(selected, metadata)
+        _recheck(store, selected)
+        weights = decode.cpu_weights(checked)
+        if (weights.keys() != metadata["model"].keys() or any(
+                t.device.type != "cpu" or t.dtype != torch.float32 or t.shape != metadata["model"][name].shape
+                for name, t in weights.items())):
+            raise decode.unreadable()
+    except (OSError, LabError) as error:
+        # A disappeared/changed source after selection is stale, even when the
+        # intermediate read encountered a format or filesystem error.
+        _recheck(store, selected)
+        if (selected.request.expected_revision is not None and isinstance(error, LabError)
+                and error.code in {"checkpoint_unreadable", "input_evidence_mismatch"}):
+            raise checkpoint_changed(selected.request.step) from error
+        raise
+    except (TypeError, ValueError, AttributeError, OverflowError, RecursionError) as error:
+        raise decode.unreadable() from error
+    observation = Observation(manifest, weights)
+    del checked, weights, metadata
+    try:
+        return measure(observation)
+    finally:
+        observation._close()
+
+
+def _observe(data_dir: Path, sources: tuple[Source, ...],
+            measure: Callable[[Observation], T]) -> tuple[T, ...]:
+    """Pin one or two steps of a run, measure each once, then recheck BOTH before publication.
+
+    A callback may retain its immutable manifest or bounded values. It must not
+    publish intermediate results. The observation loses its tensors on return.
+    """
+    if not 1 <= len(sources) <= 2:
+        raise ValueError("Select one or two saved steps.")
+    try:
+        store = RunStore(data_dir)
+        with storage.transfer_lock:
+            selected = tuple(_select(store, source.run_id, source.request) for source in sources)
+        values = tuple(_measure(store, item, measure) for item in selected)
+        with storage.transfer_lock:
+            for item in selected:
+                _recheck(store, item)
+        return values
+    except UnsafeFile as error:
+        raise decode.unreadable() from error
+    except LabError as error:
+        if error.code == "run_unreadable":
+            raise LabError(error.code, "This run's saved record is unreadable.",
+                           "Choose another run or restore its original record.", status=409) from error
+        if error.code in {"archive_files", "location_offline", "location_record_damaged", "location_write_failed"}:
+            raise LabError(error.code, "The recorded storage location could not be read safely.",
+                           "Reconnect the original location and check its saved files.", status=409) from error
+        raise
+    except FileNotFoundError as error:
+        raise LabError("checkpoint_not_found", "The selected saved file is missing.",
+                       "Check its storage location and choose a saved step.", status=404) from error
+    except (MemoryError, torch.OutOfMemoryError) as error:
+        raise LabError("out_of_memory", "There was too little memory for this inspection.",
+                       "Choose a smaller saved model.", status=503) from error
+    except OSError as error:
+        raise LabError("checkpoint_read_failed", "The selected saved file could not be read.",
+                       "Check that its storage is connected and readable.", status=503) from error
+
+
+@contextmanager
+def admission():
+    """Refuse immediately, including on the HTTP event loop before worker dispatch."""
+    if not _slot.acquire(blocking=False):
+        raise LabError("model_state_busy", "A saved model inspection is already in progress.",
+                       "Try again when it finishes.", status=409)
+    try:
+        yield _observe
+    finally:
+        _slot.release()
+
+
+def observe(data_dir: Path, sources: tuple[Source, ...],
+            measure: Callable[[Observation], T]) -> tuple[T, ...]:
+    """Synchronously admit and measure one or two exact steps, including across runs."""
+    with admission() as admitted:
+        return admitted(data_dir, sources, measure)
