@@ -115,7 +115,8 @@ def parameter_count(vocab_size: int) -> int:
     return token_and_position + attention + mlp + norms
 
 
-def _split_evidence(bundle: PairBundle, split: str) -> dict:
+def split_evidence(bundle: PairBundle, split: str) -> dict:
+    """Summarise and hash the frozen records belonging to one corpus split."""
     families = [row(f) for f in bundle.families if f.split == split]
     passages = inventory_passage_ids(bundle.passages, "split", split)
     queries = {q.id: row(q) for q in bundle.queries if q.split == split}
@@ -144,7 +145,7 @@ def prepare_frozen_embedding_inputs(bundle: PairBundle, *, should_stop: Callable
         "vocab_size": data.tokeniser.vocab_size, "tokeniser_sha256": data.tokeniser.sha256,
         "fit_sha256": data.fit.sha256, "encodings_sha256": manifest["encodings_sha256"],
         "candidates_sha256": manifest["candidates_sha256"], "train_manifest_sha256": manifest["sha256"],
-        "splits": {split: _split_evidence(bundle, split) for split in SPLITS},
+        "splits": {split: split_evidence(bundle, split) for split in SPLITS},
     }
     if should_stop is not None and should_stop():
         raise EncodeStopped
