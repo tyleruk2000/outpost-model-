@@ -33,11 +33,14 @@ export function readMicroscopeRoute(search: URLSearchParams): MicroscopeRoute {
   return { runId, step: readStep(search, "step"), compare: readStep(search, "compare"), panel, view, tensor };
 }
 
-/** The address holds saved-step choices, known views and bounded tensor names for catalogue lookup. */
-export function microscopeSearch({ runId, step, compare, panel, view, tensor }: MicroscopeRoute): URLSearchParams {
+/** A recorded reply uses an opaque key for A. Ordinary selection uses saved-step choices. */
+export function microscopeSearch({ runId, step, compare, panel, view, tensor, reply }: MicroscopeRoute & {
+  reply?: string | null;
+}): URLSearchParams {
   const search = new URLSearchParams();
-  if (runId) search.set("run", /^[a-f0-9]{12}$/.test(runId) ? runId : "invalid");
-  for (const [key, value] of [["step", step], ["compare", compare]] as const) {
+  if (reply) search.set("reply", reply);
+  else if (runId) search.set("run", /^[a-f0-9]{12}$/.test(runId) ? runId : "invalid");
+  for (const [key, value] of [["step", reply ? undefined : step], ["compare", compare]] as const) {
     if (value !== undefined) search.set(key, typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : "invalid");
   }
   if (panel) search.set("panel", panel);

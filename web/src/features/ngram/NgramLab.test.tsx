@@ -39,6 +39,25 @@ function mount(routes: Replies = {}, url = "/ngram/" + id, shell = false) {
   return net;
 }
 const button = (name: string) => screen.getByRole("button", { name });
+it("links fit and export to the runnable guide without requesting either operation", async () => {
+  const user = userEvent.setup();
+  const net = mount();
+  const lesson = "/guides/concepts-ngram-baseline#reproduce-outside-the-app";
+  expect(await screen.findByRole("link", { name: "Fit a count table in the terminal" })).toHaveAttribute("href", lesson);
+  const help = screen.getByRole("button", { name: "Help with using the exported model" });
+  help.focus();
+  await user.keyboard("{Enter}");
+  const panel = screen.getByRole("region", { name: "About using the exported model" });
+  expect(within(panel).getByRole("link", { name: "Open the exported table in the terminal" })).toHaveAttribute("href", lesson);
+  expect(within(panel).getByText(/absolute path to the original lab data folder/)).toBeVisible();
+  expect(panel).toHaveTextContent("New tokens as --draws");
+  expect(panel).toHaveTextContent("both encoded splits against the recorded fingerprints");
+  expect(panel).toHaveTextContent("computes the score using target IDs from the verified validation split");
+  await user.keyboard("{Escape}");
+  expect(help).toHaveFocus();
+  expect(net.mock.calls.some(([path, init]) => String(path).endsWith("/export") || init?.method === "POST")).toBe(false);
+});
+
 it("reads metadata only on entry and selection, names a damaged file, reloads it and deletes explicitly", async () => {
   let deleted = false;
   const net = mount({ [base]: () => ({ body: { models: deleted ? [model] : [model, damaged], limits } }),

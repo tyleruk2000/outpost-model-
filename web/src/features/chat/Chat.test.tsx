@@ -1,12 +1,13 @@
 import { findChatPoint } from "../explore/chatPoint";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes, useLocation } from "react-router";
+import { Route, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatRequest, DatasetInfo, GenStep, KindInfo, RunInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ChatScreen } from "./ChatScreen";
+import { clearChatHandoff, getChatHandoff } from "./chatHandoff";
 
 const NEW = "aaaaaaaaaaaa";
 const OLD = "bbbbbbbbbbbb";
@@ -121,10 +122,16 @@ function LocationReadout() {
   return <p data-testid="chat-location">{pathname + search}</p>;
 }
 
+function MicroscopeDestination() {
+  const navigate = useNavigate();
+  return <><LocationReadout /><button type="button" onClick={() => navigate(-1)}>Browser Back</button></>;
+}
+
 function renderAt(path: string) {
   return renderWithApp(
     <Routes>
       <Route path="/chat/*" element={<><ChatScreen /><LocationReadout /></>} />
+      <Route path="/microscope" element={<MicroscopeDestination />} />
       <Route path="/explore" element={<><p>Explore opened</p><LocationReadout /></>} />
     </Routes>,
     { path },
@@ -837,6 +844,8 @@ it("runs only one immutable pair on keyboard submit and checks first choices by 
   } });
 
   expect(requests).toHaveLength(0);
+  expect(experimentRegion().getByRole("link", { name: "Run the temperature experiment in Terminal" }))
+    .toHaveAttribute("href", "/guides/chat-by-hand");
   expect(runExperiment()).toBeDisabled();
   fireEvent.change(experimentMessage(), { target: { value: " ".repeat(3) } });
   expect(runExperiment()).toBeDisabled();
@@ -1044,4 +1053,97 @@ it("ignores late streams after Stop, private permission revocation, checkpoint c
     responses.slice(2).forEach(resolve => resolve(streamResponse([data(firstDecision("late", 7777))])));
   });
   expect(requests).toHaveLength(4);
+});
+
+it("hands the selected private piece over on an opaque address and restores it on Back", async () => {
+  const privateRun = run(NEW, { config: { trained_on: { dataset_id: DATASET, dataset_name: "Travel diary", dataset_private: true } } });
+  const requests: ChatRequest[] = [];
+  const stream = liveStream();
+  let signal: AbortSignal | null | undefined;
+  let receiptAtAbort: string | undefined;
+  fakeFetch(routes({
+    "/api/runs": { body: [privateRun] },
+    "POST /api/chat": init => {
+      requests.push(JSON.parse(String(init?.body)));
+      signal = init?.signal;
+      signal?.addEventListener("abort", () => { receiptAtAbort = getChatHandoff()?.key; }, { once: true });
+      return stream.response;
+    },
+  }));
+  try {
+    renderAt(`/chat?run=${NEW}`);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    await say("authored diary message");
+    await act(async () => {
+      stream.send(experimentPrompt(requests[0]!));
+      stream.send(firstDecision("a", 6));
+      stream.send(step(1, "b", 7));
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+    const view = screen.getByRole("region", { name: "Inside this reply" });
+    await waitFor(() => expect(within(view).getByRole("heading", { name: "Inside this reply" })).toHaveFocus());
+    expect(within(view).getByRole("link", { name: "Guide to this Chat decision" }))
+      .toHaveAttribute("href", "/guides/follow-a-chat-decision");
+    await userEvent.click(within(view).getByRole("button", { name: "Next token" }));
+    const invoke = within(view).getByRole("button", { name: "Open this piece in the model microscope" });
+    invoke.focus();
+    await userEvent.keyboard("{Enter}");
+    const at = await screen.findByRole("button", { name: "Browser Back" });
+    expect(screen.getByTestId("chat-location").textContent).toMatch(/^\/microscope\?reply=[a-f0-9]{32}$/);
+    expect(signal?.aborted).toBe(true);
+    expect(receiptAtAbort).toEqual(getChatHandoff()?.key);
+    expect(getChatHandoff()?.point.window?.ids).toEqual([712349, 6]);
+    expect(getChatHandoff()?.point.event.token.id).toBe(7);
+    await userEvent.click(at);
+    expect(await screen.findByRole("heading", { name: "Recorded reply" })).toBeVisible();
+    const address = new URL(screen.getByTestId("chat-location").textContent!, "http://localhost");
+    expect(address.searchParams.get("run")).toBe(NEW);
+    expect(address.searchParams.get("reply")).toBe(receiptAtAbort);
+    expect(screen.getByText("Reply 1 · token 2")).toBeVisible();
+    expect(screen.getByText("authored diary message")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open this piece in the model microscope" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    expect(screen.getByText(/Stopped after 2 tokens/)).toBeInTheDocument();
+    expect(requests).toHaveLength(1);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Use this private model" }));
+    expect(screen.queryByText("authored diary message")).toBeNull();
+    expect(getChatHandoff()).toBeNull();
+  } finally {
+    clearChatHandoff();
+  }
+});
+
+it("leaves the ordinary history entry and ongoing reply intact when the handoff is oversized", async () => {
+  const stream = liveStream();
+  let signal: AbortSignal | null | undefined;
+  let request: ChatRequest | undefined;
+  fakeFetch(routes({ "POST /api/chat": init => {
+    signal = init?.signal;
+    request = JSON.parse(String(init?.body));
+    return stream.response;
+  } }));
+  renderAt("/chat?run=" + NEW + "&step=200");
+  const message = await screen.findByRole("textbox", { name: "Your message" });
+  fireEvent.change(message, { target: { value: "a".repeat(131_073) } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await act(async () => {
+    stream.send(experimentPrompt(request!, [1, 2, 3]));
+    stream.send(firstDecision("a", 6));
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open this piece in the model microscope" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("This conversation is too large to keep");
+  expect(screen.getByTestId("chat-location")).toHaveTextContent("/chat?run=" + NEW + "&step=200");
+  expect(screen.getByTestId("chat-location")).not.toHaveTextContent("reply=");
+  expect(signal?.aborted).toBe(false);
+  expect(screen.getByRole("button", { name: "Stop" })).toBeVisible();
+  expect(getChatHandoff()).toBeNull();
+  await act(async () => stream.close());
+});
+
+it("gives a recovery path when an opaque return address has lost its tab memory", () => {
+  fakeFetch(routes());
+  renderAt(`/chat?reply=${"d".repeat(32)}`);
+  expect(screen.getByRole("heading", { name: "Recorded reply unavailable" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open Chat" })).toHaveAttribute("href", "/chat");
 });

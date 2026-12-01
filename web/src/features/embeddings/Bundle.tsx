@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ContextHelp } from "../../components/ContextHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, downloadAttachment, volatileReads, type Detail, type Lookup } from "./api";
 import { Grades } from "./Grades";
@@ -77,6 +78,7 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
           ? <p><strong>Make a prediction.</strong> Which entries will an exact lookup for <code>BRINE-410</code> return?</p>
           : <p>Find passages that contain a saved exact code, or open a passage by its exact ID.</p>}
         <p><b>Why try an exact lookup?</b> A single digit can point to a different item. Semantic search, which tries to match meaning, comes after training.</p>
+        <Link to="/guides/embedding-lab#first-find-an-exact-code">Try the exact-code exercise</Link>
       </div>
       {authored && <div className="corpus-actions" role="group" aria-label="Example codes">
         {["BRINE-410", "BRINE-401"].map(code => <button key={code} type="button" className="button corpus-code"
@@ -151,6 +153,13 @@ function BundleFiles({ bundle }: { bundle: Detail }) {
           else exportFile(false);
         }}>{exportAction.pending ? "Preparing download…" : "Export JSONL"}</button>
       <Link className="button" to="/embeddings" state={{ previousBundleId: bundle.bundle_id }}>Compare with a new preparation</Link>
+    </div>
+    <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+      <p>JSONL packages the prepared corpus and its grades so you can open the same evidence again.</p>
+      <ContextHelp term="the corpus export">
+        <p>The corpus JSONL holds the text, split assignments, questions and grades. Selected trace JSON records calculations from inspection or replay. A run’s checkpoints hold the model weights used in those calculations.</p>
+        <Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">Repeat the export and import in the terminal</Link>
+      </ContextHelp>
     </div>
     {asking && <div className="corpus-stack corpus-export-consent">
       <label className="corpus-check">

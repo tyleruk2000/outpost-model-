@@ -87,7 +87,7 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
           <p><strong>Capture outcome · {stateLabel(turn.state)}</strong></p>
           {["partial", "interrupted", "cancelled", "recording", "failed"].includes(turn.state) && <p>This turn is {turn.state}. Some model or final-answer evidence may be incomplete.</p>}
           {binding?.error && <p role="alert">{binding.error}</p>}{turn.result_error && <p role="alert">{turn.result_error}</p>}
-          <p>Follow the question through the saved evidence. These stages open records from this turn.</p>
+          <p>Follow the submitted question through the captured passages, instructions and model exchanges. The Outpost answer is saved separately from the model response.</p>
           <nav className="rec-stages" aria-label="Evidence stages">{stages.map(([value, label], i) => <button key={value} aria-current={stage === value ? "step" : undefined}
             onClick={() => change({ stage: value, exchange: null })}>{i + 1}. {label}</button>)}</nav>
         </> : <p>The selected turn is unavailable in this capture.</p>}
@@ -101,7 +101,8 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
         {exchanges.length > 0 ? <ol className="rec-timeline">{exchanges.map((e, i) => <li key={e.id}><button className="button button--small" aria-pressed={x?.id === e.id}
           onClick={() => pick(e)}>Exchange {i + 1} · {e.method} {e.path}</button><span>{e.created_at} · {e.protocol} · {e.state}</span>
           {protocolNotes.get(e.id)?.map(note => <p key={note}>{note}</p>)}</li>)}</ol>
-          : <p>{setup ? "No setup exchanges were recorded." : "Zero recorded generation exchanges for this turn."}</p>}
+          : <p>{setup ? "No setup exchanges were recorded." : "Zero recorded generation exchanges for this turn. A saved Outpost outcome can still be available."}</p>}
+        {eid && !x && exchanges.length > 0 && <p>The selected exchange is unavailable. Choose a recorded exchange from this timeline.</p>}
       </section>
       {x && <ExchangeEvidence key={x.id} sid={capture.id} x={x} stage={stage} sourceRevision={capture.metadata.source_revision} />}
       {indexed && (stage === "answer" || stage === "passages") && result.isLoading && <Loading label="Loading confirmed Outpost answer" />}

@@ -11,7 +11,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
-import { runsQuery } from "../../api/queries";
+import { readOnlyRunsQuery, runsQuery } from "../../api/queries";
+import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
@@ -19,6 +20,8 @@ import { chooseRun, chooseStep, readParams } from "../explore/state";
 import { shortId } from "../runs/queries";
 import { kindsQuery } from "../train/queries";
 import { ChatView } from "./ChatView";
+import { readChatHandoffKey, useChatHandoff } from "./chatHandoff";
+import { HistoricalChat, MissingChatHandoff } from "./HistoricalChat";
 import "./chat.css";
 
 const TITLE = "Chat";
@@ -26,9 +29,13 @@ const LEDE = "A model you trained, continuing a conversation one token at a time
 
 export function ChatScreen() {
   const [search] = useSearchParams();
+  const returning = search.has("reply");
+  const receipt = useChatHandoff();
+  const requestedReceipt = readChatHandoffKey(search);
+  const historical = receipt?.key === requestedReceipt ? receipt : null;
   const params = readParams(search);
-  const runs = useQuery(runsQuery);
-  const kinds = useQuery(kindsQuery);
+  const runs = useQuery<RunInfo[]>(returning ? readOnlyRunsQuery : runsQuery);
+  const kinds = useQuery({ ...kindsQuery, enabled: !returning });
 
   const frame = (content: ReactNode) => (
     <Page title={TITLE} guide="chat" lede={LEDE}>
@@ -36,6 +43,8 @@ export function ChatScreen() {
     </Page>
   );
 
+  if (returning && !historical) return frame(<MissingChatHandoff />);
+  if (historical) return frame(<HistoricalChat receipt={historical} run={runs.data?.find(run => run.id === historical.point.runId)} />);
   if (runs.isPending) return frame(<Loading label="Loading runs" />);
   if (runs.isError) return frame(<ErrorState error={runs.error} retry={() => void runs.refetch()} />);
 

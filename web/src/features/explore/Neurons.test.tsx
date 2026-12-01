@@ -161,6 +161,25 @@ describe("Neurons", () => {
     fakeEventSource();
   });
 
+  it("explains the saved index without building it or asking for a prompt program", async () => {
+    const recorded = recorder();
+    const reads = fakeFetch(routes(recorded, () => NONE));
+    renderAt(`/explore?run=${NEW}`);
+    const view = within(await panel());
+    const help = await view.findByRole("button", { name: "Help with the neuron index" });
+    help.focus();
+    await userEvent.keyboard("{Enter}");
+    const explanation = view.getByRole("region", { name: "About the neuron index" });
+    expect(explanation).toHaveTextContent(/chosen prompt token/);
+    expect(explanation).toHaveTextContent(/sampled training passages/);
+    expect(within(explanation).getByRole("link")).toHaveAttribute("href", "/guides/concepts-neurons#read-the-neuron-index");
+    await userEvent.keyboard("{Escape}");
+    expect(help).toHaveFocus();
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    expect(recorded.builds).toEqual([]);
+    expect(reads.mock.calls.some(([url]) => String(url).startsWith("/api/snippets/"))).toBe(false);
+  });
+
   it("offers to build the index, follows both phases of the build, then shows the picker", async () => {
     const recorded = recorder();
     let status = NONE;

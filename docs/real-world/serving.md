@@ -45,6 +45,12 @@ installed, set `chat_model` to the installed name. Make one native
 streaming call without contacting an external endpoint. Use a local
 model you prepared for offline mode.
 
+This optional exercise needs the prepared Ollama service already running at
+`http://127.0.0.1:11434` on the computer where you run the command. Paste the
+command into **Terminal**, from any folder. It prints the response there; it
+does not start Ollama or install a missing model. If the local service is not
+running, start it using your installation's normal launcher before continuing.
+
 ```sh
 chat_model=llama3.2:1b
 python3 -c 'import json, sys; print(json.dumps({
@@ -56,6 +62,12 @@ python3 -c 'import json, sys; print(json.dumps({
   curl --noproxy 127.0.0.1 --no-buffer --silent --show-error --fail http://127.0.0.1:11434/api/chat \
     -H 'Content-Type: application/json' --data-binary @-
 ```
+
+The client finishes when the response ends. If you started a dedicated
+foreground Ollama session for this practice, stop it with **Ctrl+C in its own
+Terminal** afterwards. If you launched a dedicated app or container, stop that
+practice instance through its launcher. Leave an already-running shared
+service alone. This command creates no separate response file to clean up.
 
 Look for non-empty `message.content` in the intermediate records
 and `done: true` at the end. Change `stream` to `False` and compare

@@ -1,4 +1,6 @@
+import { Link } from "react-router";
 import { ErrorState, Loading } from "../../components/StateViews";
+import { guideHref } from "../guides/guideSlugs";
 import { DataText, Facts, object } from "./Display";
 import { readReply, recognisePack, requestFields, unpack } from "./evidence";
 import { bodyPath, useBody } from "./queries";
@@ -53,6 +55,8 @@ export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: strin
   const pack = recognisePack(messages, sourceRevision);
   const res = response.data && unpack(response.data);
   const reply = res?.text ? readReply(res.text, x.protocol, !res.completeText) : undefined;
+  const hasNativePair = x.protocol === "native" && x.method === "POST" && x.path === "/api/chat"
+    && x.state === "complete" && !!request.data && !!response.data;
   const sizes: Size[] = [];
   for (const [index, value] of messages.slice(0, 64).entries()) {
     const message = object(value);
@@ -69,10 +73,11 @@ export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: strin
     {stage === "passages" && request.data && <>
       <h4>Supplied passage pack in the model request</h4>
       {pack !== undefined ? <><p>Inferred by the local Outpost source-envelope parser for revision <code>{sourceRevision}</code>. Headings inside quotations can look like new sources, so this is the whole pack.</p><DataText value={pack} /></>
-        : <p>No unique passage pack could be classified from this request preview. Read the original messages and the final Outpost source metadata.</p>}
+        : request.data.truncated ? <p>Passage text is unavailable in this truncated request preview. Check the full recorded request and the final Outpost source metadata.</p>
+          : <p>No unique passage pack could be classified from this request preview. Read the original messages and the final Outpost source metadata.</p>}
     </>}
     {stage === "messages" && request.data && <>
-      <p>Outpost arranges the context as ordered messages. The system role carries instructions, user messages carry questions or supplied text, and assistant messages can carry earlier replies or requested tool calls. Tool messages carry returned data.</p>
+      <p>These messages come from the recorded Outpost request to Ollama. The system role carries instructions, user messages carry questions or supplied text, and assistant messages can carry earlier replies or requested tool calls. Tool messages carry returned data.</p>
       {messages.length ? <ol className="rec-list">{messages.slice(0, 64).map((value, i) => {
         const m = object(value);
         return <li key={i}><details><summary>Message {i + 1} · {typeof m?.role === "string" ? m.role : "unclassified role"}</summary>
@@ -101,5 +106,14 @@ export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: strin
     {stage === "rounds" && <Measurements x={x} />}
     {request.data && <BodyDetails data={request.data} kind="request" sid={sid} x={x} />}
     {response.data && <BodyDetails data={response.data} kind="response" sid={sid} x={x} />}
+    {x.phase === "turn" && <p>
+      {x.protocol === "compatibility" ? "This exchange uses the compatibility format. The exercise reads native Ollama chat bodies. "
+        : hasNativePair
+          ? "For the terminal exercise, download the full request and response from this same exchange. A truncated preview shows only part of a saved file. "
+          : "The terminal exercise needs both complete bodies from one native Ollama chat exchange. A partial capture may hold only part of what was sent or received. "}
+      <Link to={guideHref("docs/outpost-recorder.md", "check-one-native-exchange-from-its-saved-bodies")}>
+        {hasNativePair ? "Check one native exchange from its saved bodies" : "Practise with the authored native body pair"}
+      </Link>
+    </p>}
   </section>;
 }

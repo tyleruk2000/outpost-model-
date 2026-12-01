@@ -147,19 +147,27 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
 
   await panel.getByRole("button", { name: "Show raw coordinates" }).press("Enter");
   const table = panel.getByRole("table", { name: "Raw projected coordinates" });
-  await expect(table.getByRole("cell").first()).toHaveText(String(exact.frames[2]!.coordinates[tokenId]![0]));
-  const beforeFrameCalls = calls.length;
-  await panel.getByRole("button", { name: "Previous saved frame" }).press("Enter");
-  await expect(panel.getByText("Active frame: Saved step 2")).toBeVisible();
-  await expect(table.getByRole("cell").first()).toHaveText(String(exact.frames[1]!.coordinates[tokenId]![0]));
-  await panel.getByRole("button", { name: "Previous saved frame" }).press("Enter");
-  await expect(panel.getByText("Active frame: Before training — saved step 0")).toBeVisible();
   await expect(table.getByRole("cell").first()).toHaveText(String(exact.frames[0]!.coordinates[tokenId]![0]));
-  await panel.getByRole("button", { name: "Play saved frames" }).press("Enter");
+  const timeline = page.getByRole("region", { name: "Saved-step playback" });
+  const picker = page.getByRole("combobox", { name: "Saved step", exact: true });
+  const beforeFrameCalls = calls.length;
+  await timeline.getByRole("button", { name: "Next saved step" }).press("Enter");
+  await expect(panel.getByText("Active frame: Saved step 2")).toBeVisible();
+  await expect(picker).toHaveValue("2");
+  await expect(table.getByRole("cell").first()).toHaveText(String(exact.frames[1]!.coordinates[tokenId]![0]));
+  await timeline.getByRole("button", { name: "Previous saved step" }).press("Enter");
+  await expect(panel.getByText("Active frame: Before training — saved step 0")).toBeVisible();
+  await expect(picker).toHaveValue("0");
+  await expect(table.getByRole("cell").first()).toHaveText(String(exact.frames[0]!.coordinates[tokenId]![0]));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await timeline.getByRole("button", { name: "Play saved steps" }).press("Enter");
   await expect(panel.getByText("Active frame: Saved step 2")).toBeVisible();
   await expect(panel.getByText("Active frame: Finished model — saved step 3")).toBeVisible();
+  await expect(picker).toHaveValue("3");
+  await expect(table.getByRole("cell").first()).toHaveText(String(exact.frames[2]!.coordinates[tokenId]![0]));
   await expect(panel.getByRole("button", { name: `Remove ID ${tokenId} from group 1` })).toBeVisible();
-  expect(calls.slice(beforeFrameCalls)).toEqual(["verify", "verify", "verify", "verify"]);
+  expect(calls.slice(beforeFrameCalls)).toEqual(["verify", "verify", "verify", "verify", "verify"]);
+  expect(starts).toHaveLength(1);
 
   const downloaded = page.waitForEvent("download");
   await panel.getByRole("button", { name: "Download coordinates as JSON" }).press("Enter");

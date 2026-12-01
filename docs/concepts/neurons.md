@@ -66,6 +66,8 @@ activation in Python.
 
 ![Eight contributions to a saved neuron's weighted sum, with their signed values shown on a 390 pixel screen.](../screenshots/neuron-phone-dark.png)
 
+## Read the neuron index
+
 In [Explore → Neurons](http://127.0.0.1:8321/explore?panel=neurons), build an
 index to find windows of the run’s training text that produced the strongest
 measured activations. Use **Stop building** if you want to end the scan.
@@ -74,6 +76,25 @@ It keeps one peak per sampled window as a candidate for the strongest examples.
 Use **Order by firing rate** and choose a unit from the layer list. Compare a
 frequently firing neuron with one of the most active units at your selected
 prompt token. The firing rate describes the sampled windows for this checkpoint.
+
+**Reproduce prompt activations in Python** uses the current retained prompt
+tokens, chosen position and layer. It prints activations at that position and,
+when a neuron is selected, its estimated projection onto token scores. Firing
+rates and strongest training passages come from the separately saved index.
+
+Model lab builds the index on the machine running the lab. For the selected
+run it posts `{"step": STEP}` to `/api/runs/RUN_ID/neurons/build`, using the real
+saved step number, then reads `/api/runs/RUN_ID/neurons/status?step=STEP` to track
+progress. Once the status is `ready`, the layer list reads
+`/api/runs/RUN_ID/neurons/layer?step=STEP&layer=LAYER`. One neuron's firing rate
+and passages come from
+`/api/runs/RUN_ID/neurons?step=STEP&layer=LAYER&neuron=NEURON`. The API counts
+layers and neurons from zero.
+
+If the index is missing or out of date, choose **Build the index** for that
+step. The scan needs the run's training dataset and matching tokeniser in the
+lab. If either has been removed, choose another run with its training data
+available. Each completed index covers the saved step it was built for.
 
 Try a small network on a different task to see layers working together.
 [TensorFlow Playground](https://playground.tensorflow.org/)

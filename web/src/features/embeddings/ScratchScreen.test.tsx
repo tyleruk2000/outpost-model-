@@ -1,6 +1,6 @@
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as Fixtures } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
@@ -27,10 +27,13 @@ function show(path: string, fixtures: Fixtures) {
     [`${corpus}/queries?split=train&limit=12`]: { body: { items: [question], next_after: null } },
     ...fixtures,
   });
-  renderWithApp(<Routes>
-    <Route path="/embeddings/inspect" element={<EncoderInspect />} />
-    <Route path="/embeddings/evaluate" element={<EncoderEvaluate />} />
-  </Routes>, { path });
+  renderWithApp(<>
+    <Link to={`/embeddings/evaluate?run=${runId}&step=default`}>Open an explicit default string</Link>
+    <Routes>
+      <Route path="/embeddings/inspect" element={<EncoderInspect />} />
+      <Route path="/embeddings/evaluate" element={<EncoderEvaluate />} />
+    </Routes>
+  </>, { path });
   return fetch;
 }
 
@@ -47,6 +50,8 @@ describe("scratch checkpoint evidence", () => {
       }),
     });
     const consent = await screen.findByRole("checkbox", { name: "Use this private model" });
+    expect(consent).toHaveAccessibleDescription(/This run uses a private corpus.*starting weights/);
+    expect(consent).not.toBeChecked();
     expect(screen.queryByLabelText("Primary input kind")).not.toBeInTheDocument();
     expect(fetch.mock.calls.some(([url]) => String(url).includes(corpus))).toBe(false);
     await user.click(consent);
@@ -65,6 +70,53 @@ describe("scratch checkpoint evidence", () => {
     expect(await screen.findByText(/Update 17 is unavailable/)).toBeVisible();
     expect(screen.getByLabelText("Saved update")).toHaveValue("17");
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/embedding/inspect"))).toBe(false);
+  });
+
+  it.each(["", " ", "12junk", "17", "012"])("keeps an explicit rejected step %j in both links until a saved update is chosen", async raw => {
+    const user = userEvent.setup();
+    const stepQuery = new URLSearchParams({ run: runId, step: raw }).toString();
+    const fetch = show(`/embeddings/inspect?${stepQuery}`, {});
+    const evaluate = await screen.findByRole("link", { name: "Evaluate" });
+    await screen.findByText(/is unavailable. Choose a full saved checkpoint/);
+    expect(evaluate).toHaveAttribute("href", `/embeddings/evaluate?${stepQuery}`);
+    await user.click(evaluate);
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    expect(await screen.findByText(raw === "" ? /requested later update is blank/ : raw === "17" ? /Update 17 is not a full saved checkpoint/ : /Choose a later update from the saved list/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Inspect" })).toHaveAttribute("href", `/embeddings/inspect?${stepQuery}`);
+    await user.selectOptions(await screen.findByLabelText("Saved evaluation question"), question.id);
+    expect(screen.getByRole("button", { name: "Compare saved ranks" })).toBeDisabled();
+    expect(fetch.mock.calls.some(([url, init]) => init?.method === "POST" && String(url).includes(base))).toBe(false);
+    await user.selectOptions(screen.getByLabelText("Later saved update"), "24");
+    expect(screen.getByRole("button", { name: "Compare saved ranks" })).toBeEnabled();
+  });
+
+  it.each([["0", "12"], ["24", "24"], [null, "12"]])("uses the intentional saved-step convention for %j", async (requested, expectedLater) => {
+    const user = userEvent.setup();
+    const query = new URLSearchParams({ run: runId, ...(requested === null ? {} : { step: requested }) });
+    show(`/embeddings/evaluate?${query}`, {});
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    expect(await screen.findByLabelText("Earlier saved update")).toHaveValue("0");
+    expect(await screen.findByLabelText("Later saved update")).toHaveValue(expectedLater);
+    expect(screen.getByRole("link", { name: "Inspect" })).toHaveAttribute("href", `/embeddings/inspect?${query}`);
+  });
+
+  it("distinguishes an explicit default string from omission when the address changes in place", async () => {
+    const user = userEvent.setup();
+    show(`/embeddings/evaluate?run=${runId}`, {});
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    expect(await screen.findByLabelText("Later saved update")).toHaveValue("12");
+    await user.click(screen.getByRole("link", { name: "Open an explicit default string" }));
+    expect(await screen.findByText(/Choose a later update from the saved list/)).toBeVisible();
+    expect(screen.getByLabelText("Later saved update")).toHaveValue("default");
+  });
+
+  it("reports an unavailable starting save even when a later save exists", async () => {
+    const user = userEvent.setup();
+    show(`/embeddings/evaluate?run=${runId}&step=0`, { "/api/runs": { body: [{ ...testRun, checkpoints: [12, 24] }] } });
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    expect(await screen.findByText(/Update 0 is not a full saved checkpoint/)).toBeVisible();
+    await user.selectOptions(await screen.findByLabelText("Saved evaluation question"), question.id);
+    expect(screen.getByRole("button", { name: "Compare saved ranks" })).toBeDisabled();
   });
 
   it("asks again when a selected checkpoint is republished during evaluation", async () => {

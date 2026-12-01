@@ -5,6 +5,7 @@ import { formatCount } from "../../../components/format";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { guideHref } from "../../guides/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection } from "../selection";
+import { usePlaybackReadiness } from "../timeline/readiness";
 import { FrequencyReadout } from "./FrequencyReadout";
 import {
   cancelCount, claimCount, frequencyRequest, readCountStatus, startCount,
@@ -47,6 +48,7 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
   const [status, setStatus] = useState<FrequencyStatus>();
   const [failure, setFailure] = useState<unknown>();
   const [result, setResult] = useState<FrequencyResult>();
+  usePlaybackReadiness(busy ? "pending" : failure ? "failed" : "ready");
   const active = useRef<ActiveCount>(null);
 
   useEffect(() => () => {

@@ -17,6 +17,7 @@ import "../../runs/runs.css";
 import { evaluatedAt, perplexity, retainedWork } from "./evidence";
 import { RecentWork } from "./RecentWork";
 import { useRecentUpdates } from "./recentUpdates";
+import { usePlaybackReadiness } from "../timeline/readiness";
 import "./trainingMeasurements.css";
 
 interface Props {
@@ -189,6 +190,7 @@ function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: Chart
 
 function Measurements({ run, step, comparisonStep, vocabSize }: Props) {
   const query = useRunMetrics(run.id);
+  usePlaybackReadiness(query.isError ? "failed" : query.isPending ? "pending" : "ready");
   const updates = useRecentUpdates(run.id, run.status === "running");
   const markers: ChartMarker[] = useMemo(() => [
     { x: step, label: "Selected save" },

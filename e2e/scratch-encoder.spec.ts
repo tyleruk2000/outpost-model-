@@ -332,7 +332,7 @@ test("recovers one real encoder admission after its receipt is held across selec
     await expect(page.getByRole("button", { name: /Start encoder training|Add encoder to the queue/ })).toBeDisabled();
     await expect(notice.getByRole("button", { name: "I’ve checked Runs" })).toHaveCount(0);
     await notice.getByRole("button", { name: "Check for the encoder run" }).press("Enter");
-    const recovered = notice.getByRole("link", { name: /Open recovered run/ });
+    const recovered = notice.getByRole("link", { name: /Open matching run/ });
     await expect(recovered).toHaveCount(1);
     await expect(recovered).toHaveAttribute("href", `/runs/${accepted[0]}`);
     await expect(recovered).toBeFocused();

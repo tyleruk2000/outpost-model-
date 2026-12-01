@@ -257,6 +257,23 @@ this inspection. Attention alone is not an explanation of reasoning.
 The second programme recalculates softmax and checks causal rows from exported
 numbers after the server stops.
 
+To follow an existing Chat answer, select a piece under **Explain this reply**
+and open it in the Model microscope. Its recorded choice stays separate from
+an explicitly calculated internal view and an optional comparison save. The
+retained IDs come from the original stream, including earlier generated pieces
+but excluding the output being explained. Return to the historical conversation
+without generating again. The bounded receipt stays in this tab for 15 minutes.
+[Follow an actual Chat decision, including a Terminal exercise](docs/follow-a-chat-decision.md).
+
+![One recorded Chat decision: the retained input, saved model, chances and chosen token](docs/screenshots/chat-origin-1440-dark.png)
+
+[Light desktop view](docs/screenshots/chat-origin-1440-light.png) ·
+[Narrow dark view](docs/screenshots/chat-origin-390-dark.png) ·
+[Narrow light view](docs/screenshots/chat-origin-390-light.png).
+These captures use an authored practice model at its initial save. The selected
+piece is the second actual generated token; it was not added to that decision's
+input. The recorded choice and a later inspection remain separate evidence.
+
 ### Read measurements around a saved model
 
 **Model microscope → Training measurements** places selected-save markers on
@@ -279,6 +296,32 @@ and held-back loss measurements to assess the result.
 [Read the measurement scopes and train a small instrumented run by hand](docs/read-training-measurements.md).
 The guide explains the computer work, extra memory, perplexity and live timing
 estimate, with raw recorded fields and an offline calculation.
+
+### Replay actual saved training states
+
+The Model microscope's **Previous**, **Next**, slider and **Play** share one
+selected save across its views. The slider moves through existing files and
+names their actual training steps; missing intermediate weights stay missing.
+The comparison save remains a separate reference. Playback waits for the
+visible view's verified values before advancing.
+
+![Keyboard-accessible saved-step playback showing actual saved step 2](docs/screenshots/saved-playback-1440-dark.png)
+
+A followed prompt can be recalculated using the same retained IDs at each saved
+state, without generating another reply or updating weights. Embedding maps keep
+their chosen reference and analysed saves. Stopping, expiry or a changed file
+ends playback. The [saved-model playback guide](docs/replay-saved-models.md)
+explains the gaps, initial state and exact-file checks, and includes a Terminal
+exercise that reads actual embedding coordinates at steps 0, 12 and 24.
+
+<details>
+<summary>Saved-step controls in light theme and at narrow width</summary>
+
+![Saved-step playback in light theme](docs/screenshots/saved-playback-1440-light.png)
+![Saved-step playback at 390 px in light theme](docs/screenshots/saved-playback-390-light.png)
+![Saved-step playback at 390 px in dark theme](docs/screenshots/saved-playback-390-dark.png)
+
+</details>
 
 ### Watch embedding rows change between real saves
 

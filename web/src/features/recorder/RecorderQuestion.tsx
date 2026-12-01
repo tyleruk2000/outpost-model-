@@ -1,8 +1,14 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { guideHref } from "../guides/guideSlugs";
 import { DataText, Facts } from "./Display";
 import { sessionPath, useDetail } from "./queries";
 import type { Detail, SubmitAction } from "./types";
+
+function TerminalGuide() {
+  return <Link to={guideHref("docs/outpost-recorder.md", "run-a-question-from-a-terminal")}>Run a question from a terminal</Link>;
+}
 
 function QuestionForm({ detail, busy, submit }: { detail: Detail; busy: boolean; submit: SubmitAction }) {
   const [name, setName] = useState("");
@@ -47,6 +53,7 @@ function QuestionForm({ detail, busy, submit }: { detail: Detail; busy: boolean;
       {!ready && library && <p>Import a document and wait for usable extracted text before asking an ordinary library question.</p>}
       <div><button className="button button--primary" disabled={!canAsk || (library && !ready)}
         onClick={() => submit(path + "/turns", { text: question, use_library: library, ...(conversation && { conversation_id: conversation }) })}>Ask Outpost</button></div>
+      <p><TerminalGuide /></p>
       {newLibrary && <aside className="rec-experiment"><h3>What does an empty search do?</h3>
         <p>Send the question above to the real isolated Outpost in a new conversation with library search on and no imported documents. Outpost may refuse without asking the model. Inspect the saved turn to see what happened.</p>
         <button className="button" disabled={!canAsk} onClick={() => submit(path + "/turns", { text: question, use_library: true })}>Test an empty library</button>
@@ -56,7 +63,7 @@ function QuestionForm({ detail, busy, submit }: { detail: Detail; busy: boolean;
 }
 export function RecorderQuestion({ sid, busy, submit }: { sid: string; busy: boolean; submit: SubmitAction }) {
   const query = useDetail(sid, busy);
-  if (!sid) return <Empty title="Start an isolated instance first" hint="Open Set up, enter an installed model tag and choose Start." />;
+  if (!sid) return <Empty title="Start an isolated instance first" hint={<>Open Set up, enter an installed model tag and choose Start. <TerminalGuide /></>} />;
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
   if (!query.data) return <Loading label="Loading the running library" />;
   return <QuestionForm key={sid} detail={query.data} busy={busy} submit={submit} />;

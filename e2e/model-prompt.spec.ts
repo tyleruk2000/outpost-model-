@@ -230,7 +230,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   await page.getByRole("combobox", { name: "Compare with" }).selectOption("");
   await expect(input).toHaveValue("");
   await input.fill(text);
-  await observe();
+  const single = await observe();
   await panel.getByRole("spinbutton", { name: "Pieces to generate" }).fill("3");
   const generate = async (button: string): Promise<PromptGeneration> => {
     const pending = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/generate"));
@@ -253,10 +253,11 @@ test("follows actual prompt predictions, attention and activations, then explici
 
   await page.getByRole("combobox", { name: "Saved step" }).selectOption("2");
   await expect(panel.getByText("Pieces actually generated", { exact: true })).toHaveCount(0);
-  await expect(input).toHaveValue("");
-  await input.fill(text);
+  await expect(panel.getByRole("heading", { name: "Scores and chances" })).toHaveCount(0);
+  await expect(input).toHaveValue(text);
   const beforeDeletion = await observe();
   expect(beforeDeletion.primary.source.step).toBe(2);
+  expect(beforeDeletion.input).toMatchObject({ kind: "ids", ids: single.input.ids });
   await generate("Generate pieces");
   await expect(panel.getByText("Pieces actually generated", { exact: true })).toBeVisible();
   unlinkSync(resolve(assertDisposableDataDir(process.env.MODELLAB_E2E_DATA), "runs", run.id, "snapshots", "step_2.pt"));

@@ -1,8 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunInfo } from "../../api/types";
 import { appRoutes } from "../../app/routes";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
@@ -56,7 +56,7 @@ function setup(path: string, listing: RunInfo[] | Answer, answer?: Answer, extra
   return { router, fetch, client };
 }
 
-function body(init?: RequestInit): { step: number; confirm_private: boolean; expected_revision?: string } {
+function body(init?: RequestInit): { step: number; confirm_private: boolean; expected_revision?: string; expected_frame?: string } {
   return JSON.parse(String(init?.body));
 }
 
@@ -592,4 +592,76 @@ it("keeps the training measurements panel behind both verified saves", async () 
   expect(await screen.findByRole("heading", { name: "Training measurements" })).toBeVisible();
   expect(await screen.findByRole("heading", { name: "Compared saved step 3" })).toBeVisible();
   expect(router.state.location.search).toBe(`?run=${id}&step=0&compare=3&view=metrics`);
+});
+
+it("keeps the initially pinned final revision when playback wraps through earlier saves", async () => {
+  const user = userEvent.setup();
+  const requests: ReturnType<typeof body>[] = [];
+  let replaced = false;
+  const stamp = "b".repeat(64);
+  setup(`${route}&step=6&compare=3`, [run()], init => {
+    const request = body(init);
+    requests.push(request);
+    const current = request.step === 6 && replaced ? "a".repeat(64) : revision(request.step);
+    return request.expected_revision && request.expected_revision !== current
+      ? refusal("checkpoint_changed", "The pinned saved file changed.")
+      : { body: { ...saved(request.step), revision: current } };
+  }, { [`POST /api/runs/${id}/model-frames`]: {
+    body: { run_id: id, frames: [0, 3, 6].map(step => ({ step, format: step === 3 ? "snapshot" : "checkpoint", stamp })) },
+  } });
+
+  await screen.findByRole("heading", { name: "Finished model — saved step 6" });
+  await screen.findByRole("table", { name: "Saved state comparison" });
+  replaced = true;
+  await user.click(screen.getByRole("button", { name: "Play saved steps" }));
+  await waitFor(() => expect(requests.filter(request => request.step === 6)).toHaveLength(2), { timeout: 4800 });
+  expect(requests.at(-1)).toMatchObject({ step: 6, expected_revision: revision(6), expected_frame: stamp });
+  expect(requests.find(request => request.step === 3 && request.expected_frame))
+    .toMatchObject({ step: 3, expected_revision: revision(3), expected_frame: stamp });
+  expect(await screen.findByText("The pinned saved file changed.")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Finished model — saved step 6" })).toBeNull();
+}, 7500);
+
+async function privatePromptInput() {
+  const user = userEvent.setup();
+  setup(`${route}&step=0&view=prompt`, [run({
+    config: { trained_on: { dataset_private: true, dataset_id: "private", dataset_name: "Authored private notes" } },
+  })]);
+  await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+  return screen.findByRole("textbox", { name: "Text for the model" });
+}
+
+it("erases an overdue mounted private draft when a control changes before its queued expiry", async () => {
+  const input = await privatePromptInput();
+  vi.useFakeTimers();
+  try {
+    const start = Date.now();
+    fireEvent.change(input, { target: { value: "Private old prompt" } });
+    vi.setSystemTime(start + 16 * 60_000);
+    fireEvent.change(screen.getByRole("combobox", { name: "What to inspect" }), { target: { value: "attention" } });
+    expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("");
+    expect(screen.getByText(/The retained prompt has expired/)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(16 * 60_000); });
+    expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps a deliberate newer private input when the old deadline passes", async () => {
+  const input = await privatePromptInput();
+  vi.useFakeTimers();
+  try {
+    const start = Date.now();
+    fireEvent.change(input, { target: { value: "Private old prompt" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(14 * 60_000); });
+    fireEvent.change(input, { target: { value: "Fresh private input" } });
+    vi.setSystemTime(start + 16 * 60_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("Fresh private input");
+    await act(async () => { await vi.advanceTimersByTimeAsync(15 * 60_000); });
+    expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("");
+  } finally {
+    vi.useRealTimers();
+  }
 });

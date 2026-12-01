@@ -4,6 +4,7 @@ import { ApiError } from "../../../api/client";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { guideHref } from "../../guides/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection } from "../selection";
+import { usePlaybackReadiness } from "../timeline/readiness";
 import { TargetReadout } from "./TargetReadout";
 import { readTargets, type TargetData, type TargetSelection } from "./targetsApi";
 import "./targets.css";
@@ -63,6 +64,7 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
   const [failure, setFailure] = useState<{ error: unknown; query: TargetSelection }>();
   const [busy, setBusy] = useState(false);
   const ongoing = useRef<AbortController | null>(null);
+  usePlaybackReadiness(busy ? "pending" : failure ? "failed" : "ready");
 
   useEffect(() => () => {
     ongoing.current?.abort();

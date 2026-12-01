@@ -407,7 +407,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         {generalRefusal ? <ErrorState error={generalRefusal} /> : null}
       </div>
       <div className="train__groups">
-        {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} values={values} />}
+        {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} vocabSize={tokeniser?.vocab_size} values={values} />}
         {groups.filter(group => group !== inputGroup).map(fieldGroup)}
         <BreakIt fields={switches} values={values} onChange={change} idPrefix={formId} />
       </div>

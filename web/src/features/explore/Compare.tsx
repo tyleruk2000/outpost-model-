@@ -63,7 +63,7 @@ function checkpointName(run: RunInfo, step: number): string {
 }
 
 interface SideProps {
-  name: string;
+  side: "A" | "B";
   run: RunInfo;
   inputs: PromptInputs;
   result: InspectResult;
@@ -73,7 +73,8 @@ interface SideProps {
 }
 
 /** One checkpoint's views of the prompt at the chosen token. */
-function Side({ name, run, inputs, result, position, onSelectPosition, updating }: SideProps) {
+function Side({ side, run, inputs, result, position, onSelectPosition, updating }: SideProps) {
+  const name = `${side} · ${checkpointName(run, inputs.step)}`;
   const rows = useQuery(attentionRowQuery(inputs, position));
   const layers = useQuery(layersQuery(inputs, position));
   const odds = useQuery(oddsQuery(inputs, position, 1, null));
@@ -126,13 +127,13 @@ function Side({ name, run, inputs, result, position, onSelectPosition, updating 
       <p className="explore-panel__text">Chosen: token {position + 1}{chosen ? <>, <code>{exactText(chosen.text)}</code></> : null}</p>
       <h4 className="compare-side__heading">Attention from the chosen token</h4>
       {attention}
-      {reproduce && rows.data?.attention_row ? <ReproduceThis label="Reproduce this attention grid in Python" name="attention_grid" request={request} /> : null}
+      {reproduce && rows.data?.attention_row ? <ReproduceThis label={`Reproduce ${side}'s attention grid in Python`} name="attention_grid" request={request} /> : null}
       <h4 className="compare-side__heading">The logit lens</h4>
       {lens}
-      {reproduce && layers.data?.layers ? <ReproduceThis label="Reproduce this logit lens in Python" name="logit_lens" request={request} /> : null}
+      {reproduce && layers.data?.layers ? <ReproduceThis label={`Reproduce ${side}'s logit lens in Python`} name="logit_lens" request={request} /> : null}
       <h4 className="compare-side__heading">The likeliest next tokens</h4>
       {next}
-      {reproduce && odds.data?.result.odds ? <ReproduceThis label="Reproduce these odds in Python" name="odds" request={request} /> : null}
+      {reproduce && odds.data?.result.odds ? <ReproduceThis label={`Reproduce ${side}'s odds in Python`} name="odds" request={request} /> : null}
     </section>
   );
 }
@@ -253,10 +254,16 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
             {outside ? " The token chosen is before the start of the second side's context, which shows its first token instead." : null}
           </p>
         ) : null}
+        {!prompt2.isPlaceholderData && result.arch.kind === "gpt" && result2.arch.kind === "gpt" && (
+          <p className="note">
+            Each Python program prints values for its own checkpoint and chosen token. Give each side its own temporary practice folder so files with the same name stay separate.
+            Compare the attention weights, layer guesses or first ten raw next-token chances with the corresponding view on each side.
+          </p>
+        )}
         <HeatLegend domain={SHARE} curve="sqrt" format={formatPercent} caption="of the token's attention" />
         <div className={prompt2.isPlaceholderData ? "compare compare--stale" : "compare"} aria-busy={prompt2.isPlaceholderData}>
-          <Side name={checkpointName(run, step)} run={run} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} />
-          <Side name={checkpointName(second, inputs2.step)} run={second} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
+          <Side side="A" run={run} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} />
+          <Side side="B" run={second} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
         </div>
       </>
     );

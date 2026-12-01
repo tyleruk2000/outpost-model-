@@ -1321,3 +1321,109 @@ open for final fix wave; accelerator extensionlab-7va stays parked.
 Teaching source closeout found PromptReadout already conditions residual wording
 on actual use_residual, including frozen released code; no copy fix needed.
 Residual-off focused evidence will be reconciled in the final matrix.
+
+Task11A fix round1/5:4addressed,1newImportantopen. New expiry callback can
+cancel the only mounted draft deadline after wall time advances before timers.
+Original-author round2/5 dispatched with exact mounted-route reproduction;
+no additional broad scope. Separate pure retention files remain paused.
+
+Source teaching closeout is durable in teaching-closeout-audit.md. Four detailed
+children lab-3uy.2/.3/.4/.5 cover data/training, scratch/N-gram, Explore/recorder,
+and Settings/supporting pages. Groups1+2 assigned to a disjoint author.
+Root drafted follow-a-chat-decision.md and replay-saved-models.md; both exact
+programmes passed on a disposable source/profile, pending feature-final source
+checks and guide registration. Chat draft77e76c000f98 exports19933bytes;
+playback draft47aaf57ac964 exports15165bytes. Neither is released yet.
+
+Task11A fix round2/5:1addressed,0Importantopen. Independent specification
+and quality approved exact final source; all earlier four fixes remain valid.
+Root validated every final owned hash in
+/private/tmp/modellab-reviewed-playback-release-sources.json before handing
+shared shell to Chat. Final release must use these pre-Chat bytes, not working
+files. Source sparse/per-frame oracle minor is detailedlab-g3c.11.4 for final
+verification. B author preparing pure-planner package and storage interfaces;
+mutation integration awaits root technical review, no owner question needed.
+
+Root manual closeoutlab-tu7.1 implements eight complete-programme invocation
+frames in six real-world chapters and seven exact linked source entries. Python
+code bodies unchanged; all eight exact commands ran with spaced/apostrophe
+paths and matched measured outputs, then practice folders cleaned. Frozen
+seven-path patch6b555bee4485da0903c593f41600067745018af971b3333e75f7adeec956c94b
+at /private/tmp/modellab-real-world-docs-mak4qsc6. Docs21/Guides22/build passed,
+existing guide browser2 and targeted four layout/theme journeys passed, covering
+24chapter visits, copied command bytes and all seven source views. Awaiting
+independent review. Root-added playback guide/README/source links are separate.
+
+Teaching groups1+2 correction1: specification and quality approved. Frozen final
+20-path source is /private/tmp/modellab-teaching-data-scratch-fix1-candidate.OwzWuQ,
+patch1b5e48da63e1c8a4843b72e81e68ce46938a158c3d00e562e8f5df0960d7e26d.
+Root verified every owned source hash against the current files. Release pending.
+
+Manual invocation closeout correction1: specification and quality approved.
+Optional Ollama/Outpost examples now state prerequisite services and dedicated
+practice cleanup without starting or changing those services. Frozen eight paths
+are /private/tmp/modellab-real-world-docs-fix1-zl68wo7k. Verbatim commands unchanged;
+fresh docs21 and four browser journeys pass. Release pending.
+
+Retention pure planner correction1: specification and quality approved. Duplicate
+policy fields are rejected; offline/recorded byte facts cannot be reported as
+measured current sizes. Thirty-six tests pass; eight reproduce original failures.
+This calculator has no deletion or runtime attachment. Release pending.
+
+Ruling: use separate permanent host-owner and external-reader locks for managed
+retention admission, as reviewed in retention-admission-design-review.md. Avoid
+shared-lock conversion. The next increment is an isolated zero-retirement
+primitive and disposable subprocess proof; startup, shutdown, source leases,
+publication and reset integration remain separate gates before pruning exists.
+The foundation lives beside storage.py as modellab/retention_admission.py, because
+storage is an existing module, not a package. No owner settings or files change.
+
+Explore/recorder teaching group3 assigned to teaching_explore_recorder on exact
+UI/guide ownership in the closeout audit. Chat correction1 remains with its
+original author; final review and release are still required.
+
+Task13 fix round1/5:2addressed,1open. Exact receipt checks now cover every
+request/result/export boundary and missing cache evidence stays unavailable.
+Native return classification still failed after reloading or opening a newer
+handoff; original author corrected the durable opaque origin route in round2.
+Task13 fix round2/5:1addressed,0open, specification and quality approved. New
+actual Chromium reload/Back case reproduced original failure then passed;
+first origin after a second handoff and deliberate ordinary fresh Chat verified.
+Exact fix2 source /private/tmp/modellab-chat-fix2.yqnDXBPV; patch091f721e2450225372f040b36cc18937377cb4784dbb8123d6fc6c6346cd82df.
+Private transcript remains only in tab memory. Release still awaiting combined
+checks and root guide review.
+
+Combined playback/Chat/teaching candidate source froze at
+/private/tmp/modellab-playback-teaching-candidate-g_vhxbd1. Full server3193passed,
+9skipped(396.27s); full web1418passed/119files, types/build passed. Browser54passed,
+3optional skips,2stale expectations: matching-run label and explicit Reopen after
+history expiry. Root changed those tests only, preserving all source identity,
+focus, hardware and speed assertions. Focused correction/browser proof follows.
+Chat correction2 has additional124focused checks/types and actual reload/Back
+proof; no production server source changed after the full server gate.
+
+Retention admission foundation first review requires two corrections: repeated
+first enrolment after missing metadata can split the lock domain, and a forked
+test grandchild needs externally bounded cleanup if its handler hangs. Original
+Astra author owns correction1; runtime remains disconnected and cannot delete.
+
+Explore/recorder group3 implemented11paths and handed to independent reviewer;
+actual authored recorder byte/count exercise and offline native neuron/odds
+programmes passed. Settings/supporting group4 assigned with isolated practice
+API exercises, truthful access requirement and read-only download/storage guides.
+
+Final playback/Chat/teaching verification:1424web/119files andtypes pass;
+server3193/9skip remains valid because subsequent changes are client/docs only.
+Both browser integration expectations were corrected with stronger historical
+identity assertions preserved, independently reviewed and passed. Four new public
+guide layout/theme/copy/source journeys pass. Combined Explore/recorder actual
+browser2passed, docs21passed. Release package playback-chat-release-gates.md.
+Task13 specification and quality approved; group3 and root guides approved.
+Release pending commit and idle-owner deployment check; no closed-parent claim.
+
+Retention admission correction1: both findings independently addressed;28tests
+pass onDarwin, Linux untested. Permanent root enrolment record prevents missing
+coordination metadata from looking new. Bounded child cleanup verified. No runtime
+attachment/deletion or owner filesystem action. Reports preserved; source not in
+this UI release. Settings/supporting, sparse playback proof and private/passive
+corrections have scoped agents and remain pending review and integration.

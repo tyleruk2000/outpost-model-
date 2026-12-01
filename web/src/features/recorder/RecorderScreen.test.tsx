@@ -52,6 +52,8 @@ it("sends an explicitly requested empty-library experiment while an ordinary gro
   const path = root + "/sessions/one";
   const requests = open({ [root]: { body: live }, [path]: { body: detail }, [`POST ${path}/turns`]: { body: { operation: op } } }, "/recorder?view=ask");
   fireEvent.change(await screen.findByLabelText("Question"), { target: { value: "Fixture question" } });
+  expect(screen.getByRole("link", { name: "Run a question from a terminal" })).toHaveAttribute("href", "/guides/outpost-recorder#run-a-question-from-a-terminal");
+  expect(requests.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
   expect(screen.getByRole("button", { name: "Ask Outpost" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Test an empty library" }));
   const submitted = requests.mock.calls.find(([url, init]) => url === path + "/turns" && init?.method === "POST");
@@ -127,6 +129,7 @@ it.each(["partial", "cancelled", "failed"])("preserves %s capture state and lega
   const requests = open({ [root]: { body: { ...status, history: [history] } }, [path]: { body: { capture: { ...detail.capture, turns: [turn] }, session } } },
     "/recorder?session=one&turn=turn&stage=answer");
   expect(await screen.findByText(/It made zero model calls/)).toBeVisible();
+  expect(screen.getByText(/A saved Outpost outcome can still be available/)).toBeVisible();
   expect(screen.getByText(/Capture outcome/)).toHaveTextContent(new RegExp(state, "i"));
   expect(screen.getByText("Fixture search miss")).toBeVisible();
   expect(requests.mock.calls.some(([url]) => String(url).endsWith("/result"))).toBe(false);
@@ -216,6 +219,43 @@ function rounds(exchanges: object[], tid: string, body = "") {
   }
   open(routes, "/recorder?session=one&turn=" + tid + "&stage=rounds");
 }
+
+it("keeps truncated request evidence distinct from a fully read request with no recognised passage pack", async () => {
+  const path = root + "/sessions/one";
+  const turn = { id: "earlier", state: "complete", question: "Fixture question" };
+  open({ [root]: { body: { ...status, history: [history] } },
+    [path]: { body: { capture: { ...detail.capture, turns: [turn], exchanges: [{ ...native, state: "complete" }] }, session } },
+    [path + "/exchanges/native/request?limit=65536"]: { body: { total_bytes: 100, shown_bytes: 1, truncated: true, base64: btoa("{") } },
+    [path + "/exchanges/native/response?limit=65536"]: { body: { total_bytes: 0, shown_bytes: 0, truncated: false, base64: "" } },
+  }, "/recorder?session=one&turn=earlier&stage=passages");
+  expect(await screen.findByText(/Passage text is unavailable in this truncated request preview/)).toBeVisible();
+  expect(screen.queryByText(/No unique passage pack/)).toBeNull();
+});
+
+it("offers recovery when the address names a missing exchange in a recorded turn", async () => {
+  const path = root + "/sessions/one";
+  const turn = { id: "earlier", state: "complete", question: "Fixture question" };
+  const requests = open({ [root]: { body: { ...status, history: [history] } },
+    [path]: { body: { capture: { ...detail.capture, turns: [turn], exchanges: [native] }, session } },
+  }, "/recorder?session=one&turn=earlier&stage=rounds&exchange=missing");
+  expect(await screen.findByText(/The selected exchange is unavailable/)).toBeVisible();
+  expect(screen.getByRole("button", { name: /Exchange 1/ })).toBeVisible();
+  expect(requests.mock.calls.some(([url]) => String(url).includes("/exchanges/"))).toBe(false);
+});
+
+it("links a complete native exchange to the matching-body exercise", async () => {
+  rounds([{ ...native, state: "complete", terminal_observed: true }], "earlier", '{"message":{"content":"Fixture reply"},"done":true}');
+  const guide = await screen.findByRole("link", { name: "Check one native exchange from its saved bodies" });
+  expect(guide).toHaveAttribute("href", "/guides/outpost-recorder#check-one-native-exchange-from-its-saved-bodies");
+  expect(screen.getByText(/download the full request and response from this same exchange/i)).toBeVisible();
+});
+
+it("offers the authored practice pair when the selected exchange is compatibility-only", async () => {
+  rounds([compat], "later");
+  expect(await screen.findByText(/uses the compatibility format/i)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Practise with the authored native body pair" })).toHaveAttribute("href",
+    "/guides/outpost-recorder#check-one-native-exchange-from-its-saved-bodies");
+});
 it("describes normal mixed setup traffic separately from turn generation", async () => {
   rounds([{ ...nativeCheck, state: "complete", status: 200 }, { ...compat, turn_id: null, phase: "setup" }], "setup");
   expect(await screen.findByRole("heading", { name: "Setup timeline" })).toBeVisible();

@@ -56,11 +56,32 @@ A deadline alone gives a poor explanation when a model repeatedly
 asks for an unknown tool. Validate before each call and classify failures
 so your experiment can count them.
 
+The complete Python examples below run in a local Terminal using Python 3's
+standard library. They need no Model lab server, model download or extra
+packages. Their inputs are written in the programme so you can change them.
+The agent examples exercise host-side rules with scripted proposals; they do
+not call a language model.
+
+Start in any folder. In **Terminal**, make a fresh folder for these examples:
+
+```sh
+modellab_example="$(mktemp -d)"
+printf 'Save the example files in: %s\n' "$modellab_example"
+```
+
+Keep this Terminal open. In your text editor, create the named `.py` file in
+that printed folder and paste the complete Python block into it. The shell
+command after each programme runs that file. The shell command and the Python
+programme belong in different places.
+
 **Run outside the lab.** Copy this Python 3 model of the host loop.
 A scripted list stands in for model responses, and a dictionary stands
 in for the borrowing register. The loop counts proposals against a
 small round budget and only the permitted, valid read can consult the
 register.
+
+**In your editor:** save this complete programme as `read_only_host.py` in the
+folder printed above.
 
 ```python
 register = {("PX-17", "2026-12-05"): False}
@@ -78,6 +99,12 @@ for name, args in proposals[:3]:
     else:
         seen.add((name, args))
         print("available:", register[args])
+```
+
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/read_only_host.py"
 ```
 
 The output is one refusal, `available: False`, then one duplicate.
@@ -156,6 +183,9 @@ already confirmed. Time comes from the test clock and the member
 identity stands for a signed-in user. Each request asks to reserve
 one tool on one day.
 
+**In your editor:** save this complete programme as `approval_demo.py` in the
+folder printed above.
+
 ```python
 from dataclasses import dataclass, replace
 
@@ -207,6 +237,16 @@ print("Bookings:", len(completed))
 assert first == replayed == "Booked PX-17 for 2026-12-05."
 assert len(completed) == 1
 ```
+
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/approval_demo.py"
+```
+
+When you have finished this chapter's local Python examples, delete the
+printed temporary folder in your file manager. Keep it if you want to edit and
+repeat the programmes; closing Terminal only forgets the folder variable.
 
 The first three requests are refused because there is no approval, the
 hours changed, and the approval expired. The valid request makes a

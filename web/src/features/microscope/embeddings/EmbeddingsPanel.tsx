@@ -4,6 +4,8 @@ import { ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
 import { guideHref } from "../../guides/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
+import { usePlaybackReadiness } from "../timeline/readiness";
+import type { PlaybackFrame } from "../timeline/useSavedPlayback";
 import { CameraControls, EmbeddingPlot, homeCamera, type Dimension } from "./EmbeddingPlot";
 import {
   exportProjection, matchesPiece, maxFrames, pieceLabel, ProjectionError, readToken,
@@ -19,11 +21,17 @@ type Props = {
   onReopen?: (step: number) => void;
   pinStep?: (step: number, signal: AbortSignal) => Promise<MicroscopeSelection>;
   openTensorRow?: (source: SavedSource, tokenId: number) => void;
+  workspace: {
+    visit: symbol;
+    checking: boolean;
+    invalid: boolean;
+    onFrames: (frames: readonly PlaybackFrame[] | undefined) => void;
+    pause: () => void;
+  };
 };
 const basePoints = 384;
 const groupLimit = 16;
 const pageSize = 12;
-const frameInterval = 950;
 const reopenCodes = new Set(["checkpoint_changed", "checkpoint_not_found", "checkpoint_revision_unavailable", "model_state_identity_mismatch"]);
 
 function formatAxis(value: number): string {
@@ -44,17 +52,17 @@ function TokenLabel({ piece }: { piece: TokenPiece }) {
   return <><span>ID {piece.id}</span> <code>{pieceLabel(piece)}</code></>;
 }
 
-function ExactCoordinates({ frame, dimension, rank, pieces, selected, onSelect, verify, busy }: {
+function ExactCoordinates({ frame, dimension, rank, pieces, selected, onSelect, verify, canRead, busy }: {
   frame: Frame; dimension: Dimension; rank: number; pieces: readonly TokenPiece[]; selected: number | undefined;
   onSelect: (id: number) => void;
-  verify: () => Promise<boolean>; busy: boolean;
+  verify: () => Promise<boolean>; canRead: () => boolean; busy: boolean;
 }) {
   const [page, setPage] = useState(0);
   const count = Math.max(1, Math.ceil(pieces.length / pageSize));
   const current = Math.min(page, count - 1);
   const visible = pieces.slice(current * pageSize, (current + 1) * pageSize);
   async function changePage(next: number) {
-    if (await verify()) setPage(next);
+    if (await verify() && canRead()) setPage(next);
   }
   if (!visible.length) return <p>No coordinates match this search.</p>;
   return <div className="embeddings-coordinate-table">
@@ -80,15 +88,15 @@ function ExactCoordinates({ frame, dimension, rank, pieces, selected, onSelect, 
   </div>;
 }
 
-function SavedToken({ evidence, receipt, title, openRow, verify, busy }: {
+function SavedToken({ evidence, receipt, title, openRow, verify, canRead, busy }: {
   evidence: TokenEvidence; receipt: Receipt; title: (step: number) => string;
   openRow?: (source: SavedSource, tokenId: number) => void;
-  verify: () => Promise<boolean>; busy: boolean;
+  verify: () => Promise<boolean>; canRead: () => boolean; busy: boolean;
 }) {
   const [rowsOpen, setRowsOpen] = useState<ReadonlySet<number>>(() => new Set());
   async function toggleRow(step: number) {
     const wasOpen = rowsOpen.has(step);
-    if (!wasOpen && !await verify()) return;
+    if (!wasOpen && (!await verify() || !canRead())) return;
     setRowsOpen(current => {
       const next = new Set(current);
       if (wasOpen) next.delete(step);
@@ -140,33 +148,35 @@ function launchDownload(blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
+function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause, revealed }: {
   receipt: Receipt; pair: MicroscopeSelectionPair; title: (step: number) => string;
   service: ReturnType<typeof useProjectionSession>; openTensorRow: Props["openTensorRow"];
+  pause: () => void;
+  revealed: boolean;
 }) {
   const [dimension, setDimension] = useState<Dimension>(2);
   const [camera, setCamera] = useState(homeCamera);
-  const [active, setActive] = useState(pair.comparison?.step ?? pair.primary.step);
-  const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [query, setQuery] = useState("");
   const [groups, setGroups] = useState<readonly ReadonlySet<number>[]>(() => [new Set(), new Set()]);
   const [tableOpen, setTableOpen] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
-  const [evidence, setEvidence] = useState<TokenEvidence>();
+  const [observation, setEvidence] = useState<{ identity: string; value: TokenEvidence }>();
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const playback = useRef(0);
   const tokenAttempt = useRef(0);
   const tableAttempt = useRef(0);
   const graphHelp = useId();
   const dialogTitle = useId();
-  const sortedFrames = receipt.frames;
-  const activeIndex = sortedFrames.findIndex(frame => frame.source.step === active);
-  const activeFrame = sortedFrames[activeIndex]!;
-  const before = sortedFrames.find(frame => frame.source.step === pair.primary.step);
-  const shownFrames = pair.comparison && before && before !== activeFrame ? [before, activeFrame] : [activeFrame];
+  const active = pair.primary.step;
+  const activeFrame = receipt.frames.find(frame => frame.source.step === active)!;
+  const other = receipt.frames.find(frame => frame.source.step === pair.comparison?.step);
+  const shownFrames = other ? [activeFrame, other] : [activeFrame];
+  const identity = shownFrames.map(frame => frame.source.revision).join(":");
+  const latestIdentity = useRef(identity);
+  latestIdentity.current = identity;
+  const evidence = observation?.identity === identity ? observation.value : undefined;
   const radius = dimension === 2 ? receipt.radius_2d : receipt.radius_3d;
   const visible = useMemo(() => {
     const count = receipt.shape[0];
@@ -178,36 +188,14 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
   }, [groups, receipt.pieces, receipt.shape, selected]);
   const matching = useMemo(() => receipt.pieces.filter(piece => matchesPiece(piece, query)), [query, receipt.pieces]);
 
-  function pause() {
-    playback.current += 1;
-    setPlaying(false);
-  }
-
-  async function enterFrame(index: number) {
-    const target = sortedFrames[index];
-    if (!target || target.source.step === active) return;
-    const generation = playback.current;
-    if (await service.verify() && generation === playback.current) {
-      tokenAttempt.current += 1;
-      setActive(target.source.step);
-      setEvidence(undefined);
-    }
-  }
-
   useEffect(() => {
-    if (!playing || service.claiming) return;
-    if (activeIndex >= sortedFrames.length - 1) {
-      setPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => { void enterFrame(activeIndex + 1); }, frameInterval);
-    return () => window.clearTimeout(timer);
-  }, [activeIndex, playing, service.claiming, sortedFrames.length]);
+    if (!revealed && dialog.current?.open) dialog.current.close();
+  }, [revealed]);
 
   async function changeDimension(next: Dimension) {
     if (next === dimension || service.claiming) return;
     pause();
-    if (await service.verify()) { setDimension(next); setCamera(homeCamera); }
+    if (await service.verify() && service.canRead()) { setDimension(next); setCamera(homeCamera); }
   }
 
   async function select(id: number) {
@@ -217,9 +205,9 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
     setEvidence(undefined);
     const reply = await service.claim((ticket, currentReceipt, signal) =>
       readToken(ticket, currentReceipt, pair.primary.confirmPrivate, id, shownFrames.map(frame => frame.source), signal));
-    if (reply && tokenAttempt.current === attempt) {
+    if (reply && tokenAttempt.current === attempt && latestIdentity.current === identity && service.canRead()) {
       setSelected(id);
-      setEvidence(reply);
+      setEvidence({ identity, value: reply });
     }
   }
 
@@ -230,7 +218,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
 
   async function showCoordinates() {
     const attempt = ++tableAttempt.current;
-    if (await verifyReveal() && tableAttempt.current === attempt) setTableOpen(true);
+    if (await verifyReveal() && tableAttempt.current === attempt && service.canRead()) setTableOpen(true);
   }
 
   function groupChange(groupIndex: number, id: number, add: boolean) {
@@ -245,7 +233,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
 
   async function expand() {
     pause();
-    if (!await service.verify()) return;
+    if (!await service.verify() || !service.canRead()) return;
     setExpanded(true);
     dialog.current?.showModal();
   }
@@ -254,7 +242,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
     pause();
     const blob = await service.claim((ticket, currentReceipt, signal) =>
       exportProjection(ticket, currentReceipt, pair.primary.confirmPrivate, signal));
-    if (blob) launchDownload(blob);
+    if (blob && service.canRead()) launchDownload(blob);
   }
 
   function charts(id: string) {
@@ -268,42 +256,19 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
           visible={visible} pieces={receipt.pieces} selected={selected} groups={groups} activeAxes={receipt.basis.rank}
           camera={camera} controlsId={id} onCamera={setCamera} onSelect={id => void select(id)} />
       </figure>)}
-      {pair.comparison && before === activeFrame && <p className="embeddings-chart embeddings-chart--same">
-        The active frame is the first saved selection. Choose another frame to compare it here.
-      </p>}
+
     </div>;
   }
 
   const cameraHelp = dimension === 3
     ? "With the map focused, use arrow keys to rotate. Shift with an arrow key pans. Plus and minus zoom. Home resets."
     : "With the map focused, use arrow keys to pan. Plus and minus zoom. Home resets.";
-  const hasNext = activeIndex + 1 < sortedFrames.length;
   return <div className="embeddings-results">
     <dl className="embeddings-facts">
       <div><dt>Fixed reference</dt><dd>{title(receipt.reference.step)}</dd></div>
       <div><dt>Reference revision</dt><dd><code>{receipt.reference.revision}</code></dd></div>
       <div><dt>Native shape</dt><dd>{formatCount(receipt.shape[0])} × {formatCount(receipt.shape[1])}</dd></div>
     </dl>
-    <div className="embeddings-controls" role="group" aria-label="Saved frame playback">
-      <button type="button" className="button button--small" disabled={service.claiming || activeIndex === 0}
-        onClick={() => { pause(); void enterFrame(activeIndex - 1); }}>Previous saved frame</button>
-      <button type="button" className="button button--small" disabled={!playing && (service.claiming || sortedFrames.length < 2)}
-        onClick={() => {
-          if (playing) { pause(); return; }
-          setPlaying(true);
-          if (!hasNext) void enterFrame(0);
-        }}>{playing ? "Pause" : "Play saved frames"}</button>
-      <button type="button" className="button button--small" disabled={service.claiming || !hasNext}
-        onClick={() => { pause(); void enterFrame(activeIndex + 1); }}>Next saved frame</button>
-      <label className="embeddings-field">
-        <span>Saved frame</span>
-        <select className="field__input" value={active} disabled={service.claiming} onChange={event => {
-          const step = Number(event.target.value);
-          pause();
-          void enterFrame(sortedFrames.findIndex(frame => frame.source.step === step));
-        }}>{sortedFrames.map(frame => <option key={frame.source.step} value={frame.source.step}>{title(frame.source.step)}</option>)}</select>
-      </label>
-    </div>
     <p role="status">Active frame: {title(active)}</p>
     <div className="embeddings-controls">
       <div className="embeddings-controls" role="group" aria-label="Map dimensions">
@@ -369,10 +334,10 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
       </div>
     </div>
     {evidence && <SavedToken key={`${evidence.token_id}:${active}`} evidence={evidence} receipt={receipt} title={title}
-      verify={verifyReveal} busy={service.claiming}
+      verify={verifyReveal} canRead={service.canRead} busy={service.claiming}
       openRow={openTensorRow ? (source, id) => {
         pause();
-        void service.verify().then(valid => { if (valid) openTensorRow(source, id); });
+        void service.verify().then(valid => { if (valid && service.canRead()) openTensorRow(source, id); });
       } : undefined} />}
     <div className="embeddings-controls">
       <button type="button" className="button button--small" aria-expanded={tableOpen} disabled={service.claiming}
@@ -385,12 +350,12 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
     </div>
     {pair.primary.confirmPrivate && <p className="embeddings-caption">A download includes values from this private model.</p>}
     {tableOpen && <ExactCoordinates key={query} frame={activeFrame} dimension={dimension} rank={receipt.basis.rank} pieces={matching}
-      selected={selected} onSelect={id => void select(id)} verify={verifyReveal} busy={service.claiming} />}
+      selected={selected} onSelect={id => void select(id)} verify={verifyReveal} canRead={service.canRead} busy={service.claiming} />}
     <div className="embeddings-method">
       <button type="button" className="button button--small" aria-expanded={methodOpen} disabled={service.claiming}
         onClick={() => {
           if (methodOpen) { setMethodOpen(false); return; }
-          void verifyReveal().then(valid => { if (valid) setMethodOpen(true); });
+          void verifyReveal().then(valid => { if (valid && service.canRead()) setMethodOpen(true); });
         }}>How the map was calculated</button>
       {methodOpen && <>
         <p>Principal component analysis (PCA) finds directions with the most spread in the reference.
@@ -412,28 +377,86 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow }: {
   </div>;
 }
 
-function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, pinStep, openTensorRow }:
+function contains(receipt: Receipt, selection: MicroscopeSelection): boolean {
+  return receipt.frames.some(({ source }) => source.run_id === selection.runId &&
+    source.step === selection.step && source.revision === selection.revision);
+}
+
+function WorkspaceProjection({ workspace, pair, receipt, service, title, openTensorRow }: {
+  workspace: Props["workspace"];
+  pair: MicroscopeSelectionPair;
+  receipt: Receipt;
+  service: ReturnType<typeof useProjectionSession>;
+  title: (step: number) => string;
+  openTensorRow: Props["openTensorRow"];
+}) {
+  const [verifiedVisit, setVerifiedVisit] = useState(workspace.visit);
+  const checkingVisit = useRef<symbol | undefined>(undefined);
+  const latestVisit = useRef(workspace.visit);
+  latestVisit.current = workspace.visit;
+  const valid = verifiedVisit === workspace.visit;
+  usePlaybackReadiness(!workspace.checking && valid ? "ready" : "pending");
+  useEffect(() => {
+    if (workspace.checking || valid || service.claiming || checkingVisit.current !== undefined) return;
+    const visit = workspace.visit;
+    checkingVisit.current = visit;
+    void service.verify().then(checked => {
+      checkingVisit.current = undefined;
+      if (checked && latestVisit.current === visit && service.canRead()) setVerifiedVisit(visit);
+    });
+  }, [workspace.checking, workspace.visit, valid, service.claiming]);
+  return <>
+    {!workspace.checking && !valid && <Loading label="Checking the selected embedding frame" />}
+    <div hidden={workspace.checking || !valid}>
+      <EmbeddingEvidence receipt={receipt} pair={pair} title={title} service={service} openTensorRow={openTensorRow} pause={workspace.pause}
+        revealed={!workspace.checking && valid} />
+    </div>
+  </>;
+}
+
+function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, pinStep, openTensorRow, workspace }:
   Props & { pair: MicroscopeSelectionPair }) {
   const service = useProjectionSession(pair, onPrivateRefusal, pinStep);
   const [reference, setReference] = useState(pair.primary.step);
   const [extras, setExtras] = useState<readonly number[]>([]);
+  const [analysedSteps, setAnalysedSteps] = useState<readonly number[]>();
   const [additional, setAdditional] = useState("");
-  const chosen = [...new Set([pair.primary.step, ...(pair.comparison ? [pair.comparison.step] : []), reference, ...extras])]
-    .sort((a, b) => a - b);
   const active = service.status.phase === "pinning" || service.status.phase === "working" || service.status.phase === "ready";
   const cancellation = service.status.phase === "cancelling" ? service.status : undefined;
   const locked = active || cancellation !== undefined;
+  const availableChoice = [...new Set([pair.primary.step, ...(pair.comparison ? [pair.comparison.step] : []), reference, ...extras])]
+    .sort((a, b) => a - b);
+  const chosen = analysedSteps && locked ? analysedSteps : availableChoice;
+  const receipt = service.status.phase === "ready" ? service.status.receipt : undefined;
+  const coherent = !receipt || (contains(receipt, pair.primary) && (!pair.comparison || contains(receipt, pair.comparison)));
+  const { onFrames, checking, invalid } = workspace;
   const title = (step: number) => availableSteps.find(option => option.step === step)?.label ??
     (step === 0 ? "Before training — saved step 0" : `Saved step ${formatCount(step)}`);
   const missing = chosen.filter(step => !availableSteps.some(choice => choice.step === step));
   const adding = availableSteps.filter(choice => !chosen.includes(choice.step));
   const failedStep = service.status.phase === "error" && service.status.error instanceof ProjectionError && reopenCodes.has(service.status.error.code)
     ? service.status.error.step : undefined;
-  const canReopen = failedStep !== undefined && chosen.includes(failedStep) &&
+  const canReopen = failedStep !== undefined && (analysedSteps ?? chosen).includes(failedStep) &&
     (onReopen !== undefined || (failedStep !== pair.primary.step && failedStep !== pair.comparison?.step));
   useEffect(() => {
     if (missing.length && active) void service.clear("A chosen saved step is unavailable. Refresh the steps before analysing again.");
   }, [missing.length, active]);
+  useEffect(() => {
+    if (invalid && active) {
+      void service.clear("A selected saved step is unavailable. Check the saved steps before analysing again.");
+    } else if (!checking && active && (!coherent || !chosen.includes(pair.primary.step) ||
+      (pair.comparison !== undefined && !chosen.includes(pair.comparison.step)))) {
+      void service.clear("This selection is outside the checked embedding frames. Analyse the chosen saves to start a new view.");
+    }
+  }, [invalid, checking, active, coherent, chosen, pair]);
+  useEffect(() => {
+    onFrames(receipt && coherent && !missing.length && service.canRead()
+      ? receipt.frames.map(({ source }) => ({ step: source.step, format: source.format, revision: source.revision })) : undefined);
+    return () => onFrames(undefined);
+  }, [onFrames, receipt, coherent, missing.length]);
+  usePlaybackReadiness(receipt && coherent && !missing.length ? undefined : checking ||
+    service.status.phase === "working" || service.status.phase === "pinning" ? "pending" :
+    service.status.phase === "error" || service.status.phase === "cancelling" || !coherent ? "failed" : "ready");
   return <>
     <div className="embeddings-card embeddings-selection">
       <label className="field">
@@ -476,7 +499,7 @@ function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, 
       {chosen.length > maxFrames && <p role="alert">Choose no more than four saved steps.</p>}
       <div className="embeddings-controls">
         <button type="button" className="button button--primary" disabled={locked || missing.length > 0 || chosen.length > maxFrames}
-          onClick={() => void service.start(reference, chosen)}>Analyse saved embeddings</button>
+          onClick={() => { setAnalysedSteps(chosen); void service.start(reference, chosen); }}>Analyse saved embeddings</button>
         {active && <button type="button" className="button" onClick={() =>
           void service.clear(service.status.phase === "ready" ? "Analysis cleared." : "The analysis was cancelled.")}>
           {service.status.phase === "ready" ? "Clear analysis" : "Cancel analysis"}
@@ -499,15 +522,15 @@ function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, 
         onReopen?.(failedStep);
       }}>Reopen saved step {failedStep}</button>}
     </>}
-    {service.status.phase === "ready" && !missing.length && <EmbeddingEvidence receipt={service.status.receipt}
-      pair={pair} title={title} service={service} openTensorRow={openTensorRow} />}
+    {receipt && !missing.length && coherent && <WorkspaceProjection workspace={workspace} receipt={receipt} pair={pair}
+      title={title} service={service} openTensorRow={openTensorRow} />}
   </>;
 }
 
 export function EmbeddingsPanel(props: Props) {
   const pair = useMicroscopeSelection();
   const heading = useId();
-  const scope = pair ? JSON.stringify([pair.primary, pair.comparison]) : undefined;
+  const scope = pair ? JSON.stringify([pair.primary.runId, pair.primary.confirmPrivate]) : undefined;
   return <section className="embeddings-panel" aria-labelledby={heading}>
     <header>
       <h2 id={heading}>Embedding maps</h2>

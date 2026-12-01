@@ -15,6 +15,7 @@ import { type ReactNode, useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLiveEvents } from "../../api/events";
 import type { LabEvent, RunInfo, RunLosses, SettingField } from "../../api/types";
+import { ContextHelp } from "../../components/ContextHelp";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes, formatCount } from "../../components/format";
@@ -85,6 +86,13 @@ function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
   );
   return (
     <Section title="Loss" id="compare-loss">
+      <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+        <p className="run-chart__note">To judge which run predicted better, compare the same next-token targets on the same text.</p>
+        <ContextHelp term="comparing loss">
+          <p>Switching between Steps and Tokens seen changes only the horizontal axis. The loss still averages the penalty per token. Different tokenisers can divide the same text into different targets.</p>
+          <Link to="/guides/manual-training-requests#4-explicitly-start-a-pair-with-one-difference">Run a matched pair with one changed setting</Link>
+        </ContextHelp>
+      </div>
       <fieldset className="compare-axis">
         <legend className="compare-axis__legend">Across</legend>
         <label>

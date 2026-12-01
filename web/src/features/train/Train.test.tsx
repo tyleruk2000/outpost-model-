@@ -200,7 +200,11 @@ describe("Train", () => {
     expect(screen.getByRole("button", { name: "I’ve checked Runs" })).toBeEnabled();
     listed = [run({ kind: "embedding", config: { pair_bundle_id: id, preset: "tiny", device: "cpu", steps: 24 }, status: "queued", queue_position: 1 })];
     await user.click(screen.getByRole("button", { name: "Check for the encoder run" }));
-    await user.click(await screen.findByRole("link", { name: "Open recovered run 123456" }));
+    const candidate = await screen.findByRole("link", { name: "Open matching run 123456" });
+    expect(candidate).toHaveFocus();
+    expect(screen.queryByText("The lab accepted the encoder run.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add encoder to the queue" })).toBeDisabled();
+    await user.click(candidate);
     expect(await screen.findByText("Run page 123456789abc")).toBeVisible();
     expect(fetch.mock.calls.filter(([path, init]) => path === "/api/runs" && init?.method === "POST")).toHaveLength(1);
   });
@@ -267,6 +271,27 @@ describe("Train", () => {
     expect(diagram.getByText(/1% chance/)).toBeVisible();
     await user.clear(screen.getByLabelText("Layers"));
     expect(diagram.queryByText("Layer 4")).toBeNull();
+  });
+
+  it("uses the chosen fitted vocabulary for exact per-position scores even without a memory estimate", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes({ "POST /api/kinds/gpt/estimate": never }));
+    renderTrain();
+    expect(await screen.findByText(/96 next-token scores at each position/)).toBeVisible();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Dataset" }), otherDataset.id);
+    expect(screen.getByText(/70 next-token scores at each position/)).toBeVisible();
+    const walkthrough = screen.getByText("Look inside one layer", { selector: "summary" });
+    walkthrough.focus();
+    await user.keyboard("{Enter}");
+    expect(walkthrough).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Read a saved model’s architecture map" })).toHaveAttribute("href", "/guides/inspect-model-numbers#start-with-the-architecture-map");
+    expect(screen.getByRole("combobox", { name: "Dataset" })).toHaveValue(otherDataset.id);
+  });
+
+  it("keeps the fitted score count unknown when no vocabulary is ready", async () => {
+    fakeFetch(routes({ "/api/tokenisers": { body: [] } }));
+    renderTrain();
+    expect(await screen.findByText(/Choose a ready tokeniser to see the number of scores per position/)).toBeVisible();
   });
 
   it("offers the inputs, presets and start action before the model walkthrough", async () => {

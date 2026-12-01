@@ -1,17 +1,26 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { useAccessRequired } from "../../access/session";
 import { guideHref } from "../../guides/guideSlugs";
-import { useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
+import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
+import { usePlaybackReadiness } from "../timeline/readiness";
 import { PromptGenerate } from "./PromptGenerate";
 import { PromptReadout } from "./PromptReadout";
-import { isStalePromptSource, observePrompt, type GeneratePrompt, type ObservePrompt, type PromptBuild, type PromptObservation, type PromptRequest, type PromptView } from "./promptApi";
+import { isStalePromptSource, observePrompt, type GeneratePrompt, type ObservePrompt, type PromptBuild, type PromptInput,
+  type PromptObservation, type PromptRequest, type PromptView } from "./promptApi";
 import "./prompt.css";
 
 type Kind = PromptView["kind"];
 type Result = { kind: "idle" | "working" } | { kind: "failed"; error: unknown } | { kind: "ready"; value: PromptObservation };
+type Retained = Extract<PromptInput, { kind: "ids" }>;
+export interface PromptPlaybackDraft {
+  text: string; kind: Kind; position: string; layer: number; head: number; feature: number; suffix: boolean;
+  activationFeatures: boolean;
+  retained?: Retained;
+  expires: number;
+}
 interface Props {
   architecture?: PromptBuild;
   initialView?: Kind;
@@ -19,28 +28,70 @@ interface Props {
   generate?: GeneratePrompt;
   onPrivateRefusal?: (value: true) => void;
   onReopen?: (step: number) => void;
+  playbackDraft?: RefObject<PromptPlaybackDraft | undefined>;
+  onPlaybackDraftChange?: (draft: PromptPlaybackDraft | undefined) => void;
+  onPlaybackDraftExpiry?: (deadline: number) => void;
+  playback?: PromptPlaybackDraft;
+  onStopPlayback?: () => void;
+  recorded?: Retained;
 }
 const lifetime = 15 * 60 * 1000;
 
-function Session({ pair, architecture, initialView = "prediction", read = observePrompt, generate, onPrivateRefusal, onReopen }: Props & { pair: MicroscopeSelectionPair }) {
-  const [text, setText] = useState("");
-  const [kind, setKind] = useState<Kind>(initialView);
-  const [position, setPosition] = useState("");
-  const [layer, setLayer] = useState(0);
-  const [head, setHead] = useState(0);
-  const [feature, setFeature] = useState(0);
-  const [suffix, setSuffix] = useState(false);
+function expiredPlayback() {
+  return new ApiError({ status: 409, code: "prompt_playback_expired", message: "The retained prompt has expired.",
+    hint: "Follow an input again to use it in playback." });
+}
+
+function Session({ pair, architecture, initialView = "prediction", read = observePrompt, generate, onPrivateRefusal,
+  onReopen, playbackDraft, onPlaybackDraftChange, onPlaybackDraftExpiry, playback, onStopPlayback, recorded }: Props & { pair: MicroscopeSelectionPair }) {
+  const candidate = playback ?? playbackDraft?.current;
+  const remembered = candidate && candidate.expires > Date.now() ? candidate : undefined;
+  const [text, setText] = useState(remembered?.text ?? "");
+  const [kind, setKind] = useState<Kind>(remembered?.kind ?? initialView);
+  const [position, setPosition] = useState(remembered?.position ?? "");
+  const [layer, setLayer] = useState(remembered?.layer ?? 0);
+  const [head, setHead] = useState(remembered?.head ?? 0);
+  const [feature, setFeature] = useState(remembered?.feature ?? 0);
+  const [suffix, setSuffix] = useState(remembered?.suffix ?? false);
+  const [retained, setRetained] = useState(remembered?.retained);
+  const [expires, setExpires] = useState(remembered?.expires);
   const [state, setState] = useState<Result>({ kind: "idle" });
   const active = useRef<AbortController | null>(null);
-  const expiry = useRef<number | undefined>(undefined);
+  const auto = useRef<AbortController | null>(null);
   const contextLimit = Math.min(128, architecture?.block_size ?? 128);
   const hasMlp = architecture?.use_mlp ?? true;
   const comparison = pair.comparison;
+  usePlaybackReadiness(state.kind === "failed" ? "failed" : state.kind === "working" || (playback && state.kind === "idle")
+    ? "pending" : "ready");
 
-  useEffect(() => () => {
-    active.current?.abort();
-    window.clearTimeout(expiry.current);
-  }, []);
+  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    if (!expires || onPlaybackDraftChange) return;
+    const timer = window.setTimeout(() => eraseExpired(expires), Math.max(0, expires - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expires, onPlaybackDraftChange, playback]);
+  useEffect(() => {
+    if (!playbackDraft) return;
+    const draft = expires ? { text, kind, position, layer, head, feature, suffix, retained, expires, activationFeatures: hasMlp } : undefined;
+    if (onPlaybackDraftChange) onPlaybackDraftChange(draft);
+    else playbackDraft.current = draft;
+  }, [playbackDraft, onPlaybackDraftChange, expires, text, kind, position, layer, head, feature, suffix, retained, hasMlp]);
+
+  useEffect(() => {
+    if (!playback) {
+      if (auto.current) {
+        auto.current = null;
+        setState(current => current.kind === "working" ? { kind: "idle" } : current);
+      }
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve().then(() => { if (!cancelled) void follow(playback); });
+    return () => {
+      cancelled = true;
+      auto.current?.abort();
+    };
+  }, [playback]);
 
   function clear() {
     active.current?.abort();
@@ -48,49 +99,84 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
     setState({ kind: "idle" });
   }
 
+  function eraseExpired(deadline: number) {
+    clear();
+    auto.current = null;
+    setText("");
+    setRetained(undefined);
+    setExpires(undefined);
+    onPlaybackDraftExpiry?.(deadline);
+    if (playback) setState({ kind: "failed", error: expiredPlayback() });
+  }
+
   function fail(error: unknown) {
     if (error instanceof ApiError && error.code === "private_training_data") onPrivateRefusal?.(true);
     setState({ kind: "failed", error });
   }
 
-  function renewExpiry() {
-    window.clearTimeout(expiry.current);
-    expiry.current = window.setTimeout(() => {
-      clear();
-      setText("");
-    }, lifetime);
-  }
-
-  async function run(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function follow(probe?: PromptPlaybackDraft) {
+    if (!canReadSavedEvidence(pair.authorise)) return;
+    const now = Date.now();
+    const oldDeadline = probe?.expires ?? expires;
+    if (oldDeadline !== undefined && oldDeadline <= now) {
+      eraseExpired(oldDeadline);
+      return;
+    }
     clear();
-    renewExpiry();
+    if (probe && !probe.retained) {
+      setState({ kind: "failed", error: expiredPlayback() });
+      return;
+    }
+    const deadline = probe?.expires ?? now + lifetime;
+    if (!probe && !recorded) setExpires(deadline);
     const controller = new AbortController();
     active.current = controller;
-    const view: PromptView = kind === "attention" ? { kind, layer, head }
-      : kind === "activations" ? { kind, layer, ...(hasMlp && { feature_start: feature }) } : { kind };
+    if (probe) auto.current = controller;
+    const requestedKind = probe?.kind ?? kind;
+    const requestedLayer = probe?.layer ?? layer;
+    const view: PromptView = requestedKind === "attention" ? { kind: requestedKind, layer: requestedLayer, head: probe?.head ?? head }
+      : requestedKind === "activations" ? { kind: requestedKind, layer: requestedLayer,
+        ...((probe?.activationFeatures ?? hasMlp) && { feature_start: probe?.feature ?? feature }) } : { kind: requestedKind };
+    const selectedPosition = recorded ? "" : probe?.position ?? position;
+    const input = recorded ?? probe?.retained ?? retained;
     const body: PromptRequest = {
-      input: { kind: "text", text }, position: position === "" ? null : Number(position),
-      window_policy: suffix ? "take_suffix" : "require_fit", view,
+      input: input ?? { kind: "text", text }, position: selectedPosition === "" ? null : Number(selectedPosition),
+      window_policy: suffix && !input ? "take_suffix" : "require_fit", view,
     };
+    function acceptsCompletion() {
+      if (!canReadSavedEvidence(pair.authorise, controller.signal)) return false;
+      if (recorded || Date.now() < deadline) return true;
+      eraseExpired(deadline);
+      return false;
+    }
     setState({ kind: "working" });
     try {
       const value = await read(pair, body, controller.signal);
-      if (!controller.signal.aborted) setState({ kind: "ready", value });
+      if (acceptsCompletion()) {
+        if (playbackDraft) setRetained({ kind: "ids", ids: value.input.ids, tokeniser_sha256: value.primary.source.tokeniser.sha256,
+          supplied_window: { first: value.input.first, total: value.input.total } });
+        setState({ kind: "ready", value });
+      }
     } catch (error) {
-      if (!controller.signal.aborted) fail(error);
+      if (acceptsCompletion()) fail(error);
     } finally {
       if (active.current === controller) active.current = null;
+      if (auto.current === controller && !controller.signal.aborted) auto.current = null;
     }
   }
 
   return <>
-    <form className="prompt-form" onSubmit={event => void run(event)}>
-      <label className="field">
+    <form className="prompt-form" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void follow(); }}>
+      {!recorded && <label className="field">
         <span className="field__label">Text for the model</span>
         <textarea className="field__input" required maxLength={4096} rows={3} value={text}
-          onChange={event => { clear(); setText(event.target.value); renewExpiry(); }} />
-      </label>
+          onChange={event => {
+            clear();
+            setText(event.target.value);
+            setRetained(undefined);
+            setExpires(Date.now() + lifetime);
+          }} />
+      </label>}
       <div className="prompt-fields">
         <label className="field">
           <span className="field__label">What to inspect</span>
@@ -100,11 +186,11 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
             <option value="activations">Activations</option>
           </select>
         </label>
-        <label className="field">
+        {!recorded && <label className="field">
           <span className="field__label">Token position</span>
           <input className="field__input" type="number" min={0} max={contextLimit - 1} placeholder="Last token"
             value={position} onChange={event => { clear(); setPosition(event.target.value); }} />
-        </label>
+        </label>}
         {kind !== "prediction" && <label className="field">
           <span className="field__label">Layer index</span>
           <input className="field__input" type="number" min={0} max={(architecture?.n_layer ?? 6) - 1}
@@ -121,27 +207,35 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
             required value={feature} onChange={event => { clear(); setFeature(event.target.valueAsNumber); }} />
         </label>}
       </div>
-      <label className="prompt-option">
-        <input type="checkbox" checked={suffix} onChange={event => { clear(); setSuffix(event.target.checked); }} />
+      {!recorded && <label className="prompt-option">
+        <input type="checkbox" checked={suffix} onChange={event => {
+          clear(); setRetained(undefined); setSuffix(event.target.checked);
+        }} />
         If the input is longer, take the last {contextLimit} tokens
-      </label>
+      </label>}
       <div className="prompt-actions">
-        <button className="button button--primary" type="submit" disabled={state.kind === "working"}>Follow the input</button>
-        {state.kind === "working" && <button className="button" type="button" onClick={clear}>Stop reading</button>}
+        <button className="button button--primary" type="submit" disabled={state.kind === "working"}>
+          {recorded ? "Calculate recorded input" : "Follow the input"}
+        </button>
+        {state.kind === "working" && <button className="button" type="button" onClick={() => {
+          if (playback) onStopPlayback?.();
+          clear();
+        }}>Stop reading</button>}
       </div>
     </form>
+    {retained && state.kind !== "working" && <p>Follow the input or play the saved steps to read these same retained token IDs.</p>}
     {state.kind === "working" && <Loading label="Reading the input with the saved model" />}
     {state.kind === "failed" && <>
       <ErrorState error={state.error} />
-      {onReopen && isStalePromptSource(state.error) &&
+      {onReopen && (!recorded || comparison) && isStalePromptSource(state.error) &&
         <div className="prompt-actions">
-          <button className="button button--small" type="button" onClick={() => onReopen(pair.primary.step)}>Reopen step {pair.primary.step}</button>
+          {!recorded && <button className="button button--small" type="button" onClick={() => onReopen(pair.primary.step)}>Reopen step {pair.primary.step}</button>}
           {comparison && <button className="button button--small" type="button" onClick={() => onReopen(comparison.step)}>Reopen step {comparison.step}</button>}
         </div>}
     </>}
     {state.kind === "ready" && <>
       <PromptReadout observation={state.value} />
-      {state.value.primary.evidence.kind === "prediction" && !pair.comparison &&
+      {!recorded && state.value.primary.evidence.kind === "prediction" && !pair.comparison &&
         <PromptGenerate source={pair.primary} observation={state.value} generate={generate} onSourceFailure={fail} />}
     </>}
   </>;
@@ -153,8 +247,10 @@ export function PromptPanel(props: Props) {
   const title = useId();
   return <section className="prompt-panel" aria-labelledby={title}>
     <h2 id={title}>Follow an actual prediction</h2>
-    <p>What happened when this saved model read my text?</p>
-    <p>The tokeniser splits the input into pieces. Each piece has a vocabulary ID, and each occurrence has a position starting at 0.</p>
+    {props.recorded
+      ? <p>Calculate the last retained position using the exact IDs that led to the recorded choice.</p>
+      : <><p>What happened when this saved model read my text?</p>
+        <p>The tokeniser splits the input into pieces. Each piece has a vocabulary ID, and each occurrence has a position starting at 0.</p></>}
     <details>
       <summary>How the model reads the pieces</summary>
       <p>Each ID selects a learned lookup row. Attention mixes information across positions. The blocks update each piece's

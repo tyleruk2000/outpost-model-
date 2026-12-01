@@ -20,6 +20,7 @@ export interface TranscriptProps {
   selection: TokenRef | null;
   onSelect: (token: TokenRef) => void;
   onExplain?: (token: TokenRef) => void;
+  historical?: boolean;
   /** Ask for the last reply again; null while a reply is being written. */
   onRetry: (() => void) | null;
 }
@@ -59,7 +60,7 @@ export function announcement(turns: Turn[]): string {
   return isIncomplete(last.reply) ? `Model (incomplete): ${said}` : `Model: ${said}`;
 }
 
-export function Transcript({ confirmed = false, runId, checkpoint, turns, plain, selection, onSelect, onRetry, onExplain }: TranscriptProps) {
+export function Transcript({ confirmed = false, runId, checkpoint, turns, plain, selection, onSelect, onRetry, onExplain, historical = false }: TranscriptProps) {
   const live = (
     <p className="visually-hidden" role="status" aria-live="polite">
       {announcement(turns)}
@@ -115,11 +116,11 @@ export function Transcript({ confirmed = false, runId, checkpoint, turns, plain,
                     label={`Reply ${replies}, token by token`}
                   />
                 )}
-                {reply.status === "failed" ? <ErrorState error={reply.error} /> : null}
+                {reply.status === "failed" && !historical ? <ErrorState error={reply.error} /> : null}
                 <p className="chat-turn__meta">
                   <span>
                     {summary(reply)}
-                    {incomplete ? (inScript(reply) ? " This partial reply stays in the script." : " It is left out of the script.") : null}
+                    {incomplete && !historical ? (inScript(reply) ? " This partial reply stays in the script." : " It is left out of the script.") : null}
                   </span>
                   {reply.steps.length > 0 && onExplain && <button type="button" className="button button--small"
                     onClick={() => onExplain({ turn: index, step: 0 })}>Explain this reply</button>}

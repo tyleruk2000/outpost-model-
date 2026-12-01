@@ -48,6 +48,18 @@ function renderCorpus(routes: FakeRoutes, path = `/embeddings/${id}`) {
 }
 
 describe("embedding corpus preparation", () => {
+  it("links exact lookup and JSONL to their exercises without looking up or exporting", async () => {
+    const user = userEvent.setup();
+    const fetch = renderCorpus({});
+    expect(await screen.findByRole("link", { name: "Try the exact-code exercise" })).toHaveAttribute("href", "/guides/embedding-lab#first-find-an-exact-code");
+    const help = screen.getByRole("button", { name: "Help with the corpus export" });
+    await user.click(help);
+    const panel = screen.getByRole("region", { name: "About the corpus export" });
+    expect(within(panel).getByRole("link", { name: "Repeat the export and import in the terminal" })).toHaveAttribute("href", "/guides/embedding-lab#repeat-preparation-outside-the-browser");
+    expect(within(panel).getByText(/Selected trace JSON records calculations/)).toBeVisible();
+    expect(fetch.mock.calls.some(([path]) => /exact-lookup|export/.test(String(path)))).toBe(false);
+  });
+
   it("runs the exact lookup only on keyboard submit and shows both exact BRINE-410 results", async () => {
     const user = userEvent.setup();
     const fetch = renderCorpus({

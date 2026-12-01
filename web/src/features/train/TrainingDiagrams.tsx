@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from "react";
+import { Link } from "react-router";
+import { formatCount } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import type { FormValues } from "./form";
 import "./TrainingDiagrams.css";
@@ -9,6 +11,7 @@ interface DiagramProps {
   width?: number | null;
   context?: number | null;
   steps?: number | null;
+  vocabSize?: number | null;
   values?: FormValues;
 }
 
@@ -17,7 +20,7 @@ function Stage({ title, example, children }: { title: string; example?: ReactNod
 }
 
 /** Numbers come from the form's validated fields. The character example is illustrative. */
-export function TrainingDiagrams({ layers, heads, width, context, steps, values }: DiagramProps) {
+export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSize, values }: DiagramProps) {
   const heading = useId();
   const positions = values?.use_position !== "false";
   const residual = values?.use_residual !== "false";
@@ -38,7 +41,10 @@ export function TrainingDiagrams({ layers, heads, width, context, steps, values 
           ) : <span>Transformer blocks</span>}
         </span>
       }>Attention lets the list at <b>a</b> use information from <b>c</b>. Each layer can build on combinations made by the previous one.</Stage>
-      <Stage title="Next-token scores">To compare possible endings, the model gives every token a score. After <b>ca</b>, a higher score for <b>t</b> relative to the others gives it a larger chance.</Stage>
+      <Stage title="Next-token scores">{vocabSize
+        ? `The chosen vocabulary gives the model ${formatCount(vocabSize)} next-token scores at each position.`
+        : "The model gives every token in its vocabulary a score. Choose a ready tokeniser to see the number of scores per position."}
+        {" "}After <b>ca</b>, a higher score for <b>t</b> relative to the others gives it a larger chance.</Stage>
     </ol>
     <p>A <b>layer</b> here is one whole stage, also called a transformer block. All the tokens pass through each layer. Each layer has its own weights, the numbers it learns during training.</p>
     <details>
@@ -55,6 +61,8 @@ export function TrainingDiagrams({ layers, heads, width, context, steps, values 
         {!mlp && <p>The feed-forward part is switched off. Attention finishes this layer.</p>}
         <p>{norm ? `Layer norm adjusts each list before attention${mlp ? " and again before the MLP" : ""}. This gives the calculation a consistent starting scale even when the incoming numbers vary widely. A final norm does the same before scoring.` : "Layer norm is switched off, so the next calculations use the lists at their existing scales."}</p>
         <p>Layers run one after another. Adding a layer adds weights and work to every pass. Compare loss on held-back text to see whether the extra layer helped. Context length sets how many tokens fit in one input{context ? ` (up to ${context} here)` : ""}.</p>
+        <p>The width and the number of scores are fixed by the model settings and fitted vocabulary. The memory breakdown estimates how much space the model and training need.</p>
+        <Link to="/guides/inspect-model-numbers#start-with-the-architecture-map">Read a saved model’s architecture map</Link>
       </div>
     </details>
     <details>

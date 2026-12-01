@@ -73,9 +73,28 @@ index can reduce search work on a larger corpus, and it may miss
 results the exact search finds. Check that trade-off under the same
 filters. [Faiss on metric choice and normalisation](https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances)
 
+The complete Python examples below run in a local Terminal using Python 3's
+standard library. They need no Model lab server, model download or extra
+packages. Their inputs are written in the programme so you can change them.
+
+Start in any folder. In **Terminal**, make a fresh folder for these examples:
+
+```sh
+modellab_example="$(mktemp -d)"
+printf 'Save the example files in: %s\n' "$modellab_example"
+```
+
+Keep this Terminal open. In your text editor, create the named `.py` file in
+that printed folder and paste the complete Python block into it. The shell
+command after each programme runs that file. The shell command and the Python
+programme belong in different places.
+
 **Run outside the lab.** Save this as `cosine_search.py` and run it with
 Python 3. The query and three passage vectors use hand-chosen coordinates
 so you can follow the arithmetic.
+
+**In your editor:** save this complete programme as `cosine_search.py` in the
+folder printed above.
 
 ```python
 from math import hypot
@@ -100,6 +119,12 @@ for title in ranked:
     print(f"{cosine(query, passages[title]):.2f}  {title}")
 ```
 
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/cosine_search.py"
+```
+
 In this **computed example**, the query has length 5. The dry-work
 vector points in the same direction, so its cosine is
 `(3 × 6 + 4 × 8) / (5 × 10) = 1.00`. The extension vector
@@ -116,6 +141,12 @@ already installed, set `embedding_model` to the installed name. Sending
 a list of strings to native `/api/embed` returns a vector per input.
 The pipe prints the number of vectors and the dimension of the first.
 
+This optional command runs in **Terminal**, from any folder on the computer
+with the prepared Ollama service already running at `http://127.0.0.1:11434`.
+It uses the installed local embedding model; it does not launch the server or
+download a model. Start the prepared service with your normal launcher first
+if it is not running. The standalone cosine example above needs neither.
+
 ```sh
 embedding_model=nomic-embed-text
 python3 -c 'import json, sys; print(json.dumps({
@@ -127,6 +158,13 @@ python3 -c 'import json, sys; print(json.dumps({
     -H 'Content-Type: application/json' --data-binary @- |
   python3 -c 'import json, sys; v = json.load(sys.stdin)["embeddings"]; print(len(v), len(v[0]))'
 ```
+
+The client prints the dimensions and exits without saving a vector file. If
+you started a dedicated foreground Ollama session just for this exercise,
+stop it with **Ctrl+C in that session's Terminal** afterwards. Stop a dedicated
+app or container through the launcher you used; leave a pre-existing shared
+service running. The Python example folder is separate from Ollama's model
+storage, so cleaning up that folder does not require deleting installed models.
 
 This exercise sends two strings through a local endpoint. To build a
 search system, persist each passage vector with its model version, input
@@ -162,6 +200,9 @@ The constant `k` controls how strongly early rank differences matter.
 **Run outside the lab.** Copy this Python 3 example to see the fusion
 arithmetic using equal weights and `k = 10`.
 
+**In your editor:** save this complete programme as `fuse_rankings.py` in the
+folder printed above.
+
 ```python
 from collections import defaultdict
 
@@ -172,6 +213,16 @@ for candidates in lists:
         scores[passage] += 1 / (10 + rank)
 print(sorted((round(score, 4), passage) for passage, score in scores.items())[::-1])
 ```
+
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/fuse_rankings.py"
+```
+
+When you have finished this chapter's local Python examples, delete the
+printed temporary folder in your file manager. Keep it if you want to edit and
+repeat the programmes; closing Terminal only forgets the folder variable.
 
 The **computed example** gives B about 0.1667 and A and C about
 0.0909 each. With B in both lists it can outrank a first result

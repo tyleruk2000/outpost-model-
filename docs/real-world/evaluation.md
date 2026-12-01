@@ -82,9 +82,28 @@ when the rubric asks for one, as in `q07`. If labels are incomplete,
 report how they were collected. With multiple valid chunks for one fact, you may
 also define a fact-level measure that accepts any suitable chunk.
 
+The complete Python examples below run in a local Terminal using Python 3's
+standard library. They need no Model lab server, model download or extra
+packages. Their inputs are written in the programme so you can change them.
+
+Start in any folder. In **Terminal**, make a fresh folder for these examples:
+
+```sh
+modellab_example="$(mktemp -d)"
+printf 'Save the example files in: %s\n' "$modellab_example"
+```
+
+Keep this Terminal open. In your text editor, create the named `.py` file in
+that printed folder and paste the complete Python block into it. The shell
+command after each programme runs that file. The shell command and the Python
+programme belong in different places.
+
 **Run outside the lab.** Copy the Python 3 example to follow recall and
 reciprocal rank from two fictional rankings. Case 1 requires two passages.
 Case 2 requires one. Both lists are cut to their first three results.
+
+**In your editor:** save this complete programme as `check_rankings.py` in the
+folder printed above.
 
 ```python
 cases = [
@@ -103,6 +122,16 @@ for relevant, ranked in cases:
 print("recall@3", recalls, "mean", sum(recalls) / len(recalls))
 print("reciprocal rank@3", reciprocals, "mean", sum(reciprocals) / len(reciprocals))
 ```
+
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/check_rankings.py"
+```
+
+When you have finished this chapter's local Python examples, delete the
+printed temporary folder in your file manager. Keep it if you want to edit and
+repeat the programmes; closing Terminal only forgets the folder variable.
 
 This **computed example** gives case recalls 0.5 and 1.0, and reciprocal
 ranks 0.5 and 1.0. Both averages are 0.75 by coincidence. If you put

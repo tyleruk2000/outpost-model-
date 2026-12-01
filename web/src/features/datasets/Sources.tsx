@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
+import { Link } from "react-router";
 import { systemQuery } from "../../api/queries";
+import { ContextHelp } from "../../components/ContextHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { FolderPicker } from "../access/FolderPicker";
 import { OutpostMcpSource } from "./OutpostMcpSource";
@@ -60,6 +62,9 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
     <SourceField label={location ? "Folder within the location" : "Folder"} name="path" required value={path} onChange={event => setTyped(event.target.value)}
       aria-describedby={note} spellCheck={false} />}
     <p id={note} className="field__help">
+      {network
+        ? "Choose a shared folder on the computer running Model lab. "
+        : !location && "Enter a folder path on the computer running Model lab. "}
       {!network && location && "Enter a relative path such as books, or a dot for the whole location. "}
       {!network && suggestion.isPending && "Looking for the Outpost guides… "}
       {!network && suggestion.isError && `The lab could not suggest a folder (${suggestion.error.message}). Type a folder path. `}
@@ -151,9 +156,12 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     {kind === "outpost" && <>
       {usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <SourceField label="Outpost data folder" name="path" required />}
       <SourceField label="Notes export inside the folder (optional)" name="notes" />
-      <p className="field__help">The lab reads the books, documents, saved pages and exported notes on disk.</p>
+      <p className="field__help">Choose the Outpost data folder on the computer running Model lab. The lab reads the books, documents, saved pages and exported notes on disk.</p>
     </>}
-    {kind === "export" && (usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <SourceField label="Exported dataset folder" name="path" required />)}
+    {kind === "export" && <>
+      {usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <SourceField label="Exported dataset folder" name="path" required />}
+      <p className="field__help">Choose an unpacked Model lab dataset export on the lab computer. It brings its prepared Train and Validation splits with it.</p>
+    </>}
     {kind === "zim" && <>
       <SourceField label="ZIM archive path" name="path" required />
       <label className="field"><span className="field__label">Choose articles by</span>
@@ -166,7 +174,7 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
       {selection === "title_prefix" && <SourceField label="Title prefix" name="prefix" maxLength={512} required />}
       {selection === "titles" && <label className="field"><span className="field__label">Article titles, one per line</span>
         <textarea className="field__input" name="titles" rows={4} required /></label>}
-      <p className="field__help">The lab reads the selected articles using zimdump from a local installation of zim-tools.</p>
+      <p className="field__help">The archive and zimdump (from zim-tools) must be on the computer running Model lab. The lab reads only the selection above.</p>
     </>}
     <button className="button" type="submit" disabled={usesPicker && !folderReady}>Add source</button>
   </form>;
@@ -181,7 +189,10 @@ function OutpostSource({ onAdd, addedPassages }: SourcePickerProps) {
         <option value="folder">Read a local folder</option>
       </select>
     </label>
-    {mode === "address" ? <OutpostMcpSource onAdd={onAdd} addedPassages={addedPassages} /> : <LocalSource kind="outpost" onAdd={onAdd} />}
+    {mode === "address" ? <>
+      <p className="field__help">Outpost must be running and its library tools must be reachable from the lab computer. Once you add a passage, the build uses its saved copy.</p>
+      <OutpostMcpSource onAdd={onAdd} addedPassages={addedPassages} />
+    </> : <LocalSource kind="outpost" onAdd={onAdd} />}
   </>;
 }
 
@@ -206,7 +217,10 @@ export function Sources({ onAdd, addedPassages }: SourcePickerProps) {
       })}
     </div>
     <div role="tabpanel" id={group + "-panel-1"} aria-labelledby={group + "-tab-1"} hidden={!hub}>
-      {hub && <HubSource onAdd={onAdd} />}
+      {hub && <>
+        <p className="field__help">Use this for a dataset on Hugging Face. The lab computer needs access to the Hub to look up the dataset and fetch its selected rows.</p>
+        <HubSource onAdd={onAdd} />
+      </>}
     </div>
     <div role="tabpanel" id={group + "-panel-0"} aria-labelledby={group + "-tab-0"} hidden={hub}>
       {!hub && <div className="form-panel__form">
@@ -215,9 +229,23 @@ export function Sources({ onAdd, addedPassages }: SourcePickerProps) {
           {Object.entries(sourceNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
-      {kind === "url" || kind === "public" ? <RemoteSource key={kind} kind={kind} onAdd={onAdd} />
+      <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+        <p className="field__help">Choose by where the text is now and how the lab can read it.</p>
+        <ContextHelp term="choosing a source">
+          <p>Use Folder for files the lab computer can read. Some folders stay linked, so keep the originals accessible. Use Upload files when you need to send files from this device, or Paste text for a short excerpt.</p>
+          <p>Use Exported dataset to bring back prepared splits. Use web sources for material the lab needs to fetch.</p>
+          <Link to="/guides/data-pipeline#1-sources">Read how the lab reads sources</Link>
+        </ContextHelp>
+      </div>
+      {kind === "url" || kind === "public" ? <>
+        {kind === "url" && <p className="field__help">Use a direct web address for one file. Check download size contacts the host from the lab computer.</p>}
+        <RemoteSource key={kind} kind={kind} onAdd={onAdd} />
+      </>
         : kind === "outpost" ? <OutpostSource onAdd={onAdd} addedPassages={addedPassages} />
-        : kind === "upload" ? <UploadSources onAdd={onAdd} /> : <LocalSource key={kind} kind={kind} onAdd={onAdd} />}
+        : kind === "upload" ? <>
+          <p className="field__help">Choosing files sends copies from the device running this browser to the lab computer.</p>
+          <UploadSources onAdd={onAdd} />
+        </> : <LocalSource key={kind} kind={kind} onAdd={onAdd} />}
       </div>}
     </div>
   </div>;

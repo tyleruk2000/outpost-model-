@@ -435,12 +435,21 @@ model's reply budget.
 
 ### Check one native exchange from its saved bodies
 
-This script reads files you supply and makes no requests. It covers native
-`/api/chat` JSON or newline-delimited JSON bodies. Pick a single exchange
-and use its matching full request and response body files, extracted from
-the export. Save the code as `inspect-exchange.py`. Run
-`python3 inspect-exchange.py /path/to/request-body /path/to/response-body`
-with those two paths. Choose a small exchange for this exercise.
+Start with this authored pair. Python 3 reads it locally, with no packages,
+server, Docker images or model needed. In a terminal, run the following
+commands to create and enter a temporary practice folder. Save the script
+below there as `inspect-exchange.py` using a plain-text editor.
+
+```sh
+recorder_practice="$(mktemp -d)" && cd "$recorder_practice"
+cat > fixture.request.bin <<'EOF'
+{"model":"fixture:local","messages":[{"role":"system","content":"Use the manual."},{"role":"user","content":"Café hours?"}],"stream":true}
+EOF
+cat > fixture.response.bin <<'EOF'
+{"message":{"content":"16:30"},"done":false}
+{"message":{"content":""},"done":true,"done_reason":"stop","prompt_eval_count":12,"eval_count":3,"eval_duration":300000000}
+EOF
+```
 
 ```python
 import json
@@ -483,12 +492,37 @@ else:
         print(field, terminal.get(field, "unavailable"))
 ```
 
-**Observe.** Check the file sizes against the recorded exchange. Compare
-message text sizes with the full request body size. Take the terminal fields
-from the response body and compare them with the inspector's reported fields.
-The script's output applies to this chosen native body. For a compatibility
-response, follow the separate event format in
+From that practice folder, run
+`python3 inspect-exchange.py fixture.request.bin fixture.response.bin`.
+The fixture prints the following readings. The accented character takes
+two UTF-8 bytes. The usage and duration fields are authored values so you can
+check how the script reads them.
+
+```text
+Request body bytes 140
+1 system 15 text bytes
+2 user 12 text bytes
+Response body bytes 169
+done_reason stop
+prompt_eval_count 12
+eval_count 3
+eval_duration 300000000
+```
+
+**Observe.** In [Inspect captures](http://127.0.0.1:8321/recorder?view=captures),
+choose one small, complete native `POST /api/chat` exchange. Under its raw
+bodies, download the exact request and response or extract their matching
+`.request` and `.response` files from the capture ZIP. Run the same
+command with those two file paths. This script reads the files as a pair you
+selected. Check their exchange IDs before running it. Compare the file sizes
+and terminal event fields with the selected exchange in the browser.
+
+A truncated browser preview shows only the beginning of its saved file.
+A partial exchange can also lack bytes or a terminal event in the saved file
+itself. Use the authored pair if a complete native pair is unavailable. For a
+compatibility response, follow the separate event format in
 [the serving chapter](real-world/serving.md#read-the-stream-as-a-sequence-of-events).
+Move the temporary practice folder to the Trash when you finish.
 
 **Explain.** Source revision, image and model identity, question, supplied
 documents, options, status and exact reply are provenance for this result.
@@ -502,9 +536,30 @@ different bytes or reply wording.
 
 ### Run a question from a terminal
 
-This Python 3 exercise controls the same isolated runtime through the lab's loopback API. Run it on the lab machine with prepared images and an exact installed model tag. Choose a small local UTF-8 text or Markdown file using a plain filename, such as the fictional return-desk document above. The script starts a fresh session, records its ID, checks isolation, imports the copy, asks one library question and waits for that turn. Press Ctrl-C while waiting for the answer to request cancellation. A reply can finish before the first poll. Compare the capture outcome with the separately confirmed Outpost state. If the admitted turn operation fails, the example prints its error, inspects the evidence that survived and exits with a failure status.
+This optional Python 3 exercise controls the same isolated runtime through the
+lab's loopback API at `127.0.0.1:8321`. Run it on the lab machine with a running
+lab, Docker, prepared recorder and Outpost images, the local Linux Ollama image
+and a fully installed model tag such as `qwen3:0.6b`. Check the setup screen for
+ready assets and the exact model tag. If you are missing any prerequisites,
+start with the [authored native body pair](#check-one-native-exchange-from-its-saved-bodies).
 
-Save the following as `record-question.py`. Run `python3 record-question.py MODEL:TAG return-desk.md "When does the return desk open?"`, substituting your installed tag and filename. Add `--prepare` to authorise image preparation, which can download build dependencies. The other steps use local assets. Add `--port NUMBER` if your lab uses a different loopback port. The example creates a ZIP in the current directory when the run settles. You can reopen that session through **Inspect captures**.
+Use a temporary practice folder on the lab machine. Save the following as
+`record-question.py` there and save the fictional return-desk document above
+as a small UTF-8 file named `return-desk.md`. From that folder, with the example
+tag installed, run
+`python3 record-question.py qwen3:0.6b return-desk.md "When does the return desk open?"`.
+Substitute the exact installed tag and filename if you chose different ones.
+Add `--prepare` to authorise image preparation, which can download build
+dependencies. The other steps use local assets. Add `--port NUMBER` if your lab
+uses a different loopback port.
+
+The script starts a fresh session, records its ID, checks isolation, imports
+the copy, asks one library question and waits for that turn. Press Ctrl-C
+while waiting for the answer to request cancellation. A reply can finish
+before the first poll. Compare the capture outcome with the separately
+confirmed Outpost state. If the admitted turn operation fails, the example
+prints its error, inspects the evidence that survived and exits with a failure
+status.
 
 ```python
 import argparse
@@ -615,4 +670,18 @@ if receipt["state"] == "failed":
     raise SystemExit(1)
 ```
 
-The ZIP includes `manifest.json`, `session.json`, the exact recorded request and response files, and any independently saved `<turn_id>.outpost.json`. Reading an archive works after shutdown. If the lab loses contact after a question is submitted, inspect its saved turn before sending anything again. A later repetition is a new model request. [Recorder service](../server/modellab/recorder/service.py) · [Local control routes](../server/modellab/recorder/routes.py)
+The script stops the settled isolated session and writes `recorder-<session_id>.zip`
+in the practice folder. If interrupted, check the session in the lab. Wait for
+the active operation or choose **Stop reply** for an active question, then
+choose **Stop setup**. If you started a lab server for this exercise, press
+Ctrl-C in its terminal after the session has stopped.
+
+The ZIP includes `manifest.json`, `session.json`, the exact recorded request
+and response files, and any independently saved `<turn_id>.outpost.json`.
+Read the archive after shutdown or reopen the session through **Inspect
+captures**. If the lab loses contact after a question is submitted, inspect
+its saved turn before sending anything again. A later repetition is a new
+model request. Move the temporary practice folder to the Trash when you
+have finished with its files.
+[Recorder service](../server/modellab/recorder/service.py) ·
+[Local control routes](../server/modellab/recorder/routes.py)

@@ -40,28 +40,32 @@ function setup(overrides: Routes = {}) {
     [route("token")]: init => {
       const request = JSON.parse(String(init?.body));
       return { body: { tensor: "tok_emb.weight", token_id: request.token_id,
-        frames: tokenFrames.filter(frame => request.steps.includes(frame.source.step)) } };
+        frames: request.steps.map((step: number) => tokenFrames.find(frame => frame.source.step === step)) } };
     },
     [route("cancel")]: { body: { ticket, phase: "cancelled" } },
     ...overrides,
   });
   const onPrivateRefusal = vi.fn();
   const openTensorRow = vi.fn();
+  const onFrames = vi.fn();
+  const pause = vi.fn();
   const availableSteps = [{ step: 0, label: "Before training — saved step 0" }, { step: 2, label: "Saved step 2" }];
-  const view = (selection: MicroscopeSelectionPair | null, choices = availableSteps) => <MemoryRouter>
+  const view = (selection: MicroscopeSelectionPair | null, choices = availableSteps, checking = false) => <MemoryRouter>
     <MicroscopeSelectionContext.Provider value={selection}>
-    <EmbeddingsPanel availableSteps={choices} onPrivateRefusal={onPrivateRefusal} openTensorRow={openTensorRow} />
+    <EmbeddingsPanel availableSteps={choices} onPrivateRefusal={onPrivateRefusal} openTensorRow={openTensorRow}
+      workspace={{ visit: Symbol(), checking, invalid: false, onFrames, pause }} />
     </MicroscopeSelectionContext.Provider>
   </MemoryRouter>;
   const rendered = render(view({ primary, comparison }));
   return { ...rendered, fetch, onPrivateRefusal, openTensorRow,
-    replace: (selection: MicroscopeSelectionPair | null) => rendered.rerender(view(selection)),
+    replace: (selection: MicroscopeSelectionPair | null, checking = false) =>
+      rendered.rerender(view(selection, availableSteps, checking)),
     replaceSteps: (steps: typeof availableSteps) => rendered.rerender(view({ primary, comparison }, steps)), availableSteps };
 }
 
 it("analyses explicitly, shows raw saved coordinates and opens the exact native rows", async () => {
   const user = userEvent.setup();
-  const { fetch, openTensorRow } = setup();
+  const { fetch, openTensorRow, replace } = setup();
   expect(fetch).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
   await screen.findByText("Reference revision", { exact: true, selector: "dt" });
@@ -80,10 +84,10 @@ it("analyses explicitly, shows raw saved coordinates and opens the exact native 
   expect(screen.getByRole("button", { name: "Remove ID 1 from group 1" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Show raw coordinates" }));
   const table = await screen.findByRole("table", { name: "Raw projected coordinates" });
-  expect(within(table).getByRole("row", { name: /ID 1.*4.*5/ })).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Previous saved frame" }));
-  await screen.findByText("Active frame: Before training — saved step 0");
   expect(within(table).getByRole("row", { name: /ID 1.*1.*2/ })).toBeVisible();
+  replace({ primary: comparison, comparison: primary });
+  await screen.findByText("Active frame: Saved step 2");
+  expect(within(table).getByRole("row", { name: /ID 1.*4.*5/ })).toBeVisible();
   expect(screen.getByRole("button", { name: "Remove ID 1 from group 1" })).toBeVisible();
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
     "/api/model-projections/start", "/api/model-projections/status", "/api/model-projections/token",
@@ -97,7 +101,7 @@ it("rotates the 3D camera by key, resets the exact camera and returns dialog foc
   await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
   await screen.findByRole("button", { name: "3D" });
   await user.click(screen.getByRole("button", { name: "3D" }));
-  const graph = await screen.findByRole("img", { name: "3D map, Saved step 2" });
+  const graph = await screen.findByRole("img", { name: "3D map, Before training — saved step 0" });
   const marker = () => graph.querySelector("[data-token-id='1']")?.getAttribute("transform");
   const initial = marker();
   graph.focus();
@@ -135,7 +139,7 @@ it("permanently discards cached coordinates when a chosen frame leaves the saved
   const user = userEvent.setup();
   const { fetch, replaceSteps, availableSteps } = setup();
   await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
-  await screen.findByRole("img", { name: "2D map, Saved step 2" });
+  await screen.findByRole("img", { name: "2D map, Before training — saved step 0" });
   replaceSteps(availableSteps.slice(0, 1));
   expect(screen.queryAllByRole("img")).toHaveLength(0);
   replaceSteps(availableSteps);
@@ -143,24 +147,20 @@ it("permanently discards cached coordinates when a chosen frame leaves the saved
   expect(fetch.mock.calls.at(-1)?.[0]).toBe("/api/model-projections/cancel");
 });
 
-it("plays only saved frame values and verifies each displayed step", async () => {
+it("waits for a cohort check when the shared saved step changes", async () => {
   const user = userEvent.setup();
-  const { fetch } = setup();
+  const result = held<{ body: { sources: typeof sources; expires_in_ms: number } }>();
+  const { fetch, replace } = setup({ [route("verify")]: () => result.result });
   await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
-  await screen.findByText("Active frame: Saved step 2");
-  vi.useFakeTimers();
-  try {
-    fireEvent.click(screen.getByRole("button", { name: "Play saved frames" }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(25); });
-    expect(screen.getByText("Active frame: Before training — saved step 0")).toBeVisible();
-    await act(async () => { await vi.advanceTimersByTimeAsync(950); });
-    expect(screen.getByText("Active frame: Saved step 2")).toBeVisible();
-    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
-      "/api/model-projections/start", "/api/model-projections/status", "/api/model-projections/verify", "/api/model-projections/verify",
-    ]);
-  } finally {
-    vi.useRealTimers();
-  }
+  await screen.findByText("Active frame: Before training — saved step 0");
+  replace({ primary: comparison, comparison: primary });
+  expect(screen.queryAllByRole("img")).toHaveLength(0);
+  expect(screen.getByText(/Checking the selected embedding frame/)).toBeVisible();
+  await act(async () => { result.finish({ body: { sources, expires_in_ms: 119_000 } }); });
+  expect(await screen.findByText("Active frame: Saved step 2")).toBeVisible();
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+    "/api/model-projections/start", "/api/model-projections/status", "/api/model-projections/verify",
+  ]);
 });
 
 function held<T>() {
@@ -205,7 +205,7 @@ it("waits for checked claims before showing a new coordinate page, filter, or of
   await act(async () => { filterCheck.finish(checked); });
   expect(await screen.findByRole("table", { name: "Raw projected coordinates" })).toBeVisible();
 
-  const graph = screen.getByRole("img", { name: "2D map, Saved step 2" });
+  const graph = screen.getByRole("img", { name: "2D map, Before training — saved step 0" });
   expect(graph.querySelector('[data-token-id="1"]')).toBeNull();
   await user.click(screen.getByRole("button", { name: "Select token ID 1, Piece␣1" }));
   expect(graph.querySelector('[data-token-id="1"]')).toBeNull();
@@ -277,7 +277,7 @@ it("allows a new analysis after a held start is refused while cancelling", async
   expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/model-projections/start"]);
 
   await user.click(analyse);
-  expect(await screen.findByRole("img", { name: "2D map, Saved step 2" })).toBeVisible();
+  expect(await screen.findByRole("img", { name: "2D map, Before training — saved step 0" })).toBeVisible();
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
     "/api/model-projections/start", "/api/model-projections/start", "/api/model-projections/status",
   ]);
@@ -303,7 +303,7 @@ it("allows a fresh admission check when a cancelled start's network outcome is u
   expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/model-projections/start"]);
 
   await user.click(analyse);
-  expect(await screen.findByRole("img", { name: "2D map, Saved step 2" })).toBeVisible();
+  expect(await screen.findByRole("img", { name: "2D map, Before training — saved step 0" })).toBeVisible();
   expect(starts).toBe(2);
 });
 
@@ -332,4 +332,40 @@ it("cancels a late accepted ticket and retries a refused cancellation with that 
     "/api/model-projections/start", "/api/model-projections/cancel", "/api/model-projections/cancel",
   ]);
   expect(fetch.mock.calls.slice(1).map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ ticket }, { ticket }]);
+});
+
+it("rechecks the whole cohort when Back returns to an earlier verified entry", async () => {
+  const user = userEvent.setup();
+  const first = held<{ body: { sources: typeof sources; expires_in_ms: number } }>();
+  const repeated = held<{ body: { sources: typeof sources; expires_in_ms: number } }>();
+  let checks = 0;
+  const { replace } = setup({ [route("verify")]: () => (++checks === 1 ? first : repeated).result });
+  await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
+  await screen.findByText("Active frame: Before training — saved step 0");
+  replace({ primary: comparison, comparison: primary });
+  await waitFor(() => expect(checks).toBe(1));
+
+  replace({ primary, comparison });
+  expect(screen.queryAllByRole("img")).toHaveLength(0);
+  await act(async () => { first.finish({ body: { sources, expires_in_ms: 119_000 } }); });
+  await waitFor(() => expect(checks).toBe(2));
+  expect(screen.queryAllByRole("img")).toHaveLength(0);
+  await act(async () => { repeated.finish({ body: { sources, expires_in_ms: 119_000 } }); });
+  expect(await screen.findByRole("img", { name: "2D map, Before training — saved step 0" })).toBeVisible();
+});
+
+it("requires a new cohort claim on Back even if the abandoned entry never started checking", async () => {
+  const user = userEvent.setup();
+  const verification = held<{ body: { sources: typeof sources; expires_in_ms: number } }>();
+  const { replace, fetch } = setup({ [route("verify")]: () => verification.result });
+  await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
+  await screen.findByText("Active frame: Before training — saved step 0");
+  replace({ primary: comparison, comparison: primary }, true);
+  expect(fetch.mock.calls.filter(([path]) => String(path).endsWith("/verify"))).toHaveLength(0);
+
+  replace({ primary, comparison });
+  expect(screen.queryAllByRole("img")).toHaveLength(0);
+  expect(fetch.mock.calls.filter(([path]) => String(path).endsWith("/verify"))).toHaveLength(1);
+  await act(async () => { verification.finish({ body: { sources, expires_in_ms: 119_000 } }); });
+  expect(await screen.findByRole("img", { name: "2D map, Before training — saved step 0" })).toBeVisible();
 });

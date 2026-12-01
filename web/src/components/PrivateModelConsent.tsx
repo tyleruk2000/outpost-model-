@@ -15,9 +15,13 @@ export function runPrivacyWarning(run: RunInfo): PrivateModelWarning | undefined
   };
 }
 
+export function privateModelConsentScope(model: string | undefined, warning?: PrivateModelWarning) {
+  return JSON.stringify([model, warning?.dataset_id, warning?.dataset_name]);
+}
+
 /** Clear the choice as soon as a different run or set of training data is displayed. */
 export function usePrivateModelConsent(model: string | undefined, warning?: PrivateModelWarning) {
-  const scope = JSON.stringify([model, warning?.dataset_id, warning?.dataset_name]);
+  const scope = privateModelConsentScope(model, warning);
   const [choice, setChoice] = useState({ scope, checked: false });
   if (choice.scope !== scope) setChoice({ scope, checked: false });
   const confirmed = warning !== undefined && choice.scope === scope && choice.checked;
@@ -27,7 +31,7 @@ export function usePrivateModelConsent(model: string | undefined, warning?: Priv
   };
 }
 
-function PrivateModelConsent({ warning, checked, onChange }: {
+export function PrivateModelConsent({ warning, checked, onChange }: {
   warning: PrivateModelWarning;
   checked: boolean;
   onChange: (checked: boolean) => void;

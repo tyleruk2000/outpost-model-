@@ -1,6 +1,7 @@
 import { api, ApiError } from "../../api/client";
 import { runPath } from "../runs/queries";
 import type { MicroscopeSelection } from "./selection";
+import type { PlaybackFrame } from "./timeline/useSavedPlayback";
 
 export interface SavedArchitecture {
   vocab_size: number;
@@ -42,17 +43,18 @@ export interface SavedObservation {
 }
 
 export async function observeStep(
-  runId: string, step: number, confirmPrivate: boolean, revision: string | undefined, signal: AbortSignal,
+  runId: string, step: number, confirmPrivate: boolean, revision: string | undefined, signal: AbortSignal, frame?: PlaybackFrame,
 ): Promise<SavedObservation> {
   signal.throwIfAborted();
   const raw = await api.postJsonText(`${runPath(runId)}/model-state`, {
-    step, confirm_private: confirmPrivate, expected_revision: revision,
+    step, confirm_private: confirmPrivate, expected_revision: revision, expected_frame: frame?.stamp,
   }, { signal, cache: "no-store" });
   signal.throwIfAborted();
 
   const manifest = JSON.parse(raw) as ModelManifest;
   if (manifest.run_id !== runId || manifest.step !== step || manifest.kind !== "gpt" ||
-      !/^[a-f0-9]{64}$/.test(manifest.revision) || (revision !== undefined && manifest.revision !== revision)) {
+      !/^[a-f0-9]{64}$/.test(manifest.revision) || (revision !== undefined && manifest.revision !== revision) ||
+      (frame !== undefined && (frame.step !== manifest.step || frame.format !== manifest.format))) {
     throw new ApiError({ status: 409, code: "model_state_identity_mismatch",
       message: "The server did not verify the selected saved state.", hint: "Choose the saved step again." });
   }

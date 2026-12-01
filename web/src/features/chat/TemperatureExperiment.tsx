@@ -1,8 +1,10 @@
 import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import type { GenStep } from "../../api/types";
 import { charCount, formatProbability } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { exactText } from "../../components/TokenStrip";
+import { guideHref } from "../guides/guideSlugs";
 import { type Reply, replyText } from "./conversation";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
 import { pendingReply, type PreparedChatRequest, type ReplyChange, streamReply } from "./streamReply";
@@ -225,6 +227,7 @@ export function TemperatureExperiment({ runId, checkpoint, consent }: Temperatur
         <header className="temperature-experiment__intro">
           <h2>Will changing how the next piece is chosen change the first piece of the reply?</h2>
           <p>The model reads the message and scores possible next pieces. Temperature adjusts their chances. At zero the model picks the highest score. At a positive temperature several pieces can have a chance.</p>
+          <Link to={guideHref("docs/chat-by-hand.md")}>Run the temperature experiment in Terminal</Link>
         </header>
         <details className="temperature-experiment__why">
           <summary>Why keep the other settings fixed?</summary>

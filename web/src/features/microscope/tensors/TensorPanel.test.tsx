@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, jsonResponse, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
-import { TensorPanel } from "./TensorPanel";
+import { TensorPanel, type TensorWindowDraft } from "./TensorPanel";
 
 const base = "/api/model-tensors";
 const id = "0123456789ab";
@@ -183,4 +183,30 @@ it("refuses an out-of-range linked token row before any numerical window request
   expect(await screen.findByRole("heading", { name: "Requested tensor row unavailable" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Show values" })).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the chosen tensor coordinates across exact saves without reading unrequested windows", async () => {
+  const user = userEvent.setup();
+  const draft = { current: undefined as TensorWindowDraft | undefined };
+  const fetch = fakeFetch({
+    [`POST ${base}/catalogue`]: init => ({ body: { ...catalogue, manifest: { ...catalogue.manifest,
+      ...identity(JSON.parse(String(init?.body)).primary.step) } } }),
+  });
+  const panel = (pair: MicroscopeSelectionPair) => <MemoryRouter>
+    <MicroscopeSelectionContext.Provider value={pair}>
+      <TensorPanel onReopen={vi.fn()} playbackDraft={draft} />
+    </MicroscopeSelectionContext.Provider>
+  </MemoryRouter>;
+  const { rerender } = render(panel({ primary }));
+  const row = await screen.findByRole("spinbutton", { name: "Start row" });
+  await user.clear(row);
+  await user.type(row, "1");
+  const column = screen.getByRole("spinbutton", { name: "Start column" });
+  await user.clear(column);
+  await user.type(column, "1");
+
+  rerender(panel({ primary: comparison }));
+  expect(await screen.findByRole("spinbutton", { name: "Start row" })).toHaveValue(1);
+  expect(screen.getByRole("spinbutton", { name: "Start column" })).toHaveValue(1);
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual([`${base}/catalogue`, `${base}/catalogue`]);
 });

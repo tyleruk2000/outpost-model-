@@ -69,10 +69,29 @@ list of what was left out. Scope is an application decision, enforced by
 the retrieval step. Claims or instructions written inside a document
 should have no authority to expand it.
 
+The complete Python examples below run in a local Terminal using Python 3's
+standard library. They need no Model lab server, model download or extra
+packages. Their inputs are written in the programme so you can change them.
+
+Start in any folder. In **Terminal**, make a fresh folder for these examples:
+
+```sh
+modellab_example="$(mktemp -d)"
+printf 'Save the example files in: %s\n' "$modellab_example"
+```
+
+Keep this Terminal open. In your text editor, create the named `.py` file in
+that printed folder and paste the complete Python block into it. The shell
+command after each programme runs that file. The shell command and the Python
+programme belong in different places.
+
 **Run outside the lab.** Copy this Python 3 example to see selection and
 marker checking. The sizes are pre-counted toy values including each
 source header. This exercise uses a fixed priority order and whole
 passages.
+
+**In your editor:** save this complete programme as `budget_passages.py` in the
+folder printed above.
 
 ```python
 import re
@@ -93,6 +112,16 @@ draft = "Wait until the work area is dry [1]. It is waterproof [9]."
 markers = {int(value) for value in re.findall(r"\[(\d+)\]", draft)}
 print(sources, remaining, sorted(markers - sources.keys()))
 ```
+
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/budget_passages.py"
+```
+
+When you have finished this chapter's local Python examples, delete the
+printed temporary folder in your file manager. Keep it if you want to edit and
+repeat the programmes; closing Terminal only forgets the folder variable.
 
 The computed result keeps sources 1 and 2, leaves 220 tokens and
 reports marker 9 as unknown. If you replace 9 with 2, the marker check
@@ -142,6 +171,13 @@ a subject rule and the previous search for follow-ups that name no new
 subject. This is a hand-written rule. A model-generated standalone rewrite
 and a learned reranker are alternative patterns.
 
+This optional exercise requires prepared, running local services: the test
+Outpost at `http://127.0.0.1:8080` and its offline Ollama connection. Before the
+Chat part, select a local chat model already installed in that Ollama instance.
+Use a disposable practice library for the two notes, keeping its folder and
+launch method recorded. No live library or Outpost code needs changing. The
+standalone passage-budget calculation above does not require either service.
+
 With search by meaning switched off, as it is by default, Outpost
 retrieves by keywords. An available semantic source can enable hybrid
 passage search. For ordinary library Chat without a document scope,
@@ -172,6 +208,16 @@ curl --noproxy 127.0.0.1 --silent --show-error --fail \
   -H 'Content-Type: application/json' \
   --data '{"query":"PX-17 dry","limit":3,"maxChars":1000,"mode":"keyword"}'
 ```
+
+Run that command in **Terminal** on the test Outpost computer, from any folder.
+It prints the context response and exits; it does not start either service.
+When finished, stop each dedicated practice instance through the method that
+launched it: **Ctrl+C in its own Terminal** for a foreground process, or its
+app/container controls otherwise. Leave any service that was already shared
+with other work running. After the dedicated test Outpost has stopped, you can
+discard the disposable library folder you created for these notes. Keep any
+exported evidence you want to study; do not use your normal library as this
+cleanup target.
 
 **Try in this lab.** In [Chat](http://127.0.0.1:8321/chat), use the
 context view of a saved checkpoint to see what happens as a conversation

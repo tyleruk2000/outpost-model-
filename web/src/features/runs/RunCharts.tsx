@@ -89,6 +89,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
           </>
         ) : null}
         {checkpoints.length > 0 ? "Dotted lines mark checkpoints: saved model weights and training state. " : null}
+        For each actual next token, take the negative natural log of the chance the model gave it. The mean of these penalties is the loss in nats per token.{" "}
         Log scale spaces values by ratios. Zero stays in the readout and has no position on a log axis.
       </p></details>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}

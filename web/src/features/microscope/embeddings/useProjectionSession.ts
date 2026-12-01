@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/client";
 import { observeStep } from "../modelState";
-import type { MicroscopeSelection, MicroscopeSelectionPair } from "../selection";
+import { canReadSavedEvidence, type MicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import {
   cancelProjection, ProjectionError, projectionStatus, startProjection, type Progress, type Receipt, type Ready, verifyProjection,
 } from "./embeddingsApi";
@@ -53,6 +53,10 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
   const pins = useRef(new Map<number, string>());
   const [status, setStatus] = useState<Status>({ phase: "idle" });
   const [claiming, setClaiming] = useState(false);
+
+  function canRead(signal?: AbortSignal) {
+    return canReadSavedEvidence(pair.authorise, signal);
+  }
 
   function dispose(current: Session) {
     current.controller.abort();
@@ -122,7 +126,7 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
   }, [status]);
 
   async function start(reference: number, steps: readonly number[]) {
-    if (session.current) return;
+    if (session.current || !canRead()) return;
     const current: Session = { controller: new AbortController() };
     session.current = current;
     const signal = current.controller.signal;
@@ -130,6 +134,7 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
     try {
       const sources: MicroscopeSelection[] = [];
       for (const step of steps) {
+        if (!canRead(signal)) return;
         const currentSelection = [primary, comparison].find(source => source?.step === step);
         let selected: MicroscopeSelection;
         try {
@@ -142,25 +147,30 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
           }
           throw error;
         }
-        signal.throwIfAborted();
+        if (!canRead(signal)) return;
         if (selected.runId !== primary.runId || selected.step !== step || selected.confirmPrivate !== primary.confirmPrivate) {
           throw new ProjectionError({ code: "model_state_identity_mismatch", message: "The saved step did not match this run.", step });
         }
         pins.current.set(step, selected.revision);
         sources.push(selected);
       }
+      if (!canRead(signal)) return;
       // Keep the start response alive long enough to cancel a ticket obtained after leaving the view.
       current.starting = startProjection(sources, reference);
       const ticket = await current.starting;
       current.ticket = ticket;
-      if (signal.aborted) {
-        if (session.current !== current || !current.cancellation) dispose(current);
+      if (!canRead(signal)) {
+        if (session.current !== current || !current.cancellation) {
+          if (session.current === current) session.current = null;
+          dispose(current);
+        }
         return;
       }
       for (;;) {
+        if (!canRead(signal)) return;
         const reply = await projectionStatus(ticket, sources, reference, primary.confirmPrivate,
           AbortSignal.any([signal, AbortSignal.timeout(8000)]));
-        signal.throwIfAborted();
+        if (!canRead(signal)) return;
         if (reply.phase === "ready") {
           current.ready = reply;
           setStatus({ phase: "ready", receipt: reply.receipt, expiresAt: Date.now() + reply.expires_in_ms });
@@ -174,22 +184,22 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
         await wait(300, signal);
       }
     } catch (error) {
-      if (!signal.aborted) fail(current, error);
+      if (canRead(signal)) fail(current, error);
     }
   }
 
   async function claim<T>(perform: (ticket: string, receipt: Receipt, signal: AbortSignal) => Promise<T>): Promise<T | undefined> {
     const active = session.current;
-    if (!active?.ticket || !active.ready || active.claiming) return;
+    if (!active?.ticket || !active.ready || active.claiming || !canRead(active.controller.signal)) return;
     const signal = AbortSignal.any([active.controller.signal, AbortSignal.timeout(8000)]);
     active.claiming = true;
     setClaiming(true);
     try {
       const evidence = await perform(active.ticket, active.ready.receipt, signal);
       signal.throwIfAborted();
-      return session.current === active ? evidence : undefined;
+      if (session.current === active && canRead()) return evidence;
     } catch (error) {
-      if (!active.controller.signal.aborted) fail(active, error);
+      if (canRead(active.controller.signal)) fail(active, error);
     } finally {
       active.claiming = false;
       if (session.current === active) setClaiming(false);
@@ -199,7 +209,7 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
   async function verify() {
     const expiresAt = await claim(async (ticket, receipt, signal) =>
       Date.now() + await verifyProjection(ticket, receipt, primary.confirmPrivate, signal));
-    if (expiresAt !== undefined) {
+    if (expiresAt !== undefined && canRead()) {
       setStatus(current => current.phase === "ready" ? { ...current, expiresAt } : current);
       return true;
     }
@@ -211,5 +221,5 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
     setStatus({ phase: "idle", notice: `Ready to verify saved step ${step} again. Start the analysis to continue.` });
   }
 
-  return { status, claiming, start, clear, claim, verify, reopen };
+  return { status, claiming, start, clear, claim, verify, reopen, canRead };
 }

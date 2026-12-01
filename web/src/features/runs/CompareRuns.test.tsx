@@ -152,6 +152,11 @@ describe("Compare runs", () => {
     expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("bbbbbb validation 2.3 at step 500");
     await userEvent.click(within(loss).getByRole("radio", { name: "Tokens seen" }));
     expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("bbbbbb validation 2.3 at tokens seen 1,024,000");
+    expect(within(loss).getByText(/same next-token targets on the same text/)).toBeVisible();
+    const help = within(loss).getByRole("button", { name: "Help with comparing loss" });
+    await userEvent.click(help);
+    expect(within(loss).getByText(/changes only the horizontal axis/)).toBeVisible();
+    expect(within(loss).getByRole("radio", { name: "Tokens seen" })).toBeChecked();
   });
 
   it("lists the final losses, speed and peak memory, saying when a run recorded none", async () => {

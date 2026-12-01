@@ -30,15 +30,16 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
     : runs.data?.find(candidate => candidate.id === requested);
   const title = mode === "inspect" ? "Inspect encoder" : "Evaluate encoder";
   const full = search.get("step");
-  const change = (runId: string, exact?: string) => setSearch({ run: runId, ...(exact ? { step: exact } : {}) });
+  const linkRun = requested ?? run?.id;
+  const change = (runId: string, exact?: string) => setSearch({ run: runId, ...(exact !== undefined ? { step: exact } : {}) });
   return <Page title={title} actions={<Link className="button" to="/guides/embedding-training">Encoder training guide</Link>}>
     <div className="corpus corpus-stack">
       <nav className="corpus-view-switch" aria-label="Embeddings stages">
         <Link className="button" to={run && inputEvidence(run) ? prepareEvidencePath(inputEvidence(run)!.bundle_id) : "/embeddings"}>Prepare</Link>
         <Link className="button" aria-current={mode === "inspect" ? "page" : undefined}
-          to={run ? inspectEncoderPath(run.id, full) : "/embeddings/inspect"}>Inspect</Link>
+          to={inspectEncoderPath(linkRun, full)}>Inspect</Link>
         <Link className="button" aria-current={mode === "evaluate" ? "page" : undefined}
-          to={run ? evaluateEncoderPath(run.id, fullStep(full)) : "/embeddings/evaluate"}>Evaluate</Link>
+          to={evaluateEncoderPath(linkRun, full)}>Evaluate</Link>
       </nav>
       {runs.isPending && <Loading label="Loading scratch encoder runs" />}
       {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
@@ -68,7 +69,7 @@ function ScratchRun({ run, mode, requested, setStep }: {
   const evidence = inputEvidence(run);
   const consent = usePrivateModelConsent(run.id, evidence?.private ? {
     code: "private_training_data", dataset_id: evidence.bundle_id, dataset_name: evidence.corpus_label,
-    message: "These weights were trained on a private corpus. Inspecting or evaluating can show its saved text and measurements in this view.",
+    message: "This run uses a private corpus. Inspecting or evaluating a save can show its text and measurements, including when you choose the starting weights.",
   } : undefined);
   const steps = [...run.checkpoints].sort((a, b) => a - b);
   const selected = requested ?? steps.at(-1)?.toString() ?? "";
@@ -92,7 +93,7 @@ function ScratchRun({ run, mode, requested, setStep }: {
     </p>}
     {consent.notice}
     {!actionBlocked && bundleId && (mode === "evaluate"
-      ? <EncoderRanks key={requested ?? "default"} run={run} bundle={bundleId} requested={requested} steps={steps}
+      ? <EncoderRanks key={JSON.stringify(requested)} run={run} bundle={bundleId} requested={requested} steps={steps}
         confirmed={consent.confirmed} permission={permission} />
       : valid && step !== null && <EncoderStudy key={step} run={run} bundle={bundleId} step={step}
         confirmed={consent.confirmed} permission={permission} />)}

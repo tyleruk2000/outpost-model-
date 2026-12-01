@@ -22,14 +22,15 @@ export function EncoderRanks({ run, bundle, requested, steps, confirmed, permiss
   const laterValue = laterChoice ?? latestHint?.toString() ?? "";
   const earlier = fullStep(earlierValue);
   const later = fullStep(laterValue);
-  const missing = !steps.includes(earlier ?? -1) || (!!laterValue && !steps.includes(later ?? -1));
+  const earlierSaved = earlier !== null && steps.includes(earlier);
+  const laterSaved = later !== null && steps.includes(later);
   const unordered = earlier !== null && later !== null && earlier >= later;
   const [split, setSplit] = useState<Split>("train");
   const [question, setQuestion] = useState("");
   const [topK, setTopK] = useState(3);
   const evidence = useSavedEvidence<RankReceipt>(run, [earlier, later], permission);
   const finalBlocked = split === "final" && !settledEncoder(run);
-  const canCompare = earlier !== null && later !== null && !missing && !unordered && !!question && !finalBlocked &&
+  const canCompare = earlierSaved && laterSaved && !unordered && !!question && !finalBlocked &&
     !evidence.busy && evidence.state.status !== "pending";
   const result = evidence.state.status === "ready" ? evidence.state.value : null;
 
@@ -54,6 +55,7 @@ export function EncoderRanks({ run, bundle, requested, steps, confirmed, permiss
   function submit(event: FormEvent) { event.preventDefault(); compare(); }
   return <div className="corpus-stack">
     <p><strong>Why compare saved ranks?</strong> Use the same question and the same candidate passages with both sets of weights. A useful result can move up, stay put or move down.</p>
+    {requested === "0" && <p>Update 0 is the starting point. Choose a later full save to compare against it.</p>}
     <LearningFlow label="How search is checked" steps={[
       { visual: "save", label: "Choose two updates", detail: "Each has its own full saved weights.", why: "You can compare the start with later practice." },
       { visual: "lookup", label: "Rank the same passages", detail: "Use all 32 vector coordinates.", why: "Both runs of the calculation need the same candidates." },
@@ -67,7 +69,14 @@ export function EncoderRanks({ run, bundle, requested, steps, confirmed, permiss
       </div>
       {metrics.isPending && laterChoice === null && <Loading label="Checking which checkpoints have recorded evaluations" />}
       {metrics.isError && laterChoice === null && <ErrorState error={metrics.error} retry={() => void metrics.refetch()} />}
-      {missing && <p role="status">A requested update is unavailable. Select the exact full checkpoint to compare.</p>}
+      {!earlierSaved && <p role="status">{earlier === null ? "Choose an earlier full saved checkpoint." :
+        `Update ${earlier} is not a full saved checkpoint. Choose an earlier save.`}</p>}
+      {!laterSaved && laterChoice !== null && <p role="status">{laterChoice === ""
+        ? "The requested later update is blank. Choose a full saved checkpoint."
+        : later === null ? "Choose a later update from the saved list."
+          : `Update ${later} is not a full saved checkpoint. Choose a later save.`}</p>}
+      {!laterSaved && laterChoice === null && metrics.isSuccess &&
+        <p role="status">No later full save has a recorded evaluation. Choose a later saved update to compare.</p>}
       {unordered && <p role="status">Choose a later update with more completed updates than the earlier one.</p>}
       <div className="corpus-fields">
         <label>Question split

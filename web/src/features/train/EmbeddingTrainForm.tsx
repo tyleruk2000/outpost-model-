@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { KindInfo, SettingField } from "../../api/types";
+import { ContextHelp } from "../../components/ContextHelp";
 import { formatCount } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -115,6 +116,8 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
     <SplitChart splits={bundle.splits} />
     <p><strong>{eligible} eligible {eligible === 1 ? "training question" : "training questions"}</strong>. The lab uses a useful answer and an explicitly unrelated Train passage from another family. Held-back questions stay out of the updates.</p>
     <Link to={prepareEvidencePath(bundle.bundle_id)}>Review preparation and saved grades</Link>
+    <p>The character table assigns fixed IDs to pieces from Train text. The encoder’s weights determine how those pieces become a vector, and those weights change during training.</p>
+    <Link to="/guides/embedding-training#1-start-with-the-actual-text-the-model-will-read">Find the fixed IDs in a saved run’s Inspect view</Link>
     {eligible > 0 ? <TrainingPrediction bundleId={bundle.bundle_id} /> :
       <Empty title="This corpus has no eligible training questions" hint="Choose a labelled corpus with at least one eligible Train question." />}
     <form className="corpus-stack" onSubmit={event => {
@@ -128,6 +131,15 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
       </div>
       <details>
         <summary>Training settings</summary>
+        <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+          <p className="field__help">Training temperature changes how strongly score differences affect the loss for each question.</p>
+          <ContextHelp term="encoder training settings">
+            <p>The lab divides each allowed similarity score by the training temperature before giving the passages their shares. A lower temperature makes the highest scores take more of the total share. The loss falls as known answers receive more of that share.</p>
+            <p>Questions per update sets the maximum number of training questions in a batch. The seed sets the starting weights and the order in which the lab picks questions.</p>
+            <p>Context is the limit on pieces per question or passage. Coordinates are the numbers in its vector. The encoder compares the full lists of numbers when it ranks passages.</p>
+            <Link to="/guides/embedding-training#6-turn-scores-into-a-penalty-then-change-the-weights">Follow the exact loss calculation</Link>
+          </ContextHelp>
+        </div>
         {fields.map(field => {
           const inputId = `${prefix}-${field.name}`;
           const problem = problems[field.name];

@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
 import { ContextHelp } from "../../../components/ContextHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
+import { readChatHandoffKey } from "../../chat/chatHandoff";
 import { guideHref } from "../../guides/guideSlugs";
 import { microscopeSearch } from "../paths";
-import { useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
+import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
+import { usePlaybackReadiness } from "../timeline/readiness";
 import { readCatalogue } from "../tensors/tensorApi";
 import { ArchitectureMap } from "./ArchitectureMap";
 import { buildArchitecture, type ArchitectureModel, type ArchitectureNode, type ArchitectureTensor } from "./architectureModel";
@@ -31,9 +33,11 @@ const exploreLabels = {
 } as const;
 
 function TensorReference({ entry, pair }: { entry: ArchitectureTensor; pair: MicroscopeSelectionPair }) {
+  const [address] = useSearchParams();
+  const reply = readChatHandoffKey(address);
   const { nativeName, tensor, shared } = entry;
   const search = microscopeSearch({
-    runId: pair.primary.runId, step: pair.primary.step, compare: pair.comparison?.step, view: "tensors", tensor: tensor.name,
+    runId: pair.primary.runId, step: pair.primary.step, compare: pair.comparison?.step, view: "tensors", tensor: tensor.name, reply,
   });
   return <li className="architecture-array">
     <details>
@@ -45,14 +49,15 @@ function TensorReference({ entry, pair }: { entry: ArchitectureTensor; pair: Mic
         <span>{formatCount(tensor.elements)} values · {formatCount(tensor.payload_bytes)} bytes{shared && " in the shared array"}</span>
       </div>
     </details>
-    <Link to={`/microscope?${search}`}>Open {tensor.name} in Saved tensors</Link>
+    <Link to={`/microscope?${search}`} replace={reply !== null}>Open {tensor.name} in Saved tensors</Link>
   </li>;
 }
 
 function Component({ node, pair, id }: { node: ArchitectureNode; pair: MicroscopeSelectionPair; id: string }) {
   const [open, setOpen] = useState(false);
   const { runId, step } = pair.primary;
-  const example = node.explore;
+  const [address] = useSearchParams();
+  const example = address.has("reply") ? undefined : node.explore;
   const examplePath = example && `/explore?${new URLSearchParams({ run: runId, step: String(step), panel: example })}`;
   return <details className="architecture-component" onToggle={event => {
     if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
@@ -177,27 +182,30 @@ function Architecture({ model, pair }: { model: ArchitectureModel; pair: Microsc
 }
 
 function VerifiedArchitecture({ pair, onReopen, onPrivateRefusal }: Actions & { pair: MicroscopeSelectionPair }) {
+  const [address] = useSearchParams();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ model: ArchitectureModel } | { error: unknown }>();
   const { runId, step, revision, confirmPrivate } = pair.primary;
+  const { authorise } = pair;
+  usePlaybackReadiness(!result ? "pending" : "error" in result ? "failed" : "ready");
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     // Let development effect replay cancel the abandoned request before using the observation slot.
     void Promise.resolve().then(async () => {
-      if (signal.aborted) return;
+      if (!canReadSavedEvidence(authorise, signal)) return;
       try {
         const { catalogue } = await readCatalogue({ runId, step, revision, confirmPrivate }, signal);
-        if (!signal.aborted) setResult({ model: buildArchitecture(catalogue) });
+        if (canReadSavedEvidence(authorise, signal)) setResult({ model: buildArchitecture(catalogue) });
       } catch (error) {
-        if (signal.aborted) return;
+        if (!canReadSavedEvidence(authorise, signal)) return;
         if (error instanceof ApiError && error.code === "private_training_data") onPrivateRefusal(true);
         setResult({ error });
       }
     });
     return () => controller.abort();
-  }, [attempt, runId, step, revision, confirmPrivate, onPrivateRefusal]);
+  }, [attempt, runId, step, revision, confirmPrivate, onPrivateRefusal, authorise]);
 
   if (!result) return <Loading label="Checking the saved architecture" />;
   if ("error" in result) {
@@ -207,7 +215,7 @@ function VerifiedArchitecture({ pair, onReopen, onPrivateRefusal }: Actions & { 
         setResult(undefined);
         setAttempt(previous => previous + 1);
       }} />
-      {stale && <button className="button button--small" type="button" onClick={() => onReopen(step)}>Reopen step {step}</button>}
+      {stale && !address.has("reply") && <button className="button button--small" type="button" onClick={() => onReopen(step)}>Reopen step {step}</button>}
     </>;
   }
   return <Architecture model={result.model} pair={pair} />;

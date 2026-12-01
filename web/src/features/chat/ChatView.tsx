@@ -5,8 +5,8 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useId, useLayoutEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { formatCount } from "../../components/format";
@@ -15,6 +15,7 @@ import { datasetQuery } from "../datasets/queries";
 import { CheckpointPicker } from "../explore/CheckpointPicker";
 import { writeParams } from "../explore/state";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
+import { clearChatHandoff, getChatHandoff, microscopeChatPath, openChatHandoff } from "./chatHandoff";
 import { forgetChatPoint } from "../explore/chatPoint";
 import { CandidatesPanel } from "./CandidatesPanel";
 import { Composer } from "./Composer";
@@ -51,11 +52,16 @@ export interface ChatViewProps {
 
 export function ChatView({ run, runs, step }: ChatViewProps) {
   const [search, setSearch] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
   const [settings, setSettings] = useState<ChatSettings>(DEFAULTS);
   const [plain, setPlain] = useState(true);
   const consent = usePrivateModelConsent(run.id, runPrivacyWarning(run));
   const conversation = useConversation(run.id, step, consent);
   const { turns } = conversation;
+  useLayoutEffect(() => {
+    if (consent.blocked) clearChatHandoff();
+  }, [consent.blocked]);
   const key = `${run.id}\u0000${step}`;
   const titleId = useId();
   const [chosen, setChosen] = useState<{ key: string; token: TokenRef } | null>(null);
@@ -67,12 +73,14 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   const changeCheckpoint = (runId: string, at: number | null) => {
     if (turns.length > 0 && !window.confirm("Start a new conversation with this checkpoint? The conversation on screen will be cleared.")) return;
     forgetChatPoint();
+    clearChatHandoff();
     conversation.clear();
     setChosen(null);
     setSearch(writeParams(search, runId === run.id ? { step: at } : { run: runId, step: null }));
   };
   const startAgain = () => {
     forgetChatPoint();
+    clearChatHandoff();
     conversation.clear();
     setChosen(null);
   };
@@ -154,7 +162,18 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
       {!plain && selection && selectedTurn?.role === "model" && !consent.blocked &&
         <ReplyWalkthrough key={`${key}/${selection.turn}/${selectedTurn.reply.seed}`}
           reply={selectedTurn.reply} index={selection.step} runId={run.id} checkpoint={step} confirmed={consent.confirmed}
-          replyNumber={replyCount(turns, selection.turn) + 1} onChoose={at => setChosen({ key, token: { turn: selection.turn, step: at } })} />}
+          replyNumber={replyCount(turns, selection.turn) + 1} onChoose={at => setChosen({ key, token: { turn: selection.turn, step: at } })}
+          onOpenMicroscope={at => {
+            const outcome = openChatHandoff({ runId: run.id, step, turns, selected: { turn: selection.turn, step: at }, consent });
+            if ("error" in outcome) return outcome.error;
+            conversation.stop();
+            // Mark the origin before pushing the microscope so Back remains read-only after reload.
+            const returnSearch = new URLSearchParams(search);
+            returnSearch.set("reply", outcome.key);
+            void Promise.resolve(navigate({ search: returnSearch.toString(), hash }, { replace: true })).then(() => {
+              if (getChatHandoff()?.key === outcome.key) return navigate(microscopeChatPath(outcome.key));
+            });
+          }} />}
       <TemperatureExperiment key={`${consent.scope}\u0000${step}`} runId={run.id} checkpoint={step} consent={consent} />
       <details className="chat-notice__more">
         <summary>How replies work and what the model reads</summary>

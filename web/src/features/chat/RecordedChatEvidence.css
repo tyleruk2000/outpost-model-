@@ -1,0 +1,73 @@
+.recorded-chat {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.recorded-chat__header,
+.recorded-chat__actions,
+.recorded-chat__window {
+  display: flex;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.recorded-chat__header {
+  justify-content: space-between;
+}
+.recorded-chat__header > div {
+  min-inline-size: 0;
+}
+.recorded-chat__piece {
+  font-size: var(--text-lg);
+  color: var(--section-accent);
+  font-weight: var(--weight-bold);
+}
+.recorded-chat__path {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.recorded-chat__path li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  border: var(--line-width) solid var(--line-2);
+  border-block-start: var(--space-1) solid var(--section-accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  padding: var(--space-3);
+}
+.recorded-chat__path h3 {
+  font-size: var(--text-md);
+}
+.recorded-chat__window code,
+.recorded-chat__dropped {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.recorded-chat__window code {
+  background: var(--section-surface);
+}
+.recorded-chat__dropped {
+  color: var(--ink-2);
+  border: var(--line-width) dashed var(--line-2);
+}
+.recorded-chat pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 10rem;
+  overflow: auto;
+}
+.recorded-chat code,
+.recorded-chat p {
+  overflow-wrap: anywhere;
+}
+.recorded-chat details > :not(summary) {
+  margin-block-start: var(--space-2);
+}

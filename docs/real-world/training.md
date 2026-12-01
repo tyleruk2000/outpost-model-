@@ -27,11 +27,29 @@ flowchart TD
   D --> E[Compare loss in nats per token]
 ```
 
-**Run outside the lab.** Paste this Python 3 example into a local file and
-run it. The artificial training sequence uses whole words as tokens.
+The complete Python examples below run in a local Terminal using Python 3's
+standard library. They need no Model lab server, model download or extra
+packages. Their inputs are written in the programme so you can change them.
+
+Start in any folder. In **Terminal**, make a fresh folder for these examples:
+
+```sh
+modellab_example="$(mktemp -d)"
+printf 'Save the example files in: %s\n' "$modellab_example"
+```
+
+Keep this Terminal open. In your text editor, create the named `.py` file in
+that printed folder and paste the complete Python block into it. The shell
+command after each programme runs that file. The shell command and the Python
+programme belong in different places.
+
+**Run outside the lab.** Save and run this Python 3 example using the commands below. The artificial training sequence uses whole words as tokens.
 Add-one smoothing gives every token in the fixed vocabulary some
 probability. The assert checks that probabilities for a given previous
 token add to one.
+
+**In your editor:** save this complete programme as `count_predictions.py` in the
+folder printed above.
 
 ```python
 from collections import Counter
@@ -50,6 +68,16 @@ for previous, target in [("check", "tool"), ("check", "return")]:
     p = probability(previous, target)
     print(previous, target, round(p, 3), round(-log(p), 3))
 ```
+
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/count_predictions.py"
+```
+
+When you have finished this chapter's local Python examples, delete the
+printed temporary folder in your file manager. Keep it if you want to edit and
+repeat the programmes; closing Terminal only forgets the folder variable.
 
 In this **computed example**, after `check` the counts for
 `check`, `return`, `tool` are 0, 0, 2. The smoothed probabilities

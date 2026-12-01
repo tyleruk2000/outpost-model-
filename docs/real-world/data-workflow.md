@@ -66,10 +66,28 @@ contains information added later.
    [scikit-learn on leakage](https://scikit-learn.org/stable/common_pitfalls.html#data-leakage) ·
    [Group shuffle split](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GroupShuffleSplit.html)
 
-**Run outside the lab.** Paste the following into Python 3 or save and run
-it as a local script. It assigns three fictional families by hand, then
+The complete Python examples below run in a local Terminal using Python 3's
+standard library. They need no Model lab server, model download or extra
+packages. Their inputs are written in the programme so you can change them.
+
+Start in any folder. In **Terminal**, make a fresh folder for these examples:
+
+```sh
+modellab_example="$(mktemp -d)"
+printf 'Save the example files in: %s\n' "$modellab_example"
+```
+
+Keep this Terminal open. In your text editor, create the named `.py` file in
+that printed folder and paste the complete Python block into it. The shell
+command after each programme runs that file. The shell command and the Python
+programme belong in different places.
+
+**Run outside the lab.** Run the following as a local Python 3 script. It assigns three fictional families by hand, then
 checks that no family crosses splits. Change the split on the older PX-17
 row to `test` to see the audit fail.
+
+**In your editor:** save this complete programme as `split_families.py` in the
+folder printed above.
 
 ```python
 from collections import defaultdict
@@ -90,6 +108,16 @@ test = groups_by_split["test"]
 assert not (train & validation or train & test or validation & test)
 print({split: len(groups) for split, groups in groups_by_split.items()})
 ```
+
+**Back in the same Terminal:**
+
+```sh
+python3 "$modellab_example/split_families.py"
+```
+
+When you have finished this chapter's local Python examples, delete the
+printed temporary folder in your file manager. Keep it if you want to edit and
+repeat the programmes; closing Terminal only forgets the folder variable.
 
 The computed result is one family per split from four files. Three
 families are enough to demonstrate the invariant. A report about real

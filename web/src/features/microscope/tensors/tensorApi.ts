@@ -1,6 +1,6 @@
 import { api, ApiError } from "../../../api/client";
 import type { ModelManifest } from "../modelState";
-import type { MicroscopeSelection, MicroscopeSelectionPair } from "../selection";
+import { canReadSavedEvidence, type MicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 
 export type TensorInfo = {
   name: string; shape: number[]; dtype: "float32"; elements: number; payload_bytes: number;
@@ -84,14 +84,17 @@ export async function readWindow(pair: MicroscopeSelectionPair, query: TensorQue
 }
 
 export async function downloadWindow(pair: MicroscopeSelectionPair, query: TensorQuery, format: ExportFormat, signal: AbortSignal) {
+  if (!canReadSavedEvidence(pair.authorise, signal)) return false;
   const blob = await api.postBlob(`${base}/export`, { ...body(pair, query), format }, { signal });
-  signal.throwIfAborted();
+  if (!canReadSavedEvidence(pair.authorise, signal)) return false;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = `step-${pair.primary.step}-${query.name}-${query.array}.${format}`;
   try {
+    if (!canReadSavedEvidence(pair.authorise, signal)) return false;
     link.click();
+    return true;
   } finally {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }

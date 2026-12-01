@@ -31,6 +31,37 @@ async function make() {
 }
 
 describe("New dataset sources", () => {
+  it("explains the selected source and cleaning without changing inputs or starting work", async () => {
+    const user = userEvent.setup();
+    const { fetch, requests } = open();
+    await screen.findByDisplayValue("/home/me/outpost/docs");
+    await choose("upload");
+    expect(screen.getByText(/from the device running this browser/)).toBeVisible();
+    await choose("export");
+    expect(await screen.findByText(/unpacked Model lab dataset export/)).toBeVisible();
+    await choose("url");
+    expect(screen.getByText(/Check download size contacts the host/)).toBeVisible();
+    expect(screen.queryByText(/unpacked Model lab dataset export/)).not.toBeInTheDocument();
+    await user.click(screen.getByText("Cleaning steps", { selector: "summary" }));
+    const repeat = screen.getByLabelText(/Drop exact duplicate passages/);
+    await user.click(repeat);
+    const help = button("Help with cleaning steps");
+    help.focus();
+    await user.keyboard("{Enter}");
+    const panel = screen.getByRole("region", { name: "About cleaning steps" });
+    expect(within(panel).getByText(/Leave white space alone/)).toBeVisible();
+    expect(within(panel).getByText(/A blank line separates the two passages/)).toBeVisible();
+    expect(within(panel).getByLabelText("Text before and after cleaning").textContent)
+      .toBe("Before\ncheck the valve\n\ncheck  the valve\n\nAfter both steps\ncheck the valve");
+    expect(within(panel).getByRole("link", { name: "Read the cleaning guide" })).toHaveAttribute("href", "/guides/data-pipeline#2-cleaning");
+    await user.keyboard("{Escape}");
+    expect(help).toHaveFocus();
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    expect(repeat).toBeChecked();
+    expect(requests).toHaveLength(0);
+    expect(fetch.mock.calls.some(([path, init]) => String(path).includes("outpost-mcp") || init?.method === "POST")).toBe(false);
+  });
+
   it("posts only added sources in order, their options, the private mark and selected cleaning", async () => {
     const { requests } = open();
     await screen.findByDisplayValue("/home/me/outpost/docs");

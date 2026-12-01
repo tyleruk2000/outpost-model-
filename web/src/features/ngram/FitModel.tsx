@@ -55,6 +55,7 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
         why: "The model uses these counts to estimate which token is likely to come after this history." },
     ]} />
     <p>The lab makes one pass on the CPU. Blank lines between documents are ordinary tokens, so a history can cross a document boundary. The validation text stays separate for scoring later.</p>
+    <p><Link to="/guides/concepts-ngram-baseline#reproduce-outside-the-app">Fit a count table in the terminal</Link> with the worked dataset and check the saved counts and held-back score.</p>
     {failure ? <ErrorState error={failure.error} retry={() => void failure.refetch()} /> : queries.some(q => q.isPending) ? <Loading label="Loading fit inputs" /> : <>
       {ready.length === 0 && <Empty title="No ready datasets" hint="Make a dataset from the built-in sample or reconnect its source." action={<Link to="/datasets">Open Datasets</Link>} />}
       <UnavailableDatasets items={datasets.data!.filter(d => !datasetIsUsable(d))} hasReady={!!ready.length} />

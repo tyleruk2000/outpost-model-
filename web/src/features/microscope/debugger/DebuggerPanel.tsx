@@ -5,6 +5,7 @@ import { ErrorState, Loading } from "../../../components/StateViews";
 import { useAccessRequired } from "../../access/session";
 import { guideHref } from "../../guides/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection } from "../selection";
+import { usePlaybackReadiness } from "../timeline/readiness";
 import { CapturedReplay } from "./CapturedReplay";
 import { cancelCapture, readCapture, startCapture, type CapturedStep, type Probe, type WorkingPhase } from "./debuggerApi";
 import "./debugger.css";
@@ -96,6 +97,7 @@ function CaptureForm({ busy, again, onCapture }: {
 function Session({ source, onReopen, onPrivateRefusal }: Callbacks & { source: MicroscopeSelection }) {
   const [state, setState] = useState<PanelState>({ kind: "idle" });
   const current = useRef<Attempt | null>(null);
+  usePlaybackReadiness(state.kind === "working" ? "pending" : state.kind === "error" ? "failed" : "ready");
 
   useEffect(() => () => {
     if (current.current) dispose(current.current);

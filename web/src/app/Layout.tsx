@@ -8,13 +8,14 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, readOnlyRunsQuery, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
 import { useAccessRequired } from "../features/access/session";
 import { AccessPage } from "../features/access/AccessPage";
+import { clearChatHandoff, readChatHandoffKey, revokeUnrelatedChatHandoff } from "../features/chat/chatHandoff";
 import { HardwareMeter } from "./HardwareMeter";
 import { currentNavItem, navItems } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
@@ -153,17 +154,24 @@ function ThemeSwitch() {
 }
 
 export function Layout() {
-  return useAccessRequired() ? <AccessPage /> : <LabLayout />;
+  const required = useAccessRequired();
+  const { pathname, search } = useLocation();
+  useLayoutEffect(() => {
+    if (required) clearChatHandoff();
+    else revokeUnrelatedChatHandoff(pathname, readChatHandoffKey(new URLSearchParams(search)));
+  }, [pathname, search, required]);
+  return required ? <AccessPage /> : <LabLayout />;
 }
 
 function LabLayout() {
   useLiveQueries();
   const system = useQuery(systemQuery);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const current = currentNavItem(pathname);
   const ngram = useMatch("/ngram/:modelId?");
   const microscope = useMatch("/microscope");
-  const readOnly = ngram !== null || microscope !== null;
+  const chat = useMatch("/chat");
+  const readOnly = ngram !== null || microscope !== null || (chat !== null && new URLSearchParams(search).has("reply"));
   return (
     <div className="shell">
       <a className="skip-link" href="#main">

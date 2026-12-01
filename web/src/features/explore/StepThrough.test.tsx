@@ -343,10 +343,14 @@ describe("Step through", () => {
     ]))));
     renderAt(`/explore?run=${NEW}&run2=${OTHER}&text=xyz&pos=0&pos2=1`);
     const compare = within(await screen.findByRole("region", { name: "Compare" }));
-    const buttons = await compare.findAllByRole("button", { name: /Reproduce/ });
     await waitFor(() => expect(compare.getAllByRole("button", { name: /Reproduce/ })).toHaveLength(6));
-    for (const button of compare.getAllByRole("button", { name: /Reproduce/ })) await userEvent.click(button);
-    expect(buttons[0]).toHaveAccessibleName(/attention/i);
+    expect(compare.getByText(/each side its own temporary practice folder/)).toBeVisible();
+    for (const side of ["A", "B"]) {
+      const panel = within(compare.getByRole("region", { name: new RegExp(`^${side} ·`) }));
+      for (const analysis of ["attention grid", "logit lens", "odds"]) {
+        await userEvent.click(panel.getByRole("button", { name: `Reproduce ${side}'s ${analysis} in Python` }));
+      }
+    }
     await waitFor(() => expect(snippets).toEqual([
       ...names.map((name) => ({ name, run_id: NEW, step: 200, ids: [1, 2, 3], position: 0 })),
       ...names.map((name) => ({ name, run_id: OTHER, step: 50, ids: [101, 102, 103], position: 1 })),

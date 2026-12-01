@@ -17,16 +17,19 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { ArchInfo, NeuronEffect, NeuronExample, NeuronResult, NeuronsStatus, RunInfo } from "../../api/types";
 import { formatValue } from "../../components/chart";
+import { ContextHelp } from "../../components/ContextHelp";
 import { formatCount } from "../../components/format";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { HeatLegend, stepOf } from "../../components/Heatmap";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { exactText, type TokenShade, TokenStrip } from "../../components/TokenStrip";
+import { guideHref } from "../guides/guideSlugs";
 import { Panel, type StageProps } from "./Panel";
 import type { ExploreParams } from "./state";
 import { activeNeuronsQuery, buildNeurons, neuronLayerQuery, neuronQuery, neuronsStatusQuery, stopNeurons } from "./queries";
@@ -140,7 +143,7 @@ export function Neurons(props: NeuronsProps) {
       <div className="neurons__start">
         <p className="explore-panel__text">
           This checkpoint needs a current neuron index. Build it here if an earlier version of the lab wrote the index. Building one reads up to 2,000 passages of the run's training text through the model and keeps, for every neuron,
-          the passages that make it fire most. It takes about a minute for a Medium model, runs in the background while you carry on, and is kept for next time.
+          the passages that make it fire most. The scan runs in the background, and the lab keeps the result for this saved step.
         </p>
         {status.data.error ? (
           <div className="neurons__failed">
@@ -157,6 +160,11 @@ export function Neurons(props: NeuronsProps) {
 
   return (
     <Panel section="neurons" title="Neurons" lede={LEDE} topics={["neurons"]}>
+      <ContextHelp term="the neuron index">
+        <p>Use the index to see how often a neuron fired across sampled training passages and which passages activated it most. The lab keeps a separate index for each indexed saved step.</p>
+        <p>The Python example follows the chosen prompt token through one layer. If you choose a neuron, it also prints that neuron's estimated effect on token scores.</p>
+        <Link to={guideHref("docs/concepts/neurons.md", "read-the-neuron-index")}>Read the neuron index guide</Link>
+      </ContextHelp>
       {content}
       <p className="note neurons__honest">{TIDY_MEANING}</p>
     </Panel>
@@ -376,7 +384,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
           )}
         </div>
       </div>
-      <ReproduceThis name="neuron" request={snippetPrompt(inputs, result.tokens, { position, layer: shownLayer, neuron: open?.neuron ?? null })} />
+      <ReproduceThis label="Reproduce prompt activations in Python" name="neuron" request={snippetPrompt(inputs, result.tokens, { position, layer: shownLayer, neuron: open?.neuron ?? null })} />
     </div>
   );
 }

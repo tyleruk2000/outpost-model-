@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { observeStep, type SavedObservation } from "./modelState";
+import { canReadSavedEvidence } from "./selection";
+import type { FramePins } from "./timeline/savedFrames";
+import type { PlaybackFrame } from "./timeline/useSavedPlayback";
 
 type Result = { observation: SavedObservation } | { error: unknown };
-type Progress = { attempt: number; primary: Result; comparison?: Result };
-
-/** A run and step keep their revision through consent changes. Manifests live only in the active observation. */
-export type RevisionPins = Map<string, string>;
+type Progress = { request: string; primary: Result; comparison?: Result };
 
 function stepKey(runId: string, step: number): string {
   return `${runId}:${step}`;
@@ -17,58 +17,60 @@ function isPrivateRefusal(error: unknown): boolean {
 }
 
 export function useSavedObservations({
-  runId, step, compare, confirmPrivate, pins, onPrivateRefusal,
+  runId, step, compare, confirmPrivate, pins, onPrivateRefusal, entry, frame, catalogueFormats, primaryRevision, authorise,
 }: {
   runId: string;
   step: number;
   compare?: number;
   confirmPrivate: boolean;
-  pins: RevisionPins;
+  pins: FramePins;
   onPrivateRefusal: (value: boolean) => void;
+  entry: string;
+  frame?: PlaybackFrame;
+  catalogueFormats: string;
+  primaryRevision?: string;
+  authorise?: () => boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Progress>();
-  const progress = result?.attempt === attempt ? result : undefined;
+  const request = JSON.stringify([entry, runId, step, compare, confirmPrivate, attempt, frame?.stamp, frame?.revision, catalogueFormats, primaryRevision]);
+  const progress = result?.request === request ? result : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
 
-    async function verify(selectedStep: number): Promise<Result> {
+    async function verify(selectedStep: number, expected?: PlaybackFrame, revision?: string): Promise<Result | undefined> {
+      if (!canReadSavedEvidence(authorise, signal)) return;
       const key = stepKey(runId, selectedStep);
       try {
-        const observation = await observeStep(runId, selectedStep, confirmPrivate, pins.get(key), signal);
-        signal.throwIfAborted();
-        pins.set(key, observation.selection.revision);
+        const observation = await observeStep(runId, selectedStep, confirmPrivate,
+          revision ?? expected?.revision ?? pins.get(key), signal, expected);
+        if (!canReadSavedEvidence(authorise, signal)) return;
+        if (!revision) pins.set(key, observation.selection.revision);
         return { observation };
       } catch (error) {
-        if (!signal.aborted && !confirmPrivate && isPrivateRefusal(error)) onPrivateRefusal(true);
+        if (!canReadSavedEvidence(authorise, signal)) return;
+        if ((!confirmPrivate || primaryRevision !== undefined) && isPrivateRefusal(error)) onPrivateRefusal(true);
         return { error };
       }
     }
 
     async function readSelection() {
-      const primary = await verify(step);
-      if (signal.aborted) return;
-      setResult({ attempt, primary });
+      const primary = await verify(step, frame, primaryRevision);
+      if (!primary || !canReadSavedEvidence(authorise, signal)) return;
+      setResult({ request, primary });
       // The server has one observation slot. It releases it before responding.
       if (compare === undefined || "error" in primary) return;
       const comparison = await verify(compare);
-      if (!signal.aborted) setResult({ attempt, primary, comparison });
+      if (comparison && canReadSavedEvidence(authorise, signal)) setResult({ request, primary, comparison });
     }
 
-    void readSelection();
+    void Promise.resolve().then(() => {
+      if (!signal.aborted) return readSelection();
+    });
     return () => controller.abort();
-  }, [attempt, compare, confirmPrivate, onPrivateRefusal, pins, runId, step]);
+  }, [request, compare, confirmPrivate, onPrivateRefusal, pins, runId, step, frame, primaryRevision, authorise]);
 
-  function verifyAgain() {
-    setAttempt(current => current + 1);
-  }
-
-  function reopen(selectedStep: number) {
-    pins.delete(stepKey(runId, selectedStep));
-    if (selectedStep === step || selectedStep === compare) verifyAgain();
-  }
-
-  return { progress, verifyAgain, reopen };
+  return { progress, verifyAgain: () => setAttempt(current => current + 1) };
 }

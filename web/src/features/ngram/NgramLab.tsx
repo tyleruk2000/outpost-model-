@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../api/client";
+import { ContextHelp } from "../../components/ContextHelp";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
@@ -70,6 +71,14 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
       {!("error" in entry) && <button ref={download} className="button" disabled={busy} onClick={() => void act("export")}>Export model</button>}
       <button ref={remove} className="button" disabled={busy || confirm} onClick={() => { setFailure(undefined); setConfirm(true); }}>Delete model</button>
     </div>
+    {!("error" in entry) && <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+      <p>The exported JSON keeps the table and tokeniser so you can repeat a lookup or draw in the terminal.</p>
+      <ContextHelp term="using the exported model">
+        <p>Use the absolute path to your downloaded model, the exact prompt and candidate IDs shown on this page, and the same seed, temperature and candidate limit (top-k). For the same number of draws, pass <strong>New tokens</strong> as <code>--draws</code>.</p>
+        <p>To repeat a held-back score, also give the absolute path to the original lab data folder. The command checks the original text, tokeniser and both encoded splits against the recorded fingerprints. It then computes the score using target IDs from the verified validation split.</p>
+        <Link to="/guides/concepts-ngram-baseline#reproduce-outside-the-app">Open the exported table in the terminal</Link>
+      </ContextHelp>
+    </div>}
     {confirm && <div role="group" aria-label="Confirm model deletion"><p>Delete the saved count table <code>{entry.id}</code>? This permanently removes this model from the lab.</p>
       <div className="ngram-actions">
         <button ref={confirmation} className="button" disabled={busy} onClick={() => void act("delete")}>Confirm deletion</button>

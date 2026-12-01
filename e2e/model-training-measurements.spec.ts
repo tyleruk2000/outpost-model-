@@ -135,6 +135,10 @@ test("reads actual training measurements at an initial save, a snapshot and a fi
   // Exercise a run with no available hardware history while retaining the actual published update rows.
   await page.route(`${origin}${runUrl}/hardware`, route => route.fulfill({ json: [] }));
   await page.reload();
+  await expect(page.getByRole("heading", { name: "Saved history entry expired" })).toBeVisible();
+  await page.getByRole("button", { name: "Reopen step 2", exact: true }).press("Enter");
+  await expect(middle).toContainText("No evaluation was recorded at step 2.");
+  await expect(panel.getByRole("region", { name: "Compared saved step 3", exact: true })).toContainText("Evaluation at saved step 3.");
   await panel.getByText("Processor, memory and timing", { exact: true }).press("Enter");
   await expect(panel.getByRole("heading", { name: "No hardware readings" })).toBeVisible();
   const speed = panel.getByRole("figure", { name: "Tokens per second against step" });

@@ -23,6 +23,7 @@ from modellab.inspect import checkpoint_decode as decode
 from modellab.inspect import checkpoint_metadata as header
 from modellab.inspect import checkpoint_optimiser as optim
 from modellab.inspect import checkpoint_tensors as tensors
+from modellab.inspect.checkpoint_frames import SavedFormat, frame_stamp, run_stamp
 from modellab.inspect.checkpoint_inputs import BatchSettings, SavedInputSource, SplitEvidence, TrainingInputs
 from modellab.inspect.checkpoint_tensors import MAX_WINDOW
 from modellab.inspect.model_debugger_frames import (
@@ -49,6 +50,7 @@ class StateRequest(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
     step: int = Field(ge=0, le=10**18 - 1)
     expected_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    expected_frame: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     confirm_private: bool = False
 
 
@@ -233,7 +235,7 @@ def _descriptor(store: RunStore, run: RunInfo, step: int) -> Iterator:
 def _select(store: RunStore, run_id: str, request: StateRequest) -> _Selection:
     run = _run(store, run_id, request)
     if request.step not in run.steps_available:
-        if request.expected_revision is not None:
+        if request.expected_revision is not None or request.expected_frame is not None:
             raise checkpoint_changed(request.step)
         raise LabError("checkpoint_not_found", "The selected step has no saved weights.",
                        "Choose a step from this run's saved steps.", status=404)
@@ -241,14 +243,19 @@ def _select(store: RunStore, run_id: str, request: StateRequest) -> _Selection:
     if not is_v1_evidence(evidence) or not _ID.fullmatch(evidence["tokeniser_id"]):
         raise mismatch("This run has no verified record of its saved tokeniser and training inputs.")
     _architecture(run.config, run.config.get("vocab_size", 1))
+    format: SavedFormat = "checkpoint" if request.step in run.checkpoints else "snapshot"
     with _descriptor(store, run, request.step) as stream:
         version = step_file_version(os.fstat(stream.fileno()))
+        if request.expected_frame is not None and request.expected_frame != frame_stamp(
+            run_stamp(run), request.step, format, version,
+        ):
+            raise checkpoint_changed(request.step)
     if version[2] > decode.MAX_FILE_BYTES:
         if request.expected_revision is not None:
             raise LabError("checkpoint_revision_unavailable", "The selected revision cannot be verified within the file size limit.",
                            "Refresh the saved steps and choose a smaller file.", status=409)
         raise decode.too_large()
-    return _Selection(run, request, "checkpoint" if request.step in run.checkpoints else "snapshot", version)
+    return _Selection(run, request, format, version)
 
 
 def _architecture(config, vocab) -> GPTConfig:

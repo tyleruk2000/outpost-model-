@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { GenStep, TraceResult, TraceStep } from "../../api/types";
 import { formatCount, formatProbability } from "../../components/format";
@@ -7,6 +8,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { CalculationSteps } from "./CalculationSteps";
 import { RecordedDraw } from "./RecordedDraw";
 import { TraceValue } from "../explore/TraceValue";
+import { guideHref } from "../guides/guideSlugs";
 import { exactText } from "../../components/TokenStrip";
 import { ChatPointLink } from "./ChatPointLink";
 import { decisionWindow, type Reply } from "./conversation";
@@ -44,10 +46,11 @@ function MeasuredPath({ trace }: { trace: TraceResult }) {
   </div>;
 }
 
-export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature }: {
+export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature, onOpenMicroscope }: {
   reply: Reply; index: number; replyNumber: number; runId: string; checkpoint: number; confirmed: boolean;
   onChoose: (index: number) => void;
   experimentTemperature?: number;
+  onOpenMicroscope?: (index: number) => string | undefined;
 }) {
   const title = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -55,6 +58,7 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
     if (experimentTemperature !== undefined) heading.current?.focus();
   }, [experimentTemperature]);
   const [requestedStep, setRequestedStep] = useState<GenStep | null>(null);
+  const [handoffError, setHandoffError] = useState<{ index: number; text: string }>();
   const step = reply.steps[index]!;
   const requested = requestedStep === step;
   const record = reply.generation;
@@ -79,6 +83,14 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
       <strong aria-live="polite">Reply {replyNumber} · token {index + 1} of {reply.steps.length} · <code>{exactText(step.token.text)}</code></strong>
       <button type="button" className="button button--small" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
     </div>
+    {onOpenMicroscope && <div className="reply-path__navigation">
+      <button className="button button--primary" type="button" onClick={() => {
+        const text = onOpenMicroscope(index);
+        setHandoffError(text ? { index, text } : undefined);
+      }}>Open this piece in the model microscope</button>
+      <Link to={guideHref("docs/follow-a-chat-decision.md")}>Guide to this Chat decision</Link>
+    </div>}
+    {handoffError?.index === index && <p role="alert">{handoffError.text}</p>}
     <ol className="reply-path__grid reply-path__stages" aria-label="Three stages of this decision">
       <li><h3>Read the input</h3><p>The words leading up to a reply give it context. Only the pieces inside the model’s window can affect this guess.</p>{ids ? <><p>{formatCount(ids.length)} tokens fit. {formatCount(total - ids.length)} earlier tokens fell outside the window.</p>
         <details><summary>Read the formatted script and retained ids</summary><p>Conversation as formatted for this reply</p><pre>{reply.prompt}</pre>

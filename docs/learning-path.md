@@ -230,3 +230,12 @@ Then read [Training measurements](read-training-measurements.md). Match a saved
 step to the readings around it and distinguish batch practice from held-back
 checks. The optional CPU measurement lets you compare actual optimiser movement
 with the prediction changes, without confusing a large update with improvement.
+
+## Follow the same model through its saved history
+
+Use [actual saved-state playback](replay-saved-models.md) to move the microscope
+through existing files. Why save states? Each file preserves the numbers at
+that moment so you can compare what changed. A gap between files means those
+intermediate weights were not retained; playback cannot recover them. Follow
+the same retained input across saves and keep the comparison separate. The
+guide's Terminal exercise reads actual initial, intermediate and final values.
