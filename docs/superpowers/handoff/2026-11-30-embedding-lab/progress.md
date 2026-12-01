@@ -651,3 +651,86 @@ Manual Batch3A CLI dispatched to manual_chat_cli on disjoint new example/test
 paths; scope is real bounded Chat evidence and recorded decision reconstruction.
 MLflow runtime acceptance remains under its implementer; small optional server
 entry explicitly approved to isolate upstream Assistant startup/handlers.
+
+Release005d267 deployed to owner preview, PID3135, same8321address. Loopback
+and LAN guide responses200; static Spark capabilityavailable,0active tasks;
+retained dataset78ea14288ad0/tokeniser19bd5592ed1e/run5bfc349a500d stilllisted.
+Tested snapshot source exactly matched selectedcommit after syncing15non-rendered
+handoff/plan files; docs/guide23pass again. Access token neverprinted.
+Delta ticketlab-4gh.5closed; Sparklab-4gh.4awaits final plan/partition/shuffle
+lesson paragraph because its ticket explicitly includes those explanations.
+Root added two illustrative diagrams plus terms; review/render pending, no
+new measured plan/partition countsclaimed. MLflow rootguide+actualscreenshot
+remain uncatalogued until optionalruntime independentreview iscomplete.
+
+MLflow correction round1/5:2open, editable experiment name defeats repeat
+identity; fresh-guide path skips lesson.json/request-file prerequisites.
+Original implementer fixing runtime+README and authorised rootguide paragraphs.
+MiniLM A3 correction round1/5:2open, bounded record schema preflight before
+large decode and ambiguous staging cleanup. Original implementer retained.
+Full actual A3 controls reviewed:422payloads identical, mature259.8MiB,
+validation21/22 botharms with2better/18same/2worse ranks; no UI/queue yet.
+Root staged guide registration, MLflow screenshot and platform/README links
+in worktree only. These remain unreleased until correction/review/browser gates.
+
+OWNER PRIORITY CHANGE,2026-12-01: focus on teaching the existingapp; park
+larger embedding/RAGintegrations. Explicit answer to nextbatchquestion.
+Required next: detailed parkedBeads/handoff, dataset training/validation
+and text-preparation what/why/how/realworld, visual saved vocabulary, whole
+app contextual help audit+implementation. Do not start MiniLM B/C or4D–F/5.
+A3 and MLflow reviews nowpass; checkpoint completed work with evidence.
+ChatCLI correction1active, finishes currentbounded increment before its
+teaching links. New contextualhelp plan/spec owns current UI work.
+
+### 1 December: A3 verified checkpoint before parking integrations
+
+A3 independent correction review passes both specification and quality. Root
+reran the exact optional suite:143passed in31.11s, log
+`/private/tmp/modellab-minilm-a3-root-gate.log`. Reviewed source has no core
+production changes; previous2737/9skip core gate covers the unchanged core.
+Durable minilm-saved-report/review contain real pinned continuation, tuned
+inference and resource/quality evidence. B/C and subsequent embedding/RAG work
+are deliberately parked by owner; A3 does not imply product integration done.
+
+Context help audit completed16live routes with source-only conditional states
+marked. Detailed memory feasibility supports per-reader encoded data mapping,
+not weights/optimiser offload. Vocabulary visuals and memory teaching assigned
+to scoped Sol agents; dataset shared help awaits independent review.
+
+Current batch ticket lab-3uy: Explain every existing screen at the point of use (docs/superpowers/specs/2026-12-01-contextual-learning-help-design.md).
+
+Current batch ticket lab-g3c: Connect real checkpoints in an interactive Training Visualiser (docs/superpowers/specs/2026-12-01-training-visualiser-design.md).
+
+Current batch ticket lab-nrq: Allow explicitly disabling the network access token (docs/superpowers/specs/2026-12-01-network-token-option-design.md).
+
+### 1 December: teaching scope and access-token deployment
+
+Owner confirmed access-token opt-out. Reviewed correction324de50 is deployed
+on localhost and192.168.1.232:8321, PID20239, immutable snapshot
+`/private/tmp/modellab-owner-preview/324de50617bb`. Explicit deployment setting
+MODELLAB_REQUIRE_ACCESS_TOKEN=0; default remains1. Local and LAN unauthenticated
+GET/api/system confirmed200/access_token_required=false, no active training.
+Root frozen gates2747passed9skipped server,1193web,types/build. Folder owner/mode,
+host/origin/path binding/private/reset checks remain. Existing token untouched.
+
+Owner expanded microscope to17required sections including Chat, realinitial
+state, exacttrainingtargets and capturedsingle-stepdebugger. Source audit is
+complete; plan2026-12-01-model-microscope.md and detailed dependent Beads
+lab-g3c.1 throughlab-g3c.13 preserve requirements/acceptance/nextsteps.
+Foundation and initial-state implementations now assigned, unreviewed.
+Current focus remains teaching; larger MiniLM/RAG/tuning stay parked per
+parked-work.md. Disk model/optimiser offload deferred aslab-xtv; data mapping
+is a separate real supported control.
+
+Dataset ContextHelp/provenance corrected and independently approved; root
+focused54passed. Vocabulary charts corrected for exact shared proportional
+scale and independently approved,48focusedpassed plus realbrowser geometry.
+Memory/data mapping reviewed; two copy clarifications awaiting final scoped
+rereview. All current datasets/vocabulary/memory UI changes still await
+combined release; live324de50 does not yet contain them.
+
+Reviewed teaching checkpoints:22e1f7c memory/data mapping,13e91df dataset help,
+83f2ddf vocabulary visuals. Final vocabulary proportionality and memory copy
+reviews pass. Current microscopespec records all17ownerrequirements and13
+children verified via bd list; .1/.2in progress, others open. Pending all-page
+help coverage remains lab-3uy; no claim that every route is now finished.
