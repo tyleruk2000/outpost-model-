@@ -1,0 +1,65 @@
+[
+  {
+    "group": "io.delta",
+    "artifact": "delta-spark_4.1_2.13",
+    "version": "4.4.1",
+    "bytes": 9475359,
+    "sha256": "ef0e152d6f43a22a4fed7b65a1b7508cee1e20a70f7d301fb53c6a9225e1b979"
+  },
+  {
+    "group": "io.delta",
+    "artifact": "delta-storage",
+    "version": "4.4.1",
+    "bytes": 113863,
+    "sha256": "f585818d646cb3625b305270ec24f3e6f0b6ea63ed9bac1ae8f340f8faaeae8f"
+  },
+  {
+    "group": "io.delta",
+    "artifact": "delta-kernel-api",
+    "version": "4.4.1",
+    "bytes": 2838620,
+    "sha256": "19c93b5e6740bb3001d3deca0b8c3fa5470197c520ffa36ffa58df98e91ae459"
+  },
+  {
+    "group": "io.delta",
+    "artifact": "delta-kernel-defaults",
+    "version": "4.4.1",
+    "bytes": 227186,
+    "sha256": "329995bbc9b2e5d74a9a7c9e968574c1e438bbb183aaf1b2c629a87ce8558fe2"
+  },
+  {
+    "group": "io.delta",
+    "artifact": "delta-kernel-unitycatalog",
+    "version": "4.4.1",
+    "bytes": 43048,
+    "sha256": "4d92b9248f8a5f9b3043fea2bb7666f0db26f5491e279c30868280be35450368"
+  },
+  {
+    "group": "io.unitycatalog",
+    "artifact": "unitycatalog-client",
+    "version": "0.6.0",
+    "bytes": 564136,
+    "sha256": "48257499a86b801a3e2372cec55ac226ca1c1c7eabe5c118e7302f29a1fdbc19"
+  },
+  {
+    "group": "io.unitycatalog",
+    "artifact": "unitycatalog-hadoop",
+    "version": "0.6.0",
+    "bytes": 78389,
+    "sha256": "c47b63c961c87102b9e1d63809a0915ba4c86b7652f57c8d39ca3a05b441a150"
+  },
+  {
+    "group": "org.openapitools",
+    "artifact": "jackson-databind-nullable",
+    "version": "0.2.6",
+    "bytes": 19662,
+    "sha256": "bea692716d5b13a187874492045d4aa4d0c8f604ac661ea2366194e8be8785df"
+  },
+  {
+    "group": "com.fasterxml.jackson.datatype",
+    "artifact": "jackson-datatype-jdk8",
+    "version": "2.21.2",
+    "bytes": 36037,
+    "sha256": "e581bbf3fc5622d16b57366dd41e10fc56921fb202879de2ef487f87dd9b30e7"
+  }
+]
