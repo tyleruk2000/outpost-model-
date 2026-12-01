@@ -135,7 +135,7 @@ def metadata(data: bytes) -> CheckedArchive:
         raise unreadable() from error
 
 
-def cpu_weights(checked: CheckedArchive) -> dict[str, torch.Tensor]:
+def _cpu_load(checked: CheckedArchive, include_optimiser: bool) -> tuple[dict[str, torch.Tensor], object]:
     """Feed only certified metadata and corresponding storage members to the native loader."""
     try:
         with io.BytesIO() as native:
@@ -148,9 +148,21 @@ def cpu_weights(checked: CheckedArchive) -> dict[str, torch.Tensor]:
                     with source.open(member) as original, dest.open(name, "w") as target:
                         shutil.copyfileobj(original, target, length=64 * 1024)
             native.seek(0)
-            return torch.load(native, weights_only=True, map_location="cpu")["model"]
+            saved = torch.load(native, weights_only=True, map_location="cpu")
+            return saved["model"], saved.get("optimiser") if include_optimiser else None
     except torch.OutOfMemoryError:
         raise
     except (EOFError, OSError, ValueError, RuntimeError, pickle.UnpicklingError, TypeError, AttributeError,
             KeyError, IndexError, OverflowError, struct.error, RecursionError) as error:
         raise unreadable() from error
+
+
+
+def cpu_weights(checked: CheckedArchive) -> dict[str, torch.Tensor]:
+    """Keep only the validated CPU model weights on the ordinary observation path."""
+    return _cpu_load(checked, include_optimiser=False)[0]
+
+
+def cpu_weights_and_optimiser(checked: CheckedArchive) -> tuple[dict[str, torch.Tensor], object]:
+    """Opt in to checking AdamW's mapping. Keep RNG and other saved objects out of the view."""
+    return _cpu_load(checked, include_optimiser=True)

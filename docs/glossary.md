@@ -563,6 +563,12 @@ Whole documents kept out of the training set for evaluation. The same document, 
 
 A way to write numbers using sixteen digits: `0` to `9`, then `a` to `f`. Each byte fits in two hexadecimal digits. For example, `20` in hexadecimal is 32 in decimal, the UTF-8 byte for a space. Changing the notation does not change the stored byte. See [tokens](concepts/tokens.md).
 
+### Heatmap
+
+A grid whose cell colours represent numerical values. Read its scale to connect
+a colour to a number. In the weight inspector, blue means negative, red means
+positive and the neutral colour is zero; the cell value gives the actual number.
+
 ### Histogram
 
 A chart that groups measurements into ranges and shows how many fall in each range. A line-length histogram counts lines by their length in characters.
@@ -843,6 +849,13 @@ an input and a bias that adds an offset. Informally, “weights” can refer to 
 of a model's parameters. **Unique parameters** counts a shared weight table once,
 even when several parts of the model use it. See [parameters](concepts/parameters.md).
 
+### Population standard deviation
+
+A measure of spread across all the values being described. Subtract their mean,
+square each difference, average those squares, then take the square root. It has
+the same units as the values. The inspector identifies the tensor and finite-value
+count used; a spread across one tensor is not a score for model quality.
+
 ### Parameter-efficient fine-tuning (PEFT)
 
 Adapting a model by updating a smaller set of parameters than full fine-tuning would. LoRA is one method, and PEFT is also the name of the library used by the standalone example. The base model and intermediate calculations still require memory. See [standard tools](standard-tools.md).
@@ -1120,6 +1133,12 @@ axis; a matrix has rows and columns. For example, prediction scores for four
 windows, sixteen positions per window and thirty-two vocabulary entries have
 shape `4 × 16 × 32`. Weights, activations and gradients can all be tensors, with
 different roles in the model. See [one training step](concepts/one-training-step.md).
+
+### Tensor shape
+
+The number of positions along each axis of an array. Shape `[32, 64]` means
+32 rows of 64 numbers, or 2,048 numbers in total. Shape `[64]` is one vector
+with 64 positions. The shape tells you how to arrange the values.
 
 ### Tensor parallelism
 
@@ -1659,6 +1678,12 @@ time to help answer a question. See [chat with evidence](real-world/rag.md).
 A named version of a project used to identify exactly what was read, changed
 or checked. See [AI-assisted coding](real-world/ai-assisted-coding.md#give-the-assistant-a-job-you-can-check).
 
+### Row-major order
+
+Reading across a row before moving to the next row. A two-by-two matrix
+`[[a, b], [c, d]]` becomes the flat list `[a, b, c, d]`. The tensor inspector's
+window shape and coordinates tell you how to arrange its returned values.
+
 ### Routing
 
 Choosing a workflow, data source or handler for an input. See [tool use and agents](real-world/agents.md).
@@ -1865,3 +1890,31 @@ Temporary copies kept so a failed operation can restore its preceding state.
 The scratch encoder saves weights and optimiser state before an update for
 this purpose, so those copies add to its working memory. See
 [encoder training](embedding-training.md).
+
+### Non-finite value
+
+A numerical value such as positive or negative infinity, or NaN (not a number).
+These can arise from overflow or an undefined calculation. The weight inspector
+identifies these cells and counts them separately from its finite-value statistics.
+
+### NPZ
+
+A NumPy archive containing named arrays. The tensor export includes selected
+numerical arrays and a text record of their sources, coordinates and shapes.
+Open it with `numpy.load(path, allow_pickle=False)` to read those arrays without
+loading pickled Python objects.
+
+
+### AdamW moments
+
+Running averages used by the AdamW optimiser. The first moment averages gradients;
+the second averages squared gradients. Their saved arrays have the same shape as
+the corresponding parameter array. AdamW uses these histories, correction factors
+and its other settings when making an update. See [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Optimiser counter
+
+The number of optimiser updates recorded for one parameter's saved state. AdamW
+uses this counter in its correction factors. Before a parameter has received an
+update, its moment arrays and counter may not have been created yet. The inspector
+shows that absence rather than inventing saved zeros.

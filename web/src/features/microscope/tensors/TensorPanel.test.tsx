@@ -1,0 +1,130 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { fakeFetch, jsonResponse, type Routes } from "../../../test/fakes";
+import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
+import { TensorPanel } from "./TensorPanel";
+
+const base = "/api/model-tensors";
+const id = "0123456789ab";
+const revision = "a".repeat(64);
+const other = "b".repeat(64);
+const primary = { runId: id, step: 0, revision, confirmPrivate: true };
+const comparison = { runId: id, step: 3, revision: other, confirmPrivate: true };
+const tensor = { name: "tok_emb.weight", shape: [2, 2], dtype: "float32", elements: 4,
+  payload_bytes: 16, aliases: ["head.weight"], role: "Token embeddings and output projection" };
+const vector = { name: "ln_f.weight", shape: [2], dtype: "float32", elements: 2, payload_bytes: 8,
+  aliases: [], role: "Final layer normalisation scale" };
+const stats = { scope: "full_tensor", minimum: -3, maximum: 4, mean: 1,
+  population_stddev: 2, finite: 4, nonfinite: 0, histogram: { edges: [-3, 0, 4], counts: [1, 3] } };
+function identity(step: number) {
+  return { run_id: id, step, revision: step === 0 ? revision : other, format: "checkpoint" };
+}
+const catalogue = {
+  tensors: [tensor, vector],
+  optimiser: { status: "empty", states: [], reason: null, algorithm: "AdamW", group_learning_rates: [0, 0] },
+  manifest: { ...identity(0), kind: "gpt", settings: { seed: "SEED" } },
+};
+
+function contents(pair: MicroscopeSelectionPair | null, onReopen = vi.fn()) {
+  return <MemoryRouter><MicroscopeSelectionContext.Provider value={pair}>
+    <TensorPanel onReopen={onReopen} />
+  </MicroscopeSelectionContext.Provider></MemoryRouter>;
+}
+
+function setup(pair: MicroscopeSelectionPair | null, routes: Routes = {}) {
+  const fetch = fakeFetch({
+    [`POST ${base}/catalogue`]: init => ({
+      text: JSON.stringify({ ...catalogue, manifest: { ...catalogue.manifest,
+        ...identity(JSON.parse(String(init?.body)).primary.step) } }).replace('"SEED"', "4611686018427387903"),
+    }),
+    ...routes,
+  });
+  const onReopen = vi.fn();
+  const view = render(contents(pair, onReopen));
+  return { ...view, fetch, onReopen };
+}
+
+function observed(paired: boolean) {
+  return {
+    name: tensor.name, tensor, axes: ["row", "column"], scope: "parameter_window", order: "row-major", array: "weight",
+    window: { row: 0, column: 0, rows: 2, columns: 2 },
+    primary: { source: identity(0), values: [-3, 1, 2, 4], statistics: stats, optimiser_step: null },
+    comparison: paired ? { source: identity(3), values: [-2, 2, 1, 4], statistics: stats, optimiser_step: null } : null,
+    difference: paired ? { operation: "B-A", values: [1, 1, -1, 0] } : null,
+  };
+}
+
+describe("saved tensor panel", () => {
+  it("waits for a verified selection, then preserves native aliases and the exact original seed", async () => {
+    const user = userEvent.setup();
+    const { fetch, rerender } = setup(null);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText("Choose a verified saved model to inspect its tensors.")).toBeVisible();
+    rerender(contents({ primary }));
+    expect(await screen.findByRole("combobox", { name: "Tensor" })).toBeVisible();
+    expect(screen.getByText("Also saved as head.weight")).toBeVisible();
+    expect(screen.getByText(/Before the first update|No moment arrays are saved/)).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "Array" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Safe saved metadata"));
+    expect(screen.getByText(/4611686018427387903/)).toBeVisible();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses one paired request and makes identical coordinates and signed values readable by keyboard", async () => {
+    const user = userEvent.setup();
+    const { fetch } = setup({ primary, comparison }, { [`POST ${base}/window`]: { body: observed(true) } });
+    await user.click(await screen.findByRole("button", { name: "Show values" }));
+    const a = await screen.findByRole("group", { name: /A · saved step 0: 2 by 2/ });
+    a.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 0, column 1 = 1");
+    expect(screen.getByText("Shared signed scale for A and B")).toBeVisible();
+    expect(screen.getByText("Signed difference scale for this window")).toBeVisible();
+    await user.click(screen.getByText("Exact window values"));
+    const table = await screen.findByRole("table", { name: "Exact window values" });
+    expect(within(table).getAllByRole("row")).toHaveLength(5);
+    expect(within(table).getByRole("cell", { name: "-3" })).toBeVisible();
+    expect(within(table).getAllByRole("columnheader").map(header => header.textContent))
+      .toEqual(["Row", "Column", "A", "B", "B − A"]);
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toMatchObject({
+      primary: { run_id: id, step: 0, expected_revision: revision, confirm_private: true },
+      comparison: { run_id: id, step: 3, expected_revision: other, confirm_private: true },
+      name: tensor.name, row: 0, column: 0, rows: 2, columns: 2, array: "weight",
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("aborts a pending window on consent or saved step change and ignores a late response", async () => {
+    const user = userEvent.setup();
+    let finish!: (res: Response) => void;
+    let sent!: AbortSignal;
+    const delayed = new Promise<Response>(done => { finish = done; });
+    const { rerender } = setup({ primary }, {
+      [`POST ${base}/window`]: init => { sent = init?.signal as AbortSignal; return delayed; },
+    });
+    await user.click(await screen.findByRole("button", { name: "Show values" }));
+    expect(screen.getByText(/Reading the saved window/)).toBeVisible();
+    rerender(contents({ primary: { ...comparison, confirmPrivate: false } }));
+    expect(sent.aborted).toBe(true);
+    await act(() => finish(jsonResponse(200, observed(false))));
+    expect(screen.queryByRole("group", { name: /A · saved step 0/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Show values" })).toBeVisible();
+  });
+
+  it("recovers stale exports by reopening the exact step and removes old values", async () => {
+    const user = userEvent.setup();
+    const { onReopen } = setup({ primary }, {
+      [`POST ${base}/window`]: { body: observed(false) },
+      [`POST ${base}/export`]: { status: 409, body: { error: { code: "checkpoint_changed",
+        message: "The saved step changed.", hint: "Reopen it." } } },
+    });
+    await user.click(await screen.findByRole("button", { name: "Show values" }));
+    await user.click(await screen.findByRole("button", { name: "Download window" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The saved step changed.");
+    expect(screen.queryByRole("group", { name: /A · saved step 0/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reopen step 0" }));
+    expect(onReopen).toHaveBeenCalledWith(0);
+  });
+});

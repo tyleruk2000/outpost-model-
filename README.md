@@ -180,6 +180,28 @@ snapshot at step 2 and a final full checkpoint at step 3. The screenshot compare
 0 and 3. The workspace's summary describes those saved files; use its separately
 labelled Explore links to follow a prompt's calculation through the model.
 
+### Inspect the numbers inside a model
+
+In **Model microscope → Saved tensors**, choose a named parameter array and a
+window of rows and columns. Move through its cells with the arrow keys to read
+exact values. Select two saved steps for matching A and B grids, their difference,
+and a distribution of each complete selected tensor. Help explains the shape,
+colour scale, statistics and shared weights.
+
+![Actual token embedding cells before training and after three updates, with differences and full-table distributions](docs/screenshots/saved-tensors-dark.png)
+
+In this authored CPU example, the grids show 64 cells from the token embedding
+table at steps 0 and 3. Each histogram summarises all 1,056 numbers in that table.
+The difference is B minus A across those three updates. Blue and red describe
+numerical sign and magnitude.
+
+A full checkpoint can also expose verified AdamW moment arrays and their counters;
+the starting checkpoint may have no moment history yet. Export a selected window
+as JSON, CSV or a NumPy archive with its source coordinates and revision. Follow
+[the terminal inspection guide](docs/inspect-model-numbers.md) to read actual
+saved values yourself and open an exported array after stopping the practice
+server. [Light-theme view](docs/screenshots/saved-tensors-light.png).
+
 ### See a model before it has learned
 
 New GPT runs have **Save starting weights** checked on Train. Open the run's

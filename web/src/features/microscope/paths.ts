@@ -7,6 +7,7 @@ export interface MicroscopeRoute {
   step?: RequestedStep;
   compare?: RequestedStep;
   panel?: StageId;
+  view?: "tensors";
 }
 
 function readStep(search: URLSearchParams, field: "step" | "compare"): RequestedStep | undefined {
@@ -21,17 +22,20 @@ export function readMicroscopeRoute(search: URLSearchParams): MicroscopeRoute {
   const runs = search.getAll("run");
   const panel = stageIds.find(id => id === search.get("panel"));
   const runId = runs.length === 0 ? undefined : runs.length === 1 && /^[a-f0-9]{12}$/.test(runs[0] ?? "") ? runs[0] : "invalid";
-  return { runId, step: readStep(search, "step"), compare: readStep(search, "compare"), panel };
+  const views = search.getAll("view");
+  const view = views.length === 1 && views[0] === "tensors" ? "tensors" : undefined;
+  return { runId, step: readStep(search, "step"), compare: readStep(search, "compare"), panel, view };
 }
 
-/** Only a run, saved step numbers and a known lesson can travel in the address. */
-export function microscopeSearch({ runId, step, compare, panel }: MicroscopeRoute): URLSearchParams {
+/** Only a run, saved step numbers and known workspace views can travel in the address. */
+export function microscopeSearch({ runId, step, compare, panel, view }: MicroscopeRoute): URLSearchParams {
   const search = new URLSearchParams();
   if (runId) search.set("run", /^[a-f0-9]{12}$/.test(runId) ? runId : "invalid");
   for (const [key, value] of [["step", step], ["compare", compare]] as const) {
     if (value !== undefined) search.set(key, typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : "invalid");
   }
   if (panel) search.set("panel", panel);
+  if (view === "tensors") search.set("view", view);
   return search;
 }
 

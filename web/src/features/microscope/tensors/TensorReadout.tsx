@@ -1,0 +1,158 @@
+import { useId, useState } from "react";
+import { HeatLegend, Heatmap, type HeatCell } from "../../../components/Heatmap";
+import { Histogram } from "../../../components/Histogram";
+import { TableScroll } from "../../../components/TableScroll";
+import { formatCount } from "../../../components/format";
+import type { CellValue, Statistics, TensorWindow, WindowArm } from "./tensorApi";
+
+export function displayCell(value: CellValue | undefined): string {
+  if (value === "nan") return "NaN";
+  if (value === "+inf") return "+∞";
+  if (value === "-inf") return "−∞";
+  if (value == null) return "Unavailable";
+  return Object.is(value, -0) ? "-0" : String(value);
+}
+
+function displayScale(value: number): string {
+  if (value === 0) return "0";
+  return String(Number(value.toPrecision(3)));
+}
+
+function symmetric(values: (CellValue | undefined)[]): [number, number] {
+  const max = Math.max(0, ...values.map(value => typeof value === "number" ? Math.abs(value) : 0)) || 1;
+  return [-max, max];
+}
+
+function coordinates(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">): string {
+  if (result.axes.length === 0) return "Scalar";
+  const column = result.window.column + cell.col;
+  if (result.axes.length === 1) return `Index ${column}`;
+  return `Row ${result.window.row + cell.row}, column ${column}`;
+}
+
+function WindowHeatmap({ title, result, values, domain, revision }: {
+  title: string; result: TensorWindow; values: CellValue[]; domain: [number, number]; revision?: string;
+}) {
+  const id = useId();
+  const [active, setActive] = useState<Pick<HeatCell, "row" | "col"> | null>(null);
+  const { row, column, rows, columns } = result.window;
+  const cell = active ?? { row: 0, col: 0 };
+  const matrix = Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => {
+    const value = values[r * columns + c];
+    return typeof value === "number" ? value : 0;
+  }));
+  const rowLabels = result.axes.length === 2 ? Array.from({ length: rows }, (_, r) => String(row + r)) : undefined;
+  const colLabels = result.axes.length ? Array.from({ length: columns }, (_, c) => String(column + c)) : undefined;
+  return <section className="tensor-card tensor-map" aria-labelledby={id}>
+    <h3 id={id}>{title}</h3>
+    {revision && <p className="tensor-map__revision">Revision <code title={revision}>{revision.slice(0, 12)}</code></p>}
+    <Heatmap label={title} values={matrix} rowLabels={rowLabels} colLabels={colLabels} compact
+      scale="diverging" onlyZeroNeutral domain={domain} strongest={0} maxCell={28} selected={cell} drawLabels={rows <= 16 && columns <= 16}
+      onHover={setActive} onSelect={setActive} isNone={(r, c) => typeof values[r * columns + c] !== "number"}
+      noneLabel="No finite value" formatValue={displayCell} />
+    <output className="tensor-map__readout" aria-live="polite">
+      {coordinates(result, cell)} = <code>{displayCell(values[cell.row * columns + cell.col])}</code>
+    </output>
+  </section>;
+}
+
+function BinTable({ label, statistics }: { label: string; statistics: Statistics }) {
+  const { edges, counts } = statistics.histogram;
+  const constant = statistics.minimum === statistics.maximum;
+  return <details className="tensor-detail">
+    <summary>Exact bin edges and counts</summary>
+    <TableScroll label={label}>
+      <table className="data-table">
+        <caption className="visually-hidden">{label}</caption>
+        <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Count</th></tr></thead>
+        <tbody>{counts.map((count, index) => <tr key={index}>
+          <td>{displayCell(edges[index])}</td><td>{displayCell(edges[index + 1])}</td><td>{formatCount(count)}</td>
+        </tr>)}</tbody>
+      </table>
+    </TableScroll>
+    <p>{constant ? "One bin contains all the finite values at the same number."
+      : "Each bin includes its lower edge. Only the last bin also includes its upper edge."}</p>
+  </details>;
+}
+
+function TensorDistribution({ arm, label }: { arm: WindowArm; label: string }) {
+  const id = useId();
+  const stats = arm.statistics;
+  return <section className="tensor-card tensor-distribution" aria-labelledby={id}>
+    <h3 id={id}>{label} · Full tensor distribution</h3>
+    <p>{formatCount(stats.finite)} finite values. {formatCount(stats.nonfinite)} non-finite values.</p>
+    {stats.minimum !== null && stats.maximum !== null ? <>
+      <dl className="tensor-statistics">
+        <div><dt>Minimum</dt><dd>{displayCell(stats.minimum)}</dd></div>
+        <div><dt>Maximum</dt><dd>{displayCell(stats.maximum)}</dd></div>
+        <div><dt>Mean</dt><dd>{displayCell(stats.mean)}</dd></div>
+        <div><dt>Population standard deviation</dt><dd>{displayCell(stats.population_stddev)}</dd></div>
+      </dl>
+      <Histogram label={`${label} · finite values by range`}
+        histogram={{ min: stats.minimum, max: stats.maximum, counts: stats.histogram.counts }} />
+      <p>Value ranges run left to right. Bar height counts finite values in each range.</p>
+      <BinTable label={`${label} · exact histogram bins`} statistics={stats} />
+    </> : <p>No finite values are available for statistics or histogram bins.</p>}
+  </section>;
+}
+
+function WindowTable({ result }: { result: TensorWindow }) {
+  const [open, setOpen] = useState(false);
+  const { row, column, columns } = result.window;
+  return <details className="tensor-detail" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Exact window values</summary>
+    {open && <TableScroll label="Exact window values">
+      <table className="data-table">
+        <caption className="visually-hidden">Exact window values</caption>
+        <thead><tr>
+          {result.axes.length ? result.axes.map(axis => <th key={axis} scope="col">{axis[0]?.toUpperCase()}{axis.slice(1)}</th>)
+            : <th scope="col">Coordinate</th>}
+          <th scope="col">{result.comparison ? "A" : "Value"}</th>
+          {result.comparison && <><th scope="col">B</th><th scope="col">B − A</th></>}
+        </tr></thead>
+        <tbody>{result.primary.values.map((value, index) => <tr key={index}>
+          {result.axes.length === 2 && <td>{row + Math.floor(index / columns)}</td>}
+          <td>{result.axes.length ? column + index % columns : "Scalar"}</td>
+          <td>{displayCell(value)}</td>
+          {result.comparison && <><td>{displayCell(result.comparison.values[index])}</td>
+            <td>{displayCell(result.difference?.values[index])}</td></>}
+        </tr>)}</tbody>
+      </table>
+    </TableScroll>}
+  </details>;
+}
+
+export function TensorReadout({ result }: { result: TensorWindow }) {
+  const a = result.primary;
+  const b = result.comparison;
+  const delta = result.difference;
+  const common = symmetric([a.statistics.minimum, a.statistics.maximum, b?.statistics.minimum, b?.statistics.maximum]);
+  const differenceDomain = delta ? symmetric(delta.values) : undefined;
+  const { row, column, rows, columns } = result.window;
+  const scope = result.axes.length === 2
+    ? `Rows ${row}–${row + rows - 1}, columns ${column}–${column + columns - 1}`
+    : result.axes.length === 1 ? `Indices ${column}–${column + columns - 1}` : "One scalar value";
+  return <div className="tensor-readout">
+    <p><strong>{scope}</strong></p>
+    <div className="tensor-cluster">
+      <HeatLegend domain={common} scale="diverging" format={displayScale}
+        caption={b ? "Shared signed scale for A and B" : "Signed scale for the full tensor"} />
+      {differenceDomain && <HeatLegend domain={differenceDomain} scale="diverging" format={displayScale}
+        caption="Signed difference scale for this window" />}
+    </div>
+    <p className="tensor-muted">Blue marks negative values, neutral marks zero and red marks positive values. Stronger colours mark larger magnitudes.
+      Blank cells have no finite number on the scale. Use the arrow keys on a grid to read the exact number.</p>
+    <div className={b ? "tensor-maps tensor-maps--comparison" : "tensor-maps"}>
+      <WindowHeatmap title={`A · saved step ${a.source.step}`} result={result} values={a.values} domain={common} revision={a.source.revision} />
+      {b && <WindowHeatmap title={`B · saved step ${b.source.step}`} result={result} values={b.values} domain={common} revision={b.source.revision} />}
+      {delta && differenceDomain && <WindowHeatmap title="Difference · B − A" result={result} values={delta.values} domain={differenceDomain} />}
+    </div>
+    {b && <p className="tensor-muted">B − A subtracts the value in A from B at the same coordinate. It shows the change between these
+      saves and can cover several updates. A difference is unavailable when either value is non-finite.</p>}
+    <WindowTable result={result} />
+    <div className="tensor-distributions">
+      <TensorDistribution arm={a} label={`A · step ${a.source.step}`} />
+      {b && <TensorDistribution arm={b} label={`B · step ${b.source.step}`} />}
+    </div>
+  </div>;
+}

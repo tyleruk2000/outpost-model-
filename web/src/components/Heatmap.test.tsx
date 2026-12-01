@@ -65,6 +65,14 @@ describe("Heatmap", () => {
     expect(painted.map((cell) => cell.colour)).toEqual(["#0000aa", "#777777", "#aa0000"]);
   });
 
+  it("can reserve the neutral diverging colour for exact zero", () => {
+    const painted = fakeCanvas();
+    document.documentElement.style.setProperty("--diverge-neg-1", "#ddddff");
+    document.documentElement.style.setProperty("--diverge-pos-1", "#ffdddd");
+    render(<Heatmap values={[[-1e-9, 0, 1e-9]]} domain={[-1, 1]} scale="diverging" onlyZeroNeutral label="Saved weights" />);
+    expect(painted.map(cell => cell.colour)).toEqual(["#ddddff", "#777777", "#ffdddd"]);
+  });
+
   it("reports the cell under the pointer, and that the pointer left", () => {
     fakeCanvas();
     const onHover = vi.fn();

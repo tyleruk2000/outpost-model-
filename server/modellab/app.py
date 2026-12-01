@@ -32,7 +32,7 @@ from modellab.embeddings import scratch_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import TrustedHostMiddleware
-from modellab.inspect import model_state_routes, neurons
+from modellab.inspect import model_state_routes, model_tensor_routes, neurons
 from modellab.inspect import routes as inspect_routes
 from modellab.lab import Lab
 from modellab.kinds import registry
@@ -284,6 +284,7 @@ def create_app(
     app.include_router(runs_routes.router)
     app.include_router(inspect_routes.router)
     app.include_router(model_state_routes.router)
+    app.include_router(model_tensor_routes.router)
     app.include_router(chat_routes.router)
     app.include_router(source_routes.router)
     app.include_router(snippets_routes.router)

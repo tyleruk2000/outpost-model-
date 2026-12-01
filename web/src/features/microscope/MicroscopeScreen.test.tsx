@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo } from "../../api/types";
 import { appRoutes } from "../../app/routes";
-import { fakeEventSource, fakeFetch, type Route } from "../../test/fakes";
+import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 
 const id = "0123456789ab";
@@ -40,13 +40,14 @@ function saved(step: number, runId = id) {
 }
 
 type Answer = (init?: RequestInit) => Route | Promise<Route>;
-function setup(path: string, listing: RunInfo[] | Answer, answer?: Answer) {
+function setup(path: string, listing: RunInfo[] | Answer, answer?: Answer, extraRoutes: Routes = {}) {
   const fetch = fakeFetch({
     "/api/system": { body: { device: "cpu", devices: ["cpu"] } },
     "/api/runs?read_only=true": typeof listing === "function" ? listing : { body: listing },
     "/api/runs": { body: [] },
     [endpoint]: answer ?? (init => ({ body: saved(body(init).step) })),
     [`POST /api/runs/${otherId}/model-state`]: init => ({ body: saved(body(init).step, otherId) }),
+    ...extraRoutes,
   });
   const client = testQueryClient();
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
@@ -338,6 +339,51 @@ describe("the microscope route", () => {
     expect(router.state.location.search).toBe(`?run=${id}&step=0`);
     expect(screen.queryByRole("heading", { name: "Requested comparison unavailable" })).not.toBeInTheDocument();
     expect(within(summary()).getByText("120,000 bytes")).toBeVisible();
+  });
+
+  it("withholds saved tensors for a deleted comparison until it is explicitly cleared", async () => {
+    const user = userEvent.setup();
+    const tensor = {
+      name: "ln_f.weight", shape: [1], dtype: "float32", elements: 1, payload_bytes: 4,
+      aliases: [], role: "Final layer normalisation scale",
+    };
+    const { router, fetch } = setup(`${route}&step=0&compare=3&view=tensors`,
+      [run({ checkpoints: [0], snapshots: [], steps_available: [0] })], undefined, {
+        "POST /api/model-tensors/catalogue": { body: {
+          manifest: saved(0), tensors: [tensor], optimiser: { status: "empty", states: [] },
+        } },
+        "POST /api/model-tensors/window": { body: {
+          name: tensor.name, tensor, axes: ["index"], array: "weight", scope: "parameter_window", order: "row-major",
+          window: { row: 0, column: 0, rows: 1, columns: 1 },
+          primary: {
+            source: { run_id: id, step: 0, revision: revision(0), format: "checkpoint" },
+            values: [1], optimiser_step: null,
+            statistics: { scope: "full_tensor", minimum: 1, maximum: 1, mean: 1,
+              population_stddev: 0, finite: 1, nonfinite: 0, histogram: { edges: [1, 1], counts: [1] } },
+          },
+          comparison: null, difference: null,
+        } },
+      });
+    const tensorRequests = () => fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/model-tensors/"));
+
+    expect(await screen.findByRole("heading", { name: "Requested comparison unavailable" })).toBeVisible();
+    expect(within(await screen.findByRole("region", { name: "Saved model state" })).getByText("120,000 bytes")).toBeVisible();
+    expect(secondary()).toHaveValue("3");
+    expect(screen.queryByRole("region", { name: "Saved tensors" })).not.toBeInTheDocument();
+    expect(tensorRequests()).toHaveLength(0);
+
+    await user.selectOptions(secondary(), "");
+    expect(router.state.location.search).toBe(`?run=${id}&step=0&view=tensors`);
+    await user.click(await screen.findByRole("button", { name: "Show values" }));
+    expect(await screen.findByRole("button", { name: "Download window" })).toBeVisible();
+    expect(tensorRequests().map(([url]) => url)).toEqual(["/api/model-tensors/catalogue", "/api/model-tensors/window"]);
+
+    await act(() => router.navigate(-1));
+    expect(secondary()).toHaveValue("3");
+    expect(within(summary()).getByText("120,000 bytes")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Saved tensors" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download window" })).not.toBeInTheDocument();
+    expect(tensorRequests()).toHaveLength(2);
   });
 
   it("shows one beginner lesson at a time and moves between stages by keyboard", async () => {

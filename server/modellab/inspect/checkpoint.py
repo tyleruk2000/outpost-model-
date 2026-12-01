@@ -20,6 +20,9 @@ from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 from modellab.inspect import checkpoint_decode as decode
 from modellab.inspect import checkpoint_metadata as header
+from modellab.inspect import checkpoint_optimiser as optim
+from modellab.inspect import checkpoint_tensors as tensors
+from modellab.inspect.checkpoint_tensors import MAX_WINDOW
 from modellab.kinds.gpt_kind import GPTAdapter, checkpoint_changed
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.ngram.store import checked_tokeniser
@@ -28,7 +31,6 @@ from modellab.training.runs import RunInfo, RunStore
 
 _slot = BoundedSemaphore(1)
 MAX_MODEL_BYTES = 32 * 1024**2
-MAX_WINDOW = 1024
 _ID = re.compile("[0-9a-f]{12}")
 _BUILD_FLAGS = ("use_position", "use_causal_mask", "use_residual", "use_layer_norm", "use_mlp", "tie_weights")
 T = TypeVar("T")
@@ -46,6 +48,7 @@ class Source:
     """A run and its explicitly requested, independently authorised saved step."""
     run_id: str
     request: StateRequest
+    include_optimiser: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,12 +112,20 @@ class _Selection:
     version: tuple[int, ...]
 
 
+class OptimiserUnavailable(ValueError):
+    """This selected full GPT save has no verified moment array for that parameter."""
+
+
 class Observation:
     """Only immutable facts leave the read callback. The CPU state expires on return."""
 
-    def __init__(self, manifest: Manifest, weights: dict[str, torch.Tensor]):
+    def __init__(self, manifest: Manifest, weights: dict[str, torch.Tensor],
+                 optimiser: optim.OptimiserInfo | None = None, moments: dict[str, optim.Moments] | None = None):
         self._manifest = manifest
         self._weights: dict[str, torch.Tensor] | None = weights
+        self._catalogue: tuple[tensors.TensorInfo, ...] | None = None
+        self._optimiser = optimiser
+        self._moments = moments
 
     @property
     def manifest(self) -> Manifest:
@@ -130,8 +141,52 @@ class Observation:
             raise ValueError("Choose a bounded window within a named parameter.")
         return tuple(weight.view(-1)[start:start + count].tolist())
 
+    def tensor_catalogue(self) -> tuple[tensors.TensorInfo, ...]:
+        """One immutable row per unique parameter, including its exact native aliases."""
+        if self._weights is None:
+            raise RuntimeError("This checkpoint observation has closed.")
+        if self._catalogue is None:
+            self._catalogue = tensors.catalogue(self._weights)
+        return self._catalogue
+
+    def _tensor(self, name: str) -> tensors.TensorInfo:
+        entries = self.tensor_catalogue()
+        entry = next((item for item in entries if name == item.name or name in item.aliases), None)
+        if entry is None:
+            raise tensors.InvalidWindow("Choose a parameter present in this model.")
+        return entry
+
+    def tensor_window(self, name: str, window: tensors.Window, *, include_statistics: bool = True) -> tensors.TensorWindow:
+        """A row-major rectangle and optional exact full-tensor finite statistics."""
+        entry = self._tensor(name)
+        assert self._weights is not None
+        return tensors.measure(self._weights[entry.name], entry, window, include_statistics)
+
+    def optimiser_info(self) -> optim.OptimiserInfo:
+        if self._weights is None:
+            raise RuntimeError("This checkpoint observation has closed.")
+        if self._optimiser is not None:
+            return self._optimiser
+        if self.manifest.format == "snapshot":
+            return optim.OptimiserInfo("unavailable", None, "A weights-only snapshot omits optimiser state.")
+        return optim.OptimiserInfo("unavailable", None, "This observation did not inspect optimiser state.")
+
+    def moment_window(self, name: str, kind: optim.Moment, window: tensors.Window, *,
+                      include_statistics: bool = True) -> tuple[tensors.TensorWindow, int]:
+        """Use a bounded rectangle of a verified saved AdamW moment."""
+        entry = self._tensor(name)
+        if kind not in ("first_moment", "second_moment"):
+            raise tensors.InvalidWindow("Choose a supported optimiser moment.")
+        state = self._moments.get(entry.name) if self._moments is not None else None
+        if state is None:
+            raise OptimiserUnavailable(self.optimiser_info().reason or
+                                       "This parameter has no saved optimiser moments.")
+        array = state.first_moment if kind == "first_moment" else state.second_moment
+        return tensors.measure(array, entry, window, include_statistics), state.step
+
     def _close(self):
         self._weights = None
+        self._moments = None
 
 
 def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
@@ -244,7 +299,7 @@ def _bytes(store, selected):
         return raw
 
 
-def _manifest(selected: _Selection, saved: dict) -> Manifest:
+def _manifest(selected: _Selection, saved: dict) -> tuple[Manifest, GPT]:
     run, step = selected.run, selected.request.step
     evidence = run.config["input_evidence"]
     raw = verify_step_inputs(saved, run, step, evidence)
@@ -300,23 +355,34 @@ def _manifest(selected: _Selection, saved: dict) -> Manifest:
     # Weight inspection establishes read-only model abilities. Replaying an update also
     # requires validated optimiser, RNG and training inputs, outside this observation.
     capabilities = tuple(ability for ability in adapter.describe()["abilities"] if ability != "one_step")
-    return Manifest(run.id, step, actual, "gpt", selected.format, selected.version[2], architecture,
-                    TrainingSettings.model_validate(config),
-                    TokeniserIdentity(evidence["tokeniser_id"], tokeniser.type, evidence["tokeniser_sha256"]),
-                    capabilities)
+    manifest = Manifest(run.id, step, actual, "gpt", selected.format, selected.version[2], architecture,
+                        TrainingSettings.model_validate(config),
+                        TokeniserIdentity(evidence["tokeniser_id"], tokeniser.type, evidence["tokeniser_sha256"]),
+                        capabilities)
+    return manifest, schema
 
 
-def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observation], T]) -> T:
+def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observation], T],
+             include_optimiser: bool) -> T:
     try:
         checked = decode.metadata(_bytes(store, selected))
         metadata = checked.metadata
-        manifest = _manifest(selected, metadata)
+        manifest, schema = _manifest(selected, metadata)
         _recheck(store, selected)
-        weights = decode.cpu_weights(checked)
+        inspect_optimiser = include_optimiser and manifest.format == "checkpoint"
+        if inspect_optimiser:
+            weights, raw_optimiser = decode.cpu_weights_and_optimiser(checked)
+        else:
+            weights = decode.cpu_weights(checked)
         if (weights.keys() != metadata["model"].keys() or any(
                 t.device.type != "cpu" or t.dtype != torch.float32 or t.shape != metadata["model"][name].shape
                 for name, t in weights.items())):
             raise decode.unreadable()
+        optimiser = moments = None
+        if inspect_optimiser:
+            optimiser, moments = optim.inspect(raw_optimiser, schema, weights, manifest.step,
+                                                manifest.settings.learning_rate, manifest.settings.weight_decay)
+            del raw_optimiser
     except (OSError, LabError) as error:
         # A disappeared/changed source after selection is stale, even when the
         # intermediate read encountered a format or filesystem error.
@@ -327,8 +393,8 @@ def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observati
         raise
     except (TypeError, ValueError, AttributeError, OverflowError, RecursionError) as error:
         raise decode.unreadable() from error
-    observation = Observation(manifest, weights)
-    del checked, weights, metadata
+    observation = Observation(manifest, weights, optimiser, moments)
+    del checked, weights, metadata, schema, moments
     try:
         return measure(observation)
     finally:
@@ -348,7 +414,8 @@ def _observe(data_dir: Path, sources: tuple[Source, ...],
         store = RunStore(data_dir)
         with storage.transfer_lock:
             selected = tuple(_select(store, source.run_id, source.request) for source in sources)
-        values = tuple(_measure(store, item, measure) for item in selected)
+        values = tuple(_measure(store, item, measure, source.include_optimiser)
+                       for item, source in zip(selected, sources, strict=True))
         with storage.transfer_lock:
             for item in selected:
                 _recheck(store, item)

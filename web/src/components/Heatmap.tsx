@@ -32,6 +32,8 @@ export interface HeatmapProps {
   colLabels?: string[];
   /** Sequential (0 up, one hue) by default; diverging for signed values (blue below 0, red above). */
   scale?: HeatScale;
+  /** On a diverging scale, reserve its neutral colour for exactly zero. */
+  onlyZeroNeutral?: boolean;
   /** The values at the two ends of the scale: by default 0 (or the least) to the most, or ± the largest size. */
   domain?: [number, number];
   onHover?: (cell: HeatCell | null) => void;
@@ -136,6 +138,14 @@ export function stepOf(value: number, [low, high]: [number, number], curve: Heat
   return Math.max(0, Math.min(STEPS - 1, Math.floor(t * STEPS)));
 }
 
+function signedStepOf(value: number, [low, high]: [number, number]): number {
+  const middle = (STEPS - 1) / 2;
+  if (value === 0) return middle;
+  const limit = value < 0 ? -low : high;
+  const band = limit > 0 ? Math.min(middle, Math.max(1, Math.ceil(Math.abs(value) * middle / limit))) : middle;
+  return middle + Math.sign(value) * band;
+}
+
 /** The steps a scale uses, each with the value it runs up to (for a legend). */
 export function scaleSteps([low, high]: [number, number], curve: HeatCurve): { step: number; upTo: number }[] {
   if (curve === "sqrt") {
@@ -213,6 +223,7 @@ export const Heatmap = memo(function Heatmap({
   rowLabels,
   colLabels,
   scale = "sequential",
+  onlyZeroNeutral = false,
   domain,
   onHover,
   onSelect,
@@ -257,6 +268,7 @@ export const Heatmap = memo(function Heatmap({
     // The step colours, then the colour for none as one more.
     const colours = [...names, NONE].map((name) => styles.getPropertyValue(name).trim());
     const none = names.length;
+    const colourStep = scale === "diverging" && onlyZeroNeutral ? signedStepOf : stepOf;
     const byStep: number[][] = colours.map(() => []);
     values.forEach((row, r) => {
       let rowRange = range;
@@ -268,7 +280,7 @@ export const Heatmap = memo(function Heatmap({
         rowRange = [range[0], largest > range[0] ? largest : range[1]];
       }
       row.forEach((value, c) => {
-        (byStep[isNone?.(r, c) ? none : stepOf(value, rowRange, curve)] as number[]).push(r, c);
+        (byStep[isNone?.(r, c) ? none : colourStep(value, rowRange, curve)] as number[]).push(r, c);
       });
     });
     context.clearRect(0, 0, cols, rows);
@@ -276,7 +288,7 @@ export const Heatmap = memo(function Heatmap({
       context.fillStyle = colours[step] ?? "";
       for (let i = 0; i < cells.length; i += 2) context.fillRect(cells[i + 1] as number, cells[i] as number, 1, 1);
     });
-  }, [values, range, names, rows, cols, theme, curve, isNone, rowScale]);
+  }, [values, range, names, rows, cols, theme, curve, isNone, rowScale, scale, onlyZeroNeutral]);
 
   const cellAt = (event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): HeatCell | null => {
     const box = event.currentTarget.getBoundingClientRect();

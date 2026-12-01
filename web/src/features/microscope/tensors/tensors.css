@@ -1,0 +1,235 @@
+.tensor-panel,
+.tensor-card {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+
+.tensor-panel {
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.tensor-panel h2,
+.tensor-panel h3,
+.tensor-panel p,
+.tensor-panel dl {
+  margin: 0;
+}
+
+.tensor-panel h2 {
+  font-size: var(--text-xl);
+}
+
+.tensor-panel h3 {
+  font-size: var(--text-md);
+}
+
+.tensor-panel p {
+  max-inline-size: var(--measure);
+}
+
+.tensor-panel p + p {
+  margin-block-start: var(--space-2);
+}
+
+.tensor-panel code,
+.tensor-panel dd,
+.tensor-panel pre {
+  overflow-wrap: anywhere;
+}
+
+.tensor-panel code,
+.tensor-panel pre,
+.tensor-map__readout {
+  font-family: var(--font-mono);
+}
+
+.tensor-card {
+  background: var(--surface-raised);
+}
+
+.tensor-selector,
+.tensor-window-form,
+.tensor-array,
+.tensor-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.tensor-panel .field {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.tensor-panel .field__input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--space-7);
+}
+
+.tensor-window-form input {
+  max-inline-size: 9ch;
+}
+
+.tensor-selector__pages {
+  align-items: center;
+}
+
+.tensor-muted,
+.tensor-array p,
+.tensor-map__revision,
+.tensor-distribution p,
+.tensor-selector small,
+.tensor-panel dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.tensor-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  background: var(--surface-sunken);
+}
+
+.tensor-facts dl,
+.tensor-statistics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.tensor-panel dd {
+  margin-inline-start: 0;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.tensor-statistics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tensor-readout,
+.tensor-maps,
+.tensor-distributions {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.tensor-maps {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tensor-maps--comparison {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tensor-distributions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+
+.tensor-map {
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.tensor-map__readout {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.tensor-panel .heatmap__legend {
+  flex-wrap: wrap;
+}
+
+.tensor-panel .histogram {
+  min-inline-size: 0;
+}
+
+.tensor-panel .histogram__plot {
+  overflow: hidden;
+}
+
+.tensor-export {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.tensor-detail {
+  min-inline-size: 0;
+  border-block-start: var(--line-width) solid var(--line-1);
+  padding-block-start: var(--space-3);
+}
+
+.tensor-detail summary {
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.tensor-detail > :not(summary) {
+  margin-block-start: var(--space-3);
+}
+
+.tensor-detail pre {
+  max-block-size: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: var(--text-sm);
+}
+
+.tensor-detail .data-table td,
+.tensor-detail .data-table th {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tensor-detail .data-table td {
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 56rem) {
+  .tensor-maps--comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 34rem) {
+  .tensor-panel {
+    padding: var(--space-4);
+  }
+
+  .tensor-facts dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.microscope-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.microscope-views [aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+  font-weight: var(--weight-bold);
+}

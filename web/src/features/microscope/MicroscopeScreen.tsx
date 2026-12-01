@@ -17,6 +17,7 @@ import { SavedComparison, SavedSources, SavedState } from "./SavedState";
 import { MicroscopeSelectionContext } from "./selection";
 import { stepTitle } from "./stepLabels";
 import { useSavedObservations, type RevisionPins } from "./useSavedObservations";
+import { TensorPanel } from "./tensors/TensorPanel";
 import "./microscope.css";
 
 const TITLE = "Model microscope";
@@ -41,7 +42,7 @@ function ChooseModel({ runs, steps, selection, onChange }: {
     <label className="field">
       <span className="field__label">Training run</span>
       <select className="field__input" value={runId ?? ""} onChange={event => onChange({
-        runId: event.target.value || undefined, panel: selection.panel,
+        runId: event.target.value || undefined, panel: selection.panel, view: selection.view,
       })}>
         <option value="">Choose a training run</option>
         {runId && !run && <option value={runId} disabled>Requested run unavailable</option>}
@@ -142,12 +143,14 @@ interface SelectedProps {
   run: RunInfo;
   step: number;
   compare?: number;
+  comparisonUnavailable: boolean;
   stage: StageId;
+  showTensors: boolean;
   onStage: (stage: StageId) => void;
   pins: RevisionPins;
 }
 
-function VerifiedWorkspace({ run, step, compare, stage, onStage, pins, confirmed, onPrivateRefusal }: SelectedProps & {
+function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, showTensors, onStage, pins, confirmed, onPrivateRefusal }: SelectedProps & {
   confirmed: boolean;
   onPrivateRefusal: (value: boolean) => void;
 }) {
@@ -160,19 +163,23 @@ function VerifiedWorkspace({ run, step, compare, stage, onStage, pins, confirmed
   const comparison = comparisonResult && "observation" in comparisonResult ? comparisonResult.observation : undefined;
   const checkingComparison = primary !== undefined && compare !== undefined && comparisonResult === undefined;
   const selection = primary ? Object.freeze({ primary: primary.selection, comparison: comparison?.selection }) : null;
+  const canInspectTensors = !comparisonUnavailable && primary && (compare === undefined || comparison);
   return <MicroscopeSelectionContext.Provider value={selection}>
     {!progress && <Loading label="Checking selected saved step" />}
     {primaryResult && "error" in primaryResult &&
       <ObservationError error={primaryResult.error} step={step} retry={verifyAgain} reopen={reopen} />}
-    {primary && <SavedState run={run} manifest={primary.manifest} onRefresh={checkingComparison ? undefined : verifyAgain} />}
+    {primary && <SavedState run={run} manifest={primary.manifest} onRefresh={checkingComparison || showTensors ? undefined : verifyAgain} />}
     {checkingComparison && <Loading label="Checking comparison step" />}
     {compare !== undefined && comparisonResult && "error" in comparisonResult && <>
       <h2 className="microscope-comparison-error">Could not verify comparison step {compare}</h2>
       <ObservationError error={comparisonResult.error} step={compare} retry={verifyAgain} reopen={reopen} />
     </>}
-    <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run} />
-    {primary && comparison && <SavedComparison run={run} primary={primary.manifest} comparison={comparison.manifest} />}
-    {primary && <SavedSources key={primary.selection.revision} primary={primary} comparison={comparison} />}
+    {showTensors ? canInspectTensors && <TensorPanel onReopen={reopen} onPrivateRefusal={onPrivateRefusal} />
+      : <>
+        <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run} />
+        {primary && comparison && <SavedComparison run={run} primary={primary.manifest} comparison={comparison.manifest} />}
+        {primary && <SavedSources key={primary.selection.revision} primary={primary} comparison={comparison} />}
+      </>}
   </MicroscopeSelectionContext.Provider>;
 }
 
@@ -186,7 +193,9 @@ function SelectedWorkspace(props: SelectedProps) {
   const consent = usePrivateModelConsent(props.run.id, warning);
   return <>
     {consent.notice}
-    {consent.blocked ? <ProcessDiagram stage={props.stage} onChange={props.onStage} />
+    {consent.blocked ? props.showTensors
+      ? <Empty title="Private saved tensors" hint="Confirm access above to inspect this model's saved arrays." />
+      : <ProcessDiagram stage={props.stage} onChange={props.onStage} />
       : <VerifiedWorkspace key={JSON.stringify([props.step, props.compare, consent.scope, consent.confirmed])} {...props}
         confirmed={consent.confirmed} onPrivateRefusal={setRefused} />}
   </>;
@@ -203,6 +212,7 @@ export function MicroscopeScreen() {
   // run events can add choices but cannot move the step the address now names.
   const step = requested.step ?? steps.at(-1);
   const stage = requested.panel ?? "text";
+  const showTensors = requested.view === "tensors";
   const current = search.toString();
   const selection = { ...requested, step };
   const canonical = microscopeSearch(selection).toString();
@@ -214,6 +224,7 @@ export function MicroscopeScreen() {
   const onStage = (panel: StageId) => change({ ...selection, panel });
   const compare = selection.compare;
   const canCompare = typeof compare === "number" && steps.includes(compare) && compare !== step;
+  const comparisonUnavailable = compare !== undefined && !canCompare;
   const canOpen = run?.kind === "gpt" && typeof step === "number" && steps.includes(step) &&
     !archiveOffline(run) && !run.checkpoint_operation_pending;
   return <Page title={TITLE} lede={LEDE}>
@@ -221,17 +232,23 @@ export function MicroscopeScreen() {
       ? <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />
       : <>
         {!!catalogue.data.length && <ChooseModel runs={catalogue.data} steps={steps} selection={selection} onChange={change} />}
+        <nav className="microscope-views" aria-label="Microscope views">
+          <Link className="button" to={{ search: microscopeSearch({ ...selection, view: undefined }).toString() }}
+            aria-current={showTensors ? undefined : "page"}>Model stages</Link>
+          <Link className="button" to={{ search: microscopeSearch({ ...selection, view: "tensors" }).toString() }}
+            aria-current={showTensors ? "page" : undefined}>Saved tensors</Link>
+        </nav>
         {canOpen ? <>
-          {compare !== undefined && !canCompare && <Empty title="Requested comparison unavailable"
+          {comparisonUnavailable && <Empty title="Requested comparison unavailable"
             hint="Clear this comparison, or choose another saved step when one is available." />}
           <SelectedWorkspace key={run.id} run={run} step={step} compare={canCompare ? compare : undefined}
-            stage={stage} onStage={onStage} pins={pins} />
+            comparisonUnavailable={comparisonUnavailable} stage={stage} showTensors={showTensors} onStage={onStage} pins={pins} />
         </> : <>
           {run ? <OffOrMissing run={run} selection={selection} steps={steps} refresh={() => void catalogue.refetch()} />
             : requested.runId ? <Empty title="Requested run unavailable" hint="Choose a run from the list, or train a new model."
               action={<Link to="/train">Train a model</Link>} />
               : <NoModel hasRuns={catalogue.data.length > 0} />}
-          {requested.runId && <ProcessDiagram stage={stage} onChange={onStage} />}
+          {requested.runId && !showTensors && <ProcessDiagram stage={stage} onChange={onStage} />}
         </>}
       </>}
   </Page>;
