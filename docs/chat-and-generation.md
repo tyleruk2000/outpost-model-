@@ -170,3 +170,10 @@ retrieval and evaluation. [Application stack](the-stack.md)
 - [`server/modellab/model/sampling.py`](../server/modellab/model/sampling.py), excerpt `generate_loop`, predicts and chooses each token.
 - [`reply_pieces`](../server/modellab/openai/routes.py) implements API stop strings and finish reasons.
 - [Context](concepts/context.md) · [Sampling](concepts/sampling.md) · [The key-value cache](concepts/kv-cache.md)
+
+## Run the same experiment by hand
+
+[Follow a real Chat reply from Terminal](chat-by-hand.md) gives a separate
+practice server, exact commands and a saved evidence file. Compare two actual
+replies from the same checkpoint, inspect recorded probabilities and follow
+the first calculation without changing your usual lab data.

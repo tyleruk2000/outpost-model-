@@ -35,13 +35,13 @@ test("read saved splits and inspect the same page through its real tokeniser", a
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByRole("button", { name: "Previous page" }).press("Enter");
     await expect(saved).toHaveJSProperty("textContent", chars.slice(0, 512).join(""));
-    await page.getByLabel("Dataset split").selectOption("val");
+    await page.getByLabel("Dataset split", { exact: true }).selectOption("val");
     const heldBack = chars.slice(cut).join("");
     await expect(saved).toHaveJSProperty("textContent", heldBack);
 
     await page.goto(`/tokenisers/${id}`);
     await page.getByRole("button", { name: "View dataset as tokens" }).press("Enter");
-    await page.getByLabel("Dataset split").selectOption("val");
+    await page.getByLabel("Dataset split", { exact: true }).selectOption("val");
     await expect(saved).toHaveJSProperty("textContent", heldBack);
     await page.getByRole("button", { name: "Tokenise this page" }).press("Enter");
     const expectedIds = Array.from(heldBack, char => ids.get(char) ?? 0);

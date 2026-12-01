@@ -56,3 +56,16 @@ SHA-256 of the scoped fix and amended files follows.
 1ba56528075ae7b08252befddb0d8d63548fa4b30c899969bf78fd8940b1fbb1  /private/tmp/modellab-memory-teaching-copy-fix.patch
 d23342f839a3f90e985c231640c762cc56925544b6a24802fa209436ff266d94  web/src/features/train/MemoryEstimate.tsx
 13efd7b6be2058a9aa6555915cca6b08334f06f40ef98a092d2a01c40b4fc86a  web/src/features/train/MemoryEstimate.test.tsx
+
+## Frozen release candidate settings contract
+
+Only `server/tests/test_kinds.py` changed. Its exact expected settings set now includes the optional `token_read_mode`, and the test checks the `auto` default and `["auto", "mapped"]` choices.
+
+- Red from `/private/tmp/modellab-teaching-release-wmy9y2b7/server`, `.venv/bin/python -m pytest -n 0 --basetemp=/private/tmp/modellab-memory-release-red-pytest tests/test_kinds.py::test_settings_describe_every_config_field_and_the_presets` reproduced the sole release gate failure. The assertion named `token_read_mode` as the extra field. Log /private/tmp/modellab-memory-release-red.log.
+- Green used a separate copy at `/private/tmp/modellab-memory-settings-green.gYn3gu/server` with only the test replaced. The frozen GPT implementation matched byte-for-byte and the Python import resolved into that copy. The same test passed in 0.02 s. `.venv/bin/python -m pytest -n 0 --basetemp=/private/tmp/modellab-memory-release-green-pytest tests/test_kinds.py tests/test_token_read_mode.py` passed all 37 tests in 16.45 s. Logs /private/tmp/modellab-memory-release-single-green.log and /private/tmp/modellab-memory-release-green.log.
+- `git diff --check -- server/tests/test_kinds.py` passed. The frozen release candidate is untouched. Exact one-file patch is /private/tmp/modellab-memory-settings-fix.patch.
+
+```text
+c187d62ebddce7a97133113ca369ab6efe5d9473693bfa9122602afdffd02f90  /private/tmp/modellab-memory-settings-fix.patch
+da5e9d63a87ffe137a275e5f45b6e170a4904f4df1c2d81c59783a59f6596a1c  server/tests/test_kinds.py
+```

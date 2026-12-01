@@ -102,7 +102,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await expect(viewer.getByText(/Characters 513–/)).toBeVisible();
   await expect(next).toBeFocused();
   await expect(inspector.getByRole("heading", { name: /^Saved ID/ })).toHaveCount(0);
-  await viewer.getByLabel("Dataset split").selectOption("val");
+  await viewer.getByLabel("Dataset split", { exact: true }).selectOption("val");
   await expect(viewer.getByText("Held-back validation text", { exact: true })).toBeVisible();
   await expect(viewer.getByLabel("Saved text on this page")).toContainText("Z");
   await viewer.getByRole("button", { name: "Tokenise this page" }).press("Enter");

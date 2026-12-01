@@ -174,11 +174,13 @@ file. Logging a number records it; it does not establish that the evaluation
 was fair or that the number represents accuracy.
 
 Model lab's Runs screen already records its own settings, measurements and
-checkpoints. The optional MLflow path will begin with explicit local recording
-of measured experiments. It will not replace those run files or send private
-text to a hosted tracker. **Try now:** use [Runs](http://127.0.0.1:8321/runs) and
-the [evaluation chapter](evaluation.md) to identify the inputs and denominator
-behind a comparison.
+checkpoints. The [optional local MLflow lesson](../mlflow-tracking.md) copies
+selected settings and final losses from completed public practice runs into a
+separate tracking store. Its comparison shows a real pair with one changed
+setting. Model lab retains the original models and full curves. The tracking
+copy contains no prompts, source text or model weights. Use
+[Runs](http://127.0.0.1:8321/runs) and the [evaluation chapter](evaluation.md)
+to identify the inputs and denominator behind a comparison.
 
 ## 5. Follow the training path or the search path
 

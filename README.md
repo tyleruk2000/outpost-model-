@@ -260,6 +260,34 @@ matches are labelled accordingly. The [tokens guide](docs/concepts/tokens.md)
 connects source preparation, fitting, new-input encoding and the matching
 tokeniser a saved model needs.
 
+The saved vocabulary also has a piece-length chart. Select a length to filter
+entries, then choose an ID to inspect the actual saved join and its operands.
+The chart counts vocabulary entries; a recorded pair count describes the
+merge when it was learned, not its frequency in today's dataset.
+
+![Actual saved vocabulary entries grouped by byte length, with a visual path from starting bytes through learned rules](docs/screenshots/vocabulary-overview.png)
+
+### Understand preparation and memory
+
+In a dataset's **View data**, the split selector explains practice text and
+held-back validation text. The nearby help opens deeper examples without
+changing the selected data. **Pipeline** explains what extraction, cleaning,
+splitting and saving do and why, using the dataset's recorded history. An
+import that kept an earlier split is described differently from fresh text.
+
+![Dataset split help beside the saved text viewer](docs/screenshots/dataset-split-help.png)
+
+**Train → Memory and saved files** separates FP32 weight bytes, the named
+training arrays, runtime weights and cache, and saved files on disk. These
+figures are scoped payloads, not a promise that the whole process will fit.
+Expand the explanation for exact bytes and the additional temporary memory.
+[See the expanded memory breakdown](docs/screenshots/train-memory-expanded.png).
+
+**Training data loading → Read token windows from disk** uses the existing
+read-only memory-mapped token files. It avoids eagerly loading the whole split;
+recent file pages and the model's calculations still need memory. It does not
+offload weights or optimiser state to disk.
+
 ### Watch training change a model
 
 The **Short training experiment** saves the actual starting model before any
@@ -436,7 +464,10 @@ The [follow-on request lesson](docs/manual-training-requests.md) opens the
 settings for an ordinary run or a pair with one change. The
 [dataset export lesson](docs/export-a-dataset-by-hand.md) makes a real ZIP
 and reads its text. Both explain which application runs each command and
-what the resulting files contain.
+what the resulting files contain. The
+[Chat from Terminal lesson](docs/chat-by-hand.md) follows two real replies
+from the same checkpoint, saves the recorded decisions, and reconstructs
+the first calculation.
 
 ### Try the open-source data tools
 
@@ -456,6 +487,14 @@ rewrite an earlier training run. These tools run locally without a Databricks
 account; the [data platforms chapter](docs/real-world/data-platforms.md)
 explains where managed services fit around them.
 
+The [local MLflow lesson](docs/mlflow-tracking.md) copies selected settings
+and final losses from two completed practice runs into a separate experiment
+tracker. Compare the changed setting and the real measured results in its
+browser interface. The lesson distinguishes chosen settings from learned
+weights, and tracking-copy timestamps from actual training time.
+
+![Two actual practice runs compared in local MLflow, showing the changed setting and measured losses](docs/screenshots/mlflow-comparison.png)
+
 ## Documentation
 
 - [Walkthrough](docs/walkthrough.md) follows a first model and shows the app.
@@ -468,8 +507,8 @@ explains where managed services fit around them.
   search and cited chat, with examples for training, tools, evaluation and serving.
 - [Data platforms](docs/real-world/data-platforms.md) uses eight diagrams to
   explain Spark, Delta Lake, MLflow and managed Databricks features. Follow
-  the optional [Spark](docs/spark-processing.md) and [Delta Lake](docs/delta-lake.md)
-  exercises; the local MLflow exercise is still being completed.
+  the optional [Spark](docs/spark-processing.md), [Delta Lake](docs/delta-lake.md)
+  and [MLflow](docs/mlflow-tracking.md) exercises without a hosted account.
 - [Data pipeline](docs/data-pipeline.md), [Downloads and tasks](docs/downloads-and-tasks.md)
   and [Storage and training time](docs/storage-and-timing.md) explain the path from
   source files to saved weights.

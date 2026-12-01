@@ -16,6 +16,15 @@ The [lab_lifecycle.py client](lab_lifecycle.py) checks that server before making
 Character tokeniser and training 24 real updates. It records the actual
 comparison between saved steps 0 and 24 in `lesson.json`.
 
+## Follow a reply from the saved model
+
+After completing the lesson above, follow
+[Chat from Terminal](../docs/chat-by-hand.md). The
+[lab_chat.py client](lab_chat.py) sends the same message to the same saved
+checkpoint using two choice settings, saves the real streamed decisions, and
+reconstructs the first calculation. The guide gives the exact command, how to
+find the run ID, what each result means, and how to inspect incomplete replies.
+
 ## Independent numerical examples
 
 From the repository root, run an example with the server's Python environment.

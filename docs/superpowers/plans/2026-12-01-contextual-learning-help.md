@@ -24,22 +24,22 @@ No Outpost modifications or new model/data operations from help controls.
 
 ## Task 1. Deployed and source coverage audit
 
-- [ ] Inspect every navigation route and relevant available tab/detail on the
+- [x] Inspect every navigation route and relevant available tab/detail on the
   deployed005d267 app, using localhost and read-only navigation.
-- [ ] Inventory unfamiliar terms/controls/metrics/stages and existing context.
-- [ ] Record gaps and exact source owners, marking unvisited conditional states.
-- [ ] Return a compact actionable coverage matrix. No implementation in audit.
+- [x] Inventory unfamiliar terms/controls/metrics/stages and existing context.
+- [x] Record gaps and exact source owners, marking unvisited conditional states.
+- [x] Return a compact actionable coverage matrix. No implementation in audit.
 
 ## Task 2. Shared help and dataset reference implementation
 
-- [ ] Read actual dataset readers/cleaning/split evidence and existing UI labels.
-- [ ] Test an accessible small help control and ensure opening performs no request.
-- [ ] Implement it with short visible meaning plus expanded detail.
-- [ ] Explain Dataset split in View data and both tokeniser-source modes.
-- [ ] Add substantive Extract/Clean/Split/Save details tied to actual behaviour,
+- [x] Read actual dataset readers/cleaning/split evidence and existing UI labels.
+- [x] Test an accessible small help control and ensure opening performs no request.
+- [x] Implement it with short visible meaning plus expanded detail.
+- [x] Explain Dataset split in View data and both tokeniser-source modes.
+- [x] Add substantive Extract/Clean/Split/Save details tied to actual behaviour,
   including real-world leakage/cleaning/lineage examples and deeper guide links.
-- [ ] Check keyboard, retained selections, private fixtures and1440/390both themes.
-- [ ] Independent review before other groups use the shared pattern.
+- [x] Check keyboard, retained selections, private fixtures and1440/390both themes.
+- [x] Independent review before other groups use the shared pattern.
 
 ## Task 3. Data and training surfaces
 
@@ -71,11 +71,11 @@ No Outpost modifications or new model/data operations from help controls.
 
 ## Task 6. Visual saved vocabulary
 
-- [ ] Add saved piece-size distribution (BPE bytes, character code points),
+- [x] Add saved piece-size distribution (BPE bytes, character code points),
   initial vs learned pieces, clearly separate special/unknown entries.
-- [ ] Click a size group to filter existing bounded table, inspect actual
+- [x] Click a size group to filter existing bounded table, inspect actual
   selected operands using saved graph, retain existing origin/source navigation.
-- [ ] Test Unicode/partial bytes, stale/missing rule graph, loading/error/empty,
+- [x] Test Unicode/partial bytes, stale/missing rule graph, loading/error/empty,
   keyboard filters and bounded rendering; real browser both themes and widths.
 
 ## Task 7. Memory and saved-model teaching
@@ -92,3 +92,12 @@ No Outpost modifications or new model/data operations from help controls.
   inspection, independent review and documentation.
 - [ ] File genuine disk-offload integration separately if unsupported; preserve
   current memory-mapped data settings and explain what they do.
+
+## Integration status, 1 December
+
+Tasks1,2and6 are reviewed and checkpointed (dataset13e91df,vocabulary83f2ddf).
+Memory estimates and actual GPT token mapping are reviewed at22e1f7c.
+The remaining architecture/saved-weights work and expanded17-part microscope
+are now broken down under lab-g3c and the model-microscope implementation plan.
+The remaining all-page help coverage is still open under lab-3uy; completing
+these initial slices does not close that audit's other control-level gaps.

@@ -74,6 +74,66 @@ Choose it to inspect this workflow, and measure before assuming it is faster.
 A Spark cluster, managed notebooks and scheduled jobs are separate deployment
 choices explained in [the data platforms chapter](real-world/data-platforms.md).
 
+## How does Spark organise the work?
+
+Start with three different questions:
+
+| Question | Spark term | Meaning |
+| --- | --- | --- |
+| What calculation should happen? | Execution plan | The operations Spark will perform to produce the requested result. |
+| Which rows can be processed together? | Partition | One portion of a table's rows, processed as a unit of work. |
+| Which rows must move between portions? | Shuffle | Redistributing records so a later operation can combine or order them correctly. |
+
+**Why a plan?** Writing a DataFrame expression describes a calculation.
+Spark can organise that calculation before running it. In this exercise,
+`select` describes the two substrings, `orderBy` requests original document
+order, and consuming `toLocalIterator` brings the resulting rows back to
+Python. The Python writer checks them against the original text before saving.
+The [complete script](../examples/data_tools/spark/process.py) contains these
+calls in `spark_rows`; they run inside the supervised Spark job.
+
+```mermaid
+flowchart LR
+  accTitle: Describe the result, execute it, then verify the returned rows
+  accDescr: This is a reading map of the lesson's code, not a captured Spark execution plan. Create a table of numbered documents, select two text sections, order by the original number, consume the rows in Python and check them before writing.
+  A["Table: ordinal + text"] --> B["select: calculate the two sections"]
+  B --> C["orderBy: original document order"]
+  C --> D["Consume rows in Python"]
+  D --> E["Verify + save"]
+```
+
+**Why partitions?** Separate portions allow tasks to work concurrently. A
+partition is not a training/validation split: it organises computation, not
+which examples the model may learn from. `local[2]` allows two task threads on
+this computer. It does not mean two computers or exactly two partitions in
+every operation. This lesson sets SQL shuffle partitions to two and disables
+adaptive query execution, which can otherwise adjust a plan during execution.
+These are settings in the script, not measurements of how busy its CPU was.
+[Spark execution](https://spark.apache.org/docs/4.1.4/rdd-programming-guide.html)
+and [SQL partition settings](https://spark.apache.org/docs/4.1.4/sql-performance-tuning.html)
+
+**Why a shuffle?** Some operations need records that began in different
+partitions to meet. Sorting or grouping can require that redistribution.
+Moving and writing intermediate data can cost time even when the final table
+is small. This conceptual example groups records by their document label:
+
+```mermaid
+flowchart LR
+  accTitle: A shuffle brings records with the same grouping key together
+  accDescr: Illustrative grouping example, not measured rows from the lab's split job. One input partition contains A and B, another contains B and A. Redistribution groups both A records in one output partition and both B records in another.
+  P1["Input portion 1: A, B"] --> A["Grouped portion: A, A"]
+  P1 --> B["Grouped portion: B, B"]
+  P2["Input portion 2: B, A"] --> A
+  P2 --> B
+```
+
+The lab saves a result receipt with counts and elapsed time. It does not
+currently save Spark's detailed physical plan, per-task timings or shuffle
+byte counts. Outside this app, a DataFrame's `explain` method prints its plan
+for inspection. That method belongs in a running Spark program or notebook;
+it is not a standalone Terminal command.
+[Spark's explain reference](https://spark.apache.org/docs/4.1.4/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.explain.html)
+
 ## Set up the optional tools
 
 Use Terminal on the **computer running Model lab**, in the Model lab repository
