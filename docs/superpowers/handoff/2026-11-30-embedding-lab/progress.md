@@ -1558,3 +1558,21 @@ the new reader asset. Catalogue ID sets match the pre-update inventory, and
 reading every saved page still yields exactly 1,888 training / 217 validation
 characters. Closed lab-024. Application changes pushed to main; this final
 record changes only the ledger and Beads. No Outpost changes or data deletion.
+
+Owner scope reduction, 1 December: drop automatic Notion synchronisation and
+use manual imports. Closed lab-djc.6 as cancelled, not delivered, and removed
+its implementation dependencies while retaining its history under lab-djc.
+Updated the epic/import scope and lab-djc.5 to require explicit manual reimport;
+versioned import and stale-versus-refreshed index teaching remain deferred.
+No Notion account integration or background sync is planned. This supersedes
+earlier ledger references to optional future synchronisation. No app changes.
+
+Further owner clarification: the knowledge-base lab teaches a real business
+assistant using manually imported documents and selectable models, including
+their own compatible scratch models and supported local/pretrained runtimes.
+Expanded lab-djc and lab-djc.2 with preparation and answering flows, same-corpus
+comparisons, deep source/chunk/search/input/output inspection, deployment and
+manual reproduction. Reuse existing recorder/context/embedding/microscope
+components. Internal tensors are available only for supported inspectable
+models; external runtimes must show their actual inspection limits. Tiny-model
+failures remain visible, and RAG does not change weights. Still Beads only.

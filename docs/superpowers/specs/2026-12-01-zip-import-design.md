@@ -1,6 +1,6 @@
 # Local ZIP dataset import
 
-Owner approved the small standalone ZIP import described in chat: upload, preview/select pages, explain skipped attachments, use existing dataset preparation. This authorises this subset of lab-djc.3; live Notion synchronisation and broader versioned-corpus work remain deferred.
+Owner approved the small standalone ZIP import described in chat: upload, preview/select pages, explain skipped attachments, use existing dataset preparation. This authorises this subset of lab-djc.3; broader versioned-corpus work remains deferred. Subsequent owner decision on 1 December: drop automatic Notion synchronisation (lab-djc.6 cancelled); use manual export imports and reimports only.
 
 Approach: reuse ordinary uploads and the bounded ZIP reader already used for books. A preview lists relative paths, declared sizes and skip reasons. A selected import produces ordinary uploads with recorded archive/path provenance. No archive path becomes an extraction destination. This avoids a second dataset pipeline and preserves existing cleaning, splitting and source ordering. Reading a folder manually remains available; automatic recursive nested-ZIP extraction is out of scope.
 
