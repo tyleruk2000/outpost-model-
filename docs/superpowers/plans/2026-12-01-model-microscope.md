@@ -29,11 +29,15 @@ Implement a bounded CPU inspection session/reader that binds run, exact step, fu
 
 Next: define typed request/response/error and reader lifetime in a scoped brief; test race/refusal before adding panels. Acceptance: same-step replacement/full-vs-snapshot promotion/delete/rewind/archive races, tokeniser mismatch, private refusal before read, CPU/no mutation, bounded decode/output/concurrency, old missing evidence labelled, exact fresh-process values. Reuse established errors and avoid copying strict Tiny-only lesson constraints to all architectures.
 
-- [ ] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Scoped design/API brief checked against source.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed implementation checkpoint: `2df3f14`. Full core2,865passed/9skipped;
+see microscope-foundation-report/review/gates in the current handoff. Deployment
+will accompany the shared workspace; current live app remainsdd7534b.
 
 ## 2. Save and teach the real model before its first update — lab-g3c.2
 
@@ -45,11 +49,15 @@ Update kinds/gpt_kind.py count/disk estimate and worker admission/reservation in
 
 Next: inspect prepare_gpt_state/train_gpt/save paths and existing training-lesson tests, design backward-compatible configuration then test0 publication/Continue. Acceptance: actual tensors match seeded pre-update state; first update after resume agrees including dropout where supported; stop/cancel/disk-full before/after0, duplicate prevention, local/named/archive flow, exact saved counts/size estimates, UI never calls first later save initial. Existing lesson/scratch tests unchanged.
 
-- [ ] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Scoped design/API brief checked against source.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and released as `dd7534b` on 1 December. Ordinary initial-state CPU
+continuation, actual browser fixture and full release gates are recorded in
+`../handoff/2026-11-30-embedding-lab/initial-state-release-gates.md`.
 
 ## 3. Shared microscope workspace and checkpoint selection — lab-g3c.3
 

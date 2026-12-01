@@ -734,3 +734,87 @@ Reviewed teaching checkpoints:22e1f7c memory/data mapping,13e91df dataset help,
 reviews pass. Current microscopespec records all17ownerrequirements and13
 children verified via bd list; .1/.2in progress, others open. Pending all-page
 help coverage remains lab-3uy; no claim that every route is now finished.
+
+### Teaching release live:30f5429
+
+Reviewed release deployed at http://192.168.1.232:8321 and localhost8321,
+PID26191, immutable source `/private/tmp/modellab-owner-preview/30f5429f2614`.
+Token requirement remains explicitly disabled. Both hosts confirmed200 and
+access_token_required=false; original dataset78ea14288ad0,tokeniser19bd5592ed1e
+and run5bfc349a500d returned200. Both newguide routes200. Noactive/queuedrun.
+
+Releaseproof in teaching-release-gates.md and teaching-release-qa.md. Full
+server2795passed9skip plus settings-contract test-only correction,37focused
+checks androotexacttestpassed. Fullweb1226,type/build,35browser3optional-skips,
+28independentvisualchecks and11optionalMLflowtests. Runtime sourceunchanged
+afterfullcore, onlytest/README image/docreport edits. NoOutpost changes.
+
+Closedlab-4gh.4/.6/.7; lab-tu7andlab-3uyretainremainingcoverage.
+General initialstate implementation pendingindependentreview at
+`/private/tmp/modellab-initial-state-report.md`; exactcheckpointfoundation
+stillfinishing. BothareUNREVIEWED and excludedfromlive30f5429.
+
+### Microscope foundations: independent reviews in progress
+
+All thirteen microscope child Beads have detailed scope, next steps, dependencies
+and acceptance criteria. The owner confirmed continuing and retaining detailed
+tickets. Larger integrations remain parked as recorded in parked-work.md.
+
+lab-g3c.1 implementation is ready: 149 focused tests and five independently
+compared observations from authored CPU runs. Independent review is in progress;
+this remains unreviewed and unreleased. Report is in
+`/private/tmp/modellab-microscope-foundation-report.md`.
+
+lab-g3c.2 fix round 1/5: independent review verified CPU continuation and saves,
+but found the public Python trainer reconstructing fresh weights for an absent
+explicitly requested opted-in step 0. Fix must refuse that missing checkpoint;
+`None` retains deliberate fresh construction and legacy opt-out behaviour remains.
+Also correcting the terminal-run hint which promises an initial save after a run
+has already stopped. Original implementer owns the corrections; scoped re-review
+will follow. Neither increment is in the live 30f5429 deployment yet.
+
+lab-g3c.2 fix round 1/5: both findings addressed; independent re-review approved
+202 focused server, 67 web and 21 docs checks plus typecheck. Root expanded the
+initial-state lesson and glossary, independently approved. Isolated release
+candidate `/private/tmp/modellab-initial-release-e8dfl4y2` contains only this
+reviewed increment over 30f5429. Full web 1,234 passed/types/build; server and
+normal browser gates running. README includes authored actual checkpoint image;
+caption clarified to distinguish evaluation loss from per-update batch loss.
+
+lab-g3c.1 fix round 1/5 opened: preflight/native archive parser agreement,
+privacy recheck before each arm's read, truthful one-step capability and stale
+selection semantics for oversized replacements. All four findings sent to the
+original implementer. No downstream panels built against the unreviewed reader.
+The scoped lab-g3c.3 workspace brief is prepared for the corrected contract.
+
+### Starting weights released: dd7534b
+
+lab-g3c.2 complete: reviewed fixes and teaching copy, full server 2818 passed/
+9 skipped, web1234/types/build, browser36passed/3optional-skips, docs21passed.
+Actual fixture and command evidence are in initial-state-report.md,
+initial-state-review.md and initial-state-release-gates.md. README shows the
+actual saved0/2/3 table and distinguishes evaluation from update loss.
+
+Deployed immutable dd7534b52ecd16969272d3bb4a17e72ea39fe46b, PID29642,
+http://192.168.1.232:8321 and localhost. Both system responses200 and token
+requirementfalse; original dataset/tokeniser/run GET200 and save_initial option
+advertised by deployed kinds API. Existing data retained, no Outpost changes.
+
+Foundation fix1 has156focusedpasses and now awaits scoped re-review; no new
+microscope backend is in this release. Prepared workspace brief waits for that
+review, then task3 is next. All remaining children stay open.
+
+### Exact model reader reviewed and committed:2df3f14
+
+lab-g3c.1 fix round1/5:4addressed,0open; independent spec/quality approval and
+architecture copy approval. Full frozen core2865passed/9skip, finaldocs21passed.
+Six source/test files plus reviewed reports/gates committed2df3f14. Frontend is
+unchanged fromdd7534b; root did not repeat its unchanged1,234web/36browsergate.
+Live service remainsdd7534b until the next reviewed UI release.
+
+lab-g3c.3 is implementing the shared visual workspace under the durable brief.
+Final reader capabilities mean read-only build views, not resumable training.
+Pinned oversized references report revisionunavailable, not proof of replacement.
+Next numerical task has detailed microscope-tensors-brief.md; target/batch task
+has microscope-targets-brief.md. Both preserve exact actualdata and explicit
+unavailable states. They are not implemented yet.
