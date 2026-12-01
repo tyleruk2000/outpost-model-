@@ -29,12 +29,12 @@ def _too_large():
                     "Choose a smaller export or increase MODELLAB_MAX_DATASET_BYTES.")
 
 
-def checked_parquet(file, row_budget):
-    """Open a bounded primitive schema without restoring Arrow extension metadata."""
+def checked_parquet(file, row_budget, *, size=None, preflight=None):
+    """Check a primitive schema and footer from a regular descriptor or a bounded in-memory capture."""
     import pyarrow.parquet as pq
 
     # Arrow reads the entire footer before applying its Thrift decoding limits.
-    if os.fstat(file.fileno()).st_size < 12:
+    if (os.fstat(file.fileno()).st_size if size is None else size) < 12:
         raise _invalid()
     file.seek(-8, os.SEEK_END)
     footer_size = int.from_bytes(file.read(4), "little")
@@ -47,7 +47,10 @@ def checked_parquet(file, row_budget):
     parquet = pq.ParquetFile(file, **options)
     if parquet.metadata.num_rows > row_budget or not parquet.schema_arrow.equals(records._schema()):
         raise _invalid()
-    _check_parts(parquet.metadata, None)
+    if preflight is None:
+        _check_parts(parquet.metadata, None)
+    else:
+        preflight(parquet.metadata)
     return parquet
 
 

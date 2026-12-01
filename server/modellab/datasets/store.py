@@ -24,6 +24,7 @@ import shutil
 import threading
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
@@ -197,21 +198,52 @@ def fail_interrupted_builds(data_dir: Path, service=None) -> None:
     builds.fail_interrupted_builds(data_dir, service)
 
 
+def _dataset_not_found(dataset_id):
+    return LabError(
+        "dataset_not_found",
+        f"There is no dataset with the id {dataset_id!r}.",
+        "Choose a dataset from the list, or make a new one.",
+        status=404,
+    )
+
+
 def dataset_dir(data_dir: Path, dataset_id: str) -> Path:
     """The directory of an existing dataset; ids that are not ours never reach the filesystem."""
     path = _datasets_dir(data_dir) / dataset_id
     if not _ID_PATTERN.fullmatch(dataset_id) or not (path / "info.json").is_file():
-        raise LabError(
-            "dataset_not_found",
-            f"There is no dataset with the id {dataset_id!r}.",
-            "Choose a dataset from the list, or make a new one.",
-            status=404,
-        )
+        raise _dataset_not_found(dataset_id)
     return path
 
 
-def read_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
-    """The dataset with this id, whatever its status; raises `dataset_not_found` if there is none."""
+def _read_bounded_metadata(data_dir: Path, dataset_id: str, max_bytes: int) -> bytes:
+    from modellab.datasets.linked import version
+
+    if not _ID_PATTERN.fullmatch(dataset_id):
+        raise _dataset_not_found(dataset_id)
+    try:
+        with _dataset_folder(_datasets_dir(data_dir) / dataset_id) as folder, folder.open("info.json", "rb") as file:
+            before = os.fstat(file.fileno())
+            if before.st_size > max_bytes:
+                raise LabError("dataset_metadata_too_large", "The saved dataset catalogue exceeds the metadata limit.",
+                               "Choose a dataset with a smaller catalogue for this inspection.", status=413)
+            raw = file.read(before.st_size + 1)
+            if len(raw) != before.st_size or version(os.fstat(file.fileno())) != version(before):
+                raise LabError("dataset_metadata_changed", "The saved dataset catalogue changed while it was read.",
+                               "Try reading the selected dataset again.", status=409)
+            return raw
+    except FileNotFoundError as error:
+        raise _dataset_not_found(dataset_id) from error
+
+
+def read_dataset(data_dir: Path, dataset_id: str, *, max_metadata_bytes: int | None = None) -> DatasetInfo:
+    """Read the catalogue record, optionally capping bytes on a regular descriptor before JSON parsing."""
+    if max_metadata_bytes is not None:
+        try:
+            raw = _read_bounded_metadata(data_dir, dataset_id, max_metadata_bytes)
+            return DatasetInfo(**json.loads(raw.decode("utf-8")))
+        except (OSError, ValueError, TypeError, RecursionError) as error:
+            raise LabError("dataset_unreadable", "The saved dataset catalogue could not be read safely.",
+                           "Restore the saved dataset catalogue or choose another run.", status=409) from error
     path = dataset_dir(data_dir, dataset_id) / "info.json"
     try:
         return DatasetInfo(**json.loads(path.read_text(encoding="utf-8")))
@@ -224,17 +256,22 @@ def read_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
         ) from error
 
 
-def get_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
+def get_dataset(data_dir: Path, dataset_id: str, *, admit: Callable[[DatasetInfo], None] | None = None,
+                max_metadata_bytes: int | None = None, verify_linked: bool = True) -> DatasetInfo:
     """The dataset with this id, ready to use; raises `dataset_not_found` if there is
     none and `dataset_not_ready` while it is still building or if it failed.
+    An optional admission check sees the record before any linked originals are opened.
+    A reader verifying them later can defer the linked check.
 
     Everything that reads a dataset's text (tokenisers, runs, the encoded cache) asks
     here first, so none reads one that is not complete.
     """
-    info = read_dataset(data_dir, dataset_id)
+    info = read_dataset(data_dir, dataset_id, max_metadata_bytes=max_metadata_bytes)
     if info.id != dataset_id:
         raise LabError("dataset_unreadable", "The dataset manifest names a different dataset.",
                        "Restore the original dataset manifest.", status=409)
+    if admit is not None:
+        admit(info)
     if info.status != "ready":
         reason = "is still downloading" if info.status == "building" else "could not be made"
         raise LabError(
@@ -243,8 +280,9 @@ def get_dataset(data_dir: Path, dataset_id: str) -> DatasetInfo:
             "Wait for it to finish." if info.status == "building" else "Retry it, or delete it and make it again.",
             status=409,
         )
-    from modellab.datasets.linked import check_originals
-    check_originals(data_dir, info)
+    if verify_linked:
+        from modellab.datasets.linked import check_originals
+        check_originals(data_dir, info)
     return info
 
 
@@ -472,7 +510,8 @@ _readers: Counter[tuple[Path, str]] = Counter()  # guarded by the build/deletion
 
 
 @contextmanager
-def using_dataset(data_dir: Path, dataset_id: str):
+def using_dataset(data_dir: Path, dataset_id: str, *, admit: Callable[[DatasetInfo], None] | None = None,
+                  max_metadata_bytes: int | None = None, verify_linked: bool = True):
     """Keep a ready dataset until a caller opens its inputs or publishes its reference.
 
     Deletion checks this count under the same lock. Reading text, opening files and
@@ -482,10 +521,12 @@ def using_dataset(data_dir: Path, dataset_id: str):
 
     key = (Path(data_dir).resolve(), dataset_id)
     with _builds_lock:
-        dataset_dir(data_dir, dataset_id)
+        if max_metadata_bytes is None:
+            dataset_dir(data_dir, dataset_id)
         _readers[key] += 1
     try:
-        yield get_dataset(data_dir, dataset_id)  # may also check linked source documents
+        yield get_dataset(data_dir, dataset_id, admit=admit, max_metadata_bytes=max_metadata_bytes,
+                          verify_linked=verify_linked)
     finally:
         with _builds_lock:
             _readers[key] -= 1

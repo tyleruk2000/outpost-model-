@@ -1,5 +1,8 @@
 export const stageIds = ["text", "tokeniser", "ids", "embeddings", "layers", "predictions", "loss", "gradients", "update"] as const;
 export type StageId = typeof stageIds[number];
+export const microscopeViews = ["architecture", "tensors", "targets"] as const;
+type MicroscopeView = typeof microscopeViews[number];
+const tensorName = /^[a-z][a-z0-9_.]{0,79}$/;
 
 type RequestedStep = number | "invalid";
 export interface MicroscopeRoute {
@@ -7,7 +10,8 @@ export interface MicroscopeRoute {
   step?: RequestedStep;
   compare?: RequestedStep;
   panel?: StageId;
-  view?: "tensors";
+  view?: MicroscopeView;
+  tensor?: string;
 }
 
 function readStep(search: URLSearchParams, field: "step" | "compare"): RequestedStep | undefined {
@@ -23,19 +27,22 @@ export function readMicroscopeRoute(search: URLSearchParams): MicroscopeRoute {
   const panel = stageIds.find(id => id === search.get("panel"));
   const runId = runs.length === 0 ? undefined : runs.length === 1 && /^[a-f0-9]{12}$/.test(runs[0] ?? "") ? runs[0] : "invalid";
   const views = search.getAll("view");
-  const view = views.length === 1 && views[0] === "tensors" ? "tensors" : undefined;
-  return { runId, step: readStep(search, "step"), compare: readStep(search, "compare"), panel, view };
+  const view = views.length === 1 ? microscopeViews.find(value => value === views[0]) : undefined;
+  const tensors = search.getAll("tensor");
+  const tensor = view === "tensors" && tensors.length === 1 && tensorName.test(tensors[0] ?? "") ? tensors[0] : undefined;
+  return { runId, step: readStep(search, "step"), compare: readStep(search, "compare"), panel, view, tensor };
 }
 
-/** Only a run, saved step numbers and known workspace views can travel in the address. */
-export function microscopeSearch({ runId, step, compare, panel, view }: MicroscopeRoute): URLSearchParams {
+/** The address holds saved-step choices, known views and bounded tensor names for catalogue lookup. */
+export function microscopeSearch({ runId, step, compare, panel, view, tensor }: MicroscopeRoute): URLSearchParams {
   const search = new URLSearchParams();
   if (runId) search.set("run", /^[a-f0-9]{12}$/.test(runId) ? runId : "invalid");
   for (const [key, value] of [["step", step], ["compare", compare]] as const) {
     if (value !== undefined) search.set(key, typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : "invalid");
   }
   if (panel) search.set("panel", panel);
-  if (view === "tensors") search.set("view", view);
+  if (view) search.set("view", view);
+  if (view === "tensors" && tensor && tensorName.test(tensor)) search.set("tensor", tensor);
   return search;
 }
 

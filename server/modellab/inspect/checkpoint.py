@@ -22,10 +22,12 @@ from modellab.inspect import checkpoint_decode as decode
 from modellab.inspect import checkpoint_metadata as header
 from modellab.inspect import checkpoint_optimiser as optim
 from modellab.inspect import checkpoint_tensors as tensors
+from modellab.inspect.checkpoint_inputs import BatchSettings, SavedInputSource, SplitEvidence, TrainingInputs
 from modellab.inspect.checkpoint_tensors import MAX_WINDOW
 from modellab.kinds.gpt_kind import GPTAdapter, checkpoint_changed
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.ngram.store import checked_tokeniser
+from modellab.tokenisers.store import ReadyTokeniser
 from modellab.training.loop import model_config, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStore
 
@@ -299,7 +301,7 @@ def _bytes(store, selected):
         return raw
 
 
-def _manifest(selected: _Selection, saved: dict) -> tuple[Manifest, GPT]:
+def _manifest(selected: _Selection, saved: dict) -> tuple[Manifest, GPT, ReadyTokeniser]:
     run, step = selected.run, selected.request.step
     evidence = run.config["input_evidence"]
     raw = verify_step_inputs(saved, run, step, evidence)
@@ -359,16 +361,32 @@ def _manifest(selected: _Selection, saved: dict) -> tuple[Manifest, GPT]:
                         TrainingSettings.model_validate(config),
                         TokeniserIdentity(evidence["tokeniser_id"], tokeniser.type, evidence["tokeniser_sha256"]),
                         capabilities)
-    return manifest, schema
+    return manifest, schema, ReadyTokeniser(manifest.tokeniser.id, raw, manifest.tokeniser.sha256, tokeniser)
+
+
+@contextmanager
+def _checked_archive(store, selected):
+    try:
+        checked = decode.metadata(_bytes(store, selected))
+        manifest, schema, tokeniser = _manifest(selected, checked.metadata)
+        _recheck(store, selected)
+        yield checked, manifest, schema, tokeniser
+    except (OSError, LabError) as error:
+        # A disappeared/changed source after selection is stale, even when the
+        # intermediate read encountered a format or filesystem error.
+        _recheck(store, selected)
+        if (selected.request.expected_revision is not None and isinstance(error, LabError)
+                and error.code in {"checkpoint_unreadable", "input_evidence_mismatch"}):
+            raise checkpoint_changed(selected.request.step) from error
+        raise
+    except (TypeError, ValueError, AttributeError, OverflowError, RecursionError) as error:
+        raise decode.unreadable() from error
 
 
 def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observation], T],
              include_optimiser: bool) -> T:
-    try:
-        checked = decode.metadata(_bytes(store, selected))
+    with _checked_archive(store, selected) as (checked, manifest, schema, tokeniser):
         metadata = checked.metadata
-        manifest, schema = _manifest(selected, metadata)
-        _recheck(store, selected)
         inspect_optimiser = include_optimiser and manifest.format == "checkpoint"
         if inspect_optimiser:
             weights, raw_optimiser = decode.cpu_weights_and_optimiser(checked)
@@ -383,39 +401,51 @@ def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observati
             optimiser, moments = optim.inspect(raw_optimiser, schema, weights, manifest.step,
                                                 manifest.settings.learning_rate, manifest.settings.weight_decay)
             del raw_optimiser
-    except (OSError, LabError) as error:
-        # A disappeared/changed source after selection is stale, even when the
-        # intermediate read encountered a format or filesystem error.
-        _recheck(store, selected)
-        if (selected.request.expected_revision is not None and isinstance(error, LabError)
-                and error.code in {"checkpoint_unreadable", "input_evidence_mismatch"}):
-            raise checkpoint_changed(selected.request.step) from error
-        raise
-    except (TypeError, ValueError, AttributeError, OverflowError, RecursionError) as error:
-        raise decode.unreadable() from error
     observation = Observation(manifest, weights, optimiser, moments)
-    del checked, weights, metadata, schema, moments
+    del checked, weights, metadata, schema, moments, tokeniser
     try:
         return measure(observation)
     finally:
         observation._close()
 
 
-def _observe(data_dir: Path, sources: tuple[Source, ...],
-            measure: Callable[[Observation], T]) -> tuple[T, ...]:
-    """Pin one or two steps of a run, measure each once, then recheck BOTH before publication.
+def _measure_inputs(store: RunStore, selected: _Selection, measure: Callable[[TrainingInputs], T],
+                    include_batch_rng: bool) -> T:
+    with _checked_archive(store, selected) as (checked, manifest, schema, tokeniser):
+        recorded = selected.run.config
+        config = checked.metadata["config"]
+        saved_settings = manifest.settings
+        run_settings = TrainingSettings.model_validate(recorded)
+        location = config.get("token_location_id", "local")
+        if (not isinstance(location, str) or not re.fullmatch(r"local|[a-f0-9]{32}", location)
+                or recorded.get("token_location_id", "local") != location
+                or any(getattr(saved_settings, key) != getattr(run_settings, key)
+                       for key in ("seed", "steps", "batch_size", "sampling"))):
+            raise mismatch("The run and saved step do not share the same batch and input settings.")
+        source = SavedInputSource(manifest.run_id, manifest.step, manifest.revision, manifest.format)
+        evidence = recorded["input_evidence"]
+        train, val = (SplitEvidence(entry["tokens"], entry["text_sha256"], entry["ids_sha256"])
+                      for entry in (evidence["splits"]["train"], evidence["splits"]["val"]))
+        rng = decode.cpu_batch_rng(checked) if include_batch_rng and source.format == "checkpoint" else None
+        inputs = TrainingInputs(source, tokeniser, evidence["dataset_id"], evidence["dataset_fingerprint"],
+                                recorded["trained_on"]["dataset_private"], location, train, val,
+                                BatchSettings(saved_settings.batch_size, manifest.architecture.block_size,
+                                              saved_settings.steps, saved_settings.sampling, saved_settings.seed,
+                                              manifest.architecture.use_causal_mask), rng)
+    del checked, manifest, schema
+    return measure(inputs)
 
-    A callback may retain its immutable manifest or bounded values. It must not
-    publish intermediate results. The observation loses its tensors on return.
-    """
+
+def _observe_selected(data_dir: Path, sources: tuple[Source, ...],
+                      measure: Callable[[RunStore, _Selection, Source], T]) -> tuple[T, ...]:
+    """Pin one or two states, measure each once, then recheck both before publication."""
     if not 1 <= len(sources) <= 2:
         raise ValueError("Select one or two saved steps.")
     try:
         store = RunStore(data_dir)
         with storage.transfer_lock:
             selected = tuple(_select(store, source.run_id, source.request) for source in sources)
-        values = tuple(_measure(store, item, measure, source.include_optimiser)
-                       for item, source in zip(selected, sources, strict=True))
+        values = tuple(measure(store, item, source) for item, source in zip(selected, sources, strict=True))
         with storage.transfer_lock:
             for item in selected:
                 _recheck(store, item)
@@ -441,6 +471,12 @@ def _observe(data_dir: Path, sources: tuple[Source, ...],
                        "Check that its storage is connected and readable.", status=503) from error
 
 
+def _observe(data_dir: Path, sources: tuple[Source, ...],
+             measure: Callable[[Observation], T]) -> tuple[T, ...]:
+    return _observe_selected(data_dir, sources,
+                             lambda store, selected, source: _measure(store, selected, measure, source.include_optimiser))
+
+
 @contextmanager
 def admission():
     """Refuse immediately, including on the HTTP event loop before worker dispatch."""
@@ -458,3 +494,24 @@ def observe(data_dir: Path, sources: tuple[Source, ...],
     """Synchronously admit and measure one or two exact steps, including across runs."""
     with admission() as admitted:
         return admitted(data_dir, sources, measure)
+
+
+def _observe_inputs(data_dir: Path, source: Source, measure: Callable[[TrainingInputs], T], *,
+                    include_batch_rng: bool = False) -> T:
+    result, = _observe_selected(data_dir, (source,), lambda store, selected, _:
+                                _measure_inputs(store, selected, measure, include_batch_rng))
+    return result
+
+
+@contextmanager
+def input_admission():
+    """Reserve the shared reader before dispatching an inputs-only observation."""
+    with admission():
+        yield _observe_inputs
+
+
+def observe_inputs(data_dir: Path, source: Source, measure: Callable[[TrainingInputs], T], *,
+                   include_batch_rng: bool = False) -> T:
+    """Read an exact saved GPT's inputs without materialising model or optimiser tensors."""
+    with input_admission() as admitted:
+        return admitted(data_dir, source, measure, include_batch_rng=include_batch_rng)

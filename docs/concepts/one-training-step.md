@@ -33,6 +33,114 @@ flowchart TD
 **One step** runs the lab’s training functions on a copy in memory. It also scores
 the same batch after the update so you can see the change from that update.
 
+## Where the expected next piece comes from
+
+**The text supplies the answer.** For next-token training, the software takes a
+stretch of real text, turns it into IDs with the saved tokeniser, then makes two
+almost identical rows. The second row starts one piece later. That later piece
+is the answer to check at each position. Nobody needs to write a separate label
+for every piece. This is called **self-supervised learning**.
+
+Here is a small **illustration**, using a character tokeniser that already knows
+`c`, `a` and `t`. The IDs below are made-up labels for this diagram; the app shows
+your saved tokeniser's actual IDs. A BPE tokeniser may cut this same word into
+different pieces, so its rows can have different lengths.
+
+```mermaid
+flowchart TD
+  accTitle: The source text supplies both the question and its answer
+  accDescr: The illustrative text cat becomes three character tokens with example IDs. Inputs use the first two tokens, while targets use the last two. At the first position the model sees c and must predict a. At the second it sees c a and must predict t.
+  S["Text: cat"] --> T["Tokeniser: c · a · t"]
+  T --> I["Example IDs: 7 · 3 · 12"]
+  I --> X["Inputs X: 7 · 3"]
+  I --> Y["Targets Y: 3 · 12"]
+  X --> Q1["Position 0: see c"]
+  X --> Q2["Position 1: see c a"]
+  Y --> A1["Expected next piece: a"]
+  Y --> A2["Expected next piece: t"]
+  Q1 -. "check prediction against" .-> A1
+  Q2 -. "check prediction against" .-> A2
+```
+
+| Prediction position | Input at this position | Earlier input it may also use | Expected next piece |
+| --- | --- | --- | --- |
+| 0 | `c` | Nothing earlier in this window | `a` |
+| 1 | `a` | `c` | `t` |
+
+**Why keep the last extra token?** Two input positions need two expected answers.
+The extra `t` supplies the second answer. A window with `T` input positions needs
+`T + 1` consecutive source tokens to make both rows. The final target is still
+in the original text even though it is outside that window's input row.
+
+### Why the model cannot simply read the answer
+
+The training software knows both rows. The prediction part of this GPT receives
+only the input row. Its **causal attention mask** also prevents an earlier
+position from looking at later positions within that row. In this illustration,
+the prediction at `c` must not look ahead at the input `a`, because `a` is the
+very answer it is being asked to predict.
+
+| Position making a prediction | May use input `c` | May use input `a` |
+| --- | --- | --- |
+| `c` at position 0 | Yes | No: later input |
+| `a` at position 1 | Yes | Yes: current input |
+
+The computer can calculate both positions together. The mask controls which
+information they can use; it does not require training to run one character at
+a time. Targets are used afterwards to calculate loss. That loss supplies the
+signal for changing weights.
+
+The lab has a deliberate **Break it** setting that disables the causal mask.
+With the causal mask disabled, earlier positions can use later input pieces. A low
+training loss can then be misleading: the model had information that a
+left-to-right generator would not have at that position. An inspector must show
+the saved setting, rather than draw the usual triangle for every model.
+
+### Why put several windows in a batch?
+
+One window is a short practice sequence. A **batch** groups several windows so
+the computer can process them together before one optimiser update. Each row
+has its own one-position-shifted answers. The rows do not attend to one another.
+
+```mermaid
+flowchart LR
+  accTitle: Several practice windows contribute to one update
+  accDescr: Two independent source windows each produce an input row and a target row. The model predicts at all input positions, compares the predictions with their own target rows, averages the losses and makes one update.
+  S1["Source window 1: T + 1 pieces"] --> R1["Input row 1 and target row 1"]
+  S2["Source window 2: T + 1 pieces"] --> R2["Input row 2 and target row 2"]
+  R1 --> P["Predict at every input position"]
+  R2 --> P
+  P --> L["Check each prediction against its own target"]
+  L --> M["Average the position losses"]
+  M --> U["One optimiser update"]
+```
+
+For example, a batch of two windows with four input positions each checks eight
+next-piece predictions. The notation **B × T** says exactly that: **B** windows,
+each with **T** input positions. It counts prediction positions, not unique
+words or newly learned facts. The same source passage may appear in several
+sampled windows.
+
+### What changes between training, validation and generation?
+
+| Activity | Where the expected answer comes from | Change the weights? |
+| --- | --- | --- |
+| Training | The next piece in the training split | Yes, after the batch loss and gradients are calculated. |
+| Validation | The next piece in the held-back split | No. Measure the predictions using the current weights. |
+| Generating a reply | There is no supplied correct next piece | No. Select a predicted piece, append it to the input and predict again. |
+
+During this form of training, later positions receive the real earlier pieces
+from the text, rather than a chain of the model's own guesses. This is often
+called **teacher forcing**. During generation, a selected output becomes part
+of the next input. That difference helps explain why a model can score better
+on prepared examples yet still make mistakes in a long generated answer.
+
+A selected excerpt is useful for learning the shift. It is not automatically a
+record of a batch used during training. Exact batch claims need the saved input
+stream, sampling rule and relevant random state. In particular, re-encoding a
+short BPE excerpt can produce different boundary pieces from the original full
+stream. Keep the displayed evidence label with the numbers you are interpreting.
+
 ## What changes, and what stays fixed?
 
 A **parameter**, also called a weight, is an adjustable number inside the model.

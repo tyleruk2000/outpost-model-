@@ -4,6 +4,7 @@ import { ApiError } from "../../../api/client";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
 import { guideHref } from "../../guides/guideSlugs";
+import { microscopeSearch } from "../paths";
 import { useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { TensorReadout } from "./TensorReadout";
 import { downloadWindow, readCatalogue, readWindow, type ExportFormat, type TensorArray,
@@ -12,7 +13,7 @@ import "./tensors.css";
 
 const PAGE_SIZE = 24;
 const REOPEN_CODES = new Set(["checkpoint_changed", "checkpoint_not_found", "checkpoint_revision_unavailable", "tensor_identity_mismatch"]);
-type PanelActions = { onReopen: (step: number) => void; onPrivateRefusal?: (value: true) => void };
+type PanelActions = { onReopen: (step: number) => void; onPrivateRefusal?: (value: true) => void; requestedTensor?: string };
 type PanelProps = PanelActions & { pair: MicroscopeSelectionPair };
 
 function needsReopen(error: unknown) {
@@ -269,7 +270,7 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelPr
   </>;
 }
 
-function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal }: PanelProps) {
+function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor }: PanelProps) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ catalogue: TensorCatalogue; raw: string }>();
   const [error, setError] = useState<unknown>();
@@ -301,7 +302,15 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal }: PanelProps) {
 
   if (error) return <TensorError error={error} pair={pair} onReopen={onReopen} retry={retry} />;
   if (!result) return <Loading label="Reading the tensor catalogue" />;
-  const first = result.catalogue.tensors[0];
+  const first = requestedTensor ? result.catalogue.tensors.find(tensor =>
+    tensor.name === requestedTensor || tensor.aliases.includes(requestedTensor)) : result.catalogue.tensors[0];
+  if (!first && requestedTensor) {
+    const search = microscopeSearch({
+      runId, step, compare: pair.comparison?.step, view: "tensors",
+    });
+    return <Empty title="Requested tensor unavailable" hint="This saved build does not include the linked array."
+      action={<Link to={`/microscope?${search}`}>Browse saved tensors</Link>} />;
+  }
   if (!first) return <Empty title="No saved tensors" hint="Choose another saved model to inspect its weights." />;
   return <>
     <Windows catalogue={result.catalogue} first={first} pair={pair} onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} />
@@ -316,7 +325,7 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal }: PanelProps) {
 export function TensorPanel(actions: PanelActions) {
   const id = useId();
   const pair = useMicroscopeSelection();
-  const key = pair && JSON.stringify([pair.primary, pair.comparison]);
+  const key = pair && JSON.stringify([pair.primary, pair.comparison, actions.requestedTensor]);
   return <section className="tensor-panel" aria-labelledby={id}>
     <div>
       <h2 id={id}>Saved tensors</h2>

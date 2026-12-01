@@ -153,7 +153,7 @@ flowchart LR
 | What was actually saved? | Open a dataset's **View data** tab. Browse the training text and the held-back validation text. Creating a dataset prepares examples; it does not train a model. |
 | Why are tokens sometimes letters? | Start with **Learning path → Text and tokenisation → Run lesson**. Follow the real pair counts and joins, then compare `hello` and `heloo` with Character and Byte-pair. On a saved tokeniser, edit **Try it**. Character tokenisers use individual characters; byte-pair tokenisers can join frequent pieces. **View dataset as tokens** uses that tokeniser on a page of the saved text. |
 | What does “parameters” mean? | Read the definition beside the count on **Train**, then follow **What are parameters?** to a diagram showing how adjustable numbers change a calculation. The guide links to actual saved weights. |
-| What are layers, and what changes during training? | Choose a dataset, tokeniser and preset on **Train**. Its diagram follows an illustrative input through the model. Open **Look inside one layer** or **Follow one training step**, then use a run's real one-step view to inspect actual calculations. |
+| What are layers, and what changes during training? | Open **Model microscope → Architecture** for a saved model. Follow its actual layers, open a component and inspect its named arrays. **Training data and targets** shows the real input/answer pairs. **Train** also has an illustrative preview before a model exists. |
 | Is training improving its predictions? | Open **Runs**, then choose an individual run. Its loss chart compares prediction penalties on practice text and held-back text. Read samples too; a lower loss does not establish factual accuracy. |
 | What actually changes during training? | Open **Train → Short training experiment**. Keep a saved dataset and its tokeniser fixed while a real CPU model makes 24 updates. Compare its actual saved starting weights with steps 12 and 24: identical input IDs, changed next-piece chances, one learned number, matched losses and recorded samples. |
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
@@ -179,6 +179,50 @@ This authored CPU run has an actual starting checkpoint at step 0, a weights-onl
 snapshot at step 2 and a final full checkpoint at step 3. The screenshot compares
 0 and 3. The workspace's summary describes those saved files; use its separately
 labelled Explore links to follow a prompt's calculation through the model.
+
+### Follow your text into the training questions
+
+In **Model microscope → Training data and targets**, choose a readable text
+example, a verified saved token-stream window or the next batch from an eligible
+full save. Coloured input and target rows show the one-piece shift. Move between
+positions to see which earlier pieces are visible and which next piece supplies
+the expected answer. The source text itself supplies these answers.
+
+![Actual training input and target rows, with the visible prefix and expected next piece highlighted](docs/screenshots/training-targets-dark.png)
+
+This authored Character-tokeniser run has a saved batch of six rows by 32 input
+positions. The inspector displays four rows by 24 positions at once. At the
+selected third position, the visible pieces are `d`, `s` and a space; the next
+piece in this real stream is `f`, ID 22. Windows can start partway through a word.
+The view describes the actual causal-mask setting and provides exact ID tables.
+It reproduces an input from saved state without updating the model.
+
+The evidence labels distinguish a newly encoded excerpt from actual saved IDs
+and from a reproduced next batch. Missing historical inputs remain unavailable.
+Read [where the answers come from](docs/concepts/one-training-step.md#where-the-expected-next-piece-comes-from)
+or run [the training-input terminal lesson](docs/inspect-training-inputs.md).
+[Light-theme view](docs/screenshots/training-targets-light.png).
+
+### Open the actual model structure
+
+**Model microscope → Architecture** draws the selected saved model's components
+and connections. Zoom, pan or expand the map, then open a component to learn its
+purpose, input/output sizes and weight arrays. Its links open the corresponding
+named array in Saved tensors. A component list provides the same access by keyboard.
+
+![A real saved model with two transformer layers, two heads per layer and its verified parameter counts](docs/screenshots/model-architecture-dark.png)
+
+This authored model has two layers, two heads per layer, 64 values per token
+representation and 106,240 unique parameters. Its parameter arrays occupy
+424,960 bytes; running or training it needs additional memory. Help beside those
+figures explains the difference. Shared arrays count once. Other saved builds
+show their own layer count and switches, including stored arrays that are unused
+when a branch is disabled. The map describes structure; prompt-specific values
+are calculated separately.
+
+Follow [the architecture and numerical inspection guide](docs/inspect-model-numbers.md#start-with-the-architecture-map)
+for definitions and a terminal command that prints the same saved build and
+array catalogue. [Light-theme view](docs/screenshots/model-architecture-light.png).
 
 ### Inspect the numbers inside a model
 

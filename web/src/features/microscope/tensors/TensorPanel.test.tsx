@@ -128,3 +128,29 @@ describe("saved tensor panel", () => {
     expect(onReopen).toHaveBeenCalledWith(0);
   });
 });
+
+describe("saved tensor links", () => {
+  function open(requestedTensor: string) {
+    const fetch = fakeFetch({ [`POST ${base}/catalogue`]: { body: catalogue } });
+    render(<MemoryRouter>
+      <MicroscopeSelectionContext.Provider value={{ primary, comparison }}>
+        <TensorPanel onReopen={vi.fn()} requestedTensor={requestedTensor} />
+      </MicroscopeSelectionContext.Provider>
+    </MemoryRouter>);
+    return fetch;
+  }
+
+  it("selects the linked exact tensor and waits for a deliberate value read", async () => {
+    const fetch = open("ln_f.weight");
+    expect(await screen.findByRole("combobox", { name: "Tensor" })).toHaveValue("ln_f.weight");
+    expect(screen.getByRole("button", { name: "Show values" })).toBeEnabled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("identifies a missing linked tensor and preserves the verified pair on the browse link", async () => {
+    open("pos_emb.weight");
+    expect(await screen.findByRole("heading", { name: "Requested tensor unavailable" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Show values" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse saved tensors" })).toHaveAttribute("href", `/microscope?run=${id}&step=0&compare=3&view=tensors`);
+  });
+});

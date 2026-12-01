@@ -1918,3 +1918,34 @@ The number of optimiser updates recorded for one parameter's saved state. AdamW
 uses this counter in its correction factors. Before a parameter has received an
 update, its moment arrays and counter may not have been created yet. The inspector
 shows that absence rather than inventing saved zeros.
+
+### Self-supervised learning
+
+Training where the examples themselves supply the answers used to check the
+model. For this lab's next-token training, the next piece in the original text
+is the expected answer at each position. No person needs to label each piece
+separately. The model still receives a definite target and loss; it is not
+learning without a checking signal. See [where the answers come from](concepts/one-training-step.md#where-the-expected-next-piece-comes-from).
+
+### Teacher forcing
+
+Training a sequence model using the actual preceding pieces from the examples
+as input, rather than replacing them with its own generated guesses. This lab's
+GPT next-token loss checks the predictions against shifted target IDs. During
+text generation, selected model outputs instead become part of the next input.
+See [one training step](concepts/one-training-step.md#what-changes-between-training-validation-and-generation).
+
+### Target
+
+The expected answer used to check a prediction. In next-token training, the target
+at a position is the next token ID from the prepared source sequence. Inputs and
+targets are separate arrays; the GPT uses targets to calculate loss, rather than
+as extra input to its prediction layers. See [input and target rows](concepts/one-training-step.md#where-the-expected-next-piece-comes-from).
+
+### Joint projection
+
+In this GPT's attention layer, one learned linear operation produces the query,
+key and value coordinates together. The result is split into those three groups,
+then into attention heads. Their rows belong to shared parameter arrays; a head
+is not an additional separately stored copy of the whole projection. See
+[attention](concepts/attention.md).

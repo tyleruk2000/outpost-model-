@@ -15,6 +15,38 @@ flowchart LR
   W --> E["JSON, CSV or NumPy export"]
 ```
 
+## Start with the architecture map
+
+Open **Model microscope → Architecture** to see how the selected saved model
+connects its components. This map uses the saved build and its verified array
+catalogue. Its layer count, widths, heads and switched-off parts can differ
+between models. Selecting a component opens its purpose, input/output sizes,
+parameter count and links to the arrays that belong to it.
+
+A **layer** is a group of calculations. A transformer layer contains attention
+and, when enabled, a feed-forward branch. **Attention heads** process different
+sets of coordinates in parallel within that layer. They are not separate models.
+An input sequence passes through the layers in order; the layer layout stays
+fixed while training changes the numbers inside its active parameter arrays.
+
+| Figure in the map | What is counted | What it is not |
+| --- | --- | --- |
+| Values per token | The width of each temporary token representation. | The number of tokens in the input. |
+| Unique parameters | Stored adjustable numbers, counting a shared array once. | Words, facts or training examples. |
+| Weight data | Bytes occupied by those parameter arrays in their saved data type. | The whole memory required by training or inference. |
+| Array shape | The size along each axis, such as vocabulary rows by embedding columns. | A measurement of how useful those values are. |
+
+The output projection can share the input embedding table. Both roles then link
+to the same saved array; they do not double its storage. Some deliberate
+**Break it** configurations keep a stored array whose operation is skipped.
+The map labels that state instead of drawing an active path through it.
+
+Use **Fit map** after zooming or panning, or open **Expand map**. The component
+list gives the same relationships without needing to drag a diagram. The
+terminal programme below prints the saved build and array catalogue that underlie
+these figures. Opening the map does not run a prompt through the model;
+input-dependent attention and hidden values are separate observations.
+
 ## What the grid means
 
 A **tensor** is an array. A matrix has rows and columns. For example, an embedding
@@ -115,6 +147,12 @@ def source(step):
 start = source(0)
 later = source(12)
 catalogue = lab.request("/api/model-tensors/catalogue", {"primary": start})
+print("Saved architecture:", json.dumps(catalogue["manifest"]["architecture"], indent=2))
+print("Named parameter arrays:")
+for tensor in catalogue["tensors"]:
+    print(tensor["name"], "shape", tensor["shape"],
+          "values", tensor["elements"], "bytes", tensor["payload_bytes"],
+          "shared names", tensor["aliases"])
 entry = next(t for t in catalogue["tensors"] if t["name"] == "tok_emb.weight")
 print("Tensor:", entry["name"], "Shape:", entry["shape"])
 

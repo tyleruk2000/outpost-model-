@@ -7,6 +7,7 @@ import type { RunInfo } from "../../api/types";
 import { appRoutes } from "../../app/routes";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
+import { catalogueFixture } from "./architecture/architectureFixtures";
 
 const id = "0123456789ab";
 const otherId = "123456789abc";
@@ -401,4 +402,56 @@ describe("the microscope route", () => {
     expect(within(lesson).getByText(/The entry may have changed/)).toBeVisible();
     expect(await screen.findByRole("link", { name: "Open tokeniser catalogue entry" })).toHaveAttribute("href", "/tokenisers/authored-tokeniser");
   });
+});
+
+describe("the architecture route", () => {
+  it("offers the architecture link from verified model stages and retains the exact steps", async () => {
+    const user = userEvent.setup();
+    setup(`${route}&step=0&compare=3&panel=layers`, [run()], undefined, {
+      "POST /api/model-tensors/catalogue": { status: 503, body: { error: { code: "inspection_busy", message: "Still waiting for the catalogue." } } },
+    });
+    const stage = await screen.findByRole("tabpanel", { name: "Transformer layers" });
+    const open = await within(stage).findByRole("link", { name: "Inspect this architecture" });
+    expect(open).toHaveAttribute("href", `${route}&step=0&compare=3&panel=layers&view=architecture`);
+    await user.click(open);
+    expect(await screen.findByRole("link", { name: "Architecture", current: "page" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Model architecture" })).toBeVisible();
+    expect(await screen.findByText("Still waiting for the catalogue.")).toBeVisible();
+  });
+
+  it("does not mount an architecture panel when the requested comparison disappeared", async () => {
+    const { fetch } = setup(`${route}&step=0&compare=8&view=architecture`, [run()]);
+    expect(await screen.findByRole("heading", { name: "Requested comparison unavailable" })).toBeVisible();
+    await screen.findByRole("region", { name: "Saved model state" });
+    expect(screen.queryByRole("heading", { name: "Model architecture" })).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/model-tensors/"))).toBe(false);
+  });
+
+  it.each(["unknown.weight", "blocks.12.attn.qkv.weight"])(
+    "keeps the requested array %s through verified catalogue lookup",
+    async tensorName => {
+      const catalogue = catalogueFixture();
+      catalogue.manifest.revision = revision(0);
+      const search = `?run=${id}&step=0&view=tensors&tensor=${tensorName}`;
+      const { router, fetch } = setup(`/microscope${search}`, [run()], undefined, {
+        "POST /api/model-tensors/catalogue": { body: catalogue },
+      });
+      expect(await screen.findByRole("heading", { name: "Requested tensor unavailable" })).toBeVisible();
+      expect(router.state.location.search).toBe(search);
+      expect(screen.queryByRole("combobox", { name: "Tensor" })).not.toBeInTheDocument();
+      expect(fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/model-tensors/")).map(([url]) => url))
+        .toEqual(["/api/model-tensors/catalogue"]);
+    },
+  );
+});
+
+it("loads the targets workspace only after its saved state is verified", async () => {
+  const requested = pending();
+  const { fetch } = setup(`${route}&step=0&view=targets&tensor=head.weight`, [run()], () => requested.reply);
+  expect(await screen.findByRole("link", { name: "Training data and targets", current: "page" }))
+    .toHaveAttribute("href", `${route}&step=0&view=targets`);
+  expect(screen.queryByRole("heading", { name: "Training data and targets" })).not.toBeInTheDocument();
+  await act(() => requested.resolve({ body: saved(0) }));
+  expect(await screen.findByRole("heading", { name: "Training data and targets" })).toBeVisible();
+  expect(fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/model-tensors/"))).toHaveLength(0);
 });

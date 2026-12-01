@@ -50,11 +50,12 @@ function SavedEvidence({ stage, manifest, run }: { stage: StageId; manifest: Mod
   </div>;
 }
 
-export function ProcessDiagram({ stage, onChange, manifest, run }: {
+export function ProcessDiagram({ stage, onChange, manifest, run, architecturePath }: {
   stage: StageId;
   onChange: (stage: StageId) => void;
   manifest?: ModelManifest;
   run?: RunInfo;
+  architecturePath?: string;
 }) {
   const base = useId();
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -103,6 +104,7 @@ export function ProcessDiagram({ stage, onChange, manifest, run }: {
           <div><dt>What changes</dt><dd>{lesson.fixed}</dd></div>
         </dl>
         {manifest && run && <SavedEvidence stage={stage} manifest={manifest} run={run} />}
+        {stage === "layers" && architecturePath && <Link to={architecturePath}>Inspect this architecture</Link>}
         <details className="microscope-details" key={stage}>
           <summary>Before training, during training and at inference</summary>
           <dl className="microscope-stage__phases">

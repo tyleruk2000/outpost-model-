@@ -1,0 +1,333 @@
+.architecture-panel {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+
+.architecture-panel :is(h2, h3, p) {
+  margin: 0;
+}
+
+.architecture-panel p {
+  color: var(--ink-2);
+}
+
+.architecture-panel__intro h2 {
+  margin-block-end: var(--space-1);
+  font-size: var(--text-xl);
+}
+
+.architecture-metrics {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.architecture-metrics > div {
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.architecture-metrics dt,
+.architecture-component__facts dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.architecture-metrics dt:not(.context-help-row) {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--space-7);
+}
+
+.architecture-metrics dd,
+.architecture-component__facts dd {
+  margin: 0;
+}
+
+.architecture-metrics dd {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.architecture-map {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.architecture-map__tools,
+.architecture-dialog__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.architecture-map__zoom {
+  padding-inline: var(--space-2);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.architecture-map__expand,
+.architecture-dialog__header button {
+  margin-inline-start: auto;
+}
+
+.architecture-map__viewport {
+  min-inline-size: 0;
+  max-block-size: min(28rem, 62vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-sunken);
+  background-image: radial-gradient(var(--line-2) var(--line-width), transparent var(--line-width));
+  background-size: var(--space-5) var(--space-5);
+  cursor: grab;
+}
+
+.architecture-map__viewport:active {
+  cursor: grabbing;
+}
+
+.architecture-map__sizer {
+  position: relative;
+  overflow: clip;
+}
+
+.architecture-map__flow {
+  display: flex;
+  align-items: center;
+  inline-size: max-content;
+  box-sizing: border-box;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-6) var(--space-5);
+  list-style: none;
+  transform-origin: top left;
+}
+
+.architecture-map__stage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.architecture-map__node {
+  min-inline-size: 7.25rem;
+  min-block-size: 5rem;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  justify-items: start;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-control-on-wash);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink-1);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.architecture-map__node:hover {
+  background: var(--surface-hover);
+}
+
+.architecture-map__node strong {
+  color: var(--accent-ink);
+  font-size: var(--text-md);
+}
+
+.architecture-map__node > span {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.architecture-map__block {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-start: var(--space-1);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.architecture-map__shortcut {
+  padding-inline-start: var(--space-3);
+  color: var(--accent-ink);
+}
+
+.architecture-map__arrow {
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+}
+
+.architecture-map__hint {
+  font-size: var(--text-sm);
+}
+
+.architecture-dialog {
+  inline-size: min(var(--content-max), calc(100% - var(--space-6)));
+  max-block-size: calc(100% - var(--space-6));
+  box-sizing: border-box;
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  color: var(--ink-1);
+}
+
+.architecture-dialog[open] {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.architecture-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink-1) 60%, transparent);
+}
+
+.architecture-components {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.architecture-components__list {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+}
+
+.architecture-components--nested {
+  padding-inline-start: var(--space-2);
+  border-inline-start: var(--line-width) solid var(--line-1);
+}
+
+.architecture-component,
+.architecture-help {
+  min-inline-size: 0;
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.architecture-component > summary,
+.architecture-help > summary {
+  min-block-size: var(--space-7);
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-4);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.architecture-component > summary:hover,
+.architecture-help > summary:hover {
+  background: var(--surface-hover);
+}
+
+.architecture-component[open] > summary {
+  border-block-end: var(--line-width) solid var(--line-1);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.architecture-component > summary small {
+  margin-inline-start: var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.architecture-component__content {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.architecture-component__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.architecture-component__coordinates,
+.architecture-arrays {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.architecture-component__coordinates ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-arrays {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  list-style: none;
+}
+
+.architecture-array {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: start;
+  color: var(--ink-2);
+}
+
+.architecture-array code {
+  color: var(--ink-1);
+}
+
+.architecture-array summary {
+  cursor: pointer;
+}
+
+.architecture-array__metadata {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+
+.architecture-help :is(p, ul) {
+  margin: var(--space-3) var(--space-4);
+}
+
+@media (max-width: 37rem) {
+  .architecture-panel {
+    padding: var(--space-4);
+  }
+
+  .architecture-map__expand {
+    margin-inline-start: 0;
+  }
+
+  .architecture-component > summary,
+  .architecture-component__content {
+    padding-inline: var(--space-2);
+  }
+
+  .architecture-array {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

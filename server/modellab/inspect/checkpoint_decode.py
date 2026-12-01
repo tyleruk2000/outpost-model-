@@ -20,6 +20,7 @@ from modellab.inspect import checkpoint_metadata as header
 MAX_FILE_BYTES = 96 * 1024**2
 MAX_METADATA_BYTES = header.MAX_METADATA_BYTES
 MAX_RECORDS = 1024
+MAX_BATCH_RNG_BYTES = 16 * 1024
 _RECORD = re.compile(r"[^/]+/(data/[0-9]+|data\.pkl|byteorder|version|\.format_version|\.storage_alignment|\.data/serialization_id)")
 
 
@@ -166,3 +167,25 @@ def cpu_weights(checked: CheckedArchive) -> dict[str, torch.Tensor]:
 def cpu_weights_and_optimiser(checked: CheckedArchive) -> tuple[dict[str, torch.Tensor], object]:
     """Opt in to checking AdamW's mapping. Keep RNG and other saved objects out of the view."""
     return _cpu_load(checked, include_optimiser=True)
+
+
+def cpu_batch_rng(checked: CheckedArchive) -> bytes | None:
+    """Read only the contiguous uint8 state preflight associated with the saved CPU generator."""
+    state = checked.metadata.get("batch_rng")
+    # The metadata parser already requires an offset of zero, a contiguous
+    # stride and a tensor whose shape owns its entire storage.
+    if (not isinstance(state, header.Tensor) or state.storage.item_bytes != 1
+            or state.shape != (state.storage.elements,) or not 1 <= state.storage.elements <= MAX_BATCH_RNG_BYTES):
+        return None
+    leaf = f"data/{state.storage.key}"
+    name = next((member for member in checked.members if member.split("/", 1)[1] == leaf), None)
+    if name is None:
+        raise unreadable()
+    try:
+        with zipfile.ZipFile(io.BytesIO(checked.data)) as archive, archive.open(name) as stream:
+            raw = stream.read(state.storage.elements + 1)
+        if len(raw) != state.storage.elements:
+            raise unreadable()
+        return raw
+    except (EOFError, OSError, ValueError, zipfile.BadZipFile) as error:
+        raise unreadable() from error

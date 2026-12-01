@@ -72,6 +72,11 @@ GLOBAL_RNG_LOCK = threading.RLock()
 
 
 # [excerpt: get_batch]
+def batch_starts(tokens: int, batch_size: int, block_size: int, generator: torch.Generator) -> Tensor:
+    """Draw the random split offsets for a batch with room for every final target."""
+    return torch.randint(0, tokens - block_size, (batch_size,), generator=generator)  # (B,)
+
+
 def get_batch(
     ids: Tensor | TokenSource,
     batch_size: int,
@@ -91,7 +96,7 @@ def get_batch(
     # for the last target. Random starts mean the model sees the text in a different
     # order every time, rather than memorising one fixed sequence of batches.
     if starts is None:
-        starts = torch.randint(0, len(ids) - block_size, (batch_size,), generator=generator)  # (B,)
+        starts = batch_starts(len(ids), batch_size, block_size, generator)  # (B,)
     inputs = torch.stack([ids[start : start + block_size] for start in starts])  # (B, T)
     targets = torch.stack([ids[start + 1 : start + 1 + block_size] for start in starts])  # (B, T)
     return inputs, targets
