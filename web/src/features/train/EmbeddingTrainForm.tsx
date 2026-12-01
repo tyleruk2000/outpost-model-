@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { KindInfo, SettingField } from "../../api/types";
-import { formatBytes, formatCount } from "../../components/format";
+import { formatCount } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { catalogueKey, corpusApi, volatileReads, type Detail } from "../embeddings/api";
@@ -15,6 +15,7 @@ import { useDebounced } from "../tokenisers/useDebounced";
 import { parseField } from "./form";
 import { estimateQuery } from "./queries";
 import type { EncoderAdmission } from "./EncoderAdmission";
+import { DiskEstimateLine, MemoryEstimate } from "./MemoryEstimate";
 import { ordinal, queuePlace, shortId } from "./queue";
 import { SettingRow } from "./SettingRow";
 import "../embeddings/corpus.css";
@@ -155,10 +156,15 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
       {settled === encoded && !!encoded && estimate.isFetching && <Loading label="Fitting the training character table and estimating storage" />}
       {settled === encoded && !!encoded && estimate.isError && <ErrorState error={estimate.error} retry={() => void estimate.refetch()} />}
       {settled === encoded && !!encoded && estimate.data && <div className="corpus-stack scratch-inset">
-        <strong>Fitted input and storage estimate</strong>
+        <strong>Fitted input and model estimate</strong>
         {estimate.data.embedding_input_evidence && <FitSummary evidence={estimate.data.embedding_input_evidence} />}
         {estimate.data.parameters !== null && <p>{formatCount(estimate.data.parameters)} adjustable numbers.</p>}
-        {estimate.data.disk && <p>Estimated {formatBytes(estimate.data.disk.total_bytes)} for {estimate.data.disk.checkpoints} full checkpoints, including update 0.</p>}
+        {estimate.data.memory ? <MemoryEstimate memory={estimate.data.memory} disk={estimate.data.disk} kind="embedding" /> : (
+          <>
+            <p className="estimate__note">A memory breakdown is unavailable for these settings.</p>
+            {estimate.data.disk && <DiskEstimateLine disk={estimate.data.disk} kind="embedding" />}
+          </>
+        )}
       </div>}
       <div className="corpus-actions">
         <button type="submit" className="button button--primary" disabled={!canStart}>

@@ -117,13 +117,15 @@ class TrainInputs:
         return len(self.train_ids), len(self.val_ids)
 
 
-def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool] | None = None) -> TrainInputs:
+def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool] | None = None, *,
+                   map_above: int | None = None) -> TrainInputs:
     """Load the tokeniser named in `config` and both splits of its dataset as token ids.
 
     The ids are encoded once per dataset and tokeniser and kept as shards
     (`datasets/encoded.py`), a byte-pair encode in a child process, so a run starting
     does not slow one training; each split is a `TokenSource` reading them.
-    A queued caller can cancel its own wait with `should_stop`.
+    A queued caller can cancel its own wait with `should_stop`. `map_above` overrides
+    the byte threshold for mapping each split from disk.
     A config without both a `dataset_id` and a `tokeniser_id` belongs to a kind that
     brings its own tokeniser and data, and gets Nones. Raises `tokeniser_not_found`,
     `tokeniser_not_ready`, `dataset_not_found`, `encoding_failed` or `bad_sampling`.
@@ -137,7 +139,7 @@ def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool]
         if should_stop is not None and should_stop():
             raise EncodeStopped
         return token_source(data_dir, config["dataset_id"], config["tokeniser_id"], split, should_stop=should_stop,
-                            frozen=ready, location_id=config.get("token_location_id", "local"))
+                            frozen=ready, location_id=config.get("token_location_id", "local"), map_above=map_above)
 
     train_ids = encode("train")
     try:
@@ -150,6 +152,14 @@ def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool]
 def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
                             should_stop: Callable[[], bool] | None = None, *, recorded=False) -> TrainInputs:
     """Choose checked corpus inputs before the legacy tokeniser/dataset path."""
+    if kind_id == "gpt":
+        # Check before any encoding, since GPT validates against opened splits.
+        read_mode = config.get("token_read_mode", "auto")
+        if read_mode not in ("auto", "mapped"):
+            raise LabError("bad_config", "token_read_mode must be auto or mapped.",
+                           "Choose Automatic or Read token windows from disk.")
+        if read_mode == "mapped":
+            return prepare_inputs(data_dir, config, should_stop, map_above=0)
     if kind_id != "embedding":
         return prepare_inputs(data_dir, config, should_stop)
     settings = recorded_settings(config) if recorded else encoder_settings(config)

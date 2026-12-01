@@ -202,7 +202,7 @@ def _same_text(job: _Job, entry: dict) -> bool:
     return True
 
 
-def _kept(job: _Job) -> sh.TokenSource | None:
+def _kept(job: _Job, map_above: int | None) -> sh.TokenSource | None:
     """The split's shards, if the manifest says they are complete and were made from
     this text by this tokeniser, and every shard is there at its size; else None."""
     if job.placement:
@@ -235,7 +235,7 @@ def _kept(job: _Job) -> sh.TokenSource | None:
     if job.placement:
         with token_location.opened(job.placement) as folder:
             token_location.check_split(job.split_name, entry, job.tokeniser["dtype"], folder, expected_chars=job.source["chars"])
-            return sh.TokenSource.open(folder, entry["shards"], job.tokeniser["dtype"])
+            return sh.TokenSource.open(folder, entry["shards"], job.tokeniser["dtype"], map_above=map_above)
     try:
         token_location.check_split(job.split_name, entry, job.tokeniser["dtype"])
         size = encode_process.ITEM_BYTES[job.tokeniser["dtype"]]
@@ -244,7 +244,7 @@ def _kept(job: _Job) -> sh.TokenSource | None:
                 return None
         if sum(shard["tokens"] for shard in entry["shards"]) != entry["tokens"]:
             return None
-        return sh.TokenSource.open(job.folder, entry["shards"], job.tokeniser["dtype"])
+        return sh.TokenSource.open(job.folder, entry["shards"], job.tokeniser["dtype"], map_above=map_above)
     except (OSError, KeyError, TypeError, ValueError, LabError):
         logger.warning("The shards in %s cannot be read; they are made again", job.folder, exc_info=True)
         return None
@@ -349,11 +349,14 @@ def token_source(
     should_stop: Callable[[], bool] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
     *, location_id: str = "local", frozen: ReadyTokeniser | None = None, checked_text: CheckedText | None = None,
+    map_above: int | None = None,
 ) -> sh.TokenSource:
     """The token ids of a dataset's `split` under a tokeniser, from its shards, kept or made now.
 
     With `checked_text`, an encoder reads only the caller's captured logical text.
     Without it, the shared encoder reads the ordinary live split.
+    `map_above` sets this reader's byte threshold for read-only mapping and does not
+    change the files an encoder builds or other readers' thresholds.
 
     While they are being made, `on_progress(done, total)` is called about ten times a
     second (characters) and `should_stop()` asked as often; when it is true this caller
@@ -374,11 +377,12 @@ def token_source(
             raise LabError("input_evidence_mismatch", f"The {split} text differs from its recorded hash.", status=409)
         identity = (ready.sha256, digest)
         with _opening_split(key, identity):
-            return _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id, checked_text)
+            return _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id, checked_text,
+                                   map_above=map_above)
 
 
 def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser, split: Split, should_stop, on_progress, location_id: str,
-                    checked_text: CheckedText | None = None) -> sh.TokenSource:
+                    checked_text: CheckedText | None = None, *, map_above: int | None = None) -> sh.TokenSource:
     from modellab.datasets.builds import _builds_lock
 
     dataset_id = dataset.id
@@ -405,7 +409,7 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
             _made_from(data_dir, dataset, backing, split, text_sha256=checked_text.sha256 if checked_text else None),
             source=source, placement=placement,
         )
-        found = _kept(probe)
+        found = _kept(probe, map_above)
         if found is not None:
             return probe.identify(found)
         with _builds_lock, _jobs_lock:
@@ -449,8 +453,8 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
         # the others' maps alone.
         if placement:
             with token_location.opened(placement) as external:
-                return job.identify(sh.TokenSource.open(external, job.result, job.tokeniser["dtype"]))
-        return job.identify(sh.TokenSource.open(job.folder, job.result, job.tokeniser["dtype"]))
+                return job.identify(sh.TokenSource.open(external, job.result, job.tokeniser["dtype"], map_above=map_above))
+        return job.identify(sh.TokenSource.open(job.folder, job.result, job.tokeniser["dtype"], map_above=map_above))
 
 
 def known_tokens(data_dir: Path, dataset_id: str, tokeniser_id: str, split: Split = "train", *, location_id: str = "local") -> int | None:

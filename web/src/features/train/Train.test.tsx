@@ -598,6 +598,32 @@ describe("Train", () => {
     expect(posted?.config).toHaveProperty("sampling", "epochs");
   });
 
+  it("offers automatic and mapped training data loading and saves the selected mode", async () => {
+    const user = userEvent.setup();
+    const kind = kinds[0] as KindInfo;
+    const loading = {
+      name: "token_read_mode", label: "Training data loading", type: "choice", default: "auto", min: null, max: null,
+      choices: ["auto", "mapped"], group: "Where it runs", help: "Choose how to open the saved training and validation splits.",
+    };
+    const withLoading: KindInfo[] = [{ ...kind, settings: { ...kind.settings, fields: [...kind.settings.fields, loading] } }];
+    let posted: { config: RunConfig } | undefined;
+    fakeFetch(routes({
+      "/api/kinds": { body: withLoading },
+      "POST /api/runs": (init) => {
+        posted = JSON.parse(String(init?.body));
+        return { body: run() };
+      },
+    }));
+    renderTrain();
+    const picker = await screen.findByRole("combobox", { name: "Training data loading" });
+    expect(within(picker).getByRole("option", { name: "Automatic" })).toHaveValue("auto");
+    expect(picker).toHaveValue("auto");
+    await user.selectOptions(picker, within(picker).getByRole("option", { name: "Read token windows from disk" }));
+    await user.click(screen.getByRole("button", { name: "Start training" }));
+    await screen.findByText("Run page 123456789abc");
+    expect(posted?.config).toHaveProperty("token_read_mode", "mapped");
+  });
+
   it("sets about 20 snapshots across the run", async () => {
     const user = userEvent.setup();
     fakeFetch(routes());

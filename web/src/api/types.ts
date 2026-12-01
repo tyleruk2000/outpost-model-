@@ -509,12 +509,35 @@ export interface EstimateRequest {
   config: RunConfig;
 }
 
+/** Named FP32 arrays for a proposed model. Peak memory and saved files are separate. */
+export interface MemoryEstimate {
+  weights: { dtype: "float32"; bytes: number };
+  training: {
+    device: Device;
+    gradient_bytes: number;
+    adamw_moment_bytes: number;
+    core_tensor_bytes: number;
+    batch_ids_bytes: number | null;
+    notes: ("activations_and_workspace_excluded" | "rollback_working_copies_excluded")[];
+  };
+  inference: {
+    device: "cpu";
+    weight_bytes: number;
+    kv_cache?: {
+      bytes_per_context_token: number;
+      max_context_tokens: number;
+      max_payload_bytes_per_sequence: number;
+    };
+  };
+}
+
 /** `POST /api/kinds/{id}/estimate`: `kinds/routes.py` `estimate`. Null where the kind cannot say, or no tokeniser is known yet. */
 export interface KindEstimate {
   parameters: number | null;
   /** The device the run will compute on: "auto" worked out for this size. */
   device: Device;
   disk: DiskEstimate | null;
+  memory?: MemoryEstimate | null;
   /** What the steps come to against the training text; null without a dataset and tokeniser (`kinds/routes.py`). */
   data?: SamplingPlan | null;
   vocab_size?: number | null;

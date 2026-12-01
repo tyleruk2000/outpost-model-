@@ -9,8 +9,10 @@ from modellab.datasets.encoded import known_tokens
 from modellab.datasets.shards import sampling_plan
 from modellab.errors import LabError
 from modellab.kinds import registry
+from modellab.kinds.memory import gpt_memory, scratch_memory
 from modellab.tokenisers.store import load_tokeniser
 from modellab.training.embedding_input import encoder_settings, resolve_embedding_inputs
+from modellab.training.loop import model_config
 from modellab.training.worker import resolve_device
 
 router = APIRouter()
@@ -54,12 +56,12 @@ def _vocab_size(request: Request, config: dict) -> int | None:
 
 @router.post("/api/kinds/{kind_id}/estimate")
 def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
-    """`{"parameters", "device", "disk", "data"}` for a run of this kind with `config`:
+    """`{"parameters", "device", "disk", "data", "memory"}` for a run of this kind with `config`:
     how many parameters it will have, the device "auto" stands for at that size, the disk
     its checkpoints and snapshots will take (the kind's `disk_estimate`), and what its
     steps come to against the training text (`shards.sampling_plan`: tokens per epoch,
     and how many epochs, or for random windows how many times the text; None without a
-    dataset and tokeniser).
+    dataset and tokeniser). Memory accounts for named arrays, independent of saved files.
 
     Settings the kind refuses are refused with its own error (`bad_config` for the
     GPT). The dataset is not read, so a dataset too small for the context length is
@@ -69,27 +71,35 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
     kind = registry.get(kind_id)
     if kind_id == "embedding":
         settings = encoder_settings(body.config, allow_missing_bundle=True)
-        result = {"parameters": None, "device": "cpu", "disk": None, "data": None,
+        result = {"parameters": None, "device": "cpu", "disk": None, "data": None, "memory": None,
                   "vocab_size": None, "embedding_input_evidence": None}
         if settings.pair_bundle_id is not None:
             inputs = resolve_embedding_inputs(request.app.state.data_dir, settings.pair_bundle_id)
             vocab_size = inputs.data.tokeniser.vocab_size
             config = settings.model_dump()
-            result.update(parameters=kind.parameter_count(config, vocab_size), vocab_size=vocab_size,
+            parameters = kind.parameter_count(config, vocab_size)
+            result.update(parameters=parameters, vocab_size=vocab_size, memory=scratch_memory(parameters),
                           disk=kind.disk_estimate(config, vocab_size, checkpoint_bytes=inputs.checkpoint_estimate()),
                           embedding_input_evidence=inputs.evidence)
         return result
     # Every split is taken to be long enough: only the settings are checked here.
     kind.validate(body.config, sys.maxsize, sys.maxsize)
     vocab_size = _vocab_size(request, body.config)
-    count = getattr(kind, "parameter_count", None)
-    parameters = count(body.config, vocab_size) if count is not None else None
-    disk_estimate = getattr(kind, "disk_estimate", None)
-    disk = disk_estimate(body.config, vocab_size) if disk_estimate is not None else None
+    if kind_id == "gpt":
+        parameters, disk = kind.parameter_and_disk_estimate(body.config, vocab_size)
+    else:
+        count = getattr(kind, "parameter_count", None)
+        parameters = count(body.config, vocab_size) if count is not None else None
+        disk_estimate = getattr(kind, "disk_estimate", None)
+        disk = disk_estimate(body.config, vocab_size) if disk_estimate is not None else None
     data = None
     if isinstance(body.config.get("dataset_id"), str) and isinstance(body.config.get("tokeniser_id"), str):
         tokens = known_tokens(request.app.state.data_dir, body.config["dataset_id"], body.config["tokeniser_id"],
                              location_id=body.config.get("token_location_id", "local"))
         if all(key in body.config for key in ("batch_size", "block_size", "steps")):
             data = sampling_plan(body.config, tokens)
-    return {"parameters": parameters, "device": resolve_device(body.config, parameters), "disk": disk, "data": data}
+    device = resolve_device(body.config, parameters)
+    memory = None
+    if kind_id == "gpt" and vocab_size is not None and parameters is not None:
+        memory = gpt_memory(model_config(body.config, vocab_size), parameters, body.config["batch_size"], device)
+    return {"parameters": parameters, "device": device, "disk": disk, "data": data, "memory": memory}

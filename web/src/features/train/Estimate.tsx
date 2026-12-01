@@ -7,10 +7,11 @@
 
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
-import type { Device, DiskEstimate, KindEstimate } from "../../api/types";
-import { formatBytes, formatCount } from "../../components/format";
+import type { Device, KindEstimate } from "../../api/types";
+import { formatCount } from "../../components/format";
 import { guideHref } from "../guides/guideSlugs";
 import { estimateTrainingSeconds, formatDuration, type TrainingShape } from "./estimateHelpers";
+import { DiskEstimateLine, MemoryEstimate } from "./MemoryEstimate";
 
 export interface EstimateProps {
   /** The shape and run length, or null while a setting is not valid. */
@@ -27,20 +28,6 @@ export interface EstimateProps {
   autoNote?: string | null;
   /** True while `estimate` is the answer for the settings before the last change, and the new one is on its way. */
   updating?: boolean;
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${formatCount(count)} ${count === 1 ? one : many}`;
-}
-
-function DiskLine({ disk }: { disk: DiskEstimate }) {
-  const checkpoints = `${plural(disk.checkpoints, "checkpoint", "checkpoints")}, ${formatBytes(disk.checkpoint_bytes)}`;
-  const snapshots = disk.snapshots > 0 ? `${plural(disk.snapshots, "snapshot", "snapshots")}, ${formatBytes(disk.snapshot_bytes)}` : "no snapshots";
-  return (
-    <p className="estimate__line" data-testid="estimate-disk">
-      On disk: {checkpoints}; {snapshots}. <strong>{formatBytes(disk.total_bytes)}</strong> in all, besides the metrics, which are small beside them.
-    </p>
-  );
 }
 
 export function Estimate({ shape, vocabSize, estimate, error, device, autoNote = null, updating = false }: EstimateProps) {
@@ -60,7 +47,7 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
       <>
         <p className="estimate__note">Previous estimate</p>
         {estimate.parameters !== null && <p className="estimate__number"><span className="num">{formatCount(estimate.parameters)}</span> parameters</p>}
-        {estimate.disk && <DiskLine disk={estimate.disk} />}
+        {estimate.disk && <DiskEstimateLine disk={estimate.disk} kind="gpt" />}
       </>
     );
   }
@@ -96,7 +83,12 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
           </p>
         ) : null}
         {autoNote ? <p className="estimate__line">{autoNote}</p> : null}
-        {estimate.disk ? <DiskLine disk={estimate.disk} /> : null}
+        {estimate.memory ? <MemoryEstimate memory={estimate.memory} disk={estimate.disk} kind="gpt" /> : (
+          <>
+            <p className="estimate__note">A memory breakdown is unavailable for these settings.</p>
+            {estimate.disk && <DiskEstimateLine disk={estimate.disk} kind="gpt" />}
+          </>
+        )}
       </>
     );
   }

@@ -32,6 +32,7 @@ import { locationsQuery } from "../storage/locations";
 import { SettingRow } from "./SettingRow";
 
 const INPUT_GROUP = "What to learn from";
+const TOKEN_READ_LABELS: Record<string, string> = { auto: "Automatic", mapped: "Read token windows from disk" };
 
 /** How the GPT's settings are grouped on the form. Fields a kind has that are not here go last; switches go in their own group. */
 const GROUPS: { title: string; names: string[] }[] = [
@@ -243,12 +244,17 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     if (field.type === "choice") {
       // The device field lists only what this computer has, as `/api/system` reports it.
       const available = field.name === "device" ? (field.choices ?? []).filter((choice) => choice === "auto" || system.data?.devices.includes(choice as Device)) : (field.choices ?? []);
+      const choiceLabel = (choice: string) => {
+        if (field.name === "device" && choice === "auto") return `Auto (${currentEstimate?.device ?? "decided by size"})`;
+        if (field.name === "token_read_mode") return TOKEN_READ_LABELS[choice] ?? choice;
+        return choice;
+      };
       return (
         <>
-          <select className="field__input field__input--mono" {...common} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
+          <select className={field.name === "token_read_mode" ? "field__input" : "field__input field__input--mono"} {...common} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
             {available.map((choice) => (
               <option key={choice} value={choice}>
-                {field.name === "device" && choice === "auto" ? `Auto (${currentEstimate?.device ?? "decided by size"})` : choice}
+                {choiceLabel(choice)}
               </option>
             ))}
           </select>

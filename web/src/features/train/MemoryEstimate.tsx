@@ -1,0 +1,116 @@
+/** Named working arrays and saved files for the proposed training configuration. */
+
+import type { Device, DiskEstimate, MemoryEstimate as MemoryEstimateData } from "../../api/types";
+import { formatBytes, formatCount } from "../../components/format";
+import "./MemoryEstimate.css";
+
+type Segment = { name: string; bytes: number; series: "weights" | "gradients" | "moments" | "cache" };
+const DEVICE_LABEL: Record<Device, string> = { cpu: "CPU", mps: "MPS", cuda: "CUDA" };
+
+function MemoryStack({ segments, scale }: { segments: Segment[]; scale: number }) {
+  const total = segments.reduce((sum, segment) => sum + segment.bytes, 0);
+  return (
+    <>
+      <div className="memory-estimate__track" aria-hidden="true">
+        <div className="memory-estimate__stack" style={{ inlineSize: `${100 * total / scale}%` }}>
+          {segments.map(({ series, bytes }) => (
+            <span key={series} className={`memory-estimate__segment memory-estimate__segment--${series}`} style={{ flexGrow: bytes }} />
+          ))}
+        </div>
+      </div>
+      <dl className="memory-estimate__legend">
+        {segments.map(({ name, bytes, series }) => (
+          <div key={series}>
+            <dt><span aria-hidden="true" className={`memory-estimate__swatch memory-estimate__segment--${series}`} />{name}</dt>
+            <dd>{formatBytes(bytes)}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+export function DiskEstimateLine({ disk, kind }: { disk: DiskEstimate; kind: "gpt" | "embedding" }) {
+  if (kind === "embedding") {
+    return (
+      <p className="estimate__line" data-testid="estimate-disk">
+        Estimated <strong>{formatBytes(disk.total_bytes)}</strong> for {formatCount(disk.checkpoints)} full checkpoints, including update 0.
+      </p>
+    );
+  }
+  const checkpoints = `${formatCount(disk.checkpoints)} ${disk.checkpoints === 1 ? "checkpoint" : "checkpoints"}, ${formatBytes(disk.checkpoint_bytes)}`;
+  const snapshots = disk.snapshots > 0
+    ? `${formatCount(disk.snapshots)} ${disk.snapshots === 1 ? "snapshot" : "snapshots"}, ${formatBytes(disk.snapshot_bytes)}`
+    : "no snapshots";
+  return (
+    <p className="estimate__line" data-testid="estimate-disk">
+      On disk, {checkpoints} and {snapshots}. <strong>{formatBytes(disk.total_bytes)}</strong> for those model files.
+    </p>
+  );
+}
+
+export function MemoryEstimate({ memory, disk, kind }: {
+  memory: MemoryEstimateData;
+  disk: DiskEstimate | null;
+  kind: "gpt" | "embedding";
+}) {
+  const { weights, training, inference } = memory;
+  const cache = inference.kv_cache;
+  const trainingSegments: Segment[] = [
+    { name: "Weights (FP32)", bytes: weights.bytes, series: "weights" },
+    { name: "Gradients", bytes: training.gradient_bytes, series: "gradients" },
+    { name: "AdamW moments", bytes: training.adamw_moment_bytes, series: "moments" },
+  ];
+  const runtimeSegments: Segment[] = [{ name: "Weights (FP32)", bytes: inference.weight_bytes, series: "weights" }];
+  if (cache) runtimeSegments.push({ name: "Key-value cache", bytes: cache.max_payload_bytes_per_sequence, series: "cache" });
+  // Compare both working-memory bars on the same scale. The saved files have their own total.
+  const scale = Math.max(training.core_tensor_bytes, inference.weight_bytes + (cache?.max_payload_bytes_per_sequence ?? 0), 1);
+
+  return (
+    <section className="memory-estimate" aria-label="Memory and saved files">
+      <h3>Memory and saved files</h3>
+      <div className="memory-estimate__stage">
+        <h4>Training on {DEVICE_LABEL[training.device]}</h4>
+        <MemoryStack segments={trainingSegments} scale={scale} />
+        <p>Accounted subtotal <strong className="num">{formatBytes(training.core_tensor_bytes)}</strong></p>
+        {training.batch_ids_bytes !== null && (
+          <p>Input and target IDs in one batch <span className="num">{formatBytes(training.batch_ids_bytes)}</span></p>
+        )}
+        <p>Activations and working space add to this subtotal.</p>
+        {training.notes.includes("rollback_working_copies_excluded") && (
+          <p>The encoder also keeps copies of weights and optimiser state so it can undo a failed update.</p>
+        )}
+      </div>
+      <div className="memory-estimate__stage">
+        <h4>Runtime on {DEVICE_LABEL[inference.device]}</h4>
+        <MemoryStack segments={runtimeSegments} scale={scale} />
+        {cache ? (
+          <p>The cache bar shows the nominal array payload for one sequence at full context ({formatCount(cache.max_context_tokens)} tokens). Each token adds <span className="num">{formatBytes(cache.bytes_per_context_token)}</span> of keys and values.</p>
+        ) : kind === "gpt" ? (
+          <p>This model recomputes the whole context without a key-value cache.</p>
+        ) : (
+          <p>Encoding passages and questions also uses memory for temporary results and ranking.</p>
+        )}
+      </div>
+      <div className="memory-estimate__stage memory-estimate__stage--disk">
+        <h4>Saved model files</h4>
+        {disk ? <DiskEstimateLine disk={disk} kind={kind} /> : <p>Saved file sizes are unavailable for these settings.</p>}
+      </div>
+      <details className="memory-estimate__details">
+        <summary>Why working memory is needed</summary>
+        <p>The processor reads the weights and builds temporary results called activations. During training it uses those results to calculate gradients, which describe how changing the weights affects loss.</p>
+        <p>A shared weight counts once. At four bytes per FP32 parameter, the exact weight payload is <span className="num">{formatCount(weights.bytes / 4)} × 4 = {formatCount(weights.bytes)} bytes</span>.</p>
+        <p>AdamW keeps two running averages per learned number after the first update. The subtotal leaves out step counters, temporary arrays in PyTorch, the training data reader and other work the lab is doing.</p>
+        {kind === "gpt" ? (
+          <>
+            <p>Chat and Explore currently open the saved model on the CPU. Opening a checkpoint, computing a reply and serving concurrent requests use additional memory.</p>
+            {cache && <p>The cache reuses one key and one value for each retained position in each layer. Those arrays can share a larger block of memory. The cache estimate excludes that extra storage and temporary arrays. Once the sequence outgrows the context, the lab recomputes the whole latest window for each new token.</p>}
+          </>
+        ) : (
+          <p>Opening an encoder checkpoint also reads and checks the saved training state. Encoding and ranking use temporary arrays whose sizes depend on the inputs.</p>
+        )}
+        <p>Saved files preserve results for later. The live calculation uses working memory. These figures describe selected arrays and saved files for the proposed run. Peak memory has to be measured while the lab is running.</p>
+      </details>
+    </section>
+  );
+}

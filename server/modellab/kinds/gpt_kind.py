@@ -25,6 +25,7 @@ from torch import Tensor, nn
 from modellab.datasets.input_evidence import mismatch
 from modellab.errors import LabError
 from modellab.kinds.base import ArchInfo, TrainContext
+from modellab.kinds.memory import FLOAT32_BYTES
 from modellab.model.edits import Ablation, Edits
 from modellab.model.gpt import GPT, PRESETS, Capture
 from modellab.model.sampling import GenStep, generate
@@ -48,7 +49,6 @@ LEARNING_RATES = {"tiny": 3e-3, "small": 1e-3, "medium": 6e-4}
 SNAPSHOT_BYTES_PER_ENTRY = 340
 CHECKPOINT_BYTES_PER_ENTRY = 1_150
 CHECKPOINT_FIXED_BYTES = 5_056
-FLOAT32_BYTES = 4
 
 
 def checkpoint_count(steps: int, checkpoint_interval: int) -> int:
@@ -317,7 +317,18 @@ FIELDS: list[dict] = [
     _field(
         "token_location_id", "Training token files", "text", "local", None, None,
         "Where to keep this run's encoded training and validation text.",
-        "Small splits are loaded into memory before training.", "Large splits are read from their token files as needed.",
+        "The lab data folder is the default.", "Reconnect the chosen folder to read its saved token files.",
+        group="Where it runs",
+    ),
+    _field(
+        "token_read_mode", "Training data loading", "choice", "auto", None, None,
+        "Automatic loads each split into memory up to 16 MiB and reads larger splits as needed. "
+        "Read token windows from disk uses read-only memory mapping for both splits, even small ones. "
+        "The system can keep recently read pages in RAM. Both modes prepare token files if needed "
+        "and keep the working model and optimiser in memory.",
+        "Choose Automatic to keep small splits ready in memory.",
+        "Choose Read token windows from disk to avoid loading whole splits before training.",
+        choices=["auto", "mapped"],
         group="Where it runs",
     ),
     _field(
@@ -824,8 +835,12 @@ class GPTKind:
         for all of each together, and how many of each (`"checkpoints"`,
         `"snapshots"`). Metrics are left out: they are small beside the model files.
         None without a vocabulary size."""
+        return self.parameter_and_disk_estimate(config, vocab_size)[1]
+
+    def parameter_and_disk_estimate(self, config: dict, vocab_size: int | None) -> tuple[int | None, dict | None]:
+        """Count parameters and estimate saved bytes on the same shape-only model."""
         if vocab_size is None:
-            return None
+            return None, None
         with torch.device("meta"):
             model = GPT(model_config(config, vocab_size))
         parameters = model.parameter_count()
@@ -845,7 +860,7 @@ class GPTKind:
             per_checkpoint += CHECKPOINT_FIXED_BYTES
         snapshots = snapshot_count(steps, checkpoint_interval, config.get("snapshot_interval", 0))
         checkpoint_bytes, snapshot_bytes = checkpoints * per_checkpoint, snapshots * per_snapshot
-        return {
+        return parameters, {
             "checkpoint_bytes": checkpoint_bytes,
             "snapshot_bytes": snapshot_bytes,
             "total_bytes": checkpoint_bytes + snapshot_bytes,
@@ -860,7 +875,9 @@ class GPTKind:
             # A switch left out keeps its part, as in a run made before switches existed,
             # and a run without a snapshot interval saves no snapshots.
             if field["name"] not in config and (
-                field["type"] == "switch" or field["name"] in ("snapshot_interval", "sampling", "token_location_id", "checkpoint_location_id")
+                field["type"] == "switch" or field["name"] in (
+                    "snapshot_interval", "sampling", "token_location_id", "token_read_mode", "checkpoint_location_id",
+                )
             ):
                 continue
             if field["name"] not in config:

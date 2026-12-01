@@ -506,11 +506,11 @@ def test_deletion_while_the_last_waiter_opens_its_shards(lab, monkeypatch):
         assert write.wait(10)
         return encode(*args)
 
-    def held_open(*args):
+    def held_open(*args, **kwargs):
         if local.hold:
             opening.set()
             assert open_file.wait(10)
-        return open_source(*args)
+        return open_source(*args, **kwargs)
 
     def read(hold):
         local.hold = hold

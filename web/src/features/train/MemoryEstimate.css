@@ -1,0 +1,89 @@
+.memory-estimate {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.memory-estimate h3 {
+  color: var(--ink-1);
+  font-size: var(--text-md);
+}
+
+.memory-estimate h4 {
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+}
+
+.memory-estimate__stage {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--line-width) solid var(--line-2);
+}
+
+.memory-estimate__stage--disk {
+  padding: var(--space-3);
+  border: var(--line-width) dashed var(--line-control);
+  border-radius: var(--radius-sm);
+}
+
+.memory-estimate__track {
+  block-size: var(--space-3);
+  overflow: hidden;
+  margin-block: var(--space-1);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.memory-estimate__stack {
+  display: flex;
+  block-size: 100%;
+}
+
+.memory-estimate__segment {
+  flex-basis: 0;
+}
+
+.memory-estimate__segment--weights { background: var(--series-1); }
+.memory-estimate__segment--gradients { background: var(--series-2); }
+.memory-estimate__segment--moments { background: var(--series-7); }
+.memory-estimate__segment--cache { background: var(--series-3); }
+
+.memory-estimate__legend {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.memory-estimate__legend > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+}
+
+.memory-estimate__swatch {
+  display: inline-block;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+
+.memory-estimate__legend dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+
+.memory-estimate__details summary {
+  color: var(--ink-1);
+  cursor: pointer;
+}
+
+.memory-estimate__details p {
+  margin-block-start: var(--space-2);
+}

@@ -222,6 +222,7 @@ def test_post_estimate_without_a_tokeniser_knows_no_sizes(lab):
     response = lab.client.post("/api/kinds/gpt/estimate", json={"config": {**TINY_RUN_CONFIG, "device": "cpu"}})
     body = response.json()
     assert {key: body[key] for key in ("parameters", "device", "disk")} == {"parameters": None, "device": "cpu", "disk": None}
+    assert body["memory"] is None
     assert body["data"]["mode"] == "random" and body["data"]["train_tokens"] is None and body["data"]["epochs"] is None
 
 
@@ -233,7 +234,7 @@ def test_a_kind_that_cannot_estimate_gets_nulls(lab):
         response = lab.client.post("/api/kinds/dummy/estimate", json={"config": {"steps": 3, "device": "cpu"}})
     finally:
         registry.unregister("dummy")
-    assert response.json() == {"parameters": None, "device": "cpu", "disk": None, "data": None}
+    assert response.json() == {"parameters": None, "device": "cpu", "disk": None, "data": None, "memory": None}
 
 
 # Deleting

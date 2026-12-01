@@ -11,7 +11,7 @@ An experiment that changes or removes a model component and measures what change
 
 ### Access token
 
-A secret used to sign in to Model lab from another computer. The lab prints it on the first start in network mode. It grants access to the lab, including the ability to change or erase its data. See [running on another machine](running-on-another-machine.md).
+A secret used to sign in to Model lab from another computer. With the default protection, the lab prints it on the first start in network mode. An operator can explicitly disable the token requirement for a deployment. It grants access to the lab, including the ability to change or erase its data. See [running on another machine](running-on-another-machine.md).
 
 ### Activation function
 
@@ -30,6 +30,12 @@ The optimiser the lab trains with (PyTorch's `torch.optim.AdamW`). It keeps a ru
 average of each weight's gradients and of their squares, and steps by the first divided
 by the square root of the second, plus weight decay. See
 [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Adaptive query execution
+
+Spark's ability to revise parts of an execution plan using information
+collected while a query runs. The lab's optional local split exercise disables
+it explicitly. See [local Spark processing](spark-processing.md).
 
 ### Adapter (model adapter)
 
@@ -1040,6 +1046,37 @@ Testing a model on the job an application needs it to perform, using suitable ex
 
 An open-source engine for data processing, including table operations. It can execute locally or across a cluster. Using Spark to prepare examples does not itself train a language model. See [data platforms](real-world/data-platforms.md).
 
+### Spark execution plan
+
+The operations Spark prepares to produce a requested result. Its logical plan
+describes the calculation; its physical plan describes how it will execute it.
+See [local Spark processing](spark-processing.md).
+
+### Spark partition
+
+A portion of the records processed as a unit of work. It is different from a
+training/validation split, which determines which examples may update the
+model. See [local Spark processing](spark-processing.md).
+
+### Spark shuffle
+
+Redistributing records between partitions so an operation can group, combine
+or order them. Moving intermediate data can add processing cost. See
+[local Spark processing](spark-processing.md).
+
+### SQLite
+
+A database engine that can keep its records in a local file. The optional
+MLflow lesson uses a separate SQLite tracking store for selected run settings
+and measurements. See [data platforms](real-world/data-platforms.md).
+
+### SQL
+
+A language for describing queries over tables, such as selecting columns or
+grouping rows. Spark's DataFrame API also uses Spark SQL's processing engine;
+writing a Python DataFrame expression does not require typing a SQL string.
+See [local Spark processing](spark-processing.md).
+
 ### Temperature
 
 A positive number used to divide scores before softmax: below 1 sharpens the
@@ -1738,3 +1775,50 @@ Working backwards through the recorded model operations to calculate gradients.
 The gradients describe how small changes to the parameters would affect the
 current loss. The optimiser then uses them to choose an update. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### FP32 (float32)
+
+A format that uses 32 bits, four bytes, to store each floating-point number. The
+lab's current GPT weights use this format. Weight payload is unique parameter
+count times four; training also needs gradients, optimiser state and temporary
+results. A weight-size figure is not the whole process's memory requirement.
+
+### Text extraction
+
+Reading the part of a source that the lab can use as text, before the selected
+cleaning rules run. For a web page this can remove markup; for a PDF it reads
+the text layer. Extraction does not train the model. See
+[data preparation](data-pipeline.md).
+
+### Text layer (PDF)
+
+Characters recorded inside a PDF separately from its page image. A scanned
+page may have no usable text layer. Reading it is different from recognising
+letters in an image. See [data preparation](data-pipeline.md).
+
+### Whitespace
+
+Spaces, tabs and line breaks. They can be meaningful token pieces even when
+they do not draw a visible letter. The token views show visible markers so
+you can inspect them. See [tokens](concepts/tokens.md).
+
+### Training data loading (token_read_mode)
+
+*(setting)* How the GPT reader opens its prepared token files. Automatic reads
+each split of at most 16 MiB into a compact array and memory-maps larger splits.
+Read token windows from disk forces mapping. Recently used file pages may
+still occupy RAM; model weights, gradients and calculations remain in memory.
+See [storage and timing](storage-and-timing.md).
+
+### Page cache
+
+Memory the operating system uses to retain recently accessed file contents.
+Reading a memory-mapped file can bring pages into this cache; disk-backed
+data is not a promise of zero RAM use. See [storage and timing](storage-and-timing.md).
+
+### Rollback copies
+
+Temporary copies kept so a failed operation can restore its preceding state.
+The scratch encoder saves weights and optimiser state before an update for
+this purpose, so those copies add to its working memory. See
+[encoder training](embedding-training.md).
