@@ -109,10 +109,16 @@ Generate the architecture graph from actual loaded model modules/configuration, 
 Next: define deterministic graph/role mapping per supported kind from foundation manifest; accessible expand/collapse tree first then pan/zoom/fullscreen graphical view. Acceptance: Tiny/custom/optionalflags/tieduntied/encoderunsupported or supportedexact graph matches instantiated modules; parameter totals count ties once; node-to-tensor mapping exact; keyboardallactions, zoomreset/focusescape, rawdata alternative, both themes/desktop/narrow. Memory means component tensorpayload, not total runtime RAM.
 
 - [x] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and deployed as `2e3334c` on 1 December. See the task report/review
+and combined microscope-inputs-architecture-gates in the current handoff. Full
+2,927 server passed/9 skipped, 1,290 web, types/build, 43 normal Chromium
+passed/3 optional-runtime skipped and 23 final documentation/guide checks.
+Both terminal guides ran verbatim against the frozen release.
 
 ## 6. Training text, shifted targets and actual batch explorer — lab-g3c.6
 
@@ -125,10 +131,16 @@ Two truthful modes: a selected real excerpt encoded as a labelled teaching examp
 Next: inspect encoded/shards batch reader and One step batch construction; define exact stream provenance and boundary fields before UI. Acceptance: x/y equal independently drawn actual tensors for multiple windows/short/Unicode/BPE; last target and mask strict; selected token visibleprefix exact; no source fabrication, missinginputs/private/offline handled; input/target numeric tables and per-token connections, real fixture browser and checkpoint0 links.
 
 - [x] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
+
+Reviewed and deployed as `2e3334c` on 1 December. See the task report/review
+and combined microscope-inputs-architecture-gates in the current handoff. Full
+2,927 server passed/9 skipped, 1,290 web, types/build, 43 normal Chromium
+passed/3 optional-runtime skipped and 23 final documentation/guide checks.
+Both terminal guides ran verbatim against the frozen release.
 
 ## 7. Captured single-step training debugger — lab-g3c.7
 
@@ -140,7 +152,7 @@ Implement an explicitly started bounded smallmodel CPU capture of actual inputpr
 
 Next: design capture hook/lifetime/budget on clone and numerical acceptance before animation. Acceptance: before/loss/gradient/moment/update/after match independently run real step; full raw selectedarrays, AdamW explanation not plainSGD, replay checksumunchanged/no optimiser calls, cancellation/repeatedrequests/private/versionfailure, dropout/seed, missingoptimiser/snapshot refusal or labelled weights-only mode; actual small fixture with all9stages.
 
-- [ ] Scoped design/API brief checked against source.
+- [x] Scoped design/API brief checked against source.
 - [ ] Meaningful tests and actual numerical fixture.
 - [ ] Implementation and manual workflow/educational copy.
 - [ ] Independent review corrected and verified.
@@ -156,7 +168,7 @@ Add explicit cancellable background counting of actual token IDs over selected v
 
 Next: compare submitted text first, then background histogram with explicit work choice. Acceptance: samebytesbothencoders,Unicode/unknown/whitespace,exact countsagainst independentstream, cancellation/resume/cacheinvalidation, no work on openinghelp, private/unknownhistory labels, keyboard/narrow/full-table search.
 
-- [ ] Scoped design/API brief checked against source.
+- [x] Scoped design/API brief checked against source.
 - [ ] Meaningful tests and actual numerical fixture.
 - [ ] Implementation and manual workflow/educational copy.
 - [ ] Independent review corrected and verified.

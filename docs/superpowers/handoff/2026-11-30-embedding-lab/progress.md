@@ -925,3 +925,83 @@ paths and tensor-selector integration. Approved detailed contracts are retained
 in microscope-targets-contract.md and microscope-architecture-contract.md here.
 Task 5 is now in progress. A read-only debugger contract assessment is underway;
 no debugger implementation has started.
+
+### Captured-step contract and continuation follow-up
+
+Task 7 contract is now microscope-debugger-contract.md. Root approved independent
+new-module work for the isolated CPU child, typed frames and numerical fixture
+oracle. Shared reader/device, target-batch, app/reset and shell integration wait
+for task 6 review. This is a scoped exception allowing independent arithmetic
+work, not permission to build on unfinished input guarantees or close the task.
+
+The audit found that ordinary positive-step checkpoints omit the CPU dropout
+state. Their batch RNG is a different saved stream. Exact active-dropout capture
+therefore requires a supported save with actual recorded CPU state; ordinary
+mature dropout-zero saves remain eligible. Detailed follow-up lab-vt6 covers
+versioned ordinary CPU RNG capture and exact continuation, compatibility, disk
+accounting, actual resumed numerical tests and separate accelerator limitations.
+The current debugger must not invent a historical stream while that work waits.
+
+Architecture uses the existing catalogue unchanged. Its optional optimiser-skip
+proposal is deferred: the decoder would still allocate the checked full envelope,
+so the extra request field provides little benefit in this slice. The agent owns
+minimal lazy Training data and targets tab wiring as part of its shared-shell
+patch; task 6 owns that panel's implementation and evidence.
+
+### First independent target and architecture reviews
+
+Task 6: fix round 1/5 is in progress for five findings: renewed consent when
+measured private split identity differs; bounded descriptor-based catalogue
+reads before JSON allocation; unknown origins for flattened legacy conversions;
+target-specific expanded Parquet preflight and immutable physical capture; and
+admission before shared worker dispatch. The original author owns the correction
+and covering regressions. The concept guide will say “With the causal mask
+disabled” to avoid an ambiguous reference to the Break it control.
+
+Task 5: fix round 1/5 is in progress for two P2s: preserve a validly formatted
+missing tensor name until catalogue lookup, and explain native dropout on both
+active block outputs before their residual operation. Root also requested the
+three small P3 corrections now: the contract's per-array disclosure, explicit
+Expand map trigger focus return, and the native fixture element-count type.
+No WebKit download is needed; report its unverified scope honestly.
+
+Both reviews verified actual numerical fixtures and README screenshot captions.
+Neither target nor architecture is released yet. The frozen release must exclude
+the six new debugger-core files until their independent review and integration.
+
+Task 7's independent new-only core is frozen: native initial/mature CPU update
+oracles, nine immutable frames, bounded spawned child, cancellation/reaping and
+16 passing focused tests. It is now in scoped independent review. Public route,
+source/device admission, protected batch selection, reset/job lifecycle and
+browser replay remain pending. Shared source edits remain reserved until task 6
+review passes. Detailed core evidence is in the author's temporary report; no
+complete-feature or production-readiness claim is made for this preparatory slice.
+
+### Inputs and architecture released: 2e3334c
+
+Tasks lab-g3c.5 and lab-g3c.6: correction round 1/5 independently approved for
+specification and quality, all findings addressed. Frozen full release passed
+2,927 server tests (9 skips), 1,290 web tests, types/build, 43 normal Chromium
+checks (3 optional-runtime skips), and 23 final documentation/guide checks.
+Both manual guides ran verbatim against the frozen source. Reviewed reports,
+figures and the combined microscope-inputs-architecture-gates record the proof.
+
+Deployed `2e3334c0d28f93ea7b8eb30d1528c02dbc0e5ef3`, PID 52023, at
+http://192.168.1.232:8321/microscope. Local and LAN page/system routes return
+200, with `access_token_required` false on both. Existing dataset, tokeniser
+and run metadata remain available. Data retained; no Outpost changes.
+
+Task 7's isolated arithmetic core passed independent correction review; the
+complete debugger is still in progress. Its author now owns the shared exact
+reader/device metadata, protected target-batch/cancellation helpers, app/reset
+lifecycle and microscope shell integration. Publication must recheck both the
+checkpoint and current inputs after the child completes and at consume-once
+claim. No checkpoint-writer changes are included; lab-vt6 remains separate.
+
+Task 8 A is in progress on disjoint tokeniser comparison files. Approved
+contract: identical explicitly submitted text, two current ready catalogue
+entries, bounded immutable reads and no partial pair on stale/replaced data.
+A catalogue-detail link is explicitly current, not a promise of pinned detail.
+Task 8 B exact frozen-stream frequencies waits for task 7 to release the shared
+input/cancellation seam. Cache hits will fully reverify bounded source evidence.
+Detailed tokeniser and projection briefs preserve next work and acceptance.
