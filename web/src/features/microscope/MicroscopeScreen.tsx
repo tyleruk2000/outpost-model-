@@ -23,10 +23,11 @@ import "./microscope.css";
 const TITLE = "Model microscope";
 const LEDE = "Open one saved model and follow what happens from text to a weight update.";
 const viewLabels = {
-  architecture: "Architecture", tensors: "Saved tensors", targets: "Training data and targets",
+  architecture: "Architecture", tensors: "Saved tensors", targets: "Training data and targets", debugger: "Training debugger",
 };
 const ArchitecturePanel = lazy(() => import("./architecture/ArchitecturePanel").then(module => ({ default: module.ArchitecturePanel })));
 const TargetPanel = lazy(() => import("./targets/TargetPanel").then(module => ({ default: module.TargetPanel })));
+const DebuggerPanel = lazy(() => import("./debugger/DebuggerPanel").then(module => ({ default: module.DebuggerPanel })));
 
 const privateRefusal: PrivateModelWarning = {
   code: "private_training_data", dataset_id: "", dataset_name: "",
@@ -193,6 +194,7 @@ function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, v
         {view === "tensors" && <TensorPanel {...actions} requestedTensor={requestedTensor} />}
         {view === "architecture" && <ArchitecturePanel {...actions} />}
         {view === "targets" && <TargetPanel {...actions} />}
+        {view === "debugger" && <DebuggerPanel {...actions} />}
       </Suspense>}
   </MicroscopeSelectionContext.Provider>;
 }

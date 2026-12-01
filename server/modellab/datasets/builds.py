@@ -807,13 +807,18 @@ def _gather(
 _split_readers = threading.BoundedSemaphore(2)
 
 
-def read_split_in_child(read, options: dict, *, busy_code: str) -> dict:
+def read_split_in_child(read, options: dict, *, busy_code: str, check_stop=None) -> dict:
     """Read a bounded result from prepared split files in an isolated process."""
     if not _split_readers.acquire(blocking=False):
         raise LabError(busy_code, "Two requests are already reading dataset text.", "Try again in a moment.", status=409)
+    def stopped():
+        if check_stop is not None:
+            check_stop()
+        return False
+
     try:
         with tempfile.TemporaryDirectory() as temporary:
-            return _read_in_child([], Path(temporary), lambda: False, None, read=read, options=options, seconds_limit=8)
+            return _read_in_child([], Path(temporary), stopped, None, read=read, options=options, seconds_limit=8)
     finally:
         _split_readers.release()
 

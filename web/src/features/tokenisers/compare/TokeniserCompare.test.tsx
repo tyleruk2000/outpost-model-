@@ -1,0 +1,169 @@
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { TokeniserInfo } from "../../../api/types";
+import { fakeEventSource, fakeFetch, type Route as FakeReply } from "../../../test/fakes";
+import { renderWithApp } from "../../../test/render";
+import { TokenisersScreen } from "../TokenisersScreen";
+
+const A = "aaaaaaaaaaaa";
+const B = "bbbbbbbbbbbb";
+const POST = "POST /api/tokenisers/compare";
+const TEXT = "é🙂\t";
+const revA = "a".repeat(64);
+const revB = "b".repeat(64);
+
+function catalogueEntry(id: string, type: "char" | "bpe"): TokeniserInfo {
+  return { id, type, dataset_id: "cccccccccccc", vocab_size: type === "char" ? 4 : 257,
+    status: "ready", created_at: "2026-12-01T10:00:00Z", error: null };
+}
+
+const ready = [catalogueEntry(A, "char"), catalogueEntry(B, "bpe")];
+const piece = (id: number, text: string, byte_start: number, byte_end: number, kind = "piece") => ({ id, text, byte_start, byte_end, kind });
+const reply = {
+  input: { code_points: 3, utf8_bytes: 7, sha256: "c".repeat(64) },
+  a: { id: A, type: "char", revision: revA, vocab_size: 4, unknown_id: 0, unknown_positions: [1], decoded: "é�\t",
+    pieces: [piece(1, "é", 0, 2), piece(0, "�", 2, 6, "unknown"), piece(3, "\t", 6, 7)] },
+  b: { id: B, type: "bpe", revision: revB, vocab_size: 257, unknown_id: null, unknown_positions: [], decoded: TEXT,
+    pieces: [piece(256, "é", 0, 2), ...[240, 159, 153, 130].map((id, i) =>
+      ({ ...piece(id, "�", i + 2, i + 3, "partial_utf8"), bytes_hex: id.toString(16) })), piece(9, "\t", 6, 7)] },
+};
+
+function renderAt(path: string, compare: FakeReply | ((init?: RequestInit) => FakeReply | Promise<FakeReply>) = { body: reply },
+                  tokenisers = ready) {
+  const fetch = fakeFetch({ "/api/tokenisers": { body: tokenisers }, "/api/datasets": { body: [] }, [POST]: compare });
+  renderWithApp(<Routes><Route path="/tokenisers/*" element={<TokenisersScreen />} /></Routes>, { path });
+  return fetch;
+}
+
+const comparePath = "/tokenisers/compare";
+const field = () => screen.getByRole("textbox", { name: "Text to compare" });
+const submit = () => screen.getByRole("button", { name: "Compare" });
+function requests(fetch: ReturnType<typeof fakeFetch>) {
+  return fetch.mock.calls.filter(([url]) => url === "/api/tokenisers/compare");
+}
+
+async function selectPair(user: ReturnType<typeof userEvent.setup>) {
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Tokeniser A" }), A);
+  await user.selectOptions(screen.getByRole("combobox", { name: "Tokeniser B" }), B);
+}
+
+beforeEach(() => fakeEventSource());
+
+describe("compare saved tokenisers", () => {
+  it("opens a discoverable route and sends only one comparison on explicit submit", async () => {
+    const user = userEvent.setup();
+    const fetch = renderAt("/tokenisers");
+    await user.click(await screen.findByRole("link", { name: "Compare saved tokenisers" }));
+    await screen.findByRole("heading", { name: "Compare saved tokenisers" });
+    expect(screen.getByRole("link", { name: "Compare from a terminal" })).toHaveAttribute("href", "/guides/compare-tokenisers");
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: TEXT } });
+    expect(requests(fetch)).toHaveLength(0);
+    expect(fetch.mock.calls.map(([url]) => String(url)).some(url => url.includes("/encode"))).toBe(false);
+    await user.click(submit());
+    expect(requests(fetch)).toHaveLength(1);
+    expect(JSON.parse(String(requests(fetch)[0]?.[1]?.body))).toEqual({ text: TEXT, a: { id: A }, b: { id: B } });
+
+    const char = await screen.findByRole("region", { name: "A · Character" });
+    const bpe = screen.getByRole("region", { name: "B · Byte-pair" });
+    expect(within(char).getByText("2.33", { exact: true })).toBeVisible();
+    expect(within(bpe).getByText("1.17", { exact: true })).toBeVisible();
+    expect(within(char).getByRole("link", { name: "Open current catalogue entry" })).toHaveAttribute("href", `/tokenisers/${A}`);
+    expect(within(bpe).getByRole("link", { name: "Open current catalogue entry" })).toHaveAttribute("href", `/tokenisers/${B}`);
+
+    const known = within(char).getByRole("option", { name: /é\s*1/ });
+    known.focus();
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(within(char).getByText("f0 9f 99 82", { exact: true })).toBeVisible();
+    expect(within(char).getByText(/unseen code point.*unknown ID/i)).toBeVisible();
+    const partial = within(bpe).getByRole("option", { name: /�\s*240/ });
+    await user.click(partial);
+    expect(within(bpe).getByText("f0", { exact: true })).toBeVisible();
+    expect(within(bpe).getByText(/can also contain complete code points/i)).toBeVisible();
+  });
+
+  it("labels a mixed complete and partial piece as a text preview alongside its exact bytes", async () => {
+    const user = userEvent.setup();
+    renderAt(comparePath, { body: {
+      input: { code_points: 2, utf8_bytes: 3, sha256: "c".repeat(64) },
+      a: { ...reply.a, decoded: "a�", pieces: [piece(2, "a", 0, 1), piece(0, "�", 1, 3, "unknown")] },
+      b: { ...reply.b, decoded: "aê", pieces: [
+        { ...piece(256, "a�", 0, 2, "partial_utf8"), bytes_hex: "61 c3" },
+        { ...piece(170, "�", 2, 3, "partial_utf8"), bytes_hex: "aa" },
+      ] },
+    } });
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: "aê" } });
+    await user.click(submit());
+    const bpe = await screen.findByRole("region", { name: "B · Byte-pair" });
+    await user.click(within(bpe).getByRole("option", { name: /a�\s*256/ }));
+    expect(within(bpe).getByText("Text preview", { exact: true })).toBeVisible();
+    expect(within(bpe).getByText('"a�"', { exact: true })).toBeVisible();
+    expect(within(bpe).getByText("61 c3", { exact: true })).toBeVisible();
+    expect(within(bpe).getByText(/can also contain complete code points/i)).toBeVisible();
+  });
+
+  it("pins both old revisions through different text and reopens them explicitly after a conflict", async () => {
+    const user = userEvent.setup();
+    let index = 0;
+    const edited = "è🙂\t";
+    const fetch = renderAt(comparePath, () => ++index === 2
+      ? { status: 409, body: { error: { code: "tokeniser_compare_changed", message: "Tokeniser B changed." } } }
+      : index === 1 ? { body: reply } : { body: { ...reply, b: { ...reply.b, decoded: edited } } });
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: TEXT } });
+    await user.click(submit());
+    await screen.findByRole("region", { name: "A · Character" });
+    fireEvent.change(field(), { target: { value: edited } });
+    expect(screen.queryByRole("region", { name: "A · Character" })).not.toBeInTheDocument();
+    await user.click(submit());
+    await screen.findByText("Tokeniser B changed.");
+    expect(JSON.parse(String(requests(fetch)[1]?.[1]?.body))).toEqual({
+      text: edited, a: { id: A, expected_revision: revA }, b: { id: B, expected_revision: revB },
+    });
+    await user.click(screen.getByRole("button", { name: "Reload both and compare" }));
+    await screen.findByRole("region", { name: "A · Character" });
+    expect(JSON.parse(String(requests(fetch)[2]?.[1]?.body))).toEqual({ text: edited, a: { id: A }, b: { id: B } });
+  });
+
+  it("aborts pending work on edit, keeps oversized text intact and never shows a late pair", async () => {
+    const user = userEvent.setup();
+    let complete!: (value: FakeReply) => void;
+    let sent: AbortSignal | null | undefined;
+    const late = new Promise<FakeReply>(done => { complete = done; });
+    const fetch = renderAt(comparePath, init => { sent = init?.signal; return late; });
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: TEXT } });
+    await user.click(submit());
+    await screen.findByText(/Comparing the saved tokenisers/);
+    const long = "🙂".repeat(121) + " ";
+    fireEvent.change(field(), { target: { value: long } });
+    expect(field()).toHaveValue(long);
+    expect(sent?.aborted).toBe(true);
+    expect(submit()).toBeDisabled();
+    expect(screen.getByText(/Shorten your text to compare/)).toBeVisible();
+    await act(() => complete({ body: reply }));
+    expect(screen.queryByRole("region", { name: "A · Character" })).not.toBeInTheDocument();
+    expect(requests(fetch)).toHaveLength(1);
+  });
+
+  it("accepts an explicit empty string and does not invent a ratio", async () => {
+    const user = userEvent.setup();
+    const empty = { input: { code_points: 0, utf8_bytes: 0, sha256: "c".repeat(64) },
+      a: { ...reply.a, unknown_positions: [], decoded: "", pieces: [] },
+      b: { ...reply.b, decoded: "", pieces: [] } };
+    renderAt(comparePath, { body: empty });
+    await selectPair(user);
+    await user.click(submit());
+    expect(await screen.findByText("Empty input has no per-token ratio.")).toBeVisible();
+    expect(screen.queryByText("Bytes per token")).not.toBeInTheDocument();
+  });
+
+  it("shows an empty state if no ready supported tokeniser can be read", async () => {
+    const fetch = renderAt(comparePath, { body: reply }, [{ ...ready[0]!, status: "training" }]);
+    expect(await screen.findByRole("heading", { name: "No ready saved tokenisers" })).toBeVisible();
+    expect(requests(fetch)).toHaveLength(0);
+  });
+});

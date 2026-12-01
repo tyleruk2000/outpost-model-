@@ -144,7 +144,7 @@ def _inventory(data_dir: Path):
 
 
 def _assert_idle(state):
-    if state.ngram.busy() or state.recorder.reset_busy() or state.tasks.tasks():
+    if state.ngram.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied:
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
     if any(thread.name in WRITER_NAMES or thread.name.startswith(WRITER_PREFIXES) for thread in threading.enumerate()):
@@ -211,6 +211,8 @@ def reset(body: ResetRequest, request: Request):
         try:
             # Nothing else can enter a route; no background writer remains.
             _assert_idle(state)
+            if not state.debugger_jobs.revoke_all():
+                raise busy()
             run_root = root / "runs"
             if run_root.is_dir():
                 for run in run_root.iterdir():

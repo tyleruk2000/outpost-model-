@@ -91,11 +91,12 @@ def admit_dataset(info, split):
         raise budget("The dataset has too many linked documents for this read.")
 
 
-def _legacy_pieces(source):
+def _legacy_pieces(source, *, versions=None):
     # This is the same retained text as store.iter_source. Check its size before
     # decoding and preserve CR/LF with the native prepared split's text policy.
     with store._dataset_folder(Path(source["directory"])) as folder:
-        with folder.open(f"{source['split']}.txt", "rb") as raw:
+        leaf = f"{source['split']}.txt"
+        with folder.open(leaf, "rb") as raw:
             before = os.fstat(raw.fileno())
             if before.st_size > MAX_TEXT_BYTES:
                 raise budget("The prepared split exceeds the 16 MiB text limit.")
@@ -104,9 +105,11 @@ def _legacy_pieces(source):
                     yield piece, None
                 if version(os.fstat(raw.fileno())) != version(before):
                     raise unavailable()
+                if versions is not None:
+                    versions.append((leaf, version(before)))
 
 
-def _captured_file(folder, leaf, entry):
+def _captured_file(folder, leaf, entry, versions):
     """Use the same bounded immutable bytes for the physical receipt and Arrow."""
     with folder.open(leaf, "rb") as file:
         before = os.fstat(file.fileno())
@@ -118,6 +121,8 @@ def _captured_file(folder, leaf, entry):
             raise unavailable()
     if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
         raise unavailable()
+    if versions is not None:
+        versions.append((leaf, version(before)))
     return raw
 
 
@@ -142,7 +147,7 @@ def _admit_parquet(metadata, *, expected_rows):
         raise unavailable()
 
 
-def _record_pieces(source):
+def _record_pieces(source, *, versions=None):
     from pyarrow import BufferReader
 
     files = source["files"]
@@ -162,7 +167,7 @@ def _record_pieces(source):
                 raise unavailable()
             if rows > MAX_PARQUET_ROWS:
                 raise budget("The prepared split has too many records for this read.")
-            raw = _captured_file(data, leaf, entry)
+            raw = _captured_file(data, leaf, entry, versions)
             with BufferReader(raw) as frozen:
                 try:
                     table = export_read.checked_parquet(frozen, rows, size=len(raw),
@@ -186,10 +191,12 @@ def _record_pieces(source):
             del raw
 
 
-def _read_prepared(manifest, out, progress, *, source, start, count):
+def _read_prepared(manifest, out, progress, *, source, start, count, pin_versions=False):
     """Scan in the limited dataset reader, keeping at most one small excerpt."""
     try:
-        pieces = _legacy_pieces(source) if source["files"] is None else _record_pieces(source)
+        versions = [] if pin_versions else None
+        reader = _legacy_pieces if source["files"] is None else _record_pieces
+        pieces = reader(source) if versions is None else reader(source, versions=versions)
         digest = hashlib.sha256()
         size = position = 0
         parts, origins = [], []
@@ -222,16 +229,49 @@ def _read_prepared(manifest, out, progress, *, source, start, count):
         raise unavailable() from error
     result = {"sha256": digest.hexdigest(), "chars": position, "text": "".join(parts),
               "origins": [asdict(origin) for origin in origins]}
+    if versions is not None:
+        result["versions"] = versions
     (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
 
 
-def read_prepared(data_dir, info, split, *, start=0, count=0) -> PreparedText:
+def _prepared_claim(source, versions):
+    directory = Path(source["directory"])
+    records_folder = records.DATA_FOLDER if source["files"] is not None else None
+    expected = tuple((leaf, tuple(stamp)) for leaf, stamp in versions)
+
+    def check_folder(folder):
+        for leaf, stamp in expected:
+            with folder.open(leaf, "rb") as stream:
+                if tuple(version(os.fstat(stream.fileno()))) != stamp:
+                    raise unavailable()
+
+    def check() -> None:
+        try:
+            with store._dataset_folder(directory) as folder:
+                if records_folder is None:
+                    check_folder(folder)
+                else:
+                    with folder.folder(records_folder) as data:
+                        check_folder(data)
+        except OSError as error:
+            raise unavailable() from error
+
+    return check
+
+
+def read_prepared(data_dir, info, split, *, start=0, count=0, check_stop=None, pin_versions=None) -> PreparedText:
     """Measure the selected split and capture a bounded excerpt, without preparing new data."""
     try:
         source = store.split_source(data_dir, info, split, stored=True)
         source["converted"] = info.converted is not None
-        result = builds.read_split_in_child(_read_prepared, {"source": source, "start": start, "count": count},
-                                            busy_code="target_text_busy")
+        cancellation = {} if check_stop is None else {"check_stop": check_stop}
+        options = {"source": source, "start": start, "count": count}
+        if pin_versions is not None:
+            options["pin_versions"] = True
+        result = builds.read_split_in_child(_read_prepared, options,
+                                            busy_code="target_text_busy", **cancellation)
+        if pin_versions is not None:
+            pin_versions.append(_prepared_claim(source, result["versions"]))
     except LabError as error:
         # The shared worker transports error code, message and hint but omits status.
         if error.code == "target_read_budget":

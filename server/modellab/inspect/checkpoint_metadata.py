@@ -37,6 +37,7 @@ class Storage:
     key: str
     elements: int
     item_bytes: int
+    device: str = "cpu"
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,7 @@ def _storage(record, sizes):
     _require(type(device) is str and re.fullmatch(r"cpu|(?:mps|cuda)(?::[0-9]{1,2})?", device))
     width = 4 if dtype is _Constructor.FLOAT else 1
     _require(elements * width == sizes[key])
-    return Storage(key, elements, width)
+    return Storage(key, elements, width, device)
 
 
 def _tensor(args):

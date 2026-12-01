@@ -1,7 +1,10 @@
 """Actual prepared text, token windows and saved-state GPT batch inputs."""
 
+import hashlib
+import json
+from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -12,6 +15,8 @@ from modellab.datasets import encoded, input_evidence, linked, records, store as
 from modellab.datasets.shards import EpochOrder, TokenSource
 from modellab.errors import LabError
 from modellab.inspect.checkpoint_inputs import Sampling, SavedInputSource, Split, TrainingInputs
+from modellab.inspect.model_debugger_frames import VerifiedBatch
+from modellab.inspect.model_debugger_protocol import failure as capture_failure
 from modellab.inspect.model_target_text import (
     MAX_CHARS,
     Origin,
@@ -295,16 +300,18 @@ def _next_plan(inputs, selection):
 
 
 @contextmanager
-def _verified_source(data_dir, inputs, split, info, prepared):
+def _verified_source(data_dir, inputs, split, info, prepared, *, check_stop=lambda: None, pin_versions=None):
     expected = inputs.split(split)
     if (prepared.sha256 != expected.text_sha256
             or (info.format_version >= 2 and info.fingerprint != inputs.dataset_fingerprint)):
         raise input_evidence.mismatch("The current dataset differs from the run's recorded inputs.")
+    pin = {} if pin_versions is None else {"pin_versions": pin_versions}
     reader = encoded.open_saved_split(data_dir, info, inputs.tokeniser, split, location_id=inputs.location_id,
-                                      expected={"tokens": expected.tokens}, checked_text=prepared, check_stop=lambda: None)
+                                      expected={"tokens": expected.tokens}, checked_text=prepared, check_stop=check_stop,
+                                      **pin)
     try:
         digest = input_evidence._id_digest(reader.verified_chunks(encoded.SPLIT_NAMES[split], input_evidence.CHUNK_IDS,
-                                                                 lambda: None),
+                                                                 check_stop),
                                            split_name=encoded.SPLIT_NAMES[split],
                                            vocab_size=inputs.tokeniser.tokeniser.vocab_size)
         if len(reader) != expected.tokens or digest != expected.ids_sha256:
@@ -312,6 +319,14 @@ def _verified_source(data_dir, inputs, split, info, prepared):
         yield reader
     finally:
         reader.close()
+
+
+def _next_starts(batch, stream_tokens, next_batch, generator):
+    if batch.sampling == "epochs":
+        order = EpochOrder(stream_tokens, batch.block_size, batch.batch_size, batch.seed)
+        update = next_batch.update
+        return order.starts(update), NextBatch("reproduced", update, batch.sampling, order.epoch(update))
+    return batch_starts(stream_tokens, batch.batch_size, batch.block_size, generator), next_batch
 
 
 def _stream_result(inputs, selection, reader, dataset, next_batch, generator):
@@ -327,12 +342,7 @@ def _stream_result(inputs, selection, reader, dataset, next_batch, generator):
         return _result(inputs, selection, dataset=dataset, stream_tokens=len(reader),
                        next_batch=NextBatch("unavailable", reason="invalid_sampling"))
     try:
-        if batch.sampling == "epochs":
-            order = EpochOrder(len(reader), batch.block_size, batch.batch_size, batch.seed)
-            starts = order.starts(next_batch.update)
-            next_batch = NextBatch("reproduced", next_batch.update, batch.sampling, order.epoch(next_batch.update))
-        else:
-            starts = batch_starts(len(reader), batch.batch_size, batch.block_size, generator)
+        starts, next_batch = _next_starts(batch, len(reader), next_batch, generator)
     except (RuntimeError, ValueError, OverflowError):
         return _result(inputs, selection, dataset=dataset, stream_tokens=len(reader),
                        next_batch=NextBatch("unavailable", reason="invalid_sampling"))
@@ -342,6 +352,13 @@ def _stream_result(inputs, selection, reader, dataset, next_batch, generator):
     rows = _rows(reader, selected, width, inputs, shown_starts=True, row=selection.row, column=selection.column)
     return _result(inputs, selection, dataset=dataset, stream_tokens=len(reader), width=width, column=selection.column,
                    rows=rows, next_batch=next_batch)
+
+
+def _check_stream_budget(inputs: TrainingInputs, split: Split) -> None:
+    count = inputs.split(split).tokens
+    bytes_per_id = 2 if inputs.tokeniser.tokeniser.vocab_size <= 2**16 else 4
+    if count > MAX_IDS or count * bytes_per_id > MAX_SHARD_BYTES:
+        raise budget("The recorded token split exceeds the 8,388,608-ID or 32 MiB limit.")
 
 
 def inspect_targets(data_dir: Path, inputs: TrainingInputs, selection: Selection, *,
@@ -356,10 +373,7 @@ def inspect_targets(data_dir: Path, inputs: TrainingInputs, selection: Selection
             return _result(inputs, selection, next_batch=next_batch)
     split = selection.split
     if not isinstance(selection, ExcerptRequest):
-        count = inputs.split(split).tokens
-        bytes_per_id = 2 if inputs.tokeniser.tokeniser.vocab_size <= 2**16 else 4
-        if count > MAX_IDS or count * bytes_per_id > MAX_SHARD_BYTES:
-            raise budget("The recorded token split exceeds the 8,388,608-ID or 32 MiB limit.")
+        _check_stream_budget(inputs, split)
     def admit(info):
         _admit(info, inputs, split, confirm_private, confirm_current_private)
 
@@ -379,3 +393,68 @@ def inspect_targets(data_dir: Path, inputs: TrainingInputs, selection: Selection
                     result = _stream_result(inputs, selection, reader, dataset, next_batch, generator)
         _recheck_dataset(data_dir, info, inputs, split, prepared, confirm_private, confirm_current_private)
         return result
+
+
+def _capture_dataset_claim(data_dir, info, confirm_private):
+    def digest(item):
+        return hashlib.sha256(json.dumps(asdict(item), sort_keys=True).encode()).digest()
+
+    expected, dataset_id, private = digest(info), info.id, info.private
+
+    def check() -> None:
+        current = datasets.read_dataset(data_dir, dataset_id, max_metadata_bytes=MAX_CATALOGUE_BYTES)
+        if current.private is not False and (not private or not confirm_private):
+            raise _require_private()
+        if digest(current) != expected:
+            raise LabError("target_dataset_changed", "The dataset changed during the capture.",
+                           "Choose a save whose original training data are still available.", status=409)
+        linked.check_originals(data_dir, current)
+
+    return check
+
+
+def verified_capture_batch(data_dir: Path, inputs: TrainingInputs, *, confirm_private: bool,
+                           check_stop: Callable[[], None]) -> tuple[VerifiedBatch, Callable[[], None]]:
+    """Admit one complete native batch from the same verified immutable token bytes."""
+    if inputs.dataset_private and not confirm_private:
+        raise _require_private()
+    split = "train"
+    batch = inputs.batch
+    next_batch, generator = _next_plan(inputs, BatchRequest(mode="next_batch", split=split))
+    if generator is None:
+        raise capture_failure("debugger_batch_state_unavailable")
+    _check_stream_budget(inputs, split)
+
+    def admit(info):
+        _admit(info, inputs, split, confirm_private, False)
+
+    check_stop()
+    with datasets.using_dataset(data_dir, inputs.dataset_id, admit=admit,
+                                max_metadata_bytes=MAX_CATALOGUE_BYTES, verify_linked=False) as info:
+        checks = [_capture_dataset_claim(data_dir, info, confirm_private)]
+        prepared = read_prepared(data_dir, info, split, check_stop=check_stop, pin_versions=checks)
+        _recheck_dataset(data_dir, info, inputs, split, prepared, confirm_private, False)
+        check_stop()
+        linked.check_originals(data_dir, info)
+        with reserve_locations(data_dir, inputs.location_id):
+            with _verified_source(data_dir, inputs, split, info, prepared, check_stop=check_stop, pin_versions=checks) as reader:
+                check_stop()
+                if len(reader) <= batch.block_size:
+                    raise capture_failure("debugger_batch_mismatch")
+                try:
+                    starts, next_batch = _next_starts(batch, len(reader), next_batch, generator)
+                    x, y = get_batch(reader, batch.batch_size, batch.block_size, generator, starts)
+                except (RuntimeError, ValueError, OverflowError) as error:
+                    raise capture_failure("debugger_batch_mismatch") from error
+                result = VerifiedBatch(
+                    sampling=batch.sampling, epoch=next_batch.epoch, stream_tokens=len(reader),
+                    ids_sha256=inputs.train.ids_sha256, starts=tuple(starts.tolist()),
+                    inputs=tuple(map(tuple, x.tolist())), targets=tuple(map(tuple, y.tolist())),
+                )
+        _recheck_dataset(data_dir, info, inputs, split, prepared, confirm_private, False)
+        check_stop()
+        def check_claim() -> None:
+            for check in checks:
+                check()
+
+        return result, check_claim

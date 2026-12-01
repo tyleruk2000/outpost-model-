@@ -32,7 +32,7 @@ export interface TokenStripProps {
   onSelect?: (index: number) => void;
   /** Positions to mark, by index into `tokens`. */
   marks?: Record<number, TokenMark>;
-  /** Use exact byte evidence when available to identify tokens that contain only part of a character. */
+  /** Use exact byte evidence when available to identify tokens starting or ending inside a code point. */
   isPartial?: (token: Token) => boolean;
   /** Show each token's id under its text (on by default). */
   showIds?: boolean;
@@ -243,7 +243,7 @@ export function TokenStrip({ tokens, selected, onSelect, marks, isPartial, showI
     const notes = [
       mark ? MARK_LABELS[mark] : null,
       unknownWritten ? UNKNOWN_WRITTEN : null,
-      partial ? "part of a character: not text on its own" : null,
+      partial ? "starts or ends inside a Unicode code point and cannot decode completely on its own" : null,
     ].filter(Boolean);
     // The note is part of the token's name; the description adds only what the box hides.
     const shade = shades?.[index] ?? null;

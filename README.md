@@ -203,6 +203,30 @@ Read [where the answers come from](docs/concepts/one-training-step.md#where-the-
 or run [the training-input terminal lesson](docs/inspect-training-inputs.md).
 [Light-theme view](docs/screenshots/training-targets-light.png).
 
+### Follow one real weight update
+
+In **Model microscope → Training debugger**, choose a supported full CPU save
+and **Capture next update**. Follow nine stages: the actual next input/target
+batch, embedding lookup, transformer, prediction, loss, gradients, AdamW,
+changed weights and a separate evaluation on the same input.
+
+![Actual saved weights, weights after one isolated update and their signed differences](docs/screenshots/training-debugger-light.png)
+
+These four cells changed during one real captured update. The before/after
+maps share a scale; the difference map uses the smaller range of their changes.
+Other stages show probability bars and embedding, attention, loss and gradient
+maps. Expand the numerical tables and source details to inspect the exact
+values, shapes, learning rate and optimiser state.
+
+Previous, Next and Replay read the recording; they perform no further model
+updates. A new capture explicitly starts another isolated experiment and leaves
+the saved run unchanged. Training dropout and the final evaluation are labelled
+separately, so their difference is not presented as learning alone.
+
+[Run the capture from a terminal and inspect its recording offline](docs/inspect-training-update.md).
+The guide explains the first update, each stage's purpose and supported saves.
+[Dark-theme desktop view](docs/screenshots/training-debugger-dark.png) · [Narrow dark](docs/screenshots/training-debugger-dark-390.png) · [Narrow light](docs/screenshots/training-debugger-light-390.png).
+
 ### Open the actual model structure
 
 **Model microscope → Architecture** draws the selected saved model's components
@@ -368,6 +392,25 @@ The chart counts vocabulary entries; a recorded pair count describes the
 merge when it was learned, not its frequency in today's dataset.
 
 ![Actual saved vocabulary entries grouped by byte length, with a visual path from starting bytes through learned rules](docs/screenshots/vocabulary-overview.png)
+
+### Compare the same text with two tokenisers
+
+Open **Tokenisers → Compare saved tokenisers**, choose two ready entries and
+submit one text. Select a coloured piece to inspect its ID and exact input-byte
+span, then compare the decoded text. The rules stay fixed while you try a new
+spelling. IDs belong to each vocabulary; the same number in two vocabularies need
+not represent the same piece.
+
+![Two actual saved tokenisers encoding identical text, with selected unknown and partial-byte pieces](docs/screenshots/tokeniser-comparison-dark.png)
+
+This authored example contains 12 Unicode code points and 18 UTF-8 bytes.
+Character emits 12 tokens, including two unknowns. Byte-pair emits 14 tokens and
+preserves the full text; some Unicode characters use several byte pieces. BPE
+does not always produce fewer tokens on every input. The comparison measures
+packing and representation, not language-model accuracy.
+
+[Compare saved tokenisers from a terminal](docs/compare-tokenisers.md), including
+fitting a BPE tokeniser in a separate practice lab. [Light-theme view](docs/screenshots/tokeniser-comparison-light.png).
 
 ### Understand preparation and memory
 

@@ -1949,3 +1949,19 @@ key and value coordinates together. The result is split into those three groups,
 then into attention heads. Their rows belong to shared parameter arrays; a head
 is not an additional separately stored copy of the whole projection. See
 [attention](concepts/attention.md).
+
+### Captured training step
+
+A recording of one actual isolated training update: its input and target arrays,
+predictions, loss, selected gradients, optimiser values and weight changes.
+Moving between recorded stages does not run the model or apply another update.
+The capture identifies the saved source and numerical window; it is not a
+recording of every historical update. See [the training debugger](inspect-training-update.md).
+
+### Bias correction in AdamW
+
+AdamW starts its running gradient averages at zero. Early averages are therefore
+biased towards zero. Bias correction divides by a factor based on the update
+counter and the averaging rate before computing the adaptive update. This is
+different from a model layer's learned bias parameter. See
+[one captured update](inspect-training-update.md#gradients-learning-rate-and-the-actual-update).

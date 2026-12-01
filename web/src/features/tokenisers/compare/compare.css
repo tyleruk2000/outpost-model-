@@ -1,0 +1,124 @@
+.tokeniser-compare,
+.tokeniser-compare__form,
+.tokeniser-compare__results,
+.tokeniser-compare__arm {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.tokeniser-compare__selectors,
+.tokeniser-compare__pair {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.tokeniser-compare__selectors select,
+.tokeniser-compare textarea {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.tokeniser-compare__submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tokeniser-compare__invalid {
+  color: var(--status-danger-ink);
+}
+
+.tokeniser-compare__arm {
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+
+.tokeniser-compare__arm h2 {
+  font-size: var(--text-xl);
+}
+
+.tokeniser-compare__arm h3 {
+  font-size: var(--text-md);
+}
+
+.tokeniser-compare :is(h2, h3, p) {
+  margin-block: 0;
+}
+
+.tokeniser-compare__arm header p,
+.tokeniser-compare__arm .section__note {
+  color: var(--ink-2);
+}
+
+.tokeniser-compare__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.tokeniser-compare__facts > div,
+.tokeniser-compare__decoded pre,
+.tokeniser-compare__piece {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.tokeniser-compare__facts dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.tokeniser-compare__facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.tokeniser-compare__piece {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tokeniser-compare__piece .tokeniser-compare__facts > div {
+  padding: 0;
+}
+
+.tokeniser-compare__decoded pre {
+  margin-block: var(--space-2) 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tokeniser-compare__revision,
+.tokeniser-compare__help {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.tokeniser-compare__revision summary,
+.tokeniser-compare__help summary {
+  cursor: pointer;
+}
+
+.tokeniser-compare__revision p,
+.tokeniser-compare__help p {
+  margin-block-start: var(--space-3);
+}
+
+@media (max-width: 45rem) {
+  .tokeniser-compare__pair,
+  .tokeniser-compare__selectors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

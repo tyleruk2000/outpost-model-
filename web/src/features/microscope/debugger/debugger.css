@@ -1,0 +1,208 @@
+.debugger-panel,
+.debugger-replay,
+.debugger-stage,
+.debugger-capture-form {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+
+.debugger-panel,
+.debugger-stage {
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+}
+
+.debugger-panel h2,
+.debugger-panel h3,
+.debugger-panel h4,
+.debugger-panel p,
+.debugger-panel pre {
+  margin: 0;
+}
+
+.debugger-panel p {
+  max-inline-size: var(--measure);
+}
+
+.debugger-capture-form > .button {
+  justify-self: start;
+}
+
+.debugger-detail {
+  min-inline-size: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.debugger-panel summary {
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.debugger-detail > :not(summary) {
+  margin-block-start: var(--space-3);
+}
+
+.debugger-panel code {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+.debugger-panel pre {
+  max-block-size: 17rem;
+  min-inline-size: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.debugger-stage-list {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debugger-stage-list li {
+  min-inline-size: 0;
+}
+
+.debugger-stage-list .button {
+  inline-size: 100%;
+  justify-content: start;
+  white-space: normal;
+  text-align: start;
+}
+
+.debugger-stage-list [aria-current="step"] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+}
+
+.debugger-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.debugger-controls > span {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.debugger-fields {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  min-inline-size: 0;
+}
+
+.debugger-fields .field,
+.debugger-fields .field__input {
+  min-inline-size: 0;
+}
+
+.debugger-fields .field__input {
+  inline-size: 100%;
+}
+
+.debugger-number-table td,
+.debugger-number-table th {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.debugger-stage tr[aria-current="true"] {
+  background: var(--accent-wash);
+}
+
+.debugger-probabilities {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.debugger-probabilities li {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.debugger-probabilities meter {
+  inline-size: 100%;
+}
+
+.debugger-probabilities meter::-webkit-meter-bar {
+  border-color: var(--line-1);
+  background: var(--surface-sunken);
+}
+
+.debugger-probabilities meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+
+.debugger-parameter-maps {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.debugger-parameter-maps > div {
+  min-inline-size: 0;
+}
+
+.debugger-panel .heatmap__legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  inline-size: min(100%, 24rem);
+  gap: var(--space-1) var(--space-3);
+}
+
+.debugger-panel .heatmap__ramp {
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+
+.debugger-panel .heatmap__swatch {
+  flex: 1;
+}
+
+.debugger-panel .heatmap__legend-end,
+.debugger-panel .heatmap__readout {
+  overflow-wrap: anywhere;
+}
+
+.debugger-panel .heatmap__legend-end:last-child {
+  text-align: end;
+}
+
+@media (max-width: 34rem) {
+  .debugger-panel,
+  .debugger-stage {
+    padding: var(--space-4);
+  }
+
+  .debugger-stage-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

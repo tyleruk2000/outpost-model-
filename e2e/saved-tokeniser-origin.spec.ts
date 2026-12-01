@@ -129,7 +129,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await expect(inspector.getByText(/No exact matches in this part/)).toBeVisible();
 
   await input.fill("é");
-  await newPieces.getByRole("option", { name: /195.*part of a character/ }).press("Enter");
+  await newPieces.getByRole("option", { name: /195.*starts or ends inside a Unicode code point/ }).press("Enter");
   await expect(inspector.getByText("Partial UTF-8", { exact: true })).toBeVisible();
   await expect(inspector.getByLabel("Enclosing input characters", { exact: true }).locator("mark")).toHaveText("é");
   await expect(inspector.getByText(/Selected UTF-8 bytes 1–1/)).toBeVisible();

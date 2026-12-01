@@ -1,6 +1,4 @@
 """One expensive counting lesson operation per app, with cancellable atomic publication."""
-import hashlib
-import json
 import math
 import threading
 import time
@@ -9,12 +7,11 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from modellab.datasets import encoded, input_evidence, store as datasets
-from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.locations import location_root, reserve_locations
 from modellab.ngram import limits, store
 from modellab.ngram.core import FitCancelled, fit_counts
-from modellab.tokenisers.store import ReadyTokeniser
+from modellab.tokenisers.checked import read_bounded_ready
 
 CHUNK_IDS = 32_768
 
@@ -25,24 +22,15 @@ def limit(message):
 
 def read_lesson_tokeniser(data_dir, tokeniser_id, *, dataset_id=None):
     """Open a ready tokeniser within the lesson's raw and expanded byte limits."""
+    def admit(info):
+        if dataset_id is not None and info.get("dataset_id") != dataset_id:
+            raise LabError("ngram_tokeniser_dataset", "The tokeniser was not trained on the selected dataset.",
+                           "Choose a tokeniser trained on this dataset, or train one in Tokenisers.", 409)
+
     try:
-        with Folder.at(data_dir) as root, root.folder("tokenisers") as collection, collection.folder(tokeniser_id) as folder:
-            with folder.open("info.json", "rb") as file:
-                meta = file.read(65537)
-                if len(meta) > 65536:
-                    raise ValueError("Oversized tokeniser description.")
-                info = json.loads(meta)
-            if info["status"] != "ready" or info["id"] != tokeniser_id:
-                raise ValueError("Choose a ready tokeniser.")
-            if dataset_id is not None and info.get("dataset_id") != dataset_id:
-                raise LabError("ngram_tokeniser_dataset", "The tokeniser was not trained on the selected dataset.",
-                               "Choose a tokeniser trained on this dataset, or train one in Tokenisers.", 409)
-            with folder.open("tokeniser.json", "rb") as file:
-                raw = file.read(limits.MAX_TOKENISER_BYTES + 1)
-        tok = store.checked_tokeniser(raw)
-        if info["type"] != tok.type or type(info["vocab_size"]) is not int or info["vocab_size"] != tok.vocab_size:
-            raise ValueError("The vocabulary differs from its catalogue entry.")
-        return ReadyTokeniser(tokeniser_id, raw, hashlib.sha256(raw).hexdigest(), tok)
+        ready, _ = read_bounded_ready(data_dir, tokeniser_id, max_bytes=limits.MAX_TOKENISER_BYTES,
+                                      decode=store.checked_tokeniser, admit=admit)
+        return ready
     except (ValueError, KeyError, TypeError, OSError, RecursionError) as exc:
         raise LabError("ngram_tokeniser", f"The tokeniser cannot be opened for this lesson ({exc}).",
                        "Choose another ready character or byte-pair tokeniser.", 409) from exc

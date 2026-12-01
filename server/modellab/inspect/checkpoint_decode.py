@@ -170,8 +170,15 @@ def cpu_weights_and_optimiser(checked: CheckedArchive) -> tuple[dict[str, torch.
 
 
 def cpu_batch_rng(checked: CheckedArchive) -> bytes | None:
-    """Read only the contiguous uint8 state preflight associated with the saved CPU generator."""
-    state = checked.metadata.get("batch_rng")
+    """Read the saved CPU batch generator state."""
+    return cpu_generator_state(checked, "batch_rng")
+
+
+def cpu_generator_state(checked: CheckedArchive, field: str) -> bytes | None:
+    """Read a bounded checked byte member for a known native generator."""
+    if field not in {"batch_rng", "cpu_rng"}:
+        raise ValueError("Unknown saved CPU generator.")
+    state = checked.metadata.get(field)
     # The metadata parser already requires an offset of zero, a contiguous
     # stride and a tensor whose shape owns its entire storage.
     if (not isinstance(state, header.Tensor) or state.storage.item_bytes != 1

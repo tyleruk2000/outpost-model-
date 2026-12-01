@@ -1,0 +1,142 @@
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { ApiError } from "../../../api/client";
+import type { TokeniserInfo } from "../../../api/types";
+import { formatCount } from "../../../components/format";
+import { Page } from "../../../components/Page";
+import { Empty, ErrorState, Loading } from "../../../components/StateViews";
+import { guideHref } from "../../guides/guideSlugs";
+import { tokenisersQuery, typeLabel } from "../queries";
+import { CompareResults } from "./CompareResults";
+import { compareTokenisers, MAX_CODE_POINTS, MAX_UTF8_BYTES, type Comparison } from "./compareApi";
+import "./compare.css";
+
+type Arm = "a" | "b";
+type Selection = Record<Arm, string>;
+type Status = { kind: "pending" } | { kind: "error"; error: unknown } | { kind: "ready"; result: Comparison };
+
+function sizeOf(text: string) {
+  let codePoints = 0;
+  let validUnicode = true;
+  for (const character of text) {
+    codePoints += 1;
+    const point = character.codePointAt(0)!;
+    if (point >= 0xd800 && point <= 0xdfff) validUnicode = false;
+  }
+  return { codePoints, bytes: new TextEncoder().encode(text).length, validUnicode };
+}
+
+function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: string }) {
+  const id = useId();
+  const [selected, setSelected] = useState<Selection>({ a: first, b: "" });
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState<Status>();
+  const pins = useRef<Partial<Selection>>({});
+  const active = useRef<AbortController | null>(null);
+  const { codePoints, bytes, validUnicode } = sizeOf(text);
+  const withinLimit = codePoints <= MAX_CODE_POINTS && bytes <= MAX_UTF8_BYTES;
+  const hasPair = [selected.a, selected.b].every(value => options.some(option => option.id === value));
+  const ready = hasPair && withinLimit && validUnicode;
+
+  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    if (hasPair) return;
+    active.current?.abort();
+    active.current = null;
+    setStatus(undefined);
+  }, [hasPair]);
+
+  function clear() {
+    active.current?.abort();
+    active.current = null;
+    setStatus(undefined);
+  }
+
+  function choose(arm: Arm, value: string) {
+    clear();
+    delete pins.current[arm];
+    setSelected(previous => ({ ...previous, [arm]: value }));
+  }
+
+  async function run(reload = false) {
+    if (!ready || active.current) return;
+    if (reload) pins.current = {};
+    const controller = new AbortController();
+    active.current = controller;
+    setStatus({ kind: "pending" });
+    try {
+      const result = await compareTokenisers({
+        text,
+        a: { id: selected.a, expected_revision: pins.current.a },
+        b: { id: selected.b, expected_revision: pins.current.b },
+      }, codePoints, bytes, controller.signal);
+      if (active.current !== controller) return;
+      pins.current = { a: result.a.revision, b: result.b.revision };
+      setStatus({ kind: "ready", result });
+    } catch (error) {
+      if (active.current === controller) setStatus({ kind: "error", error });
+    } finally {
+      if (active.current === controller) active.current = null;
+    }
+  }
+
+  const changed = status?.kind === "error" && status.error instanceof ApiError &&
+    status.error.code === "tokeniser_compare_changed";
+  return <div className="tokeniser-compare">
+    <form className="section tokeniser-compare__form" onSubmit={event => { event.preventDefault(); void run(); }}>
+      <div className="tokeniser-compare__selectors">
+        {(["a", "b"] as const).map(arm => <label key={arm} className="field">
+          <span className="field__label">Tokeniser {arm.toUpperCase()}</span>
+          <select className="field__input" value={selected[arm]} onChange={event => choose(arm, event.currentTarget.value)}>
+            <option value="">Choose a ready tokeniser</option>
+            {selected[arm] && !options.some(option => option.id === selected[arm]) &&
+              <option value={selected[arm]} disabled>Selected tokeniser unavailable</option>}
+            {options.map(option => <option key={option.id} value={option.id}>
+              {typeLabel(option.type)} · {option.id} · {formatCount(option.vocab_size)} entries
+            </option>)}
+          </select>
+        </label>)}
+      </div>
+      <label className="field">
+        <span className="field__label">Text to compare</span>
+        <textarea className="field__input" rows={3} value={text} spellCheck={false}
+          aria-describedby={`${id}-limit`} aria-invalid={!withinLimit || !validUnicode}
+          onChange={event => { clear(); setText(event.currentTarget.value); }} />
+      </label>
+      <p id={`${id}-limit`} className="section__note">
+        This comparison accepts up to {MAX_CODE_POINTS} code points and {MAX_UTF8_BYTES} UTF-8 bytes to keep both encodings and their piece lists quick to inspect.
+      </p>
+      <div className="tokeniser-compare__submit">
+        <button className="button button--primary" type="submit" disabled={!ready || status?.kind === "pending" || changed}>Compare</button>
+        <span role="status" className="section__note">
+          {formatCount(codePoints)} {codePoints === 1 ? "code point" : "code points"} · {formatCount(bytes)} UTF-8 {bytes === 1 ? "byte" : "bytes"}
+        </span>
+      </div>
+      {!withinLimit && <p className="tokeniser-compare__invalid">Shorten your text to compare.</p>}
+      {!validUnicode && <p className="tokeniser-compare__invalid">Use valid Unicode text to compare.</p>}
+    </form>
+    {status?.kind === "pending" && <Loading label="Comparing the saved tokenisers" />}
+    {status?.kind === "error" && <>
+      <ErrorState error={status.error} retry={ready && !changed ? () => void run() : undefined} />
+      {changed && <div><button className="button" type="button" disabled={!ready} onClick={() => void run(true)}>Reload both and compare</button></div>}
+    </>}
+    {status?.kind === "ready" && hasPair && <CompareResults result={status.result} text={text} />}
+  </div>;
+}
+
+export function TokeniserCompare() {
+  const [search] = useSearchParams();
+  const requested = search.get("a") ?? "";
+  const first = /^[a-f0-9]{12}$/.test(requested) ? requested : "";
+  const catalogue = useQuery(tokenisersQuery);
+  const ready = catalogue.data?.filter(entry => entry.status === "ready" && (entry.type === "char" || entry.type === "bpe")) ?? [];
+  return <Page title="Compare saved tokenisers" lede="See how two fitted vocabularies cut the same submitted text."
+    actions={<Link className="button" to="/tokenisers">Back to tokenisers</Link>}>
+    <p><Link to={guideHref("docs/compare-tokenisers.md")}>Compare from a terminal</Link></p>
+    {catalogue.isPending ? <Loading label="Loading saved tokenisers" /> :
+      catalogue.isError ? <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} /> :
+        ready.length === 0 ? <Empty title="No ready saved tokenisers" hint="Make a tokeniser or wait for fitting to finish." /> :
+          <ComparisonForm key={first} first={first} options={ready} />}
+  </Page>;
+}

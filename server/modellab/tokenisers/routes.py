@@ -11,10 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from modellab.errors import LabError
 from modellab.tokenisers.base import Token
 from modellab.tokenisers.bpe import BPETokeniser, Merge
+from modellab.tokenisers.compare import compare_saved
 from modellab.tokenisers.lesson import MAX_BODY_BYTES, MAX_TEXT_CHARS, Lesson, tokeniser_lesson
 from modellab.tokenisers.store import create_tokeniser, get_tokeniser, list_tokenisers, read_ready_tokeniser
 
 router = APIRouter()
+router.add_api_route("/api/tokenisers/compare", compare_saved, methods=["POST"])
 
 
 class NewTokeniser(BaseModel):

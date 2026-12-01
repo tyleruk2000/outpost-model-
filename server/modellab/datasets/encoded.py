@@ -270,20 +270,32 @@ def _opening_split(key, identity):
                 _opening[key] = (identity, remaining - 1)
 
 
-def open_saved_split(data_dir, dataset, ready, split, *, location_id, expected, checked_text, check_stop):
+def open_saved_split(data_dir, dataset, ready, split, *, location_id, expected, checked_text, check_stop, pin_versions=None):
     """Reopen an admitted split without creating a cache or writing its manifest.
 
     Copy bounded reads into immutable byte buffers. The evidence digest and every
     later scoring window then see the same IDs, including on a mutable volume.
     The caller has already bounded the expected token count and logical text.
+    A capture may also retain a recheck of the exact file versions it verified.
     """
     import numpy as np
 
     from modellab.downloads.safefs import Folder
 
+    def file_version(node):
+        return (*token_location.version(node), node.st_size)
+
+    records, files = [], []
+    placement = None
+
     def read_record(folder, name, limit):
         with folder.open(name, "rb") as source:
+            before = file_version(os.fstat(source.fileno())) if pin_versions is not None else None
             raw = source.read(limit + 1)
+            if before is not None:
+                if before != file_version(os.fstat(source.fileno())):
+                    raise token_location.unavailable()
+                records.append((name, before))
         if len(raw) > limit:
             hint = ("Choose a model fitted to a smaller dataset or one with fewer source files."
                     if name == sh.MANIFEST else "Choose another saved model or fit a new one using local token storage.")
@@ -309,6 +321,10 @@ def open_saved_split(data_dir, dataset, ready, split, *, location_id, expected, 
             entry = manifest["splits"][split_name]
             if entry["tokens"] != expected["tokens"] or entry["made_from"]["text_sha256"] != checked_text.sha256:
                 raise token_location.unavailable()
+            if pin_versions is not None:
+                inventory = entry.get("shards")
+                if not isinstance(inventory, list) or len(inventory) > 128:
+                    raise token_location.unavailable()
             folder = local
             if location_id != "local":
                 placement = {"data_dir": data_dir, "dataset_id": dataset.id, "tokeniser_id": ready.id,
@@ -334,10 +350,30 @@ def open_saved_split(data_dir, dataset, ready, split, *, location_id, expected, 
                         remaining -= len(chunk)
                     if version != token_location.version(os.fstat(source.fileno())):
                         raise token_location.unavailable()
+                    if pin_versions is not None:
+                        files.append((shard["file"], file_version(before)))
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
         raise token_location.unavailable() from exc
     reader = sh.TokenSource(chunks, shards=entry["shards"])
     reader.identity = sh.SourceIdentity(dataset.id, ready.id, ready.sha256, split, checked_text.sha256, location_id)
+    if pin_versions is not None:
+        def recheck() -> None:
+            def check_files(folder, entries):
+                for leaf, expected_version in entries:
+                    with folder.open(leaf, "rb") as stream:
+                        if file_version(os.fstat(stream.fileno())) != expected_version:
+                            raise token_location.unavailable()
+
+            try:
+                with ExitStack() as stack:
+                    local = stack.enter_context(Folder.registered(path))
+                    check_files(local, records)
+                    folder = local if placement is None else stack.enter_context(token_location.opened(placement))
+                    check_files(folder, files)
+            except OSError as error:
+                raise token_location.unavailable() from error
+
+        pin_versions.append(recheck)
     return reader
 
 

@@ -32,7 +32,8 @@ from modellab.embeddings import scratch_routes
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import TrustedHostMiddleware
-from modellab.inspect import model_state_routes, model_target_routes, model_tensor_routes, neurons
+from modellab.inspect import model_debugger_routes, model_state_routes, model_target_routes, model_tensor_routes, neurons
+from modellab.inspect.model_debugger_host import make_capture_jobs
 from modellab.inspect import routes as inspect_routes
 from modellab.lab import Lab
 from modellab.kinds import registry
@@ -189,6 +190,7 @@ def create_app(
         if app.state.downloads is not None:
             app.state.downloads.start_scheduler()
         yield
+        await asyncio.to_thread(app.state.debugger_jobs.shutdown)
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
         await asyncio.to_thread(app.state.ngram.shutdown)
         await asyncio.to_thread(app.state.recorder.shutdown)
@@ -226,6 +228,7 @@ def create_app(
     app.state.threads = threads
     app.state.bus = EventBus()
     app.state.ngram = NgramService(data_dir)
+    app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.recorder = RecorderService(data_dir, app.state.bus)
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
@@ -286,6 +289,7 @@ def create_app(
     app.include_router(model_state_routes.router)
     app.include_router(model_target_routes.router)
     app.include_router(model_tensor_routes.router)
+    app.include_router(model_debugger_routes.router)
     app.include_router(chat_routes.router)
     app.include_router(source_routes.router)
     app.include_router(snippets_routes.router)

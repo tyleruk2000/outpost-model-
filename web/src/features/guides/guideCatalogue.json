@@ -45,6 +45,8 @@
       "docs/chat-by-hand.md",
       "docs/inspect-model-numbers.md",
       "docs/inspect-training-inputs.md",
+      "docs/inspect-training-update.md",
+      "docs/compare-tokenisers.md",
       "docs/outpost-recorder.md",
       "docs/embedding-lab.md",
       "docs/embedding-training.md",

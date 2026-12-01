@@ -191,8 +191,8 @@ test("announces incomplete bytes separately from a literal replacement character
   await text.fill("é");
   await encode.click();
   await expect(char).toHaveAccessibleName(/unknown token/);
-  await expect(bpe.nth(0)).toHaveAccessibleName(/195 .*part of a character/);
-  await expect(bpe.nth(1)).toHaveAccessibleName(/169 .*part of a character/);
+  await expect(bpe.nth(0)).toHaveAccessibleName(/195 .*starts or ends inside a Unicode code point/);
+  await expect(bpe.nth(1)).toHaveAccessibleName(/169 .*starts or ends inside a Unicode code point/);
   await bpe.nth(1).press("Enter");
   const ancestry = lab.getByRole("region", { name: "Selected piece ancestry" });
   await expect(ancestry).toContainText("Bytes [1, 2)");

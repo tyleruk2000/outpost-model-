@@ -24,11 +24,11 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/hardware.py",
   "../../../../server/modellab/locations.py",
   "../../../../server/modellab/storage.py",
-  "../../../../server/modellab/inspect/{attribution,checkpoint_tensors,model_target_routes,model_targets,model_tensor_routes,neuron_lesson,neurons,service,surprise,trace,training_lesson}.py",
+  "../../../../server/modellab/inspect/{attribution,checkpoint_tensors,model_debugger_capture,model_debugger_jobs,model_debugger_process,model_debugger_routes,model_target_routes,model_targets,model_tensor_routes,neuron_lesson,neurons,service,surprise,trace,training_lesson}.py",
   "../../../../server/modellab/kinds/{base,gpt_kind,registry}.py",
   "../../../../server/modellab/model/{edits,gpt,sampling}.py",
   "../../../../server/modellab/openai/routes.py",
-  "../../../../server/modellab/tokenisers/{base,bpe,char,prompt}.py",
+  "../../../../server/modellab/tokenisers/{base,bpe,char,checked,compare,prompt}.py",
   "../../../../server/modellab/training/{lesson,loop,one_step,schedule,timing}.py",
   "../../../../server/tests/{test_examples,test_kinds}.py",
 ], { query: "?raw", import: "default" });

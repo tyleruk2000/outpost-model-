@@ -86,7 +86,8 @@ export function TokeniserList() {
 
   return (
     <Page title="Tokenisers" guide="tokenisers" lede="Turn writing into numbered pieces for the model." actions={creating ? null : newButton}>
-      <p><Link to="/learn?lesson=text-and-tokenisation">Follow the guided tokeniser lesson</Link></p>
+      <p><Link to="/learn?lesson=text-and-tokenisation">Follow the guided tokeniser lesson</Link>
+        {" · "}<Link to="/tokenisers/compare">Compare saved tokenisers</Link></p>
       {creating ? (
         <NewTokeniserForm
           datasetId={fromDataset}

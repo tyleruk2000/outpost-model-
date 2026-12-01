@@ -1,0 +1,31 @@
+"""The private pipe protocol between the capture host and its fixed CPU child."""
+
+import struct
+
+from modellab.errors import LabError
+
+LENGTHS = struct.Struct("!II")
+ERRORS = {
+    "checkpoint_unreadable": ("The saved CPU checkpoint is unreadable.", 409),
+    "checkpoint_too_large": ("The saved checkpoint exceeds the capture limit.", 413),
+    "debugger_budget": ("The saved model or batch exceeds the capture limit.", 413),
+    "debugger_source_mismatch": ("The capture input does not match the selected saved state.", 409),
+    "debugger_unsupported_device": ("This experiment requires a saved CPU model.", 409),
+    "debugger_weights_only": ("A weights-only snapshot has no saved training state.", 409),
+    "debugger_no_scheduled_update": ("This saved step has no next scheduled update.", 409),
+    "debugger_batch_state_unavailable": ("The saved batch generator state is unavailable.", 409),
+    "debugger_dropout_state_unavailable": ("This save does not contain usable CPU dropout state.", 409),
+    "debugger_batch_mismatch": ("The provided batch does not match the saved training settings.", 409),
+    "debugger_probe_unavailable": ("The selected position or array is outside this saved model.", 409),
+    "debugger_optimiser_state_unavailable": ("The saved AdamW state cannot support an exact update.", 409),
+    "debugger_nonfinite": ("The isolated update has a non-finite value.", 409),
+    "debugger_timeout": ("The isolated update exceeded its time limit.", 503),
+    "debugger_failed": ("The isolated update did not return a complete capture.", 503),
+}
+
+
+def failure(code: str) -> LabError:
+    if code not in ERRORS:
+        code = "debugger_failed"
+    message, status = ERRORS[code]
+    return LabError(code, message, "Choose a supported full CPU checkpoint and try the capture again.", status=status)

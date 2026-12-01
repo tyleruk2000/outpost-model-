@@ -178,16 +178,24 @@ describe("TokenStrip", () => {
   it("shows a byte that is not text on its own apart from the rest", () => {
     render(<TokenStrip tokens={[{ id: 195, text: "\ufffd" }]} />);
     expect(screen.getByRole("listitem").querySelector(".token")).toHaveClass("token--partial");
-    expect(screen.getByRole("listitem")).toHaveTextContent("part of a character");
+    expect(screen.getByRole("listitem")).toHaveTextContent("starts or ends inside a Unicode code point");
   });
 
-  it("says why a model can write the unknown token, and does not call it part of a character", () => {
+  it("describes a mixed piece as incomplete and keeps a literal replacement character distinct", () => {
+    render(<TokenStrip tokens={[{ id: 256, text: "a�" }, { id: 257, text: "�" }]}
+      isPartial={token => token.id === 256} onSelect={() => undefined} />);
+    const [mixed, literal] = screen.getAllByRole("option");
+    expect(mixed).toHaveAccessibleName(/a�\s*256.*starts or ends inside a Unicode code point.*decode completely/i);
+    expect(literal).toHaveAccessibleName(/^�\s*257$/);
+  });
+
+  it("distinguishes a model's generated unknown token from incomplete byte pieces", () => {
     render(<TokenStrip tokens={[{ id: 0, text: "\ufffd" }, { id: 195, text: "\ufffd" }]} marks={{ 0: "generated", 1: "generated" }} />);
     const [unknown, byte] = screen.getAllByRole("listitem");
     expect(unknown).toHaveTextContent("the unknown token, written by the model: id 0 gets a score like every other id");
-    expect(unknown).not.toHaveTextContent("part of a character");
+    expect(unknown).not.toHaveTextContent("starts or ends inside a Unicode code point");
     expect(unknown?.querySelector(".token")).not.toHaveClass("token--partial");
-    expect(byte).toHaveTextContent("part of a character");
+    expect(byte).toHaveTextContent("starts or ends inside a Unicode code point");
   });
 
   it("makes tokens options that report the one chosen, starting the Tab stop on it", async () => {

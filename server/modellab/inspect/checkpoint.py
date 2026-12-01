@@ -1,4 +1,5 @@
 """An exact, short-lived CPU view of one or two selected saved GPT states."""
+import hashlib
 import json
 import os
 import re
@@ -24,10 +25,15 @@ from modellab.inspect import checkpoint_optimiser as optim
 from modellab.inspect import checkpoint_tensors as tensors
 from modellab.inspect.checkpoint_inputs import BatchSettings, SavedInputSource, SplitEvidence, TrainingInputs
 from modellab.inspect.checkpoint_tensors import MAX_WINDOW
+from modellab.inspect.model_debugger_frames import (
+    MAX_ARCHIVE_BYTES, MAX_BATCH, MAX_CONTEXT, MAX_HEADS, MAX_LAYERS, MAX_PARAMETERS, MAX_VOCAB, MAX_WIDTH,
+)
+from modellab.inspect.model_debugger_protocol import failure as capture_failure
 from modellab.kinds.gpt_kind import GPTAdapter, checkpoint_changed
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.ngram.store import checked_tokeniser
 from modellab.tokenisers.store import ReadyTokeniser
+from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import model_config, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStore
 
@@ -262,21 +268,18 @@ def _architecture(config, vocab) -> GPTConfig:
 
 
 @contextmanager
-def _checked_descriptor(store: RunStore, selected: _Selection):
-    """Reauthorise and pin the current descriptor together, before reading any payload bytes."""
-    run, request = selected.run, selected.request
+def _pin_descriptor(store: RunStore, run_id: str, request: StateRequest, format: str, version: tuple[int, ...],
+                    matches: Callable[[RunInfo], bool]):
+    """Reauthorise and pin the current descriptor together."""
     with ExitStack() as held:
         try:
             with storage.transfer_lock:
-                current = _run(store, run.id, request)
-                # JSON distinguishes boolean switches from numerically equal 0/1.
-                if (current.created_at != run.created_at or current.archived != run.archived
-                        or json.dumps(current.config, sort_keys=True) != json.dumps(run.config, sort_keys=True)
-                        or request.step not in current.steps_available
-                        or (request.step in current.checkpoints) != (selected.format == "checkpoint")):
+                current = _run(store, run_id, request)
+                if (not matches(current) or request.step not in current.steps_available
+                        or (request.step in current.checkpoints) != (format == "checkpoint")):
                     raise checkpoint_changed(request.step)
                 stream = held.enter_context(_descriptor(store, current, request.step))
-                if step_file_version(os.fstat(stream.fileno())) != selected.version:
+                if step_file_version(os.fstat(stream.fileno())) != version:
                     raise checkpoint_changed(request.step)
         except FileNotFoundError as error:
             raise checkpoint_changed(request.step) from error
@@ -285,6 +288,34 @@ def _checked_descriptor(store: RunStore, selected: _Selection):
                 raise checkpoint_changed(request.step) from error
             raise
         yield stream
+
+
+def _checked_descriptor(store: RunStore, selected: _Selection):
+    run = selected.run
+
+    def matches(current: RunInfo) -> bool:
+        # JSON distinguishes boolean switches from numerically equal 0/1.
+        return (current.created_at == run.created_at and current.archived == run.archived
+                and json.dumps(current.config, sort_keys=True) == json.dumps(run.config, sort_keys=True))
+
+    return _pin_descriptor(store, run.id, selected.request, selected.format, selected.version, matches)
+
+
+def _claim_check(store: RunStore, selected: _Selection) -> Callable[[], None]:
+    """Keep a short source identity and its explicit authorisation for one ready job."""
+    run_id, request, format, version = selected.run.id, selected.request, selected.format, selected.version
+    created, archived = selected.run.created_at, selected.run.archived
+    config_digest = hashlib.sha256(json.dumps(selected.run.config, sort_keys=True).encode()).digest()
+
+    def matches(current: RunInfo) -> bool:
+        return (current.created_at == created and current.archived == archived
+                and hashlib.sha256(json.dumps(current.config, sort_keys=True).encode()).digest() == config_digest)
+
+    def recheck() -> None:
+        with _pin_descriptor(store, run_id, request, format, version, matches):
+            pass
+
+    return recheck
 
 
 def _recheck(store: RunStore, selected: _Selection):
@@ -409,30 +440,34 @@ def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observati
         observation._close()
 
 
+def _training_inputs(selected: _Selection, checked, manifest, tokeniser, include_batch_rng: bool) -> TrainingInputs:
+    recorded = selected.run.config
+    config = checked.metadata["config"]
+    saved_settings = manifest.settings
+    run_settings = TrainingSettings.model_validate(recorded)
+    location = config.get("token_location_id", "local")
+    if (not isinstance(location, str) or not re.fullmatch(r"local|[a-f0-9]{32}", location)
+            or recorded.get("token_location_id", "local") != location
+            or any(getattr(saved_settings, key) != getattr(run_settings, key)
+                   for key in ("seed", "steps", "batch_size", "sampling"))):
+        raise mismatch("The run and saved step do not share the same batch and input settings.")
+    source = SavedInputSource(manifest.run_id, manifest.step, manifest.revision, manifest.format)
+    evidence = recorded["input_evidence"]
+    train, val = (SplitEvidence(entry["tokens"], entry["text_sha256"], entry["ids_sha256"])
+                  for entry in (evidence["splits"]["train"], evidence["splits"]["val"]))
+    rng = decode.cpu_batch_rng(checked) if include_batch_rng and source.format == "checkpoint" else None
+    return TrainingInputs(source, tokeniser, evidence["dataset_id"], evidence["dataset_fingerprint"],
+                          recorded["trained_on"]["dataset_private"], location, train, val,
+                          BatchSettings(saved_settings.batch_size, manifest.architecture.block_size,
+                                        saved_settings.steps, saved_settings.sampling, saved_settings.seed,
+                                        manifest.architecture.use_causal_mask), rng)
+
+
 def _measure_inputs(store: RunStore, selected: _Selection, measure: Callable[[TrainingInputs], T],
                     include_batch_rng: bool) -> T:
     with _checked_archive(store, selected) as (checked, manifest, schema, tokeniser):
-        recorded = selected.run.config
-        config = checked.metadata["config"]
-        saved_settings = manifest.settings
-        run_settings = TrainingSettings.model_validate(recorded)
-        location = config.get("token_location_id", "local")
-        if (not isinstance(location, str) or not re.fullmatch(r"local|[a-f0-9]{32}", location)
-                or recorded.get("token_location_id", "local") != location
-                or any(getattr(saved_settings, key) != getattr(run_settings, key)
-                       for key in ("seed", "steps", "batch_size", "sampling"))):
-            raise mismatch("The run and saved step do not share the same batch and input settings.")
-        source = SavedInputSource(manifest.run_id, manifest.step, manifest.revision, manifest.format)
-        evidence = recorded["input_evidence"]
-        train, val = (SplitEvidence(entry["tokens"], entry["text_sha256"], entry["ids_sha256"])
-                      for entry in (evidence["splits"]["train"], evidence["splits"]["val"]))
-        rng = decode.cpu_batch_rng(checked) if include_batch_rng and source.format == "checkpoint" else None
-        inputs = TrainingInputs(source, tokeniser, evidence["dataset_id"], evidence["dataset_fingerprint"],
-                                recorded["trained_on"]["dataset_private"], location, train, val,
-                                BatchSettings(saved_settings.batch_size, manifest.architecture.block_size,
-                                              saved_settings.steps, saved_settings.sampling, saved_settings.seed,
-                                              manifest.architecture.use_causal_mask), rng)
-    del checked, manifest, schema
+        inputs = _training_inputs(selected, checked, manifest, tokeniser, include_batch_rng)
+    del checked, manifest, schema, tokeniser
     return measure(inputs)
 
 
@@ -515,3 +550,81 @@ def observe_inputs(data_dir: Path, source: Source, measure: Callable[[TrainingIn
     """Read an exact saved GPT's inputs without materialising model or optimiser tensors."""
     with input_admission() as admitted:
         return admitted(data_dir, source, measure, include_batch_rng=include_batch_rng)
+
+
+def _capture_state(checked, manifest: Manifest, selected: _Selection) -> None:
+    arch, settings = manifest.architecture, manifest.settings
+    for name, actual, limit in (
+        ("parameters", arch.parameter_count, MAX_PARAMETERS),
+        ("vocabulary pieces", arch.vocab_size, MAX_VOCAB),
+        ("layers", arch.n_layer, MAX_LAYERS),
+        ("attention heads", arch.n_head, MAX_HEADS),
+        ("features", arch.n_embd, MAX_WIDTH),
+        ("input positions", arch.block_size, MAX_CONTEXT),
+        ("batch rows", settings.batch_size, MAX_BATCH),
+        ("scheduled updates", settings.steps, 100_000),
+    ):
+        if actual > limit:
+            raise LabError("debugger_budget", f"This save uses {actual:,} {name}. The capture limit is {limit:,}.",
+                           "Choose an earlier eligible run or start a small CPU training experiment.", status=413)
+    if manifest.step >= settings.steps:
+        raise capture_failure("debugger_no_scheduled_update")
+    saved = checked.metadata
+    config = saved["config"]
+    recorded = selected.run.config
+    if settings != TrainingSettings.model_validate(recorded) or is_training_lesson(config) != is_training_lesson(recorded):
+        raise capture_failure("debugger_source_mismatch")
+    if config.get("device", "auto") not in ("auto", "cpu") or recorded.get("device", "auto") not in ("auto", "cpu"):
+        raise capture_failure("debugger_unsupported_device")
+    native = saved["optimiser"]["state"]
+    if (any(tensor.storage.device != "cpu" for tensor in saved["model"].values()) or any(
+            isinstance(tensor, header.Tensor) and tensor.storage.device != "cpu"
+            for state in native.values() if type(state) is dict for tensor in state.values())):
+        raise capture_failure("debugger_unsupported_device")
+    for field, needed, code in (
+        ("batch_rng", True, "debugger_batch_state_unavailable"),
+        ("cpu_rng", bool(arch.dropout or manifest.step == 0 or is_training_lesson(config)), "debugger_dropout_state_unavailable"),
+    ):
+        if not needed and field not in saved:
+            continue
+        state = saved.get(field)
+        if not isinstance(state, header.Tensor) or state.storage.device != "cpu":
+            raise capture_failure(code)
+        raw = decode.cpu_generator_state(checked, field)
+        if raw is None:
+            raise capture_failure(code)
+        try:
+            torch.Generator(device="cpu").set_state(torch.frombuffer(bytearray(raw), dtype=torch.uint8))
+        except (ValueError, RuntimeError) as error:
+            raise capture_failure(code) from error
+
+
+def _observe_capture(data_dir: Path, source: Source,
+                     measure: Callable[[Manifest, TrainingInputs, bytes, Callable[[], None]], T], *,
+                     check_stop: Callable[[], None]) -> T:
+    def read(store, selected, _):
+        check_stop()
+        if selected.format != "checkpoint":
+            raise capture_failure("debugger_weights_only")
+        if selected.version[2] > MAX_ARCHIVE_BYTES:
+            raise LabError("debugger_budget", "The saved file exceeds the 8 MiB capture limit.",
+                           "Choose a smaller full CPU checkpoint.", status=413)
+        with _checked_archive(store, selected) as (checked, manifest, schema, tokeniser):
+            _capture_state(checked, manifest, selected)
+            inputs = _training_inputs(selected, checked, manifest, tokeniser, True)
+            archive = checked.data
+        del checked, schema, tokeniser
+        check_stop()
+        return measure(manifest, inputs, archive, _claim_check(store, selected))
+
+    if source.request.expected_revision is None:
+        raise capture_failure("debugger_source_mismatch")
+    result, = _observe_selected(data_dir, (source,), read)
+    return result
+
+
+@contextmanager
+def capture_admission():
+    """Reserve one exact capture before dispatching work off the request thread."""
+    with admission():
+        yield _observe_capture

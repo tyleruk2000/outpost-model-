@@ -219,6 +219,8 @@ export function TokeniserDetail() {
   return (
     <Page
       title={type ? `${typeLabel(type)} tokeniser` : "Tokeniser"}
+      actions={tokeniser.data?.status === "ready" &&
+        <Link className="button" to={`/tokenisers/compare?a=${encodeURIComponent(tokeniser.data.id)}`}>Compare saved tokenisers</Link>}
       lede={
         <>
           <Link to="/tokenisers">All tokenisers</Link>
