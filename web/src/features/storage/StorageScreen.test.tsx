@@ -17,6 +17,25 @@ function open(routes: Routes = {}) {
 }
 describe("Storage", () => {
   beforeEach(fakeEventSource);
+  it("explains which disk space is measured without starting a speed test or editing storage", async () => {
+    const requests = open();
+    const user = userEvent.setup();
+    const help = await screen.findByRole("button", { name: "Help with local disk" });
+    const archive = screen.getByLabelText("Archive folder");
+    await user.clear(archive);
+    await user.type(archive, "/separate/practice/archive");
+    help.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("region", { name: "About local disk" })).toHaveTextContent(/catalogue.*storage locations.*working memory/i);
+    const guide = screen.getByRole("link", { name: /read storage figures from a terminal/i });
+    expect(guide).toHaveAttribute("href", "/guides/storage-and-timing#read-storage-figures-from-a-terminal");
+    guide.focus();
+    await user.keyboard("{Escape}");
+    expect(help).toHaveFocus();
+    expect(archive).toHaveValue("/separate/practice/archive");
+    expect(requests.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
   it("keeps a damaged run visible with its error and disables its actions even with cached run information", async () => {
     const error = { code: "archive_files", message: "The archive record cannot be read.", hint: "Check the run folder." };
     open({ "/api/storage": { body: { ...storage, items: [{ ...run, archived: null, bytes: null, error }] } } });

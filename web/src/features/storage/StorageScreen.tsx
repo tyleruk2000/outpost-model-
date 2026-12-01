@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { runsQuery } from "../../api/queries";
+import { ContextHelp } from "../../components/ContextHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { guideHref } from "../guides/guideSlugs";
 import { LocationsPanel } from "./LocationsPanel";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { useStorage } from "./queries";
@@ -34,7 +37,13 @@ export function StorageScreen() {
             }}>Refresh storage</button>
         </div>
         <code>{data.data_dir}</code>
-        <p><strong className="num">{formatBytes(data.free_bytes)} free</strong> of <span className="num">{formatBytes(data.total_bytes)}</span> on this disk.</p>
+        <div className="context-help-row">
+          <p><strong className="num">{formatBytes(data.free_bytes)} free</strong> of <span className="num">{formatBytes(data.total_bytes)}</span> on this disk.</p>
+          <ContextHelp term="local disk">
+            <p>These figures cover the disk that holds the lab’s catalogue. Under Storage locations, look up the folder you chose for large files such as training tokens or saved weights. For working memory during a run, open Hardware in Runs.</p>
+            <Link to={guideHref("docs/storage-and-timing.md", "read-storage-figures-from-a-terminal")}>Read storage figures from a terminal</Link>
+          </ContextHelp>
+        </div>
       </section>
       <LocationsPanel />
       <ArchiveSetting archive={data.archive} />

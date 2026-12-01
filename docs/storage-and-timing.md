@@ -34,6 +34,71 @@ Reconnect the original drive to open those weights or read those tokens.
 Run settings and metrics can still be available in the local catalogue while
 a weights folder is offline.
 
+The **Local disk** figures cover the filesystem that holds the catalogue,
+including space used by files outside the lab. Check **Storage locations**
+for the filesystem behind the chosen token, download or saved-weights folder.
+A listed item's file bytes describe stored data. **Hardware** in Runs shows
+sampled working memory while the run is in use.
+
+## Read storage figures from a terminal
+
+Start a fresh local practice lab in **Terminal 1** with step 1 of the
+[Terminal training lesson](run-a-training-lesson.md#1-terminal-1-prepare-and-start-the-practice-lab).
+Use the start block that creates a new practice folder. Complete the training
+lesson's step 2 as well if you want actual dataset, tokeniser and saved run
+sizes to read. In **Terminal 2**, from the checkout root, paste the practice
+folder when prompted. This shell block runs a Python 3 client with no extra
+packages. It checks the practice server's identity and reads storage
+figures. It performs no speed test or storage changes.
+
+If you chose a different practice port, replace `18321` in the command and
+the browser address with that port.
+
+```sh
+printf 'Paste the practice folder from Terminal 1, then press Return: '
+IFS= read -r practice
+python3 - "$practice" <<'PY'
+from contextlib import closing
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import sys
+
+if not sys.argv[1]:
+    raise SystemExit("Paste the practice folder from Terminal 1.")
+practice = Path(sys.argv[1]).resolve(strict=True)
+
+def read(path):
+    with closing(HTTPConnection("127.0.0.1", 18321, timeout=10)) as lab:
+        lab.request("GET", path)
+        with lab.getresponse() as response:
+            if response.status != 200:
+                raise SystemExit(f"GET {path}: HTTP {response.status}")
+            return json.load(response)
+
+system = read("/api/system")
+if system["network"] is not False or system["data_dir"] != str(practice):
+    raise SystemExit("Use the separate local practice lab from Terminal 1.")
+
+for path in ("/api/storage", "/api/storage/locations"):
+    print(path)
+    print(json.dumps(read(path), indent=2))
+PY
+```
+
+In `/api/storage`, match `data_dir`, `free_bytes` and `total_bytes` to
+**Local disk**. Each entry in `items` has an `id`, a `type` and recorded
+`bytes` when available. For an archived run, `bytes` includes the recorded
+archive payload and `archived_bytes` gives that part of the total. An empty
+`items` list means the practice lab has no listed items.
+
+In `/api/storage/locations`, use each location's `id`, `path` and
+`connected` flag to identify which folder its free and total bytes refer to.
+The built-in location has ID `local`. Two folders on the same disk can
+share capacity figures. A disconnected location can report `null` for both
+byte fields. Compare with the practice **Storage** page at
+`http://127.0.0.1:18321/storage`. Press **Ctrl-C** in Terminal 1 when finished.
+
 ## Archive, restore and reset
 
 **Archive location** sets a destination for moving an eligible stopped or

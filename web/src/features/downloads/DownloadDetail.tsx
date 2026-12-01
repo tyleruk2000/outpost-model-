@@ -6,12 +6,14 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { Download, DownloadDetailData } from "../../api/types";
+import { ContextHelp } from "../../components/ContextHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { LineChart } from "../../components/LineChart";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { formatValue } from "../../components/chart";
 import { formatBytes } from "../../components/format";
+import { guideHref } from "../guides/guideSlugs";
 import { DownloadControls } from "./DownloadControls";
 import { speedLabel, stateLabel, timeLeft } from "./format";
 import "./download-detail.css";
@@ -117,7 +119,16 @@ function CurrentStatus({ detail, onRemoved }: { detail: DownloadDetailData; onRe
 
   return (
     <section className="section download-detail__section" aria-labelledby="download-current">
-      <h2 className="section__title" id="download-current">Current status</h2>
+      <div className="context-help-row">
+        <h2 className="section__title" id="download-current">Current status</h2>
+        {!damaged && <ContextHelp term="download stages">
+          <p>The download waits in the queue, receives bytes and checks the file before it is marked complete.</p>
+          <p>A strong version tag (ETag) or last-modified date helps the lab resume with the same version of the file.</p>
+          <p>A checksum describes the file’s bytes. When the source publishes one, the lab compares it with the checksum of the received file.</p>
+          {download.purpose && <p>After the file is checked, the dataset may still be building. See <Link to="/downloads">Tasks</Link> for that work.</p>}
+          <Link to={guideHref("docs/downloads-and-tasks.md", "how-a-download-keeps-going")}>Read how a download keeps going</Link>
+        </ContextHelp>}
+      </div>
       <p role="status"><span className="status download-detail__status" data-state={state}>{damaged ? "Damaged record" : stateLabel(state)}</span></p>
       {showProgress ? (
         <progress className="download-detail__progress" aria-label="Download progress" value={total !== null && total > 0 ? received : undefined} max={total !== null && total > 0 ? total : undefined} />

@@ -1,7 +1,9 @@
 import { Link } from "react-router";
 import type { BackgroundTask } from "../../api/types";
+import { ContextHelp } from "../../components/ContextHelp";
 import { formatCount } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { guideHref } from "../guides/guideSlugs";
 import { stateLabel, timeLeft } from "./format";
 import { useTasks } from "./queries";
 
@@ -51,7 +53,13 @@ function TaskRow({ task }: { task: BackgroundTask }) {
 export function TaskList() {
   const query = useTasks();
   return <section className="dl-section" aria-labelledby="background-tasks">
-    <h2 id="background-tasks">Tasks</h2>
+    <div className="context-help-row">
+      <h2 id="background-tasks">Tasks</h2>
+      <ContextHelp term="downloads and tasks">
+        <p>A download waits for its turn, receives bytes and completes its file checks. The task that needed the file may still be building the dataset after the download finishes. Follow the dataset link to check whether it is ready.</p>
+        <Link to={guideHref("docs/downloads-and-tasks.md", "read-the-download-queue-from-a-terminal")}>Read the download queue from a terminal</Link>
+      </ContextHelp>
+    </div>
     {query.isPending && <Loading label="Loading tasks" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
     {query.data && (query.data.tasks.length > 0 ? <ul className="dl-rows">

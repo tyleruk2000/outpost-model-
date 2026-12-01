@@ -105,3 +105,22 @@ Paths in the middle column are relative to `web/src/features` unless stated othe
 ### Scoped gate correction review
 
 Reviewed the working diffs in `e2e/lab.spec.ts` and `server/tests/test_access.py` independently of the root run. **Pass for both test-only changes.** `expectLossChartFromStep1To40` still searches within the same Loss chart, demands visible validation reading, moves the chart by keyboard using Home/End and requires a numeric update batch result from both exact training steps. `RunCharts.tsx:56` supplies the approved **Update batch loss** label for the same `steps[].loss` data. The network access test still strictly asserts the full idle activity response in the same authenticated request, now including exactly the count-only keys and busy flag returned by `app.py:81–104` and checked by `test_app.py:test_system_reports_only_public_inspection_activity`. Neither change broadens a selector, removes assertions or changes product code. Root reported 3,144 server passes/9 skips, access/app/docs 94 passes and Chromium 52 passes/3 skips on the frozen release with these corrections. This audit did not rerun them.
+
+## Implementation and verification addendum
+
+The source-only matrix above is the original audit. Subsequent group evidence:
+
+| Group | Result and precise evidence |
+| --- | --- |
+| Data/training and scratch/N-gram | Independently reviewed, released e8adfad. Ordered cleaning uses a real two-passage duplicate example; actual fitted vocabulary defines the score count. Loss comparison explains matched prediction targets. Scratch settings define their own temperature and fixed IDs; malformed explicit saved selections remain visible. N-gram and corpus/encoder manual links use verified actual exports and counts. See teaching-data-scratch-report/review. |
+| Explore/recorder | Independently reviewed, released e8adfad. Prompt neuron reproduction is distinct from the separately built corpus firing index. A/B programmes identify their own saved inputs and output. Recorder evidence distinguishes saved native bodies, missing/truncated and compatibility-only records; actual fixture bytes and counts verified. Real native downloaded programmes matched authored initial/later output. See teaching-explore-recorder-report/review. |
+| Public playback/Chat and real-world manual chapters | Independently reviewed, released e8adfad. Actual saved models and original Chat IDs/revision supply the terminal measurements. Root executed eight stdlib exercises and both new clients; optional live Ollama/Outpost examples were described but not run. Real guide copy/source/diagram checks pass at both widths/themes. See playback-chat-release-gates and real-world-docs-report/review. |
+| Settings/downloads/storage | Independently reviewed, awaiting combined release. Actual access requirement has separate local, protected, opt-out and unknown cases. Real practice compatible API request restores its prior switch; empty queues stay empty rather than reporting fictional rates. A separate authored150000-byte resume fixture verifies byte60000 continuation. Storage reports file/disk scope, distinct from process RAM. See teaching-settings-support-report/review. |
+| Private initial state and passive status | Independently reviewed, awaiting release. Warnings follow the run's private input even at stepzero, with trained retention conditional. Consent fields/refusals are unchanged. Decoder exception is conservatively busy; the exception is injected on this runtime, with separately measured real nesting limits recorded. See private-passive-report/review. |
+| Sparse playback acceptance | Independently reviewed, awaiting release. Real0/6/10 and6/10 inventories, five full native probability vectors and actual visible values match within1e-7; maximum error5.32e-9. No generated or captured frames. See playback-sparse-proof-report/review. |
+
+Evidence is from authored disposable models and browser fixtures. It is not a
+claim that every optional hardware, unavailable drive or live external integration
+was exercised on the owner's deployment. Existing adequate source rows remain
+adequate; unavailable measurements remain unavailable. Managed retention and its
+whole-batch integration review are still pending.

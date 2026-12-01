@@ -1427,3 +1427,56 @@ coordination metadata from looking new. Bounded child cleanup verified. No runti
 attachment/deletion or owner filesystem action. Reports preserved; source not in
 this UI release. Settings/supporting, sparse playback proof and private/passive
 corrections have scoped agents and remain pending review and integration.
+
+Released e8adfad32b0ac2880b3dc3fb92207f36d5ddeda5. Idle checks confirmed no
+owner work or active recorder before graceful restart. LivePID4915 serves the
+exact tested built snapshot at http://192.168.1.232:8321 and localhost; eight UI
+routes and system metadata returned200 on both. Network remains enabled and
+access_token_required=false as explicitly requested. Owner records preserved.
+Closedlab-g3c.11.1,lab-g3c.13,lab-3uy.2/.3/.4,lab-tu7.1 with release evidence.
+Parentlab-g3c.11 still open: runtime retention and policy controls remain.
+Final supporting-page, sparse-proof and private/passive reviews continue.
+
+Teaching closeout final source27paths passes full3227server/9skip,
+1431web/120files,types/build and60Chromium/3optional skips. Allsource packages
+are independently approved, including four private-wording documentation
+corrections. Release package teaching-closeout-release-gates.md. Runtime
+retention is excluded, and process-admission module remains unused by the app.
+
+Ruling: existing unguarded legacy catalogues require explicit offline enrolment
+and a one-time managed-host restart before retention policies can be enabled.
+An in-place switch cannot discover previously admitted legacy readers. Keep-all
+remains fully usable; UI will state the prerequisite and exact practice commands.
+New-root enrolment requires proved exclusive creation. Owner root is not enrolled
+or given a policy by implementation or deployment. Cost: one setup step before
+existing installations can opt into limits, in exchange for explicit exclusion.
+
+Retention runtime author works privately at
+/private/tmp/modellab-retention-runtime-LUBEenK4. Ownership first freeze has five
+independent review findings (prior authority, sync settlement, actual destination
+capability, named final reconciliation, fallback tests). Original author owns
+correction1. Separate CLI freeze has five findings (prepared-only writes,
+physical-root identity, forked mapped views, failed construction cleanup, final
+adapter version); original author will correct separately. No pruning relies on
+these unapproved contracts. Detailed reviews are preserved beside the runtime
+report and will be copied into this ledger as each increment settles.
+
+Owner explicitly stopped implementation at the teaching release. All agents are
+idle/completed; retention author produced a documentation-only parking handoff,
+with no tests launched after stop and no known disposable processes left running.
+Portable patches and reviews are tracked under retention-parked; full local
+server sources/proof packages/logs are archived under ignored
+.superpowers/parked/2026-12-01-retention with checksums. No storage implementation
+is released. Unused admission module/tests were also archived and removed from
+this release;3199application tests passed within the3227combined gate (28parked
+foundation tests). Teaching client1431/types/build and60browser/3optional skips
+are unchanged. No remaining production imports the excluded module.
+
+Detailed remaining tickets lab-g3c.11.5–.11.9 cover publication correction review,
+CLI lifetime corrections, host integration, guarded backend and final integration.
+Existing .11.3 retains the policy UI scope. All remaining retention children,
+backend umbrella .11.2, .11 and microscope parent are deferred, with dependencies
+and explicit fresh-authorisation condition. The new screenshot-led teaching
+ideas are discussion only, not implementation added to this stopping point.
+
+Teaching release closeout: final packaging found ten stale relative evidence links in copied review reports; corrected these to their verified local artifact paths. The 27 documentation/private-notice/passive-status checks now pass. Exported the live Beads database so all nine deferred retention records and their full dependency chain are preserved in the tracked issue snapshot. Owner has requested commit, deployment and push to main; no new feature work is started.

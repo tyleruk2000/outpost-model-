@@ -11,7 +11,7 @@ export function runPrivacyWarning(run: RunInfo): PrivateModelWarning | undefined
     code: "private_training_data",
     dataset_id: record.dataset_id ?? "",
     dataset_name: name,
-    message: `This model was trained on the private dataset “${name}” and can repeat its writing word for word.`,
+    message: `This run uses the private dataset “${name}”. A model trained on it may repeat parts of its writing word for word.`,
   };
 }
 

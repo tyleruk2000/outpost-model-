@@ -170,7 +170,7 @@ def capture_pair_observed(state: Path, captures: Path) -> bool:
                 and local.get("state") == str(state.resolve())
                 and local.get("captures") == str(captures.resolve())
                 and isinstance(local.get("id"), str) and re.fullmatch(r"[a-f0-9]{32}", local["id"]) is not None)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return False
 
 

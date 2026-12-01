@@ -314,9 +314,10 @@ Without confirmation, they return HTTP 403 with `private_training_data` and name
 dataset before loading the model or opening a stream.
 
 In the OpenAI-compatible API, `GET /v1/models` and `GET /v1/models/{model}` include a
-`privacy_warning` with `code`, `dataset_id`, `dataset_name` and `message` for models
-trained on a private dataset. The warning names the dataset because a model may repeat
-its contents word for word. `POST /v1/chat/completions` responds with HTTP 403 and
+`privacy_warning` with `code`, `dataset_id`, `dataset_name` and `message` for runs
+whose training input is marked private. This includes runs with only an initial
+save at step 0. A model trained on the named dataset may repeat parts of its
+writing word for word. `POST /v1/chat/completions` responds with HTTP 403 and
 the error code `private_training_data` before loading the model or opening a stream
 unless the request includes `"confirm_private": true`. Clients using the OpenAI Python
 SDK can send this field with `extra_body={"confirm_private": True}`.

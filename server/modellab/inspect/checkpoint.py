@@ -214,7 +214,7 @@ def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
         try:
             require_private_training_confirmation(run.config)
         except LabError:
-            raise LabError("private_training_data", "This model was trained on a private dataset.",
+            raise LabError("private_training_data", "This run uses a private dataset.",
                            "Confirm viewing this run's private model state.", status=403) from None
     storage.require_idle(store.root / run_id)
     return run

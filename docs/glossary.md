@@ -912,7 +912,9 @@ Its previous training does not establish performance on your own task. See
 
 ### Private dataset
 
-A dataset marked as containing private writing. The lab records the mark on runs trained on it so it can warn before sharing. A model can reproduce words from its training data.
+A dataset marked as containing private writing. The lab records the mark when it
+sets up a run with that dataset, so the warning also applies to an initial save.
+A model trained on the dataset may repeat parts of its writing word for word.
 
 ### PySpark
 

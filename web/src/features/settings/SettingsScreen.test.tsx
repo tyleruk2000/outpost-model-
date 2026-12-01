@@ -13,7 +13,7 @@ const secondModel = "lab-6280df";
 function openSettings(routes: Routes = {}) {
   const network = fakeFetch({
     "/api/settings": { body: { openai_api: true } },
-    "/api/system": { body: { network: false } },
+    "/api/system": { body: { network: false, access_token_required: false } },
     "/v1/models": { body: { object: "list", data: [model, secondModel].map((id) => ({ id, object: "model", created: 10, owned_by: "model-lab" })) } },
     "/api/source/generate_loop": { body: { name: "generate_loop", file: "model/sampling.py", start_line: 1, code: "yield step" } },
     ...routes,
@@ -25,6 +25,7 @@ function openSettings(routes: Routes = {}) {
 it("reads the saved switch, shows the loopback address with this page's port and explains how to turn it on", async () => {
   const net = openSettings({ "/api/settings": { body: { openai_api: false } } });
   expect(await screen.findByRole("switch", { name: "Chat API" })).not.toBeChecked();
+  expect(screen.getByRole("switch")).toHaveAccessibleDescription(/on this computer.*without a key/i);
   expect(screen.getByText("http://127.0.0.1:9074/v1")).toBeInTheDocument();
   expect(screen.getByText(/turn on the chat api/i)).toBeInTheDocument();
   expect(screen.getByText("Write answers")).not.toBeVisible();
@@ -269,14 +270,60 @@ it("never queues a private Try it request to send after a reconnect", async () =
 
 it("uses the browser session for a remote model list and shows the address a client can call", async () => {
   const net = openSettings({
-    "/api/system": { body: { network: true, machine: "lab-machine" } },
+    "/api/system": { body: { network: true, access_token_required: true, machine: "lab-machine" } },
     "/api/settings/chat/models": { body: { data: [{ id: model }] } },
   });
   await screen.findByRole("option", { name: model });
   expect(screen.getByText("http://localhost:9074/v1")).toBeVisible();
   expect(screen.queryByText("http://127.0.0.1:9074/v1")).toBeNull();
-  expect(screen.getByText(/only a loopback connection is exempt/i)).toBeVisible();
+  expect(screen.getByRole("switch")).toHaveAccessibleDescription(/outside loopback needs the access token as a Bearer API key/i);
   expect(net.mock.calls.some(([path]) => path === "/api/settings/chat/models")).toBe(true);
+});
+
+it("explains network access without a token and keeps the guarded browser preview", async () => {
+  const net = openSettings({
+    "/api/system": { body: { network: true, access_token_required: false } },
+    "/api/settings/chat/models": { body: { data: [{ id: model }] } },
+    "POST /api/settings/chat/completions": { body: { model, choices: [{ message: { content: "on the roof" } }] } },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Try it" }));
+  expect(await screen.findByText("on the roof")).toBeVisible();
+  expect(screen.getByRole("switch")).toHaveAccessibleDescription(/anyone who can reach this address.*without an access token/i);
+  expect(screen.getByText("http://localhost:9074/v1")).toBeVisible();
+  expect(net.mock.calls.some(([path]) => String(path).startsWith("/v1"))).toBe(false);
+});
+
+it("withholds network access advice if the server omits its token requirement", async () => {
+  const net = openSettings({ "/api/system": { body: { network: true } } });
+  expect(await screen.findByRole("alert")).toHaveTextContent(/did not report whether an access token is required/i);
+  expect(screen.queryByRole("switch", { name: "Chat API" })).toBeNull();
+  expect(screen.queryByText("Address for another program")).toBeNull();
+  expect(net.mock.calls.some(([path]) => String(path).includes("/models"))).toBe(false);
+});
+
+it("opens model name help by keyboard without sending the draft or changing the selected model", async () => {
+  const net = openSettings();
+  const user = userEvent.setup();
+  const selector = await screen.findByRole("combobox", { name: "Model" });
+  const draft = screen.getByRole("textbox", { name: "Message" });
+  await user.selectOptions(selector, secondModel);
+  await user.clear(draft);
+  await user.type(draft, "A practice sentence");
+  const help = screen.getByRole("button", { name: "Help with model names" });
+  const calls = net.mock.calls.length;
+  help.focus();
+  await user.keyboard("{Enter}");
+  const explanation = screen.getByRole("region", { name: "About model names" });
+  expect(explanation).toHaveTextContent(/latest saved step.*role.*content.*\/api\/chat/i);
+  const guide = screen.getByRole("link", { name: /try the compatible API in a terminal/i });
+  expect(guide).toHaveAttribute("href", "/guides/chat-and-generation#try-the-compatible-api-in-a-terminal");
+  guide.focus();
+  await user.keyboard("{Escape}");
+  expect(help).toHaveFocus();
+  expect(help).toHaveAttribute("aria-expanded", "false");
+  expect(draft).toHaveValue("A practice sentence");
+  expect(selector).toHaveValue(secondModel);
+  expect(net.mock.calls).toHaveLength(calls);
 });
 
 it("withholds the address and model request until the server's mode is known", async () => {
@@ -284,7 +331,7 @@ it("withholds the address and model request until the server's mode is known", a
   let finish!: (route: Route) => void;
   const fetch = openSettings({
     "/api/system": () => ++attempts === 1 ? new Promise(resolve => { finish = resolve; })
-      : { body: { network: true, machine: "lab-machine" } },
+      : { body: { network: true, access_token_required: true, machine: "lab-machine" } },
     "/api/settings/chat/models": { body: { data: [{ id: model }] } },
   });
   expect(screen.getByText("Reading the server mode…")).toBeVisible();

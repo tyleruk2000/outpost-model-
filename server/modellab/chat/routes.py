@@ -13,8 +13,9 @@ names at least one part).
 Everything that can be wrong with a request is checked before the stream starts, so
 it is refused as an ordinary error. Something that goes wrong while the model is
 writing ends the stream with an `{"error": {...}}` event instead.
-Models trained on private datasets require `"confirm_private": true` before either
-route loads their weights or starts its stream.
+Runs with training input marked private require `"confirm_private": true` before
+either route loads the weights or starts its stream. This includes an initial
+save. A model trained on the dataset may repeat parts of its writing word for word.
 """
 
 import json

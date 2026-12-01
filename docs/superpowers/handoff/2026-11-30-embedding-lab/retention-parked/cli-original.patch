@@ -1,0 +1,481 @@
+diff -ruN before/server/modellab/datasets/encoded.py after/server/modellab/datasets/encoded.py
+--- before/server/modellab/datasets/encoded.py	2026-12-01 07:13:41
++++ after/server/modellab/datasets/encoded.py	2026-12-01 07:32:15
+@@ -385,7 +385,7 @@
+     should_stop: Callable[[], bool] | None = None,
+     on_progress: Callable[[int, int], None] | None = None,
+     *, location_id: str = "local", frozen: ReadyTokeniser | None = None, checked_text: CheckedText | None = None,
+-    map_above: int | None = None,
++    map_above: int | None = None, prepared_only: bool = False,
+ ) -> sh.TokenSource:
+     """The token ids of a dataset's `split` under a tokeniser, from its shards, kept or made now.
+ 
+@@ -414,11 +414,12 @@
+         identity = (ready.sha256, digest)
+         with _opening_split(key, identity):
+             return _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id, checked_text,
+-                                   map_above=map_above)
++                                   map_above=map_above, prepared_only=prepared_only)
+ 
+ 
+ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser, split: Split, should_stop, on_progress, location_id: str,
+-                    checked_text: CheckedText | None = None, *, map_above: int | None = None) -> sh.TokenSource:
++                    checked_text: CheckedText | None = None, *, map_above: int | None = None,
++                    prepared_only: bool = False) -> sh.TokenSource:
+     from modellab.datasets.builds import _builds_lock
+ 
+     dataset_id = dataset.id
+@@ -436,7 +437,8 @@
+         location_name(data_dir, location_id)
+         with _builds_lock:
+             dataset_dir(data_dir, dataset_id)
+-            folder, placement = token_location.prepare(data_dir, dataset_id, tokeniser_id, location_id)
++            folder, placement = token_location.prepare(data_dir, dataset_id, tokeniser_id, location_id,
++                                                        existing_only=prepared_only)
+     while True:
+         probe = _Job(
+             key,
+@@ -448,6 +450,9 @@
+         found = _kept(probe, map_above)
+         if found is not None:
+             return probe.identify(found)
++        if prepared_only:
++            raise LabError("retention_read_only", "The saved token files are unavailable for this read.",
++                           "Prepare the split in the running lab before opening it externally.", status=409)
+         with _builds_lock, _jobs_lock:
+             # Dataset deletion shares the build lock and refuses a registered writer.
+             dataset_dir(data_dir, dataset_id)
+diff -ruN before/server/modellab/datasets/shards.py after/server/modellab/datasets/shards.py
+--- before/server/modellab/datasets/shards.py	2026-12-01 07:13:41
++++ after/server/modellab/datasets/shards.py	2026-12-01 07:32:03
+@@ -159,6 +159,28 @@
+         """Whether any of the ids are read from a mapped file rather than held in memory."""
+         return any(isinstance(array, numpy.memmap) for array in self._arrays)
+ 
++    def on_mappings_released(self, close) -> None:
++        """Run close after every underlying mapping dies, including views handed to callers."""
++        import threading
++        import weakref
++
++        mappings = {id(array._mmap): array._mmap for array in self._arrays if isinstance(array, numpy.memmap)}
++        remaining = len(mappings)
++        lock = threading.Lock()
++
++        def release():
++            nonlocal remaining
++            with lock:
++                remaining -= 1
++                if remaining == 0:
++                    close()
++
++        if remaining == 0:
++            close()
++        else:
++            for mapping in mappings.values():
++                weakref.finalize(mapping, release)
++
+     def read(self, start: int, stop: int) -> numpy.ndarray:
+         """The ids from `start` up to `stop` (0 <= start <= stop <= len), in their stored type."""
+         if start >= stop:
+diff -ruN before/server/modellab/datasets/token_location.py after/server/modellab/datasets/token_location.py
+--- before/server/modellab/datasets/token_location.py	2026-12-01 07:13:41
++++ after/server/modellab/datasets/token_location.py	2026-12-01 07:32:05
+@@ -17,7 +17,7 @@
+                     "Reconnect the original location or choose another token location for a new run.", 409)
+ 
+ 
+-def prepare(data_dir, dataset_id, tokeniser_id, location_id):
++def prepare(data_dir, dataset_id, tokeniser_id, location_id, *, existing_only=False):
+     """Create a placement only once. The local record pins the exact external directory."""
+     from modellab.locations import location_root, owned_folder, transfer_lock
+ 
+@@ -28,6 +28,8 @@
+         try:
+             root = stack.enter_context(Folder.registered(dataset.path.joinpath(*parts)))
+         except FileNotFoundError:
++            if existing_only:
++                raise unavailable() from None
+             # A refusal on a new drive must not leave an apparent local placement.
+             parent = stack.enter_context(owned_folder(data_dir, location_id, "tokens", dataset_id, create=True))
+             try:
+diff -ruN before/server/modellab/kinds/registry.py after/server/modellab/kinds/registry.py
+--- before/server/modellab/kinds/registry.py	2026-12-01 07:13:41
++++ after/server/modellab/kinds/registry.py	2026-12-01 07:33:32
+@@ -12,6 +12,7 @@
+ from collections.abc import Callable
+ from pathlib import Path
+ 
++from modellab import retention_runtime
+ from modellab.config import pick_device
+ from modellab.errors import LabError
+ from modellab.kinds.base import ModelAdapter, ModelKind
+@@ -24,7 +25,7 @@
+ # Explore panels reloads the same checkpoint again and again; keeping two means a
+ # comparison of two checkpoints does not reload either.
+ _ADAPTERS_KEPT = 2
+-_adapters: OrderedDict[tuple[str, Path, str], ModelAdapter] = OrderedDict()
++_adapters: OrderedDict[tuple[str, Path, str, tuple[int, ...] | None], ModelAdapter] = OrderedDict()
+ _adapters_lock = threading.Lock()
+ 
+ 
+@@ -134,7 +135,11 @@
+         cached = False
+     for attempt in (1, 2):
+         with store.open_step(run, step) as saved:
+-            key = (run.id, saved.path, device)
++            version = None
++            if retention_runtime.reading(store.root.parent):
++                from modellab.training.loop import step_file_version
++                version = step_file_version(saved.stat())
++            key = (run.id, saved.path, device, version)
+             if cached:
+                 with _adapters_lock:
+                     if key in _adapters:
+@@ -168,6 +173,11 @@
+     The two most recently used adapters are kept in memory and returned again
+     without reloading.
+     """
++    with retention_runtime.external_read(data_dir):
++        return _load_adapter(data_dir, run_id, step, device)
++
++
++def _load_adapter(data_dir, run_id, step, device):
+     # Resolved first, so "auto" and the device it stands for share one cache entry.
+     device = pick_device(None if device in (None, "auto") else device)
+     store = RunStore(data_dir)
+diff -ruN before/server/modellab/lab.py after/server/modellab/lab.py
+--- before/server/modellab/lab.py	2026-12-01 07:13:41
++++ after/server/modellab/lab.py	2026-12-01 07:32:04
+@@ -37,6 +37,7 @@
+ import torch
+ from torch import Tensor
+ 
++from modellab import retention_runtime
+ from modellab.config import default_data_dir
+ from modellab.datasets.shards import TokenSource
+ from modellab.errors import LabError
+@@ -189,10 +190,12 @@
+         self._worker = worker
+         self._explicit_data_dir = explicit_data_dir
+ 
++    @retention_runtime.lab_read
+     def runs(self) -> list[RunInfo]:
+         """Every run, newest first."""
+-        return RunStore(self.data_dir).list()
++        return RunStore(self.data_dir).list(read_only=retention_runtime.reading(self.data_dir))
+ 
++    @retention_runtime.lab_read
+     def load(self, run_id: str, step: int | None = None) -> Loaded:
+         """The checkpoint or snapshot of `run_id` at `step` (the latest if None), on the CPU.
+ 
+@@ -299,6 +302,7 @@
+                 raise EmbeddingRunError(run_id, error) from error
+             return self._settle_embedding(worker, run_id)
+ 
++    @retention_runtime.lab_read
+     def load_embedding(self, run_id: str, step: int | None = None, *, confirm_private: bool = False) -> EmbeddingAdapter:
+         """Load one exact saved encoder on CPU for embedding manual text."""
+         from modellab.kinds.embedding_kind import ScratchEmbeddingAdapter
+@@ -322,6 +326,7 @@
+         recheck_versions(store, run, steps, versions)
+         return ScratchEmbeddingAdapter(verified.state.model, verified.inputs.data.tokeniser)
+ 
++    @retention_runtime.lab_read
+     def evaluation(self, run_id: str, step: int | None = None) -> dict:
+         """Read a saved evaluation row. Without a step, read the latest evaluation."""
+         store = RunStore(self.data_dir)
+@@ -332,6 +337,7 @@
+         raise LabError("evaluation_not_found", "The run has no saved evaluation at the requested step.",
+                        "Choose a step at which the run recorded a sample.", status=404)
+ 
++    @retention_runtime.lab_read
+     def text(self, run_id: str, split: str = "train") -> TokenSource:
+         """The text `run_id` trained on (`split` "train") or was measured on ("val"), as
+         a source of token ids. Read a contiguous slice with source[start:stop]. For
+@@ -347,8 +353,12 @@
+         config = run.config
+         location = config.get("token_location_id", "local")
+         placement = {"location_id": location} if location != "local" else {}
+-        return token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split, **placement)
++        source = token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split,
++                              prepared_only=retention_runtime.reading(self.data_dir), **placement)
++        retention_runtime.hold_mappings(self.data_dir, source)
++        return source
+ 
++    @retention_runtime.lab_read
+     def trainer(self, run_id: str, step: int | None = None) -> "Trainer":
+         """`run_id`'s model and optimiser from its full checkpoint at `step`, with the
+         batches it would draw next. Pass None to reconstruct fresh weights from the seed.
+diff -ruN before/server/modellab/retention_runtime.py after/server/modellab/retention_runtime.py
+--- before/server/modellab/retention_runtime.py	1970-01-01 01:00:00
++++ after/server/modellab/retention_runtime.py	2026-12-01 07:32:03
+@@ -0,0 +1,83 @@
++"""Cooperating access to explicitly enrolled catalogues, without automatic enrolment."""
++import os
++import threading
++from contextlib import contextmanager
++from functools import wraps
++from pathlib import Path
++
++from modellab import retention_admission as admission
++from modellab.errors import LabError
++
++_scopes = threading.local()
++
++
++def enrolled(root: Path) -> bool:
++    """Either permanent name requires verified admission, including incomplete enrolment."""
++    for name in (".retention-enrolment", ".retention-admission"):
++        try:
++            (root / name).lstat()
++        except FileNotFoundError:
++            continue
++        except OSError as error:
++            raise _unavailable() from error
++        return True
++    return False
++
++
++def _unavailable():
++    return LabError("retention_unavailable", "The managed catalogue's coordination files are unavailable.",
++                    "Reconnect its original storage and restore the original coordination files.", status=409)
++
++
++def _admit(root, acquire):
++    try:
++        return acquire(root)
++    except admission.AdmissionBusy as error:
++        raise LabError("retention_busy", "The managed catalogue is busy.",
++                       "Wait for the current operation to finish and try again.", status=409) from error
++    except admission.AdmissionUnavailable as error:
++        raise _unavailable() from error
++
++
++def reading(data_dir):
++    current = getattr(_scopes, "reader", None)
++    return current is not None and current == (os.getpid(), Path(data_dir).resolve())
++
++
++@contextmanager
++def external_read(data_dir):
++    root = Path(data_dir).resolve()
++    previous = getattr(_scopes, "reader", None)
++    key = (os.getpid(), root)
++    if previous == key or not enrolled(root):
++        yield
++        return
++    lease = _admit(root, admission.reader)
++    try:
++        _scopes.reader = key
++        yield
++    finally:
++        _scopes.reader = previous
++        lease.close()
++
++
++def lab_read(method):
++    """One external Lab call owns the shared lease across selection, all reads and validation."""
++    @wraps(method)
++    def read(lab, *args, **kwargs):
++        if lab._worker is not None:
++            return method(lab, *args, **kwargs)
++        with external_read(lab.data_dir):
++            return method(lab, *args, **kwargs)
++    return read
++
++
++def hold_mappings(data_dir, source):
++    """A returned token view can outlive its TokenSource; retain the lease with the mappings."""
++    if source.mapped and reading(data_dir):
++        lease = _admit(Path(data_dir).resolve(), admission.reader)
++        try:
++            source.on_mappings_released(lease.close)
++        except BaseException:
++            lease.close()
++            raise
+diff -ruN before/server/modellab/training/runs.py after/server/modellab/training/runs.py
+--- before/server/modellab/training/runs.py	2026-12-01 07:34:31
++++ after/server/modellab/training/runs.py	2026-12-01 07:33:32
+@@ -34,7 +34,7 @@
+ from pathlib import Path
+ from typing import Literal, get_args
+ 
+-from modellab import locations, storage
++from modellab import locations, retention_runtime, storage
+ from modellab.training import placed_weights
+ from modellab.errors import LabError
+ from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
+@@ -326,6 +326,7 @@
+         try:
+             stored = _read_json(directory / "config.json")
+             status = _read_json(directory / "status.json")
++            recover_placed = recover_placed and not retention_runtime.reading(self.root.parent)
+             info = self._info(directory, stored, status, measure,
+                               placement="recover" if recover_placed else "require_settled")
+         except FileNotFoundError as error:
+@@ -749,7 +750,24 @@
+             if require_settled:
+                 return self._open_settled_placement(directory, folder, step)
+             return placed_weights.open_step(directory, self._placed(directory), folder, step)
+-        return storage.open_step(self._run_dir(run.id), folder, step)
++        directory = self._run_dir(run.id)
++        if retention_runtime.reading(self.root.parent):
++            return self._open_for_reader(directory, folder, step)
++        return storage.open_step(directory, folder, step)
++
++    @contextmanager
++    def _open_for_reader(self, directory, folder, step):
++        """A managed external load reads the descriptor checked at selection."""
++        from modellab.downloads.safefs import Folder
++
++        with ExitStack() as stack:
++            with storage.transfer_lock:
++                saved = stack.enter_context(storage.open_step(directory, folder, step))
++                if saved.file is None:
++                    parent = stack.enter_context(Folder.anchored(self.root.parent.resolve() / "runs" / directory.name / folder))
++                    stream = stack.enter_context(parent.open(saved.path.name, "rb"))
++                    saved = storage.SavedStep(saved.path, stream)
++            yield saved
+ 
+     @contextmanager
+     def _open_settled_placement(self, directory, folder, step):
+diff -ruN before/server/tests/test_retention_lab_reads.py after/server/tests/test_retention_lab_reads.py
+--- before/server/tests/test_retention_lab_reads.py	1970-01-01 01:00:00
++++ after/server/tests/test_retention_lab_reads.py	2026-12-01 07:33:05
+@@ -0,0 +1,136 @@
++"""External lab calls on a managed catalogue participate before selecting any source."""
++import gc
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++
++from conftest import running_lab
++from modellab import retention_admission
++from modellab.errors import LabError
++from modellab.kinds import registry
++from modellab.lab import open_lab
++from test_initial_checkpoint import small_config
++from test_runs_api import start, wait_for_status
++
++
++@pytest.fixture
++def managed_run(tmp_path):
++    root = tmp_path / "practice"
++    with running_lab(root) as app:
++        run_id = start(app, small_config(app))["id"]
++        wait_for_status(app.client, run_id, "finished")
++    retention_admission.enrol(root)
++    return root, run_id
++
++
++def test_busy_external_operations_refuse_before_selecting(managed_run):
++    root, rid = managed_run
++    lab = open_lab(root)
++    with retention_admission.owner(root) as owner, owner.exclusive():
++        for call in [lab.runs, lambda: lab.load(rid), lambda: lab.trainer(rid, 2),
++                     lambda: lab.text(rid), lambda: lab.load_embedding(rid),
++                     lambda: lab.evaluation(rid), lambda: registry.load_adapter(root, rid, 2)]:
++            with pytest.raises(LabError) as error:
++                call()
++            assert error.value.code == "retention_busy"
++
++
++def test_external_load_holds_through_the_actual_kind_read(managed_run, monkeypatch):
++    root, rid = managed_run
++    kind = registry.get("gpt")
++    registry.forget_adapters(rid)
++    original = kind.load
++    observed = []
++
++    with retention_admission.owner(root) as owner:
++        def hold(*args, **kwargs):
++            with pytest.raises(retention_admission.AdmissionBusy):
++                owner.exclusive()
++            observed.append(True)
++            return original(*args, **kwargs)
++
++        monkeypatch.setattr(kind, "load", hold)
++        model = open_lab(root).load(rid, 2)
++        assert observed and model.step == 2
++        with owner.exclusive():
++            assert model.encode("a")
++
++
++def test_trainer_token_mappings_hold_independent_reader_through_escaped_views(managed_run, monkeypatch):
++    from modellab.datasets import shards
++
++    root, rid = managed_run
++    monkeypatch.setattr(shards, "MAP_ABOVE_BYTES", 0)
++    with retention_admission.owner(root) as owner:
++        trainer = open_lab(root).trainer(rid, 2)
++        assert trainer.train_ids.mapped
++        view = trainer.train_ids.read(0, 4)
++        trainer.train_ids.close()
++        assert len(view) == 4
++        with pytest.raises(retention_admission.AdmissionBusy):
++            owner.exclusive()
++        del view
++        gc.collect()
++        with owner.exclusive():
++            pass
++
++
++def test_external_text_cannot_rebuild_an_absent_encoding(managed_run):
++    root, rid = managed_run
++    path = next((root / "datasets").rglob("encoded/*/manifest.json"))
++    path.rename(path.with_name("unavailable.json"))
++    before = sorted((p.relative_to(root), p.stat().st_mtime_ns) for p in root.rglob("*"))
++    with pytest.raises(LabError) as error:
++        open_lab(root).text(rid)
++    assert error.value.code == "retention_read_only"
++    assert before == sorted((p.relative_to(root), p.stat().st_mtime_ns) for p in root.rglob("*"))
++
++
++def test_other_process_reads_the_managed_lab_under_real_contention(managed_run):
++    root, rid = managed_run
++    program = """
++from pathlib import Path
++import sys
++from modellab.errors import LabError
++from modellab.lab import open_lab
++try:
++    print(open_lab(Path(sys.argv[1])).load(sys.argv[2], 2).step)
++except LabError as error:
++    print(error.code)
++"""
++    command = [sys.executable, "-c", program, str(root), rid]
++    environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
++    with retention_admission.owner(root) as owner:
++        with owner.exclusive():
++            busy = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=25, check=True)
++        ready = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=25, check=True)
++    assert busy.stdout.strip() == "retention_busy"
++    assert ready.stdout.strip() == "2"
++
++
++def test_managed_adapter_reload_cannot_reuse_another_version_at_the_same_path(managed_run):
++    import torch
++    from modellab.training.loop import read_checkpoint
++
++    root, rid = managed_run
++    lab = open_lab(root)
++    first = lab.load(rid, 2).model.tok_emb.weight[0, 0].item()
++    path = root / "runs" / rid / "checkpoints" / "step_2.pt"
++    checkpoint = read_checkpoint(path)
++    checkpoint["model"]["tok_emb.weight"][0, 0] = 0.625
++    changed = path.with_suffix(".changed")
++    torch.save(checkpoint, changed)
++    changed.replace(path)
++    assert first != 0.625
++    assert lab.load(rid, 2).model.tok_emb.weight[0, 0].item() == 0.625
++
++
++def test_broken_enrolment_never_becomes_a_legacy_read(managed_run):
++    root, _ = managed_run
++    (root / ".retention-enrolment").rename(root / "offline-record")
++    with pytest.raises(LabError) as error:
++        open_lab(root).runs()
++    assert error.value.code == "retention_unavailable"

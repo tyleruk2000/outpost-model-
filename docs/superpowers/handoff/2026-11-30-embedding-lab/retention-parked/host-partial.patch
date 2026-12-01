@@ -1,0 +1,413 @@
+--- a/server/modellab/app.py
++++ b/server/modellab/app.py
+@@ -9,7 +9,7 @@
+ 
+ import psutil
+ from collections.abc import AsyncIterator, Iterable
+-from contextlib import asynccontextmanager
++from contextlib import asynccontextmanager, nullcontext
+ from threading import Lock
+ from pathlib import Path
+ 
+@@ -19,7 +19,7 @@
+ 
+ from modellab.recorder import routes as recorder_routes
+ from modellab.recorder.service import RecorderService
+-from modellab import access, events, reset_data, settings, storage_routes, tasks
++from modellab import access, events, reset_data, retention_host, settings, storage_routes, tasks
+ from modellab.chat import routes as chat_routes
+ from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
+ from modellab.datasets import encoded, export_routes
+@@ -193,15 +193,21 @@
+     Only requests addressed to one of `allowed_hosts` (any port) are answered, and only
+     from pages on them; see `modellab.hosts`. The tests add their client's `testserver`.
+     """
++    data_dir = Path(data_dir)
++    data_dir.mkdir(parents=True, exist_ok=True)
++    host = retention_host.elect(data_dir)
++    with retention_host.constructing(host):
++        return _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host)
++
++
++def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host):
+     if network is None:
+         network = network_settings()
+-    data_dir = Path(data_dir)
+-    data_dir.mkdir(parents=True, exist_ok=True)
+     threads = torch_threads()
+     apply_torch_threads(threads)
+ 
+     @asynccontextmanager
+-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
++    async def services(app: FastAPI) -> AsyncIterator[None]:
+         # Runs left queued by the last session wait their turn as before; the first starts
+         # on a background thread, so the lab opens without waiting for its inputs to load.
+         await asyncio.to_thread(app.state.recorder.startup)
+@@ -238,9 +244,24 @@
+         # The model One step keeps in memory goes; it was never saved anywhere.
+         one_step.forget_session()
+ 
++    @asynccontextmanager
++    async def lifespan(app):
++        if host is not None:
++            host.start()
++        try:
++            with host.active() if host is not None else nullcontext():
++                async with services(app):
++                    yield
++        finally:
++            if host is not None:
++                host.close()
++
+     # FastAPI's /docs and /redoc pages load their scripts from a CDN, and the lab
+     # makes no outbound request, so they are off (with the schema they read).
+     app = FastAPI(title="Model lab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
++    if host is not None:
++        app.add_middleware(retention_host.HostMiddleware, host=host)
++        app.state.close_unstarted = lambda: host.close(unstarted=True)
+     app.state.network = network
+     if network.enabled and not network.require_access_token:
+         access.check_data_directory(data_dir)
+--- a/server/modellab/lab.py
++++ b/server/modellab/lab.py
+@@ -29,7 +29,7 @@
+ import threading
+ import time
+ from collections.abc import Iterator
+-from contextlib import contextmanager
++from contextlib import contextmanager, nullcontext
+ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import TYPE_CHECKING
+@@ -37,7 +37,7 @@
+ import torch
+ from torch import Tensor
+ 
+-from modellab import retention_runtime
++from modellab import retention_host, retention_runtime
+ from modellab.config import default_data_dir
+ from modellab.datasets.shards import TokenSource
+ from modellab.errors import LabError
+@@ -243,16 +243,23 @@
+                                "Wait for the current call to finish before using the same folder.", status=409)
+             _OFFLINE_ROOTS.add(identity)
+         try:
+-            apply_torch_threads(torch_threads())
+-            store = RunStore(root)
+-            bus = EventBus()
+-            worker = TrainingWorker(root, bus, store)
++            host = retention_host.elect(root)
+             try:
+-                mark_interrupted_runs(store)
+-                yield worker
++                with retention_host.constructing(host):
++                    apply_torch_threads(torch_threads())
++                    store = RunStore(root)
++                    bus = EventBus()
++                    worker = TrainingWorker(root, bus, store)
++                    mark_interrupted_runs(store)
++                with host.active() if host is not None else nullcontext():
++                    try:
++                        yield worker
++                    finally:
++                        worker.shutdown()
++                        bus.close()
+             finally:
+-                worker.shutdown()
+-                bus.close()
++                if host is not None:
++                    host.close()
+         finally:
+             with _OFFLINE_ROOT_LOCK:
+                 _OFFLINE_ROOTS.remove(identity)
+--- /dev/null
++++ b/server/modellab/retention_host.py
+@@ -0,0 +1,150 @@
++"""Hold managed-host ownership through actual foreground and child work."""
++import os
++import threading
++from contextlib import contextmanager, nullcontext
++from contextvars import ContextVar
++from pathlib import Path
++
++from starlette.responses import JSONResponse
++
++from modellab import retention_admission as admission
++from modellab.errors import LabError
++from modellab.retention_runtime import _admit, enrolled
++
++_current = ContextVar("modellab_managed_host", default=None)
++
++
++def _closed():
++    return LabError("retention_closed", "This managed lab has closed.",
++                    "Connect to the current running lab.", status=409)
++
++
++class Host:
++    def __init__(self, lease):
++        self._lease = lease
++        self._pid = os.getpid()
++        self._lock = threading.Lock()
++        self._closed = False
++        self._count = 0
++        self._started = False
++
++    def exclusive(self):
++        return _admit(None, lambda _: self._lease.exclusive())
++
++    def take(self):
++        if self._pid != os.getpid():
++            raise _closed()
++        with self._lock:
++            if self._closed:
++                raise _closed()
++            self._count += 1
++
++    def release(self):
++        with self._lock:
++            self._count -= 1
++            release = self._closed and self._count == 0
++        if release:
++            self._lease.close()
++
++    @contextmanager
++    def active(self):
++        self.take()
++        token = _current.set(self)
++        try:
++            yield
++        finally:
++            _current.reset(token)
++            self.release()
++
++    def start(self):
++        with self._lock:
++            if self._closed or self._started:
++                raise _closed()
++            self._started = True
++
++    def close(self, *, unstarted=False):
++        with self._lock:
++            if self._closed:
++                return
++            if unstarted and self._started:
++                raise LabError("retention_busy", "This lab has an active lifespan.", status=409)
++            self._closed = True
++            release = self._count == 0
++        if release:
++            self._lease.close()
++
++
++def elect(data_dir):
++    root = Path(data_dir).resolve()
++    if not enrolled(root):
++        return None
++    return Host(_admit(root, admission.owner))
++
++
++@contextmanager
++def constructing(host):
++    if host is None:
++        yield
++        return
++    try:
++        with host.active(), host.exclusive():
++            yield
++    except BaseException:
++        host.close()
++        raise
++
++
++def current():
++    return _current.get()
++
++
++def start_thread(thread, *, host=None):
++    """Reserve before dispatch, propagate the host and release on the real target's return."""
++    host = host or current()
++    if host is None:
++        thread.start()
++        return
++    host.take()
++    run = thread.run
++
++    def run_owned():
++        token = _current.set(host)
++        try:
++            run()
++        finally:
++            _current.reset(token)
++            thread.run = run
++            host.release()
++
++    thread.run = run_owned
++    try:
++        thread.start()
++    except BaseException:
++        if thread.ident is None:
++            thread.run = run
++            host.release()
++        raise
++
++
++class HostMiddleware:
++    """Hold admission through the last reply event, including streaming responses."""
++    def __init__(self, app, host):
++        self.app = app
++        self.host = host
++
++    async def __call__(self, scope, receive, send):
++        if scope["type"] not in ("http", "websocket"):
++            return await self.app(scope, receive, send)
++        guard = self.host.active()
++        try:
++            guard.__enter__()
++        except LabError as error:
++            if scope["type"] == "websocket":
++                return await send({"type": "websocket.close", "code": 1013})
++            response = JSONResponse({"error": {"code": error.code, "message": error.message, "hint": error.hint}},
++                                    status_code=error.status)
++            return await response(scope, receive, send)
++        try:
++            await self.app(scope, receive, send)
++        finally:
++            guard.__exit__(None, None, None)
+--- a/server/modellab/training/worker.py
++++ b/server/modellab/training/worker.py
+@@ -47,6 +47,7 @@
+ from modellab.datasets.provenance import trained_on
+ from modellab.datasets.shards import TokenSource, check_sampling
+ from modellab.datasets.store import using_dataset
++from modellab import retention_host
+ from modellab.errors import LabError
+ from modellab.events import EventBus
+ from modellab.kinds import registry
+@@ -467,6 +468,7 @@
+         # One condition guards the state below and wakes a paused run when it changes.
+         # Its lock is re-entrant, so a method holding it can call another that takes it.
+         self._changed = threading.Condition(threading.RLock())
++        self._host = retention_host.current()
+         self._thread: threading.Thread | None = None
+         self._run_id: str | None = None
+         self._paused = False
+@@ -1014,7 +1016,8 @@
+                 return
+             if not self.store.queue():
+                 return
+-        threading.Thread(target=self._hand_over_safely, name="queue-hand-over", daemon=True).start()
++        thread = threading.Thread(target=self._hand_over_safely, name="queue-hand-over", daemon=True)
++        retention_host.start_thread(thread, host=self._host)
+ 
+     def start_queued(self) -> None:
+         """Start the first queued run, if nothing is training, on a background thread:
+@@ -1084,7 +1087,7 @@
+             self._thread = threading.Thread(
+                 target=self._train, args=(kind, ctx), name=f"run-{run_id}", daemon=True
+             )
+-            self._thread.start()
++            retention_host.start_thread(self._thread, host=self._host)
+         except BaseException as caught:
+             self._run_id = None
+             self._thread = None
+--- /dev/null
++++ b/server/tests/test_retention_host.py
+@@ -0,0 +1,98 @@
++"""Only a settled writable host may release a managed practice catalogue."""
++import threading
++import time
++
++import pytest
++from fastapi.testclient import TestClient
++
++from conftest import Lab, TEST_HOSTS
++from modellab import app as app_module
++from modellab import retention_admission as admission
++from modellab.errors import LabError
++from modellab.lab import open_lab
++from modellab.training import loop
++from test_initial_checkpoint import small_config
++from test_runs_api import start
++
++
++@pytest.fixture
++def root(tmp_path):
++    path = tmp_path / "managed"
++    path.mkdir()
++    admission.enrol(path)
++    return path
++
++
++@pytest.mark.parametrize("foreign", ["owner", "reader"])
++def test_admission_precedes_any_eager_recovery(root, foreign, monkeypatch):
++    temp = root / "runs" / "abcd12345678" / "metrics.tmp"
++    temp.parent.mkdir(parents=True)
++    temp.write_text("pending")
++    calls = []
++    monkeypatch.setattr(app_module.StorageService, "recover", lambda self: calls.append("recovery"))
++    with getattr(admission, foreign)(root):
++        with pytest.raises(LabError) as problem:
++            app_module.create_app(root, allowed_hosts=TEST_HOSTS)
++        assert problem.value.code == "retention_busy"
++    assert not calls and temp.read_text() == "pending"
++
++
++def test_failed_constructor_and_explicit_unstarted_close_release_election(root, monkeypatch):
++    class Failed(Exception):
++        pass
++
++    def fail(self):
++        raise Failed
++
++    with monkeypatch.context() as patch:
++        patch.setattr(app_module.StorageService, "recover", fail)
++        with pytest.raises(Failed):
++            app_module.create_app(root, allowed_hosts=TEST_HOSTS)
++    app = app_module.create_app(root, allowed_hosts=TEST_HOSTS)
++    with pytest.raises(admission.AdmissionBusy):
++        admission.owner(root)
++    app.state.close_unstarted()
++    app.state.close_unstarted()
++    with admission.owner(root):
++        pass
++    with pytest.raises(LabError) as problem:
++        with TestClient(app):
++            pass
++    assert problem.value.code == "retention_closed"
++
++
++def test_real_training_thread_keeps_ownership_after_shutdown_timeout(root, monkeypatch):
++    entered, finish = threading.Event(), threading.Event()
++    original = loop.training_step
++    def block(*args):
++        entered.set()
++        assert finish.wait(20)
++        return original(*args)
++
++    monkeypatch.setattr(loop, "training_step", block)
++    monkeypatch.setattr(app_module, "STOP_RUN_SECONDS", 0.025)
++    app = app_module.create_app(root, allowed_hosts=TEST_HOSTS)
++    try:
++        with TestClient(app) as client:
++            lab = Lab(app, client, root)
++            run_id = start(lab, small_config(lab))["id"]
++            assert entered.wait(5)
++            with pytest.raises(LabError) as problem:
++                with open_lab(root)._training_worker():
++                    pass
++            assert problem.value.code == "retention_busy"
++        with pytest.raises(admission.AdmissionBusy):
++            admission.owner(root)
++    finally:
++        finish.set()
++    deadline = time.monotonic() + 8
++    while True:
++        try:
++            elected = admission.owner(root)
++        except admission.AdmissionBusy:
++            assert time.monotonic() < deadline
++            time.sleep(0.01)
++        else:
++            elected.close()
++            break
++    assert any((root / "runs" / run_id / "checkpoints").glob("step_*.pt"))

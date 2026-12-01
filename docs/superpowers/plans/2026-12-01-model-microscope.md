@@ -259,9 +259,9 @@ At an actual chosenoutputtoken, carry exactrun/step/revision, retained pre-choic
 
 Next: update sharedrequestcontract with Chatrevision and exacthandoff; add direct actions beside selectedreplypiece. Acceptance: selectedpiecepre-choicewindow matches realstream inclcontextrollover/newline, privateack, deleted/replacedstep refusal, no forcednewgeneration, modelkindunsupported states, real authoredChat→allviews journey, keyboardfocusandbacknavigation.
 
-- [ ] Scoped design/API brief checked against source.
-- [ ] Meaningful tests and actual numerical fixture.
-- [ ] Implementation and manual workflow/educational copy.
-- [ ] Independent review corrected and verified.
-- [ ] Release evidence, README/screenshots and Bead status.
+- [x] Scoped design/API brief checked against source.
+- [x] Meaningful tests and actual numerical fixture.
+- [x] Implementation and manual workflow/educational copy.
+- [x] Independent review corrected and verified.
+- [x] Release evidence, README/screenshots and Bead status.
 

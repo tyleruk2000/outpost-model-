@@ -1,0 +1,743 @@
+--- /dev/null
++++ b/server/modellab/retention_admission.py
+@@ -0,0 +1,248 @@
++"""Admission to one local catalogue shared by cooperating processes on one host.
++
++Explicitly enrol once, then acquire an owner or independent reader before using
++the catalogue. An exclusive context only excludes other readers. All checkpoint
++decisions, storage operations and higher-level shutdown barriers belong to the
++caller. Arbitrary same-user edits, copied catalogues, NFS and SMB are outside
++the protocol. Enrolment never repairs an incomplete or changed domain.
++"""
++
++import os
++import stat
++import sys
++import threading
++import weakref
++from contextlib import ExitStack, contextmanager
++from dataclasses import dataclass
++from pathlib import Path
++from typing import BinaryIO, Self
++
++from modellab.downloads.safefs import Folder
++
++_DIRECTORY = ".retention-admission"
++_ENROLMENT = ".retention-enrolment"
++_OWNER = "host-owner"
++_READERS = "external-readers"
++
++
++class AdmissionBusy(RuntimeError):
++    """A cooperating holder already has a conflicting lease."""
++
++
++class AdmissionUnavailable(RuntimeError):
++    """Missing capability, incomplete enrolment, changed anchor or closed handle."""
++
++
++def _require_local(root: Folder) -> None:
++    try:
++        from fcntl import flock
++    except ImportError as error:
++        raise AdmissionUnavailable("Catalogue locking is unavailable") from error
++    if not callable(flock) or not hasattr(os, "register_at_fork"):
++        raise AdmissionUnavailable("Catalogue locking requires fork-safe descriptors")
++    device = root.stat().st_dev
++    if sys.platform == "darwin":
++        import psutil
++
++        for mount in psutil.disk_partitions(all=True):
++            if mount.fstype in {"apfs", "hfs"} and "local" in mount.opts.split(","):
++                try:
++                    disk = os.stat(mount.device, follow_symlinks=False)
++                except FileNotFoundError:
++                    continue
++                if stat.S_ISBLK(disk.st_mode) and disk.st_rdev == device:
++                    return
++    elif sys.platform == "linux":
++        # mountinfo identifies the superblock by major:minor. An unrecognised
++        # filesystem (including an overlay with unknown backing storage) refuses.
++        number = f"{os.major(device)}:{os.minor(device)}"
++        with open("/proc/self/mountinfo", "rb") as mounts:
++            for line in mounts:
++                mount, _, info = line.partition(b" - ")
++                if mount.split()[2] == number.encode() and info.split()[0] in {
++                    b"ext2", b"ext3", b"ext4", b"xfs", b"btrfs", b"tmpfs",
++                }:
++                    return
++    raise AdmissionUnavailable("Catalogue requires a supported local filesystem")
++
++
++# Serialise short descriptor transactions with fork. The set is solely a list
++# of descriptors to close in a child. No participant shares a cached OS lock.
++_guard = threading.RLock()
++_live: set[ExitStack] = set()
++
++
++def _after_fork() -> None:
++    try:
++        for stack in _live:
++            stack.close()  # close copies only; never explicitly unlock a flock
++        _live.clear()
++    finally:
++        _guard.release()
++
++
++if hasattr(os, "register_at_fork"):
++    os.register_at_fork(before=_guard.acquire, after_in_parent=_guard.release, after_in_child=_after_fork)
++
++
++@contextmanager
++def _transaction():
++    with _guard, ExitStack() as stack:
++        try:
++            yield stack
++        except OSError as error:
++            raise AdmissionUnavailable(f"Catalogue admission unavailable: {error}") from error
++
++
++@dataclass
++class _Domain:
++    root: Folder
++    metadata: Folder
++    host: BinaryIO
++    readers: BinaryIO
++    enrolment: BinaryIO
++
++    def identities(self) -> tuple[tuple[int, int], ...]:
++        nodes = (self.root.stat(), self.metadata.stat(), os.fstat(self.host.fileno()),
++                 os.fstat(self.readers.fileno()), os.fstat(self.enrolment.fileno()))
++        if any(node.st_dev != nodes[0].st_dev for node in nodes):
++            raise AdmissionUnavailable("Coordination files must share the catalogue filesystem")
++        return tuple((node.st_dev, node.st_ino) for node in nodes)
++
++    def check(self) -> None:
++        identities = self.identities()
++        with Folder.anchored(self.root.path) as named:
++            entries = (named.stat(), named.lstat(_DIRECTORY),
++                       self.metadata.lstat(_OWNER), self.metadata.lstat(_READERS),
++                       named.lstat(_ENROLMENT))
++        for entry, identity in zip(entries, identities, strict=True):
++            if entry is None or identity != (entry.st_dev, entry.st_ino):
++                raise AdmissionUnavailable("Catalogue admission anchor changed")
++        if any(entry.st_nlink != 1 for entry in entries[2:]):
++            raise AdmissionUnavailable("Coordination file has another link")
++
++    def seal(self) -> bytes:
++        return ("modellab-admission-v2 " + " ".join(
++            f"{device}:{inode}" for device, inode in self.identities()
++        ) + "\n").encode("ascii")
++
++
++def _open(root: Path, stack: ExitStack, *, enrol: bool = False) -> _Domain:
++    catalogue = stack.enter_context(Folder.anchored(root))
++    _require_local(catalogue)
++    # Only the exclusive creator of the independent root record can make the
++    # lock directory. Losing either name alone cannot trigger a second election.
++    record = None
++    if enrol and catalogue.lstat(_DIRECTORY) is None:
++        try:
++            record = stack.enter_context(catalogue.open(_ENROLMENT, "xb", permissions=0o600))
++        except FileExistsError:
++            pass
++    creating = record is not None
++    if creating:
++        catalogue.mkdir(_DIRECTORY)
++    else:
++        record = stack.enter_context(catalogue.open(_ENROLMENT, "rb"))
++    metadata = stack.enter_context(catalogue.folder(_DIRECTORY))
++    if metadata.stat().st_dev != catalogue.stat().st_dev:
++        raise AdmissionUnavailable("Coordination directory is on another filesystem")
++    mode = "xb" if creating else "rb"
++    host = stack.enter_context(metadata.open(_OWNER, mode, permissions=0o600))
++    readers = stack.enter_context(metadata.open(_READERS, mode, permissions=0o600))
++    domain = _Domain(catalogue, metadata, host, readers, record)
++    domain.check()
++    seal = domain.seal()
++    if creating:
++        metadata.fsync(strict=True)
++        catalogue.fsync(strict=True)
++        record.write(seal)
++        record.flush()
++        os.fsync(record.fileno())
++    elif os.pread(record.fileno(), len(seal) + 1, 0) != seal:
++        raise AdmissionUnavailable("Incomplete or changed catalogue admission files")
++    return domain
++
++
++def enrol(root: Path) -> None:
++    """Create the root record and permanent locks, or verify the existing enrolment."""
++    with _transaction() as stack:
++        _open(root, stack, enrol=True)
++
++
++def _lock(file: BinaryIO, *, exclusive: bool) -> None:
++    import fcntl
++
++    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
++    try:
++        fcntl.flock(file, mode | fcntl.LOCK_NB)
++    except BlockingIOError as error:
++        raise AdmissionBusy("Conflicting catalogue admission") from error
++
++
++def _release(stack: ExitStack) -> None:
++    with _guard:
++        stack.close()
++        _live.discard(stack)
++
++
++class _Lease:
++    def __init__(self, domain: _Domain, stack: ExitStack):
++        self._domain = domain
++        self._pid = os.getpid()
++        self._depth = 0
++        held = stack.pop_all()
++        _live.add(held)
++        self._release = weakref.finalize(self, _release, held)
++
++    def _check(self) -> None:
++        if self._pid != os.getpid() or not self._release.alive:
++            raise AdmissionUnavailable("Closed or inherited catalogue admission")
++        self._domain.check()
++
++    def close(self) -> None:
++        with _guard:
++            self._release()
++
++    def __enter__(self) -> Self:
++        with _transaction():
++            self._check()
++            self._depth += 1
++            return self
++
++    def __exit__(self, *exc) -> None:
++        with _guard:
++            self._depth -= 1
++            if self._depth == 0:
++                self.close()
++
++
++class Owner(_Lease):
++    def exclusive(self) -> _Lease:
++        """Try once. A granted scope retains host ownership until it closes."""
++        with _transaction() as stack:
++            self._check()
++            domain = _open(self._domain.root.path, stack)
++            if domain.identities() != self._domain.identities():
++                raise AdmissionUnavailable("Catalogue admission anchor changed")
++            _lock(domain.readers, exclusive=True)
++            domain.check()
++            stack.callback(os.close, os.dup(self._domain.host.fileno()))
++            return _Lease(domain, stack)
++
++
++def owner(root: Path) -> Owner:
++    """Elect one writable owner, including among independent callers in one PID."""
++    with _transaction() as stack:
++        domain = _open(root, stack)
++        _lock(domain.host, exclusive=True)
++        domain.check()
++        return Owner(domain, stack)
++
++
++def reader(root: Path) -> _Lease:
++    """Acquire an independent read lease before the first catalogue lookup."""
++    with _transaction() as stack:
++        domain = _open(root, stack)
++        _lock(domain.readers, exclusive=False)
++        domain.check()
++        return _Lease(domain, stack)
+--- /dev/null
++++ b/server/tests/test_retention_admission.py
+@@ -0,0 +1,489 @@
++"""All participants use disposable catalogues. No lab service is started here."""
++
++import os
++import select
++import signal
++import subprocess
++import sys
++from contextlib import contextmanager, suppress
++from pathlib import Path
++from tempfile import TemporaryDirectory
++
++import pytest
++
++from modellab import retention_admission as admission
++
++
++def _environment():
++    return {**os.environ, "PYTHONPATH": str(Path(admission.__file__).resolve().parents[1])}
++
++
++@contextmanager
++def _peer(root, role):
++    process = subprocess.Popen(
++        [sys.executable, "-u", __file__, str(root), role],
++        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=_environment(),
++    )
++    try:
++        assert select.select([process.stdout], [], [], 10)[0], "peer admission timed out"
++        yield process.stdout.readline().strip(), process
++    finally:
++        if process.poll() is None:
++            process.kill()
++        process.wait(timeout=10)
++        process.stdout.close()
++        process.stdin.close()
++
++
++def _try(root, role):
++    with _peer(root, role) as (status, _):
++        return status
++
++
++@pytest.fixture
++def catalogue(tmp_path):
++    if sys.platform not in {"darwin", "linux"}:
++        pytest.skip("Real flock tests require Darwin or Linux")
++    # A container may keep its ordinary pytest directory on an overlay. Linux
++    # tmpfs is one of the local filesystems admitted by this primitive.
++    temp_parent = Path("/dev/shm") if sys.platform == "linux" else tmp_path
++    with TemporaryDirectory(dir=temp_parent if temp_parent.is_dir() else tmp_path) as folder:
++        root = Path(folder).resolve() / "catalogue"
++        root.mkdir()
++        yield root
++
++
++def test_independent_readers_and_writer_exclusion(catalogue):
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host:
++        assert _try(catalogue, "owner") == "busy"
++        with _peer(catalogue, "reader") as (first, normal):
++            with _peer(catalogue, "reader") as (second, abrupt):
++                assert (first, second) == ("held", "held")
++                with pytest.raises(admission.AdmissionBusy):
++                    host.exclusive()
++                normal.stdin.close()
++                assert normal.wait(timeout=10) == 0
++                with pytest.raises(admission.AdmissionBusy):
++                    host.exclusive()
++                assert _try(catalogue, "owner") == "busy"
++                abrupt.kill()
++                abrupt.wait(timeout=10)
++        with host.exclusive():
++            assert _try(catalogue, "reader") == "busy"
++            with pytest.raises(admission.AdmissionBusy):
++                host.exclusive()
++        assert _try(catalogue, "reader") == "held"
++    assert _try(catalogue, "owner") == "held"
++
++
++def test_nested_independent_scopes_and_owner_close(catalogue):
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host:
++        with pytest.raises(admission.AdmissionBusy):
++            admission.owner(catalogue)
++        with admission.reader(catalogue):
++            with admission.reader(catalogue) as inner:
++                inner.close()
++                inner.close()
++            with pytest.raises(admission.AdmissionBusy):
++                host.exclusive()
++        with host.exclusive():
++            host.close()
++            host.close()
++            with pytest.raises(admission.AdmissionUnavailable):
++                host.exclusive()
++            assert _try(catalogue, "owner") == "busy"
++            assert _try(catalogue, "reader") == "busy"
++        assert _try(catalogue, "owner") == "held"
++
++
++def test_abrupt_owner_exit_releases_ownership(catalogue):
++    admission.enrol(catalogue)
++    with _peer(catalogue, "owner") as (status, process):
++        assert status == "held"
++        with pytest.raises(admission.AdmissionBusy):
++            admission.owner(catalogue)
++        process.kill()
++        process.wait(timeout=10)
++    with admission.owner(catalogue) as owner, owner.exclusive():
++        assert _try(catalogue, "reader") == "busy"
++
++
++def _files(root):
++    metadata = root / ".retention-admission"
++    return metadata, metadata / "host-owner", metadata / "external-readers"
++
++
++def test_enrolment_preserves_checkpoints_and_identities(catalogue):
++    from modellab.reset_data import COLLECTIONS
++
++    checkpoint = catalogue / "runs" / "example" / "checkpoints" / "step_2.pt"
++    checkpoint.parent.mkdir(parents=True)
++    checkpoint.write_bytes(b"keep this exact file")
++    original = checkpoint.stat()
++    metadata, host, readers = _files(catalogue)
++    record = catalogue / ".retention-enrolment"
++    assert record.name not in COLLECTIONS
++    assert metadata.name not in COLLECTIONS
++    for role in ("owner", "reader"):
++        assert _try(catalogue, role) == "unavailable"
++    assert set(catalogue.iterdir()) == {checkpoint.parents[2]}
++    admission.enrol(catalogue)
++    identities = [path.stat().st_ino for path in (metadata, host, readers, record)]
++    with admission.owner(catalogue) as owner, owner.exclusive():
++        admission.enrol(catalogue)
++        assert _try(catalogue, "owner") == "busy"
++    assert set(catalogue.iterdir()) == {checkpoint.parents[2], metadata, record}
++    assert set(metadata.iterdir()) == {host, readers}
++    assert identities == [path.stat().st_ino for path in (metadata, host, readers, record)]
++    assert checkpoint.read_bytes() == b"keep this exact file"
++    after = checkpoint.stat()
++    assert (after.st_ino, after.st_ctime_ns) == (original.st_ino, original.st_ctime_ns)
++
++
++def test_missing_metadata_cannot_split_an_occupied_catalogue(catalogue):
++    admission.enrol(catalogue)
++    metadata, _, _ = _files(catalogue)
++    with _peer(catalogue, "reader") as (status, peer):
++        assert status == "held"
++        metadata.rename(catalogue / "moved-aside")
++        assert _try(catalogue, "enrol") == "unavailable"
++        assert _try(catalogue, "owner") == "unavailable"
++        assert not metadata.exists()
++        (catalogue / "moved-aside").rename(metadata)
++        with admission.owner(catalogue) as host, pytest.raises(admission.AdmissionBusy):
++            host.exclusive()
++        assert peer.poll() is None
++
++
++def test_missing_root_record_cannot_be_reissued_over_live_metadata(catalogue):
++    admission.enrol(catalogue)
++    record = catalogue / ".retention-enrolment"
++    with admission.reader(catalogue):
++        record.rename(catalogue / "moved-record")
++        assert _try(catalogue, "enrol") == "unavailable"
++        assert _try(catalogue, "owner") == "unavailable"
++        assert not record.exists()
++
++
++def test_interrupted_after_root_record_creation_leaves_catalogue_unavailable(catalogue):
++    (catalogue / ".retention-enrolment").touch()
++    assert _try(catalogue, "enrol") == "unavailable"
++    assert _try(catalogue, "reader") == "unavailable"
++    assert not _files(catalogue)[0].exists()
++
++
++def test_nested_same_handle_keeps_outer_scope(catalogue):
++    admission.enrol(catalogue)
++    with admission.reader(catalogue) as outer, admission.owner(catalogue) as host:
++        with outer:
++            pass
++        with pytest.raises(admission.AdmissionBusy):
++            host.exclusive()
++
++
++@pytest.mark.parametrize("part", ["root", "metadata", "enrolment", "host-owner", "external-readers"])
++def test_replaced_anchor_refuses_existing_host(catalogue, part):
++    admission.enrol(catalogue)
++    metadata, _, _ = _files(catalogue)
++    targets = {"root": catalogue, "metadata": metadata, "enrolment": catalogue / ".retention-enrolment"}
++    target = targets.get(part, metadata / part)
++    previous = target.with_name(target.name + "-old")
++    with admission.owner(catalogue) as host:
++        target.rename(previous)
++        if previous.is_dir():
++            target.mkdir()
++        else:
++            target.write_bytes(previous.read_bytes())
++        with pytest.raises(admission.AdmissionUnavailable):
++            host.exclusive()
++        assert _try(catalogue, "owner") == "unavailable"
++        assert _try(catalogue, "reader") == "unavailable"
++        if previous.is_file():
++            with pytest.raises(admission.AdmissionUnavailable):
++                admission.enrol(catalogue)
++        host.close()
++        host.close()
++
++
++@pytest.mark.parametrize("kind", ["symlink", "hardlink", "fifo", "directory"])
++def test_hostile_lock_entry_refused_without_following(catalogue, kind):
++    admission.enrol(catalogue)
++    _, _, readers = _files(catalogue)
++    victim = catalogue / "untouched"
++    victim.write_text("keep")
++    readers.rename(readers.with_suffix(".saved"))
++    if kind == "symlink":
++        readers.symlink_to(victim)
++    elif kind == "hardlink":
++        os.link(victim, readers)
++    elif kind == "fifo":
++        os.mkfifo(readers)
++    else:
++        readers.mkdir()
++    assert _try(catalogue, "reader") == "unavailable"
++    assert _try(catalogue, "owner") == "unavailable"
++    assert victim.read_text() == "keep"
++
++
++def test_replacement_during_flock_refuses_and_releases_original(catalogue, monkeypatch):
++    import fcntl
++
++    admission.enrol(catalogue)
++    _, host, _ = _files(catalogue)
++    original = host.with_suffix(".original")
++    lock = fcntl.flock
++
++    def replace_after_lock(file, flags):
++        lock(file, flags)
++        host.rename(original)
++        host.write_bytes(original.read_bytes())
++
++    with monkeypatch.context() as patch:
++        patch.setattr(fcntl, "flock", replace_after_lock)
++        with pytest.raises(admission.AdmissionUnavailable):
++            admission.owner(catalogue)
++    assert _try(catalogue, "owner") == "unavailable"
++    original.replace(host)
++    assert _try(catalogue, "owner") == "held"
++
++
++def test_catalogue_and_metadata_links_are_refused(catalogue):
++    admission.enrol(catalogue)
++    alias = catalogue.with_name("alias")
++    alias.symlink_to(catalogue, target_is_directory=True)
++    with admission.owner(catalogue):
++        assert _try(alias, "owner") == "unavailable"
++        alias.unlink()
++        alias.symlink_to(catalogue.parent, target_is_directory=True)
++        assert _try(alias / catalogue.name, "reader") == "unavailable"
++        # A real alternative spelling of the same directory shares its lock.
++        alias_root = Path("//" + str(catalogue).lstrip("/"))
++        assert catalogue.samefile(alias_root)
++        assert _try(alias_root, "owner") == "busy"
++        metadata, _, _ = _files(catalogue)
++        elsewhere = metadata.with_name("elsewhere")
++        metadata.rename(elsewhere)
++        metadata.symlink_to(elsewhere, target_is_directory=True)
++        assert _try(catalogue, "reader") == "unavailable"
++        with pytest.raises(admission.AdmissionUnavailable):
++            admission.enrol(catalogue)
++
++
++def test_partial_first_enrolment_is_never_silently_repaired(catalogue):
++    metadata, host, readers = _files(catalogue)
++    metadata.mkdir()
++    host.touch()
++    for incomplete in (True, False):
++        if not incomplete:
++            readers.touch()  # both names exist but the creator never sealed them
++        with pytest.raises(admission.AdmissionUnavailable):
++            admission.enrol(catalogue)
++        assert _try(catalogue, "reader") == "unavailable"
++        assert _try(catalogue, "owner") == "unavailable"
++        assert host.read_bytes() == b""
++        assert readers.exists() is (not incomplete)
++
++
++def test_concurrent_attach_during_first_enrolment(catalogue, monkeypatch):
++    from modellab.downloads.safefs import Folder
++
++    original = Folder.open
++    called = []
++
++    def before_second_file(self, name, mode, **keywords):
++        if name == "external-readers" and mode == "xb":
++            # Independent OS processes arrive after the owner file was created.
++            called.append(True)
++            assert _try(catalogue, "owner") == "unavailable"
++            assert _try(catalogue, "enrol") == "unavailable"
++        return original(self, name, mode, **keywords)
++
++    monkeypatch.setattr(Folder, "open", before_second_file)
++    admission.enrol(catalogue)
++    assert called == [True]
++    assert _try(catalogue, "owner") == "held"
++
++
++def test_refused_admissions_and_repeated_close_do_not_leak(catalogue):
++    import psutil
++
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host, admission.reader(catalogue):
++        before = psutil.Process().num_fds()
++        for _ in range(20):
++            with pytest.raises(admission.AdmissionBusy):
++                host.exclusive()
++            with pytest.raises(admission.AdmissionBusy):
++                admission.owner(catalogue)
++            nested = admission.reader(catalogue)
++            nested.close()
++            nested.close()
++        assert psutil.Process().num_fds() == before
++        _files(catalogue)[2].unlink()
++        for _ in range(20):
++            with pytest.raises(admission.AdmissionUnavailable):
++                admission.reader(catalogue)
++        assert psutil.Process().num_fds() == before
++
++
++def _fork_helper(root, role):
++    # Give the outer watchdog a group containing only this disposable family.
++    process = subprocess.Popen(
++        [sys.executable, "-u", __file__, str(root), role], start_new_session=True,
++        env=_environment(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
++    )
++    try:
++        output, errors = process.communicate(timeout=15)
++        assert process.returncode == 0, errors
++        return output.strip()
++    except BaseException:
++        with suppress(ProcessLookupError):
++            os.killpg(process.pid, signal.SIGKILL)
++        raise
++    finally:
++        process.wait(timeout=5)
++        process.stdout.close()
++        process.stderr.close()
++
++
++def test_fork_child_cannot_use_inherited_owner_or_extend_leases(catalogue):
++    _fork_helper(catalogue, "fork")
++
++
++def test_stalled_child_fork_hook_is_terminated_and_reaped(catalogue):
++    child_pid = int(_fork_helper(catalogue, "fork-stall"))
++    with pytest.raises(ProcessLookupError):
++        os.kill(child_pid, 0)
++
++
++def _fork_check(root, ready_timeout=8):
++    import psutil
++
++    admission.enrol(root)
++    other = root / "other"
++    other.mkdir()
++    admission.enrol(other)
++    with admission.owner(root) as host, host.exclusive() as probe, admission.reader(other) as reader:
++        child_read, parent_write = os.pipe()
++        parent_read, child_write = os.pipe()
++        pid = os.fork()
++        if pid == 0:
++            os.close(parent_write)
++            os.close(parent_read)
++            try:
++                with pytest.raises(admission.AdmissionUnavailable):
++                    host.exclusive()
++                with pytest.raises(admission.AdmissionBusy):
++                    admission.owner(root)
++                with pytest.raises(admission.AdmissionBusy):
++                    admission.reader(root)
++                with admission.owner(other) as other_host, pytest.raises(admission.AdmissionBusy):
++                    other_host.exclusive()
++                os.write(child_write, b"1")
++                assert os.read(child_read, 1) == b"1"
++                with admission.owner(root) as fresh, fresh.exclusive():
++                    # Inherited close after descriptor-number reuse is harmless.
++                    host.close()
++                    probe.close()
++                    with pytest.raises(admission.AdmissionBusy):
++                        admission.reader(root)
++            except BaseException:
++                os._exit(1)
++            os._exit(0)
++        os.close(child_read)
++        os.close(child_write)
++        child = psutil.Process(pid)
++        try:
++            if not select.select([parent_read], [], [], ready_timeout)[0]:
++                raise TimeoutError("child ready handshake timed out")
++            assert os.read(parent_read, 1) == b"1"
++            host.close()
++            probe.close()
++            reader.close()
++            with admission.owner(root) as new_host, new_host.exclusive():
++                with admission.owner(other) as other_host, other_host.exclusive():
++                    pass
++            os.write(parent_write, b"1")
++            assert child.wait(timeout=4) == 0
++        finally:
++            os.close(parent_read)
++            os.close(parent_write)
++            if child.is_running():
++                child.kill()
++                child.wait(timeout=4)
++
++
++def test_exec_cannot_extend_leases(catalogue):
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host, host.exclusive() as probe:
++        peer = subprocess.Popen(
++            [sys.executable, "-uc", 'import sys; print("ready"); sys.stdin.readline()'],
++            stdin=subprocess.PIPE, stdout=subprocess.PIPE, close_fds=False,
++        )
++        try:
++            assert select.select([peer.stdout], [], [], 8)[0]
++            assert peer.stdout.readline() == b"ready\n"
++            host.close()
++            probe.close()
++            with admission.owner(catalogue) as fresh, fresh.exclusive():
++                assert _try(catalogue, "reader") == "busy"
++        finally:
++            peer.kill()
++            peer.wait(timeout=10)
++            peer.stdin.close()
++            peer.stdout.close()
++
++
++@pytest.mark.skipif(sys.platform != "darwin", reason="Darwin local-volume capability")
++def test_unknown_darwin_volume_refuses_before_enrolment(catalogue, monkeypatch):
++    import psutil
++
++    monkeypatch.setattr(psutil, "disk_partitions", lambda **kw: [])
++    with pytest.raises(admission.AdmissionUnavailable):
++        admission.enrol(catalogue)
++    assert not any(catalogue.iterdir())
++
++
++def test_missing_flock_capability_refuses_before_enrolment(catalogue, monkeypatch):
++    monkeypatch.setitem(sys.modules, "fcntl", None)
++    with pytest.raises(admission.AdmissionUnavailable):
++        admission.enrol(catalogue)
++    assert not any(catalogue.iterdir())
++
++
++def test_unsupported_platform_creates_nothing(tmp_path, monkeypatch):
++    monkeypatch.setattr(sys, "platform", "unsupported")
++    with pytest.raises(admission.AdmissionUnavailable):
++        admission.enrol(tmp_path.resolve())
++    assert not any(tmp_path.iterdir())
++
++
++if __name__ == "__main__":
++    path, role = Path(sys.argv[1]), sys.argv[2]
++    if role == "fork-stall":
++        def stalled_hook():
++            print(os.getpid(), flush=True)
++            signal.pause()
++
++        os.register_at_fork(after_in_child=stalled_hook)
++        with pytest.raises(TimeoutError, match="child ready handshake"):
++            _fork_check(path, ready_timeout=1)
++        sys.exit(0)
++    if role == "fork":
++        _fork_check(path)
++        sys.exit(0)
++    try:
++        lease = getattr(admission, role)(path)
++    except admission.AdmissionBusy:
++        print("busy")
++    except admission.AdmissionUnavailable:
++        print("unavailable")
++    else:
++        if role == "enrol":
++            print("enrolled")
++            sys.exit(0)
++        with lease:
++            print("held")
++            sys.stdin.readline()

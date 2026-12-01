@@ -42,6 +42,29 @@ function renderDetail() {
 
 beforeEach(fakeEventSource);
 
+it("explains resume, file integrity and the dataset hand-off without making a request", async () => {
+  const fetch = fakeFetch({
+    [path]: { body: detail },
+    "/api/source/download_plan": { body: { file: "downloads/plan.py", start_line: 25, code: "clock += soonest / each" } },
+  });
+  renderDetail();
+  await screen.findByRole("heading", { name: download.title });
+  await screen.findByText("downloads/plan.py");
+  const user = userEvent.setup();
+  const help = screen.getByRole("button", { name: "Help with download stages" });
+  help.focus();
+  const calls = fetch.mock.calls.length;
+  await user.keyboard("{Enter}");
+  const explanation = within(screen.getByRole("region", { name: "About download stages" }));
+  expect(explanation.getByText(/version tag.*resume/i)).toBeVisible();
+  expect(explanation.getByText(/checksum.*bytes/i)).toBeVisible();
+  expect(explanation.getByRole("link", { name: "Tasks" })).toHaveAttribute("href", "/downloads");
+  expect(explanation.getByRole("link", { name: /how a download keeps going/i })).toHaveAttribute("href", "/guides/downloads-and-tasks#how-a-download-keeps-going");
+  await user.keyboard("{Escape}");
+  expect(help).toHaveFocus();
+  expect(fetch.mock.calls).toHaveLength(calls);
+});
+
 it("shows source, destination, integrity and ordered history, and reads both speed samples by keyboard", async () => {
   fakeFetch({ [path]: { body: detail } });
   renderDetail();

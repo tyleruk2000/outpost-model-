@@ -47,7 +47,7 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
       Add a mounted drive on Storage to list it here.</p>
     <label className="field"><span className="field__label">Downloads at once</span>
       <select className="field__input num" value={concurrency ?? settings.concurrency} disabled={change.isPending}
-        onChange={(event) => setConcurrency(Number(event.target.value))}>
+        aria-describedby="download-slots-help" onChange={(event) => setConcurrency(Number(event.target.value))}>
         {Array.from({ length: 8 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}
       </select>
     </label>
@@ -56,7 +56,8 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
         aria-describedby="download-rate-help" onChange={(event) => setRate(event.target.value)} />
     </label>
     <button type="submit" className="button" disabled={!dirty || change.isPending}>Save settings</button>
-    <p className="dl-meta" id="download-rate-help">Leave the limit blank for unlimited speed, or enter at least 16 kB/s.</p>
+    <p className="dl-meta" id="download-slots-help">This sets the number of transfer slots. Extra downloads wait in the queue until a slot opens.</p>
+    <p className="dl-meta" id="download-rate-help">The limit caps the combined rate of all active transfers. Leave it blank for unlimited speed, or enter at least 16 kB/s.</p>
     {change.isError && <ErrorState error={change.error} />}
     {change.isSuccess && !dirty && <p role="status">Download settings saved.</p>}
   </form>;

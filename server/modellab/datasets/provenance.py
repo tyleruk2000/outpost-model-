@@ -57,7 +57,7 @@ def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
 
 
 def private_training_warning(config: dict) -> dict[str, str] | None:
-    """The warning for sharing or serving a privately trained run, if applicable.
+    """The warning for sharing or serving a run with private training input.
 
     The saved provenance supplies the name and privacy mark even if the dataset's
     files have since been moved or lost.
@@ -71,12 +71,15 @@ def private_training_warning(config: dict) -> dict[str, str] | None:
         "code": "private_training_data",
         "dataset_id": dataset_id,
         "dataset_name": dataset_name,
-        "message": f"This model was trained on the private dataset {dataset_name!r} and can repeat its writing word for word.",
+        "message": (
+            f"The training input is the private dataset {dataset_name!r}. "
+            "A model trained on it may repeat parts of its writing word for word."
+        ),
     }
 
 
 def require_private_training_confirmation(config: dict) -> None:
-    """Refuse unconfirmed generation from a privately trained run."""
+    """Refuse unconfirmed use of a model with private training input."""
     if warning := private_training_warning(config):
         error = LabError(
             warning["code"],

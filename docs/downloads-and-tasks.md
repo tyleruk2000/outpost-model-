@@ -1,5 +1,8 @@
 # Downloads and tasks
 
+Open [Downloads and tasks](http://127.0.0.1:8321/downloads) to see this lab's
+transfers and background work.
+
 Two kinds of work carry on in the background, whether or not a page is open:
 
 - **Downloads**: large files brought onto this machine for a dataset. Each is
@@ -111,6 +114,16 @@ reading about a second, thinned to 600 points for the chart), every change of st
 the reason, its size and checksum (expected and found), and where it was put.
 
 ### States
+
+```mermaid
+flowchart TD
+  accTitle: A file download and a dataset build have separate stages
+  accDescr: A queued download waits for a slot, receives bytes, passes the available file checks and completes. A dataset that needed that file can then continue preparing its text.
+  Q["Queue: wait for a transfer slot"] --> B["Receive bytes"]
+  B --> V["Check the file"]
+  V --> F["Download complete"]
+  F --> D["If needed: continue building the dataset"]
+```
 
 | State | Meaning | Moves to |
 | --- | --- | --- |
@@ -255,6 +268,77 @@ runs are listed with their place in the queue. A character tokeniser of a traini
 split over 50 million characters is trained in the background (like a byte-pair one)
 and listed too. The list is read from what each kind of
 work already keeps in memory and publishes as it goes; it adds no kind of work.
+
+## Read the download queue from a terminal
+
+Start a fresh local practice lab in **Terminal 1** using step 1 of the
+[Terminal training lesson](run-a-training-lesson.md#1-terminal-1-prepare-and-start-the-practice-lab).
+Use the start block that creates a new practice folder. Once the app is
+installed, it needs no new packages for this exercise. In **Terminal 2**, from
+the checkout root, paste the practice folder printed by Terminal 1. This shell
+block runs a Python 3 client that checks the practice server's identity and
+reads three JSON responses. It only asks for status.
+
+If you chose a different practice port, replace `18321` in the command and
+the browser address with that port.
+
+```sh
+printf 'Paste the practice folder from Terminal 1, then press Return: '
+IFS= read -r practice
+python3 - "$practice" <<'PY'
+from contextlib import closing
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import sys
+
+if not sys.argv[1]:
+    raise SystemExit("Paste the practice folder from Terminal 1.")
+practice = Path(sys.argv[1]).resolve(strict=True)
+
+def read(path):
+    with closing(HTTPConnection("127.0.0.1", 18321, timeout=10)) as lab:
+        lab.request("GET", path)
+        with lab.getresponse() as response:
+            if response.status != 200:
+                raise SystemExit(f"GET {path}: HTTP {response.status}")
+            return json.load(response)
+
+system = read("/api/system")
+if system["network"] is not False or system["data_dir"] != str(practice):
+    raise SystemExit("Use the separate local practice lab from Terminal 1.")
+
+for path in ("/api/downloads", "/api/downloads/plan", "/api/tasks"):
+    print(path)
+    print(json.dumps(read(path), indent=2))
+PY
+```
+
+| Response | What to look at |
+| --- | --- |
+| `/api/downloads` | Look at `in_progress`, `needs_attention` and `history`. On an active row, `received_bytes` counts bytes received and `total_bytes` can be unknown (`null`). |
+| `/api/downloads/plan` | `concurrency` counts transfer slots and `rate_limit_bytes_per_second` is the shared speed cap, if set. Read `counts` for each group, `remaining_bytes` for the known bytes left in active and waiting transfers and `unknown_sizes` for any sizes left out. A `null` `finishes_in_seconds` means there is no finish estimate. |
+| `/api/tasks` | Each entry in `tasks` can show `state`, `stage` and progress in its own `unit`. A dataset build waiting for a download can name it under `waiting_for`. |
+
+Open `http://127.0.0.1:18321/downloads` to match the responses with the practice
+screen. Empty lists and zero queue counts mean there is no such work in the
+current practice lab. They give no transfer speed or file-check result. Press
+**Ctrl-C** in Terminal 1 to stop the practice server.
+
+### Run the download resume test
+
+For a transfer that really resumes, use the repository's test in an installed
+checkout. It starts a temporary download with a controlled response, cuts
+the connection and verifies the completed bytes after a range request. Its
+local response fixture is wired into the test. The lab's normal downloader
+accepts public source addresses.
+
+From the checkout root, this shell command uses the installed test runtime
+and prints the test result. It needs no practice server.
+
+```sh
+(cd server && uv run --offline --no-sync pytest -q tests/test_downloads.py::test_a_download_resumes_after_the_connection_is_cut_and_the_file_is_whole)
+```
 
 ## Training from another storage location
 

@@ -9,9 +9,10 @@ also does) can talk to a model trained in the lab.
   with `"stream": true`, as server-sent `chat.completion.chunk` events ending with
   `data: [DONE]`.
 
-A model trained on a private dataset has a `privacy_warning` in the model listing
-and lookup. A completion for that model requires `"confirm_private": true` to
-acknowledge that it can repeat the named dataset's writing word for word.
+A run with training input marked private has a `privacy_warning` in the model
+listing and lookup, including when only step 0 is saved. A completion for that
+run requires `"confirm_private": true`. A model trained on the named dataset may
+repeat parts of its writing word for word.
 
 A conversation goes through exactly the path `/api/chat` takes (`prepare_chat`,
 `reply_steps`, `reply_of`): "user" messages are "You" lines, "assistant" messages

@@ -1,0 +1,355 @@
+diff -ruN before/server/modellab/training/loop.py after/server/modellab/training/loop.py
+--- before/server/modellab/training/loop.py	2026-12-01 07:13:41
++++ after/server/modellab/training/loop.py	2026-12-01 07:27:03
+@@ -432,7 +432,7 @@
+     if lesson_evaluation is not None:
+         checkpoint["lesson_evaluation"] = lesson_evaluation
+     # Save under a temporary name and rename, so a half-written file is never listed.
+-    ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
++    ctx.store.publish_gpt_step(ctx.run, "checkpoint", step, lambda target: _save_tensors(checkpoint, target))
+     # A run stopped just after a snapshot saves a checkpoint at the same step; the
+     # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
+     ctx.store.discard_snapshot(ctx.run.id, step)
+@@ -453,7 +453,7 @@
+         "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
+     }
+     # Under a temporary name and renamed, as a checkpoint is.
+-    ctx.store.save_step(ctx.run.id, "snapshots", step, lambda target: _save_tensors(snapshot, target))
++    ctx.store.publish_gpt_step(ctx.run, "snapshot", step, lambda target: _save_tensors(snapshot, target))
+     ctx.report({"type": "run.snapshot", "run_id": ctx.run.id, "step": step})
+ 
+ 
+diff -ruN before/server/modellab/training/placed_weights.py after/server/modellab/training/placed_weights.py
+--- before/server/modellab/training/placed_weights.py	2026-12-01 07:13:41
++++ after/server/modellab/training/placed_weights.py	2026-12-01 07:27:04
+@@ -218,6 +218,14 @@
+             yield storage.SavedStep(directory.path / name, handle)
+ 
+ 
++def _current_record(run, expected):
++    """A caller may have selected this placement before another publication settled."""
++    current = load(run)
++    if current is None or any(current[key] != expected[key] for key in ("id", "owner", "location_id")):
++        raise _problem()
++    return current
++
++
+ def save(run, record, kind, step, writer):
+     """Write directly to the destination then publish a complete file and its local inventory."""
+     name = _step_name(step)
+@@ -229,6 +237,7 @@
+             with storage.transfer_lock:
+                 if run in _writing:
+                     raise _problem()
++                record = _current_record(run, record)
+                 _finish(run, record, folder)
+                 record["staging"] = {"kind": kind, "temporary": temporary,
+                                      "identity": [identity.st_dev, identity.st_ino]}
+@@ -262,6 +271,7 @@
+ def discard(run, record, kind, step):
+     """Remove precisely one recorded file, retaining a retryable intention across disk failure."""
+     with storage.transfer_lock, root(run, record) as folder:
++        record = _current_record(run, record)
+         _finish(run, record, folder)
+         name = _step_name(step)
+         version = record["files"][kind].get(name)
+diff -ruN before/server/modellab/training/retention_publication.py after/server/modellab/training/retention_publication.py
+--- before/server/modellab/training/retention_publication.py	1970-01-01 01:00:00
++++ after/server/modellab/training/retention_publication.py	2026-12-01 07:28:26
+@@ -0,0 +1,178 @@
++"""Record native local GPT publications and recognise only their exact current files."""
++import json
++import os
++import re
++import uuid
++from contextlib import ExitStack, contextmanager
++from pathlib import Path
++
++from modellab import retention_admission, storage
++from modellab.downloads.safefs import BY_DESCRIPTOR, Folder, UnsafeFile
++from modellab.training.checkpoint_retention import SaveIdentity
++
++_METADATA = ".checkpoint-retention"
++_FORMATS = {"checkpoint": "checkpoints", "snapshot": "snapshots"}
++
++
++def _node(stat):
++    return [stat.st_dev, stat.st_ino]
++
++
++def _version(stat):
++    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
++
++
++def _validate(run, format, step):
++    if (not re.fullmatch(r"[0-9a-f]{12}", run.name) or run.parent.name != "runs"
++            or format not in _FORMATS or type(step) is not int or not 0 <= step < 10**18):
++        raise ValueError("Invalid saved step identity")
++
++
++def supported(run: Path) -> bool:
++    """Older and unsupported filesystems keep ordinary training and lack managed receipts."""
++    if not BY_DESCRIPTOR:
++        return False
++    try:
++        with Folder.anchored(run.parent.parent.resolve()) as root:
++            retention_admission._require_local(root)
++        return True
++    except (retention_admission.AdmissionUnavailable, OSError):
++        return False
++
++
++@contextmanager
++def _folders(run, format, *, create=False):
++    with (Folder.anchored(run.parent.parent.resolve()) as root, root.folder("runs") as runs,
++          runs.folder(run.name) as local, local.folder(_FORMATS[format], create=create) as payload):
++        yield root, runs, local, payload
++
++
++def _read(folder, name):
++    with folder.open(name, "rb") as file:
++        raw = file.read(2049)
++    if len(raw) > 2048:
++        raise ValueError("Unexpectedly large checkpoint receipt")
++    def unique(pairs):
++        result = dict(pairs)
++        if len(result) != len(pairs):
++            raise ValueError("Repeated checkpoint receipt field")
++        return result
++    return json.loads(raw, object_pairs_hook=unique)
++
++
++def _same(left, right):
++    # A JSON boolean or float must not compare equal to an integer anchor.
++    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
++
++
++@contextmanager
++def _receipts(folders, *, create):
++    root, runs, local, _ = folders
++    fresh = False
++    if create:
++        try:
++            local.mkdir(_METADATA)
++        except FileExistsError:
++            pass
++        else:
++            fresh = True
++    with local.folder(_METADATA) as metadata:
++        if fresh:
++            metadata.mkdir("receipts")
++        with metadata.folder("receipts") as receipts:
++            anchors = [_node(d.stat()) for d in (root, runs, local, metadata, receipts)]
++            if fresh:
++                owner = uuid.uuid4().hex
++                seal = {"version": 1, "run_id": local.path.name, "owner": owner, "anchors": anchors}
++                metadata.write("owner.json", json.dumps(seal).encode(), durable=True, strict=True)
++                local.fsync(strict=True)
++            seal = _read(metadata, "owner.json")
++            owner = seal.get("owner") if isinstance(seal, dict) else None
++            if not isinstance(owner, str) or not re.fullmatch(r"[0-9a-f]{32}", owner) or not _same(
++                seal, {"version": 1, "run_id": local.path.name, "owner": owner, "anchors": anchors}
++            ):
++                raise ValueError("The local checkpoint ownership record has changed")
++            yield receipts, owner
++
++
++def _receipt(identity, payload, owner):
++    return {"version": 1, "owner": owner, "folder": _node(payload.stat()), **identity.model_dump(mode="json")}
++
++
++def registered_local(run: Path, format: str, step: int) -> SaveIdentity | None:
++    """Observe ownership read-only. Missing, restored or uncertain files have no identity here."""
++    _validate(run, format, step)
++    try:
++        with storage.transfer_lock, _folders(run, format) as folders, _receipts(folders, create=False) as pair:
++            storage.require_local(run)
++            receipts, owner = pair
++            payload = folders[-1]
++            with payload.open(f"step_{step}.pt", "rb") as file:
++                identity = SaveIdentity(run_id=run.name, format=format, step=step, version=_version(os.fstat(file.fileno())))
++                record = _read(receipts, f"{format}-{step}.json")
++                if _same(record, _receipt(identity, payload, owner)):
++                    return identity
++    except (OSError, ValueError, RecursionError):
++        pass
++    return None
++
++
++def publish_local(run: Path, format: str, step: int, writer) -> SaveIdentity | None:
++    """Write outside the mutation lock, install the authored inode and record its new version."""
++    _validate(run, format, step)
++    name = f"step_{step}.pt"
++    temporary = f".save-{uuid.uuid4().hex}.tmp"
++    with ExitStack() as stack:
++        with storage.transfer_lock:
++            storage.require_local(run)
++            folders = stack.enter_context(_folders(run, format, create=True))
++            payload = folders[-1]
++            stream = stack.enter_context(payload.open(temporary, "xb"))
++            created = _node(os.fstat(stream.fileno()))
++            prior = payload.lstat(name)
++            prior_version = _version(prior) if prior is not None else None
++        try:
++            writer(stream)
++            stream.flush()
++            os.fsync(stream.fileno())
++            with storage.transfer_lock, _folders(run, format) as current:
++                storage.require_local(run)
++                if [_node(d.stat()) for d in folders] != [_node(d.stat()) for d in current]:
++                    raise UnsafeFile("The saved-step location changed during publication")
++                written = _version(os.fstat(stream.fileno()))
++                entry = payload.lstat(temporary)
++                if entry is None or _version(entry) != written or entry.st_nlink != 1:
++                    raise UnsafeFile("The temporary save changed during publication")
++                if prior_version is None:
++                    payload.rename_exclusive(temporary, payload, name)
++                else:
++                    # Native callers can explicitly run a context again. A
++                    # replacement belongs to that authoring operation alone.
++                    # Enrolled roots require reader arbitration before replacing.
++                    root = folders[0]
++                    if any(root.lstat(n) is not None for n in (".retention-enrolment", ".retention-admission")):
++                        raise UnsafeFile("A managed checkpoint already exists at the requested step")
++                    with payload.open(name, "rb") as previous:
++                        if _version(os.fstat(previous.fileno())) != prior_version:
++                            raise UnsafeFile("The previous save changed during publication")
++                        payload.rename(temporary, name)
++                payload.fsync(strict=True)
++                with payload.open(name, "rb") as published:
++                    version = _version(os.fstat(published.fileno()))
++                    if version != _version(os.fstat(stream.fileno())) or version[:4] != written[:4]:
++                        raise UnsafeFile("The published file differs from the file written")
++                identity = SaveIdentity(run_id=run.name, format=format, step=step, version=version)
++                try:
++                    with _receipts(folders, create=True) as (receipts, owner):
++                        record = _receipt(identity, payload, owner)
++                        receipts.write(f"{format}-{step}.json", json.dumps(record).encode(), durable=True, strict=True)
++                        return identity
++                except (OSError, ValueError, RecursionError):
++                    # The genuine save is already on disk. An absent or damaged
++                    # receipt leaves it available for inspection and ineligible.
++                    return None
++        finally:
++            with storage.transfer_lock:
++                entry = payload.lstat(temporary)
++                if entry is not None and _node(entry) == created:
++                    payload.unlink(temporary)
+diff -ruN before/server/modellab/training/runs.py after/server/modellab/training/runs.py
+--- before/server/modellab/training/runs.py	2026-12-01 07:13:41
++++ after/server/modellab/training/runs.py	2026-12-01 07:27:03
+@@ -708,6 +708,18 @@
+         writer(temporary)
+         temporary.replace(path)
+ 
++    def publish_gpt_step(self, run: RunInfo, format: str, step: int, writer):
++        """Issue local ownership only for a new ordinary native GPT publication."""
++        from modellab.training import retention_publication
++        from modellab.training.lesson import is_training_lesson
++
++        directory = self._run_dir(run.id)
++        if (run.kind == "gpt" and not is_training_lesson(run.config)
++                and run.config.get("checkpoint_location_id", "local") == "local"
++                and retention_publication.supported(directory)):
++            return retention_publication.publish_local(directory, format, step, writer)
++        return self.save_step(run.id, format + "s", step, writer)
++
+     def discard_snapshot(self, run_id: str, step: int):
+         """Remove only this run's snapshot for the given step."""
+         if placed := self._placement(run_id):
+diff -ruN before/server/tests/test_hardware.py after/server/tests/test_hardware.py
+--- before/server/tests/test_hardware.py	2026-12-01 07:13:41
++++ after/server/tests/test_hardware.py	2026-12-01 07:28:26
+@@ -932,13 +932,18 @@
+         def write(self, data):
+             raise OSError(errno.EDQUOT, "Disk quota exceeded")
+ 
+-    original = Path.open
+-    def quota_at_checkpoint(path, mode="r", *args, **kwargs):
+-        if path.name == ".step_1.pt.tmp" and "w" in mode:
+-            return QuotaFile()
+-        return original(path, mode, *args, **kwargs)
++    from modellab.training import loop
+ 
+-    monkeypatch.setattr(Path, "open", quota_at_checkpoint)
++    save_tensors = loop._save_tensors
++
++    def quota_at_checkpoint(checkpoint, target):
++        if checkpoint["step"] == 1:
++            with QuotaFile() as quota:
++                save_tensors(checkpoint, quota)
++        else:
++            save_tensors(checkpoint, target)
++
++    monkeypatch.setattr(loop, "_save_tensors", quota_at_checkpoint)
+     run = start(lab, sample_config(lab, steps=1, checkpoint_interval=1))
+     ended = wait_for_status(lab.client, run["id"], "stopped", "failed", "finished")
+     assert ended["status"] == "stopped" and "quota" in ended["error"]["message"]
+diff -ruN before/server/tests/test_initial_checkpoint.py after/server/tests/test_initial_checkpoint.py
+--- before/server/tests/test_initial_checkpoint.py	2026-12-01 07:13:41
++++ after/server/tests/test_initial_checkpoint.py	2026-12-01 07:28:26
+@@ -239,10 +239,7 @@
+ 
+     def fail_partial(checkpoint, target):
+         assert checkpoint["step"] == 0
+-        if placed:
+-            target.write(b"unfinished weights")
+-        else:
+-            target.write_bytes(b"unfinished weights")
++        target.write(b"unfinished weights")
+         raise OSError(errno.ENOSPC, "No space left on device")
+ 
+     monkeypatch.setattr(loop, "_save_tensors", fail_partial)
+diff -ruN before/server/tests/test_retention_publication.py after/server/tests/test_retention_publication.py
+--- before/server/tests/test_retention_publication.py	1970-01-01 01:00:00
++++ after/server/tests/test_retention_publication.py	2026-12-01 07:26:04
+@@ -0,0 +1,49 @@
++"""Ownership is issued by real publication and follows the published inode."""
++import shutil
++
++import pytest
++
++from modellab.training import placed_weights
++from modellab.training.loop import step_file_version
++from test_initial_checkpoint import small_config
++from test_locations import add
++from test_runs_api import start, wait_for_status
++
++
++def test_ordinary_training_records_only_the_new_exact_local_versions(lab, tmp_path):
++    from modellab.training import retention_publication as publication
++
++    run_id = start(lab, small_config(lab))["id"]
++    run = wait_for_status(lab.client, run_id, "finished")
++    directory = lab.data_dir / "runs" / run_id
++    assert run["checkpoints"] == [0, 2, 3]
++    assert run["snapshots"] == [1]
++    for kind, steps in [("checkpoint", [0, 2, 3]), ("snapshot", [1])]:
++        for step in steps:
++            path = directory / (kind + "s") / f"step_{step}.pt"
++            identity = publication.registered_local(directory, kind, step)
++            assert identity and identity.version == step_file_version(path.stat())
++            assert identity.version[2] == len(path.read_bytes())
++
++    old = directory / "snapshots" / "step_1.pt"
++    copy = tmp_path / "copy.pt"
++    shutil.copy2(old, copy)
++    copy.replace(old)
++    assert publication.registered_local(directory, "snapshot", 1) is None
++    shutil.copy2(old, old.with_name("step_7.pt"))
++    assert publication.registered_local(directory, "snapshot", 7) is None
++    assert not (directory / ".checkpoint-retention" / "policy.json").exists()
++
++
++def test_named_writer_keeps_other_settled_publications_from_a_stale_lookup(lab, tmp_path):
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {"checkpoint_location_id": add(lab, tmp_path / "practice")})
++    directory = lab.data_dir / "runs" / run.id
++    stale = placed_weights.load(directory)
++    store.save_step(run.id, "snapshots", 1, lambda stream: stream.write(b"first"))
++    placed_weights.save(directory, stale, "checkpoints", 2, lambda stream: stream.write(b"second"))
++    current = store.get(run.id)
++    assert current.snapshots == [1] and current.checkpoints == [2]
++    for step, expected in [(1, b"first"), (2, b"second")]:
++        with store.open_step(current, step) as saved:
++            assert saved.file.read() == expected

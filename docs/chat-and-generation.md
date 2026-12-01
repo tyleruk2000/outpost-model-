@@ -148,6 +148,12 @@ or `stop` for a newline or requested stop string. Check the return value
 before assuming which reason applied. See [API and network access](architecture.md#the-api-in-outline)
 and the [network guide](running-on-another-machine.md).
 
+A compatible model name such as `lab-<run id>` follows the run's latest
+saved step. Keep that in mind when comparing two requests across a new save.
+The compatible client sends `role` and `content` in each message. The lab's
+own [recorded Chat exercise](chat-by-hand.md) sends `role` and `text` to
+`/api/chat` and chooses an explicit saved step.
+
 The lab accepts up to 1 MiB (1,048,576 bytes) of JSON per completion request,
 including the Settings preview. It enforces this as the body arrives to bound
 the memory used before parsing and tokenising the history. A larger body gets
@@ -163,6 +169,105 @@ address. Use a compatible local setup as described there and keep retrieval
 off for this model. A local checkpoint can continue a script through that API.
 An application that searches documents and grounds answers in them also needs
 retrieval and evaluation. [Application stack](the-stack.md)
+
+### Try the compatible API in a terminal
+
+Complete steps 1 and 2 of the
+[Terminal training lesson](run-a-training-lesson.md) to start a fresh practice
+lab and train its sample model. Keep Terminal 1 running. In Terminal 2, start
+in the checkout root and paste the practice folder when prompted. The shell
+block runs a Python 3 client using the standard library. The client checks
+the server's data folder and local mode before changing the practice switch.
+The lab server loads the latest saved weights and generates the reply.
+
+```mermaid
+flowchart LR
+  accTitle: A client lists a model name and sends a message
+  accDescr: After checking the practice folder and enabling the compatible API, the client reads the returned model name. The server loads that run's latest save and returns text, a finish reason and token counts.
+  L["List model names"] --> M["Send a returned name and a message"]
+  M --> W["Load latest saved step and generate"]
+  W --> R["Read reply, finish reason and token counts"]
+```
+
+Running this block enables the compatible API on the separate practice lab
+for one request. If you chose a different practice port in Terminal 1,
+replace `18321` here with that port.
+
+```sh
+printf 'Paste the practice folder from Terminal 1, then press Return: '
+IFS= read -r practice
+python3 - "$practice" <<'PY'
+from contextlib import closing
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import sys
+
+if not sys.argv[1]:
+    raise SystemExit("Paste the practice folder from Terminal 1.")
+practice = Path(sys.argv[1]).resolve(strict=True)
+run_id = json.loads((practice / "lesson.json").read_text(encoding="utf-8"))["run_id"]
+
+def send(method, path, body=None):
+    with closing(HTTPConnection("127.0.0.1", 18321, timeout=30)) as lab:
+        headers = {"Content-Type": "application/json"} if body is not None else {}
+        lab.request(method, path, None if body is None else json.dumps(body), headers)
+        with lab.getresponse() as response:
+            if response.status != 200:
+                raise SystemExit(f"{method} {path}: HTTP {response.status}")
+            return json.load(response)
+
+def check_practice():
+    system = send("GET", "/api/system")
+    if system["network"] is not False or system["data_dir"] != str(practice):
+        raise SystemExit("Use the separate local practice lab from Terminal 1.")
+
+check_practice()
+previous = send("GET", "/api/settings")["openai_api"]
+try:
+    if not previous:
+        send("PUT", "/api/settings", {"openai_api": True})
+    models = send("GET", "/v1/models")["data"]
+    print("Returned model names:", [model["id"] for model in models])
+    chosen = next((model for model in models if model["id"] == f"lab-{run_id}"), None)
+    if chosen is None or chosen.get("privacy_warning"):
+        raise SystemExit("The public practice model is unavailable.")
+    reply = send("POST", "/v1/chat/completions", {
+        "model": chosen["id"],
+        "messages": [{"role": "user", "content": "The rain fell on"}],
+        "stream": False,
+        "max_tokens": 8,
+        "temperature": 0,
+        "seed": 0,
+    })
+    choice = reply["choices"][0]
+    print("Model:", reply["model"])
+    print("Reply:", repr(choice["message"]["content"]))
+    print("Finish reason:", choice["finish_reason"])
+    print("Usage:", reply["usage"])
+finally:
+    if not previous:
+        check_practice()
+        restored = send("PUT", "/api/settings", {"openai_api": previous})
+        if restored["openai_api"] is not previous:
+            raise SystemExit("Could not restore the practice Chat API switch.")
+        print("Restored practice Chat API switch:", restored["openai_api"])
+PY
+```
+
+The reply is the exact `choices[0].message.content` text, shown with quotes and
+any spaces or newlines preserved. The small practice model may produce only
+spaces. `choices[0].finish_reason` says how generation ended. In `usage`,
+`prompt_tokens` counts what the model kept in its input window after formatting
+and tokenising the message. `completion_tokens` counts the pieces the model
+generated and `total_tokens` adds the two counts. The number of generated
+pieces can differ from the number of characters shown in the reply.
+
+The script restores the prior practice switch after the request, including
+on a request failure if the practice server is still available. If the client
+is interrupted, you can check the switch on the practice lab's Settings page
+at `http://127.0.0.1:18321/settings`. Press **Ctrl-C** in Terminal 1 when
+finished to stop the practice server.
 
 ## Read it
 

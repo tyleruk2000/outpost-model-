@@ -47,6 +47,29 @@ describe("Downloads and tasks", () => {
     expect(await screen.findByText("Check its permissions.")).toBeVisible();
     expect(await screen.findByText("No tasks under way")).toBeVisible();
   });
+
+  it("explains transfer slots, the shared cap and dataset preparation without saving a draft", async () => {
+    const requests = open();
+    const user = userEvent.setup();
+    const slots = await screen.findByLabelText("Downloads at once");
+    const rate = screen.getByLabelText("Shared speed limit (kB/s)");
+    expect(slots).toHaveAccessibleDescription(/transfer slots.*wait in the queue/i);
+    expect(rate).toHaveAccessibleDescription(/combined rate.*active transfers/i);
+    await user.selectOptions(slots, "3");
+    await user.type(rate, "32");
+    const help = screen.getByRole("button", { name: "Help with downloads and tasks" });
+    help.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("region", { name: "About downloads and tasks" })).toHaveTextContent(/file checks.*building the dataset/i);
+    const guide = screen.getByRole("link", { name: /read the download queue from a terminal/i });
+    expect(guide).toHaveAttribute("href", "/guides/downloads-and-tasks#read-the-download-queue-from-a-terminal");
+    guide.focus();
+    await user.keyboard("{Escape}");
+    expect(help).toHaveFocus();
+    expect(rate).toHaveValue(32);
+    expect(slots).toHaveValue("3");
+    expect(requests.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
   it("shows the Spark stage label without reusing file progress from the reader", async () => {
     const sparkTask = { ...task, id: "dataset_build:d", kind: "dataset_build", title: "Making a Spark sample",
       subject: { dataset_id: "d" }, stage: "spark", label: "Splitting documents with Spark", done: 0, total: 3 };

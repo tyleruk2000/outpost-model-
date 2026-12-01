@@ -4,11 +4,12 @@ import { Link } from "react-router";
 import { systemQuery } from "../../api/queries";
 import { api } from "../../api/client";
 import type { ChatApiCompletion, ChatApiModels, LabSettings, PrivateModelWarning } from "../../api/types";
+import { ContextHelp } from "../../components/ContextHelp";
 import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { guideForSettings } from "../guides/guideSlugs";
+import { guideForSettings, guideHref } from "../guides/guideSlugs";
 import { ResetData } from "./ResetData";
 import "./settings.css";
 
@@ -86,12 +87,19 @@ function AvailableModels({ network }: { network: boolean }) {
           action={<Link to="/train">Train a model</Link>} />
       )}
       {current && (
-        <label className="field">
-          <span className="field__label">Model</span>
-          <select className="field__input field__input--mono" value={current} onChange={(event) => setSelected(event.target.value)}>
+        <div className="field">
+          <div className="context-help-row">
+            <label className="field__label" htmlFor="settings-model-name">Model</label>
+            <ContextHelp term="model names">
+              <p>A name such as <code>lab-&lt;run id&gt;</code> follows that run’s latest saved step. The same name can use newer weights after the run saves again.</p>
+              <p>Other programs send <code>role</code> and <code>content</code> for each message to the compatible API. The lab’s own Chat uses <code>/api/chat</code> with a different message format and an explicit saved step.</p>
+              <Link to={guideHref("docs/chat-and-generation.md", "try-the-compatible-api-in-a-terminal")}>Try the compatible API in a terminal</Link>
+            </ContextHelp>
+          </div>
+          <select id="settings-model-name" className="field__input field__input--mono" value={current} onChange={(event) => setSelected(event.target.value)}>
             {names.map((name) => <option value={name} key={name}>{name}</option>)}
           </select>
-        </label>
+        </div>
       )}
       <TryMessage completionPath={network ? "/api/settings/chat/completions" : "/v1/chat/completions"} model={current} warning={models.data?.data.find(model => model.id === current)?.privacy_warning} />
     </section>
@@ -110,6 +118,8 @@ export function SettingsScreen() {
   });
   const system = useQuery(systemQuery);
   const network = system.isSuccess ? system.data.network : undefined;
+  const requiresToken = system.data?.access_token_required;
+  const accessKnown = network === false || (network === true && typeof requiresToken === "boolean");
   const localAddress = new URL("http://127.0.0.1/v1");
   localAddress.port = window.location.port;
   const address = network ? new URL("/v1", window.location.origin) : localAddress;
@@ -117,14 +127,19 @@ export function SettingsScreen() {
     <Page guide="settings" title="Settings" lede="Let another program talk to a model you trained.">
       <section className="section settings-card" aria-labelledby="settings-chat-api">
         <h2 id="settings-chat-api" className="section__title">Local chat API</h2>
-        {system.isPending ? <Loading label="Reading the server mode" /> : typeof network !== "boolean" &&
-          <ErrorState error={system.error ?? new Error("The server did not report its network mode.")} retry={() => void system.refetch()} />}
+        {system.isPending ? <Loading label="Reading the server mode" /> : !accessKnown &&
+          <ErrorState error={system.error ?? new Error(network === true
+            ? "The server did not report whether an access token is required."
+            : "The server did not report its network mode.")} retry={() => void system.refetch()} />}
         {settings.isPending && <Loading label="Loading settings" />}
         {settings.isError && <ErrorState error={settings.error} retry={() => void settings.refetch()} />}
-        {typeof network === "boolean" && <>
-          <p id="chat-api-risk">{network
-            ? "Use the address below from a program that can reach it. Only a loopback connection is exempt from the access token. Other connections need the token as a Bearer API key, even from a program on the lab computer."
-            : "Switching this on lets any program on this computer list your models and use your processor to generate replies without a key."}</p>
+        {accessKnown && <>
+          <p id="chat-api-risk">{network ? requiresToken
+            ? "Use the address below from a program that can reach it. A connection from outside loopback needs the access token as a Bearer API key, even if the program runs on the lab computer."
+            : "Switching this on lets anyone who can reach this address list models and request replies without an access token."
+            : "Switching this on lets any program on this computer list your models and use your processor to generate replies without a key."}
+            {" "}The lab still checks the request’s host and origin. Private models still need explicit confirmation.
+          </p>
           {settings.data && <label className="choice">
             <input type="checkbox" role="switch" checked={settings.data.openai_api} aria-disabled={change.isPending || undefined}
               aria-label="Chat API" aria-describedby="chat-api-risk" onChange={(event) => {
@@ -139,8 +154,8 @@ export function SettingsScreen() {
         <p><Link to={guideForSettings.chat}>Read the chat API request example</Link></p>
         <p><Link to={guideForSettings.network}>Read how to reach the lab from another machine</Link></p>
       </section>
-      {settings.data?.openai_api && typeof network === "boolean" && <AvailableModels network={network} />}
-      {typeof network === "boolean" && <section className="section settings-card" aria-labelledby="settings-outpost">
+      {settings.data?.openai_api && accessKnown && <AvailableModels network={network} />}
+      {accessKnown && <section className="section settings-card" aria-labelledby="settings-outpost">
         <h2 className="section__title" id="settings-outpost">Connect Outpost’s Chat</h2>
         {settings.data?.openai_api === false && <p className="note">Turn on the chat API here first to see the model names and use one in Outpost.</p>}
         <details className="settings-connection">
