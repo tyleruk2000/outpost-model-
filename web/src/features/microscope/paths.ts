@@ -1,6 +1,6 @@
 export const stageIds = ["text", "tokeniser", "ids", "embeddings", "layers", "predictions", "loss", "gradients", "update"] as const;
 export type StageId = typeof stageIds[number];
-export const microscopeViews = ["architecture", "tensors", "targets", "debugger"] as const;
+export const microscopeViews = ["architecture", "tensors", "targets", "token-frequencies", "embeddings", "debugger"] as const;
 type MicroscopeView = typeof microscopeViews[number];
 const tensorName = /^[a-z][a-z0-9_.]{0,79}$/;
 

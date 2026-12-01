@@ -25,6 +25,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/locations.py",
   "../../../../server/modellab/storage.py",
   "../../../../server/modellab/inspect/{attribution,checkpoint_tensors,model_debugger_capture,model_debugger_jobs,model_debugger_process,model_debugger_routes,model_target_routes,model_targets,model_tensor_routes,neuron_lesson,neurons,service,surprise,trace,training_lesson}.py",
+  "../../../../server/modellab/inspect/{model_projections_math,model_projections_routes,model_token_frequency_counts,model_token_frequency_routes}.py",
   "../../../../server/modellab/kinds/{base,gpt_kind,registry}.py",
   "../../../../server/modellab/model/{edits,gpt,sampling}.py",
   "../../../../server/modellab/openai/routes.py",

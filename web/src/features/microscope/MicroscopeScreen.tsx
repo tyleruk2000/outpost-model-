@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { readOnlyRunsQuery } from "../../api/queries";
@@ -11,6 +11,8 @@ import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { savedSteps } from "../explore/state";
 import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
 import { archiveOffline } from "../storage/ArchiveNotice";
+import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
+import { observeStep } from "./modelState";
 import { microscopeSearch, microscopeViews, readMicroscopeRoute, type MicroscopeRoute, type StageId } from "./paths";
 import { ProcessDiagram } from "./ProcessDiagram";
 import { SavedComparison, SavedSources, SavedState } from "./SavedState";
@@ -23,10 +25,14 @@ import "./microscope.css";
 const TITLE = "Model microscope";
 const LEDE = "Open one saved model and follow what happens from text to a weight update.";
 const viewLabels = {
-  architecture: "Architecture", tensors: "Saved tensors", targets: "Training data and targets", debugger: "Training debugger",
+  architecture: "Architecture", tensors: "Saved tensors", targets: "Training data and targets",
+  "token-frequencies": "Token frequencies", embeddings: "Embedding maps", debugger: "Training debugger",
 };
 const ArchitecturePanel = lazy(() => import("./architecture/ArchitecturePanel").then(module => ({ default: module.ArchitecturePanel })));
 const TargetPanel = lazy(() => import("./targets/TargetPanel").then(module => ({ default: module.TargetPanel })));
+const TokenFrequencyPanel = lazy(() => import("./tokenFrequencies/TokenFrequencyPanel")
+  .then(module => ({ default: module.TokenFrequencyPanel })));
+const EmbeddingsPanel = lazy(() => import("./embeddings/EmbeddingsPanel").then(module => ({ default: module.EmbeddingsPanel })));
 const DebuggerPanel = lazy(() => import("./debugger/DebuggerPanel").then(module => ({ default: module.DebuggerPanel })));
 
 const privateRefusal: PrivateModelWarning = {
@@ -145,6 +151,8 @@ function ObservationError({ error, step, retry, reopen }: {
   </div>;
 }
 
+type TensorRowLink = Readonly<{ source: EmbeddingSource; row: number }>;
+
 interface SelectedProps {
   run: RunInfo;
   step: number;
@@ -153,11 +161,15 @@ interface SelectedProps {
   stage: StageId;
   view: MicroscopeRoute["view"];
   requestedTensor?: string;
+  requestedTensorRow?: TensorRowLink;
+  onClearTensorRow: () => void;
+  openTensorRow: (source: EmbeddingSource, row: number) => void;
   onStage: (stage: StageId) => void;
   pins: RevisionPins;
 }
 
-function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, view, requestedTensor, onStage, pins, confirmed, onPrivateRefusal }: SelectedProps & {
+function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, view, requestedTensor,
+  requestedTensorRow, openTensorRow, onStage, pins, confirmed, onPrivateRefusal }: SelectedProps & {
   confirmed: boolean;
   onPrivateRefusal: (value: boolean) => void;
 }) {
@@ -172,8 +184,19 @@ function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, v
   const selection = primary ? Object.freeze({ primary: primary.selection, comparison: comparison?.selection }) : null;
   const canInspectSave = !comparisonUnavailable && primary && (compare === undefined || comparison);
   const actions = { onReopen: reopen, onPrivateRefusal };
+  const linkedRow = requestedTensorRow?.source.revision === primary?.selection.revision ? requestedTensorRow?.row : undefined;
+
+  async function pinStep(selectedStep: number, signal: AbortSignal) {
+    const key = `${run.id}:${selectedStep}`;
+    const observed = await observeStep(run.id, selectedStep, confirmed, pins.get(key), signal);
+    signal.throwIfAborted();
+    pins.set(key, observed.selection.revision);
+    return observed.selection;
+  }
   const architecturePath = canInspectSave && stage === "layers"
     ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "architecture" })}` : undefined;
+  const frequencyPath = canInspectSave && stage === "tokeniser"
+    ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "token-frequencies" })}` : undefined;
   return <MicroscopeSelectionContext.Provider value={selection}>
     {!progress && <Loading label="Checking selected saved step" />}
     {primaryResult && "error" in primaryResult &&
@@ -186,14 +209,20 @@ function VerifiedWorkspace({ run, step, compare, comparisonUnavailable, stage, v
     </>}
     {view === undefined
       ? <>
-        <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run} architecturePath={architecturePath} />
+        <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run}
+          architecturePath={architecturePath} frequencyPath={frequencyPath} />
         {primary && comparison && <SavedComparison run={run} primary={primary.manifest} comparison={comparison.manifest} />}
         {primary && <SavedSources key={primary.selection.revision} primary={primary} comparison={comparison} />}
       </>
       : canInspectSave && <Suspense fallback={<Loading label={`Opening ${viewLabels[view].toLowerCase()}`} />}>
-        {view === "tensors" && <TensorPanel {...actions} requestedTensor={requestedTensor} />}
+        {view === "tensors" && (requestedTensorRow && linkedRow === undefined
+          ? <Empty title="Requested tensor row unavailable" hint="Return to the embedding map to choose a verified saved row." />
+          : <TensorPanel {...actions} requestedTensor={requestedTensor} requestedRow={linkedRow} />)}
         {view === "architecture" && <ArchitecturePanel {...actions} />}
         {view === "targets" && <TargetPanel {...actions} />}
+        {view === "token-frequencies" && <TokenFrequencyPanel {...actions} />}
+        {view === "embeddings" && <EmbeddingsPanel {...actions} openTensorRow={openTensorRow} pinStep={pinStep}
+          availableSteps={savedSteps(run).map(saved => ({ step: saved, label: stepTitle(run, saved) }))} />}
         {view === "debugger" && <DebuggerPanel {...actions} />}
       </Suspense>}
   </MicroscopeSelectionContext.Provider>;
@@ -207,6 +236,10 @@ function SelectedWorkspace(props: SelectedProps) {
     message: `This run uses the private dataset “${recorded.dataset_name}”. Any weights trained on it may retain parts of its writing.`,
   } : refused ? privateRefusal : undefined;
   const consent = usePrivateModelConsent(props.run.id, warning);
+  const { requestedTensorRow, onClearTensorRow } = props;
+  useEffect(() => {
+    if (consent.blocked && requestedTensorRow) onClearTensorRow();
+  }, [consent.blocked, onClearTensorRow, requestedTensorRow]);
   return <>
     {consent.notice}
     {consent.blocked ? props.view === undefined
@@ -223,6 +256,8 @@ export function MicroscopeScreen() {
   const [search, setSearch] = useSearchParams();
   const catalogue = useQuery(readOnlyRunsQuery);
   const [pins] = useState<RevisionPins>(() => new Map());
+  const rowLink = useRef<TensorRowLink | undefined>(undefined);
+  const [, updateRowLink] = useState(0);
   const requested = readMicroscopeRoute(search);
   const run = catalogue.data?.find(item => item.id === requested.runId);
   const steps = run ? savedSteps(run) : [];
@@ -234,12 +269,29 @@ export function MicroscopeScreen() {
   const current = search.toString();
   const selection = { ...requested, step };
   const canonical = microscopeSearch(selection).toString();
+  const requestedTensorRow = view === "tensors" && requested.tensor === "tok_emb.weight"
+    && rowLink.current?.source.run_id === run?.id && rowLink.current?.source.step === step
+    ? rowLink.current : undefined;
+  const clearTensorRow = useCallback(() => {
+    rowLink.current = undefined;
+    updateRowLink(version => version + 1);
+  }, []);
   useEffect(() => {
     if (canonical !== current) setSearch(canonical, { replace: true });
   }, [canonical, current, setSearch]);
+  useEffect(() => {
+    if (!requestedTensorRow) rowLink.current = undefined;
+  }, [current, requestedTensorRow]);
 
   const change = (next: MicroscopeRoute) => setSearch(microscopeSearch(next));
   const onStage = (panel: StageId) => change({ ...selection, panel });
+  function openTensorRow(source: EmbeddingSource, row: number) {
+    if (source.run_id !== run?.id || !steps.includes(source.step) || !Number.isSafeInteger(row) || row < 0) return;
+    // The numerical row link is held in this workspace only, outside navigation history.
+    pins.set(`${source.run_id}:${source.step}`, source.revision);
+    rowLink.current = { source, row };
+    change({ runId: source.run_id, step: source.step, view: "tensors", tensor: "tok_emb.weight" });
+  }
   const compare = selection.compare;
   const canCompare = typeof compare === "number" && steps.includes(compare) && compare !== step;
   const comparisonUnavailable = compare !== undefined && !canCompare;
@@ -260,7 +312,8 @@ export function MicroscopeScreen() {
             hint="Clear this comparison, or choose another saved step when one is available." />}
           <SelectedWorkspace key={run.id} run={run} step={step} compare={canCompare ? compare : undefined}
             comparisonUnavailable={comparisonUnavailable} stage={stage} view={view} requestedTensor={requested.tensor}
-            onStage={onStage} pins={pins} />
+            onStage={onStage} pins={pins} requestedTensorRow={requestedTensorRow} onClearTensorRow={clearTensorRow}
+            openTensorRow={openTensorRow} />
         </> : <>
           {run ? <OffOrMissing run={run} selection={selection} steps={steps} refresh={() => void catalogue.refetch()} />
             : requested.runId ? <Empty title="Requested run unavailable" hint="Choose a run from the list, or train a new model."

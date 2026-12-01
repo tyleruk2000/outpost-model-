@@ -395,7 +395,7 @@ def inspect_targets(data_dir: Path, inputs: TrainingInputs, selection: Selection
         return result
 
 
-def _capture_dataset_claim(data_dir, info, confirm_private):
+def _capture_dataset_claim(data_dir, info, confirm_private, *, exact_dataset=False):
     def digest(item):
         return hashlib.sha256(json.dumps(asdict(item), sort_keys=True).encode()).digest()
 
@@ -403,6 +403,8 @@ def _capture_dataset_claim(data_dir, info, confirm_private):
 
     def check() -> None:
         current = datasets.read_dataset(data_dir, dataset_id, max_metadata_bytes=MAX_CATALOGUE_BYTES)
+        if exact_dataset and current.private is not private:
+            raise input_evidence.mismatch("The current dataset privacy differs from the recorded inputs.")
         if current.private is not False and (not private or not confirm_private):
             raise _require_private()
         if digest(current) != expected:
@@ -411,6 +413,47 @@ def _capture_dataset_claim(data_dir, info, confirm_private):
         linked.check_originals(data_dir, current)
 
     return check
+
+
+@contextmanager
+def open_verified_input(data_dir: Path, inputs: TrainingInputs, split: Split, *,
+                        confirm_private: bool, check_stop: Callable[[], None], exact_dataset: bool = False):
+    """Open the recorded immutable IDs and a recheck of the evidence read around them."""
+    if inputs.dataset_private and not confirm_private:
+        raise _require_private()
+    _check_stream_budget(inputs, split)
+
+    def admit(info):
+        if exact_dataset:
+            if info.private is not inputs.dataset_private:
+                raise input_evidence.mismatch("The current dataset privacy differs from the recorded inputs.")
+            if type(info.format_version) is not int or info.format_version < 2 or not info.fingerprint:
+                raise LabError("saved_input_fingerprint_unavailable", "The dataset catalogue has no comparable fingerprint.",
+                               "Choose a save whose original prepared dataset can still be verified.", status=409)
+            if info.fingerprint != inputs.dataset_fingerprint:
+                raise input_evidence.mismatch("The current dataset fingerprint differs from the recorded inputs.")
+        _admit(info, inputs, split, confirm_private, False)
+
+    check_stop()
+    with datasets.using_dataset(data_dir, inputs.dataset_id, admit=admit,
+                                max_metadata_bytes=MAX_CATALOGUE_BYTES, verify_linked=False) as info:
+        checks = [_capture_dataset_claim(data_dir, info, confirm_private, exact_dataset=exact_dataset)]
+
+        def check_claim() -> None:
+            for check in checks:
+                check_stop()
+                check()
+
+        prepared = read_prepared(data_dir, info, split, check_stop=check_stop, pin_versions=checks)
+        _recheck_dataset(data_dir, info, inputs, split, prepared, confirm_private, False)
+        check_stop()
+        linked.check_originals(data_dir, info)
+        with reserve_locations(data_dir, inputs.location_id):
+            with _verified_source(data_dir, inputs, split, info, prepared, check_stop=check_stop, pin_versions=checks) as reader:
+                check_stop()
+                yield reader, check_claim
+        _recheck_dataset(data_dir, info, inputs, split, prepared, confirm_private, False)
+        check_stop()
 
 
 def verified_capture_batch(data_dir: Path, inputs: TrainingInputs, *, confirm_private: bool,
@@ -423,38 +466,17 @@ def verified_capture_batch(data_dir: Path, inputs: TrainingInputs, *, confirm_pr
     next_batch, generator = _next_plan(inputs, BatchRequest(mode="next_batch", split=split))
     if generator is None:
         raise capture_failure("debugger_batch_state_unavailable")
-    _check_stream_budget(inputs, split)
-
-    def admit(info):
-        _admit(info, inputs, split, confirm_private, False)
-
-    check_stop()
-    with datasets.using_dataset(data_dir, inputs.dataset_id, admit=admit,
-                                max_metadata_bytes=MAX_CATALOGUE_BYTES, verify_linked=False) as info:
-        checks = [_capture_dataset_claim(data_dir, info, confirm_private)]
-        prepared = read_prepared(data_dir, info, split, check_stop=check_stop, pin_versions=checks)
-        _recheck_dataset(data_dir, info, inputs, split, prepared, confirm_private, False)
-        check_stop()
-        linked.check_originals(data_dir, info)
-        with reserve_locations(data_dir, inputs.location_id):
-            with _verified_source(data_dir, inputs, split, info, prepared, check_stop=check_stop, pin_versions=checks) as reader:
-                check_stop()
-                if len(reader) <= batch.block_size:
-                    raise capture_failure("debugger_batch_mismatch")
-                try:
-                    starts, next_batch = _next_starts(batch, len(reader), next_batch, generator)
-                    x, y = get_batch(reader, batch.batch_size, batch.block_size, generator, starts)
-                except (RuntimeError, ValueError, OverflowError) as error:
-                    raise capture_failure("debugger_batch_mismatch") from error
-                result = VerifiedBatch(
-                    sampling=batch.sampling, epoch=next_batch.epoch, stream_tokens=len(reader),
-                    ids_sha256=inputs.train.ids_sha256, starts=tuple(starts.tolist()),
-                    inputs=tuple(map(tuple, x.tolist())), targets=tuple(map(tuple, y.tolist())),
-                )
-        _recheck_dataset(data_dir, info, inputs, split, prepared, confirm_private, False)
-        check_stop()
-        def check_claim() -> None:
-            for check in checks:
-                check()
-
-        return result, check_claim
+    with open_verified_input(data_dir, inputs, split, confirm_private=confirm_private, check_stop=check_stop) as (reader, check_claim):
+        if len(reader) <= batch.block_size:
+            raise capture_failure("debugger_batch_mismatch")
+        try:
+            starts, next_batch = _next_starts(batch, len(reader), next_batch, generator)
+            x, y = get_batch(reader, batch.batch_size, batch.block_size, generator, starts)
+        except (RuntimeError, ValueError, OverflowError) as error:
+            raise capture_failure("debugger_batch_mismatch") from error
+        result = VerifiedBatch(
+            sampling=batch.sampling, epoch=next_batch.epoch, stream_tokens=len(reader),
+            ids_sha256=inputs.train.ids_sha256, starts=tuple(starts.tolist()),
+            inputs=tuple(map(tuple, x.tolist())), targets=tuple(map(tuple, y.tolist())),
+        )
+    return result, check_claim

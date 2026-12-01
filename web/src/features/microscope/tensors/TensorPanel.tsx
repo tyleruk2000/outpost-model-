@@ -13,7 +13,10 @@ import "./tensors.css";
 
 const PAGE_SIZE = 24;
 const REOPEN_CODES = new Set(["checkpoint_changed", "checkpoint_not_found", "checkpoint_revision_unavailable", "tensor_identity_mismatch"]);
-type PanelActions = { onReopen: (step: number) => void; onPrivateRefusal?: (value: true) => void; requestedTensor?: string };
+type PanelActions = {
+  onReopen: (step: number) => void; onPrivateRefusal?: (value: true) => void;
+  requestedTensor?: string; requestedRow?: number;
+};
 type PanelProps = PanelActions & { pair: MicroscopeSelectionPair };
 
 function needsReopen(error: unknown) {
@@ -90,13 +93,13 @@ function TensorFacts({ tensor }: { tensor: TensorInfo }) {
 
 const steps = [4, 8, 16, 32];
 
-function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelProps & {
+function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requestedRow }: PanelProps & {
   catalogue: TensorCatalogue; first: TensorInfo;
 }) {
   const [tensor, setTensor] = useState(first);
-  const [row, setRow] = useState("0");
+  const [row, setRow] = useState(String(requestedRow ?? 0));
   const [column, setColumn] = useState("0");
-  const [size, setSize] = useState(8);
+  const [size, setSize] = useState<number | "row">(requestedRow === undefined ? 8 : "row");
   const [array, setArray] = useState<TensorArray>("weight");
   const [result, setResult] = useState<TensorWindow>();
   const [format, setFormat] = useState<ExportFormat>("npz");
@@ -113,11 +116,13 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelPr
   const matrix = tensor.shape.length === 2;
   const maxRows = matrix ? tensor.shape[0]! : 1;
   const maxColumns = (matrix ? tensor.shape[1] : tensor.shape[0]) ?? 1;
+  const windowRows = size === "row" ? 1 : size;
+  const windowColumns = size === "row" ? maxColumns : size;
   const r = /^\d+$/.test(row) ? Number(row) : Number.NaN;
   const c = /^\d+$/.test(column) ? Number(column) : Number.NaN;
   const valid = r >= 0 && c >= 0 && r < maxRows && c < maxColumns;
   const q: TensorQuery = { name: tensor.name, array, row: r, column: c,
-    rows: Math.min(size, maxRows - r), columns: Math.min(size, maxColumns - c) };
+    rows: Math.min(windowRows, maxRows - r), columns: Math.min(windowColumns, maxColumns - c) };
   const optimiser = catalogue.optimiser;
   const moment = optimiser.states.find(state => state.name === tensor.name);
   const rate = moment && optimiser.group_learning_rates[moment.group];
@@ -132,6 +137,7 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelPr
     clear();
     setTensor(t);
     setArray("weight");
+    setSize(current => current === "row" ? 8 : current);
     setRow("0");
     setColumn("0");
   }
@@ -177,8 +183,8 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelPr
 
   function move(axis: "row" | "column", start: number) {
     const next = axis === "row"
-      ? { ...q, row: start, rows: Math.min(size, maxRows - start) }
-      : { ...q, column: start, columns: Math.min(size, maxColumns - start) };
+      ? { ...q, row: start, rows: Math.min(windowRows, maxRows - start) }
+      : { ...q, column: start, columns: Math.min(windowColumns, maxColumns - start) };
     (axis === "row" ? setRow : setColumn)(String(start));
     void perform("read", next);
   }
@@ -215,12 +221,18 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelPr
         <label className="field">
           <span className="field__label">{matrix ? "Start column" : "Start index"}</span>
           <input className="field__input" type="number" inputMode="numeric" min={0} max={maxColumns - 1} value={column}
-            disabled={Boolean(busy)} onChange={event => { clear(); setColumn(event.target.value); }} />
+            disabled={Boolean(busy) || size === "row"} onChange={event => { clear(); setColumn(event.target.value); }} />
         </label>
         <label className="field">
           <span className="field__label">Window size</span>
           <select className="field__input" value={size} disabled={Boolean(busy)}
-            onChange={event => { clear(); setSize(Number(event.target.value)); }}>
+            onChange={event => {
+              clear();
+              const choice = event.target.value;
+              setSize(choice === "row" ? choice : Number(choice));
+              if (choice === "row") setColumn("0");
+            }}>
+            {requestedRow !== undefined && tensor.name === "tok_emb.weight" && <option value="row">One complete row</option>}
             {steps.map(edge => <option key={edge} value={edge}>{matrix ? `Up to ${edge} × ${edge}` : `Up to ${edge} values`}</option>)}
           </select>
         </label>
@@ -230,18 +242,18 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelPr
     <p className="tensor-muted">{matrix
       ? `Rows run from 0 to ${maxRows - 1}, columns from 0 to ${maxColumns - 1}. The window stops at the tensor edge.`
       : tensor.shape.length ? `Indices run from 0 to ${maxColumns - 1}.` : "This scalar has one value."}</p>
-    {(maxRows > size || maxColumns > size) && <div className="tensor-cluster" role="group" aria-label="Move the window">
-      {maxRows > size && <>
+    {(maxRows > windowRows || maxColumns > windowColumns) && <div className="tensor-cluster" role="group" aria-label="Move the window">
+      {maxRows > windowRows && <>
         <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || r === 0}
-          onClick={() => move("row", Math.max(0, r - size))}>Previous rows</button>
-        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || r + size >= maxRows}
-          onClick={() => move("row", r + size)}>Next rows</button>
+          onClick={() => move("row", Math.max(0, r - windowRows))}>Previous rows</button>
+        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || r + windowRows >= maxRows}
+          onClick={() => move("row", r + windowRows)}>Next rows</button>
       </>}
-      {maxColumns > size && <>
+      {maxColumns > windowColumns && <>
         <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || c === 0}
-          onClick={() => move("column", Math.max(0, c - size))}>{matrix ? "Previous columns" : "Previous indices"}</button>
-        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || c + size >= maxColumns}
-          onClick={() => move("column", c + size)}>{matrix ? "Next columns" : "Next indices"}</button>
+          onClick={() => move("column", Math.max(0, c - windowColumns))}>{matrix ? "Previous columns" : "Previous indices"}</button>
+        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || c + windowColumns >= maxColumns}
+          onClick={() => move("column", c + windowColumns)}>{matrix ? "Next columns" : "Next indices"}</button>
       </>}
     </div>}
     {busy === "read" && <Loading label="Reading the saved window" />}
@@ -270,7 +282,7 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal }: PanelPr
   </>;
 }
 
-function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor }: PanelProps) {
+function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor, requestedRow }: PanelProps) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ catalogue: TensorCatalogue; raw: string }>();
   const [error, setError] = useState<unknown>();
@@ -312,8 +324,14 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
       action={<Link to={`/microscope?${search}`}>Browse saved tensors</Link>} />;
   }
   if (!first) return <Empty title="No saved tensors" hint="Choose another saved model to inspect its weights." />;
+  if (requestedRow !== undefined && (first.name !== "tok_emb.weight" || first.shape.length !== 2
+      || !Number.isSafeInteger(requestedRow) || requestedRow < 0 || requestedRow >= first.shape[0]!
+      || first.shape[1]! > 1024)) {
+    return <Empty title="Requested tensor row unavailable" hint="Choose another verified row of the saved token table." />;
+  }
   return <>
-    <Windows catalogue={result.catalogue} first={first} pair={pair} onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} />
+    <Windows catalogue={result.catalogue} first={first} pair={pair} requestedRow={requestedRow}
+      onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} />
     <details className="tensor-detail">
       <summary>Safe saved metadata</summary>
       <p>Model settings, frozen tokeniser fingerprint, file size, unique tensor descriptions and any verified optimiser counters.</p>
@@ -325,7 +343,7 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
 export function TensorPanel(actions: PanelActions) {
   const id = useId();
   const pair = useMicroscopeSelection();
-  const key = pair && JSON.stringify([pair.primary, pair.comparison, actions.requestedTensor]);
+  const key = pair && JSON.stringify([pair.primary, pair.comparison, actions.requestedTensor, actions.requestedRow]);
   return <section className="tensor-panel" aria-labelledby={id}>
     <div>
       <h2 id={id}>Saved tensors</h2>

@@ -67,7 +67,7 @@ export function useSavedObservations({
 
   function reopen(selectedStep: number) {
     pins.delete(stepKey(runId, selectedStep));
-    verifyAgain();
+    if (selectedStep === step || selectedStep === compare) verifyAgain();
   }
 
   return { progress, verifyAgain, reopen };

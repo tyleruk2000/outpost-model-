@@ -1965,3 +1965,25 @@ biased towards zero. Bias correction divides by a factor based on the update
 counter and the averaging rate before computing the adaptive update. This is
 different from a model layer's learned bias parameter. See
 [one captured update](inspect-training-update.md#gradients-learning-rate-and-the-actual-update).
+
+### Token frequency
+
+The number of occurrences of one token ID in a specified sequence. Dividing by
+the total sequence length gives its relative frequency when that length is
+nonzero. This differs from vocabulary size, original tokeniser-fitting counts
+and the number of times training sampled a position. See
+[count the saved input](count-saved-tokens.md).
+
+### Principal component analysis (PCA)
+
+A numerical method that chooses orthogonal directions describing variation in
+a collection of vectors. A 2D or 3D plot retains only some of those directions.
+Closeness on the plot need not preserve closeness in the original dimensions.
+See [the embedding map](inspect-embedding-movement.md#why-does-the-map-need-pca).
+
+### Fixed-reference projection
+
+Projecting several saved embedding tables using one reference mean and one set
+of directions. This keeps the axes consistent when comparing saved states. It
+does not recreate missing intermediate states or show the model's complete
+understanding. See [saved embedding movement](inspect-embedding-movement.md).

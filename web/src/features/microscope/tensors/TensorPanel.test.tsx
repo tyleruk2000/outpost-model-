@@ -154,3 +154,33 @@ describe("saved tensor links", () => {
     expect(screen.getByRole("link", { name: "Browse saved tensors" })).toHaveAttribute("href", `/microscope?run=${id}&step=0&compare=3&view=tensors`);
   });
 });
+
+it("preselects one full native token row and waits for an explicit exact read", async () => {
+  const user = userEvent.setup();
+  const { fetch, rerender, onReopen } = setup(null, {
+    [`POST ${base}/window`]: { body: { ...observed(false),
+      window: { row: 1, column: 0, rows: 1, columns: 2 },
+      primary: { ...observed(false).primary, values: [2, 4] } } },
+  });
+  rerender(<MemoryRouter><MicroscopeSelectionContext.Provider value={{ primary }}>
+    <TensorPanel onReopen={onReopen} requestedTensor="tok_emb.weight" requestedRow={1} />
+  </MicroscopeSelectionContext.Provider></MemoryRouter>);
+  expect(await screen.findByRole("spinbutton", { name: "Start row" })).toHaveValue(1);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Show values" }));
+  await screen.findByRole("group", { name: /A · saved step 0: 1 by 2/ });
+  expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toMatchObject({
+    primary: { run_id: id, step: 0, expected_revision: revision, confirm_private: true },
+    name: "tok_emb.weight", row: 1, column: 0, rows: 1, columns: 2, array: "weight",
+  });
+});
+
+it("refuses an out-of-range linked token row before any numerical window request", async () => {
+  const { fetch, rerender, onReopen } = setup(null);
+  rerender(<MemoryRouter><MicroscopeSelectionContext.Provider value={{ primary }}>
+    <TensorPanel onReopen={onReopen} requestedTensor="tok_emb.weight" requestedRow={2} />
+  </MicroscopeSelectionContext.Provider></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Requested tensor row unavailable" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Show values" })).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

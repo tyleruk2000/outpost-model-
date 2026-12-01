@@ -404,6 +404,51 @@ describe("the microscope route", () => {
   });
 });
 
+describe("the saved token frequencies stage link", () => {
+  const name = "Explore saved token frequencies";
+  const stage = () => screen.getByRole("tabpanel", { name: "Tokeniser" });
+
+  it("waits for both saved steps and supports exact keyboard navigation without starting a count", async () => {
+    const user = userEvent.setup();
+    const compare = pending();
+    const { router, fetch } = setup(`${route}&step=0&compare=3&panel=tokeniser`, [run()], init =>
+      body(init).step === 0 ? { body: saved(0) } : compare.reply);
+    expect(await screen.findByText(/Checking comparison step/)).toBeVisible();
+    expect(within(stage()).queryByRole("link", { name })).not.toBeInTheDocument();
+    await act(() => compare.resolve({ body: saved(3) }));
+    const link = await within(stage()).findByRole("link", { name });
+    expect(link).toHaveAttribute("href", `${route}&step=0&compare=3&panel=tokeniser&view=token-frequencies`);
+    link.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("button", { name: "Count tokens" })).toBeVisible();
+    expect(router.state.location.search).toBe(`?run=${id}&step=0&compare=3&panel=tokeniser&view=token-frequencies`);
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/model-token-frequencies/"))).toBe(false);
+  });
+
+  it.each([["8", "Requested comparison unavailable"], ["3", "Could not verify comparison step 3"]])(
+    "withholds the link for an unavailable or unverified comparison step %s",
+    async (comparison, heading) => {
+      setup(`${route}&step=0&compare=${comparison}&panel=tokeniser`, [run()], init =>
+        body(init).step === 0 ? { body: saved(0) } : refusal("checkpoint_changed", "The saved file changed."));
+      expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+      expect(within(stage()).queryByRole("link", { name })).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows the link only while confirmed private access is active", async () => {
+    const user = userEvent.setup();
+    setup(`${route}&step=0&panel=tokeniser`, [run({
+      config: { trained_on: { dataset_id: "private-data", dataset_private: true } },
+    })]);
+    const consent = await screen.findByRole("checkbox", { name: "Use this private model" });
+    expect(within(stage()).queryByRole("link", { name })).not.toBeInTheDocument();
+    await user.click(consent);
+    expect(await within(stage()).findByRole("link", { name })).toBeVisible();
+    await user.click(consent);
+    expect(within(stage()).queryByRole("link", { name })).not.toBeInTheDocument();
+  });
+});
+
 describe("the architecture route", () => {
   it("offers the architecture link from verified model stages and retains the exact steps", async () => {
     const user = userEvent.setup();
@@ -454,4 +499,50 @@ it("loads the targets workspace only after its saved state is verified", async (
   await act(() => requested.resolve({ body: saved(0) }));
   expect(await screen.findByRole("heading", { name: "Training data and targets" })).toBeVisible();
   expect(fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/model-tensors/"))).toHaveLength(0);
+});
+
+it("keeps an embedding row pinned when the tensor catalogue reports a stale revision", async () => {
+  const user = userEvent.setup();
+  const projection = "/api/model-projections";
+  const ticket = "z".repeat(32);
+  const source = { run_id: id, step: 0, revision: revision(0), format: "checkpoint" };
+  const spread = { total: 1, shown: 1, fraction: 1 };
+  const receipt = {
+    method: "fixed_reference_pca_v1", tensor: "tok_emb.weight", reference: source, shape: [2, 2],
+    tokeniser: { id, type: "char", sha256: "a".repeat(64) },
+    pieces: [{ id: 0, text: "�", kind: "unknown" }, { id: 1, text: "a", kind: "piece" }],
+    basis: { mean: [0, 0], axes: [[1, 0]], rank: 1, eigenvalue_threshold: 0, tied_blocks: [] },
+    frames: [{ source, coordinates: [[0, 0, 0], [1, 0, 0]], spread_2d: spread, spread_3d: spread }],
+    radius_2d: 1, radius_3d: 1,
+  };
+  let reopen = false;
+  const { router, fetch } = setup(`${route}&step=0&view=embeddings`, [run()], init => ({
+    body: { ...saved(body(init).step), revision: reopen ? "f".repeat(64) : revision(0) },
+  }), {
+    [`POST ${projection}/start`]: { status: 202, body: { ticket, phase: "queued" } },
+    [`POST ${projection}/status`]: { body: { ticket, phase: "ready", expires_in_ms: 120_000, receipt } },
+    [`POST ${projection}/verify`]: { body: { sources: [source], expires_in_ms: 119_000 } },
+    [`POST ${projection}/token`]: { body: { token_id: 1, tensor: "tok_emb.weight", frames: [{
+      source, row: [1, 0], norm: 1, cosine_defined: true, vocabulary: 2, candidates: 1,
+      scored: 0, undefined: 1, returned: 0, neighbours: [],
+    }] } },
+    [`POST ${projection}/cancel`]: { body: { ticket, phase: "cancelled" } },
+    "POST /api/model-tensors/catalogue": refusal("checkpoint_changed", "The selected file was replaced."),
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Analyse saved embeddings" }));
+  await user.click(await screen.findByRole("button", { name: "Select token ID 1, a" }));
+  await user.click(await screen.findByRole("button", { name: "Open saved tensor row 1 at step 0" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The selected file was replaced.");
+  expect(router.state.location.search).toBe(`?run=${id}&step=0&view=tensors&tensor=tok_emb.weight`);
+  const sent = fetch.mock.calls.find(([path]) => path === "/api/model-tensors/catalogue");
+  expect(JSON.parse(String(sent?.[1]?.body)).primary).toEqual({
+    run_id: id, step: 0, expected_revision: revision(0), confirm_private: false,
+  });
+
+  reopen = true;
+  await user.click(screen.getByRole("button", { name: "Reopen step 0" }));
+  expect(await screen.findByRole("heading", { name: "Requested tensor row unavailable" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Show values" })).toBeNull();
+  expect(fetch.mock.calls.filter(([path]) => path === "/api/model-tensors/catalogue")).toHaveLength(1);
 });

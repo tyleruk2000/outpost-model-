@@ -47,6 +47,8 @@
       "docs/inspect-training-inputs.md",
       "docs/inspect-training-update.md",
       "docs/compare-tokenisers.md",
+      "docs/count-saved-tokens.md",
+      "docs/inspect-embedding-movement.md",
       "docs/outpost-recorder.md",
       "docs/embedding-lab.md",
       "docs/embedding-training.md",

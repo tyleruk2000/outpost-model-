@@ -414,26 +414,31 @@ def _checked_archive(store, selected):
         raise decode.unreadable() from error
 
 
+def _checked_cpu_weights(checked: decode.CheckedArchive, *, include_optimiser: bool = False):
+    if include_optimiser:
+        weights, raw_optimiser = decode.cpu_weights_and_optimiser(checked)
+    else:
+        weights, raw_optimiser = decode.cpu_weights(checked), None
+    declared = checked.metadata["model"]
+    if (weights.keys() != declared.keys() or any(
+            tensor.device.type != "cpu" or tensor.dtype != torch.float32 or tensor.shape != declared[name].shape
+            for name, tensor in weights.items())):
+        raise decode.unreadable()
+    return weights, raw_optimiser
+
+
 def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observation], T],
              include_optimiser: bool) -> T:
     with _checked_archive(store, selected) as (checked, manifest, schema, tokeniser):
-        metadata = checked.metadata
         inspect_optimiser = include_optimiser and manifest.format == "checkpoint"
-        if inspect_optimiser:
-            weights, raw_optimiser = decode.cpu_weights_and_optimiser(checked)
-        else:
-            weights = decode.cpu_weights(checked)
-        if (weights.keys() != metadata["model"].keys() or any(
-                t.device.type != "cpu" or t.dtype != torch.float32 or t.shape != metadata["model"][name].shape
-                for name, t in weights.items())):
-            raise decode.unreadable()
+        weights, raw_optimiser = _checked_cpu_weights(checked, include_optimiser=inspect_optimiser)
         optimiser = moments = None
         if inspect_optimiser:
             optimiser, moments = optim.inspect(raw_optimiser, schema, weights, manifest.step,
                                                 manifest.settings.learning_rate, manifest.settings.weight_decay)
             del raw_optimiser
     observation = Observation(manifest, weights, optimiser, moments)
-    del checked, weights, metadata, schema, moments, tokeniser
+    del checked, weights, schema, moments, tokeniser
     try:
         return measure(observation)
     finally:
@@ -471,20 +476,11 @@ def _measure_inputs(store: RunStore, selected: _Selection, measure: Callable[[Tr
     return measure(inputs)
 
 
-def _observe_selected(data_dir: Path, sources: tuple[Source, ...],
-                      measure: Callable[[RunStore, _Selection, Source], T]) -> tuple[T, ...]:
-    """Pin one or two states, measure each once, then recheck both before publication."""
-    if not 1 <= len(sources) <= 2:
-        raise ValueError("Select one or two saved steps.")
+@contextmanager
+def _public_read_errors():
+    """Use the same public diagnostics during a read and a delayed claim."""
     try:
-        store = RunStore(data_dir)
-        with storage.transfer_lock:
-            selected = tuple(_select(store, source.run_id, source.request) for source in sources)
-        values = tuple(measure(store, item, source) for item, source in zip(selected, sources, strict=True))
-        with storage.transfer_lock:
-            for item in selected:
-                _recheck(store, item)
-        return values
+        yield
     except UnsafeFile as error:
         raise decode.unreadable() from error
     except LabError as error:
@@ -504,6 +500,22 @@ def _observe_selected(data_dir: Path, sources: tuple[Source, ...],
     except OSError as error:
         raise LabError("checkpoint_read_failed", "The selected saved file could not be read.",
                        "Check that its storage is connected and readable.", status=503) from error
+
+
+def _observe_selected(data_dir: Path, sources: tuple[Source, ...],
+                      measure: Callable[[RunStore, _Selection, Source], T]) -> tuple[T, ...]:
+    """Pin one or two states, measure each once, then recheck both before publication."""
+    if not 1 <= len(sources) <= 2:
+        raise ValueError("Select one or two saved steps.")
+    with _public_read_errors():
+        store = RunStore(data_dir)
+        with storage.transfer_lock:
+            selected = tuple(_select(store, source.run_id, source.request) for source in sources)
+        values = tuple(measure(store, item, source) for item, source in zip(selected, sources, strict=True))
+        with storage.transfer_lock:
+            for item in selected:
+                _recheck(store, item)
+        return values
 
 
 def _observe(data_dir: Path, sources: tuple[Source, ...],
@@ -529,6 +541,39 @@ def observe(data_dir: Path, sources: tuple[Source, ...],
     """Synchronously admit and measure one or two exact steps, including across runs."""
     with admission() as admitted:
         return admitted(data_dir, sources, measure)
+
+
+def observe_embedding(data_dir: Path, source: Source, *, check_shape: Callable[[int, int], None],
+                      measure: Callable[[Manifest, ReadyTokeniser, bytes, Callable[[bool], None]], T],
+                      check_stop: Callable[[], None]) -> T:
+    """Copy one exact native token embedding table, with a short-lived vocabulary and a durable identity check."""
+    if source.request.expected_revision is None:
+        raise LabError("projection_source_mismatch", "Choose the exact saved revision first.", status=409)
+
+    def read(store, selected, _):
+        check_stop()
+        with _checked_archive(store, selected) as (checked, manifest, schema, tokeniser):
+            # The caller limits the entire table and fit before native decoding.
+            check_shape(manifest.architecture.vocab_size, manifest.architecture.n_embd)
+            check_stop()
+            weights, _ = _checked_cpu_weights(checked)
+            table = weights["tok_emb.weight"].detach().numpy().astype("<f4", copy=False).tobytes(order="C")
+        del checked, schema, weights
+        check_stop()
+        pinned = _claim_check(store, selected)
+        private_confirmation = source.request.confirm_private
+
+        def recheck(confirm_private: bool) -> None:
+            if confirm_private is not private_confirmation:
+                raise LabError("private_training_data", "This claim requires the original privacy confirmation.", status=403)
+            with _public_read_errors():
+                pinned()
+
+        return measure(manifest, tokeniser, table, recheck)
+
+    with admission():
+        observed, = _observe_selected(data_dir, (source,), read)
+    return observed
 
 
 def _observe_inputs(data_dir: Path, source: Source, measure: Callable[[TrainingInputs], T], *,

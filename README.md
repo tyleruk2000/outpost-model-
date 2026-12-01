@@ -227,6 +227,25 @@ separately, so their difference is not presented as learning alone.
 The guide explains the first update, each stage's purpose and supported saves.
 [Dark-theme desktop view](docs/screenshots/training-debugger-dark.png) · [Narrow dark](docs/screenshots/training-debugger-dark-390.png) · [Narrow light](docs/screenshots/training-debugger-light-390.png).
 
+### Watch embedding rows change between real saves
+
+**Model microscope → Embedding maps** projects the selected saves' actual token
+embedding tables into two or three dimensions. Rotate, pan, zoom, search for a
+piece or highlight groups. Open a point's original vector and full-dimensional
+cosine neighbours, then follow its link to the same row in Saved tensors.
+
+![Actual initial and final token embeddings from a three-update practice run, using shared 3D projection directions](docs/screenshots/embedding-map-3d-1440-dark.png)
+
+This authored run has 32 vocabulary entries and 32 numbers per embedding row.
+It saved initial step 0, snapshot 2 and final step 3. Playback selects those
+real frames. One reference mean and set of PCA directions keep the axes stable;
+the graph does not invent the missing frame at step 1. The shown spread fraction
+describes the projection, not accuracy or how much the model understands.
+
+[Follow the lookup → vector → point diagrams and reproduce the coordinates from a terminal](docs/inspect-embedding-movement.md).
+The second programme works from exported numbers with the lab stopped.
+[2D light desktop](docs/screenshots/embedding-map-2d-1440-light.png) · [3D narrow dark](docs/screenshots/embedding-map-3d-390-dark.png) · [2D narrow light](docs/screenshots/embedding-map-2d-390-light.png).
+
 ### Open the actual model structure
 
 **Model microscope → Architecture** draws the selected saved model's components
@@ -411,6 +430,26 @@ packing and representation, not language-model accuracy.
 
 [Compare saved tokenisers from a terminal](docs/compare-tokenisers.md), including
 fitting a BPE tokeniser in a separate practice lab. [Light-theme view](docs/screenshots/tokeniser-comparison-light.png).
+
+### Count the pieces actually saved for training
+
+**Model microscope → Token frequencies** counts the IDs in the run's verified
+training or validation stream. The bars show common and rare pieces; the
+searchable table includes every frozen vocabulary entry, including zero counts.
+Selecting a piece reveals its exact ID and bytes.
+
+![Actual BPE occurrence counts from an authored run's saved training input](docs/screenshots/token-frequencies-1440-dark.png)
+
+This example contains 1,423 saved IDs and 270 vocabulary entries. ID 257,
+the piece consisting of a space followed by `ab`, appears 1,336 times.
+The two top charts label their separate scales. The lower chart counts how many
+vocabulary entries fall in each occurrence band; it is a different quantity.
+These are counts in one stored split, not probabilities for the next output or
+the number of times training sampled each position.
+
+[Follow the text → IDs → counts diagram and run the same count from a terminal](docs/count-saved-tokens.md).
+It explains why tokeniser fitting, vocabulary size and training exposure differ.
+[Light desktop](docs/screenshots/token-frequencies-1440-light.png) · [Narrow dark](docs/screenshots/token-frequencies-390-dark.png) · [Narrow light](docs/screenshots/token-frequencies-390-light.png).
 
 ### Understand preparation and memory
 

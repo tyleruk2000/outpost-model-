@@ -50,12 +50,13 @@ function SavedEvidence({ stage, manifest, run }: { stage: StageId; manifest: Mod
   </div>;
 }
 
-export function ProcessDiagram({ stage, onChange, manifest, run, architecturePath }: {
+export function ProcessDiagram({ stage, onChange, manifest, run, architecturePath, frequencyPath }: {
   stage: StageId;
   onChange: (stage: StageId) => void;
   manifest?: ModelManifest;
   run?: RunInfo;
   architecturePath?: string;
+  frequencyPath?: string;
 }) {
   const base = useId();
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -105,6 +106,7 @@ export function ProcessDiagram({ stage, onChange, manifest, run, architecturePat
         </dl>
         {manifest && run && <SavedEvidence stage={stage} manifest={manifest} run={run} />}
         {stage === "layers" && architecturePath && <Link to={architecturePath}>Inspect this architecture</Link>}
+        {stage === "tokeniser" && frequencyPath && <Link to={frequencyPath}>Explore saved token frequencies</Link>}
         <details className="microscope-details" key={stage}>
           <summary>Before training, during training and at inference</summary>
           <dl className="microscope-stage__phases">

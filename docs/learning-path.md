@@ -16,6 +16,37 @@ Open the [Learning path](http://127.0.0.1:8321/learn) for diagrams and hands-on 
 
 **Check your understanding.** Does importing a book teach a model the contents? No: importing prepares data. Training is a later process. Searching a book for passages is another operation again.
 
+## Follow your first saved model
+
+Start with the [short training lesson](run-a-training-lesson.md). It keeps a real
+initial model and later saves, so you can inspect both sides of learning.
+“No model yet” and “a model before training” are different states.
+
+```mermaid
+flowchart TD
+  accTitle: Text and model weights start as separate things
+  accDescr: A dataset supplies text. A fitted tokeniser turns it into IDs. A newly initialised model already has numerical parameters, before any updates. Training uses predictions and next-token targets to change those parameters, and checkpoints preserve particular states.
+  D["Dataset: prepared text"] --> T["Fitted tokeniser: pieces and IDs"]
+  T --> X["Input IDs and next-token targets"]
+  M["Initial model: numerical parameters, no updates yet"] --> P["Predict from input IDs"]
+  X --> P
+  P --> L["Check against targets, then update weights"]
+  L --> S["Later saved model: changed numerical parameters"]
+```
+
+| First question | Try this view | Why it helps |
+| --- | --- | --- |
+| Where did these IDs come from? | Tokeniser explorer, then [count the saved pieces](count-saved-tokens.md). | Connect the splitting rules with the actual sequence used by a run. |
+| Where did the correct answers come from? | [Training data and targets](inspect-training-inputs.md). | Each target is the next piece of the source sequence. |
+| What exists before learning? | Model microscope at a real saved step 0; open Saved tensors. | The model already has numerical parameters and can perform calculations. |
+| What changes in one update? | [Training debugger](inspect-training-update.md). | Follow actual predictions, loss, gradients and changed numbers. Replay reads the same capture. |
+| What changed over more training? | [Embedding maps](inspect-embedding-movement.md), with initial and later saves. | Inspect the same token's numerical row through real saved states. |
+
+Many initial parameters are random; some start at fixed defaults. The training
+text is not already stored inside those numbers as a collection of documents.
+Learning adjusts the numbers using prediction errors. A fitted tokeniser may
+already have read text while the model itself has received no weight updates.
+
 ## Data, training and validation
 
 **A dataset is a collection of examples.** In this lab they are text. A source is where the text came from: a local file, a bundled sample or a remote collection you chose. The lab reads the source, extracts text, applies selected cleaning steps, separates practice and checking text, and saves the result. The dataset’s recorded sources and Pipeline view show the evidence available for that build.
@@ -140,7 +171,7 @@ After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit
 
 ## Inference and generation
 
-**Inference means using a trained model.** For text generation, it reads a prompt and calculates next-token scores, called logits. Softmax converts scores into probabilities that add to one. A sampling rule chooses a token; that token is appended and the process repeats.
+**Inference means running a model to calculate an output without updating its weights.** Even an initial, untrained model can do this; its predictions have not yet been improved through training. For text generation, it reads a prompt and calculates next-token scores, called logits. Softmax converts scores into probabilities that add to one. A sampling rule chooses a token; that token is appended and the process repeats.
 
 **Temperature changes how concentrated the probabilities are.** Lower positive values usually emphasise the highest-scoring choices; higher ones spread probability more widely. At temperature zero this lab takes a highest-scoring token. Top-k restricts selection to the k highest-scoring candidates. These settings do not add knowledge or train the model.
 

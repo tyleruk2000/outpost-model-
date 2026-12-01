@@ -66,6 +66,13 @@ neighbours list, which uses all `C` numbers, is the measure.
 
 ## See it
 
+**Model microscope → Embedding maps** compares actual saved rows in 2D or 3D
+using fixed reference directions. It offers exact saved frames, original vectors
+and full-dimensional neighbours. Read [watch saved embedding rows change](../inspect-embedding-movement.md)
+for the visual explanation and commands to request the same evidence from a
+terminal. This is separate from the older Explore map described below.
+
+
 **Explore**, the **Embeddings** panel. Choose a token in the strip at the top:
 
 - Three heat strips, one cell per number: the token's row, its position's row, and
