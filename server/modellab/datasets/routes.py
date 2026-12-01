@@ -1,9 +1,9 @@
 """HTTP routes for datasets, uploads and the Hugging Face Hub."""
 
 from dataclasses import asdict
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -119,6 +119,40 @@ async def upload(request: Request) -> dict:
         request.app.state.data_dir, headers.get("content-type", ""), headers.get("content-length"), request.stream()
     )
     return {"id": info.id, "name": info.name, "bytes": info.bytes}
+
+
+class ArchiveSelection(BaseModel):
+    """Only explicitly chosen ZIP members become dataset sources."""
+    model_config = {"extra": "forbid"}
+    members: list[Annotated[str, Field(min_length=1, max_length=65535)]] = Field(min_length=1, max_length=2048)
+
+
+@router.get("/api/uploads/{upload_id}/archive")
+def archive_preview(upload_id: str, request: Request, response: Response) -> dict:
+    """Preview the directory of a local ZIP without creating a dataset."""
+    from modellab.datasets.archive_uploads import preview_archive
+    response.headers["Cache-Control"] = "no-store"
+    return preview_archive(request.app.state.data_dir, upload_id)
+
+
+@router.post("/api/uploads/{upload_id}/archive")
+async def archive_import(upload_id: str, request: Request, response: Response) -> dict:
+    """Bound selection JSON before decoding, then copy chosen local ZIP members."""
+    from modellab.datasets.archive_uploads import import_archive
+    # A 1 MiB ZIP directory may need six JSON bytes per character after escaping.
+    limit = 6 * 1024**2
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > limit:
+            raise LabError("archive_selection_too_large", "The ZIP selection request is too large.",
+                           "Select fewer files at a time.", status=413)
+        raw.extend(chunk)
+    try:
+        body = ArchiveSelection.model_validate_json(raw)
+    except ValidationError as error:
+        raise RequestValidationError([{**problem, "loc": ("body", *problem["loc"])} for problem in error.errors()]) from None
+    response.headers["Cache-Control"] = "no-store"
+    return await run_in_threadpool(import_archive, request.app.state.data_dir, upload_id, body.members)
 
 
 # Registered before `/api/datasets/{dataset_id}` so these names are not taken as ids.

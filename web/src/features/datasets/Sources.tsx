@@ -196,7 +196,7 @@ function OutpostSource({ onAdd, addedPassages }: SourcePickerProps) {
   </>;
 }
 
-export function Sources({ onAdd, addedPassages }: SourcePickerProps) {
+export function Sources({ onAdd, addedPassages, onImportPending }: SourcePickerProps) {
   const [hub, setHub] = useState(false);
   const [kind, setKind] = useState<Kind>("folder");
   const group = useId();
@@ -244,7 +244,7 @@ export function Sources({ onAdd, addedPassages }: SourcePickerProps) {
         : kind === "outpost" ? <OutpostSource onAdd={onAdd} addedPassages={addedPassages} />
         : kind === "upload" ? <>
           <p className="field__help">Choosing files sends copies from the device running this browser to the lab computer.</p>
-          <UploadSources onAdd={onAdd} />
+          <UploadSources onAdd={onAdd} onImportPending={onImportPending} />
         </> : <LocalSource key={kind} kind={kind} onAdd={onAdd} />}
       </div>}
     </div>

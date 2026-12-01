@@ -43,6 +43,80 @@ was fetched, the licence of a public text, the Hub dataset's commit and the rows
 **At scale:** web crawls (Common Crawl), licensed corpora and code, kept in object storage
 (Amazon S3, Google Cloud Storage) rather than on one machine's disk.
 
+### Import a Notion ZIP or another local text archive
+
+In **Datasets → New dataset → Upload files**, choose your ZIP. For Notion, export
+as **Markdown & CSV** with the subpages you want. The lab lists file paths and
+sizes before reading the text. Untick pages you do not want, then choose **Add
+selected files**. Name the dataset, choose its private mark and cleaning rules,
+and choose **Make dataset**.
+
+```mermaid
+flowchart LR
+    Z["Uploaded ZIP"] --> P["Preview and select files"]
+    P --> U["Separate uploaded copies"]
+    U --> D["Make dataset: read, clean, split"]
+    D --> T["Later: tokenise and train"]
+```
+
+The ZIP packages your files; it is not a model. Adding files does not train
+anything. Each selected file becomes a source in archive order. The saved source
+records show the uploaded ZIP name and the file's original path inside it, even
+when two folders contain files with the same name. The originals are not changed.
+A Notion export captures the notes at export time: later edits in Notion do not
+update this dataset. Page relationships and Notion database properties are not
+reconstructed as a live knowledge base.
+
+Images, hidden system files and nested ZIPs are listed with skip reasons. The lab
+reads supported text and document formats through its normal readers. CSV and
+JSON-lines entries start unselected: choose the actual **Text column for selected ZIP files** containing text before adding them. One choice applies to that selection;
+add files with different column names in separate uploads. A file listed as
+available may still fail text extraction; the dataset's result explains skipped
+or failed files. Preview sizes are declared file bytes, not training token counts.
+
+Limits bound work on untrusted archives: 50 MB uploaded, 2,048 directory entries,
+1 MiB directory metadata, 16 MiB per expanded file, 64 MiB expanded total and a
+maximum expansion ratio of 200:1. These apply to the whole ZIP, including skipped
+attachments. Unsafe paths, duplicate entry names, links, encryption and unsupported
+compression are refused. A damaged selected member cancels the whole selection;
+no partially imported selection is returned. For a larger export, unzip it locally
+and choose a **Folder** source. Temporary uploads are cleaned up on startup after
+24 hours without use; a finished dataset keeps its own copies.
+
+<details>
+<summary>Run the same import from a terminal</summary>
+
+Run this on the Mac running the lab, with Python 3 and curl available. Replace the
+ZIP filename and the member paths with your own. This uses the lab's local API;
+a protected network deployment also needs its configured authentication.
+
+```sh
+curl --fail -sS -F 'file=@notes.zip' http://127.0.0.1:8321/api/uploads > /tmp/lab-zip-receipt.json
+ZIP_ID=$(python3 -c 'import json; print(json.load(open("/tmp/lab-zip-receipt.json"))["id"])')
+curl --fail -sS "http://127.0.0.1:8321/api/uploads/$ZIP_ID/archive"
+curl --fail -sS -H 'Content-Type: application/json' \
+  -d '{"members":["Notes/Radio.md"]}' \
+  "http://127.0.0.1:8321/api/uploads/$ZIP_ID/archive" > /tmp/lab-zip-files.json
+python3 - <<'PYTHON'
+import json
+files = json.load(open('/tmp/lab-zip-files.json'))['uploads']
+body = {'name': 'Imported notes', 'private': True,
+        'sources': [{'type': 'upload', 'id': item['id']} for item in files]}
+with open('/tmp/lab-zip-dataset.json', 'w') as output:
+    json.dump(body, output)
+PYTHON
+curl --fail -sS -H 'Content-Type: application/json' \
+  --data-binary @/tmp/lab-zip-dataset.json http://127.0.0.1:8321/api/datasets
+```
+
+The final response identifies the new dataset. If it is still building, open its
+page in the app to follow the result. This command prepares data only.
+In the project folder, read `server/modellab/datasets/archive_uploads.py` for ZIP
+import, `formats.py` beside it for the bounded archive reader, and `routes.py`
+for the HTTP handlers.
+
+</details>
+
 ### Choose passages from a running Outpost
 
 In **Datasets → New dataset → Outpost library**, choose **Connect by address**.

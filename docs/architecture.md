@@ -493,3 +493,18 @@ revision still matches without reading the frozen tokeniser evidence. The UI
 must not describe this as proof that the file changed. Refresh the available
 steps and explicitly choose an inspectable state. The route adds
 `Cache-Control: no-store` to successful responses and its handled errors.
+
+
+### Uploaded text archives
+
+`GET /api/uploads/{id}/archive` lists a bounded local ZIP directory. Explicit
+`POST` to the same route with `{"members":["relative/path.md"]}` validates the
+selection and creates ordinary upload receipts. The shared book archive reader
+checks directory allocation, unsafe/duplicate names, special files, compression,
+actual expansion and checksums. A process-wide reader gate limits concurrent
+archive memory. Files are staged under generated upload IDs, never extracted to
+archive-specified paths. Failure rolls back every new upload from that request.
+
+Ordinary dataset preparation retains optional `archive_name` and `archive_path`
+from server-owned upload metadata in the source record. This records a local
+import's origin, not a live Notion page identity or synchronisation guarantee.

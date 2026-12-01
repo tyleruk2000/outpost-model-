@@ -104,6 +104,8 @@ Start with **Learning path** for a visual introduction from tokens to a
 real saved checkpoint, or read [the learning path](docs/learning-path.md).
 Open **Guides** in the app to search the same documents and their source links.
 
+You can also use a Notion **Markdown & CSV** ZIP: choose **Datasets → New dataset → Upload files**, select the pages inside it, then make the dataset. [ZIP import steps and limits](docs/data-pipeline.md#import-a-notion-zip-or-another-local-text-archive). To clear lab-managed data, use **Settings → Delete lab data → Preview deletion**; the preview explains what is removed and kept.
+
 ## A first model in five minutes
 
 1. Open **Datasets → New dataset**. Name it, choose the built-in sample and

@@ -226,6 +226,8 @@ export interface SkippedFile {
 }
 
 export interface DatasetSourceSummary {
+  archive_name?: string;
+  archive_path?: string;
   endpoint?: string;
   passage_id?: number;
   heading?: string;

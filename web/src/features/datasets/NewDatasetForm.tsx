@@ -20,6 +20,7 @@ export interface NewDatasetFormProps {
 export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   const client = useQueryClient();
   const [name, setName] = useState("");
+  const [importPending, setImportPending] = useState(false);
   const [entries, setEntries] = useState<{ key: number; source: DatasetSource; label: string; passage?: OutpostPassage }[]>([]);
   const [privacyChoice, setPrivacyChoice] = useState<boolean | null>(null);
   const [processor, setProcessor] = useState<Processor>("python");
@@ -60,7 +61,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (missing || blockedSpark || create.isPending) return;
+    if (missing || blockedSpark || create.isPending || importPending) return;
     const form = new FormData(event.currentTarget);
     const cleaning = cleaningFrom(form);
     create.mutate({ name: name.trim(), sources, ...(processor === "spark" ? { processor } : {}),
@@ -78,7 +79,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   return <section className="dataset-builder" aria-labelledby={titleId}>
     <h2 className="form-panel__title" id={titleId}>New dataset</h2>
     <fieldset className="dataset-builder__body" disabled={create.isPending}><legend className="visually-hidden">Dataset settings</legend>
-      <Sources addedPassages={entries.flatMap(entry => entry.passage ? [entry.passage] : [])} onAdd={(source, label, passage) => {
+      <Sources onImportPending={setImportPending} addedPassages={entries.flatMap(entry => entry.passage ? [entry.passage] : [])} onAdd={(source, label, passage) => {
         const key = sequence.current++;
         setEntries(current => [...current, { key, source, label, passage }]);
         setLastAction(`Added ${label}.`);
@@ -108,9 +109,10 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
           exporting or serving a model trained on notes. To check your own model, try Surprise on a passage or prompt with the start of a note.</p>
         {processor === "python" && sources.some(source => ["url", "public", "hub", "site"].includes(source.type)) &&
           <p className="note">Make dataset contacts the listed online sources. For Hugging Face it checks the selection again before fetching the chosen files.</p>}
+        {importPending && <p role="status">Wait for selected ZIP files to finish adding before making the dataset.</p>}
         {missing && <p className="field__help" id={missingId}>{missing}</p>}
         <div className="form-panel__actions">
-          <button className="button button--primary" disabled={create.isPending || Boolean(missing) || blockedSpark}
+          <button className="button button--primary" disabled={create.isPending || importPending || Boolean(missing) || blockedSpark}
             aria-describedby={makeDescription || undefined}>
             {create.isPending ? "Making dataset…" : "Make dataset"}</button>
           <button className="button" type="button" onClick={onCancel}>Cancel</button>

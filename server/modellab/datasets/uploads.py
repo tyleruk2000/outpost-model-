@@ -36,6 +36,8 @@ class UploadInfo:
     bytes: int
     created_at: str
     last_used_at: str
+    archive_name: str | None = None
+    archive_path: str | None = None
 
 
 def _uploads_dir(data_dir: Path) -> Path:

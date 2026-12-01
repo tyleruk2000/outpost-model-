@@ -342,7 +342,7 @@ def needs_background(data_dir: Path, sources: list) -> bool:
             total += receipt.bytes
         elif isinstance(source, src.UploadSource):
             info = up.get_upload(data_dir, source.id)
-            if _child_file(info.name, ex.kind_for_name(info.name)):
+            if _child_file(info.archive_path or info.name, ex.kind_for_name(info.archive_path or info.name)):
                 return True
             total += info.bytes
         elif isinstance(source, src.TextSource):
@@ -706,7 +706,9 @@ def _gather(
             copy = src.resolve_inside(kept, f"{number}-{info.name}")
             shutil.copyfile(path, copy)
             summary.update(upload_id=info.id, bytes=info.bytes, text_column=source.text_column)
-            add(info.name, copy, ex.kind_for_name(info.name) or "text", text_column=source.text_column)
+            if info.archive_path:
+                summary.update(archive_name=info.archive_name, archive_path=info.archive_path)
+            add(info.archive_path or info.name, copy, ex.kind_for_name(info.archive_path or info.name) or "text", text_column=source.text_column)
         elif isinstance(source, src.TextSource):
             budget.take(len(source.text.encode("utf-8")), source.title)
             name = src.safe_file_name(source.title, "pasted")

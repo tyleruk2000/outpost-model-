@@ -48,7 +48,7 @@ function SourceFacts({ source }: { source: Source }) {
     ["Outpost endpoint", text(receipt?.endpoint)], ["Passage number", typeof receipt?.passage_id === "number" && receipt.passage_id],
     ["Returned heading", text(receipt?.heading)], ["Captured", captured && formatDate(captured)],
     ["Raw reply SHA-256", text(receipt?.sha256)],
-    ["Imported from", source.imported_from],
+    ["Imported from", source.imported_from], ["Uploaded ZIP", text(source.archive_name)], ["File inside ZIP", text(source.archive_path)],
   ] as const;
   return <>
     <dl className="dataset-origin__facts">

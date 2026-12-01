@@ -3,13 +3,20 @@ import { ApiError, uploadFile } from "../../api/client";
 import { ErrorState } from "../../components/StateViews";
 import { type AddSource, ColumnField, columnFrom } from "./SourceFields";
 
+import { ArchiveUpload } from "./ArchiveUpload";
+
 interface Transfer {
   key: number; name: string; percent: number; id?: string; error?: unknown;
 }
 
-export function UploadSources({ onAdd }: { onAdd: AddSource }) {
+export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; onImportPending?: (pending: boolean) => void }) {
   const [files, setFiles] = useState<Transfer[]>([]);
   const sequence = useRef(0);
+  const importing = useRef(new Set<number>());
+  const pending = (key: number, value: boolean) => {
+    if (value) importing.current.add(key); else importing.current.delete(key);
+    onImportPending?.(importing.current.size > 0);
+  };
   const active = useRef(new Map<number, AbortController>());
   useEffect(() => {
     const controllers = active.current;
@@ -33,17 +40,18 @@ export function UploadSources({ onAdd }: { onAdd: AddSource }) {
         .finally(() => active.current.delete(key));
     }
   }
+  const ordinary = files.filter(file => !/\.zip$/i.test(file.name));
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!files.length || files.some(file => !file.id)) return;
+    if (!ordinary.length || ordinary.some(file => !file.id)) return;
     const column = columnFrom(new FormData(event.currentTarget));
-    for (const file of files) if (file.id) onAdd({ type: "upload", id: file.id, ...column }, file.name);
-    setFiles([]);
+    for (const file of ordinary) if (file.id) onAdd({ type: "upload", id: file.id, ...column }, file.name);
+    setFiles(current => current.filter(file => /\.zip$/i.test(file.name)));
   }
-  return <form className="form-panel__form" onSubmit={add}>
+  return <div className="form-panel__form">
     <div className="source-drop" onDragOver={event => event.preventDefault()}
       onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files); }}>
-      <p>Drop files here to send them to the lab on this machine. Each file can be up to 50 MB.</p>
+      <p>Drop files here to send them to the lab on this machine. Each file can be up to 50 MB. ZIP exports open a file-selection preview.</p>
       <label className="field"><span className="field__label">Choose files</span>
         <input type="file" multiple onChange={event => { choose(event.target.files); event.target.value = ""; }} /></label>
     </div>
@@ -55,8 +63,10 @@ export function UploadSources({ onAdd }: { onAdd: AddSource }) {
         active.current.get(file.key)?.abort();
         setFiles(current => current.filter(item => item.key !== file.key));
       }}>Remove</button>
+      {file.id && /\.zip$/i.test(file.name) && <ArchiveUpload id={file.id} onAdd={onAdd} onPendingChange={value => pending(file.key, value)}
+        onDone={() => setFiles(current => current.filter(item => item.key !== file.key))} />}
     </li>)}</ul>}
-    <ColumnField />
-    <button className="button" disabled={!files.length || files.some(file => !file.id)}>Add source</button>
-  </form>;
+    {(!files.length || ordinary.length > 0) && <form onSubmit={add} className="form-panel__form"><ColumnField />
+    <button className="button" disabled={!ordinary.length || ordinary.some(file => !file.id)}>Add source</button></form>}
+  </div>;
 }

@@ -2006,3 +2006,10 @@ excludes queueing, evaluation and saving, so it is not a promised wall-clock
 completion time. The lab withdraws it when the input readings are stale, missing
 or no longer part of the current live running segment. See
 [the measurement scope](read-training-measurements.md#work-and-resources).
+
+
+### ZIP archive
+
+One file packaging other files, usually compressed to save space. Importing a ZIP
+opens the package so you can select its text files; it does not train a model.
+See [dataset ZIP imports](data-pipeline.md#import-a-notion-zip-or-another-local-text-archive).

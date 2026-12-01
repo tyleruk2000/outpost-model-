@@ -567,3 +567,49 @@ it("waits for the server's mode before showing a folder input or requesting a lo
   expect(await screen.findByLabelText("Shared folder")).toBeVisible();
   expect(fetch.mock.calls.some(([path]) => path === "/api/datasets/default-source")).toBe(false);
 });
+
+it("keeps ordinary CSV options separate and waits for a selected ZIP import before creation", async () => {
+  class Transfer {
+    upload = { onprogress: (_event: unknown) => {} };
+    open = vi.fn(); setRequestHeader = vi.fn(); abort = vi.fn(); onload = () => {};
+    status = 200; responseText = "";
+    send(body: FormData) {
+      const file = body.get("file") as File;
+      this.responseText = JSON.stringify({ id: file.name.endsWith("zip") ? "zip" : "csv", name: file.name, bytes: file.size });
+      queueMicrotask(() => this.onload());
+    }
+  }
+  vi.stubGlobal("XMLHttpRequest", Transfer);
+  let finish!: (value: Route) => void;
+  const pending = new Promise<Route>(resolve => { finish = resolve; });
+  const { requests } = open({
+    "/api/uploads/zip/archive": { body: { name: "Notes.zip", entries: [
+      { path: "page.md", bytes: 20, selectable: true, reason: null },
+      { path: "database.csv", bytes: 30, selectable: true, reason: null },
+    ] } },
+    "POST /api/uploads/zip/archive": () => pending,
+  });
+  await choose("upload");
+  await userEvent.upload(screen.getByLabelText("Choose files"), [new File(["z"], "Notes.zip"), new File(["x"], "rows.csv")]);
+  await screen.findByLabelText("Include page.md");
+  await userEvent.click(screen.getByLabelText("Include database.csv"));
+  await type("Text column for selected ZIP files", "notes");
+  await type("CSV column or JSON-lines field (optional)", "content");
+  await add();
+  await type("Name", "Collected");
+  expect(button("Make dataset")).toBeEnabled();
+  await userEvent.click(button("Add 2 selected files"));
+  expect(button("Make dataset")).toBeDisabled();
+  expect(requests).toEqual([]);
+  await act(async () => finish({ body: { uploads: [
+    { id: "page", name: "page.md", archive_name: "Notes.zip", archive_path: "page.md" },
+    { id: "database", name: "database.csv", archive_name: "Notes.zip", archive_path: "database.csv" },
+  ] } }));
+  await waitFor(() => expect(button("Make dataset")).toBeEnabled());
+  await userEvent.click(button("Make dataset"));
+  await waitFor(() => expect(requests).toEqual([{ name: "Collected", sources: [
+    { type: "upload", id: "csv", text_column: "content" },
+    { type: "upload", id: "page", text_column: "notes" },
+    { type: "upload", id: "database", text_column: "notes" },
+  ] }]));
+});

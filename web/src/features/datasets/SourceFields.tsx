@@ -6,7 +6,7 @@ export interface OutpostPassage {
 }
 
 export type AddSource = (source: DatasetSource, label: string, passage?: OutpostPassage) => void;
-export interface SourcePickerProps { onAdd: AddSource; addedPassages: OutpostPassage[] }
+export interface SourcePickerProps { onImportPending?: (pending: boolean) => void; onAdd: AddSource; addedPassages: OutpostPassage[] }
 
 export function SourceField({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   return <label className="field"><span className="field__label">{label}</span><input className="field__input" {...props} /></label>;

@@ -85,3 +85,19 @@
   overflow-wrap: anywhere;
   max-inline-size: 100%;
 }
+
+.archive-upload {
+  inline-size: 100%;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-md);
+}
+.archive-upload__table { max-block-size: 24rem; overflow: auto; }
+.archive-upload__table table { inline-size: 100%; table-layout: fixed; }
+.archive-upload__table th:first-child { inline-size: 4rem; }
+.archive-upload__table td { overflow-wrap: anywhere; vertical-align: top; }
+.source-files > li { min-inline-size: 0; }
+.source-files > li > span { overflow-wrap: anywhere; }
