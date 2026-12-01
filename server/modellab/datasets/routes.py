@@ -9,11 +9,12 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from modellab.config import REPO_ROOT
-from modellab.datasets import hub, outpost_mcp_routes, pages, pipeline, search
+from modellab.datasets import hub, outpost_mcp_routes, pages, pipeline, search, spark
 from modellab.datasets.builds import cancel_dataset, retry_dataset
 from modellab.datasets.cleaning import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
 from modellab.datasets.store import (
+    Processor,
     convert_dataset,
     create_dataset,
     delete_dataset,
@@ -41,6 +42,7 @@ class NewDataset(BaseModel):
     private: bool = Field(default=False, strict=True)
     # The cleaning steps to apply, in order (`cleaning.py`); none unless asked for.
     cleaning: list[CleaningStep] | None = Field(default=None, max_length=len(LABELS))
+    processor: Processor = "python"
 
 
 @router.get("/api/datasets")
@@ -104,6 +106,7 @@ async def new_dataset(request: Request) -> dict:
         parsed.cleaning,
         private=(parsed.private if "private" in parsed.model_fields_set else
                  any(source.type == "outpost_mcp" for source in parsed.sources or [])),
+        processor=parsed.processor,
     )
     return asdict(made)
 
@@ -119,6 +122,12 @@ async def upload(request: Request) -> dict:
 
 
 # Registered before `/api/datasets/{dataset_id}` so these names are not taken as ids.
+@router.get("/api/datasets/processors")
+def processors() -> dict:
+    """Local installation evidence for each dataset processor."""
+    return spark.processors()
+
+
 @router.get("/api/datasets/default-source")
 def default_source(request: Request) -> dict:
     from modellab.path_policy import confined_path

@@ -50,7 +50,7 @@ import tempfile
 import threading
 import time
 import uuid
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from queue import Empty
@@ -62,7 +62,7 @@ from modellab import hardware
 from modellab.datasets import build_process
 from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
-from modellab.datasets import hub, hub_rows, records
+from modellab.datasets import hub, hub_rows, records, spark
 from modellab.datasets import outpost_mcp_receipts as receipts
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
@@ -72,6 +72,7 @@ from modellab.datasets.store import (
     _ID_PATTERN,
     SAMPLE_PATH,
     DatasetInfo,
+    Processor,
     _dataset_folder,
     _datasets_dir,
     _remove_folder,
@@ -817,6 +818,34 @@ def read_split_in_child(read, options: dict, *, busy_code: str) -> dict:
         _split_readers.release()
 
 
+def _staged_disk_checker(data_dir: Path, disk_path: Path | None = None, *, reader: bool = True):
+    """Check the ordinary download reserve while a staged job is writing."""
+    service = downloads.available(data_dir)
+    reserve = service.reserve() if service is not None else downloads.DISK_RESERVE_BYTES
+    looked = time.monotonic()
+
+    def check() -> None:
+        nonlocal looked
+        if time.monotonic() - looked < DISK_CHECK_SECONDS:
+            return
+        looked = time.monotonic()
+        if service is not None and disk_path is None:
+            free = hardware._probe(service.free_bytes, service.root)
+        else:
+            free = hardware._probe(hardware._disk_free, disk_path or data_dir)
+        if free is not None and free < reserve:
+            cleanup = " and what it had written was removed" if reader else ""
+            raise LabError(
+                "disk_low",
+                f"The disk ran low while the dataset was being made ({hardware.gigabytes(free)} free; the lab always "
+                f"leaves {hardware.gigabytes(reserve)}), so it was stopped{cleanup}.",
+                "Free some space on the disk that holds the lab's data folder, then retry the dataset.",
+                status=507,
+            )
+
+    return check
+
+
 def _read_in_child(
     manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None, data_dir: Path | None = None,
     *, estimated_bytes: int = 0, disk_path: Path | None = None, seconds_limit: float | None = None,
@@ -851,30 +880,17 @@ def _read_in_child(
     from modellab.path_policy import snapshot
     if policy := snapshot(data_dir):
         options = {**(options or {}), "_folder_policy": policy}
+    check_space = _staged_disk_checker(data_dir, disk_path) if data_dir is not None else None
+    if should_stop():
+        raise _Stopped
     process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
     deadline = time.monotonic() + seconds
-    service = downloads.available(data_dir) if data_dir is not None else None
-    reserve = service.reserve() if service is not None else downloads.DISK_RESERVE_BYTES
-    looked = time.monotonic()
     try:
         while True:
             if should_stop():
                 raise _Stopped
-            if data_dir is not None and time.monotonic() - looked >= DISK_CHECK_SECONDS:
-                looked = time.monotonic()
-                if service is not None and disk_path is None:
-                    free = hardware._probe(service.free_bytes, service.root)
-                else:
-                    free = hardware._probe(hardware._disk_free, disk_path or data_dir)
-                if free is not None and free < reserve:
-                    # Stopped before it fills the disk; what it wrote goes with the staging folder.
-                    raise LabError(
-                        "disk_low",
-                        f"The disk ran low while the dataset was being made ({hardware.gigabytes(free)} free; the lab always "
-                        f"leaves {hardware.gigabytes(reserve)}), so it was stopped and what it had written was removed.",
-                        "Free some space on the disk that holds the lab's data folder, then retry the dataset.",
-                        status=507,
-                    )
+            if check_space is not None:
+                check_space()
             if time.monotonic() > deadline:
                 if quick_scan:
                     return {"entries": None}
@@ -921,6 +937,9 @@ def _read_in_child(
                 pass
         process.join(2)
         queue.close()
+        if read is build_process.prepare_spark_files and process.is_alive():
+            raise LabError("spark_failed", "The Spark preparation process could not be stopped.",
+                           "Retry once the lab has finished closing the previous attempt.")
 
 
 def _nothing_readable(summaries: list[dict], skipped: list[dict]) -> LabError:
@@ -977,6 +996,7 @@ def _finished(info: DatasetInfo, sources: list, summaries: list[dict], result: d
         split_rule=result["split_rule"],
         cleaning=result["cleaning"],
         fingerprint=result["fingerprint"],
+        processor_receipt=result.get("processor_receipt"),
     )
 
 
@@ -997,6 +1017,9 @@ class _Build:
 # dataset's status, so a build and a cancel never both decide how it ended.
 _builds: dict[str, _Build] = {}
 _builds_lock = threading.RLock()  # re-entered by a retry, which starts a build
+_spark_slot = threading.Lock()
+# A cancelled attempt may still own the group while a retry is registered.
+_spark_builds: dict[int, _Build] = {}
 # Small builds have no background job. Keep their sources reserved from the first
 # check until they have their own copies, or have handed the work to a background job.
 _request_uploads: dict[tuple[Path, str], set[str]] = {}
@@ -1048,19 +1071,93 @@ def _cancelled() -> dict:
     return {"code": "dataset_cancelled", "message": "Making the dataset was cancelled.", "hint": "Retry it, or delete it."}
 
 
+@contextmanager
+def _spark_lease(datasets: Path, stop: threading.Event):
+    while not stop.is_set():
+        if _spark_slot.acquire(timeout=_POLL_SECONDS):
+            try:
+                with spark.lease(datasets, stop.is_set) as lock:
+                    if lock is None or stop.is_set():
+                        raise _Stopped
+                    spark.check_previous_attempts(lock)
+                    yield lock
+                    return
+            finally:
+                _spark_slot.release()
+    raise _Stopped
+
+
+def _run_spark(data_dir, info, manifest, summaries, attempt, stopped, progress, stage, options) -> dict:
+    if stopped():
+        raise _Stopped
+    attempt.check()
+    staging = attempt.path
+    prepared = _read_in_child(manifest, staging, stopped, progress, read=build_process.prepare_spark_files,
+                              options=options, data_dir=data_dir)
+    if stopped():
+        raise _Stopped
+    if not prepared["files"]:
+        raise _nothing_readable(summaries, prepared["skipped"])
+    expected = prepared["spark_input"]
+    # A compact output line adds 17 bytes for the second key and string delimiters.
+    input_bytes = expected["serialized_bytes"]
+    output_bytes = min(spark.MAX_FILE_BYTES, input_bytes + 17 * len(expected["documents"]))
+    other_bytes = max(0, spark.MAX_SPARK_BYTES - input_bytes - output_bytes)
+    _check_room(data_dir, 0, output_bytes + other_bytes, 0, "before Spark starts", except_dataset=info.id)
+    check_space = _staged_disk_checker(data_dir, reader=False)
+    if stopped():
+        raise _Stopped
+    stage("Splitting documents with Spark")
+    runtime = spark.require_runtime()
+    spark.run(attempt, runtime, stopped, check_space)
+    if stopped():
+        raise _Stopped
+    attempt.check()
+    # The extraction handoff is already in memory. The writer must supply a new result.
+    attempt.directory.unlink("result.json")
+    attempt.check()
+    writer_options = {key: prepared.pop(key) for key in ("cleaning_steps", "spark_input")}
+    writer_options.update(files=prepared["files"], engine_version=runtime.version)
+    written = _read_in_child([], staging, stopped, progress, read=build_process.write_spark_files,
+                             options=writer_options, data_dir=data_dir)
+    attempt.check()
+    return {**prepared, **written}
+
+
 def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, cleaning: list[dict]) -> None:
     """Build a "building" dataset to "ready" or "failed"; runs on its own thread."""
     directory = _datasets_dir(data_dir) / info.id
     # A name of its own: a cancelled build's thread may still be ending when a retry starts.
-    staging = _datasets_dir(data_dir) / f".staging-{info.id}-{uuid.uuid4().hex[:8]}"
+    use_spark = info.processor == "spark"
+    attempt_name = f".staging-{info.id}-{'spark-' if use_spark else ''}{uuid.uuid4().hex[:8]}"
+    staging = _datasets_dir(data_dir.resolve() if use_spark else data_dir) / attempt_name
+    spark_attempt = None
     error: dict | None = None
+    lifetime = ExitStack()
 
-    def progress(done: int, total: int, path: str) -> None:
-        bus.publish({"type": "dataset.progress", "dataset_id": info.id, "stage": "read", "label": path, "done": done, "total": total})
+    def progress(done: int, total: int | None, path: str, stage: str = "read") -> None:
+        event = {"type": "dataset.progress", "dataset_id": info.id, "stage": stage, "label": path, "done": done, "total": total}
+        if use_spark:
+            with _builds_lock:
+                if _builds.get(info.id) is build and not build.stop.is_set():
+                    bus.publish(event)
+        else:
+            bus.publish(event)
+
+    def spark_stage(label: str) -> None:
+        progress(0, None, label, "spark")
 
     used: list[_Used] = []
     try:
-        staging.mkdir(parents=True)
+        if use_spark:
+            spark_stage("Waiting for local Spark")
+            lock = lifetime.enter_context(_spark_lease(staging.parent, build.stop))
+            if build.stop.is_set():
+                raise _Stopped
+            spark_attempt = lifetime.enter_context(spark.create_attempt(lock, attempt_name))
+            spark_attempt.check()
+        else:
+            staging.mkdir(parents=True)
         manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set, used)
         options = {"cleaning": cleaning} if cleaning else {}
         # Again, now the text is all here: its records, and a cleaned copy of the largest file.
@@ -1068,14 +1165,21 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                  if "size" in entry or Path(entry["file"]).is_file()]
         _check_room(data_dir, 0, int(sum(sizes) * RECORDS_PER_TEXT_BYTE), max(sizes, default=0) if cleaning else 0, "now its sources are in",
                     except_dataset=info.id)  # fmt: skip
-        if READ_IN_CHILD:
+        if use_spark:
+            result = _run_spark(data_dir, info, manifest, summaries, spark_attempt, build.stop.is_set,
+                                progress, spark_stage, options)
+            if build.stop.is_set():
+                raise _Stopped
+        elif READ_IN_CHILD:
             result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options, data_dir=data_dir)
         else:
             result = READ(manifest, staging, progress, **options)
         finished = _finished(info, sources, summaries, result)
         # These files can be large. Flush the outputs before taking either publication
         # lock, while other downloads and dataset requests can still run.
-        with _dataset_folder(staging) as prepared:
+        if spark_attempt is not None:
+            spark_attempt.check()
+        with nullcontext(spark_attempt.directory) if spark_attempt else _dataset_folder(staging) as prepared:
             for name in (records.DATA_FOLDER, "sources"):
                 with prepared.folder(name) as output:
                     _flush_output(output)
@@ -1084,23 +1188,33 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                 raise _Stopped
             service = downloads.service_for(data_dir) if used else None
             with service.placing_files() if service else nullcontext():
-                _publish_build(directory, staging, finished, used, service)
+                _publish_build(directory, staging, finished, used, service, spark_attempt=spark_attempt)
             del _builds[info.id]
-        bus.publish({"type": "dataset.ready", "dataset_id": info.id})
+            if use_spark:
+                bus.publish({"type": "dataset.ready", "dataset_id": info.id})
+        if not use_spark:
+            bus.publish({"type": "dataset.ready", "dataset_id": info.id})
         return
     except (_Stopped, fe.FetchStopped):
         return  # whoever stopped it has said how it ended
     except LabError as failure:
         error = {"code": failure.code, "message": failure.message, "hint": failure.hint}
     except Exception as unexpected:
-        logger.exception("Making dataset %s failed", info.id)
+        if use_spark:
+            logger.error("Making Spark dataset %s failed (%s)", info.id, type(unexpected).__name__)
+        else:
+            logger.exception("Making dataset %s failed", info.id)
         error = {
             "code": "dataset_failed",
             "message": f"Making the dataset failed ({type(unexpected).__name__}).",
             "hint": "Try again; if it fails again, the lab's log has the details.",
         }
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        try:
+            if not use_spark:
+                shutil.rmtree(staging, ignore_errors=True)
+        finally:
+            lifetime.close()
         if used:
             service = downloads.service_for(data_dir)
             for item in used:
@@ -1110,6 +1224,7 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         # dataset is not its to write.
         failed = False
         with _builds_lock:
+            _spark_builds.pop(id(build), None)
             if _builds.get(info.id) is build:
                 del _builds[info.id]
                 if error is not None and not build.stop.is_set():
@@ -1117,7 +1232,9 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                     logger.error("Making dataset %s failed: %s", info.id, error["message"])
                     _write_json(directory / "info.json", asdict(replace(info, status="failed", error=error)))
                     failed = True
-    if failed:
+                    if use_spark:
+                        bus.publish({"type": "dataset.failed", "dataset_id": info.id})
+    if failed and not use_spark:
         bus.publish({"type": "dataset.failed", "dataset_id": info.id})
 
 
@@ -1133,9 +1250,14 @@ def _flush_output(folder: Folder) -> None:
     folder.fsync(strict=True)
 
 
-def _publish_build(directory: Path, staging: Path, finished: DatasetInfo, used: list[_Used], service) -> None:
+def _publish_build(
+    directory: Path, staging: Path, finished: DatasetInfo, used: list[_Used], service,
+    *, spark_attempt: spark.Attempt | None = None,
+) -> None:
     """The ready manifest commits publication. Until then every downloaded byte can
     return to its original name. The journal survives both a crash and failed rollback."""
+    if spark_attempt is not None:
+        spark_attempt.check()
     with _dataset_folder(directory) as dataset:
         ids = [item.download_id for item in used]
         # Persist the path to the journal before allowing an original to leave Downloads.
@@ -1144,7 +1266,7 @@ def _publish_build(directory: Path, staging: Path, finished: DatasetInfo, used: 
             root.fsync(strict=True)
         dataset.write(PLACEMENT_FILE, json.dumps(ids).encode(), durable=True, strict=True)
         try:
-            with _dataset_folder(staging) as prepared:
+            with nullcontext(spark_attempt.directory) if spark_attempt else _dataset_folder(staging) as prepared:
                 for name in (records.DATA_FOLDER, "sources"):
                     prepared.rename_exclusive(name, dataset, name)
                 dataset.fsync(strict=True)
@@ -1156,6 +1278,8 @@ def _publish_build(directory: Path, staging: Path, finished: DatasetInfo, used: 
                 for item in used:
                     if item.keep_as is not None and service.get(item.download_id).get("location_id", "local") == "local":
                         service.move_into(item.download_id, dataset.path / "sources" / item.keep_as, item.completed)
+            if spark_attempt is not None:
+                spark_attempt.check()
             _write_json(directory / "info.json", asdict(finished))
         except BaseException:
             # A writer may fail after its atomic rename. The visible manifest decides
@@ -1229,7 +1353,9 @@ def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list
     )
     with _builds_lock:
         _builds[info.id] = build
-    build.thread.start()
+        if info.processor == "spark":
+            _spark_builds[id(build)] = build
+        build.thread.start()
 
 
 def _end(data_dir: Path, dataset_id: str, error: dict) -> DatasetInfo | None:
@@ -1241,7 +1367,7 @@ def _end(data_dir: Path, dataset_id: str, error: dict) -> DatasetInfo | None:
     info = read_dataset(data_dir, dataset_id)
     if info.status != "building":
         return None
-    info = replace(info, status="failed", error=error)
+    info = replace(info, status="failed", error=error, processor_receipt=None)
     _write_json(_datasets_dir(data_dir) / dataset_id / "info.json", asdict(info))
     return info
 
@@ -1251,6 +1377,9 @@ def cancel_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
     download or reading child is ended. Raises `dataset_not_building` (409) otherwise."""
     with _builds_lock:
         info = _end(data_dir, dataset_id, _cancelled())
+        if info is not None and info.processor == "spark":
+            (bus or _Publisher()).publish({"type": "dataset.failed", "dataset_id": dataset_id})
+            return info
     if info is None:
         raise LabError(
             "dataset_not_building",
@@ -1273,8 +1402,13 @@ def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
                 _end(data_dir, dataset_id, _interrupted())
             except LabError:
                 pass  # deleted meanwhile
+        threads = {id(build): build for _, build in ours}
+        for attempt, build in _spark_builds.items():
+            if build.data_dir == Path(data_dir):
+                build.stop.set()
+                threads[attempt] = build
     deadline = time.monotonic() + timeout
-    for _, build in ours:
+    for build in threads.values():
         if build.thread is not None:
             build.thread.join(max(0.0, deadline - time.monotonic()))
 
@@ -1287,7 +1421,16 @@ def fail_interrupted_builds(data_dir: Path, service=None) -> None:
     datasets = _datasets_dir(data_dir)
     if not datasets.is_dir():
         return
+    if any(spark.is_staging(path.name) for path in datasets.iterdir()):
+        try:
+            with spark.lease(datasets, lambda: False, wait=False) as lock:
+                if lock is not None:
+                    spark.sweep(lock)
+        except (ImportError, OSError, LabError):
+            logger.warning("Keeping unfinished Spark staging because its lease could not be checked")
     for path in datasets.iterdir():
+        if spark.is_staging(path.name):
+            continue
         for prefix in (".staging-", ".deleting-"):
             if path.name.startswith(prefix) and _ID_PATTERN.match(path.name.removeprefix(prefix)):
                 _remove_folder(path, "a dataset left half-made or half-deleted")
@@ -1303,7 +1446,7 @@ def fail_interrupted_builds(data_dir: Path, service=None) -> None:
                 logger.warning("Keeping unfinished publication for dataset %s: %s", path.name, error)
             clear_half_converted(path, info)  # a conversion cut short
             if info.status == "building":
-                _write_json(path / "info.json", asdict(replace(info, status="failed", error=_interrupted())))
+                _write_json(path / "info.json", asdict(replace(info, status="failed", error=_interrupted(), processor_receipt=None)))
 
 
 # ---------------------------------------------------------------- making and retrying
@@ -1315,11 +1458,13 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleani
         info,
         status="building",
         error=None,
+        processor_receipt=None,
         sources=[{"type": source.type, "label": _label(data_dir, source), "files": 0, "chars": 0} for source in sources],
     )
     directory = _datasets_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
-    request = {"name": info.name, "sources": [source.model_dump() for source in sources], "cleaning": cleaning}
+    request = {"name": info.name, "sources": [source.model_dump() for source in sources], "cleaning": cleaning,
+               "processor": info.processor}
     _write_json(directory / REQUEST_FILE, request)
     _write_json(directory / "info.json", asdict(info))
     _start(data_dir, info, sources, bus, cleaning)
@@ -1337,6 +1482,18 @@ def check_cleaning(cleaning: list | None) -> list[dict]:
     return [{"name": step.name, **step.options()} for step in steps]
 
 
+def check_processor(processor: Processor, source_dir: str | None, sources: list | None) -> None:
+    if processor == "python":
+        return
+    if processor != "spark":
+        raise LabError("invalid_request", "Choose Python or Spark to make the dataset.", status=422)
+    if source_dir is not None or any(not isinstance(source, (src.SampleSource, src.TextSource, src.UploadSource))
+                                     for source in sources or []):
+        raise LabError("spark_unsupported_source", "Spark can split the sample, pasted text and uploaded files.",
+                       "Choose only those sources, or choose Python to make the dataset.")
+    spark.require_runtime()
+
+
 def create(
     data_dir: Path, info: DatasetInfo, source_dir: str | None, sources: list | None, bus, cleaning: list | None = None
 ) -> DatasetInfo:
@@ -1344,7 +1501,7 @@ def create(
     bus = bus or _Publisher()
     steps = check_cleaning(cleaning)
     checked = check_sources(data_dir, source_dir, sources)
-    if needs_background(data_dir, checked):
+    if info.processor == "spark" or needs_background(data_dir, checked):
         _check_room(data_dir, *_planned(data_dir, checked, steps, info.id), "", except_dataset=info.id)
         return _in_background(data_dir, info, checked, bus, steps)
 
@@ -1388,6 +1545,9 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
         try:
             request = json.loads((_datasets_dir(data_dir) / dataset_id / REQUEST_FILE).read_text(encoding="utf-8"))
             sources = _SOURCES.validate_python(request["sources"])
+            processor = request.get("processor", "python")
+            if processor not in ("python", "spark") or processor != info.processor:
+                raise ValueError
         except (OSError, ValueError, KeyError, TypeError, LabError):
             raise LabError(
                 "dataset_not_retryable",
@@ -1395,6 +1555,7 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 "Delete it and make it again.",
                 status=409,
             ) from None
+        check_processor(processor, request.get("source_dir"), sources)
         try:
             # A request kept before cleaning existed has no cleaning field.
             steps = check_cleaning(stored_steps(request.get("cleaning", [])))

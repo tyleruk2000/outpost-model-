@@ -2,6 +2,7 @@
   "/api/browse",
   "/api/datasets",
   "/api/datasets/default-source",
+  "/api/datasets/processors",
   "/api/datasets/public-texts",
   "/api/datasets/{dataset_id}",
   "/api/datasets/{dataset_id}/data",

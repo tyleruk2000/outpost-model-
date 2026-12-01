@@ -44,6 +44,7 @@ _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 _DELETING_PREFIX = ".deleting-"  # a dataset being deleted is renamed to this first
 
 Status = Literal["ready", "building", "failed"]
+Processor = Literal["python", "spark"]
 
 
 @dataclass
@@ -84,6 +85,8 @@ class DatasetInfo:
     fingerprint: str | None = None
     converted: dict | None = None
     private: bool = False  # older manifests have no privacy mark
+    processor: Processor = "python"
+    processor_receipt: dict | None = None
 
 
 def _datasets_dir(data_dir: Path) -> Path:
@@ -145,6 +148,7 @@ def create_dataset(
     cleaning: list | None = None,
     *,
     private: bool = False,
+    processor: Processor = "python",
 ) -> DatasetInfo:
     """Make a dataset from `sources` (see `sources.Source`), or, without them, from the
     text files under `source_dir` (the built-in sample if that is None too).
@@ -160,6 +164,7 @@ def create_dataset(
     """
     from modellab.datasets import builds  # here: `builds` imports this module
 
+    builds.check_processor(processor, source_dir, sources)
     info = DatasetInfo(
         id=uuid.uuid4().hex[:12],
         name=name,
@@ -172,6 +177,7 @@ def create_dataset(
         preview="",
         format_version=records.FORMAT_VERSION,
         private=private,
+        processor=processor,
     )
     with builds.reserve_uploads(data_dir, info.id, sources):
         return builds.create(data_dir, info, source_dir, sources, bus, cleaning)

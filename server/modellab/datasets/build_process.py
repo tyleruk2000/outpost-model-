@@ -51,7 +51,7 @@ from multiprocessing.context import SpawnProcess
 from pathlib import Path
 from queue import Queue
 
-from modellab.datasets import records
+from modellab.datasets import records, spark
 from modellab.datasets.cleaning import Cleaner, CleaningStep
 from modellab.datasets.extract import Unreadable, decode_stream, discover_files, extract, open_discovered
 from modellab.datasets.records import SEPARATOR
@@ -174,7 +174,10 @@ def _stored_passages(entry: Entry, train, val) -> None:
             writer.add_stored(map(json.loads, saved), entry["source_base"])
 
 
-def read_files(manifest: list[Entry], out: Path, progress: Progress | None = None, cleaning: list[dict] | None = None) -> dict:
+def read_files(
+    manifest: list[Entry], out: Path, progress: Progress | None = None, cleaning: list[dict] | None = None,
+    *, _spark_input: spark.InputWriter | None = None,
+) -> dict:
     """Read every file of `manifest` in order, clean it with the steps `cleaning` names
     (`cleaning.CleaningStep`s as dicts; none by default), and write its records into
     `out/data/` (`records.py`): the last tenth of each file to validation, as
@@ -194,9 +197,10 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
     stats = TextStats()
     preview = ""
     cleaner = Cleaner([CleaningStep(**step) for step in cleaning or []])
-    data = out / records.DATA_FOLDER
-    data.mkdir(parents=True, exist_ok=True)
-    train, val = records.SplitWriter(data, "train"), records.SplitWriter(data, "val")
+    if _spark_input is None:
+        data = out / records.DATA_FOLDER
+        data.mkdir(parents=True, exist_ok=True)
+        train, val = records.SplitWriter(data, "train"), records.SplitWriter(data, "val")
     cap, read, text_bytes = max_dataset_bytes(), 0, 0
     by_format = Counter()
 
@@ -231,6 +235,8 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
                 "Make the dataset from fewer or smaller sources, or start the lab with a larger MODELLAB_MAX_DATASET_BYTES.",
             )
         if size > STREAM_ABOVE_BYTES and entry["kind"] == "text":
+            if _spark_input is not None:
+                raise spark.input_limit()
             outcome = _read_large(entry, handle, size, out, len(files), cleaner, stats, train, val, count_text)
             if isinstance(outcome, str):
                 skipped.append({"path": entry["path"], "reason": outcome, "source": entry["source"]})
@@ -274,7 +280,12 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
             skipped.append({"path": entry["path"], "reason": f"Could not be read ({error.strerror}).", "source": entry["source"]})
             text = None
         if text is not None:
-            count_text(len(text) if text.isascii() else len(text.encode("utf-8")))
+            try:
+                count_text(len(text) if text.isascii() else len(text.encode("utf-8")))
+            except UnicodeEncodeError:
+                if _spark_input is not None:
+                    raise spark.invalid_input() from None
+                raise
             cleaned = cleaner.clean(text)
             if not cleaned and text and cleaner.steps:
                 skipped.append({"path": entry["path"], "reason": "Cleaning removed every passage of it.", "source": entry["source"]})
@@ -283,7 +294,9 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
                 text = cleaned
         if text is not None:
             # One file at a time, by the same rule as a whole dataset.
-            if "stored_rows" in entry and not cleaner.steps:
+            if _spark_input is not None:
+                _spark_input.add(text)
+            elif "stored_rows" in entry and not cleaner.steps:
                 _stored_passages(entry, train, val)
             else:
                 if "train_chars" in entry and not cleaner.steps:
@@ -299,28 +312,52 @@ def read_files(manifest: list[Entry], out: Path, progress: Progress | None = Non
             add_file(entry, len(text))
         if progress is not None:
             progress(done, len(manifest), entry["path"])
-    train_result, val_result = train.close(), val.close()
     counts = stats.result()
     counts["by_format"] = [
         {"format": fmt, "chars": chars, "share": chars / stats.chars if stats.chars else 0}
         for fmt, chars in sorted(by_format.items())
     ]
-    split_rule = None
-    if not cleaner.steps and any("stored_rows" in entry for entry in manifest):
-        split_rule = {"rule": "Retain the imported training and validation rows. Hold back the final tenth of each new document.",
-                      "unit": "document", "validation_fraction": None, "seed": None, "stored_split_rows": True}
     result = {
         "files": files,
         "skipped": skipped,
-        "train_chars": train_result["chars"],
-        "val_chars": val_result["chars"],
         "preview": preview,
         "stats": counts,
         "cleaning": cleaner.funnel(),
-        **records.describe(train_result, val_result, cleaner.recorded(), split_rule),
     }
+    if _spark_input is not None:
+        result.update(cleaning_steps=cleaner.recorded(), spark_input=_spark_input.metadata())
+    else:
+        train_result, val_result = train.close(), val.close()
+        split_rule = None
+        if not cleaner.steps and any("stored_rows" in entry for entry in manifest):
+            split_rule = {"rule": "Retain the imported training and validation rows. Hold back the final tenth of each new document.",
+                          "unit": "document", "validation_fraction": None, "seed": None, "stored_split_rows": True}
+        result.update(_record_summary(train_result, val_result, cleaner.recorded(), split_rule))
     (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
     return result
+
+
+def _record_summary(train: dict, val: dict, cleaning: list[dict], split_rule: dict | None = None) -> dict:
+    return {"train_chars": train["chars"], "val_chars": val["chars"], **records.describe(train, val, cleaning, split_rule)}
+
+
+def prepare_spark_files(manifest, out: Path, progress: Progress, *, cleaning=None) -> None:
+    """Run the ordinary extraction and cleaning loop without creating records."""
+    with spark.InputWriter(out / "spark" / "documents.jsonl") as sink:
+        read_files(manifest, out, progress, cleaning, _spark_input=sink)
+
+
+def write_spark_files(_manifest, out: Path, _progress: Progress, *, files, cleaning_steps, spark_input, engine_version) -> None:
+    """Write ordinary records only after verifying the complete Spark result."""
+    rows, receipt = spark.read_result(out / "spark" / "result", spark_input, engine_version=engine_version)
+    data = out / records.DATA_FOLDER
+    data.mkdir()
+    train, val = records.SplitWriter(data, "train"), records.SplitWriter(data, "val")
+    for doc, (train_part, val_part) in zip(files, rows, strict=True):
+        train.add(train.next_document, doc["source"], doc["path"], 0, train_part)
+        val.add(val.next_document, doc["source"], doc["path"], len(train_part), val_part)
+    result = {"processor_receipt": receipt, **_record_summary(train.close(), val.close(), cleaning_steps)}
+    (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
 
 
 def _unreadable_download(entry: Entry, error: Unreadable) -> LabError:
