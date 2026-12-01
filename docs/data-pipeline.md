@@ -21,9 +21,16 @@ dataset's **Pipeline** endpoint (`GET /api/datasets/<id>/pipeline`) shows each s
 your own dataset with its counts, sizes and an example of each file format.
 
 Open a dataset and choose **View data** to read its saved training or validation
-text in order, 512 characters at a time. On a ready tokeniser’s page, **View
-dataset as tokens** opens the same text. Choose **Tokenise this page** to see
-the pieces and their ids. For a byte-pair tokeniser, encoding a page on its own
+text in order, 512 characters at a time. For datasets with up to 100,000 characters
+across both splits, **Show all saved text** opens the complete prepared splits
+together with their character counts. **Back to pages** returns to your selected
+page. The view shows the text saved for the dataset. The original sources,
+including the Outpost library, may contain more text. For larger datasets, use
+the pages or **Export**.
+
+On a ready tokeniser’s page, **View dataset as tokens** opens the same text
+in pages. Choose **Tokenise this page** to see the pieces and their IDs.
+For a byte-pair tokeniser, encoding a page on its own
 can change the pieces at its edges. The count covers the displayed text.
 
 ## 1. Sources

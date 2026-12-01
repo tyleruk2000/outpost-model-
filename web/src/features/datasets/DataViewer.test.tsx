@@ -1,8 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
-import { fakeEventSource, fakeFetch } from "../../test/fakes";
+import { fakeEventSource, fakeFetch, type Route as FakeRoute } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { TokenisersScreen } from "../tokenisers/TokenisersScreen";
 import { DatasetsScreen } from "./DatasetsScreen";
@@ -13,9 +13,11 @@ const datasetUrl = "/api/datasets/" + dataset.id;
 const first = datasetUrl + "/data?split=train";
 const val = datasetUrl + "/data?split=val";
 const next = first + "&cursor=later";
+const showAll = "Show all saved text";
+const showPages = "Back to pages";
 function mount(path: string) {
   fakeEventSource();
-  renderWithApp(<Routes>
+  return renderWithApp(<Routes>
     <Route path="/datasets/*" element={<DatasetsScreen />} />
     <Route path="/tokenisers/*" element={<TokenisersScreen />} />
   </Routes>, { path });
@@ -41,6 +43,134 @@ it("reads saved text beyond the preview, pages in both directions and resets on 
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Dataset split" }), "val");
   expect(await screen.findByText("The validation split is empty.")).toBeVisible();
   expect(screen.queryByText("A🌙BCD")).not.toBeInTheDocument();
+});
+
+it("opens both complete saved splits on request and returns to the same validation page", async () => {
+  const trainingPage = "A🌙".repeat(256);
+  const trainingTail = "\n\nTraining tail ";
+  const validationPage = "e\u0301".repeat(256);
+  const validationTail = "\nHeld back 🌧";
+  const fetch = fakeFetch({
+    [datasetUrl]: { body: { ...dataset, train_chars: 528, val_chars: 524,
+      sources: [{ type: "outpost_mcp", label: "Diary passage", files: 1, chars: 1052 }],
+    } },
+    [first]: { body: { start: 0, text: trainingPage, next: "later" } },
+    [next]: { body: { start: 512, text: trainingTail, next: null } },
+    [val]: { body: { start: 0, text: validationPage, next: "validation+/=" } },
+    [val + "&cursor=validation%2B%2F%3D"]: { body: { start: 512, text: validationTail, next: null } },
+  });
+  mount("/datasets/" + dataset.id + "?view=data");
+  const show = await screen.findByRole("button", { name: showAll });
+  expect((await screen.findByLabelText("Saved text on this page")).textContent).toBe(trainingPage);
+  expect(fetch.mock.calls.filter(([url]) => String(url).startsWith(datasetUrl + "/data?")).map(([url]) => url)).toEqual([first]);
+  const split = screen.getByRole("combobox", { name: "Dataset split" });
+  await userEvent.selectOptions(split, "val");
+  const nextPage = screen.getByRole("button", { name: "Next page" });
+  await waitFor(() => expect(nextPage).toBeEnabled());
+  await userEvent.click(nextPage);
+  await waitFor(() => expect(screen.getByLabelText("Saved text on this page").textContent).toBe(validationTail));
+  show.focus();
+  await userEvent.keyboard("{Enter}");
+  const training = await screen.findByRole("region", { name: "Training text" });
+  const validation = screen.getByRole("region", { name: "Validation text" });
+  expect(within(training).getByLabelText("All saved training text").textContent).toBe(trainingPage + trainingTail);
+  expect(within(validation).getByLabelText("All saved validation text").textContent).toBe(validationPage + validationTail);
+  expect(training).toHaveTextContent("528 characters");
+  expect(validation).toHaveTextContent("524 characters");
+  expect(within(training).getByText(/supplies practice examples/i)).toBeVisible();
+  expect(within(validation).getByText(/held back to check/i)).toBeVisible();
+  expect(within(training).getByRole("button", { name: "Help with Training text" })).toBeVisible();
+  const validationHelp = within(validation).getByRole("button", { name: "Help with Validation text" });
+  await userEvent.click(validationHelp);
+  expect(within(validation).getByRole("region", { name: "About Validation text" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByText(/the Outpost library may contain more passages/i)).toBeVisible();
+  expect(screen.queryByRole("combobox", { name: "Dataset split" })).not.toBeInTheDocument();
+  screen.getByRole("button", { name: showPages }).focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: showAll })).toHaveFocus();
+  expect(screen.getByRole("combobox", { name: "Dataset split" })).toHaveValue("val");
+  expect(screen.getByLabelText("Saved text on this page").textContent).toBe(validationTail);
+});
+
+it("withholds both saved splits when a later page fails and runs the combined read again on retry", async () => {
+  let available = false;
+  const trainingPage = "a".repeat(512);
+  fakeFetch({
+    [datasetUrl]: { body: { ...dataset, train_chars: 513, val_chars: 0 } },
+    [first]: { body: { start: 0, text: trainingPage, next: "later" } },
+    [next]: () => available
+      ? { body: { start: 512, text: "b", next: null } }
+      : { status: 409, body: { error: { code: "data_page_changed", message: "This page no longer matches the saved split." } } },
+    [val]: { body: { start: 0, text: "", next: null } },
+  });
+  mount("/datasets/" + dataset.id + "?view=data");
+  await userEvent.click(await screen.findByRole("button", { name: showAll }));
+  const viewer = within(screen.getByRole("region", { name: "Saved dataset text" }));
+  const failure = await viewer.findByRole("alert");
+  expect(failure).toHaveTextContent("This page no longer matches the saved split.");
+  expect(screen.queryByRole("region", { name: "Training text" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Validation text" })).not.toBeInTheDocument();
+  available = true;
+  await userEvent.click(within(failure).getByRole("button", { name: "Try again" }));
+  expect((await screen.findByLabelText("All saved training text")).textContent).toBe(trainingPage + "b");
+  expect(screen.getByRole("region", { name: "Validation text" })).toHaveTextContent("The validation split is empty.");
+});
+
+it.each([
+  { reason: "an early end", page: { start: 512, text: "b", next: null } },
+  { reason: "an unexpected offset", page: { start: 511, text: "bb", next: null } },
+  { reason: "a repeated cursor", page: { start: 512, text: "b".repeat(512), next: "later" } },
+])("refuses a page sequence with $reason", async ({ reason, page }) => {
+  const fetch = fakeFetch({
+    [datasetUrl]: { body: { ...dataset, train_chars: reason === "a repeated cursor" ? 1025 : 514, val_chars: 0 } },
+    [first]: { body: { start: 0, text: "a".repeat(512), next: "later" } },
+    [next]: { body: page },
+  });
+  mount("/datasets/" + dataset.id + "?view=data");
+  await userEvent.click(await screen.findByRole("button", { name: showAll }));
+  const viewer = within(screen.getByRole("region", { name: "Saved dataset text" }));
+  expect(await viewer.findByRole("alert")).toHaveTextContent(/could not verify the complete saved text/i);
+  expect(screen.queryByLabelText("All saved training text")).not.toBeInTheDocument();
+  expect(fetch.mock.calls.filter(([url]) => url === next)).toHaveLength(1);
+});
+
+it.each(["close", "leave the dataset"] as const)("cancels the in-flight combined read when you %s", async (action) => {
+  let signal: AbortSignal | null | undefined;
+  let finish: ((value: FakeRoute) => void) | undefined;
+  const fetch = fakeFetch({
+    [datasetUrl]: { body: { ...dataset, train_chars: 513, val_chars: 0 } },
+    [first]: { body: { start: 0, text: "a".repeat(512), next: "later" } },
+    [next]: init => {
+      signal = init?.signal;
+      return new Promise<FakeRoute>(resolve => { finish = resolve; });
+    },
+    [val]: { body: { start: 0, text: "", next: null } },
+  });
+  const view = mount("/datasets/" + dataset.id + "?view=data");
+  await userEvent.click(await screen.findByRole("button", { name: showAll }));
+  expect(await screen.findByText(/reading saved text.*512 of 513 characters/i)).toBeVisible();
+  expect(signal?.aborted).toBe(false);
+  if (action === "close") await userEvent.click(screen.getByRole("button", { name: showPages }));
+  else view.unmount();
+  expect(signal?.aborted).toBe(true);
+  await act(async () => { finish?.({ body: { start: 512, text: "b", next: null } }); });
+  expect(fetch.mock.calls.some(([url]) => url === val)).toBe(false);
+});
+
+it("keeps normal pages and Export for datasets above the combined view limit", async () => {
+  const fetch = fakeFetch({
+    [datasetUrl]: { body: { ...dataset, train_chars: 100_000, val_chars: 1 } },
+    [first]: { body: { start: 0, text: "a".repeat(512), next: "later" } },
+  });
+  mount("/datasets/" + dataset.id + "?view=data");
+  expect(await screen.findByText(/whole view can show up to 100,000 characters/i)).toBeVisible();
+  expect(screen.queryByRole("button", { name: showAll })).not.toBeInTheDocument();
+  expect((await screen.findByLabelText("Saved text on this page")).textContent).toBe("a".repeat(512));
+  expect(screen.getByRole("button", { name: "Next page" })).toBeEnabled();
+  expect(screen.getByRole("link", { name: "Export" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "open Export" })).toHaveAttribute("href", `/datasets/${dataset.id}?view=export`);
+  expect(fetch.mock.calls.filter(([url]) => String(url).startsWith(datasetUrl + "/data?")).map(([url]) => url)).toEqual([first]);
 });
 
 it("shows the saved reader’s unavailable message and can retry", async () => {
@@ -78,6 +208,7 @@ it("uses the open tokeniser only on request and clears its pieces when the page 
   expect(calls.mock.calls.some(([path]) => path === originFirst)).toBe(false);
   await userEvent.click(open);
   expect(await screen.findByText("ab", { selector: "pre" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: showAll })).not.toBeInTheDocument();
   expect(screen.getByText(/this character tokeniser gives each character on the page/i)).toBeVisible();
   expect(encoded).not.toContain("ab");
   await userEvent.click(screen.getByRole("button", { name: "Tokenise this page" }));

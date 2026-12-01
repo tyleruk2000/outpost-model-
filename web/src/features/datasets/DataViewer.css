@@ -62,6 +62,14 @@
   color: var(--ink-1);
 }
 .data-viewer__buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.data-viewer__pages:not([hidden]),
+.data-viewer__all-text:not([hidden]) { display: contents; }
+.data-viewer__all-splits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
 .data-viewer__text,
 .data-viewer__pieces {
   min-inline-size: 0;

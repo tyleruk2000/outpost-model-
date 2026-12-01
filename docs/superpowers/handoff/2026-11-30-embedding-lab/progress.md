@@ -1520,3 +1520,33 @@ ZIP release verification: final full server gate passed 3215 tests with 9 skips;
 
 
 ZIP release deployed successfully at a83b3ce1b83d9a3d5557971c89e52baa8560fcac (feature commit 8d96f2e), PID35112, http://192.168.1.232:8321. The deployment verified committed source against the tested build, checked idle state and retained the original data directory/access settings. Datasets, Settings and data-pipeline guide returned 200 on localhost and LAN; the new archive endpoint returns its expected missing-upload error without creating data. Existing dataset/tokeniser/run ID sets match the pre-restart inventory (one of each), and network access still requires no token as requested. Feature and backlog commits pushed to main. Only the unrelated existing draft and automatic interaction audit remain outside commits; no Outpost changes.
+
+1 December, combined saved text quick win (lab-024): owner explicitly chose all
+saved dataset text together. Read-only inspection of Radio Outpost found six MCP
+passages, 1,888 training characters and 217 validation characters; traversing all
+four training pages and one validation page matched those totals. No text was
+missing from the existing reader. Original Outpost documents/library are outside
+this dataset's saved scope.
+
+Implemented on request: Show all saved text reads both complete prepared splits,
+verifies Unicode page offsets/counts and terminal cursors, and preserves the
+original selected split/page. Cancellation, retry, empty splits and an explained
+100,000-character whole-view bound with Export fallback are covered. The new
+view reuses the existing training/validation explanations and help. Root reviewed
+the separate implementer's changes, checked the server's actual page/cursor
+contract, and requested the help reuse before acceptance. No new server API or
+owner data writes. README and data-pipeline guide updated.
+
+Final verification: 1,446 web tests across 121 files, typecheck and browser
+production build pass. Two real Chromium journeys pass (complete Unicode split
+contents and return to the selected page; existing paged tokeniser flow).
+Desktop 1440 dark and 390 light screenshots inspected, with no horizontal page
+overflow. Documentation/guide checks: 23 pass. Backend code is unchanged from
+the preceding 3,215-test server gate. Evidence logs are
+/private/tmp/modellab-combined-web.log and
+/private/tmp/modellab-combined-browser.log. Pre-update owner inventory remains
+one dataset, one tokeniser and one run. Deployment verification follows.
+
+RAG discussion does not expand implementation scope: lab-djc.3-.6 remain
+deferred. Suggested next scoped lesson is local notes -> retrieved passages ->
+exact model input -> actual answer before tuning comparisons or Notion sync.

@@ -152,7 +152,7 @@ flowchart LR
 
 | What you want to understand | Try this |
 | --- | --- |
-| What was actually saved? | Open a dataset's **View data** tab. Browse the training text and the held-back validation text. Creating a dataset prepares examples; it does not train a model. |
+| What was actually saved? | Open a dataset's **View data** tab. Browse the training text and the held-back validation text. Choose **Show all saved text** to read both together for datasets up to 100,000 characters. |
 | Why are tokens sometimes letters? | Start with **Learning path → Text and tokenisation → Run lesson**. Follow the real pair counts and joins, then compare `hello` and `heloo` with Character and Byte-pair. On a saved tokeniser, edit **Try it**. Character tokenisers use individual characters; byte-pair tokenisers can join frequent pieces. **View dataset as tokens** uses that tokeniser on a page of the saved text. |
 | What does “parameters” mean? | Read the definition beside the count on **Train**, then follow **What are parameters?** to a diagram showing how adjustable numbers change a calculation. The guide links to actual saved weights. |
 | What are layers, and what changes during training? | Open **Model microscope → Architecture** for a saved model. Follow its actual layers, open a component and inspect its named arrays. **Training data and targets** shows the real input/answer pairs. **Train** also has an illustrative preview before a model exists. |

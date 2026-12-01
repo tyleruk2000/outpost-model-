@@ -11,6 +11,7 @@ import {
   displayPiece, documentLabel, pieceIsPartial,
   type EncodedOriginPick, type InputSpan, type RuleIndex, type SourceExcerpt, type SourcePage, type SourceSplit,
 } from "../tokenisers/tokeniserOriginModel";
+import { AllSavedText } from "./AllSavedText";
 import { DatasetSplitHelp, splitMeaning } from "./DatasetTeaching";
 import "./DataViewer.css";
 
@@ -190,12 +191,11 @@ function SplitPages({ datasetId, split, tokeniser, origin }: ViewerProps & { spl
   </>;
 }
 
-export function DataViewer({ datasetId, tokeniser, origin }: ViewerProps) {
+export function DataViewer({ datasetId, tokeniser, origin, dataset }: ViewerProps & { dataset?: DatasetInfo }) {
   const [split, setSplit] = useState<SourceSplit>("train");
   const splitId = useId();
   const meaningId = useId();
-  return <section className="section data-viewer" aria-label="Saved dataset text">
-    <h2 className="section__title">Saved dataset text</h2>
+  const pages = <>
     <div className="field">
       <div className="context-help-row">
         <label className="field__label" htmlFor={splitId}>Dataset split</label>
@@ -217,6 +217,10 @@ export function DataViewer({ datasetId, tokeniser, origin }: ViewerProps) {
     <p className="section__note">Browsing either split leaves the model unchanged.
       Encoding with the chosen tokeniser turns the saved text into token IDs.</p>
     <SplitPages key={`${datasetId}/${split}`} datasetId={datasetId} split={split} tokeniser={tokeniser} origin={origin} />
+  </>;
+  return <section className="section data-viewer" aria-label="Saved dataset text">
+    <h2 className="section__title">Saved dataset text</h2>
+    {dataset && !origin ? <AllSavedText key={dataset.id} dataset={dataset}>{pages}</AllSavedText> : pages}
   </section>;
 }
 

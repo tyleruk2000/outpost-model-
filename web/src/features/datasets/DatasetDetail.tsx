@@ -81,7 +81,7 @@ function DetailBody({ info }: { info: DatasetInfo }) {
           to={name === "Overview" ? { search: "" } : { search: `?view=${viewKey(name)}` }}>{name}</Link>)}
       </nav>
       {view === "Overview" && <Overview dataset={info} />}
-      {view === "View data" && <DataViewer datasetId={info.id} />}
+      {view === "View data" && <DataViewer datasetId={info.id} dataset={info} />}
       {view === "Statistics" && <Stats dataset={info} />}
       {view === "Pipeline" && <Pipeline dataset={info} />}
       {view === "Export" && <DatasetExport dataset={info} />}
