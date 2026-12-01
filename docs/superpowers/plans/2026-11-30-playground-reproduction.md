@@ -164,7 +164,7 @@ They can land independently once their file owners release their paths.
   The basic lesson prints a compact interpretation with a Guide link to
   deeper output fields. No new server operation is required.
 
-- [ ] **Write failing lifecycle checks.** `test_lifecycle_reproduces_saved_comparison`
+- [x] **Write failing lifecycle checks.** `test_lifecycle_reproduces_saved_comparison`
   asserts new sample dataset/char tokeniser IDs, ready statuses, genuine
   checkpoint steps `[0, 12, 24]`, selected prompt `Water`, same retained
   inputs and saved API results. Add `test_lifecycle_reports_missing_step_without_evidence_file`
@@ -174,9 +174,9 @@ They can land independently once their file owners release their paths.
   a path mismatch. Add a browser assertion
   that the trained result can be linked back to the fixed inputs and
   the terminal recipe from the correct screens.
-- [ ] **Run red.** From `server/`, `uv run pytest tests/test_lifecycle_example.py -q`.
+- [x] **Run red.** From `server/`, `uv run pytest tests/test_lifecycle_example.py -q`.
   Check that the harness shows the missing main entry point and outputs.
-- [ ] **Implement the first complete terminal lifecycle.** Start a previously
+- [x] **Implement the first complete terminal lifecycle.** Start a previously
   installed, already-built lab from checkout root in Terminal 1 with
   `practice="$(mktemp -d)"`, print its path, then use
   `MODELLAB_DATA="$practice" PORT=18321 uv run --project server --offline --no-sync python -m modellab`.
@@ -195,15 +195,22 @@ They can land independently once their file owners release their paths.
   server's temporary folder. Link verified standalone examples to ordinary
   learning tasks and supply exact API entry points for estimate, normal
   training and the paired experiment from the audit.
-- [ ] **Connect visuals and instructions.** On Datasets follow source record,
+- [x] **Connect visuals and instructions.** On Datasets follow source record,
   counts and splits. On Tokenisers re-use pair bars and exact source evidence.
   On Train/Runs highlight `0 → 12 → 24` and show what is fixed and measured.
   For paired runs show fixed inputs, one chosen change and the real two-arm
   result. Put exact terminal and practical-use text behind disclosures.
-- [ ] **Run green and independently review.** Use the red command, then run
+- [x] **Run green and independently review.** Use the red command, then run
   the exact published command against a private lab and inspect its output.
   Verify the matching browser journeys, common gates and affected guide links.
   Use the controller for the scoped checkpoint.
+
+Batch 2 completed with independent CLI/UI review and the combined release
+checks recorded in `../handoff/2026-11-30-embedding-lab/spark-manual-delta-release-qa.md`.
+The published start command includes guarded temporary-folder creation,
+canonical paths and explicit loopback mode; use the full learner guide rather
+than the abbreviated prototype above. ZIP export is its own tested command
+lesson linked from the workflow.
 
 ## Batch 3. Reproduce inference and numerical inspection
 

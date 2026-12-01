@@ -288,6 +288,33 @@ export interface DatasetSearchResult {
 /** Whether a dataset can be trained on yet: `datasets/store.py` `Status`. */
 export type DatasetStatus = "ready" | "building" | "failed";
 
+export type DatasetProcessor = "python" | "spark";
+
+/** The checked v1 receipt saved for a successful Spark split. */
+export interface SparkDatasetReceipt {
+  schema_version: 1;
+  engine: "spark";
+  engine_version: string;
+  documents: number;
+  train_chars: number;
+  validation_chars: number;
+  elapsed_seconds: number;
+  source_sha256: string;
+  output_sha256: string;
+}
+
+/** GET /api/datasets/processors checks installation files without running Spark. */
+export interface DatasetProcessors {
+  default: "python";
+  python: { available: true };
+  spark: {
+    available: boolean;
+    reason: "platform_unsupported" | "not_configured" | "runtime_incomplete" | null;
+    source_types: DatasetSource["type"][];
+    limits: { documents: number; document_utf8_bytes: number; total_utf8_bytes: number };
+  };
+}
+
 /** `datasets/store.py` `DatasetInfo`: `GET /api/datasets`, `GET /api/datasets/{id}`. */
 export interface DatasetInfo {
   source_availability?: { connected: boolean; message?: string; hint?: string };
@@ -314,6 +341,9 @@ export interface DatasetInfo {
   status?: DatasetStatus;
   /** Why building failed, when the status is "failed". */
   error?: ErrorInfo | null;
+  /** Omitted by older datasets, which used Python. */
+  processor?: DatasetProcessor;
+  processor_receipt?: SparkDatasetReceipt | null;
 }
 
 /** The fields accepted by datasets/sources.py, in the order to gather them. */
@@ -355,6 +385,7 @@ export interface NewDataset {
   private?: boolean;
   cleaning?: DatasetCleaningStep[];
   source_dir?: string | null;
+  processor?: DatasetProcessor;
 }
 
 /** `GET /api/datasets/default-source`. */

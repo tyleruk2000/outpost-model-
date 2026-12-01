@@ -214,8 +214,10 @@ describe("Train", () => {
     renderTrain();
     const choice = await screen.findByLabelText("Model kind");
     expect(choice).toHaveValue("gpt");
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
     await user.selectOptions(choice, "embedding");
     expect(await screen.findByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+    expect(screen.queryByText("Practise this workflow in Terminal")).not.toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Guided experiments" }));
     expect(screen.queryByRole("heading", { name: "Train a scratch encoder" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Model kind")).not.toBeInTheDocument();

@@ -576,6 +576,10 @@ A text file with a separate JSON value on each line. The lab reads lines contain
 The vector a token offers to be matched against queries in attention: "what do I
 contain?". See [attention](concepts/attention.md).
 
+### JAR
+
+A Java archive: a file that packages Java-compatible code and resources. The optional Delta Lake exercise installs pinned JARs explicitly, then uses those local files when it runs. See [the Delta lesson](delta-lake.md).
+
 ### JVM (Java virtual machine)
 
 The program that runs Java-compatible code. Spark’s execution engine uses a JVM, including when its instructions come from a PySpark program. See [data platforms](real-world/data-platforms.md).
@@ -1053,6 +1057,21 @@ Dividing a tensor operation, such as a large matrix multiplication, across devic
 An application where you type commands and read their output. Shell commands
 can start Python, which then executes a saved `.py` file. A Terminal command
 and Python code belong in different places. See [development setup](../CONTRIBUTING.md#set-up).
+
+### HTTP request
+
+A message from a client programme to a server, asking it to read information
+or perform an operation. In the local terminal lesson both programmes run on
+the same computer. A response reports what the server returned; a missing
+response does not prove a requested operation never happened. See
+[running the training lesson](run-a-training-lesson.md).
+
+### Shell
+
+The programme inside a Terminal that interprets commands such as `cd` and
+starts other programmes. Each shell has its own variables, so setting
+`practice` in one Terminal window does not set it in another. See
+[running the training lesson](run-a-training-lesson.md).
 
 ### Test set
 

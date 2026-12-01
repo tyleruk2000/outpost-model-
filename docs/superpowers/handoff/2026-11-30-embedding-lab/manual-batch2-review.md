@@ -1,0 +1,53 @@
+# Independent review of the Batch 2 screens and learner guides
+
+Base `8f50c1331876cfe1b1ed473f1b148da1e831ca6a`. UI patch SHA-256 `c51fe96495f1ebdf432b90955bb397c23abecb56e4acc8218cff71f924d8df70`; docs patch SHA-256 `3ebfe7b6da0a931ea2bd663819cd0c8aea4667a0139575bea1acf9e13c1f07bd`. Both hashes matched and both patches passed `git apply --check --reverse` on the reviewed workspace. `git diff --check` exited zero. Review only, with no source edits, new training or access to the owner's running app or data.
+
+## Critical
+
+1. **A practice-folder creation error can start a lab on the owner's real data.** `docs/run-a-training-lesson.md:58–60` and `web/src/components/RunTrainingByHand.tsx:26–28`. A failing `mktemp` leaves `practice` empty, but the next two commands still print an empty path and start `uv`. `server/modellab/config.py:22–30` deliberately treats an empty `MODELLAB_DATA` the same as an unset value and selects `<repo>/data`. The app performs storage recovery during creation and starts queued training and the download scheduler during startup (`server/modellab/app.py:181–189,230–235`). The lesson client's later directory and catalogue checks cannot stop the server from starting against that directory. I ran the unchanged published block in `/bin/bash` and `/bin/zsh` with `TMPDIR=/dev/null/does-not-exist` and an inert `uv` function. In both, `mktemp` failed, the stub was called with an empty `MODELLAB_DATA`, and the block exited 0. Guard server startup on successful creation and a nonempty practice path. Keep the guide and copied commands identical and regression-check the failed directory case with an inert stub, without starting a lab.
+
+## Important
+
+1. **The follow-on lesson's path check can incorrectly stop the ordinary Mac workflow.** `docs/manual-training-requests.md:113–116`, with the path printed by `docs/run-a-training-lesson.md:58–59` and `web/src/components/RunTrainingByHand.tsx:26–27`. A standard macOS `TMPDIR` starts `/var/folders/…`; `/var` resolves to `/private/var` and the fallback `/tmp` resolves to `/private/tmp`. The lab intentionally canonicalises paths using `Path.resolve()` (`server/modellab/config.py:27–30`), and `/api/system` returns that spelling (`server/modellab/app.py:85`). Following the instruction to stop when the paths differ can incorrectly stop learners with a correct server. I confirmed both aliases on this Mac. The recorded request fixture used the already canonical `/private/tmp/Model lab manual requests …`, so its successful run does not cover this. Canonicalise the successful new directory before printing it in both copies of the server block, and give learners who already have a server a concrete way to compare canonical paths, for example `cd "$practice" && pwd -P` in a subshell.
+
+## Verified behaviour
+
+- The panel uses native closed-by-default `details`/`summary`. The content is local data and opens without fetch, EventSource or a new write. Newly mounted content offers independent named clipboard buttons, selectable code on refusal, and a nested first-time setup. The collection test compares both visible code and clipboard to the guide's first three exact shell fences.
+- Read the 12-file focused test log (192 passing tests) and production build log. The underlying Chromium script checks focus and Enter/Space, real clipboard equality, width and horizontal scroll at 1,440 and 390 px in both themes, and no request during interaction. It checks 15 real or generic routes at 390 px for one closed panel, the encoder Train exclusion and guide, source and heading destinations. Its log corroborates these checks. The desktop capture matches the shared panel and shows the primary action first.
+- Dataset tabs have a single owner. The guided training, normal Train, GPT run, Compare and Experiment wiring avoid duplicate panels. Encoder gate tests cover Run, Compare and Experiment as well as Train. Loading, empty and error returns survive. The stage prose correctly distinguishes editable byte-pair fitting, saved Character fitting, comparison between saved steps, comparison between separate runs and the evidence record's purpose.
+- With a canonical practice path, guide instructions agree with the actual checked-in lifecycle: real saved sample and training/validation evidence, a separate temporary byte-pair fitting, saved Character tokeniser, actual steps 0/12/24, and prompt `Water`. Source and guide catalogue registrations work through existing local routes. Browser evidence follows the named controls, compares the full response to `lesson.json`, and shows shared inputs and next-piece chances.
+- Independently compared all five current manual-guide shell fences to both the extracted-block and execution receipts. They match byte for byte and all completed with exit code 0. The saved API responses show a CPU estimate of 107,840 parameters, and ordinary plus paired real GPT runs finished update 24 with checkpoints 12 and 24. The two saved paired configs differ only by `use_mlp`. These figures belong to that fixture and the guide makes no universal improvement claim.
+
+## Deferred and outside this review
+
+- Terminal ZIP export is still outside the narrower Batch 2A scope and the Batch 2B UI brief. The broader playground plan records a ZIP read, so keep hands-on export open in the overall programme until a verified recipe exists. The export tab panel correctly explains the distinct outputs.
+- The underlying CLI was reviewed and committed at `8f50c13`; I checked its interface and emitted evidence for the two guides and did not repeat its implementation review.
+- No full gate rerun, new training, genuine mobile device or second operating system was necessary for this review. The supplied Chromium and receipt checks were read directly. Fresh release gates and rechecking the corrected literal command remain with the controller.
+
+## Verdicts
+
+**Spec:** Changes required. The panel and guide correctly describe their sample workflow in the successful case, but the copied starter can violate the requirement for a separate practice lab on folder creation failure.
+
+**Quality:** Changes required. Guard startup and eliminate the canonical-path mismatch before merging. The native panel, route placement and successful-command/browser evidence otherwise support approval.
+
+## Correction 1 rereview
+
+Reviewed the frozen 27-file UI and guide patch `fdc9406a38548fecd3cbbfaa0f9437fc2fdc36a0769c6383b1ad6f8c3d382ca0` and the correction with both export links `a0119e0ece4e938e5ea66389c39822e66a472b9ced6541bc1478eee83b64891b`. Both passed reverse apply. All 27 current files match their recorded Git blobs and SHA-256 hashes. The worktree whitespace check also passed.
+
+- **Practice isolation is resolved.** The exact shared server block gates invocation on successful temporary creation, a nonempty result, and physical path resolution. Failure prints a diagnostic and returns nonzero. I reran the published block with an inert `uv` in Bash and Zsh. A real creation error, a successful empty response and a path resolution failure each exited 1 and made zero stub calls in both shells.
+- **The Mac path issue is resolved.** The same check used a directory alias, spaces and an apostrophe. The printed path, `MODELLAB_DATA` delivered to the stub, and the corrected manual guide's physical-path check all agreed in both shells. With an empty `practice`, the follow-on check printed nothing and returned nonzero. Loopback, offline, one-thread and network-off options remained exact. All five manual-training shell fences still match the executed receipts byte for byte.
+- **Direct regressions passed.** Read the refreshed 38 focused panel/datasets/Markdown and five guide-content test results, production build and browser checks. They exercise both themes at 1,440 and 390 px, exact copied commands, keyboard scrolling within the pane, no page-width overflow and zero opening-time requests. The new export links from the dataset panel and the main guide reached the export guide by keyboard at 390 px without writes.
+
+**Corrected Panel and two guides, spec:** Pass. **Quality:** Pass. The two blocking findings are closed. No new release or full-suite claim is made by this rereview.
+
+## Narrow terminal export completion
+
+Reviewed the export guide patch `9807cf32ebe3e3bf18183543aad4b846997b684ec8bf5eacfd91bf1f9d84c12c`, its catalogue slot and pipeline link. The patch hash matched and reverse apply passed. The separately registered Spark guide remains outside this review.
+
+- The guide uses the existing local export route with an explicit, empty JSON options body, only after verifying the practice data directory, network-off state, real dataset ID and its non-private flag. It writes a new path exclusively. The recipe covers where to run it, what the resulting files contain and how they differ from lesson evidence, saved tokeniser and model checkpoints.
+- The checked-in guide's Python block exactly equals the executed disposable script. Both published shell blocks exactly equal the saved execution commands. Both exited 0 with empty error output.
+- Read the actual 35,490-byte ZIP from the disposable exercise. It has the eight expected members and passes ZIP CRC validation. Verified its archived text count and SHA-256 directly against the saved dataset split fields in `lesson.json`. Training is 17,802 code points with digest `71b47e5c3bff46049291c8c65ea141d79f4b35b4a72708bb0a72245f323a5a6a`, and validation is 1,977 with `df8220548596913c4c18e000677ba8f96168825ad472727bda08bbe7b86aeb86`. Both JSONL splits contain `chars`, `doc`, `doc_index`, `position`, `source` and `text`. I repeated the existing-file refusal with a Python audit hook that would fail on any socket operation. The script refused first and the ZIP digest remained `5727bdb3fd85866e03955e8c457ebc9a0b2e05da565cf275bf132ba9b85fb4a8`.
+- Minor wording at `docs/data-pipeline.md:330`: the lesson lists the record files and reads text and export metadata. It does not open the contents of a JSONL or Parquet file, so “reads its saved text and lists its record files” is more exact.
+- Minor optional cleanup at `docs/export-a-dataset-by-hand.md:134–137`: copying the `rm` in a different shell where `practice` is unset expands its operand to `/dataset.zip`. The documented workflow sets `practice`, but pointing to file-manager cleanup or guarding against the missing variable would avoid an unintended target if the learner changes windows.
+
+**Export guide, spec:** Pass. The direct loopback ZIP recipe and read complete the previously deferred terminal export path. **Quality:** Pass with two minor documentation refinements above. No new training, live application access or owner-data change was part of verification.

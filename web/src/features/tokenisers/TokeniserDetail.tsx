@@ -9,6 +9,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../api/client";
 import type { DatasetInfo, TokeniserInfo } from "../../api/types";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
@@ -231,6 +232,7 @@ export function TokeniserDetail() {
       }
     >
       {content}
+      {tokeniser.isSuccess && <RunTrainingByHand stage="tokens" />}
       {type === "bpe" ? (
         <div className="explain-pair">
           <ExplainPanel topic="tokens_bpe" />

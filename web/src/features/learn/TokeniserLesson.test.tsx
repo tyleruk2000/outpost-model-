@@ -58,6 +58,7 @@ it("links a lower-ranked pair to its exact practice bytes and replays measured f
   const panel = within(screen.getByRole("region", { name: "Build two tokenisers" }));
   await user.clear(panel.getByRole("textbox", { name: "Practice text" }));
   await user.type(panel.getByRole("textbox", { name: "Practice text" }), "aaa aaa");
+  expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   await user.click(panel.getByRole("button", { name: "Run lesson" }));
 
   const slider = await panel.findByRole("slider", { name: "Fitting step" });

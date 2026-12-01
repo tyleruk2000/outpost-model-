@@ -20,7 +20,7 @@ export function BuildProgress({ id }: { id: string }) {
   }, { onResync: () => setProgress(null) });
   return <section className="section" aria-labelledby="build-title">
     <h2 className="section__title" id="build-title">Building the dataset</h2>
-    {progress ? <p>
+    {progress?.stage === "spark" ? <p>{progress.label ?? "Preparing text with local Spark."}</p> : progress ? <p>
       {progress.label && <>{progress.label} · </>}{formatCount(progress.done)}
       {progress.total != null && <> of {formatCount(progress.total)}</>} {progressUnits[progress.stage] ?? progress.stage}
     </p> : <p>Waiting for the next progress update.</p>}

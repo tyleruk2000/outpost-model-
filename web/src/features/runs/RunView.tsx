@@ -11,6 +11,7 @@ import { memo, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { RunStepRow } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel, useExplainTitle } from "../../components/ExplainPanel";
 import { formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
@@ -227,6 +228,7 @@ export function RunView() {
         <FitSummary evidence={evidence} />
       </section>}
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
+      {info.kind === "gpt" && <RunTrainingByHand key={`terminal-${info.id}`} stage={lesson ? "comparison" : "training"} />}
       {refetchError}
       {body}
       <RunSection title="Hardware" topic={encoder ? undefined : "hardware"}>

@@ -64,6 +64,7 @@ describe("Tokenisers list", () => {
     fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [dataset] } });
     renderAt("/tokenisers");
     expect(await screen.findByRole("heading", { name: "No tokenisers yet" })).toBeInTheDocument();
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   });
 
   it("shows the server's error", async () => {
@@ -215,6 +216,7 @@ describe("Tokeniser detail", () => {
     renderAt("/tokenisers/cccccccccccc");
     const box = await screen.findByRole("textbox", { name: "Text to tokenise" });
     expect(box).toHaveValue("Being ready is not the same as being afraid.");
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
     expect(screen.getByText("Starter sentence adapted from the linked dataset’s preview.")).toBeVisible();
     await waitFor(() => expect(encodeBodies).toContain("Being ready is not the same as being afraid."));
 

@@ -101,6 +101,7 @@ describe("Compare runs", () => {
       .toHaveAttribute("href", `/embeddings/evaluate?run=${B}&step=24`);
     expect(screen.queryByRole("region", { name: "Loss" })).not.toBeInTheDocument();
     expect(fetch.mock.calls.every(([input]) => !String(input).endsWith("/losses"))).toBe(true);
+    expect(screen.queryByText("Practise this workflow in Terminal")).not.toBeInTheDocument();
   });
 
   it("says it is loading", () => {
@@ -134,6 +135,7 @@ describe("Compare runs", () => {
     renderAt(`/runs/compare?ids=${A},${B}`);
     await screen.findByRole("region", { name: "Loss" });
     await waitFor(() => expect(document.querySelectorAll("path[data-series]")).toHaveLength(4));
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
     const paths = fetch.mock.calls.map(([input]) => String(input));
     expect(paths).toContain(`/api/runs/${A}/losses`);
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);

@@ -1,5 +1,11 @@
 # The guided experiments, measured
 
+**Run a small pair yourself:** [the manual request lesson](manual-training-requests.md)
+shows the exact JSON and Terminal command for a 24-update pair. It explains
+where the request runs, what stays fixed and how to find the two saved runs.
+Those short runs produce their own measurements; the longer calibration
+results below belong to the recipes described here.
+
 Each guided experiment on the Train screen trains two runs that differ in one thing
 and tells the learner what to look for. This page records what actually happened when
 every experiment was run, so that what the lab says is what a learner will see. The

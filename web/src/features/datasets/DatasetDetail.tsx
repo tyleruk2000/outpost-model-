@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { DatasetInfo } from "../../api/types";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { charCount, formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
@@ -90,6 +91,7 @@ function DetailBody({ info }: { info: DatasetInfo }) {
         </>}
       </div>}
     <DatasetActions dataset={info} />
+    {datasetIsReady(info) && view !== "Pipeline" && view !== "Export" && <RunTrainingByHand stage="data" />}
   </>;
 }
 

@@ -205,6 +205,7 @@ describe("Run view", () => {
     expect(teaching).not.toHaveTextContent(/next token|warm-up|writes a sample|three lines/i);
     expect(screen.getByRole("heading", { name: "Hardware" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Inspect encoder at update 0" })).toBeVisible();
+    expect(screen.queryByText("Practise this workflow in Terminal")).not.toBeInTheDocument();
   });
 
   it.each([false, true])("keeps archived charts and requires restoration for training (connected %s)", async (connected) => {
@@ -231,6 +232,7 @@ describe("Run view", () => {
     fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ config: { ...run().config, use_causal_mask: false, use_layer_norm: false } }) }, "/api/kinds": { body: kinds } }));
     renderAt(`/runs/${RUN_ID}`);
     expect(await screen.findByText(/Built with parts removed: No causal mask, No layer norm/)).toBeInTheDocument();
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   });
 
   it("says it is loading", () => {

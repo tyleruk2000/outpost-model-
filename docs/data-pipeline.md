@@ -1,5 +1,10 @@
 # The data pipeline
 
+**Run it yourself:** the [two-Terminal lesson](run-a-training-lesson.md)
+creates a separate sample dataset through the real application, reads its
+saved training and validation text, and carries it through to a trained model.
+It shows which programme does each step and where the files are saved.
+
 There is no single standard format for training data, but real training pipelines share
 one shape, and the lab now has it:
 
@@ -318,3 +323,10 @@ JSON lines, one conversation a line as a list of `messages` (`{"role": "user", "
 [chat template](https://huggingface.co/docs/transformers/main/en/chat_templating). The
 lab reads conversations from Hub datasets as plain text today (a turn a line, as `role:
 content`); real chat data and templates are built in the tuning lab.
+
+## Export from Terminal
+
+The [hands-on dataset export lesson](export-a-dataset-by-hand.md) packages the
+practice dataset into a real ZIP, lists its record files and reads its saved text.
+It explains where the script runs, how it checks the practice server, and why
+examples, tokeniser rules, learned weights and result receipts are separate.

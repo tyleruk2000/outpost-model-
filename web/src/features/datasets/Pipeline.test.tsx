@@ -21,6 +21,9 @@ const records = {
 const oldRecords = {
   stage: "records", format: "text", convertible: true, files: [{ path: "train.txt", bytes: 4 }], example: "plan", conversion: null,
 };
+const sparkReceipt = { schema_version: 1, engine: "spark", engine_version: "4.1.4", documents: 2,
+  train_chars: 17802, validation_chars: 1977, elapsed_seconds: 6.316,
+  source_sha256: "a".repeat(64), output_sha256: "b".repeat(64) } as const;
 const evidence = (stages: unknown[], version = 2) => ({
   dataset_id: dataset.id, format_version: version, fingerprint: version === 2 ? "content-digest" : null,
   data_folder: "/data/field", stages,
@@ -29,6 +32,75 @@ const excerpts = Object.fromEntries(["dataset_record", "get_batch"].map((name) =
   "/api/source/" + name, { body: { name, file: "server/example.py", code: "pass", start_line: 1 } },
 ]));
 beforeEach(fakeEventSource);
+
+it("uses the saved Spark receipt and keeps both digests in expandable evidence", async () => {
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([records]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, processor: "spark", processor_receipt: sparkReceipt }} />);
+  const processor = await screen.findByRole("region", { name: "Text preparation" });
+  expect(within(processor).getByRole("list", { name: "Text preparation steps" })).toHaveTextContent(/Extract.*Clean.*Split with Spark.*Save records/);
+  const saved = within(processor).getByRole("region", { name: "Saved Spark receipt" });
+  expect(saved).toHaveTextContent("Apache Spark 4.1.4");
+  expect(saved).toHaveTextContent("Retained documents2");
+  expect(saved).toHaveTextContent("Training characters17,802");
+  expect(saved).toHaveTextContent("Validation characters1,977");
+  expect(saved).toHaveTextContent("Spark stage6.316 s");
+  expect(saved).toHaveTextContent(/exclude the separators/);
+  expect(saved).toHaveTextContent(/Spark stage.*whole build/s);
+  const summary = within(saved).getByText("Source and output digests", { selector: "summary" });
+  expect(summary.parentElement).not.toHaveAttribute("open");
+  await userEvent.click(summary);
+  expect(summary.parentElement).toHaveAttribute("open");
+  expect(within(saved).getByText(sparkReceipt.source_sha256)).toBeVisible();
+  expect(within(saved).getByText(sparkReceipt.output_sha256)).toBeVisible();
+});
+
+it.each([
+  { processorFields: {}, engine: "Python (default)", message: /The original split rule is unavailable/ },
+  { processorFields: { processor: "spark", processor_receipt: null } as const, engine: "Apache Spark (local)", message: "Spark receipt unavailable." },
+])("shows $engine when an older or incomplete manifest lacks a receipt", async ({ processorFields, engine, message }) => {
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, ...processorFields }} />);
+  expect(await screen.findByText(engine)).toBeVisible();
+  expect(screen.getByText(message)).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Saved Spark receipt" })).toBeNull();
+  expect(screen.queryByText("Source and output digests")).toBeNull();
+});
+
+it.each([
+  ["missing document count", { ...sparkReceipt, documents: undefined }],
+  ["invalid character count", { ...sparkReceipt, validation_chars: -1 }],
+  ["missing version", { ...sparkReceipt, engine_version: undefined }],
+  ["missing time", { ...sparkReceipt, elapsed_seconds: undefined }],
+  ["invalid time", { ...sparkReceipt, elapsed_seconds: Infinity }],
+  ["invalid digest", { ...sparkReceipt, source_sha256: "incomplete" }],
+  ["missing output digest", { ...sparkReceipt, output_sha256: undefined }],
+])("leaves Spark evidence unavailable for a v1 receipt with %s", async (_reason, receipt) => {
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, processor: "spark",
+    processor_receipt: receipt as DatasetInfo["processor_receipt"] }} />);
+  const preparation = await screen.findByRole("region", { name: "Text preparation" });
+  expect(within(preparation).getByText("Spark receipt unavailable.")).toBeVisible();
+  expect(preparation).not.toHaveTextContent(/NaN|Infinity|Source and output digests/);
+});
+
+it("teaches the Python split when a new dataset records its rule", async () => {
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([records]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, split_rule: records.split_rule }} />);
+  const preparation = await screen.findByRole("region", { name: "Text preparation" });
+  expect(within(preparation).getByRole("list", { name: "Text preparation steps" }))
+    .toHaveTextContent(/Extract.*Clean.*Split with Python.*Save records/);
+});
+
+it("describes both preserved rows and any new splits when an import records stored split rows", async () => {
+  const split_rule = { rule: "Retain the imported training and validation rows. Hold back the final tenth of each new document.",
+    unit: "document", validation_fraction: null, seed: null, stored_split_rows: true };
+  fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([{ ...records, split_rule }]) } });
+  renderWithApp(<Pipeline dataset={{ ...dataset, split_rule }} />);
+  const preparation = await screen.findByRole("region", { name: "Text preparation" });
+  expect(preparation).toHaveTextContent("The lab kept the imported training and validation rows.");
+  expect(preparation).toHaveTextContent("Any new documents were split separately with Python.");
+  expect(preparation).not.toHaveTextContent("Split with Python");
+});
 
 it("shows the recorded funnel, example row, file and split digests and aligned shard bytes", async () => {
   fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([
@@ -151,11 +223,15 @@ it("shows one kept document when cleaning removed a second document entirely", a
 
 it("reports saved record totals for a conversion whose split sizes contradict the default rule", async () => {
   const converted = { at: "today", old_files: ["train.txt", "val.txt"], old_files_kept: true };
+  const split_rule = { ...records.split_rule, rule: "The last 10% of each document is held back." };
   fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([{ ...records,
-    split_rule: { ...records.split_rule, rule: "The last 10% of each document is held back." },
+    split_rule,
     splits: { train: { rows: 1, chars: 75, text_sha256: "train" }, validation: { rows: 1, chars: 25, text_sha256: "val" } },
   }]) } });
-  renderWithApp(<Pipeline dataset={{ ...dataset, converted, files: [{ path: "field.txt", chars: 100 }], train_chars: 75, val_chars: 25 }} />);
+  renderWithApp(<Pipeline dataset={{ ...dataset, converted, split_rule, files: [{ path: "field.txt", chars: 100 }], train_chars: 75, val_chars: 25 }} />);
+  const preparation = await screen.findByRole("region", { name: "Text preparation" });
+  expect(preparation).toHaveTextContent("Conversion kept the saved training and validation text and wrote it as records.");
+  expect(preparation).not.toHaveTextContent("Split with Python");
   expect(await screen.findByText(/Conversion preserved/)).toBeVisible();
   expect(screen.getByRole("region", { name: "validation records" })).toHaveTextContent("Characters 25");
   expect(screen.queryByText(/last 10%|Split seed/)).toBeNull();

@@ -6,6 +6,7 @@
  * baseline and variant runs, queued in order, and opens the experiment's page.
  */
 
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow } from "../../components/LearningFlow";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -430,6 +431,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
         </p>
       </div>
       {list}
+      <RunTrainingByHand stage="comparison" />
     </div>
   );
 }

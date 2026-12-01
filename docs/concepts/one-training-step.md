@@ -1,5 +1,10 @@
 # One training step
 
+For a complete runnable sequence, use the [two-Terminal training lesson](../run-a-training-lesson.md).
+It starts a separate practice lab and trains real weights, saving updates
+0, 12 and 24 so you can compare them with the same input. This chapter opens
+up the calculation inside an update.
+
 ## The idea
 
 Training repeats **predict → check → adjust**. A token is one piece of text

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { api } from "../../api/client";
 import type { DatasetInfo } from "../../api/types";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { formatBytes, formatCount } from "../../components/format";
@@ -9,6 +10,7 @@ import { PipelineCleaning } from "./PipelineCleaning";
 import { PipelineConversion } from "./PipelineConversion";
 import { DatasetSplitNote } from "./DatasetSplitNote";
 import { PipelineRecords } from "./PipelineRecords";
+import { PipelineProcessor } from "./PipelineProcessor";
 import { PipelineResources } from "./PipelineResources";
 import { PipelineShards } from "./PipelineShards";
 import type { PipelineEvidence } from "./pipelineTypes";
@@ -62,23 +64,32 @@ export function Pipeline({ dataset }: { dataset: DatasetInfo }) {
     queryKey: ["datasets", dataset.id, "pipeline"],
     queryFn: ({ signal }) => api.get<PipelineEvidence>(`/api/datasets/${encodeURIComponent(dataset.id)}/pipeline`, { signal }),
   });
-  if (query.isPending) return <Loading label="Loading pipeline" />;
-  if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
-  const data = query.data;
-  if (!data.stages.length) return <Empty title="No pipeline stages recorded" />;
   return (
     <section className="section pipeline" aria-label="Dataset pipeline">
       <h2 className="section__title">From source to training batch</h2>
-      <dl className="pipeline__facts">
-        <div><dt>Format version</dt><dd className="num">{data.format_version}</dd></div>
-        <div><dt>Dataset folder</dt><dd><code>{data.data_folder}</code></dd></div>
-        <div><dt>Dataset fingerprint</dt><dd>{data.fingerprint ? <code>{data.fingerprint}</code> : "Not recorded"}</dd></div>
-      </dl>
-      <ol className="pipeline__stages">{data.stages.map((stage) => <Stage key={stage.stage} stage={stage} dataset={dataset} />)}</ol>
-      <details><summary>How records, shards and versions work</summary>
-        <ExplainPanel topic="data_pipeline" /><ExplainPanel topic="shards" /><ExplainPanel topic="data_versioning" />
-      </details>
-      <PipelineResources />
+      <PipelineProcessor dataset={dataset} />
+      {query.isPending ? <Loading label="Loading pipeline" /> :
+        query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} /> :
+        <>
+          <PipelineStages data={query.data} dataset={dataset} />
+          <RunTrainingByHand stage="data" />
+        </>}
     </section>
   );
+}
+
+function PipelineStages({ data, dataset }: { data: PipelineEvidence; dataset: DatasetInfo }) {
+  if (!data.stages.length) return <Empty title="No pipeline stages recorded" />;
+  return <>
+    <dl className="pipeline__facts">
+      <div><dt>Format version</dt><dd className="num">{data.format_version}</dd></div>
+      <div><dt>Dataset folder</dt><dd><code>{data.data_folder}</code></dd></div>
+      <div><dt>Dataset fingerprint</dt><dd>{data.fingerprint ? <code>{data.fingerprint}</code> : "Not recorded"}</dd></div>
+    </dl>
+    <ol className="pipeline__stages">{data.stages.map((stage) => <Stage key={stage.stage} stage={stage} dataset={dataset} />)}</ol>
+    <details><summary>How records, shards and versions work</summary>
+      <ExplainPanel topic="data_pipeline" /><ExplainPanel topic="shards" /><ExplainPanel topic="data_versioning" />
+    </details>
+    <PipelineResources />
+  </>;
 }

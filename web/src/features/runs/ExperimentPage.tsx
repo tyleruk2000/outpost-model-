@@ -14,6 +14,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { ExperimentRecord, Measured, MeasuredCheck, RunInfo, RunLosses } from "../../api/types";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
@@ -348,6 +349,7 @@ export function ExperimentPage() {
         <p className="section__note">{experiment.why}</p>
       </section>
       {runs.length >= 2 ? <CompareView ids={runs.map((run) => run.id)} /> : storagePair ? <ComparePhases runs={runs} /> : null}
+      {runs.every(run => run.kind === "gpt") && <RunTrainingByHand key={experiment.id} stage="comparison" />}
       <div className="explain-pair">
         <ExplainPanel topic="experiments" />
         <ExplainPanel topic="compare_runs" />

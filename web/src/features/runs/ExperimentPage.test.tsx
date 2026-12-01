@@ -86,6 +86,14 @@ describe("Experiment page", () => {
     const link = await screen.findByRole("link", { name: /the loss chart \(training and validation\)/ });
     expect(link).toHaveAttribute("href", "#compare-loss");
     await waitFor(() => expect(document.getElementById("compare-loss")).not.toBeNull());
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
+  });
+
+  it("leaves the GPT Terminal lesson off an experiment with an encoder run", async () => {
+    fakeFetch(routes([finished()[0]!, compareRun(B, { kind: "embedding", experiment: tag("variant") })]));
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Evaluate an encoder using its own checkpoints" })).toBeVisible();
+    expect(screen.queryByText("Practise this workflow in Terminal")).not.toBeInTheDocument();
   });
 
   it("puts this pair's result beside the measured one when both have finished", async () => {

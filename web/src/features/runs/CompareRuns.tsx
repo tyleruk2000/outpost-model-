@@ -15,6 +15,7 @@ import { type ReactNode, useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLiveEvents } from "../../api/events";
 import type { LabEvent, RunInfo, RunLosses, SettingField } from "../../api/types";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes, formatCount } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
@@ -284,10 +285,11 @@ function Samples({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
 
 export interface CompareViewProps {
   ids: string[];
+  offerTerminalLesson?: boolean;
 }
 
 /** The comparison of these runs, in this order. */
-export function CompareView({ ids }: CompareViewProps) {
+export function CompareView({ ids, offerTerminalLesson = false }: CompareViewProps) {
   const runQueries = useQueries({ queries: ids.map((id) => runQuery(id)) });
   const kinds = useQuery(kindsQuery);
   const failedRun = runQueries.find((query) => query.isError);
@@ -306,7 +308,10 @@ export function CompareView({ ids }: CompareViewProps) {
   }
   // The catalogue can be read in parallel. Only the GPT loss requests wait for run identity.
   const fields = kinds.data?.find((kind) => kind.id === runs[0]?.kind)?.settings.fields;
-  return <CompareLosses ids={ids} runs={runs} fields={kinds.isPending ? null : fields ?? []} />;
+  return <>
+    <CompareLosses ids={ids} runs={runs} fields={kinds.isPending ? null : fields ?? []} />
+    {offerTerminalLesson && runs.every(run => run.kind === "gpt") && <RunTrainingByHand key={ids.join(",")} stage="comparison" />}
+  </>;
 }
 
 function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; fields: SettingField[] | null }) {
@@ -370,17 +375,20 @@ export function CompareRuns() {
   return (
     <Page title="Compare runs" lede="Losses, settings and samples of several runs side by side.">
       {ids.length < 2 ? (
-        <Empty
-          title="Choose two or more runs"
-          hint="Tick the runs to compare in the list of runs, then press Compare selected."
-          action={
-            <Link className="button button--primary" to="/runs">
-              Choose runs
-            </Link>
-          }
-        />
+        <>
+          <Empty
+            title="Choose two or more runs"
+            hint="Tick the runs to compare in the list of runs, then press Compare selected."
+            action={
+              <Link className="button button--primary" to="/runs">
+                Choose runs
+              </Link>
+            }
+          />
+          <RunTrainingByHand stage="comparison" />
+        </>
       ) : (
-        <CompareView ids={ids} />
+        <CompareView ids={ids} offerTerminalLesson />
       )}
       <SeeElsewhere topic="comparison" />
       <ExplainPanel topic="compare_runs" />

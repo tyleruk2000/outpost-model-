@@ -97,6 +97,7 @@ it("starts one real lesson with the selected saved IDs and opens the admitted ru
   expect(screen.getByRole("heading", { name: "Watch training change a model" })).toBeInTheDocument();
   expect(screen.getByLabelText("Saved dataset")).toHaveValue(DATA);
   expect(screen.getByLabelText("Saved tokeniser")).toHaveValue(TOK);
+  expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   fireEvent.click(start);
   fireEvent.click(start);
   expect(start).toBeDisabled();

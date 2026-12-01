@@ -54,6 +54,7 @@ describe("Datasets list", () => {
     renderAt("/datasets");
     expect(await screen.findByRole("heading", { name: "No datasets yet" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New dataset" })).toBeInTheDocument();
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   });
 
   it("shows the server's error", async () => {
@@ -215,6 +216,32 @@ describe("Dataset detail", () => {
     expect(second).toHaveTextContent("25");
     const skipped = screen.getByRole("table", { name: "Skipped files" });
     expect(within(skipped).getByText("broken.txt").closest("tr")).toHaveTextContent("Not UTF-8 text.");
+  });
+
+  it("keeps one Terminal lesson on Overview, Statistics, Pipeline and Export", async () => {
+    const dataPath = "/api/datasets/aaaaaaaaaaaa";
+    fakeFetch({
+      [dataPath]: { body: dataset() },
+      [dataPath + "/pipeline"]: { body: {
+        format_version: 1, data_folder: "/practice", fingerprint: null,
+        stages: [{ stage: "sources", documents: 1, skipped: 0, sources: [] }],
+      } },
+      "/api/source/dataset_split": { body: excerpt },
+    });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    await screen.findByRole("heading", { name: "Outpost docs", level: 1 });
+    const disclosure = () => screen.getByText("Practise this workflow in Terminal");
+    expect(disclosure().closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(disclosure());
+
+    await userEvent.click(screen.getByRole("link", { name: "Statistics" }));
+    expect(disclosure()).toBeVisible();
+    await userEvent.click(screen.getByRole("link", { name: "Pipeline" }));
+    await screen.findByRole("heading", { name: "From source to training batch" });
+    expect(disclosure().closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(screen.getByRole("link", { name: "Export" }));
+    await userEvent.click(disclosure());
+    expect(await screen.findByText(/results in a JSON record.*dataset ZIP.*model export/)).toBeVisible();
   });
 
   it("says when no files were skipped", async () => {

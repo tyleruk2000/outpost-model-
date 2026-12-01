@@ -5,6 +5,9 @@
       "README.md",
       "docs/learning-path.md",
       "docs/walkthrough.md",
+      "docs/run-a-training-lesson.md",
+      "docs/manual-training-requests.md",
+      "docs/export-a-dataset-by-hand.md",
       "docs/build-your-own.md",
       "docs/standard-tools.md"
     ]
@@ -51,6 +54,8 @@
     "title": "Data, storage and running the lab",
     "paths": [
       "docs/data-pipeline.md",
+      "docs/spark-processing.md",
+      "docs/delta-lake.md",
       "docs/storage-and-timing.md",
       "docs/data-reset.md",
       "docs/docker.md",

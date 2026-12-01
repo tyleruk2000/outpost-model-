@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
@@ -86,6 +87,7 @@ export function DatasetList() {
         />
       ) : null}
       {content}
+      {datasets.isSuccess && <RunTrainingByHand stage="data" />}
       <ExplainPanel topic="datasets" />
     </Page>
   );

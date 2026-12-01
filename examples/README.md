@@ -1,5 +1,23 @@
 # Python examples
 
+## A complete lesson through the running application
+
+Follow [Run the training lesson yourself](../docs/run-a-training-lesson.md)
+for the setup and two Terminal windows. From the checkout root, the second
+window runs:
+
+```sh
+python3 examples/lab_lifecycle.py --port 18321 --data-dir "$practice" --evidence "$practice/lesson.json"
+```
+
+Here `practice` is the new folder printed by the separate practice server,
+not your normal lab data. The guide shows how to set it in both windows.
+The [lab_lifecycle.py client](lab_lifecycle.py) checks that server before making a dataset, fitting a saved
+Character tokeniser and training 24 real updates. It records the actual
+comparison between saved steps 0 and 24 in `lesson.json`.
+
+## Independent numerical examples
+
 From the repository root, run an example with the server's Python environment.
 
 ```sh

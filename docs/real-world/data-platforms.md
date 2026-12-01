@@ -54,11 +54,11 @@ real projects may instead split whole document families, people or time
 periods to prevent closely related examples crossing the boundary. The
 [corpus lesson](../embedding-lab.md) demonstrates family separation.
 
-The optional Spark integration is being built at the split stage. The lab
-will retain extraction and ordered cleaning; Spark will calculate the two
-text sections; the lab will save its ordinary records. It will initially
-support bounded local inputs. This is narrower than moving the entire
-pipeline to Spark. The existing Python route remains available.
+The optional **Apache Spark (local)** choice works at the split stage. The
+lab retains extraction and ordered cleaning; Spark calculates the two text
+sections; the lab saves its ordinary records. It supports the built-in sample,
+pasted text and supported uploads within the stated size limits. This is one
+processing stage; the existing Python route remains available.
 
 ### What runs where?
 
@@ -88,8 +88,9 @@ measured bottleneck and a repeatable result. [Spark cluster execution](https://s
 **Try now:** open [Datasets](http://127.0.0.1:8321/datasets), inspect a saved
 dataset's Pipeline and View data tabs, and find where its source text became
 training and validation text. See the [data pipeline guide](../data-pipeline.md)
-for its current rules. The Spark choice is not available until its integration
-and real-runtime checks are complete.
+for its current rules. The [optional Spark lesson](../spark-processing.md)
+shows setup, the browser choice, its measured receipt and the complete
+Terminal counterpart. Small inputs do not imply a speedup from Spark.
 
 ## 2. Keep dataset versions: why Delta Lake exists
 
@@ -116,10 +117,11 @@ flowchart TD
 
 Model lab already records dataset fingerprints and saved run provenance.
 A fingerprint identifies particular content; a Delta table version identifies
-a committed table state. An eventual import from Delta must record the version
-and make a new dataset. An existing model must not silently follow whatever
-the table calls latest. The optional Delta exercise is being prepared separately
-from the ordinary dataset store.
+a committed table state. In the [optional Delta exercise](../delta-lake.md),
+write and correct a real local table, read both versions, then upload either
+JSONL snapshot as a new dataset. Keep its receipt to identify the table version;
+the lab's ordinary importer copies text and does not store a special Delta
+version field. An existing model does not follow whatever the table calls latest.
 
 ## 3. Organise data quality: the bronze, silver and gold pattern
 

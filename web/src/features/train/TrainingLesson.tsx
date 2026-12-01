@@ -3,6 +3,7 @@ import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../../api/types";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
@@ -164,6 +165,7 @@ export function TrainingLesson() {
           action={<Link to="/datasets" className="button">Open Datasets</Link>} />
         : <LessonInputs key={location.key} initial={initial} datasets={ready} tokenisers={tokenisers.data} />}
     </div>
+    <RunTrainingByHand stage="training" />
     <div className="training-lesson__card">
       <h3>Fixed settings for this experiment</h3>
       <dl className="training-lesson__facts">

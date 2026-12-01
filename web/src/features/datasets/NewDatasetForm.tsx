@@ -1,9 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
-import type { DatasetInfo, DatasetSource, NewDataset } from "../../api/types";
+import { ApiError } from "../../api/client";
+import type { DatasetInfo, DatasetProcessor as Processor, DatasetProcessors, DatasetSource, NewDataset } from "../../api/types";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { ErrorState } from "../../components/StateViews";
 import { cleaningFrom, DatasetCleaning } from "./DatasetCleaning";
+import { DatasetProcessor, datasetProcessorsQuery, sparkSetupIssue, sparkSourceIssue } from "./DatasetProcessor";
 import { validateHubSource } from "./HubSource";
 import { createDataset, datasetsQuery } from "./queries";
 import type { OutpostPassage } from "./SourceFields";
@@ -20,11 +22,20 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   const [name, setName] = useState("");
   const [entries, setEntries] = useState<{ key: number; source: DatasetSource; label: string; passage?: OutpostPassage }[]>([]);
   const [privacyChoice, setPrivacyChoice] = useState<boolean | null>(null);
+  const [processor, setProcessor] = useState<Processor>("python");
+  const [requestedSparkRecheck, setRequestedSparkRecheck] = useState(false);
+  const processors = useQuery(datasetProcessorsQuery);
+  const spark = processors.data?.spark;
+  const sources = entries.map(entry => entry.source);
+  const setupIssue = sparkSetupIssue(processors);
+  const sparkIssue = setupIssue ?? sparkSourceIssue(spark, { sources });
+  const blockedSpark = processor === "spark" && sparkIssue !== null;
   const privateByDefault = entries.some(entry => entry.source.type === "outpost_mcp");
   const sequence = useRef(0);
   const titleId = useId();
   const nameId = useId();
   const missingId = useId();
+  const processorIssueId = useId();
   const missing = !entries.length
     ? (name.trim() ? "Add a source." : "Enter a dataset name and add a source.")
     : (name.trim() ? "" : "Enter a dataset name.");
@@ -33,6 +44,11 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
     // A reconnect must never replay a request to an outside host.
     networkMode: "always", retry: false,
     mutationFn: async (request: NewDataset) => {
+      if (request.processor === "spark") {
+        const check = client.getQueryState<DatasetProcessors>(datasetProcessorsQuery.queryKey);
+        const issue = sparkSetupIssue(check) ?? sparkSourceIssue(check?.data?.spark, request);
+        if (issue) throw new Error(issue);
+      }
       for (const source of request.sources ?? []) if (source.type === "hub") await validateHubSource(source);
       return createDataset(request);
     },
@@ -44,12 +60,21 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!entries.length || !name.trim() || create.isPending) return;
+    if (missing || blockedSpark || create.isPending) return;
     const form = new FormData(event.currentTarget);
     const cleaning = cleaningFrom(form);
-    create.mutate({ name: name.trim(), sources: entries.map(entry => entry.source),
+    create.mutate({ name: name.trim(), sources, ...(processor === "spark" ? { processor } : {}),
       ...(form.has("private") || privateByDefault ? { private: form.has("private") } : {}), ...(cleaning.length ? { cleaning } : {}) });
   }
+  const showRecheck = requestedSparkRecheck || processors.isError || spark?.available === false ||
+    (create.error instanceof ApiError && create.error.code === "spark_unavailable");
+  function recheckSpark() {
+    if (processors.isFetching) return;
+    setRequestedSparkRecheck(true);
+    create.reset();
+    void processors.refetch({ cancelRefetch: false });
+  }
+  const makeDescription = [missing ? missingId : "", blockedSpark ? processorIssueId : ""].filter(Boolean).join(" ");
   return <section className="dataset-builder" aria-labelledby={titleId}>
     <h2 className="form-panel__title" id={titleId}>New dataset</h2>
     <fieldset className="dataset-builder__body" disabled={create.isPending}><legend className="visually-hidden">Dataset settings</legend>
@@ -74,15 +99,19 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
               }}>Remove</button></li>)}</ol>}
         <span className="visually-hidden" role="status">{lastAction}</span>
         <DatasetCleaning />
+        <DatasetProcessor processor={processor} onChange={setProcessor} limits={spark?.limits}
+          issue={sparkIssue} issueId={processorIssueId}
+          recheck={showRecheck ? { run: recheckSpark, pending: processors.isFetching } : undefined} />
         <label className="choice"><input type="checkbox" name="private" checked={privacyChoice ?? privateByDefault}
           onChange={event => setPrivacyChoice(event.target.checked)} />Mark this dataset private</label>
         <p className="field__help">A model can repeat private writing word for word. Consider who could read it before sharing,
           exporting or serving a model trained on notes. To check your own model, try Surprise on a passage or prompt with the start of a note.</p>
-        {entries.some(item => ["url", "public", "hub", "site"].includes(item.source.type)) &&
+        {processor === "python" && sources.some(source => ["url", "public", "hub", "site"].includes(source.type)) &&
           <p className="note">Make dataset contacts the listed online sources. For Hugging Face it checks the selection again before fetching the chosen files.</p>}
         {missing && <p className="field__help" id={missingId}>{missing}</p>}
         <div className="form-panel__actions">
-          <button className="button button--primary" disabled={create.isPending || Boolean(missing)} aria-describedby={missing ? missingId : undefined}>
+          <button className="button button--primary" disabled={create.isPending || Boolean(missing) || blockedSpark}
+            aria-describedby={makeDescription || undefined}>
             {create.isPending ? "Making dataset…" : "Make dataset"}</button>
           <button className="button" type="button" onClick={onCancel}>Cancel</button>
         </div>

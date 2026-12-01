@@ -23,6 +23,36 @@ function renderDataset(detail = true) {
 }
 beforeEach(fakeEventSource);
 
+it("shows Spark's background stages and keeps the same saved build through cancellation, retry and failure", async () => {
+  const user = userEvent.setup();
+  const building: DatasetInfo = { ...dataset, processor: "spark", processor_receipt: null };
+  const cancelled: DatasetInfo = { ...building, status: "failed",
+    error: { code: "dataset_cancelled", message: "Build cancelled.", hint: "Retry the build." } };
+  let record = building;
+  const fetch = fakeFetch({
+    [path]: () => ({ body: record }),
+    ["POST " + path + "/cancel"]: () => { record = cancelled; return { body: record }; },
+    ["POST " + path + "/retry"]: () => { record = building; return { body: record }; },
+  });
+  renderDataset();
+  const cancel = await screen.findByRole("button", { name: "Cancel build" });
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id,
+    stage: "spark", label: "Running local Spark", done: 0, total: null }));
+  expect(screen.getByText("Running local Spark", { exact: true })).toBeVisible();
+  const progress = screen.getByRole("region", { name: "Building the dataset" });
+  expect(within(progress).getByRole("link", { name: "Downloads and tasks" })).toHaveAttribute("href", "/downloads");
+  await user.click(cancel);
+  expect(await screen.findByText("Build cancelled.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Retry build" }));
+  expect(await screen.findByRole("button", { name: "Cancel build" })).toBeEnabled();
+  expect(fetch.mock.calls.filter(([url]) => url === path + "/retry")).toHaveLength(1);
+  record = { ...cancelled, error: { code: "spark_failed", message: "The Spark attempt failed.", hint: "Check the local setup." } };
+  act(() => eventSources[0]?.emit({ type: "dataset.failed", dataset_id: dataset.id }));
+  expect(await screen.findByText("The Spark attempt failed.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry build" })).toBeEnabled();
+  expect(screen.queryByRole("link", { name: "Pipeline" })).toBeNull();
+});
+
 it("shows background progress for this build and refetches the completed record on a ready event", async () => {
   let record = dataset;
   fakeFetch({ [path]: () => ({ body: record }) });

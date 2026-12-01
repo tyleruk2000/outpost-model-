@@ -6,6 +6,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Route, Routes, useSearchParams } from "react-router";
 import type { KindInfo } from "../../api/types";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
@@ -86,6 +87,7 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
       </select>
     </label>}
     {form}
+    {!experiments && kind?.id === "gpt" && <RunTrainingByHand stage="training" />}
     {!experiments && id === "gpt" && <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>}
     {id === "gpt" && <>
       <SeeElsewhere topic="training" />
@@ -119,7 +121,7 @@ function GptSettings({ kind, experiments }: { kind: KindInfo; experiments: boole
           ? "A model learns from a dataset, cut into tokens by a tokeniser. Make a dataset from the built-in sample, then a character tokeniser for it."
           : <UnavailableDatasets items={notReady} hasReady={false} />}
         action={<Link className="button button--primary" to="/datasets">{empty ? "Make a dataset" : "See the datasets"}</Link>} />
-      {!experiments && <TrainingDiagrams />}
+      {experiments ? <RunTrainingByHand stage="comparison" /> : <TrainingDiagrams />}
     </>;
   }
   return experiments

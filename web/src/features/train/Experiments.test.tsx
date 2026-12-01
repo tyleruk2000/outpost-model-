@@ -128,6 +128,7 @@ describe("Guided experiments", () => {
     const entry = entryOf(noPosition.title);
     expect(entry).toHaveTextContent(noPosition.question);
     expect(within(entry).getByRole("button", { name: "Run both" })).toBeVisible();
+    expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
     expect(within(entry).getByText(noPosition.look_for)).not.toBeVisible();
     await userEvent.click(within(entry).getByText("Compare settings and results"));
     expect(within(entry).getByText(noPosition.look_for)).toBeInTheDocument();

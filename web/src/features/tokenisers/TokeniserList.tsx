@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
@@ -97,6 +98,7 @@ export function TokeniserList() {
         />
       ) : null}
       {content}
+      {tokenisers.isSuccess && <RunTrainingByHand stage="tokens" />}
       <div className="explain-pair">
         <ExplainPanel topic="tokens_char" />
         <ExplainPanel topic="tokens_bpe" />

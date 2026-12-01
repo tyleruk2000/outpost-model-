@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { charCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -201,6 +202,7 @@ export function TokeniserLesson() {
         </div>
       </> : null}
     </div>
+    <RunTrainingByHand stage="tokens" />
     <details onToggle={event => setCodeOpen(event.currentTarget.open)}>
       <summary>Read the Python that runs this lesson</summary>
       {codeOpen ? <div className="tokeniser-lesson__code">

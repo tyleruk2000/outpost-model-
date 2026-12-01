@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../test/fakes";
@@ -212,6 +212,44 @@ describe("Hub sources", () => {
     expect(create).toHaveBeenCalledOnce();
     const init = create.mock.calls[0]![0]!;
     expect(JSON.parse(String(init.body))).toMatchObject({ name: "Stories", sources: [source] });
+  });
+
+  it("keeps Spark selected after adding a Hub source and blocks submit before any Hub check", async () => {
+    const fetch = fakeFetch({
+      "/api/system": { body: { network: false } },
+      "/api/datasets/processors": { body: { default: "python", python: { available: true }, spark: {
+        available: true, reason: null, source_types: ["sample", "text", "upload"],
+        limits: { documents: 1000, document_utf8_bytes: 4194304, total_utf8_bytes: 16777216 },
+      } } },
+      [base + "?search=rain&limit=20"]: { body: { results: [item], filtered: 0 } },
+      [path]: { body: detail },
+      [selectionPath]: { body: detail },
+      "/api/downloads/plan": { body: { disk } },
+      "POST /api/datasets": { body: { id: "demo" } },
+    });
+    renderWithApp(<NewDatasetForm onCreated={() => {}} onCancel={() => {}} />);
+    await userEvent.selectOptions(screen.getByLabelText("Source type"), "sample");
+    await userEvent.click(screen.getByRole("button", { name: "Add source" }));
+    const spark = await screen.findByRole("radio", { name: "Apache Spark (local)" });
+    await userEvent.click(spark);
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Stories");
+    await userEvent.click(screen.getByRole("tab", { name: "From Hugging Face" }));
+    await open();
+    await userEvent.click(confirm());
+    await userEvent.click(addButton());
+    expect(spark).toBeChecked();
+    expect(screen.getByText(/Spark only accepts the built-in sample/)).toBeVisible();
+    const make = screen.getByRole("button", { name: "Make dataset" });
+    expect(make).toBeDisabled();
+    const hubRequests = () => fetch.mock.calls.filter(([url]) => String(url).startsWith(base)).length;
+    const before = hubRequests();
+    await act(async () => { fireEvent.submit(make.closest("form")!); });
+    expect(hubRequests()).toBe(before);
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    await userEvent.click(screen.getByRole("radio", { name: "Python (default)" }));
+    expect(make).toBeEnabled();
+    await userEvent.click(make);
+    expect(hubRequests()).toBe(before + 1);
   });
 
   it("rejects an invalid Hub id before forming a local detail request", async () => {

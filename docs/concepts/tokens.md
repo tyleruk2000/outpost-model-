@@ -1,5 +1,10 @@
 # Tokens: how text becomes numbers
 
+**Try it from Terminal:** [run the complete practice lesson](../run-a-training-lesson.md).
+It compares temporary fitting in the editable tokeniser lesson with saving
+a Character tokeniser for a dataset, then uses that saved table for training.
+The guide gives the exact application, folders and commands.
+
 A model cannot read letters. Everything it does is arithmetic, so before it sees any
 text, a **tokeniser** cuts the text into pieces called **tokens** and gives each
 distinct piece a whole number, its **token id**. The model only ever sees the list of

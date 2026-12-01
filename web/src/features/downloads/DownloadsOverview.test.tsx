@@ -47,6 +47,16 @@ describe("Downloads and tasks", () => {
     expect(await screen.findByText("Check its permissions.")).toBeVisible();
     expect(await screen.findByText("No tasks under way")).toBeVisible();
   });
+  it("shows the Spark stage label without reusing file progress from the reader", async () => {
+    const sparkTask = { ...task, id: "dataset_build:d", kind: "dataset_build", title: "Making a Spark sample",
+      subject: { dataset_id: "d" }, stage: "spark", label: "Splitting documents with Spark", done: 0, total: 3 };
+    open({ "/api/tasks": { body: { tasks: [sparkTask] } } });
+    const board = screen.getByRole("region", { name: "Tasks" });
+    expect(await within(board).findByRole("link", { name: "Making a Spark sample" })).toHaveAttribute("href", "/datasets/d");
+    expect(within(board).getByText("Running · Splitting documents with Spark")).toBeVisible();
+    expect(within(board).queryByRole("progressbar")).toBeNull();
+    expect(within(board).queryByText(/0 of 3|steps\/s|left/)).toBeNull();
+  });
   it("loads older history only when asked and confirms before removing a set-aside record", async () => {
     const history = Array.from({ length: 20 }, (_, i) => ({ ...measured, state: "completed", id: String(i), title: "History " + i }));
     const older = { ...history[0], id: "older", title: "An older text" };

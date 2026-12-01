@@ -422,16 +422,54 @@ the saved dataset splits and may prepare encoded token files. Implementation
 excerpts are labelled as source to read; they are not automatically complete
 programmes. The wider playground-specific terminal lessons remain in progress.
 
+### Run a complete practice workflow
+
+On Datasets, Tokenisers and the GPT Train and Runs screens, open **Practise
+this workflow in Terminal**. Its diagram separates the server, the script
+that requests work, and the browser used to inspect results. Copy the complete
+commands to make a separate sample-data practice lab and a real 24-update run.
+The printed IDs connect its saved results back to the screens.
+
+![Terminal 1 runs the practice server, Terminal 2 requests the lesson, and the browser displays its saved results](docs/screenshots/terminal-practice.png)
+
+The [follow-on request lesson](docs/manual-training-requests.md) opens the
+settings for an ordinary run or a pair with one change. The
+[dataset export lesson](docs/export-a-dataset-by-hand.md) makes a real ZIP
+and reads its text. Both explain which application runs each command and
+what the resulting files contain.
+
+### Try the open-source data tools
+
+In **New dataset → Split processor**, Python remains the default. Choose
+**Apache Spark (local)** after the separate optional setup to divide text
+using real Spark. The dataset's **Pipeline** tab shows which processor ran
+and its saved measurements. Tokenisation and model training happen later.
+The [Spark lesson](docs/spark-processing.md) explains each stage and gives
+the complete Terminal exercise.
+
+![The optional local Spark choice, its purpose, limits and setup link](docs/screenshots/spark-processor-choice.png)
+
+The [Delta Lake lesson](docs/delta-lake.md) writes a real table, corrects one
+record and reads both versions. Upload either exported snapshot to make a
+separate dataset. Its diagrams explain why changing source data does not
+rewrite an earlier training run. These tools run locally without a Databricks
+account; the [data platforms chapter](docs/real-world/data-platforms.md)
+explains where managed services fit around them.
+
 ## Documentation
 
 - [Walkthrough](docs/walkthrough.md) follows a first model and shows the app.
+- [Run the lesson in Terminal](docs/run-a-training-lesson.md) explains the two
+  Terminal windows, makes a separate practice dataset and model, and maps its
+  recorded results back to the browser.
 - [Concept guides](docs/concepts/README.md) show the calculations and link to
   their code and screens.
 - [Real-world AI systems](docs/real-world/README.md) follows documents through
   search and cited chat, with examples for training, tools, evaluation and serving.
 - [Data platforms](docs/real-world/data-platforms.md) uses eight diagrams to
-  explain Spark, Delta Lake, MLflow and managed Databricks features. It marks
-  the optional local integrations still being built.
+  explain Spark, Delta Lake, MLflow and managed Databricks features. Follow
+  the optional [Spark](docs/spark-processing.md) and [Delta Lake](docs/delta-lake.md)
+  exercises; the local MLflow exercise is still being completed.
 - [Data pipeline](docs/data-pipeline.md), [Downloads and tasks](docs/downloads-and-tasks.md)
   and [Storage and training time](docs/storage-and-timing.md) explain the path from
   source files to saved weights.

@@ -469,3 +469,185 @@ keeps the prior package before selection. Documentation checks passed 21 tests;
 the disposable production browser check passed. Two historical review reports
 had absolute line-suffixed links that broke the Markdown gate; those are now
 portable relative links with historical line numbers kept as text.
+
+
+Optional Spark standalone checkpoint: `5754684`. Backend integration is now
+owned by `spark_dataset_bridge`, following the durable `spark-bridge-brief.md`;
+no Spark UI availability claim yet. The root will provision the reviewed
+optional environment in any live immutable release snapshot explicitly.
+
+Manual Batch 2A has 20 passing focused tests and literal two-Terminal evidence,
+including a fresh folder containing spaces and an apostrophe. Independent
+review is active; an evidence-parent move at the final link operation needs
+correction before checkpointing. The learner guide and Batch 2B screen brief
+are drafts; the latter waits for the CLI gate. Ordinary training/estimate and
+paired-experiment terminal recipes remain after the basic lesson.
+
+MiniLM A1 input preparation dispatched to `minilm_input` on separate embedding
+paths while Spark integration proceeds on dataset paths. Ruling: diagnostic
+exclusion rows are `{id,reason}`; negative edges retain query and passage IDs
+and the passage's reason. Keep every usable projected passage deterministically
+in the prepared manifest; batch candidate sets use only each surviving
+question's permitted sets. Empty prepared evidence is valid, but later
+adaptation must refuse it before optimiser creation or step 0.
+
+
+Manual Batch 2A correction round 1: original owner fixes final publication
+path verification and malformed/unavailable measurement validation. The root
+adds exact browser comparison actions to the guide. Ruling: a changed parent
+must never yield successful publication at the printed path. If withdrawal
+cannot safely prove ownership, leave the uncertain artefact and report a
+failed save rather than deleting a competing file. Do not promise a global
+filesystem transaction against arbitrary concurrent ancestor renames. The
+client must not claim the lesson completed or print a successful evidence
+receipt in that case. Preserve ordinary no-overwrite behaviour.
+
+
+Manual Batch 2A correction round 1/5: both blocking findings addressed and
+independently approved. Thirty-one focused tests passed; post-publication
+identity failures are explicit and preserve competing files; malformed and
+legitimately unavailable measurements are distinguished before publication.
+Manual Batch 2B UI integration is now owned by `manual_batch2_ui`. Root-owned
+ordinary estimate, one-run and paired-run commands were executed verbatim on
+a fresh matching frozen app: all three runs finished 24 updates, checkpoints
+12/24, and the pair differed only in `use_mlp`. Browser comparison equalled
+the CLI evidence exactly; ordinary and paired routes opened without errors.
+The practice server was stopped. See `manual-training-requests-report.md`.
+
+MiniLM A1 first review requested three fixes: allow a canonical empty
+evaluation inventory, check publication path after final payload validation,
+and remove recursive cleanup that can adopt a replacement directory. Original
+owner handles correction round 1. Both real corpus projections and their
+tokenised manifests independently reproduced the reported hashes. Ruling:
+uncertain publication must report failure and preserve the artefact rather
+than deleting a competing public path. Training remains gated on this review.
+
+
+MiniLM A1 correction round 1/5: 3 addressed, 0 open. Independent rereview
+accepted empty evaluation inventories and conservative preservation after uncertain
+publication. Actual authored and pinned-document projections reproduced their
+prepared hashes. The six files remain frozen for the combined gate. A2 can use
+this reviewed input contract; it must refuse an empty training selection before
+optimiser creation. Plan wording corrected: 768 bytes is the passage budget,
+not the size of the ten-document, 57,592-byte snapshot.
+
+Spark bridge correction round 1/5 dispatched to original implementer: 2 open
+findings, ownership through cleanup/publication and high-numbered control pipe.
+Review is recorded in spark-bridge-review.md; UI integration still waits.
+
+Manual Batch 2B implementation frozen for independent review: 192 focused tests,
+production build and real Chromium keyboard/copy/route checks passed. Controller
+manual request recipes ran an actual ordinary 24-update run and an ablation pair;
+only use_mlp differed between the pair. Both learner guides and the UI are under
+one task-scoped review before the full gate/release.
+
+Manual Batch2 correction round1/5: original UI owner correcting 2 findings
+(guard failed temporary-folder creation and canonicalise macOS path aliases),
+including the two shared learner-guide paragraphs. ZIP export gap now has a
+separate actual tested guide/report, pending independent review and catalogue
+link. Full Batch2 completion awaits those reviews and gates.
+
+Optional Delta lesson has a concrete task plan at
+`docs/superpowers/plans/2026-11-30-optional-delta-lesson.md`. The official 4.4.1
+Spark-4.1 artifact POM was fetched; its dependencies include kernel modules.
+No Delta runtime or exercise claimed implemented. Spark learner guide is a
+draft at docs/spark-processing.md, not yet in the app catalogue.
+
+MiniLM A2 dispatched to minilm_adapt on disjoint math/optional-kernel paths
+after A1 approval; exact bindings are in minilm-adapt-brief.md. Current model
+preflight confirms 103 named parameters and 19 dropout modules; real update
+acceptance is pending. No core/optional locks or live services are shared.
+
+Manual Batch2 correction round1/5: 2 addressed, 0 open; independent spec and
+quality pass for UI and both guides. Separate ZIP guide also passes review.
+Two minor refinements applied: accurately say the example lists record files
+and reads text, and use file-manager cleanup rather than an unset-variable
+shell removal. README now has the corrected desktop Terminal screenshot.
+Root documentation gate: 21 passed; Guides tests: 5 passed. Combined gates
+and release remain pending.
+
+Spark bridge round1/5: production high-FD fix accepted; ownership acquisition
+and handoff removal still open, with test portability correction. Round2/5
+now independently reviewing: 80 bridge passes, 2 actual Spark passes, low-limit
+test skip confirmed. No claimed Linux runtime verification.
+
+MiniLM A2 correction round1/5 dispatched to original implementer: post-AdamW
+receipt allocation can fail after progress is advanced. Require fail-closed
+state and previous metadata/streams; actual model and objective controls
+otherwise accepted. Real 512-passage update peak memory remains unmeasured
+and must be established before admitting that maximum through the queue.
+
+Optional Delta implementation dispatched to delta_lesson under the concrete
+plan; its additional scoped staging.py helper is authorised. MLflow has a
+concrete plan, not yet an implementation. All optional examples are separate
+from the core environment and owner data.
+
+Spark bridge round2/5: all remaining findings addressed, spec/quality pass.
+Spark UI dispatched to spark_ui with manual Pipeline ownership released.
+Minimal DatasetBuild and TaskList label-only Spark progress handling authorised
+to prevent stale numeric totals; include both in review.
+
+MiniLM A2 round1/5: one finding addressed, no open blockers. Independent
+publication interruption probe restores old progress and poisons the state.
+Actual 512-passage resource control remains a prerequisite in A3 brief.
+A3 waits for the reviewed checkpoint commit and full core gate.
+
+Integration gate has 3 failures (2734 pass/9skip), recorded with causes in
+integration-gate-report.md. Documentation omissions fixed; original Spark
+implementer investigating pre-existing memory measurement on test-only paths.
+Manual frontend gate passes1174tests/94files, typecheck/build; guidebrowser
+20views/68diagrams passes. No live deployment yet.
+
+Memory measurement correction: independently accepted spec/quality. Same
+32 MB thresholds and fingerprint checks retained; whole-read positive control
+has a separate warmed process. Nine tests pass with two workers. Minor
+(inherited/deferred): on a queue timeout the test helper may leave a non-daemon
+child alive; final review should triage bounded termination/reaping. No
+production behaviour changed. Full frozen core gate rerunning.
+
+Spark UI round1/5 dispatched: preserve imported/conversion split explanations
+and unknown original evidence. Root also requests its two small quality fixes
+(stable recheck focus and damaged receipt unavailable state). Spark guide and
+chapter are independently approved; only UI correction remains before gates.
+
+Delta round1/5 dispatched: startup helper process-group settlement, publication
+identity/uncertain receipt retention and Add source step in README. Hidden
+worker gateway parameters/classic-mode gate included as narrow hardening.
+Root Delta guide drafted with three diagrams and corrected upload sequence;
+not yet reviewed or released.
+
+MLflow implementation now owns examples/data_tools/mlflow only. A shared
+local_store.py helper is approved. Read-only run catalogue selection replaces
+per-run GET because the latter can perform interrupted-operation recovery.
+Only named finished public GPT summaries are selected; the catalogue payload
+is not exported. Owner data remains untouched.
+
+Core gate after the memory correction: 2737 passed, 9 skipped in 279.32 s,
+frozen source at /private/tmp/modellab-core-spark-minilm-a2r7rswt. A1 committed
+125ef7f, A2 committed f2cf4a3; actual A3 persistence and evaluation now active
+under minilm_saved. This gate does not cover that subsequent A3 work.
+Spark backend committed 3ba8df6; no live service changed yet.
+
+Spark UI correction round1/5: 3 addressed, 0 open, independent spec and
+quality approval. Imported/unknown split evidence, stable keyboard recheck
+focus and damaged receipt handling are corrected. Real Spark receipt still
+passes the validator. Combined web/default browser gates underway on frozen
+/private/tmp/modellab-spark-manual-delta-release-c7yj36qx.
+
+Delta correction round1/5: 3 important findings plus hidden-worker hardening
+addressed, 0 blockers. Minor publication prose now states failed identity
+validation may preserve files for inspection; diagram names Add source and
+Make dataset. Runtime source is frozen. Browser upload and guide checks pending.
+The user further confirmed open-source data-platform tools for hands-on
+work and explanations for managed/paid offerings. Spark/Delta/MLflow remain
+optional, with managed services explained and no personal motivation recorded.
+
+Delta standalone committed df35e32 (review approved). Combined frontend gates
+pass1193/95, typecheck/build; defaultChromium35pass3opt-in-skips. Real Delta
+snapshot imports and guide/source links pass at1440/390 both themes; exact
+split text and preserved older copy verified. Manual Batch2 now complete,
+including separate ZIP and paired-request recipes. Release checkpoint follows.
+Manual Batch3A CLI dispatched to manual_chat_cli on disjoint new example/test
+paths; scope is real bounded Chat evidence and recorded decision reconstruction.
+MLflow runtime acceptance remains under its implementer; small optional server
+entry explicitly approved to isolate upstream Assistant startup/handlers.

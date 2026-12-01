@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
+import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { ErrorState, Loading } from "../../components/StateViews";
 import "../../components/PrivateModelConsent.css";
@@ -116,6 +117,7 @@ function ExportForm({ dataset }: { dataset: ExportDataset }) {
         <summary>About Parquet</summary>
         {explain && <ExplainPanel topic="parquet" />}
       </details>
+      <RunTrainingByHand stage="export" />
     </section>
   );
 }
