@@ -276,3 +276,67 @@ No production server code changed in this follow-up. Broader integration gates
 will run again when the independent MiniLM and retention candidates are ready.
 Closing `lab-djc.1` against the implemented context acceptance; owner feedback
 about comprehension remains part of the overall learning review.
+
+## Fourth batch integration in progress
+
+Applied the reviewed 52-path retention host foundation, then the reviewed
+53-path MiniLM integration. Exact source hashes matched both candidate manifests.
+MiniLM's actual pinned CPU tests cover stopped, selected, evaluated, exported and
+continued saves, with named/archive continuation parity and an explicitly
+enrolled disposable host. Its scoped independent review is recorded in
+`../2026-12-02-minilm-bc.md` and the integration evidence in
+`../2026-12-02-retention-host/`. No owner retention policy or enrolment was added.
+
+The first complete web gate found 1,635 passes and two failures. MiniLM's new
+RunHeader key collided with the sibling TrainingLessonResult key: the existing
+continuation test independently reproduced a lost queued-state update. Gave the
+header its own prefixed key, preserving reset on run change. The second failure
+was the new MiniLM README link missing from the local source-view catalogue;
+added that explicit entry. All 21 affected tests passed, followed by all
+1,637 frontend tests across 143 files, typecheck and build.
+
+Root also addressed F9/F11's small support-entry problems under
+`../../plans/2026-12-02-support-entry-corrections.md`. Downloads now displays
+loading/refusal before its teaching card, with a first action that does not
+assume an unavailable list is empty. Coding explains that previous workspace
+cleanup is unconfirmed and retains editing. Settings describes its three jobs.
+Independent review corrected overconfident cleanup wording and Outpost setup
+copy. The original DOM-order test failed before the fix, then 39 affected tests
+passed. Real Chromium passed the three support/recovery cases in 8.5 seconds
+before the final wording correction; the final real browser rerun is pending.
+These corrections do not close the broader all-page teaching tickets.
+
+Current full server gate is running. No new release has been published yet.
+Next private work: exact-source retention protections; real FP32/q8 encoder
+export and unchanged-worker verification; actual 2D/3D architecture and bounded
+operation arithmetic. All use the agreed scope, existing controls and real data.
+
+Fourth-batch first server gate completed: **3,648 passed, 20 skipped and four
+failures in 476.06 seconds**. Three assertions expected the previous exact
+activity schema and omitted the new MiniLM count; added `minilm: 0` while
+preserving their full equality and busy-state checks. The Guide GET catalogue
+also lacked the two new passive MiniLM routes; added those exact paths. All
+four affected checks passed in 9.55 seconds. No production server correction
+was needed after this gate; the complete rerun is in progress.
+
+Final integrated Chromium passed all four scenarios in 34.0 seconds. It used
+the real local pinned MiniLM, trained and opened a saved update, inspected
+actual attention/layer numbers, evaluated judged passages, and checked keyboard,
+1440/390, both themes and reduced motion. The three support/recovery scenarios
+ran on the final copy, with controlled unavailable/cleanup states labelled
+as such. Root inspected the new real-screen flow capture and added it to
+README alongside the current adaptation workflow and corrected Knowledge
+roadmap. The final Guide catalogue check and rebuilt bundle passed.
+
+## Fourth batch verified
+
+Final full server: **3,652 passed, 20 skipped in 463.09 seconds**. The sole
+warning is the existing deliberately forked reader regression on Darwin.
+Final full frontend: **1,637 passed across 143 files**, typecheck and production
+build; later Guide catalogue and rebuilt screenshot bundle also passed. Real
+final Chromium: **4 passed in 34.0 seconds**, with clean server shutdown.
+Closing `lab-lf3.3` and `lab-g3c.11.7` against this evidence and their independent
+reviews. Their export and exact-source/pruning successors remain unfinished.
+A fresh backup preserved all 316 owner files at
+`/private/tmp/modellab-owner-rollback-20261202-214612`; hashes still matched
+before release preparation. Publication and preview restart follow next.
