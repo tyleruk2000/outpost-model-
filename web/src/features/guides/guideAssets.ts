@@ -26,7 +26,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/tests/test_recorder_proxy.py",
   "../../../../server/modellab/chat/{routes,measurements}.py",
   "../../../../examples/embeddings/minilm/assets.py",
-  "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source}.py",
+  "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source,retrieval,native}.py",
   "../../../../server/modellab/datasets/store.py",
   "../../../../server/modellab/hardware.py",
   "../../../../server/modellab/locations.py",
@@ -39,7 +39,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/openai/routes.py",
   "../../../../server/modellab/tokenisers/{base,bpe,char,checked,compare,prompt}.py",
   "../../../../server/modellab/training/{lesson,loop,one_step,schedule,timing,weight_updates}.py",
-  "../../../../server/tests/{test_examples,test_kinds,test_knowledge_example}.py",
+  "../../../../server/tests/{test_examples,test_kinds,test_knowledge_example,test_changed_note_experiment}.py",
 ], { query: "?raw", import: "default" });
 
 // Client files resolve relative to this folder after Vite normalises their paths.

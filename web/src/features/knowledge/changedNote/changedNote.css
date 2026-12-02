@@ -1,0 +1,43 @@
+.changed-note-flow {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.changed-note-flow li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.changed-note-flow span {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.changed-note-flow li + li::before {
+  content: "→";
+  position: absolute;
+  inset-inline-end: 100%;
+  inline-size: var(--space-6);
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .changed-note-flow { grid-template-columns: 1fr; }
+  .changed-note-flow li + li::before {
+    content: "↓";
+    inset-inline-end: auto;
+    inset-inline-start: var(--space-3);
+    top: auto;
+    bottom: 100%;
+    transform: none;
+    line-height: var(--space-6);
+  }
+}

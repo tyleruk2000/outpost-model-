@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { ChangedNoteLesson } from "./changedNote/ChangedNoteLesson";
 import { Answers } from "./Answers";
 import { activeJob, catalogueKey, evidenceId, evidenceQuery, knowledgePath, promptSearch, workQuery } from "./api";
 import { Context } from "./Context";
@@ -16,10 +17,11 @@ import "./knowledge.css";
 
 export function KnowledgeScreen() {
   return <Page title="Knowledge-base lab" lede="Answer a question using your documents. Retrieval-augmented generation (RAG) finds relevant passages and includes them in the model’s input. See what changes when the same model gets those passages."
-    actions={<Link className="button button--small" to={guide}>Knowledge-base guide</Link>}>
+    actions={<><Link className="button button--small" to="/knowledge/changed-note">Change a note experiment</Link><Link className="button button--small" to={guide}>Knowledge-base guide</Link></>}>
     <div className="kb-stack kb-workspace">
       <Routes>
         <Route index element={<Workspace />} />
+        <Route path="changed-note" element={<ChangedNoteLesson />} />
         <Route path="snapshots/:id" element={<Saved collection="snapshots" />} />
         <Route path="searches/:id" element={<Saved collection="searches" />} />
         <Route path="comparisons/:id" element={<Saved collection="comparisons" />} />
