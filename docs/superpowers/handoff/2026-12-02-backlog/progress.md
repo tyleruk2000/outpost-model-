@@ -498,3 +498,5 @@ evaluation uses146 ordinary queries, superseding the historical165; sealed and
 retired sets remain excluded. Thirty-nine Beads remain unfinished, including
 broader teaching/audit, practical RAG, guarded retention and later standalone
 projects. No all-backlog completion claim. Deployment verification follows.
+
+Sixth deployment verified: source1de7f31 at unchangedLAN address,316ownerfiles exacthash/inventory preserved, actual1440/390recordedretrieval and Train checks passed. See `../2026-12-02-sixth-batch/deployment.md`. PracticalRAG and newclick-first audit continue privately; retirement changes remain behind independent fault review.
