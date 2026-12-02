@@ -61,6 +61,7 @@ from modellab import locations
 from modellab.storage import StorageService
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training, stop_training
+from modellab.coding_laboratory.bridge import router as coding_runner_router
 from modellab.training import one_step
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
@@ -344,6 +345,7 @@ def create_app(
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)
     app.include_router(recorder_routes.router)
+    app.include_router(coding_runner_router)
     # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
     app.include_router(openai_routes.router)
     # Last, so every API route above is matched first.

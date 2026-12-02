@@ -1,37 +1,28 @@
 """Serve one authenticated, loopback-only coding laboratory independently of Model lab."""
 import asyncio
-import json
+import sys
 import secrets
 import socket
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
-from uuid import UUID
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from .commands import fields, one
+from .launcher import supervised
 
 from .session import Session
 
 
-class SessionId(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    session: UUID
-
-
-class Run(SessionId):
-    source: str = Field(min_length=1, max_length=32768)
-    debug: bool
-    breakpoints: list[int] = Field(max_length=32)
-
-
-def application(port: int, secret: str, dist: Path):
+def application(port: int, secret: str, dist: Path, owner=None, private=False, monitor=None, journal_dir=None):
     host = f"127.0.0.1:{port}"
     origin = f"http://{host}"
     active = None
     admission = asyncio.Lock()
+    early_stops = {}
+    stopped = {"event": {"kind": "stopped"}, "console": ""}
 
     async def release(session):
         try:
@@ -42,19 +33,28 @@ def application(port: int, secret: str, dist: Path):
 
     @asynccontextmanager
     async def lifespan(app):
-        yield
-        if active:
-            await active.close()
+        nonlocal owner
+        with (nullcontext(owner) if owner is not None else supervised(journal_dir)) as client:
+            owner = client
+            if monitor is not None:
+                asyncio.get_running_loop().add_reader(0, monitor)
+            try:
+                yield
+            finally:
+                if monitor is not None:
+                    asyncio.get_running_loop().remove_reader(0)
+                if active:
+                    await active.close()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.middleware("http")
     async def guard(request, call_next):
-        if request.headers.get("host") != host:
+        if one(request, "host") != host:
             return JSONResponse({"detail": "Open the printed loopback address."}, 403)
         if request.method == "POST":
-            supplied = request.headers.get("authorization", "").encode()
-            if (request.headers.get("origin") != origin or
+            supplied = (one(request, "authorization") or "").encode()
+            if (one(request, "origin") != origin or
                 not secrets.compare_digest(supplied, f"Bearer {secret}".encode())):
                 return JSONResponse({"detail": "Enter the key printed by the local launcher."}, 403)
             if request.headers.get("content-type", "").split(";")[0] != "application/json":
@@ -83,35 +83,41 @@ def application(port: int, secret: str, dist: Path):
     @app.post("/control/{action}")
     async def command(action: str, request: Request):
         nonlocal active
-        body = bytearray()
-        async for chunk in request.stream():
-            if len(body) + len(chunk) > 210_000:
-                raise HTTPException(413, "The submitted code exceeds the limit.")
-            body.extend(chunk)
-        try:
-            data = json.loads(body)
-            if action == "unlock" and data == {}:
-                return {"ready": True}
-            config = (Run if action == "run" else SessionId).model_validate(data)
-        except (ValidationError, ValueError, UnicodeError, RecursionError):
-            raise HTTPException(422, "Check the session, source and breakpoints.") from None
+        if action == "status" and private:
+            await fields(request, "unlock")
+            return await owner.request("status")
+        config = await fields(request, action)
+        if action == "unlock":
+            return {"ready": True}
         if action == "run":
-            if (len(config.source.encode("utf-8", errors="surrogatepass")) > 32768 or
-                    any(line < 1 or line > len(config.source.splitlines()) for line in config.breakpoints)):
-                raise HTTPException(422, "Use up to 32 KiB of Python and breakpoints within the file.")
             async with admission:
+                if config["session"] in early_stops:
+                    return stopped
                 if active and not active.closed:
                     raise HTTPException(409, "A session is already open. Stop it or wait three minutes.")
                 if active:
                     # Retry an uncertain removal on the original local engine before
                     # admitting any new source, even if its browser has closed.
                     await release(active)
-                active = Session(config.session)
-            payload = config.model_dump(exclude={"session"})
+                if config["session"] in early_stops:
+                    return stopped
+                active = Session(config["session"], owner)
+            payload = {k: v for k, v in config.items() if k != "session"}
         else:
             if action not in {"stop", "continue", "step", "next"}:
                 raise HTTPException(404, "Unknown debugger command.")
-            if not active or active.identity != config.session:
+            if not active or active.identity != config["session"]:
+                if private and action == "stop":
+                    # The main bridge admits Stop only for a known run. Its
+                    # independent connection may arrive before that Run. Keep
+                    # the cancellation beyond the longest bridge/body deadline.
+                    now = asyncio.get_running_loop().time()
+                    for identity in [key for key, expiry in early_stops.items() if expiry <= now]:
+                        del early_stops[identity]
+                    if len(early_stops) >= 64 and config["session"] not in early_stops:
+                        raise HTTPException(429, "Wait before retrying Stop.")
+                    early_stops[config["session"]] = now + 210
+                    return stopped
                 raise HTTPException(409, "Start a new session for this editor.")
             if action == "stop":
                 await release(active)
@@ -131,19 +137,30 @@ def application(port: int, secret: str, dist: Path):
 
 def main():
     dist = Path(__file__).resolve().parents[3] / "web/dist"
-    if not (dist / "coding-lab.html").is_file():
+    private = len(sys.argv) == 2
+    if not private and not (dist / "coding-lab.html").is_file():
         raise SystemExit("Build the web editor first: cd web && pnpm build")
-    secret = secrets.token_urlsafe(24)
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
-        print(f"Open http://127.0.0.1:{port}/coding-lab.html\nLocal session key: {secret}",
-              flush=True)
-        config = uvicorn.Config(application(port, secret, dist), access_log=False,
-                                proxy_headers=False, log_level="warning", limit_concurrency=16,
-                                timeout_graceful_shutdown=5)
+    secret = sys.stdin.buffer.readline(128).decode().strip() if private else secrets.token_urlsafe(32)
+    if len(secret) < 32:
+        raise SystemExit("The launcher did not provide a session key.")
+    with supervised() as owner, socket.socket(socket.AF_UNIX if private else socket.AF_INET) as listener:
+        if private:
+            listener.bind(sys.argv[1])
+            port = 1
+        else:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+            print(f"Open http://127.0.0.1:{port}/coding-lab.html\nLocal session key: {secret}", flush=True)
+
+        def stop():
+            server.should_exit = True
+
+        app = application(port, secret, dist, owner, private, stop if private else None)
+        config = uvicorn.Config(app, access_log=False, proxy_headers=False, log_level="warning",
+                                limit_concurrency=16, timeout_graceful_shutdown=3)
+        server = uvicorn.Server(config)
         try:
-            uvicorn.Server(config).run(sockets=[listener])
+            server.run(sockets=[listener])
         except KeyboardInterrupt:
             pass
 

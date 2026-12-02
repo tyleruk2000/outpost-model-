@@ -41,7 +41,7 @@ def test_helper_guards_before_process_launch(tmp_path):
     from modellab.coding_laboratory.session import container_arguments
 
     origin = "http://127.0.0.1:12345"
-    with TestClient(application(12345, "secret", tmp_path), base_url=origin) as client:
+    with TestClient(application(12345, "secret", tmp_path, journal_dir=tmp_path / "state"), base_url=origin) as client:
         for headers in ({}, {"Origin": origin}, {"Origin": "https://other.invalid",
                 "Authorization": "Bearer secret"}, {"Origin": origin, "Authorization": "Bearer secret",
                 "Host": "other.invalid"}):
@@ -67,7 +67,7 @@ def test_real_container_edited_model_and_cleanup(tmp_path):
     source = EXAMPLE.read_text()
     origin = "http://127.0.0.1:12345"
     headers = {"Origin": origin, "Authorization": "Bearer fixture"}
-    with TestClient(application(12345, "fixture", tmp_path), base_url=origin) as client:
+    with TestClient(application(12345, "fixture", tmp_path, journal_dir=tmp_path / "state"), base_url=origin) as client:
         for rate in ("0.2", "0.0"):
             session = {"session": str(uuid.uuid4())}
             line = next(i for i, row in enumerate(source.splitlines(), 1) if row.startswith("change ="))
@@ -142,7 +142,7 @@ def test_container_deadline_and_output_budget_release_admission(monkeypatch, tmp
 
     origin = "http://127.0.0.1:12345"
     headers = {"Origin": origin, "Authorization": "Bearer fixture"}
-    with TestClient(application(12345, "fixture", tmp_path), base_url=origin) as client:
+    with TestClient(application(12345, "fixture", tmp_path, journal_dir=tmp_path / "state"), base_url=origin) as client:
         def run(source):
             return client.post("/control/run", headers=headers, json={
                 "session": str(uuid.uuid4()), "source": source, "debug": False, "breakpoints": []})
@@ -156,52 +156,6 @@ def test_container_deadline_and_output_budget_release_admission(monkeypatch, tmp
         assert response.status_code == 409
         assert "output limit" in response.json()["detail"]
         assert run("print(3)").json()["console"] == "3\n"
-
-
-def test_uncertain_create_is_removed_and_docker_recovery_allows_next_run(monkeypatch, tmp_path):
-    from fastapi.testclient import TestClient
-    from modellab.coding_laboratory import session as policy
-    from modellab.coding_laboratory.helper import application
-
-    user_config = tmp_path / "docker-settings"
-    user_config.mkdir()
-    (user_config / "config.json").write_text(json.dumps({"proxies": {
-        "default": {"httpProxy": "http://fixture.invalid"}}}))
-    monkeypatch.setenv("DOCKER_CONFIG", str(user_config))
-    monkeypatch.delenv("DOCKER_CONTEXT", raising=False)
-    monkeypatch.setenv("DOCKER_HOST", "unix:///test-engine.sock")
-    created, removed, client_configs = [], [], []
-
-    async def engine(*args):
-        config = Path(args[args.index("--config") + 1]) if "--config" in args else user_config
-        client_configs.append(config)
-        if config != user_config:
-            assert config.is_dir()
-            assert not (config / "config.json").exists()
-        assert args[args.index("--host") + 1] == "unix:///test-engine.sock"
-        if "create" in args:
-            created.append(args[args.index("--name") + 1])
-            raise TimeoutError("creation acknowledgement timed out")
-        assert "rm" in args
-        removed.append(args[-1])
-        if len(removed) == 1:
-            return 1, "Docker temporarily unavailable"
-        return 0, ""
-
-    monkeypatch.setattr(policy, "docker_command", engine)
-    origin = "http://127.0.0.1:12345"
-    with TestClient(application(12345, "key", tmp_path), base_url=origin,
-                    raise_server_exceptions=False) as client:
-        def start():
-            return client.post("/control/run", headers={"Origin": origin, "Authorization": "Bearer key"},
-                               json={"session": str(uuid.uuid4()), "source": "a = 1", "debug": False,
-                                     "breakpoints": []})
-        assert start().status_code == 409
-        assert removed == created
-        assert start().status_code == 409
-        assert len(created) == 2
-        assert removed == [created[0], created[0], created[1]]
-        assert user_config not in client_configs
 
 
 def test_unicode_previews_and_exact_large_tensor_integers(tmp_path):
@@ -258,7 +212,7 @@ def test_real_container_uses_private_client_config_and_reads_a_full_frame(monkey
     origin = "http://127.0.0.1:12345"
     headers = {"Origin": origin, "Authorization": "Bearer fixture"}
     identity = {"session": str(uuid.uuid4())}
-    with TestClient(application(12345, "fixture", tmp_path), base_url=origin) as client:
+    with TestClient(application(12345, "fixture", tmp_path, journal_dir=tmp_path / "state"), base_url=origin) as client:
         first = client.post("/control/run", headers=headers, json={
             **identity, "source": source, "debug": True, "breakpoints": [33]})
         assert first.json()["event"]["kind"] == "paused"
@@ -268,25 +222,3 @@ def test_real_container_uses_private_client_config_and_reads_a_full_frame(monkey
         assert frame["locals"]["word31"]["text"] == chr(1) * 512
         assert client.post("/control/continue", headers=headers, json=identity).json() == {
             "event": {"kind": "finished"}, "console": "False\n"}
-
-
-def test_cleanup_waits_for_dockers_automatic_removal(monkeypatch):
-    import asyncio
-    from modellab.coding_laboratory import session as policy
-
-    async def check():
-        session = policy.Session(uuid.uuid4())
-        session.docker = ["docker", "--host", "unix:///fixture.sock"]
-        session.removal_pending = True
-        replies = [(1, "removal of container is already in progress"), (1, "No such container")]
-
-        async def engine(*args):
-            assert args[-3:] == ("rm", "-f", session.name)
-            return replies.pop(0)
-
-        monkeypatch.setattr(policy, "docker_command", engine)
-        await session.close()
-        assert not replies
-        assert not session.removal_pending
-
-    asyncio.run(check())

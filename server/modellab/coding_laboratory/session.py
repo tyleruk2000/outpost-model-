@@ -2,7 +2,6 @@
 import asyncio
 import json
 import os
-import secrets
 from tempfile import TemporaryDirectory
 
 from .protocol import EVENT, Output, Paused
@@ -31,7 +30,7 @@ async def docker_command(*args):
         if process.returncode is None:
             process.kill()
             await process.wait()
-    return process.returncode, output.decode(errors="replace")[:768]
+    return process.returncode, output.decode(errors="replace")[:16384]
 
 
 def engine_environment():
@@ -56,38 +55,36 @@ async def local_docker():
 
 
 class Session:
-    def __init__(self, identity):
+    def __init__(self, identity, owner):
         self.identity = identity
-        self.name = "modellab-coding-" + secrets.token_hex(12)
+        self.owner = owner
         self.lifecycle = asyncio.Lock()
         self.busy = asyncio.Lock()
         self.reading = asyncio.Lock()
         self.closed = False
         self.removal_pending = False
         self.config = TemporaryDirectory(prefix="modellab-coding-client-")
-        self.docker = []
         self.process = None
         self.output_size = 0
         self.watchdog = asyncio.create_task(self.expire())
 
     async def expire(self):
         await asyncio.sleep(LIFETIME)
-        await self.close()
+        try:
+            await self.close()
+        except (RuntimeError, TimeoutError, OSError):
+            # The supervisor retains the journal until it can confirm removal.
+            pass
 
     async def start(self):
         async with self.lifecycle:
             if self.closed:
                 raise RuntimeError("This session has stopped.")
-            self.docker = await local_docker()
-            self.docker.extend(["--config", self.config.name])
-            # A timed-out create can already have allocated this name in Docker.
             self.removal_pending = True
-            code, detail = await docker_command(*self.docker, *container_arguments(self.name)[1:])
-            if code:
-                raise RuntimeError("The coding image could not start. Check Docker and run "
-                                   f"scripts/prepare-coding-lab.sh. {detail}")
+            target = await self.owner.request("create", self.identity)
             self.process = await asyncio.create_subprocess_exec(
-                *self.docker, "start", "-ai", self.name, stdin=asyncio.subprocess.PIPE,
+                "docker", "--host", target["host"], "--config", self.config.name,
+                "start", "-ai", target["id"], stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                 limit=OUTPUT_LIMIT, env=engine_environment())
 
@@ -96,28 +93,18 @@ class Session:
             self.closed = True
             if self.watchdog is not asyncio.current_task():
                 self.watchdog.cancel()
-            if self.removal_pending:
-                try:
-                    async with asyncio.timeout(12):
-                        while True:
-                            code, detail = await docker_command(*self.docker, "rm", "-f", self.name)
-                            if not code or "No such container" in detail:
-                                break
-                            # The image's --rm can start deletion just before our request.
-                            if "already in progress" not in detail:
-                                raise RuntimeError(f"Docker could not remove {self.name}. {detail}")
-                            await asyncio.sleep(0.1)
+            try:
+                if self.removal_pending:
+                    await self.owner.request("close", self.identity)
                     self.removal_pending = False
-                finally:
-                    if self.process and self.process.returncode is None:
-                        self.process.kill()
-                        # A paused, full stdout pipe can keep Process.wait() pending.
-                        # The reader exits as soon as it sees that this run is closed.
-                        async with self.reading:
-                            while await self.process.stdout.read(65536):
-                                pass
-                        await self.process.wait()
-            self.config.cleanup()
+            finally:
+                if self.process and self.process.returncode is None:
+                    self.process.kill()
+                    async with self.reading:
+                        while await self.process.stdout.read(65536):
+                            pass
+                    await self.process.wait()
+                self.config.cleanup()
 
     async def exchange(self, command):
         if self.busy.locked():

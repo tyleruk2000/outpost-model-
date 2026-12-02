@@ -29,6 +29,7 @@ def main() -> None:
     from modellab.app import create_app
     from modellab.config import default_data_dir, default_port, network_settings
     from modellab.errors import LabError
+    from modellab.coding_laboratory.launcher import launch_runner
 
     try:
         port = default_port()
@@ -73,7 +74,12 @@ def main() -> None:
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
     try:
-        LabServer(config).run()
+        with launch_runner(port, network) as runner:
+            app.state.coding_runner = runner
+            LabServer(config).run()
+    except (ValueError, RuntimeError) as error:
+        print(f"Coding runner could not start: {error}", file=sys.stderr)
+        sys.exit(2)
     except KeyboardInterrupt:
         # Uvicorn has already stopped cleanly; it raises Ctrl-C again on its way out,
         # which would only print a traceback.

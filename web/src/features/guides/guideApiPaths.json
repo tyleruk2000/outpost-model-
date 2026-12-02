@@ -1,5 +1,6 @@
 [
   "/api/browse",
+  "/api/coding-runner/status",
   "/api/datasets",
   "/api/datasets/default-source",
   "/api/datasets/processors",

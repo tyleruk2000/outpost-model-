@@ -5,6 +5,7 @@ dist/
 __pycache__/
 .pytest_cache/
 .superpowers/
+.coding-runner-state/
 
 # Beads / Dolt files (added by bd init)
 .dolt/

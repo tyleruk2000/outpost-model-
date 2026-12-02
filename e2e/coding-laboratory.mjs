@@ -1,16 +1,34 @@
 // Run after building the web app and preparing the local CPU image.
-// Starts only the dedicated loopback helper and its disposable test containers.
+// MODELLAB_CODING_MAIN_E2E=1 uses a fresh main app, journal and data directory.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { initialiseDisposableDataDir, assertDisposableDataDir } from "./disposable-data.mjs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const source = await readFile(new URL("../examples/coding-laboratory/tiny_model.py", import.meta.url), "utf8");
-const launcher = spawn("server/.venv/bin/python", ["-m", "modellab.coding_laboratory.helper"], {
-  cwd: root, stdio: ["ignore", "pipe", "inherit"],
+const main = process.env.MODELLAB_CODING_MAIN_E2E === "1";
+const data = initialiseDisposableDataDir();
+const host = process.env.MODELLAB_CODING_E2E_LAN_IP || "127.0.0.1";
+const reservation = createServer();
+reservation.listen(0, host);
+await once(reservation, "listening");
+const port = reservation.address().port;
+await new Promise(resolve => reservation.close(resolve));
+const origin = "http://" + host + ":" + port;
+const lan = main && host !== "127.0.0.1";
+const env = { ...process.env, PORT: String(port), MODELLAB_DATA: join(data, "lab"),
+  MODELLAB_NETWORK: lan ? "1" : "0", MODELLAB_BIND: host, MODELLAB_HOSTS: host, MODELLAB_ROOTS: data,
+  MODELLAB_REQUIRE_ACCESS_TOKEN: "0", MODELLAB_CODING_RUNNER: "1", MODELLAB_THREADS: "1",
+  MODELLAB_CODING_RUNNER_LAN_ORIGIN: lan ? origin : "", MODELLAB_CODING_RUNNER_LAN_PEERS: lan ? host : "",
+  MODELLAB_CODING_RUNNER_STATE: join(data, "journal") };
+const launcher = spawn("server/.venv/bin/python", ["-m", main ? "modellab" : "modellab.coding_laboratory.helper"], {
+  cwd: root, stdio: ["ignore", "pipe", "inherit"], env,
 });
 const stopped = once(launcher, "exit");
 let browser;
@@ -22,11 +40,18 @@ try {
     launcher.stdout.on("data", chunk => {
       output += chunk;
       const match = /Open (http:\/\/127\.0\.0\.1:\d+\/coding-lab.html)\s+Local session key: ([\w-]+)\n/.exec(output);
-      if (match) { clearTimeout(timer); resolve([match[1], match[2]]); }
+      const mainKey = /Coding runner key: ([\w-]+)\n/.exec(output);
+      if (main && mainKey) { clearTimeout(timer); resolve([origin + "/coding-laboratory", mainKey[1]]); }
+      if (!main && match) { clearTimeout(timer); resolve([match[1], match[2]]); }
     });
     launcher.once("exit", () => { clearTimeout(timer); reject(Error("The local launcher exited.")); });
   });
   const [url, key] = addressAndKey;
+  const start = Date.now();
+  while (Date.now() - start < 15000) {
+    try { if ((await fetch(url)).ok) break; } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   browser = await chromium.launch();
   for (const [width, colorScheme] of [[1440, "light"], [390, "dark"], [1440, "dark"], [390, "light"]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme });
@@ -62,6 +87,10 @@ try {
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByText("Python finished.").waitFor();
     assert.match(await page.locator(".coding-output").innerText(), /Largest embedding change: 0\.0/);
+    await page.getByRole("button", { name: "Debug Python" }).click();
+    await page.getByText(/Paused before line/).waitFor();
+    await page.getByRole("button", { name: "Stop", exact: true }).press("Enter");
+    await page.getByText("Python stopped.").waitFor();
     assert.deepEqual(errors, []);
     await page.close();
     console.log("Verified edited source, breakpoint, step, 16 changed-weight cells and output at", width, colorScheme);
@@ -70,4 +99,5 @@ try {
   await browser?.close();
   launcher.kill("SIGINT");
   await stopped;
+  await rm(assertDisposableDataDir(data), { recursive: true });
 }

@@ -4,21 +4,34 @@ Edit a real, one-head character language model and follow the code that runs. Th
 
 ## Open the editor
 
-In Model lab, open **Coding laboratory** to read or edit the example. To run your edits, start the separate local helper on a computer with this checkout, a built web app, the installed server environment and Docker. From the project folder, deliberately prepare the image once:
+Open **Coding laboratory** in Model lab to read and edit the example. Execution starts disabled. To run edited Python there, prepare the CPU image once on the lab computer with Docker running:
 
 ```sh
 scripts/prepare-coding-lab.sh
 ```
 
-Preparation downloads the locked Linux CPU packages to Docker's local image store. On the tested Apple Silicon machine the package installer reported 162.8 MiB for the compressed PyTorch wheel and 14.6 MiB for NumPy. The final image takes additional disk space. Subsequent runs use the installed image offline.
+Preparation downloads the locked Linux CPU packages to Docker’s local image store. Subsequent runs use the prepared image offline. Start the main app with execution enabled:
 
 ```sh
-scripts/coding-lab.sh
+MODELLAB_CODING_RUNNER=1 scripts/start.sh
 ```
 
-Open the exact loopback address printed in the terminal. Enter the separately printed local session key and select **Unlock runner**. Keep that terminal open. A new launcher creates a new address and key. On a home-network device, the shared teaching page offers the editor and source download. Run the launcher on the computer where you will use the debugger.
+Open the main app at its printed `127.0.0.1` address. Enter the **Coding runner key** printed in the terminal and choose **Unlock runner**. Edit, run, debug and stop in the same tab. **Download Python file** saves your edits. **Open Python file** loads a saved single-file experiment. The editor retains its current source if Docker is unavailable.
 
-The helper's editor starts with the same example. To transfer edits, select **Download Python file** in the first editor and **Open Python file** in the second. You can also use your own single-file Python experiment with the installed standard library, CPU PyTorch and NumPy. Keep a downloaded copy of any work you want to retain.
+### Home-network access
+
+Enable execution separately for one exact app origin and the private IP addresses of the devices you trust to run Python. This example admits the Mac itself at its LAN address. Add another device’s actual private IP to the comma-separated peer list to grant it execution access.
+
+```sh
+MODELLAB_NETWORK=1 MODELLAB_BIND=0.0.0.0 MODELLAB_HOSTS=192.168.1.232 \
+MODELLAB_CODING_RUNNER=1 \
+MODELLAB_CODING_RUNNER_LAN_ORIGIN=http://192.168.1.232:8321 \
+MODELLAB_CODING_RUNNER_LAN_PEERS=192.168.1.232 scripts/start.sh
+```
+
+Keep your usual network-mode shared roots and view-token settings. The independent runner key is required even with view authentication disabled. Plain HTTP exposes the key and source to anyone able to observe or change network traffic. Use the loopback address on a shared or untrusted network. The page holds its key in memory. A new launch prints a new key.
+
+For the standalone editor use `scripts/coding-lab.sh`, open its printed loopback address and enter its printed key. The standalone and main runner share the same ownership journal. Run one launcher at a time.
 
 ## Follow a gradient into a changed weight
 
@@ -39,7 +52,11 @@ Change `width = 4` to `width = 8`. Inspect the embedding and query matrices on a
 
 Each run gets a fresh non-root Docker container with one CPU, 1 GiB of memory, a 32 MiB temporary working directory and a three-minute limit that includes pauses. The image is read-only. No host folders, checkpoints, credentials, Docker socket or external network are passed to the experiment. Source and debugger controls travel over the container's standard streams. The helper accepts up to 32 KiB of source and 32 breakpoints. Each variable preview has at most 16 tensor cells. Text previews and individual console writes show up to 512 UTF-8 bytes. Wide integer tensor cells appear as decimal strings so the browser preserves every digit. The session stops at 128 KiB of protocol output.
 
-**Stop** discards the running container. **Ctrl-C** in the launcher terminal closes the local helper. If Docker is stopped or its image is missing, the editor reports the error. Start Docker or run the preparation command, then choose Run or Debug again. A syntax error appears alongside the editor so you can correct the source and retry.
+The independent host supervisor records the exact local engine, random container name and ownership labels before asking Docker to create it. It watches the helper and closes a session at its deadline or when the helper dies. The private journal defaults to `~/.modellab-coding-runner`. An operator can select an existing owner-only directory or a new directory with `MODELLAB_CODING_RUNNER_STATE`. Reuse the same location across restarts.
+
+**Cleanup pending** means the supervisor cannot yet confirm removal. Restore the original local Docker engine and restart the enabled runner so the supervisor can check the recorded container. An uncertain create with no matching object remains pending. Preserve the journal for diagnosis. Starting a runner in a new state directory would bypass that recovery record.
+
+**Stop** asks the supervisor to remove the running container and confirm its absence. **Ctrl-C** in the launcher terminal closes the local helper. If Docker is stopped or its image is missing, the editor reports the error. Start Docker or run the preparation command, then choose Run or Debug again. A syntax error appears alongside the editor so you can correct the source and retry.
 
 ## The editor during a real pause
 

@@ -1,7 +1,7 @@
 # Run Python from the main Coding laboratory page
 
-**Proposed design.** The owner chose the main browser page with execution on
-their Mac. Implementation approval is pending.
+**Approved design, 2 December 2026.** The owner chose the main browser page
+with execution on their Mac and explicitly approved this implementation design.
 
 ## Browser flow
 
