@@ -69,7 +69,18 @@ not completion of every requirement in the learning-first design.
   training, tasks, recorder or coding container was active at the idle check.
 
 - Full server gate: 3,419 passed and 17 skipped, with no failures (436.88 seconds).
-  Final deployment verification is recorded below after the restart.
+
+## Deployment
+
+Code commit `1c8a3d0c47c9032e942ca117d605716cccaf6495` is installed at
+`http://192.168.1.232:8321`, PID 49508, from a frozen source snapshot. The server
+was idle before restart. All 140 pre-existing owner data files match the fresh
+verified backup byte for byte. Page requests and the coding-runner status check
+passed. Viewing remains token-free as requested; the separate coding execution
+gate and persistent ownership journal remain enabled. The refreshed private key
+is stored only in the existing private local key file, not in this repository.
+The live/sibling Outpost and its data were not changed. This final ledger-only
+commit does not require another application restart.
 
 ## Remaining teaching work
 
