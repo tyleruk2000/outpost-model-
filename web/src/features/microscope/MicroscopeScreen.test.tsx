@@ -865,3 +865,29 @@ it("keeps playing an explicitly pinned snapshot when a full save also occupies t
   await waitFor(() => expect(requests.some(request => request.step === 3 && request.format === "snapshot")).toBe(true));
   expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" }, { timeout: 4300 })).toBeVisible();
 }, 6000);
+
+it("protects the two exact saved formats only after a deliberate action", async () => {
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  const user = userEvent.setup();
+  const observe = `POST /api/runs/${id}/model-state/protection-receipt`;
+  const acquire = "POST /api/saved-source-protection/acquire";
+  const { fetch } = setup(`${route}&step=0&compare=3`, [run()], undefined, {
+    "/api/system": { body: { device: "cpu", devices: ["cpu"], saved_source_protection: true } },
+    [observe]: init => ({ body: { receipt: String(body(init).step + 1).repeat(32), expires_in_ms: 30000 } }),
+    [acquire]: { body: { lease: "k".repeat(32), expires_in_ms: 90000 } },
+    "POST /api/saved-source-protection/release": { body: { released: true } },
+  });
+  const protect = await screen.findByRole("button", { name: "Protect these saved steps" });
+  expect(fetch.mock.calls.some(([url]) => String(url).includes("protection"))).toBe(false);
+  await user.click(protect);
+  expect(await screen.findByText("2 saved steps protected while this tab is active.")).toBeVisible();
+  const requests = fetch.mock.calls.filter(([url]) => String(url).endsWith("protection-receipt")).map(([, init]) => JSON.parse(String(init?.body)));
+  expect(requests).toEqual([
+    { tab: expect.stringMatching(/^[A-Za-z0-9_-]{32}$/), step: 0, format: "checkpoint", expected_revision: revision(0), confirm_private: false },
+    { tab: requests[0].tab, step: 3, format: "snapshot", expected_revision: revision(3), confirm_private: false },
+  ]);
+  await user.click(screen.getByRole("button", { name: "Release protection" }));
+  expect(screen.queryByText("2 saved steps protected while this tab is active.")).toBeNull();
+  expect(fetch.mock.calls.some(([url]) => String(url).endsWith("protection/release"))).toBe(true);
+  focus.mockRestore();
+});

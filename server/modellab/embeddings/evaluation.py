@@ -1,6 +1,9 @@
 """Scoring fixed, split-scoped inventories with the saved scratch weights."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from hashlib import sha256
+from math import isfinite, log2
 
 import torch
 from torch import Tensor
@@ -209,3 +212,113 @@ def valid_evaluation(record, bundle: PairBundle, tokeniser: EncoderTokeniser, st
     expected_splits = {split for split in MEASURED_SPLITS if any(family.split == split for family in bundle.families)}
     return (record["splits"].keys() == expected_splits
             and all(_valid_split(record["splits"][split], bundle, tokeniser, split) for split in expected_splits))
+
+
+DEVELOPMENT_COSINE_FLOOR = 0.46
+_DEVELOPMENT_METRICS = ("ndcg_at_5", "success_at_3", "recall_at_5", "no_answer_false_positive")
+
+
+def _dcg(grades):
+    return sum((2 ** grade - 1) / log2(position + 2) for position, grade in enumerate(grades[:5]))
+
+
+def _checked_ranking(rows, inventory, grades):
+    ranking, omitted = [], []
+    seen = set()
+    last_order = None
+    for row in rows:
+        if row.passage_id in seen or row.passage_id not in inventory:
+            raise ValueError("Unexpected or repeated passage in the development ranking.")
+        seen.add(row.passage_id)
+        view = {"id": row.passage_id, "score": row.cosine, "rank": row.rank, "reason": row.reason,
+                "grade": grades.get(row.passage_id)}
+        if row.rank is None and row.cosine is None and row.reason:
+            omitted.append(view)
+            continue
+        if (type(row.rank) is not int or row.rank != len(ranking) + 1 or row.reason is not None
+                or type(row.cosine) not in (int, float) or not isfinite(row.cosine) or abs(row.cosine) > 1.00001):
+            raise ValueError("Invalid score or position in the development ranking.")
+        order = (-row.cosine, row.passage_id)
+        if last_order is not None and order <= last_order:
+            raise ValueError("The development ranking is out of order.")
+        last_order = order
+        ranking.append(view)
+    return ranking, omitted
+
+
+def _measure_question(question, rows):
+    ids = question["inventory_ids"]
+    inventory = set(ids)
+    grades = question["grades"]
+    status = question["answer_status"]
+    if (type(question["version"]) is not int or question["version"] < 1
+            or status not in {"known_answer", "declared_no_answer", "undetermined"}
+            or len(ids) != len(inventory) or set(grades) - inventory
+            or any(type(value) is not int or not 0 <= value <= 3 for value in grades.values())
+            or (status == "declared_no_answer" and any(grades.values()))):
+        raise ValueError("Invalid fixed development judgements or inventory.")
+    ranking, omitted = _checked_ranking(rows, inventory, grades)
+    fixed_ideal = sorted(grades.values(), reverse=True)
+    ideal = _dcg(fixed_ideal)
+    known = [row["grade"] or 0 for row in ranking]
+    answers = sum(value >= 2 for value in grades.values())
+    complete = len(grades) == len(inventory)
+    max_score = ranking[0]["score"] if ranking else None
+    return {
+        "query_id": question["id"], "query_version": question["version"], "answer_status": status,
+        "candidate_count": len(inventory), "judged_count": len(grades), "complete": complete,
+        "known_answer_count": answers, "ranking": ranking, "unranked": omitted,
+        "ndcg_at_5": _dcg(known) / ideal if ideal else None,
+        "success_at_3": any(grade >= 2 for grade in known[:3]) if answers else None,
+        "recall_at_5": sum(grade >= 2 for grade in known[:5]) / answers if complete and answers else None,
+        "no_answer_false_positive": (
+            max_score is not None and max_score >= DEVELOPMENT_COSINE_FLOOR
+            if status == "declared_no_answer" else None
+        ),
+    }
+
+
+def measure_development(questions: Sequence[dict],
+                        rankings: Mapping[str, Sequence[PassageScore]]) -> dict:
+    """Measure graded evidence against one frozen inventory, with each eligibility count."""
+    ids = {question["id"] for question in questions}
+    if len(ids) != len(questions) or set(rankings) - ids:
+        raise ValueError("Unexpected or repeated query in the development rankings.")
+    measured = [_measure_question(question, rankings.get(question["id"], ())) for question in questions]
+    metrics = {}
+    for metric in _DEVELOPMENT_METRICS:
+        eligible = [row[metric] for row in measured if row[metric] is not None]
+        numerator, denominator = sum(eligible), len(eligible)
+        metrics[metric] = {"numerator": numerator, "denominator": denominator,
+                           "rate": numerator / denominator if denominator else None}
+    return {
+        "judgements_sha256": sha256(canonical(questions)).hexdigest(),
+        "cosine_floor": DEVELOPMENT_COSINE_FLOOR,
+        "coverage": {
+            "questions": len(questions), "candidate_pairs": sum(row["candidate_count"] for row in measured),
+            "judged_pairs": sum(row["judged_count"] for row in measured),
+            "complete_queries": sum(row["complete"] for row in measured),
+            "missing_rankings": len(ids - set(rankings)),
+        },
+        "metrics": metrics,
+        "queries": measured,
+    }
+
+
+def compare_development(before: dict, after: dict) -> dict:
+    """Count paired changes only on matching frozen judgements and eligible rows."""
+    if before["judgements_sha256"] != after["judgements_sha256"] or before["cosine_floor"] != after["cosine_floor"]:
+        raise ValueError("The two arms use different fixed development judgements or thresholds.")
+    changes = {name: {"wins": 0, "ties": 0, "losses": 0} for name in _DEVELOPMENT_METRICS}
+    for earlier, later in zip(before["queries"], after["queries"], strict=True):
+        if (earlier["query_id"], earlier["query_version"]) != (later["query_id"], later["query_version"]):
+            raise ValueError("The two arms use different fixed development judgements.")
+        for name, totals in changes.items():
+            old, new = earlier[name], later[name]
+            if (old is None) != (new is None):
+                raise ValueError("The two arms disagree on eligible development judgements.")
+            if old is None:
+                continue
+            improvement = old - new if name == "no_answer_false_positive" else new - old
+            totals["wins" if improvement > 0 else "losses" if improvement < 0 else "ties"] += 1
+    return changes

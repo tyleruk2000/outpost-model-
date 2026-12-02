@@ -28,9 +28,10 @@ import { TableScroll } from "../../components/TableScroll";
 import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { switchIsOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
-import { type LossAxis, lossSeries, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
+import { type LossAxis, lossSeries, nearestEval, runLabel, settingsDiff, trainedOnDiff, matchedLossWindows } from "./compare";
 import { formatLoss, isActive, lossesQuery, runQuery, shortId } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
+import { SavedModelComparison } from "./SavedModelComparison";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
@@ -75,6 +76,7 @@ function Section({ title, id, children }: { title: string; id?: string; children
 function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
   const [axis, setAxis] = useState<LossAxis>("step");
   const name = useId();
+  const comparable = matchedLossWindows(runs);
   const tokensKnown = losses.every((one) => one.tokens_per_step !== null);
   const shown = tokensKnown ? axis : "step";
   const series = useMemo(
@@ -105,7 +107,17 @@ function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
           Tokens seen
         </label>
       </fieldset>
-      <LineChart series={series} xLabel={shown === "tokens" ? "Tokens seen" : "Step"} yLabel="Loss" height={300} />
+      {comparable ? <LineChart series={series} xLabel={shown === "tokens" ? "Tokens seen" : "Step"} yLabel="Loss" height={300} />
+        : <>
+          <p>The runs used different sampled windows or their exact populations are unavailable. Each chart shows its own run’s observations.</p>
+          <div className="compare-model-grid">
+            {runs.map((run, index) => <section key={run.id} className="compare-model-card" aria-label={`Observed loss for ${runLabel(run)}`}>
+              <h3>{runLabel(run)}</h3>
+              <LineChart series={series.slice(index * 2, index * 2 + 2)}
+                xLabel={shown === "tokens" ? "Tokens seen" : "Step"} yLabel="Loss" height={280} />
+            </section>)}
+          </div>
+        </>}
       <p className="run-chart__note">
         Each run has its own colour and line pattern, named in the list under the chart. The fainter line is its training loss, the line with a dot at each
         evaluation its validation loss, both measured at its evaluations.{" "}
@@ -306,8 +318,9 @@ export function CompareView({ ids, offerTerminalLesson = false }: CompareViewPro
   if (runQueries.some((query) => query.data === undefined)) return <Loading label="Loading the runs" />;
   const runs = runQueries.map((query) => query.data as RunInfo);
   const encoders = runs.filter((run) => isEncoderRun(run));
+  const two = offerTerminalLesson && runs.length === 2 ? <SavedModelComparison key={`saved-${ids.join(",")}`} left={runs[0]!} right={runs[1]!} /> : null;
   if (encoders.length) {
-    return <Empty
+    return two ?? <Empty
       title="Evaluate an encoder using its own checkpoints"
       hint="Text generators predict the next token. Encoders learn which passages help answer a question. Compare the same question and passages at two checkpoints from one encoder run."
       action={<ul>{encoders.map((run) => <li key={run.id}>
@@ -318,6 +331,7 @@ export function CompareView({ ids, offerTerminalLesson = false }: CompareViewPro
   // The catalogue can be read in parallel. Only the GPT loss requests wait for run identity.
   const fields = kinds.data?.find((kind) => kind.id === runs[0]?.kind)?.settings.fields;
   return <>
+    {two}
     <CompareLosses ids={ids} runs={runs} fields={kinds.isPending ? null : fields ?? []} />
     {offerTerminalLesson && runs.every(run => run.kind === "gpt") && <RunTrainingByHand key={ids.join(",")} stage="comparison" />}
   </>;

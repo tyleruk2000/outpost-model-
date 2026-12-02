@@ -4,9 +4,10 @@
  * of them, a table of their norms at that evaluation.
  */
 
-import { memo, useId, useMemo, useState } from "react";
+import { memo, useId, useMemo, useRef, useState } from "react";
 import type { LayerStat, RunEvalRow } from "../../api/types";
 import { formatValue } from "../../components/chart";
+import type { EvaluationSelection } from "./RunCharts";
 import { formatCount } from "../../components/format";
 import { Histogram } from "../../components/Histogram";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
@@ -34,18 +35,21 @@ function defaultParameter(names: string[]): string | undefined {
   return names.find((name) => name.endsWith("attn.qkv.weight")) ?? names[0];
 }
 
-export const LayerStats = memo(function LayerStats({ evals, selectedMarkers }: {
-  evals: RunEvalRow[]; selectedMarkers?: ChartMarker[];
+export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, selection }: {
+  evals: RunEvalRow[]; selectedMarkers?: ChartMarker[]; selection?: EvaluationSelection;
 }) {
   const pickerId = useId();
   const sliderId = useId();
-  const names = useMemo(() => evals[evals.length - 1]?.layers.map((layer) => layer.name) ?? [], [evals]);
+  const slider = useRef<HTMLInputElement>(null);
+  const latest = useMemo(() => evals.findLast(row => row.layers.length), [evals]);
+  const names = useMemo(() => latest?.layers.map(layer => layer.name) ?? [], [latest]);
   const [chosenName, setChosenName] = useState<string | null>(null);
   // null follows the latest evaluation.
   const [chosenEval, setChosenEval] = useState<number | null>(null);
   const name = chosenName !== null && names.includes(chosenName) ? chosenName : defaultParameter(names);
   const last = evals.length - 1;
-  const index = chosenEval === null ? last : Math.min(chosenEval, last);
+  const index = selection ? evals.findIndex(row => row.step === selection.step)
+    : chosenEval === null ? last : Math.min(chosenEval, last);
 
   const series = useMemo(() => {
     const find = (row: RunEvalRow) => row.layers.find((layer) => layer.name === name);
@@ -63,12 +67,25 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers }: {
     };
   }, [evals, name]);
 
-  if (evals.length === 0 || name === undefined) {
+  const step = selection?.step ?? evals[index]?.step;
+  if (step === undefined) {
     return <p className="run-chart__note">An evaluation records each parameter’s weights and any gradient left by the preceding update. The initial weights have no preceding update.</p>;
   }
-  const row = evals[index] as RunEvalRow;
+  const row = evals[index];
+  if (!row || !row.layers.length || name === undefined) return <div className="layers">
+    <p role="status">No layer statistics were recorded at step {formatCount(step)}.</p>
+    {selection && latest && <div>
+      <button type="button" className="button button--small" onClick={() => {
+        selection.select(latest.step);
+        requestAnimationFrame(() => slider.current?.focus());
+      }}>
+        Read the latest recorded evaluation
+      </button>
+    </div>}
+  </div>;
   const layer = row.layers.find((item) => item.name === name);
   const markers = [{ x: row.step, label: "the evaluation shown below" }];
+  const linkedMarkers = selection ? [{ x: row.step, label: "Selected step" }] : selectedMarkers;
 
   return (
     <div className="layers">
@@ -95,6 +112,7 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers }: {
           </label>
           <input
             id={sliderId}
+            ref={slider}
             className="layers__slider"
             type="range"
             min={0}
@@ -104,16 +122,21 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers }: {
             aria-valuetext={`Step ${row.step}`}
             onChange={(event) => {
               const value = Number(event.target.value);
-              setChosenEval(value >= last ? null : value);
+              const evaluation = evals[value];
+              if (selection && evaluation) selection.select(evaluation.step);
+              else setChosenEval(value >= last ? null : value);
             }}
           />
         </div>
       </div>
+      {selection && <p className="run-chart__note">This is the same step as the Loss selection. Try another recorded step with the same parameter to see what moved.</p>}
       <p className="run-chart__note">These charts show <code>{name}</code> when each evaluation was recorded.
         The gradient is from the preceding training update, after any clipping. Evaluation leaves it unchanged.</p>
       <div className="run-chart-pair">
-        <LineChart series={series.weights} xLabel="Step" yLabel="Weight norm" markers={markers} selectedMarkers={selectedMarkers} labelMarkers={false} height={160} />
-        <LineChart series={series.grads} xLabel="Step" yLabel="Gradient norm after clipping" markers={markers} selectedMarkers={selectedMarkers} labelMarkers={false} logY={!selectedMarkers} height={160} />
+        <LineChart series={series.weights} xLabel="Step" yLabel="Weight norm" markers={selection ? undefined : markers}
+          selectedMarkers={linkedMarkers} selectedX={selection?.step} labelMarkers={false} height={160} />
+        <LineChart series={series.grads} xLabel="Step" yLabel="Gradient norm after clipping" markers={selection ? undefined : markers}
+          selectedMarkers={linkedMarkers} selectedX={selection?.step} labelMarkers={false} logY={!selectedMarkers} height={160} />
       </div>
       {layer ? (
         <div className="run-chart-pair">
@@ -131,7 +154,7 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers }: {
             )}
           </div>
         </div>
-      ) : null}
+      ) : <p className="run-chart__note">This parameter has no layer statistics at step {formatCount(row.step)}. Choose a parameter in the table.</p>}
       <LayerTable layers={row.layers} chosen={name} step={row.step} onChoose={setChosenName} />
     </div>
   );

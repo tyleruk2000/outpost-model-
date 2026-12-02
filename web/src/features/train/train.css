@@ -51,6 +51,17 @@
   gap: var(--space-4);
 }
 
+.train__start {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.train__start-facts {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
 .train__actions {
   display: flex;
   flex-wrap: wrap;

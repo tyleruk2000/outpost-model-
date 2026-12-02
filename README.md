@@ -521,6 +521,22 @@ as JSON, CSV or a NumPy archive with its source coordinates and revision. Follow
 saved values yourself and open an exported array after stopping the practice
 server. [Light-theme view](docs/screenshots/saved-tensors-light.png).
 
+### Compare what two saved models predict
+
+Choose two runs in **Runs → Compare selected** and verify their actual saved
+steps. Read the same written prompt through each model and see its actual
+pieces and next-token chances. A common chart needs the same frozen vocabulary
+and retained occurrence. Independently trained arrays have their own feature
+coordinates, so their values and distributions stay separately labelled.
+A decoder predicts a next piece. A retrieval encoder ranks passages for a question.
+
+**Check the same held-back targets** compares two saved causal GPTs on verified
+validation pieces and identical preceding IDs. The target table shows the
+actual next piece and each model’s penalty in nats. Check the source and context
+before deciding what the result supports. [Run the same matched score from a terminal](docs/manual-training-requests.md#5-score-both-saves-on-the-same-held-back-targets).
+
+[Actual held-back comparison with the shared context and exact loss table](docs/screenshots/matched-held-back-comparison.png).
+
 ### See a model before it has learned
 
 New GPT runs have **Save starting weights** checked on Train. Open the run's
@@ -633,6 +649,21 @@ order of close passages. Read the [adaptation and export guide](docs/embedding-t
 and [offline setup and terminal commands](examples/embeddings/minilm/README.md#export-to-onnx-and-check-the-unchanged-worker).
 
 ![MiniLM's inspection guide connects word pieces, six layers, averaging and search, explaining why each stage exists](docs/screenshots/minilm-search-vector.png)
+
+### Follow a measured search result
+
+In **Embeddings → Evaluate**, choose **Open recorded example** to inspect a
+public development comparison without installing the optional model tools.
+Choose a question, follow its search diagram, then open the ranked passages
+and their recorded relevance grades. The table explains which questions count
+towards each result and which passages have not been judged.
+
+![A recorded question followed through matching, rank, relevance grade and the measured result](docs/screenshots/retrieval-development-flow.png)
+
+The example separates full-vector encoder comparisons from the unchanged
+Outpost hybrid search route. Its two hybrid arms use different thresholds;
+their results compare those complete search policies. They do not prove that
+one encoder alone is better. [Read the measurement and repeat it locally](docs/embedding-training.md).
 
 ### Compare search and answers from the same notes
 
@@ -753,21 +784,22 @@ merge when it was learned, not its frequency in today's dataset.
 ### Compare the same text with two tokenisers
 
 Open **Tokenisers → Compare saved tokenisers**, choose two ready entries and
-submit one text. Select a coloured piece to inspect its ID and exact input-byte
-span, then compare the decoded text. The rules stay fixed while you try a new
-spelling. IDs belong to each vocabulary; the same number in two vocabularies need
-not represent the same piece.
+submit one text. Select a piece to see its exact input bytes. Underlines mark
+overlapping pieces in the other tokeniser, and a table names their saved
+vocabularies, IDs and byte spans. Try adding one space, then compare the cuts
+again with the same saved rules.
 
-![Two actual saved tokenisers encoding identical text, with selected unknown and partial-byte pieces](docs/screenshots/tokeniser-comparison-dark.png)
+![The same submitted bytes shown as one Character piece and four Byte-pair pieces, with exact spans](docs/screenshots/same-source-bytes.png)
 
-This authored example contains 12 Unicode code points and 18 UTF-8 bytes.
-Character emits 12 tokens, including two unknowns. Byte-pair emits 14 tokens and
-preserves the full text; some Unicode characters use several byte pieces. BPE
-does not always produce fewer tokens on every input. The comparison measures
-packing and representation, not language-model accuracy.
+In this authored example the smiley occupies bytes 8 to 12, with the end
+excluded. Character uses its unknown ID 0. Byte-pair keeps those four bytes in
+four pieces, so it can reconstruct the smiley. The example compares how each
+saved vocabulary represents the same text.
 
 [Compare saved tokenisers from a terminal](docs/compare-tokenisers.md), including
-fitting a BPE tokeniser in a separate practice lab. [Light-theme view](docs/screenshots/tokeniser-comparison-light.png).
+fitting a BPE tokeniser in a separate practice lab. [Another authored example in
+light](docs/screenshots/tokeniser-comparison-light.png) and
+[dark](docs/screenshots/tokeniser-comparison-dark.png).
 
 In a saved tokeniser, choose **Verify fitting text** to check the current training
 text against the recorded fitting input. Older tokenisers can show that this
@@ -810,6 +842,11 @@ datasets cannot supply those past measurements. [Read the build report and its s
 
 ![A saved build report for authored station notes with preparation stages, CPU and worker-memory observations, and saved record sizes](docs/screenshots/dataset-build-report.png)
 
+In **Train**, follow the configured practice batch from piece IDs through rows
+of features to next-piece scores. Change the context length to see how many
+positions the model will read. **Start training** creates a run and opens its
+progress in Runs. [See the practice batch diagram](docs/screenshots/train-practice-batch.png).
+
 **Train → Memory and saved files** separates FP32 weight bytes, the named
 training arrays, runtime weights and cache, and saved files on disk. These
 figures are scoped payloads, not a promise that the whole process will fit.
@@ -822,6 +859,11 @@ recent file pages and the model's calculations still need memory. It does not
 offload weights or optimiser state to disk.
 
 ### Watch training change a model
+
+In **Runs**, select a loss point and open the layer measurements for that exact
+step. At a step without a recorded evaluation, the layer readings show what is
+unavailable. [Select a recorded loss](docs/screenshots/matching-loss-step.png) ·
+[Read the matching layer measurements](docs/screenshots/matching-layer-step.png).
 
 The **Short training experiment** saves the actual starting model before any
 update, then saves steps 12 and 24. Compare the same prompt on two of those
@@ -1080,8 +1122,10 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    training and resource measurements.
 4. **Embedding model lab.** Corpus preparation, exact lookup, scratch encoder
    training, pinned MiniLM adaptation, exact saved inspection and comparison of
-   passage rankings are built. Export in Outpost’s expected ONNX format and
-   broader retrieval comparison remain in progress.
+   passage rankings are built. Optional ONNX export is checked against the
+   unchanged offline Outpost worker. Recorded development comparisons expose
+   actual encoder and hybrid retrieval results, including their failures and
+   judgement coverage. No live Outpost model is replaced.
 5. **Tuning lab.** Planned. Compare full fine-tuning, low-rank adaptation, merges,
    quantisation and export for serving.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local

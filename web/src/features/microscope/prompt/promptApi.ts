@@ -308,3 +308,54 @@ export const generatePrompt: GeneratePrompt = async (source, body, signal) => {
   }
   return result;
 };
+
+
+export interface MatchedScore {
+  version: 1;
+  mode: "cpu_eval_uncached";
+  dtype: "float32";
+  metric: "nats_per_target";
+  population: {
+    split: "validation"; text_sha256: string; ids_sha256: string; tokeniser_sha256: string;
+    target_ids_sha256: string; first_index: number; targets: number; max_history: number;
+  };
+  primary: ScoredSave;
+  comparison: ScoredSave;
+  prefix: Piece[];
+  examples: { index: number; target: Piece; history: number; primary_loss: number; comparison_loss: number }[];
+}
+
+type ScoredSave = { source: Pick<PromptSource, "run_id" | "step" | "format" | "revision">;
+  dataset_id: string; dataset_fingerprint: string; mean_nats_per_target: number };
+
+export async function scoreMatched(primary: MicroscopeSelection, comparison: MicroscopeSelection,
+  settings: { history: number; targets: number }, vocabulary: string, signal: AbortSignal): Promise<MatchedScore> {
+  const raw = await api.postJsonText("/api/model-prompt/score-matched", {
+    primary: exact(primary), comparison: exact(comparison), ...settings,
+  }, { signal: AbortSignal.any([signal, AbortSignal.timeout(18000)]), cache: "no-store" });
+  signal.throwIfAborted();
+  const result = parseResponse<MatchedScore>(raw);
+  const population = result?.population;
+  const validDigest = (value: unknown) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  const score = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
+  function source(arm: ScoredSave | undefined, expected: MicroscopeSelection) {
+    return arm?.source?.run_id === expected.runId && arm.source.step === expected.step &&
+      arm.source.revision === expected.revision && arm.source.format === expected.format &&
+      validDigest(arm.dataset_fingerprint) && score(arm.mean_nats_per_target);
+  }
+  if (result?.version !== 1 || result.mode !== "cpu_eval_uncached" || result.dtype !== "float32" || result.metric !== "nats_per_target" ||
+      !population || population.split !== "validation" || population.max_history !== settings.history || population.first_index !== 1 ||
+      population.tokeniser_sha256 !== vocabulary ||
+      !Number.isSafeInteger(population.targets) || population.targets < 1 || population.targets > settings.targets ||
+      ![population.text_sha256, population.ids_sha256, population.tokeniser_sha256, population.target_ids_sha256].every(validDigest) ||
+      !source(result.primary, primary) || !source(result.comparison, comparison) ||
+      !Array.isArray(result.prefix) || result.prefix.length !== population.targets + 1 ||
+      !result.prefix.every(piece => Number.isSafeInteger(piece?.id) && piece.id >= 0 && typeof piece.text === "string") ||
+      !Array.isArray(result.examples) || result.examples.length !== population.targets ||
+      !result.examples.every((row, i) => row?.index === i + 1 && row.history === Math.min(row.index, settings.history) &&
+        row.target?.id === result.prefix[row.index]?.id && row.target.text === result.prefix[row.index]?.text &&
+        score(row.primary_loss) && score(row.comparison_loss))) {
+    throw identityMismatch("The matched score could not be verified against both saved selections.");
+  }
+  return result;
+}

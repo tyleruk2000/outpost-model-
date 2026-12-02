@@ -7,13 +7,14 @@ from starlette.requests import ClientDisconnect
 
 from modellab.errors import LabError
 from modellab.inspect.model_prompt_provider import run_prompt_observation
+from modellab.inspect.model_prompt_scoring import ScoreMatched
 from modellab.inspect.model_prompt_types import MAX_REQUEST_BYTES, GeneratePrompt, ObservePrompt
 
 router = APIRouter(prefix="/api/model-prompt")
 _HEADERS = {"Cache-Control": "no-store"}
 
 
-async def _read(request: Request, schema: type[ObservePrompt] | type[GeneratePrompt]) -> Response:
+async def _read(request: Request, schema: type[ObservePrompt] | type[GeneratePrompt] | type[ScoreMatched]) -> Response:
     try:
         raw = bytearray()
         async for chunk in request.stream():
@@ -49,3 +50,8 @@ async def observe(request: Request) -> Response:
 @router.post("/generate")
 async def generate(request: Request) -> Response:
     return await _read(request, GeneratePrompt)
+
+
+@router.post("/score-matched")
+async def score_matched(request: Request) -> Response:
+    return await _read(request, ScoreMatched)

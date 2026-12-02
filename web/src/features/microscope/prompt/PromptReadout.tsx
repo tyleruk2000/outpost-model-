@@ -291,8 +291,8 @@ function Activations({ observation }: { observation: PromptObservation }) {
   </section>;
 }
 
-export function PromptReadout({ observation, selected, onSelection, recalculate }: {
-  observation: PromptObservation; selected?: { query: number; key: number };
+export function PromptReadout({ observation, selected, onSelection, recalculate, sourceLabel = "A" }: {
+  observation: PromptObservation; sourceLabel?: "A" | "B"; selected?: { query: number; key: number };
   onSelection?: (query: number, key: number) => void; recalculate?: (position: number) => void;
 }) {
   const { input, primary, comparison } = observation;
@@ -319,7 +319,7 @@ export function PromptReadout({ observation, selected, onSelection, recalculate 
     {primary.evidence.kind === "activations" && <Activations observation={observation} />}
     <details>
       <summary>Saved source and evaluation</summary>
-      <p>A · saved step {primary.source.step}, revision <code>{primary.source.revision}</code></p>
+      <p>{sourceLabel} · saved step {primary.source.step}, revision <code>{primary.source.revision}</code></p>
       {comparison && <p>B · saved step {comparison.source.step}, revision <code>{comparison.source.revision}</code></p>}
       <p>Frozen vocabulary <code>{primary.source.tokeniser.sha256}</code></p>
       <p>CPU float32 evaluation with dropout inactive. Each model read the whole retained window without a cache.</p>

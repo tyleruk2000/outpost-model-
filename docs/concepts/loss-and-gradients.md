@@ -102,6 +102,13 @@ run with a message suggesting a lower learning rate or a longer warm-up.
 
 ## See it
 
+In Runs, choose a step in the loss table or use the chart's arrow keys. **See the
+weights and gradients for that step** opens the matching layer readings. The
+gradient came from the preceding training update. An update can have a recorded
+batch loss without a layer evaluation. At that step, the layer table is
+unavailable. Try two recorded steps for one parameter and check the loss on the
+held-back split alongside its weight and gradient readings.
+
 **Runs**, a run's page:
 
 - **Loss** shows each step's batch as a faint line and the two split evaluations as

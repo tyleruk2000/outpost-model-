@@ -66,6 +66,48 @@ describe("compare saved tokenisers", () => {
     await user.click(within(wholeWord).getByRole("option", { name: /unknown token/ }));
     expect(within(wholeWord).getByText('"éla"')).toBeVisible();
     expect(within(wholeWord).getByText(/outside the saved whole-word vocabulary/)).toBeVisible();
+    const characters = screen.getByRole("region", { name: "A · Character" });
+    expect(within(characters).getAllByRole("option", { name: /overlaps the selected source bytes/ })).toHaveLength(3);
+  });
+
+  it("links only overlapping source bytes, including partial pieces and repeated occurrences", async () => {
+    const user = userEvent.setup();
+    const fetch = renderAt(comparePath, { body: {
+      input: { code_points: 4, utf8_bytes: 9, sha256: "c".repeat(64) },
+      a: { ...reply.a, decoded: `${reply.a.decoded}é`, pieces: [...reply.a.pieces, piece(1, "é", 7, 9)] },
+      b: { ...reply.b, decoded: `${reply.b.decoded}é`, pieces: [...reply.b.pieces, piece(256, "é", 7, 9)] },
+    } });
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: `${TEXT}é` } });
+    await user.click(submit());
+    const character = await screen.findByRole("region", { name: "A · Character" });
+    const bpe = screen.getByRole("region", { name: "B · Byte-pair" });
+    const charOptions = within(character).getAllByRole("option");
+    const bpeOptions = within(bpe).getAllByRole("option");
+    const related = (arm: HTMLElement) => within(arm).queryAllByRole("option", { name: /overlaps the selected source bytes/ });
+
+    charOptions[0]?.focus();
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(charOptions[1]).toHaveAttribute("aria-selected", "true");
+    expect(related(bpe)).toEqual(bpeOptions.slice(1, 5));
+    expect(related(bpe).every(option => option.getAttribute("aria-selected") === "false")).toBe(true);
+    const table = screen.getByRole("table", { name: "Pieces at the selected source bytes" });
+    expect(within(table).getByRole("row", { name: /Byte-pair.*240.*2 to 3.*partial UTF-8/i })).toBeVisible();
+    expect(within(table).getByRole("row", { name: /Character.*0.*2 to 6.*unknown/i })).toBeVisible();
+
+    await user.click(bpeOptions[2]!);
+    expect(related(character)).toEqual([charOptions[1]]);
+    expect(charOptions[1]).toHaveAccessibleName(/unknown token.*overlaps the selected source bytes/);
+    expect(bpeOptions[2]).toHaveAttribute("aria-selected", "true");
+
+    charOptions[0]?.focus();
+    await user.keyboard("{End}{Enter}");
+    expect(related(bpe)).toEqual([bpeOptions[6]]);
+    expect(within(table).getByRole("row", { name: /Byte-pair.*256.*7 to 9/ })).toBeVisible();
+    expect(requests(fetch)).toHaveLength(1);
+    fireEvent.change(field(), { target: { value: `${TEXT} é` } });
+    expect(table).not.toBeInTheDocument();
+    expect(requests(fetch)).toHaveLength(1);
   });
   it("opens a discoverable route and sends only one comparison on explicit submit", async () => {
     const user = userEvent.setup();

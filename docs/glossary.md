@@ -780,7 +780,10 @@ One billionth of a second. A millisecond contains one million nanoseconds. Ollam
 ### Nat (nats)
 
 The unit of surprise and of the loss, since both use the natural logarithm: a token
-given probability `p` costs `−ln p` nats. One nat is about 1.443 bits. See [loss and gradients](concepts/loss-and-gradients.md).
+given probability `p` costs `−ln p` nats. Nats per target averages that
+penalty over a named set of actual next pieces. A matched comparison fixes
+the vocabulary, targets and preceding pieces. One nat is about 1.443 bits.
+See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Nearest neighbours
 
@@ -1839,6 +1842,19 @@ An example wrongly treated as negative. For search training, labelling a useful
 passage as an unrelated alternative can teach the model to move its score in
 the wrong direction. Missing grades do not establish negatives. See
 [preparing search data](embedding-lab.md).
+
+### Known-gain nDCG at 5
+
+A score for the first five results. It gives more weight to useful results near
+the top and compares their discounted gain with the best possible order of
+the fixed known grades. Missing judgements carry zero known gain. Show the
+coverage so a low score cannot be mistaken for a judgement of all results.
+
+### Recall at 5
+
+The share of all judged useful results in the first five. The development
+report gives this number only when every candidate has a grade and at least
+one candidate meets the minimum useful grade.
 
 ### Success at 3 (success@3)
 

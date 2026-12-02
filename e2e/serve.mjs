@@ -7,11 +7,16 @@
  * globalTeardown would run before the server stops, while it may still be writing.)
  */
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 
 const dataDir = assertDisposableDataDir(process.env.MODELLAB_DATA);
+if (process.env.MODELLAB_E2E_RETENTION === "1") {
+  execFileSync("../server/.venv/bin/python", ["-c",
+    "from pathlib import Path; from modellab.retention_admission import enrol; import sys; enrol(Path(sys.argv[1]))",
+    dataDir], { stdio: "inherit" });
+}
 const server = spawn("../server/.venv/bin/python", ["-m", "modellab"], { stdio: "inherit" });
 
 // Ctrl-C reaches the server directly; forwarding it would count as a second Ctrl-C,

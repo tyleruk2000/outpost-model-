@@ -656,7 +656,11 @@ describe("Compare", () => {
   });
 
   it("lines up two contexts of different lengths from the end, not by index", async () => {
-    fakeFetch(routes([], []));
+    const record = { tokeniser_sha256: "c".repeat(64) };
+    const withVocabulary = { tokeniser_id: tokeniser.id, trained_on: record };
+    fakeFetch(routes([], [], { "/api/runs": { body: [
+      run(NEW, { config: withVocabulary }), run(SHORT, { config: withVocabulary }),
+    ] } }));
     // NEW reads all six tokens; SHORT, with the same tokeniser, only the last four: "zxyz".
     renderAt(`/explore?run=${NEW}&run2=${SHORT}&text=xyzxyz&pos=2`);
     const region = await screen.findByRole("region", { name: "Compare" });
@@ -672,6 +676,9 @@ describe("Compare", () => {
     await userEvent.click(within(sides()[1] as HTMLElement).getAllByRole("option")[1] as HTMLElement);
     await waitFor(() => expect(selected(sides()[0] as HTMLElement)).toBe(3));
     expect(selected(sides()[1] as HTMLElement)).toBe(1);
+    await userEvent.click(within(sides()[0] as HTMLElement).getAllByRole("option")[0] as HTMLElement);
+    expect(await within(region).findByRole("heading", { name: "This occurrence is outside model B’s input" })).toBeVisible();
+    expect(within(region).getAllByRole("listbox")).toHaveLength(1);
   });
 
   it("does not line up two checkpoints that read different tokens", async () => {

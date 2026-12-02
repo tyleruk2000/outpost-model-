@@ -285,6 +285,35 @@ describe("Train", () => {
     expect(stages.getByRole("row", { name: /^Generation/ })).toHaveTextContent(/starting text.*weights stay fixed/i);
   });
 
+  it("links the live shape of a practice batch to the action before an estimate is returned", async () => {
+    const user = userEvent.setup();
+    const fetch = fakeFetch(routes({ "POST /api/kinds/gpt/estimate": never }));
+    renderTrain();
+    await user.click(await screen.findByRole("button", { name: "Small" }));
+    fireEvent.change(screen.getByLabelText("Batch size"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Context length"), { target: { value: "12" } });
+    const width = screen.getByLabelText("Width");
+    fireEvent.change(width, { target: { value: "32" } });
+
+    const actions = within(await screen.findByRole("region", { name: "Before you start training" }));
+    const diagram = actions.getByRole("figure", { name: "What one practice batch will use" });
+    expect(diagram).toHaveTextContent("3 windows × 12 positions");
+    expect(diagram).toHaveTextContent("3 × 12 × 32 features");
+    expect(diagram).toHaveTextContent("3 × 12 × 96 scores");
+    expect(actions.getByText(/updates the weights.*Runs/i)).toBeVisible();
+    expect(actions.getByRole("button", { name: "Start training" })).toBeEnabled();
+
+    fireEvent.change(width, { target: { value: "64" } });
+    expect(diagram).toHaveTextContent("3 × 12 × 64 features");
+    expect(diagram).toHaveTextContent("3 × 12 × 96 scores");
+    fireEvent.change(width, { target: { value: "33" } });
+    expect(diagram).toHaveTextContent("Feature dimensions unavailable");
+    expect(diagram).toHaveTextContent("3 windows × 12 positions");
+    expect(diagram).not.toHaveTextContent("64 features");
+    expect(actions.getByRole("button", { name: "Start training" })).toBeDisabled();
+    expect(fetch.mock.calls.some(([url, init]) => url === "/api/runs" && init?.method === "POST")).toBe(false);
+  });
+
   it("uses the chosen fitted vocabulary for exact per-position scores even without a memory estimate", async () => {
     const user = userEvent.setup();
     fakeFetch(routes({ "POST /api/kinds/gpt/estimate": never }));

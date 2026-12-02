@@ -40,6 +40,30 @@ for the filesystem behind the chosen token, download or saved-weights folder.
 A listed item's file bytes describe stored data. **Hardware** in Runs shows
 sampled working memory while the run is in use.
 
+## Preview a run's saved files
+
+Choose **Preview saved files** beside a run on Storage. The preview measures
+checkpoint and snapshot file lengths at their current location. A disconnected
+location can provide last recorded lengths, and a missing or unreadable file can
+have an unknown length. A partial measurement gives no current total. Files
+past the preview limit require checking on disk. The preview handles at most
+2,048 saved files and 8,192 scanned entries.
+
+For an ordinary GPT run in a managed lab with settled storage, enter a proposed
+byte limit and choose which starting and final saves to keep. The preview
+lists protected files, any proposed removal and the amount by which protected
+files exceed the limit. It keeps every full checkpoint while continuation
+remains unverified. Where the saved configuration matches the available
+tokeniser bytes, estimated save lengths appear separately from measured lengths.
+A preview leaves all files and the recorded policy in place.
+
+In the Model microscope, an active managed lab can **Protect these saved steps**
+after verifying the selected steps. The protection is temporary, includes the
+selected comparison and any verified embedding frames in that view, and pauses
+renewal when the browser tab is inactive. Return to the view to check the lease
+again or choose **Release protection**. If the lease expires or the selection
+changes, choose the new protection explicitly.
+
 ## Read storage figures from a terminal
 
 Start a fresh local practice lab in **Terminal 1** with step 1 of the

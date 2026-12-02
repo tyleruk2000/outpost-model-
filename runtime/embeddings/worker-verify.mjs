@@ -199,20 +199,25 @@ export async function checkedWorkerModel(modelRoot, model = pins.reference) {
   return { model, modelDir: root };
 }
 
-function awaitWorker(worker, next, timeout, action = () => {}) {
+function awaitWorker(worker, next, timeout, action = () => {}, signal) {
   return new Promise((done, failed) => {
     let timer;
+    const deadline = performance.now() + timeout;
     function finish(error, value) {
       clearTimeout(timer);
       worker.off("message", receive);
       worker.off("error", crashed);
       worker.off("exit", exited);
+      signal?.removeEventListener("abort", aborted);
       if (error) failed(error);
       else done(value);
     }
     const crashed = () => finish(new Error("The unchanged worker crashed."));
     const exited = () => finish(new Error("The unchanged worker exited before replying."));
+    const expired = () => finish(new Error("The unchanged worker reached its time limit."));
+    const aborted = () => finish(signal.reason);
     function receive(reply) {
+      if (performance.now() >= deadline) return expired();
       if (reply?.kind === "alive") return;
       try { finish(null, next(reply)); }
       catch (error) { finish(error); }
@@ -220,10 +225,45 @@ function awaitWorker(worker, next, timeout, action = () => {}) {
     worker.on("message", receive);
     worker.once("error", crashed);
     worker.once("exit", exited);
-    timer = setTimeout(() => finish(new Error("The unchanged worker reached its time limit.")), timeout);
-    try { action(); }
+    timer = setTimeout(expired, timeout);
+    signal?.addEventListener("abort", aborted, { once: true });
+    try {
+      signal?.throwIfAborted();
+      action();
+    }
     catch (error) { finish(error); }
   });
+}
+
+/** Open a verified local graph in the unchanged worker for bounded sequential requests. */
+export async function openUnchangedWorker(assets, selected, signal) {
+  const began = performance.now();
+  const worker = new Worker(pathToFileURL(assets.worker), {
+    env: {}, execArgv: [], workerData: { ...selected, runtime: assets.runtime, threads: 1 },
+    resourceLimits: { maxOldGenerationSizeMb: 192, maxYoungGenerationSizeMb: 24 },
+  });
+  worker.on("error", () => {});
+  let currentId = 0;
+  try {
+    const ready = await awaitWorker(worker, reply => {
+      requireCondition(reply?.kind === "ready" && reply.dimensions === WIDTH && Number.isFinite(reply.loadMs)
+        && reply.loadMs >= 0, "The unchanged worker failed to open this model.");
+      return reply;
+    }, MAX_LOAD_MS, undefined, signal);
+    return {
+      ready, coldElapsedMs: performance.now() - began,
+      async embed(text, urgent, signal) {
+        requireCondition(typeof text === "string" && text.length <= MAX_INPUT_UNITS, "The worker input is too large.");
+        const id = ++currentId;
+        return awaitWorker(worker, reply => checkVectorReply(reply, id), MAX_QUERY_MS,
+          () => worker.postMessage({ kind: "embed", id, texts: [text], urgent }), signal);
+      },
+      close: () => worker.terminate(),
+    };
+  } catch (error) {
+    await worker.terminate();
+    throw error;
+  }
 }
 
 /** Measure ordered final vectors using the checked and unchanged worker. */
@@ -232,26 +272,12 @@ export async function runUnchangedWorker({ staged, modelRoot, model, cases }) {
   const inputs = checkedCases(cases);
   const assets = await checkedWorkerRuntime(staged);
   const selected = await checkedWorkerModel(modelRoot, model);
-  const began = performance.now();
-  const worker = new Worker(pathToFileURL(assets.worker), {
-    env: {}, execArgv: [], workerData: { ...selected, runtime: assets.runtime, threads: 1 },
-    resourceLimits: { maxOldGenerationSizeMb: 192, maxYoungGenerationSizeMb: 24 },
-  });
-  // Preserve a listener between replies and when winding a failed child down.
-  worker.on("error", () => {});
+  const worker = await openUnchangedWorker(assets, selected);
   try {
-    const ready = await awaitWorker(worker, reply => {
-      requireCondition(reply?.kind === "ready" && reply.dimensions === WIDTH && Number.isFinite(reply.loadMs)
-        && reply.loadMs >= 0, "The unchanged worker failed to open this model.");
-      return reply;
-    }, MAX_LOAD_MS);
-    const coldElapsedMs = performance.now() - began;
     const vectors = [];
-    for (const [index, item] of inputs.entries()) {
+    for (const item of inputs) {
       const started = performance.now();
-      const id = index + 1;
-      const data = await awaitWorker(worker, reply => checkVectorReply(reply, id), MAX_QUERY_MS,
-        () => worker.postMessage({ kind: "embed", id, texts: [item.text], urgent: true }));
+      const data = await worker.embed(item.text, true);
       vectors.push({ id: item.id, input_sha256: sha256(Buffer.from(item.text, "utf16le")),
         vector_sha256: sha256(Buffer.from(data.buffer, data.byteOffset, data.byteLength)),
         values: [...data], wall_ms: performance.now() - started });
@@ -259,10 +285,10 @@ export async function runUnchangedWorker({ staged, modelRoot, model, cases }) {
     await checkedWorkerModel(modelRoot, model);
     return { version: 1, source: "unchanged-outpost-worker", source_revision: assets.sourceRevision,
       dimensions: WIDTH, threads: 1, model_sha256: selected.model.files.model.sha256, model_files: selected.model.files,
-      load_ms: ready.loadMs, cold_wall_ms: coldElapsedMs, process_max_rss_kib: process.resourceUsage().maxRSS,
+      load_ms: worker.ready.loadMs, cold_wall_ms: worker.coldElapsedMs, process_max_rss_kib: process.resourceUsage().maxRSS,
       node: pins.node, wasm: pins.wasm, vectors };
   } finally {
-    await worker.terminate();
+    await worker.close();
   }
 }
 

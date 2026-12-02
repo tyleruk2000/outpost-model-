@@ -10,7 +10,9 @@
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { InspectResult, RunInfo, Token } from "../../api/types";
+import { Link } from "react-router";
+import { microscopeSearch } from "../microscope/paths";
+import type { InspectResult, RunInfo, Token, TrainedOn } from "../../api/types";
 import { BarList } from "../../components/BarList";
 import { formatCount } from "../../components/format";
 import { HeatLegend } from "../../components/Heatmap";
@@ -27,14 +29,11 @@ import { Panel } from "./Panel";
 import { attentionRowQuery, layersQuery, oddsQuery, type PromptInputs, promptQuery } from "./queries";
 import { chooseStep, type ExploreParams, savedSteps } from "./state";
 
-function tokeniserOf(run: RunInfo): string | null {
-  return typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null;
-}
-
-/** Whether two runs cut text the same way: the same tokeniser, so token ids mean the same to both. */
+/** Check the run's recorded vocabulary fingerprint before sharing token IDs. */
 export function sameTokeniser(a: RunInfo, b: RunInfo): boolean {
-  const first = tokeniserOf(a);
-  return first !== null && first === tokeniserOf(b);
+  const fingerprint = (run: RunInfo) => (run.config.trained_on as Partial<TrainedOn> | undefined)?.tokeniser_sha256;
+  const first = fingerprint(a);
+  return a.id === b.id || (typeof first === "string" && /^[a-f0-9]{64}$/.test(first) && first === fingerprint(b));
 }
 
 function sameToken(a: Token, b: Token): boolean {
@@ -228,13 +227,12 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
     const result2 = prompt2.data;
     const T1 = result.tokens.length;
     const T2 = result2.tokens.length;
-    const shift = alignSides(result.tokens, result2.tokens);
+    const shift = shared ? alignSides(result.tokens, result2.tokens) : null;
     const aligned = shift !== null;
-    // Aligned: one chosen token for both, the same token on each side. A token the
-    // shorter side's context does not reach falls back to that side's first.
+    // A position missing from the other retained window stays a gap.
     const mapped = shift !== null ? position - shift : null;
     const outside = mapped !== null && (mapped < 0 || mapped >= T2);
-    const position2 = mapped !== null ? Math.max(0, Math.min(T2 - 1, mapped)) : own !== null && own < T2 ? own : T2 - 1;
+    const position2 = outside ? null : mapped ?? (own !== null && own < T2 ? own : T2 - 1);
     const choose2 = (next: number) => (shift !== null ? onSelectPosition(next + shift) : update({ pos2: Math.max(0, Math.min(T2 - 1, next)) }));
     body = (
       <>
@@ -242,7 +240,7 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
           <p className="note">
             {shared
               ? `These two checkpoints read different tokens (${formatCount(T1)} against ${formatCount(T2)}), so the views are not aligned token for token, and each side keeps its own chosen token.`
-              : `These two runs use different tokenisers, so they cut the prompt into different tokens (${formatCount(T1)} against ${formatCount(T2)}): the views are not aligned token for token, and each side keeps its own chosen token.`}
+              : `These runs have different or unverified vocabularies and read their own tokens (${formatCount(T1)} against ${formatCount(T2)}): the views are not aligned token for token, and each side keeps its own chosen token.`}
             {inputs.ids && !shared
               ? " The second side reads the text: the prompt followed by each generated token's text, joined (a token that is only part of a character shows as �), not the first side's token ids, which mean nothing to its tokeniser."
               : null}
@@ -251,7 +249,7 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
           <p className="note">
             The two contexts differ, so the {shift > 0 ? "second" : "first"} checkpoint reads only the last {formatCount(Math.min(T1, T2))} of the {formatCount(Math.max(T1, T2))} tokens the
             other reads. The sides are lined up from the end: one chosen token, the same text on both.
-            {outside ? " The token chosen is before the start of the second side's context, which shows its first token instead." : null}
+            {outside ? " The chosen token is outside the second retained window. Choose a later token to compare that position." : null}
           </p>
         ) : null}
         {!prompt2.isPlaceholderData && result.arch.kind === "gpt" && result2.arch.kind === "gpt" && (
@@ -263,7 +261,9 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
         <HeatLegend domain={SHARE} curve="sqrt" format={formatPercent} caption="of the token's attention" />
         <div className={prompt2.isPlaceholderData ? "compare compare--stale" : "compare"} aria-busy={prompt2.isPlaceholderData}>
           <Side side="A" run={run} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} />
-          <Side side="B" run={second} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
+          {position2 !== null
+            ? <Side side="B" run={second} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
+            : <Empty title="This occurrence is outside model B’s input" hint="Choose a token in the shared part of the two retained windows." />}
         </div>
       </>
     );
@@ -277,6 +277,10 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
       topics={["compare"]}
     >
       {pickers}
+      {second && step2 !== null && (second.id !== run.id
+        ? <p><Link to={`/runs/compare?ids=${run.id},${second.id}`}>Compare verified saved models</Link></p>
+        : step2 !== step && <p><Link to={`/microscope?${microscopeSearch({ runId: run.id, step, compare: step2, view: "prompt" })}`}>
+          Compare this run’s verified saved steps</Link></p>)}
       {second?.archived && !archiveOffline(second) && <ArchiveNotice run={second} />}
       {body}
     </Panel>

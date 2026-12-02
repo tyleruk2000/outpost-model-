@@ -18,7 +18,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../examples/{attention_numpy,ngram_baseline,lab_lifecycle,lab_chat,knowledge_base,train_bpe,train_tiny,sample,read_attention,score_text,logit_lens,one_training_step}.py",
   "../../../../examples/knowledge_base_notes/{falcon-3,falcon-5,retrieval-falcon,retrieval-rack,retrieval-cable,retrieval-owl}.txt",
   "../../../../examples/standard_tools/{README.md,pyproject.toml,train.py,adapt.py,inspect_saved.py}",
-  "../../../../examples/embeddings/{README.md,prepare.py,scratch.py,embedding_numpy.py}",
+  "../../../../examples/embeddings/{README.md,prepare.py,scratch.py,embedding_numpy.py,evaluate.py,stage_development.py}",
   "../../../../exercises/{01_char_tokeniser,02_bpe_merge_step,03_embeddings,04_one_attention_head,05_causal_mask,06_multi_head_attention,07_mlp,08_block,09_full_model,10_loss,11_training_step,12_sampling}/exercise.py",
   "../../../../exercises/{solutions,train_model}.py",
   "../../../../scripts/start.sh",

@@ -177,6 +177,23 @@ export function trainedOnDiff(runs: RunInfo[]): { rows: TrainedOnRow[]; warnings
   return { rows, warnings };
 }
 
+/** The native trainer repeats its sampled windows when these exact inputs and settings agree. */
+export function matchedLossWindows(runs: RunInfo[]): boolean {
+  const digest = /^[a-f0-9]{64}$/;
+  function population(run: RunInfo) {
+    const record = recordOf(run);
+    const { seed, batch_size, block_size, use_causal_mask } = run.config;
+    if (run.kind !== "gpt" || !record || !digest.test(record.dataset_fingerprint) ||
+        !digest.test(record.tokeniser_sha256) || !digest.test(record.text_sha256?.train ?? "") ||
+        !digest.test(record.text_sha256?.val ?? "") ||
+        ![seed, batch_size, block_size].every(value => typeof value === "number" && Number.isSafeInteger(value))) return null;
+    return JSON.stringify([record.dataset_fingerprint, record.tokeniser_sha256, record.text_sha256.train,
+      record.text_sha256.val, seed, batch_size, block_size, use_causal_mask !== false]);
+  }
+  const known = runs.map(population);
+  return known[0] !== null && known.every(value => value === known[0]);
+}
+
 // ---------------------------------------------------------------- the measured numbers
 
 /** The calibration's early window: the first 100 steps (`EARLY_STEPS`). */

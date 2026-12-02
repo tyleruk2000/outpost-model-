@@ -70,12 +70,13 @@ def reserve_locations(data_dir, *location_ids):
                     del _reservations[key]
 
 
-def _record(data_dir, location_id):
+def _record(data_dir, location_id, *, registry=None):
     if location_id == "local":
         return {"id": "local", "path": str(Path(data_dir).resolve()), "name": "Lab data folder"}
     if not isinstance(location_id, str) or not _ID.fullmatch(location_id):
         raise _unknown()
-    entry = _records(data_dir).get(location_id)
+    records = _records(data_dir) if registry is None else registry.get("storage_locations", {})
+    entry = records.get(location_id)
     if entry is None:
         raise _unknown()
     if not _valid_entry(location_id, entry):
@@ -99,9 +100,9 @@ def location_name(data_dir, location_id):
     return _record(data_dir, location_id)["name"]
 
 
-def location_root(data_dir, location_id):
+def location_root(data_dir, location_id, *, registry=None):
     """Open the original registered directory, component by component, with its identity checked."""
-    entry = _record(data_dir, location_id)
+    entry = _record(data_dir, location_id, registry=registry)
     try:
         canonical = Path(entry["path"])
         if location_id != "local":
@@ -163,14 +164,15 @@ def _provision(data_dir, parent, entry):
 
 
 @contextmanager
-def owned_folder(data_dir, location_id, collection, *parts, create=False):
+def owned_folder(data_dir, location_id, collection, *parts, create=False, registry=None):
     """Open only Model lab's own namespace and its named descendants, refusing prepared links."""
-    if location_id == "local" or collection not in {"tokens", "runs", "downloads"}:
+    if ((create and registry is not None) or location_id == "local"
+            or collection not in {"tokens", "runs", "downloads"}):
         raise ValueError("Use an external location and a known collection.")
     with ExitStack() as stack:
-        parent = stack.enter_context(location_root(data_dir, location_id))
+        parent = stack.enter_context(location_root(data_dir, location_id, registry=registry))
         with transfer_lock:
-            entry = _record(data_dir, location_id)
+            entry = _record(data_dir, location_id, registry=registry)
             name = ".modellab-" + location_id
             if not entry.get("provisioned"):
                 if not create:

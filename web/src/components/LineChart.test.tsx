@@ -53,6 +53,22 @@ describe("LineChart", () => {
     expect(screen.getByTestId("chart-readout")).toHaveTextContent("Step 2: Training loss 4, Validation loss 4.1");
   });
 
+  it("starts a read-only chart at its selected step and still reads other points with the keyboard", async () => {
+    const user = userEvent.setup();
+    render(<LineChart series={[training]} xLabel="Step" yLabel="Loss" selectedX={2}
+      selectedMarkers={[{ x: 2, label: "Selected step" }]} />);
+    const plot = screen.getByRole("group", { name: /loss against step/i });
+    act(() => plot.focus());
+    const readout = screen.getByTestId("chart-readout");
+    expect(readout).toHaveTextContent("Step 2: Selected step. Training loss 4");
+    await user.keyboard("{ArrowRight}");
+    expect(readout).toHaveTextContent("Step 3: Training loss 3.7");
+    await user.keyboard("{ArrowRight}");
+    expect(readout).toHaveTextContent("Step 4: Training loss 3.4");
+    act(() => plot.blur());
+    expect(readout).toHaveTextContent("Step 2: Selected step. Training loss 4");
+  });
+
   it("follows the pointer", () => {
     const { container } = render(<LineChart series={[training]} xLabel="Step" yLabel="Loss" />);
     const overlay = container.querySelector(".chart__overlay") as SVGRectElement;

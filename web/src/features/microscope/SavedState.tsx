@@ -6,6 +6,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
 import type { ModelManifest, SavedObservation } from "./modelState";
 import { stepTitle } from "./stepLabels";
+import { microscopeSearch } from "./paths";
 
 const count = formatCount;
 const bytes = (size: number) => `${count(size)} bytes`;
@@ -24,6 +25,10 @@ function StateFact({ label, value, explanation }: { label: string; value: string
 
 export function SavedState({ run, manifest, onRefresh }: { run: RunInfo; manifest: ModelManifest; onRefresh?: () => void }) {
   const arch = manifest.architecture;
+  const steps = [...new Set([...run.checkpoints, ...(run.snapshots ?? [])])].sort((a, b) => a - b);
+  const trained = manifest.step === 0 ? steps.at(-1) : manifest.step;
+  const initialPair = steps[0] === 0 && trained !== undefined && trained > 0
+    ? microscopeSearch({ runId: run.id, step: 0, compare: trained, view: "tensors" }) : undefined;
   return <section className="microscope-state" aria-label="Saved model state">
     <div className="microscope-state__head">
       <div>
@@ -43,6 +48,7 @@ export function SavedState({ run, manifest, onRefresh }: { run: RunInfo; manifes
       <StateFact label="Weight data" value={bytes(arch.parameter_bytes)}
         explanation="The bytes used by the saved parameter values alone, four per value. Running the model also takes memory for temporary calculations and other data." />
     </dl>
+    {initialPair && <p><Link to={`/microscope?${initialPair}`}>Compare starting weights with step {trained}</Link></p>}
   </section>;
 }
 
@@ -84,7 +90,13 @@ const architectureHelp = [
 export function SavedComparison({ run, primary, comparison }: { run: RunInfo; primary: ModelManifest; comparison: ModelManifest }) {
   return <details className="microscope-comparison" open>
     <summary>Compare the saved model states</summary>
-    <p>Training changes the weight values. The model build fixes how many there are. To look at predictions, open the saved steps in Explore.</p>
+    <p>See what training changed between these two saves of the same run. Their verified feature coordinates let you compare one weight at the same row and column.</p>
+    <div className="compare-model-links">
+      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, compare: comparison.step, view: "architecture" })}`}>Compare the saved architecture</Link>
+      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, compare: comparison.step, view: "tensors" })}`}>Compare the same saved weight cells</Link>
+      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, compare: comparison.step, view: "prompt" })}`}>Compare predictions for one input</Link>
+    </div>
+    <p>A and B are exact saved revisions. A later step shows more training updates. Judge performance on a named task with common input.</p>
     <details className="microscope-details microscope-comparison__help">
       <summary>What the build settings mean</summary>
       <dl className="microscope-stage__phases">

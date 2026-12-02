@@ -69,3 +69,37 @@
 .minilm-onnx-passage {
   white-space: pre-wrap;
 }
+
+.minilm-rank-controls,
+.minilm-rank-controls label,
+.minilm-rank-controls select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.minilm-rank-controls table td {
+  overflow-wrap: anywhere;
+}
+
+.development-corpora {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.development-reading {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.development-result-why {
+  display: block;
+  color: var(--ink-2);
+}
+
+.development-recorded {
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: var(--space-3);
+}

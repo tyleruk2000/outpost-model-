@@ -36,6 +36,48 @@ describe("Storage", () => {
     expect(requests.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 
+  it("only reads the exact saved-file inventory on request and previews a target without applying it", async () => {
+    const held = { measured_bytes: 3000, recorded_bytes: 0, recorded_files: 0, unknown_files: 0, exact_bytes: 3000 };
+    const removable = { ...held, measured_bytes: 1000, exact_bytes: 1000 };
+    const retained = { ...held, measured_bytes: 2000, exact_bytes: 2000 };
+    const snapshot = { format: "snapshot", step: 2, bytes: 1000, byte_source: "measured", availability: "readable",
+      ownership: "registered", eligible: true, protected: [], would_remove: false };
+    const recorded = { version: 1, mode: "keep_all" };
+    const path = "/api/runs/r/retention/preview";
+    const requests = open({ [`POST ${path}`]: init => {
+      const body = JSON.parse(String(init?.body));
+      const proposing = Boolean(body.policy);
+      return { body: { run_id: run.id, placement: "settled", supports_policy: true, policy_status: "keep_all_default",
+        recorded_policy: recorded, preview_policy: body.policy ?? recorded, plan_state: proposing ? "protected_excess" : "keep_all",
+        entries: [{ ...snapshot, would_remove: proposing }], totals: { held, retained, removable }, continuation: "unverified",
+        protected_excess_bytes: proposing ? 1500 : null, estimate: null } };
+    } });
+    const user = userEvent.setup();
+    const row = within(await screen.findByRole("group", { name: run.name }));
+    const preview = row.getByRole("button", { name: "Preview saved files" });
+    expect(requests.mock.calls.some(([address]) => address === path)).toBe(false);
+    preview.focus();
+    await user.keyboard("{Enter}");
+    const panel = within(await row.findByRole("region", { name: "Saved-file preview" }));
+    expect(await panel.findByText(/3,000 bytes measured/)).toBeVisible();
+    expect(panel.getByText("No files deleted.")).toBeVisible();
+    await user.click(panel.getByText("Saved files (1)"));
+    expect(panel.getByText(/Snapshot at step 2/)).toBeVisible();
+    await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "500");
+    await user.click(panel.getByRole("button", { name: "Preview this limit" }));
+    expect(await panel.findByText(/1,000 bytes could be removed/)).toBeVisible();
+    expect(panel.getByText("2,000 bytes would be kept.")).toBeVisible();
+    expect(panel.getByText(/1,500 bytes above the proposed limit/)).toBeVisible();
+    expect(panel.getByText("Proposed for removal")).toBeVisible();
+    expect(panel.queryByRole("button", { name: /apply|delete/i })).toBeNull();
+    expect(requests.mock.calls.filter(([, init]) => init?.method === "POST").map(([address, init]) =>
+      [address, JSON.parse(String(init?.body))])).toEqual([[path, {}],
+      [path, { policy: { version: 1, mode: "limit_bytes", limit_bytes: 500, keep_initial: true, keep_final: true } }]]);
+    await user.click(panel.getByRole("button", { name: "Close saved-file preview" }));
+    expect(preview).toHaveFocus();
+    expect(row.queryByRole("region", { name: "Saved-file preview" })).toBeNull();
+  });
+
   it("keeps a damaged run visible with its error and disables its actions even with cached run information", async () => {
     const error = { code: "archive_files", message: "The archive record cannot be read.", hint: "Check the run folder." };
     open({ "/api/storage": { body: { ...storage, items: [{ ...run, archived: null, bytes: null, error }] } } });

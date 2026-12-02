@@ -16,6 +16,20 @@ interface DiagramProps {
   values?: FormValues;
 }
 
+export function TrainingShapeFlow({ batch, context, width, vocabulary }: {
+  batch: number | null; context: number | null; width: number | null; vocabulary: number | undefined;
+}) {
+  const input = batch === null || context === null ? null : `${formatCount(batch)} × ${formatCount(context)}`;
+  return <LearningFlow label="What one practice batch will use" steps={[
+    { label: "Piece IDs", detail: batch === null || context === null ? "Input dimensions unavailable"
+      : `${formatCount(batch)} windows × ${formatCount(context)} positions`, why: "Pick short stretches of the practice text.", visual: "pieces" },
+    { label: "Rows of features", detail: input === null || width === null ? "Feature dimensions unavailable"
+      : `${input} × ${formatCount(width)} features`, why: "Give each piece a row of numbers for the layers to combine.", visual: "layers" },
+    { label: "Next-piece scores", detail: input === null || vocabulary === undefined ? "Score dimensions unavailable"
+      : `${input} × ${formatCount(vocabulary)} scores`, why: "At each position, check the guess against the actual next piece.", visual: "scores" },
+  ]} />;
+}
+
 function Stage({ title, example, children }: { title: string; example?: ReactNode; children: ReactNode }) {
   return <li><strong>{title}</strong>{example}<span>{children}</span></li>;
 }

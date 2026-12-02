@@ -1,0 +1,140 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fakeFetch, jsonResponse } from "../../test/fakes";
+import { SavedSourceProtection } from "./SavedSourceProtection";
+
+const source = { runId: "123456789abc", step: 2, format: "snapshot" as const, revision: "a".repeat(64), confirmPrivate: true };
+const lease = "l".repeat(32);
+const verify = `POST /api/runs/${source.runId}/model-state/protection-receipt`;
+const base = "POST /api/saved-source-protection";
+const label = "1 saved step protected while this tab is active.";
+
+beforeEach(() => { vi.spyOn(document, "hasFocus").mockReturnValue(true); });
+
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+it("does not show the selection as protected after a short final server lifetime", async () => {
+  fakeFetch({
+    [verify]: { body: { receipt: "r".repeat(32), expires_in_ms: 30000 } },
+    [`${base}/acquire`]: { body: { lease, expires_in_ms: 1000 } },
+    [`${base}/release`]: { body: { released: true } },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  render(<SavedSourceProtection sources={[source]} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  expect(screen.getByText(label)).toBeVisible();
+  await act(() => vi.advanceTimersByTimeAsync(1001));
+  expect(screen.queryByText(label)).toBeNull();
+  expect(screen.getByText(/Protection expired/)).toBeVisible();
+});
+
+it("pauses a hidden tab and rechecks the descriptor before showing protection on return", async () => {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const fetch = fakeFetch({
+    [verify]: { body: { receipt: "r".repeat(32), expires_in_ms: 30000 } },
+    [`${base}/acquire`]: { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/renew`]: { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/release`]: { body: { released: true } },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  render(<SavedSourceProtection sources={[source]} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  expect(screen.getByText(label)).toBeVisible();
+  visibility.mockReturnValue("hidden");
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(screen.queryByText(label)).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(fetch.mock.calls.some(([path]) => String(path).endsWith("/renew"))).toBe(false);
+  visibility.mockReturnValue("visible");
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(fetch.mock.calls.filter(([path]) => String(path).endsWith("/renew"))).toHaveLength(1);
+  expect(fetch.mock.calls.filter(([path]) => String(path).endsWith("/protection-receipt"))).toHaveLength(1);
+  expect(screen.getByText(label)).toBeVisible();
+});
+
+it("fences another acquire until the cancelled grant can be released", async () => {
+  let finish!: (reply: Response) => void;
+  const deferred = new Promise<Response>(resolve => { finish = resolve; });
+  const fetch = fakeFetch({
+    [verify]: { body: { receipt: "r".repeat(32), expires_in_ms: 30000 } },
+    [`${base}/acquire`]: () => deferred,
+    [`${base}/release`]: { body: { released: true } },
+  });
+  render(<SavedSourceProtection sources={[source]} />);
+  fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" }));
+  await waitFor(() => expect(fetch.mock.calls.some(([path]) => String(path).endsWith("/acquire"))).toBe(true));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel protection" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  expect(fetch.mock.calls.filter(([path]) => String(path).endsWith("/acquire"))).toHaveLength(1);
+  expect(screen.getByText(/previous protection check is still finishing/i)).toBeVisible();
+  await act(async () => finish(jsonResponse(200, { lease, expires_in_ms: 90000 })));
+  await waitFor(() => expect(fetch.mock.calls.some(([path]) => String(path).endsWith("/release"))).toBe(true));
+  expect(screen.queryByText(label)).toBeNull();
+});
+
+it("stays inactive when mounted without real document focus", async () => {
+  vi.mocked(document.hasFocus).mockReturnValue(false);
+  const fetch = fakeFetch({});
+  render(<SavedSourceProtection sources={[source]} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByText(label)).toBeNull();
+});
+
+it("paces rechecks after quick repeated focus changes and stays paused until the server rechecks", async () => {
+  const fetch = fakeFetch({
+    [verify]: { body: { receipt: "r".repeat(32), expires_in_ms: 30000 } },
+    [`${base}/acquire`]: { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/renew`]: { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/release`]: { body: { released: true } },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  render(<SavedSourceProtection sources={[source]} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  expect(screen.getByText(label)).toBeVisible();
+  const checks = () => fetch.mock.calls.filter(([path]) => String(path).endsWith("/renew")).length;
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  for (let count = 0; count < 4; count++) {
+    await act(async () => {
+      vi.mocked(document.hasFocus).mockReturnValue(false);
+      window.dispatchEvent(new Event("blur"));
+      vi.mocked(document.hasFocus).mockReturnValue(true);
+      window.dispatchEvent(new Event("focus"));
+    });
+  }
+  expect(checks()).toBe(0);
+  expect(screen.getByText(/renewal paused/i)).toBeVisible();
+  expect(screen.queryByText(label)).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(25000));
+  expect(checks()).toBe(1);
+  expect(screen.getByText(label)).toBeVisible();
+});
+
+it("does not show a pre-blur validation as a fresh check after refocus", async () => {
+  let finish!: (reply: Response) => void;
+  const deferred = new Promise<Response>(resolve => { finish = resolve; });
+  let renewals = 0;
+  fakeFetch({
+    [verify]: { body: { receipt: "r".repeat(32), expires_in_ms: 30000 } },
+    [`${base}/acquire`]: { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/renew`]: () => ++renewals === 1 ? deferred : { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/release`]: { body: { released: true } },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  render(<SavedSourceProtection sources={[source]} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  await act(() => vi.advanceTimersByTimeAsync(30000));
+  expect(renewals).toBe(1);
+  act(() => {
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+  });
+  await act(async () => finish(jsonResponse(200, { lease, expires_in_ms: 90000 })));
+  expect(screen.queryByText(label)).toBeNull();
+  expect(screen.getByText(/renewal paused/i)).toBeVisible();
+  await act(() => vi.advanceTimersByTimeAsync(30000));
+  expect(renewals).toBe(2);
+  expect(screen.getByText(label)).toBeVisible();
+});

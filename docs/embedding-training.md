@@ -552,3 +552,39 @@ the frozen cosine floor. The tested per-channel recipe passed these controls.
 Their full rank orders still changed. Use the worker comparison to check a
 specific export. Adoption in a running installation and measurement of broader
 retrieval need their own evidence.
+
+## Compare retrieval on fixed development questions
+
+Open **Evaluate encoder** and find **Compare retrieval on fixed development
+questions**. Choose **Open recorded example** to inspect the recorded
+public results without setting up local models. Choose a corpus to see how many judgements are
+known before reading the scores. Select a question and an arm to examine its
+saved rank list. The result table marks missing grades as **Unjudged**.
+
+The encoder experiment compared every passage with the question by cosine.
+Its documentation validation contains 29 grades for 704 question–passage
+pairs. Known-gain nDCG@5 gives more weight to useful passages found near the
+top. The shipped and tuned quantised models scored 0.800 and 0.812. Tuned
+won two questions, tied nineteen and lost one. Both put a known useful
+passage in the first three for 21 of 22 questions. This documentation set
+has partial grades and zero declared no-answer questions, so recall and
+the false-positive rate are unavailable. The separate authored set has
+one explicitly declared no-answer question. Its raw cosine control uses
+the same 0.46 acceptance point for every encoder.
+
+The Outpost hybrid experiment also used word matches, grouping and spelling
+offers. It replayed the pinned route with its original policies. The shipped
+model had a meaning-only floor of 0.46 and the tuned model ID had a floor of
+zero. Fixed known-gain nDCG@5 increased from 0.879 to 0.912 over 129 eligible
+queries, with twelve wins, 115 ties and two losses. Both arms returned at
+least one result on one of four explicit no-answer queries. The tuned arm
+returned four results on that query and the shipped arm returned one. The
+separate CLI pattern score uses the positive results each arm returned.
+Its score moved from 0.979 to 0.968, with 124 and 129 eligible questions out
+of 137 pattern-bearing queries. These are development measurements on
+fixture texts. A deployment decision would require separate evidence.
+
+The local rerun requires the pinned model files, Outpost app and
+development input receipts. The [repeatable local commands](../examples/embeddings/README.md#compare-frozen-development-retrieval)
+show how to set those up. You can open a saved comparison without the
+optional tools.

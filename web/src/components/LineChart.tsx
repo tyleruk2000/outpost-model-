@@ -66,6 +66,8 @@ export interface LineChartProps {
   formatY?: (value: number) => string;
   /** The x value selected by pointer press or keyboard, retained when hovering over another point. */
   onReadX?: (value: number) => void;
+  /** When a table or another control owns the choice, start chart navigation from that reading. */
+  selectedX?: number | undefined;
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
@@ -161,9 +163,12 @@ export function LineChart({
   formatX = defaultFormatX,
   formatY = formatValue,
   onReadX,
+  selectedX,
 }: LineChartProps) {
   const [frameRef, width] = useWidth(DEFAULT_WIDTH);
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [pointed, setCursor] = useState<number | null>(null);
+  const cursor = pointed ?? selectedX ?? null;
+  const controlledSelection = selectedX !== undefined && onReadX !== undefined;
   const titleId = useId();
   const right = MARGIN.right + (referenceLabelsAside && references.length > 0 ? ASIDE_GUTTER : 0);
   const plotWidth = Math.max(40, width - MARGIN.left - right);
@@ -239,12 +244,13 @@ export function LineChart({
   const moveTo = (index: number, select = true) => {
     if (xs.length === 0) return;
     const next = xs[Math.max(0, Math.min(xs.length - 1, index))] as number;
-    setCursor(next);
+    setCursor(select && controlledSelection ? null : next);
     if (select) onReadX?.(next);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const current = cursor === null ? xs.length - 1 : nearestIndex(xs.map((x) => ({ x })), cursor);
+    const origin = controlledSelection ? selectedX : cursor;
+    const current = origin === null ? xs.length - 1 : nearestIndex(xs.map((x) => ({ x })), origin);
     const jump = Math.max(1, Math.round(xs.length / 10));
     const moves: Record<string, number> = {
       ArrowLeft: current - 1,

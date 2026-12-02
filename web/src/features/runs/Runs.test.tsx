@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LayerStat, RunEvalRow, RunInfo, RunMetrics, RunStepRow, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
@@ -418,6 +418,63 @@ describe("Run view", () => {
     expect(point).toHaveAttribute("aria-pressed", "true");
     expect(chart.querySelector(".chart__marker--selected title")).toHaveTextContent("Selected step, step 2");
     expect(screen.getByText(/Python uses the recorded evaluation at step 2/)).toBeVisible();
+  });
+
+  it.each([false, true])("links the exact loss and layer step even when saved weights are offline (%s)", async offline => {
+    const user = userEvent.setup();
+    const fetch = fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ checkpoints: [0, 4], steps_available: [0, 4], step: 4,
+        archived: offline, archive_connected: !offline }) },
+      [`/api/runs/${RUN_ID}/metrics`]: { body: {
+        steps: [step(1), step(2), step(3), step(4)],
+        evals: [evalRow(0, "a"), { ...evalRow(2, "b"), layers: [{ ...layer("blocks.0.attn.qkv.weight"), weight_norm: 4.25 }] }, evalRow(4, "c")],
+      } },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const readings = within(await screen.findByRole("table", { name: "Recorded evaluations in nats per token" }));
+    const layers = within(screen.getByRole("region", { name: "Weights and gradients" }));
+    const chooseTwo = readings.getByRole("button", { name: "Step 2" });
+    chooseTwo.focus();
+    await user.keyboard("{Enter}");
+    expect(layers.getByRole("slider")).toHaveAttribute("aria-valuetext", "Step 2");
+    expect(layers.getByRole("table", { name: /evaluation step 2/ })).toHaveTextContent("4.25");
+    expect(layers.getByRole("img", { name: "Weights of blocks.0.attn.qkv.weight at step 2" })).toBeVisible();
+    const norms = layers.getByRole("figure", { name: "Weight norm against step" });
+    expect(within(norms).getByTestId("chart-readout")).toHaveTextContent(/Step 2.*Weight norm 4\.25/);
+    if (offline) expect(screen.queryByText(/Python uses the recorded evaluation/)).not.toBeInTheDocument();
+
+    const chart = screen.getByRole("group", { name: /Loss against step: use/ });
+    chart.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(layers.getByText("No layer statistics were recorded at step 1.")).toBeVisible();
+    expect(layers.queryByRole("table")).not.toBeInTheDocument();
+    expect(layers.queryByRole("img", { name: /Weights of .* at step 2/ })).not.toBeInTheDocument();
+    expect(chart.querySelector(".chart__marker--selected title")).toHaveTextContent("Selected step, step 1");
+
+    await user.click(layers.getByRole("button", { name: "Read the latest recorded evaluation" }));
+    expect(layers.getByRole("table", { name: /evaluation step 4/ })).toBeVisible();
+    await waitFor(() => expect(layers.getByRole("slider")).toHaveFocus());
+    fireEvent.change(layers.getByRole("slider"), { target: { value: "0" } });
+    expect(readings.getByRole("button", { name: "Step 0" })).toHaveAttribute("aria-pressed", "true");
+    expect(layers.getByRole("table", { name: /evaluation step 0/ })).toHaveTextContent("No preceding update");
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/snippets/") || String(url).endsWith("/model-state"))).toBe(false);
+  });
+
+  it("does not apply one run's linked evaluation choice to another run", async () => {
+    const other = "def123456789";
+    fakeFetch(routes({
+      [`/api/runs/${other}`]: { body: run({ id: other, checkpoints: [6], steps_available: [6], step: 6 }) },
+      [`/api/runs/${other}/metrics`]: { body: { steps: [], evals: [{ ...evalRow(6, "next"), run_id: other }] } },
+    }));
+    renderWithApp(<><Link to={`/runs/${other}`}>Open another run</Link>
+      <Routes><Route path="/runs/*" element={<RunsScreen />} /></Routes></>, { path: `/runs/${RUN_ID}` });
+    const chart = await screen.findByRole("group", { name: /Loss against step: use/ });
+    chart.focus();
+    await userEvent.keyboard("{Home}");
+    expect(screen.getByText("No layer statistics were recorded at step 1.")).toBeVisible();
+    await userEvent.click(screen.getByRole("link", { name: "Open another run" }));
+    expect(await screen.findByRole("table", { name: /evaluation step 6/ })).toBeVisible();
+    expect(screen.queryByText("No layer statistics were recorded at step 1.")).not.toBeInTheDocument();
   });
 
   it("shows each evaluation's sample, moved through with the slider, and a new one live", async () => {

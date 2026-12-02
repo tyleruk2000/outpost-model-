@@ -32,6 +32,8 @@ export interface TokenStripProps {
   onSelect?: (index: number) => void;
   /** Positions to mark, by index into `tokens`. */
   marks?: Record<number, TokenMark>;
+  /** Options that overlap the source bytes selected in a related strip. */
+  sourceMatches?: ReadonlySet<number>;
   /** Use exact byte evidence when available to identify tokens starting or ending inside a code point. */
   isPartial?: (token: Token) => boolean;
   /** Show each token's id under its text (on by default). */
@@ -181,7 +183,7 @@ function placeTip(element: HTMLElement): void {
   element.dataset.tip = box.left > window.innerWidth / 2 ? "end" : "start";
 }
 
-export function TokenStrip({ tokens, selected, onSelect, marks, isPartial, showIds = true, label = "Tokens", shades }: TokenStripProps) {
+export function TokenStrip({ tokens, selected, onSelect, marks, sourceMatches, isPartial, showIds = true, label = "Tokens", shades }: TokenStripProps) {
   const stripId = useId();
   const stripRef = useRef<HTMLElement | null>(null);
   const boxes = useRef<(HTMLElement | null)[]>([]);
@@ -234,6 +236,7 @@ export function TokenStrip({ tokens, selected, onSelect, marks, isPartial, showI
 
   const items = tokens.map((token, index) => {
     const mark = marks?.[index];
+    const sourceMatch = sourceMatches?.has(index);
     // A char tokeniser's unknown token is also "\ufffd", with id 0 (`tokenisers/char.py`);
     // byte-pair id 0 is the NUL byte, never "\ufffd". A model can write the unknown token:
     // it scores id 0 like every other id, and early on, or sampled hot, it can be drawn.
@@ -244,6 +247,7 @@ export function TokenStrip({ tokens, selected, onSelect, marks, isPartial, showI
       mark ? MARK_LABELS[mark] : null,
       unknownWritten ? UNKNOWN_WRITTEN : null,
       partial ? "starts or ends inside a Unicode code point and cannot decode completely on its own" : null,
+      sourceMatch ? "overlaps the selected source bytes" : null,
     ].filter(Boolean);
     // The note is part of the token's name; the description adds only what the box hides.
     const shade = shades?.[index] ?? null;
@@ -255,6 +259,7 @@ export function TokenStrip({ tokens, selected, onSelect, marks, isPartial, showI
       mark ? `token--${mark}` : "",
       partial ? "token--partial" : "",
       selected === index ? "token--selected" : "",
+      sourceMatch ? "token--source-match" : "",
       shade ? shadeClass(shade) : "",
     ]
       .filter(Boolean)

@@ -384,8 +384,10 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
         const calculated = await inspected;
         expect(calculated.ok(), await calculated.text()).toBeTruthy();
         const retained = zero!.prompt.ids!.slice(-zero!.prompt.window!);
+        expect(zero!.prompt.generation?.format).toBe("checkpoint");
         expect(calculated.request().postDataJSON()).toEqual({
           run_id: baselineId, step: finalStep, ids: retained, revision: zero!.prompt.generation?.revision,
+          format: zero!.prompt.generation?.format,
         });
         const result: TraceResult = await calculated.json();
         expect(result.tokens.map(token => token.id)).toEqual(retained);

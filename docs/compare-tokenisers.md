@@ -53,6 +53,13 @@ comparison.
 
 ## What to look at
 
+Choose a piece in either row. Underlines identify the pieces in the other row
+that overlap the same input bytes. A byte-pair token can share only part of a
+character with a Character token. **Same bytes, different cuts** lists both
+vocabularies, local piece IDs and exact byte spans. Byte counts start at zero,
+and the end is excluded. An unknown piece still points to the original submitted
+text. Try adding one space, compare again and see which cuts move.
+
 | Observation | What it tells you | What it does not establish |
 | --- | --- | --- |
 | Token count | How many IDs encode this particular input. | How accurate a language model will be. |

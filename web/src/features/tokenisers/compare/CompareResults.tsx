@@ -1,10 +1,13 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { formatCount, formatRatio } from "../../../components/format";
+import { TableScroll } from "../../../components/TableScroll";
 import { exactText, TokenStrip, VisibleWhitespace, type TokenMark } from "../../../components/TokenStrip";
 import { typeLabel } from "../queries";
 import { byteHex } from "../tokeniserOriginModel";
 import type { ComparedArm, ComparedPiece, Comparison, InputEvidence } from "./compareApi";
+
+type Side = "A" | "B";
 
 function PieceEvidence({ piece, input, type }: { piece: ComparedPiece; input: Uint8Array; type: ComparedArm["type"] }) {
   const bytes = input.subarray(piece.byte_start, piece.byte_end);
@@ -26,11 +29,11 @@ function PieceEvidence({ piece, input, type }: { piece: ComparedPiece; input: Ui
   </div>;
 }
 
-function ComparedTokeniser({ side, arm, evidence, input }: {
-  side: "A" | "B"; arm: ComparedArm; evidence: InputEvidence; input: Uint8Array;
+function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sourceMatches }: {
+  side: Side; arm: ComparedArm; evidence: InputEvidence; input: Uint8Array;
+  selected?: number; onSelect: (index: number) => void; sourceMatches?: ReadonlySet<number>;
 }) {
   const heading = useId();
-  const [selected, setSelected] = useState<number>();
   const marks: Record<number, TokenMark> = {};
   for (const index of arm.unknown_positions) marks[index] = "unknown";
   const partial = new Set(arm.pieces.filter(piece => piece.kind === "partial_utf8").map(piece => piece.id));
@@ -51,9 +54,10 @@ function ComparedTokeniser({ side, arm, evidence, input }: {
     </dl>
     {count > 0 ? <>
       <TokenStrip tokens={arm.pieces} label={`Pieces from tokeniser ${side}`} selected={selected} marks={marks}
-        onSelect={setSelected} isPartial={token => partial.has(token.id)} />
+        onSelect={onSelect} sourceMatches={sourceMatches} isPartial={token => partial.has(token.id)} />
       {piece ? <PieceEvidence piece={piece} input={input} type={arm.type} />
-        : <p className="section__note">Choose a piece to read its exact ID and bytes.</p>}
+        : <p className="section__note">{sourceMatches?.size ? "Underlined pieces cover some or all of the selected bytes."
+          : "Choose a piece to read its ID and find the same bytes in the other tokeniser."}</p>}
     </> : <p>No pieces for empty input.</p>}
     <div className="tokeniser-compare__decoded">
       <h3>Decoded text</h3>
@@ -74,14 +78,60 @@ function ComparedTokeniser({ side, arm, evidence, input }: {
   </section>;
 }
 
+function sourceText(bytes: Uint8Array): string | undefined {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return undefined;
+  }
+}
+
+function SharedBytes({ focus, input, arms }: {
+  focus: ComparedPiece; input: Uint8Array; arms: { side: Side; arm: ComparedArm; pieces: ComparedPiece[] }[];
+}) {
+  const label = "Pieces at the selected source bytes";
+  const bytes = input.subarray(focus.byte_start, focus.byte_end);
+  const text = sourceText(bytes);
+  return <section className="section" aria-label="Shared source selection">
+    <h3>Same bytes, different cuts</h3>
+    <p>Input bytes {focus.byte_start} to {focus.byte_end} (end excluded) · {text === undefined
+      ? "Includes part of a character" : <code>{exactText(text)}</code>} · <code>{byteHex(bytes)}</code></p>
+    <TableScroll label={label}><table className="data-table">
+      <caption>{label}</caption>
+      <thead><tr><th scope="col">Saved tokeniser</th><th scope="col">Piece ID</th><th scope="col">Input byte span</th>
+        <th scope="col">Piece reading</th></tr></thead>
+      <tbody>{arms.flatMap(({ side, arm, pieces }) => pieces.map(piece => <tr key={`${side}-${piece.byte_start}`}>
+        <th scope="row">{side} · {typeLabel(arm.type)} <code>{arm.id}</code></th><td>{piece.id}</td>
+        <td>{piece.byte_start} to {piece.byte_end}</td><td>{piece.kind === "unknown" ? "Unknown piece"
+          : piece.kind === "partial_utf8" ? <>Partial UTF-8 · <code>{piece.bytes_hex ?? byteHex(input.subarray(piece.byte_start, piece.byte_end))}</code></>
+            : <code>{exactText(piece.text)}</code>}</td>
+      </tr>))}</tbody>
+    </table></TableScroll>
+    <p>IDs belong to their saved vocabulary. The byte range shows where to compare the pieces.</p>
+  </section>;
+}
+
 export function CompareResults({ result, text }: { result: Comparison; text: string }) {
+  const [selection, select] = useState<{ side: Side; index: number }>();
   const input = new TextEncoder().encode(text);
   const { code_points: codePoints, utf8_bytes: bytes } = result.input;
+  const focus = selection && (selection.side === "A" ? result.a : result.b).pieces[selection.index];
+  const arms = ([["A", result.a], ["B", result.b]] as const).map(([side, arm]) => {
+    const matches = new Set<number>();
+    if (focus) arm.pieces.forEach((piece, index) => {
+      if (piece.byte_start < focus.byte_end && focus.byte_start < piece.byte_end) matches.add(index);
+    });
+    return { side, arm, matches, pieces: [...matches].map(index => arm.pieces[index]!) };
+  });
   return <div className="tokeniser-compare__results">
     <section className="section" aria-label="Input shared by both tokenisers">
       <h2 className="section__title">Same input for both tokenisers</h2>
       <p>{formatCount(codePoints)} {codePoints === 1 ? "code point" : "code points"} · {formatCount(bytes)} UTF-8 {bytes === 1 ? "byte" : "bytes"}</p>
       {codePoints === 0 && <p>Empty input has no per-token ratio.</p>}
+      {codePoints > 0 && <>
+        <pre className="tokeniser-compare__source"><VisibleWhitespace text={text} /></pre>
+        <p>Choose a piece. The other tokeniser underlines the pieces that touch the same input bytes.</p>
+      </>}
       <details className="tokeniser-compare__revision">
         <summary>Submitted text and bytes</summary>
         <p><code>{exactText(text)}</code></p>
@@ -90,9 +140,12 @@ export function CompareResults({ result, text }: { result: Comparison; text: str
       </details>
     </section>
     <div className="tokeniser-compare__pair">
-      <ComparedTokeniser side="A" arm={result.a} evidence={result.input} input={input} />
-      <ComparedTokeniser side="B" arm={result.b} evidence={result.input} input={input} />
+      {arms.map(({ side, arm, matches }) => <ComparedTokeniser key={side} side={side} arm={arm} evidence={result.input} input={input}
+        selected={selection?.side === side ? selection.index : undefined} onSelect={index => select({ side, index })}
+        sourceMatches={selection?.side === side ? undefined : matches} />)}
     </div>
+    {focus && <SharedBytes focus={focus} input={input} arms={arms} />}
+    {codePoints > 0 && <p><strong>Try next.</strong> Add a space to the input and compare again. Check which cuts moved.</p>}
     <details className="section tokeniser-compare__help">
       <summary>How to read the comparison</summary>
       <p>Bytes per token divides the input’s UTF-8 byte count by the number of tokens. Code points per token uses its Unicode code-point count. A code point can take several bytes.</p>

@@ -76,8 +76,16 @@ def _local_path(run):
     return run.parent.parent.resolve() / "runs" / run.name
 
 
-def _load_here(local, run_id):
-    raw = local.read(_INDEX)
+def _load_here(local, run_id, limit=None):
+    if limit is None:
+        raw = local.read(_INDEX)
+    else:
+        from modellab.retention_runtime import read_bytes
+
+        try:
+            raw = read_bytes(local, _INDEX, limit)
+        except FileNotFoundError:
+            raw = None
     if raw is None:
         return None
     record = json.loads(raw)
@@ -92,14 +100,14 @@ def _load_here(local, run_id):
     return record
 
 
-def load(run, *, opened=None):
+def load(run, *, opened=None, limit=None):
     """The local catalogue, including its location and ownership markers."""
     try:
         if opened is not None:
-            return _load_here(opened, run.name)
+            return _load_here(opened, run.name, limit)
         with Folder.anchored(_local_path(run)) as local:
-            return _load_here(local, run.name)
-    except (ValidationError, ValueError, TypeError, OSError) as exc:
+            return _load_here(local, run.name, limit)
+    except (ValidationError, ValueError, TypeError, OSError, RecursionError) as exc:
         raise _problem() from exc
 
 
@@ -120,10 +128,10 @@ def initialise(run, location_id):
 
 
 @contextmanager
-def root(run, record):
+def root(run, record, *, registry=None):
     """Pin both the location's identity and this run's own marker for each operation."""
     try:
-        with locations.owned_folder(run.parent.parent, record["location_id"], "runs", run.name) as folder:
+        with locations.owned_folder(run.parent.parent, record["location_id"], "runs", run.name, registry=registry) as folder:
             if storage._marker(folder, _OWNER) != record["owner"]:
                 raise _problem()
             yield folder

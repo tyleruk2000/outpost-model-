@@ -7,7 +7,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { memo, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { RunStepRow } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
@@ -33,7 +33,7 @@ import { Hardware } from "./Hardware";
 import { LayerStats } from "./LayerStats";
 import { useRunMetrics } from "./metrics";
 import { describeShape, isActive, runQuery, shortId } from "./queries";
-import { LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
+import { latestSavedEvaluation, LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
 import { RunHeader } from "./RunHeader";
 import { SampleViewer } from "./SampleViewer";
 import { timelinePath } from "./Timeline";
@@ -117,6 +117,7 @@ function numberSetting(config: Record<string, unknown>, name: string): number | 
 export function RunView() {
   const { id = "" } = useParams();
   const [search] = useSearchParams();
+  const [lossStep, pickLossStep] = useState<{ runId: string; step: number }>();
   const run = useQuery(runQuery(id));
   const metrics = useRunMetrics(id);
   const tokeniserId = run.data?.kind === "gpt" && typeof run.data.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
@@ -189,6 +190,12 @@ export function RunView() {
   } else {
     const { steps, evals } = metrics.data;
     const prompt = typeof config.sample_prompt === "string" ? config.sample_prompt : "";
+    const weightsOffline = archiveOffline(info);
+    const latestSaved = weightsOffline ? null : latestSavedEvaluation(evals, info.steps_available ?? info.checkpoints, info.id);
+    const selection = {
+      step: lossStep?.runId === id ? lossStep.step : latestSaved?.step ?? evals.at(-1)?.step,
+      select: (step: number) => pickLossStep({ runId: id, step }),
+    };
     body = (
       <>
         <RunSection title="Loss" topic="loss">
@@ -197,8 +204,9 @@ export function RunView() {
             evals={evals}
             checkpoints={info.checkpoints}
             vocabSize={tokeniser.data?.vocab_size ?? null}
-            reproduceRunId={info.kind === "gpt" && !archiveOffline(info) ? info.id : undefined}
-            savedSteps={archiveOffline(info) ? [] : info.steps_available}
+            reproduceRunId={info.kind === "gpt" && !weightsOffline ? info.id : undefined}
+            savedSteps={weightsOffline ? [] : info.steps_available}
+            selection={selection}
           />
         </RunSection>
         {steps.length > 0 && <>
@@ -214,8 +222,8 @@ export function RunView() {
           <SampleViewer evals={evals} prompt={prompt} />
         </RunSection>
         <RunSection title="Weights and gradients" topic="gradients">
-          <h2 className="section__title">Weights and gradients, layer by layer</h2>
-          <LayerStats evals={evals} />
+          <h2 className="section__title" id="layer-measurements" tabIndex={-1}>Weights and gradients, layer by layer</h2>
+          <LayerStats evals={evals} selection={selection} />
         </RunSection>
       </>
     );

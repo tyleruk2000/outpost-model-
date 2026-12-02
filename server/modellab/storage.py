@@ -67,14 +67,17 @@ def _directory(path: Path) -> None:
         raise _problem(f"{path} must be a folder of its own.")
 
 
-def _read_object(folder: Folder, name: str, short: bool = False) -> dict | None:
+def _read_object(folder: Folder, name: str, short: bool = False, *, limit: int | None = None) -> dict | None:
     try:
-        with folder.open(name, "rb") as file:
-            raw = file.read(4097) if short else file.read()
+        if limit is not None or short:
+            from modellab.retention_runtime import read_bytes
+
+            raw = read_bytes(folder, name, 4096 if short else limit)
+        else:
+            with folder.open(name, "rb") as file:
+                raw = file.read()
     except FileNotFoundError:
         return None
-    if short and len(raw) > 4096:
-        raise ValueError("The marker is too large.")
     record = json.loads(raw)
     if not isinstance(record, dict):
         raise ValueError("Expected a JSON object.")
@@ -86,7 +89,7 @@ def _marker(folder: Folder, name: str) -> str | None:
         record = _read_object(folder, name, short=True)
         value = record.get("id") if record else None
         return value if isinstance(value, str) and _TOKEN.fullmatch(value) else None
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 
@@ -116,8 +119,8 @@ def _separate(path: Path, data_dir: Path) -> bool:
     return not (path.is_relative_to(data) or data.is_relative_to(path))
 
 
-def _archive_root(data_dir: Path, archive_id: str) -> Folder:
-    settings = _settings(data_dir)
+def _archive_root(data_dir: Path, archive_id: str, *, registry=None) -> Folder:
+    settings = _settings(data_dir) if registry is None else registry
     configured = settings.get("archive_dir")
     if (not configured or not isinstance(archive_id, str) or not _TOKEN.fullmatch(archive_id)
             or settings.get("archive_id") != archive_id):
@@ -228,17 +231,17 @@ def _check_run(run: Path) -> None:
     _directory(run)
 
 
-def _state(run: Path | Folder) -> dict | None:
+def _state(run: Path | Folder, *, limit: int | None = None) -> dict | None:
     # Most runs have no record, including all runs made before archiving existed.
     path = run.path if isinstance(run, Folder) else run
     try:
         if isinstance(run, Folder):
-            record = _read_object(run, _STATE)
+            record = _read_object(run, _STATE, limit=limit)
         elif path.parent.is_symlink() or path.is_symlink() or _mode(path / _STATE) is None:
             return None
         else:
             with Folder.anchored(path) as folder:
-                record = _read_object(folder, _STATE)
+                record = _read_object(folder, _STATE, limit=limit)
         if record is None:
             return None
         if (not isinstance(record, dict) or not _TOKEN.fullmatch(record["archive_id"])
@@ -263,7 +266,7 @@ def _state(run: Path | Folder) -> dict | None:
                     or type(size) is not int or size < -1):
                 raise ValueError
         return record
-    except (OSError, KeyError, TypeError, ValueError) as exc:
+    except (OSError, KeyError, TypeError, ValueError, RecursionError) as exc:
         raise _problem(f"The archive record in {path} cannot be read.") from exc
 
 

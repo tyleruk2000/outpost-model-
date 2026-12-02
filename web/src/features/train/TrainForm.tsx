@@ -23,7 +23,7 @@ import { typeLabel } from "../tokenisers/queries";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { BreakIt } from "./BreakIt";
 import { Estimate } from "./Estimate";
-import { TrainingDiagrams } from "./TrainingDiagrams";
+import { TrainingDiagrams, TrainingShapeFlow } from "./TrainingDiagrams";
 import { autoReason, type TrainingShape } from "./estimateHelpers";
 import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, trainFieldId, twentySnapshots } from "./form";
 import { estimateQuery, startRun } from "./queries";
@@ -380,6 +380,33 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         </fieldset>}
       </div>
       <div className="train__aside">
+        <section className="train__start" aria-labelledby={`${formId}-start`}>
+          <h2 id={`${formId}-start`} className="section__title">Before you start training</h2>
+          {kind.id === "gpt" && <TrainingShapeFlow batch={shapeValues.batch_size} context={shapeValues.block_size}
+            width={number("n_head") === null ? null : shapeValues.n_embd} vocabulary={tokeniser?.vocab_size} />}
+          <ul className="train__start-facts">
+            {dataset && <li><strong>Practice text.</strong> {dataset.name}</li>}
+            <li>{ahead ? "This adds a run to the queue and opens Runs. The weights update when training starts."
+              : "This starts a run, updates the weights and opens Runs."}</li>
+            <li>In Runs, check loss on held-back text and open a saved checkpoint.</li>
+          </ul>
+          {ahead ? (
+            <p className="note">
+              {waiting.length > 0
+                ? `This will queue behind run ${shortId(ahead)}, ${ordinal(waiting.length + 1)} in line, and start when the runs ahead of it end${training ? `; run ${shortId(training)} is training now` : ""}.`
+                : `This will queue behind run ${shortId(ahead)}, which is training now, and start when it ends.`}{" "}
+              Only one run trains at a time.{" "}
+              <Link to={`/runs/${(training ?? ahead).id}`}>Watch run {shortId(training ?? ahead)}</Link>
+            </p>
+          ) : null}
+          <div className="train__actions">
+            <button type="submit" className="button button--primary" disabled={hasProblems || !tokeniser || start.isPending}>
+              {start.isPending ? "Starting…" : ahead ? "Add to the queue" : "Start training"}
+            </button>
+            {hasProblems ? <span className="train__blocked">Correct the settings marked first.</span> : null}
+          </div>
+          {generalRefusal ? <ErrorState error={generalRefusal} /> : null}
+        </section>
         <Estimate
           shape={shape}
           vocabSize={tokeniser?.vocab_size ?? null}
@@ -389,22 +416,6 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
           autoNote={auto && system.data && currentEstimate ? autoReason(parameters, best) : null}
           updating={updatingEstimate}
         />
-        {ahead ? (
-          <p className="note">
-            {waiting.length > 0
-              ? `This will queue behind run ${shortId(ahead)}, ${ordinal(waiting.length + 1)} in line, and start when the runs ahead of it end${training ? `; run ${shortId(training)} is training now` : ""}.`
-              : `This will queue behind run ${shortId(ahead)}, which is training now, and start when it ends.`}{" "}
-            Only one run trains at a time.{" "}
-            <Link to={`/runs/${(training ?? ahead).id}`}>Watch run {shortId(training ?? ahead)}</Link>
-          </p>
-        ) : null}
-        <div className="train__actions">
-          <button type="submit" className="button button--primary" disabled={hasProblems || !tokeniser || start.isPending}>
-            {start.isPending ? "Starting…" : ahead ? "Add to the queue" : "Start training"}
-          </button>
-          {hasProblems ? <span className="train__blocked">Correct the settings marked first.</span> : null}
-        </div>
-        {generalRefusal ? <ErrorState error={generalRefusal} /> : null}
       </div>
       <div className="train__groups">
         {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} vocabSize={tokeniser?.vocab_size} values={values} />}

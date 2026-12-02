@@ -34,7 +34,7 @@ _lock = threading.Lock()
 router = APIRouter()
 
 
-def read_settings(data_dir: Path) -> dict:
+def read_settings(data_dir: Path, *, opened=None) -> dict:
     """Every setting: what the file holds, and the default for anything it does not.
 
     A missing file is all defaults. So is a file that cannot be read or is damaged, and
@@ -43,13 +43,13 @@ def read_settings(data_dir: Path) -> dict:
     """
     from modellab.retention_runtime import read_record, reader_folder
 
-    with reader_folder(data_dir) as held:
+    with reader_folder(data_dir) as reader:
         try:
-            if held is not None:
+            if (held := opened if opened is not None else reader) is not None:
                 stored = read_record(held, SETTINGS_FILE, 4 * 1024**2)
             else:
                 stored = json.loads((Path(data_dir) / SETTINGS_FILE).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             stored = {}
     if not isinstance(stored, dict):
         stored = {}

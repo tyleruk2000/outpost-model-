@@ -42,3 +42,10 @@
   .storage-card .bar-list--comparing .bar-list__row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .storage-card .bar-list__label { grid-column: 1 / -1; white-space: normal; }
 }
+
+.retention-preview { display: grid; justify-items: start; gap: var(--space-3); min-inline-size: 0; }
+.retention-preview > section { inline-size: 100%; }
+.retention-preview-files, .retention-preview-summary { padding-inline-start: var(--space-4); }
+.retention-preview-files li { display: grid; gap: var(--space-1); margin-block-start: var(--space-2); }
+.retention-preview-option { display: flex; gap: var(--space-2); align-items: center; }
+.retention-preview-option input[type="checkbox"] { inline-size: auto; flex: none; }

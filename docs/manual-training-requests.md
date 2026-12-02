@@ -31,6 +31,12 @@ a request and printing the response. `--noproxy '*'` makes these requests
 directly to the local server. A request file contains JSON data, not executable
 Python code.
 
+Beside **Start training**, the browser shows the current shape of one practice
+batch. `batch_size` windows each hold `block_size` positions. Each position
+gets a row of `n_embd` features and the model produces one score per piece in
+the saved vocabulary. These are the configured dimensions of the calculation.
+The estimates and the recorded Runs measurements describe different things.
+
 ## 1. Make the request files
 
 In a text editor, save this Python code as `practice_requests.py` in the
@@ -175,6 +181,65 @@ These are 24-update runs. The [measured experiments guide](experiments.md)
 records a longer calibration with its own settings and seeds. Its historical
 numbers are not predictions for this short run. Compare your actual outputs,
 including regressions and incomplete runs, before drawing a conclusion.
+
+## 5. Score both saves on the same held-back targets
+
+When both runs have finished, open the Runs list, select the pair and choose
+**Compare selected**. Each model reads the written prompt with its own saved
+tokeniser. Try “Three red boats” and use **Compare this input** after verifying
+both saved sources. A common probability chart appears when the frozen
+vocabulary and retained occurrence match.
+
+Choose **Check the same held-back targets** for a different question. Both models
+score the actual next pieces in a short prefix of the verified validation split.
+At each position they get the same earlier pieces and the same expected next
+token. Their ordinary run charts use the evaluation windows measured during
+training. A different seed can choose different windows for those charts.
+
+For the terminal equivalent, copy the two run IDs from the paired experiment
+above. Replace the two arguments with those actual IDs. Run in Terminal 2 while
+the separate practice server remains open.
+
+```sh
+python3 - "$practice" RUN_ID_A RUN_ID_B <<'PY'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.cwd() / "examples"))
+from lab_lifecycle import LocalLab
+
+practice = Path(sys.argv[1]).resolve(strict=True)
+a, b = sys.argv[2:4]
+assert a != b and all(re.fullmatch(r"[0-9a-f]{12}", value) for value in (a, b))
+lab = LocalLab(18321)
+status = lab.request("/api/system")
+assert status["network"] is False
+assert Path(status["data_dir"]).resolve() == practice
+
+def verified(run_id):
+    selection = {"step": 24, "format": "checkpoint", "confirm_private": True}
+    manifest = lab.request(f"/api/runs/{run_id}/model-state", selection)
+    assert (manifest["run_id"], manifest["step"], manifest["format"]) == (run_id, 24, "checkpoint")
+    return dict(selection, run_id=run_id, expected_revision=manifest["revision"])
+
+receipt = lab.request("/api/model-prompt/score-matched", {
+    "primary": verified(a), "comparison": verified(b),
+    "history": 4, "targets": 8,
+})
+print("Common validation evidence", receipt["population"])
+for side in ("primary", "comparison"):
+    arm = receipt[side]
+    print(side, arm["source"], arm["mean_nats_per_target"], "nats per target")
+print("First measured target", receipt["examples"][0])
+PY
+```
+
+The output identifies both revisions, the shared validation text and prepared-ID
+fingerprints, and the exact measured targets. A lower mean penalty describes
+this named prefix. Questions about answer quality, other passages or passage
+retrieval use their own checks. The request uses fixed saved weights and updates
+neither run.
 
 ## Stop and keep your work
 

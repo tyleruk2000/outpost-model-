@@ -181,3 +181,83 @@ the lab's hand-written PyTorch encoder without the browser. They use the lab's
 saved format and are not an exported model for Outpost.
 The [visual encoder lesson](../../docs/embedding-training.md) explains
 each calculation and links it to the wider workflow.
+
+## Compare frozen development retrieval
+
+The [evaluation command](evaluate.py) compares two passage inventories and a
+separate Outpost hybrid fixture. The accompanying [staging command](stage_development.py)
+verifies each input against the frozen receipts. Use a fresh local directory
+and a read-only source checkout of Outpost containing commit
+`2ff2e7f16f9c621bedce2c154d15fdc171b2ce92` and the pinned dependencies.
+The sample uses macOS arm64, the installed Node 26.13.1, the app's core
+Python and the separately installed offline MiniLM Python 3.13. The OS
+sandbox must be able to refuse network sockets.
+
+Provide the previously prepared public Outpost documentation and authored
+MiniLM selection files, the exact tuned FP32 artifact from Phase 4C, and the
+per-channel ONNX candidate and passing worker report from Phase 4D. Use the
+shipping model from the verified worker stage and keep prior conversion
+reports intact. The commands check exact hashes before measuring. A
+different toolchain, candidate or text selection requires a separate
+versioned comparison.
+
+```sh
+measurement_root="$(mktemp -d)"
+core_python="$PWD/server/.venv/bin/python"
+export PYTHONPATH="$PWD/server"
+export MODELLAB_THREADS=1
+
+"$core_python" examples/embeddings/prepare.py --data-dir "$measurement_root/scratch" authored
+# Use the printed bundle ID in this command.
+"$core_python" examples/embeddings/scratch.py --data-dir "$measurement_root/scratch" \
+  train --bundle "$authored_bundle" --steps 24 --checkpoint-interval 24 \
+  --seed 7 --batch-queries 2 --learning-rate 0.003 --temperature 0.2 --dropout 0
+
+"$core_python" examples/embeddings/stage_development.py \
+  --outpost "$outpost_source" --output "$measurement_root/outpost" outpost-app
+"$core_python" examples/embeddings/stage_development.py \
+  --outpost "$outpost_source" --output "$measurement_root/inputs" inputs \
+  --node "$verified_node" --docs-selection "$docs_selection" \
+  --authored-selection "$authored_selection"
+```
+
+Write `comparison.json` in your measurement folder. Its fields are explicit
+local paths. Replace each angle-bracket value with the corresponding
+absolute path. The stage commands above produce the first two paths.
+
+```json
+{
+  "outpost": "<private staged Outpost app>",
+  "inputs": "<private frozen inputs directory>",
+  "worker": "<verified worker stage>",
+  "shipping": "<verified worker stage/reference>",
+  "candidate": "<per-channel 4D ONNX candidate directory>",
+  "compatibility": "<passing per-channel 4D worker-comparison.json>"
+}
+```
+
+Run the comparison once in an otherwise quiet window and keep the timed
+trials in its new output folder. Use the scratch run ID printed by the
+training command. The pass uses three matched warm rounds and starts a fresh
+worker for each cold first search. File-system caches may already be warm.
+
+```sh
+"$core_python" examples/embeddings/evaluate.py \
+  --config "$measurement_root/comparison.json" --output "$measurement_root/report" \
+  --node "$verified_node" --optional-python "$minilm_python" \
+  --base "$base_assets" --tuned "$tuned_assets" \
+  --scratch-data "$measurement_root/scratch" --scratch-run "$scratch_run"
+```
+
+The command writes all seven vector observations, both index build
+receipts, all six hybrid trials and a combined report with each metric's
+denominator and coverage. Save the separate compatibility pass and failed
+conversion report alongside them.
+
+To rerun from Evaluate encoder, point `MODELLAB_DEVELOPMENT_EVAL_CONFIG`
+at a local JSON file with `core_python`, `node`, `optional_python`,
+`base`, `tuned`, `scratch_data`, `scratch_run` and `config`. These
+values match the command arguments above, including the full path to
+`comparison.json`. The lab stores completed reports under its managed
+MiniLM exports folder. Opening a report reads saved results without
+loading model files.

@@ -1,3 +1,5 @@
+import { systemQuery } from "../../api/queries";
+import { SavedSourceProtection, uniqueProtectionSources, type ProtectionSource } from "./SavedSourceProtection";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
@@ -230,6 +232,7 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
   const readingMode = readingChoice && readingChoice.view === view ? readingChoice.mode : view ? "Inspect" : "Learn";
   const [panelState, setPanelState] = useState<{ id: string; status: PlaybackReadiness }>();
   const [projectionFrames, setProjectionFrames] = useState<readonly PlaybackFrame[]>();
+  const managedProtection = useQuery(systemQuery).data?.saved_source_protection === true;
   const drafts = useMemo(() => ({
     prompt: { current: undefined as PromptPlaybackDraft | undefined },
     tensor: { current: undefined as TensorWindowDraft | undefined },
@@ -488,7 +491,15 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
   }
   // The outer saved-step picker and the timeline enter the same verified workspace.
   useImperativeHandle(manualStep, () => chooseStep);
+  const protectionSources = managedProtection && canInspectSave ? uniqueProtectionSources([
+    { ...primary.selection, format: primary.manifest.format },
+    ...(comparison ? [{ ...comparison.selection, format: comparison.manifest.format }] : []),
+    ...(view === "embeddings" ? (exactProjectionFrames ?? []).flatMap<ProtectionSource>(frame => frame.revision
+      ? [{ runId: run.id, step: frame.step, format: frame.format, revision: frame.revision, confirmPrivate: confirmed }] : []) : []),
+  ]) : undefined;
   return <MicroscopeSelectionContext.Provider value={selection}>
+    {protectionSources && <SavedSourceProtection key={JSON.stringify([entry, view, protectionSources])}
+      sources={protectionSources} authorise={authorise} />}
     {!recorded && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice}
       playDisabled={readiness !== "ready" || (view === "embeddings" && projectionSteps.length < 2)}
       onStep={chooseStep} toggle={pauseOrPlay} />}

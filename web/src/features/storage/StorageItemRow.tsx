@@ -7,6 +7,7 @@ import { formatBytes } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { isActive } from "../runs/queries";
 import { storageKey } from "./queries";
+import { RetentionPreview } from "./RetentionPreview";
 
 const folders = { run: "runs", tokeniser: "tokenisers", dataset: "datasets", upload: "uploads" };
 const names = { run: "Run", tokeniser: "Tokeniser", dataset: "Dataset", upload: "Upload" };
@@ -108,6 +109,9 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
     {missingArchive && <p className="section__note">Connect the archive containing this run to restore or delete it.</p>}
     {active && <p className="section__note">Stop this run before archiving or deleting it.</p>}
     {reading && !item.error && <Transfer reading={reading} />}
+    {isRun && !item.error && <RetentionPreview runId={item.id}
+      placementVersion={JSON.stringify([item.archived, connected, run?.checkpoint_location_connected, run?.status,
+        run?.step, reading?.status])} />}
     {asking && <div className="storage-confirm" role="group" aria-labelledby={titleId + "-question"} onKeyDown={(event) => {
       if (event.key === "Escape" && !change.isPending) { event.preventDefault(); keep(); }
     }}>

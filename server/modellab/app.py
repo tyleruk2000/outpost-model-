@@ -26,7 +26,7 @@ from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
 from modellab.downloads import service as downloads
-from modellab.embeddings import minilm_routes, routes as embeddings_routes
+from modellab.embeddings import development_routes, minilm_routes, routes as embeddings_routes
 from modellab.embeddings import export_routes as onnx_routes
 from modellab.embeddings.optional import active_session_count, start_local_sessions, stop_local_sessions
 from modellab.embeddings import scratch_routes
@@ -63,7 +63,7 @@ from modellab.storage import StorageService
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training, stop_training
 from modellab.coding_laboratory.bridge import router as coding_runner_router
-from modellab.training import one_step
+from modellab.training import one_step, retention_preview_routes
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
 from modellab.training.worker import TrainingWorker, mark_interrupted_runs
@@ -103,6 +103,7 @@ def system(request: Request, response: Response) -> dict:
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
+        "saved_source_protection": retention_host.current(state.data_dir) is not None,
         "access_token_required": state.network.enabled and state.network.require_access_token,
         "machine": state.network.machine,
         "roots": list(map(str, state.network.roots)),
@@ -347,6 +348,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(system_router)
     app.include_router(ngram_routes.router)
     app.include_router(embeddings_routes.router)
+    app.include_router(development_routes.router)
     app.include_router(minilm_routes.router)
     app.include_router(onnx_routes.router)
     app.include_router(scratch_routes.router)
@@ -372,6 +374,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(settings.router)
     app.include_router(reset_data.router)
     app.include_router(storage_routes.router)
+    app.include_router(retention_preview_routes.router)
     app.include_router(locations.router)
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)

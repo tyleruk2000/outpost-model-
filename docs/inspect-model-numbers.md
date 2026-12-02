@@ -118,6 +118,27 @@ have no moment arrays yet. A weights-only snapshot omits the optimiser history.
 Missing or unverified mapping stays unavailable. See
 [the optimiser calculation](concepts/optimiser-and-learning-rate.md).
 
+## Compare independently trained models
+
+Open **Runs → Compare selected** for two independent runs. Verify each save.
+The source cards show each model’s task, exact saved revision and vocabulary,
+and the measured build and file sizes when available. Use **Compare this input**
+to follow the same written text through both models. A token ID belongs to one
+frozen vocabulary. Different contexts can leave different original positions
+in the two models, so the receipts show exactly which pieces they kept.
+
+The saved arrays have different learned feature coordinates even when their
+names and shapes match. Open a small window in each array to see its actual
+values and distribution. For differences at one shared weight coordinate,
+use **Compare starting weights with step** in Model microscope when both
+saves belong to the same run and the starting weights exist.
+
+**Check the same held-back targets** compares causal GPTs that can verify one
+validation split and frozen vocabulary. Each scored target follows the same
+earlier IDs in both arms. The ordinary loss plots identify each run’s sampled
+evaluation. An encoder instead ranks passages for a question and links to its
+own held-back retrieval check. [Run the matched validation request in Terminal](manual-training-requests.md#5-score-both-saves-on-the-same-held-back-targets).
+
 ## Run the requests from a terminal
 
 First complete the [two-Terminal training lesson](run-a-training-lesson.md).

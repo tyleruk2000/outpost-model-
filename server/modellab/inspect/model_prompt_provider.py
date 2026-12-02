@@ -11,12 +11,13 @@ from modellab.retention_host import run_in_threadpool
 from modellab.errors import LabError
 from modellab.inspect.model_prompt_forward import PromptCalculation
 from modellab.inspect.model_prompt_generation import GenerationCalculation
+from modellab.inspect.model_prompt_scoring import MatchedScoreCalculation, ScoreMatched
 from modellab.inspect.model_prompt_types import GeneratePrompt, ObservePrompt
 
 DEADLINE_SECONDS = 15.0
 
 type StopCheck = Callable[[], None]
-type Calculation = PromptCalculation | GenerationCalculation
+type Calculation = PromptCalculation | GenerationCalculation | MatchedScoreCalculation
 type Observer = Callable[[Calculation, StopCheck], bytes]
 type PromptAdmission = Callable[[], AbstractContextManager[Observer]]
 type Receive = Callable[[], Awaitable[dict]]
@@ -75,10 +76,15 @@ def _consume_failure(task: asyncio.Task) -> None:
         task.exception()
 
 
-async def run_prompt_observation(admit: PromptAdmission, body: ObservePrompt | GeneratePrompt, receive: Receive,
+async def run_prompt_observation(admit: PromptAdmission, body: ObservePrompt | GeneratePrompt | ScoreMatched, receive: Receive,
                                  *, timeout: float = DEADLINE_SECONDS) -> bytes:
     """Admit before dispatch, stop on disconnect and retain admission until native work exits."""
-    calculation = PromptCalculation(body) if isinstance(body, ObservePrompt) else GenerationCalculation(body)
+    if isinstance(body, ObservePrompt):
+        calculation = PromptCalculation(body)
+    elif isinstance(body, GeneratePrompt):
+        calculation = GenerationCalculation(body)
+    else:
+        calculation = MatchedScoreCalculation(body)
     with ExitStack() as entering:
         observe = entering.enter_context(admit())
         work = _Worker(entering.pop_all(), timeout)

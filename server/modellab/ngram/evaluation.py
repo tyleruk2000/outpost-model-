@@ -89,6 +89,25 @@ def _admit_saved(config, model, count):
         raise _budget("The saved architecture exceeds the comparison's model memory budget.")
 
 
+def score_gpt_targets(gpt, ids: list[int], history: int, *, check_stop, progress=lambda _: None):
+    """Measure each next ID from bounded batches of its actual preceding IDs."""
+    losses = []
+    for batch in _batches(gpt.model.config, history, len(ids) - 1):
+        check_stop()
+        windows = [ids[max(0, i - history):i] for i in batch]
+        logits = gpt.forward_logits_batch(windows, bounded_cpu=True)
+        last = torch.stack([window[-1] for window in logits])
+        del logits
+        log_probs = last.double().log_softmax(dim=-1)
+        values = -log_probs[range(len(batch)), [ids[i] for i in batch]]
+        if not torch.isfinite(values).all():
+            raise LabError("ngram_invalid_score", "The saved weights produced a non-finite loss.",
+                           "Choose another verified GPT step.", 409)
+        losses.extend(values.tolist())
+        progress(len(losses))
+    return losses
+
+
 def score_targets(model, validation_ids, *, gpt=None, progress=None, should_stop=None):
     """Return mean negative log probabilities and the first eight individual predictions.
 
@@ -127,21 +146,12 @@ def score_targets(model, validation_ids, *, gpt=None, progress=None, should_stop
     if gpt is not None:
         for policy in ("gpt_short", "gpt_native"):
             limit = histories[policy]
-            for batch in _batches(config, limit, count):
-                _check_stop(should_stop)
-                windows = [ids[max(0, i-limit):i] for i in batch]
-                logits = gpt.forward_logits_batch(windows, bounded_cpu=True)
-                last = torch.stack([window[-1] for window in logits])
-                del logits  # release all time positions before starting another batch
-                log_probs = last.double().log_softmax(dim=-1)
-                values = -log_probs[range(len(batch)), [ids[i] for i in batch]]
-                if not torch.isfinite(values).all():
-                    raise LabError("ngram_invalid_score", "The saved weights produced a non-finite loss.",
-                                   "Choose another verified GPT step.", 409)
-                losses[policy].extend(values.tolist())
-                done += len(batch)
+            def report(scored):
                 if progress:
-                    progress("scoring", done, total)
+                    progress("scoring", done + scored, total)
+
+            losses[policy] = score_gpt_targets(gpt, ids, limit, check_stop=lambda: _check_stop(should_stop), progress=report)
+            done += count
     _check_stop(should_stop)
     scores = {key: {"history_rule": f"Up to {limit} preceding token{'s' if limit != 1 else ''}",
                     "max_history": limit, "mean_nats_per_target": math.fsum(losses[key]) / count}

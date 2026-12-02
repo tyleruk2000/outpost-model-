@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "source_freeze_sha256": "491722a2d32d66a705c12edffd07ccf956046ae69a230dece2777080605610ae",
+  "encoder": {
+    "corpora": [
+      "outpost-docs-validation",
+      "authored-validation"
+    ],
+    "rank": "exhaustive-full-dimensional-cosine-then-ascii-passage-id",
+    "ndcg": {
+      "cutoff": 5,
+      "ideal": "fixed-known-positive-grades-in-inventory",
+      "gain": "2^grade-1"
+    },
+    "success": {
+      "cutoff": 3,
+      "minimum_grade": 2
+    },
+    "recall": {
+      "cutoff": 5,
+      "minimum_grade": 2,
+      "eligible": "complete-inventory-judgements-and-positive-relevant-count"
+    },
+    "no_answer": {
+      "threshold": 0.46,
+      "accept_if": "max-valid-raw-cosine-is-at-least-threshold",
+      "eligible": "explicitly-declared-no-answer"
+    },
+    "empty_eligible_ranking": "zero",
+    "null_denominator": "null",
+    "ties": "equal-metric-value-on-the-same-eligible-query",
+    "scratch": {
+      "steps": [
+        0,
+        24
+      ],
+      "training_source": "authored-train-only",
+      "seed": 7,
+      "batch_queries": 2,
+      "learning_rate": 0.003,
+      "temperature": 0.2,
+      "dropout": 0,
+      "device": "cpu"
+    },
+    "pairs": [
+      [
+        "scratch-initial",
+        "scratch-step-24"
+      ],
+      [
+        "base-pytorch",
+        "tuned-pytorch"
+      ],
+      [
+        "tuned-pytorch",
+        "tuned-onnx-fp32"
+      ],
+      [
+        "shipping-q8",
+        "tuned-onnx-per-channel-q8"
+      ]
+    ]
+  },
+  "hybrid": {
+    "mode": "hybrid",
+    "limit": 20,
+    "offset": 0,
+    "reference": "later",
+    "include_reference_setting": false,
+    "exact": false,
+    "loose": false,
+    "kinds": null,
+    "tag": null,
+    "original_query": "source-order",
+    "spelling_follow_up": "one-didYouMean-query-if-pinned-foundByWords-is-false",
+    "rank": "actual-route-order",
+    "unanchored_floor": {
+      "shipping": 0.46,
+      "tuned": 0
+    },
+    "explicit_no_answer_false_positive": "any-own-result-in-scored-response",
+    "nonsense_diagnostic": "any-semantic-only-own-result-in-scored-response",
+    "pattern_metric": "pinned-cli-own-arm-returned-pool-positive-ideal-with-deduplication"
+  },
+  "resources": {
+    "onnx_wasm_and_pytorch_intraop_threads": 1,
+    "cold_first_query": "first-ordinary-query-after-reopen-with-a-new-worker",
+    "warm_up": "one-unmeasured-first-ordinary-query-per-fresh-worker",
+    "measured_warm_passes": 3,
+    "warm_order": [
+      "shipping",
+      "tuned",
+      "tuned",
+      "shipping",
+      "shipping",
+      "tuned"
+    ],
+    "ingest_order": "frozen-entity-order-and-pinned-service-assigned-chunk-order",
+    "warm_latency_percentiles": [
+      0.5,
+      0.95
+    ],
+    "minimum_practical_improvement": null,
+    "pytorch_interop_threads": 1,
+    "cold_trials_per_arm": 3,
+    "warm_passes_per_cold_process": 1,
+    "cold_clock": "fresh-app-ready-through-first-original-injected-response",
+    "warm_clock": "wall-time-from-original-injection-through-scored-response-with-spelling-if-needed",
+    "pattern_cli_clock": "original-response-wall-time-only"
+  }
+}

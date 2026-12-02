@@ -14,6 +14,8 @@ import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
 import { formatLoss } from "./queries";
 
+export type EvaluationSelection = { step: number | undefined; select: (step: number) => void };
+
 export interface LossChartProps {
   steps: RunStepRow[];
   evals: RunEvalRow[];
@@ -25,6 +27,7 @@ export interface LossChartProps {
   /** Available checkpoints and snapshots, an empty list for offline weights, or undefined for an older run. */
   savedSteps: number[] | undefined;
   selectedMarkers?: ChartMarker[];
+  selection?: EvaluationSelection;
 }
 
 /** Describe the evaluation readings and their gap in the same units as the chart. */
@@ -102,12 +105,12 @@ function LossReadings({ evals, batchLoss, checkpoints, savedSteps, selectedStep,
 }
 
 export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId, savedSteps = checkpoints,
-  selectedMarkers }: LossChartProps) {
+  selectedMarkers, selection }: LossChartProps) {
   const [logY, setLogY] = useState(false);
-  const [selection, setSelection] = useState<{ run?: string; step: number } | null>(null);
-  const selected = selection?.run === reproduceRunId ? selection?.step : undefined;
-  const latest = reproduceRunId ? latestSavedEvaluation(evals, savedSteps, reproduceRunId) : null;
-  const step = selected ?? latest?.step;
+  const [localSelection, setSelection] = useState<{ run?: string; step: number } | null>(null);
+  const selected = localSelection?.run === reproduceRunId ? localSelection?.step : undefined;
+  const latest = !selection && reproduceRunId ? latestSavedEvaluation(evals, savedSteps, reproduceRunId) : null;
+  const step = selection ? selection.step : selected ?? latest?.step;
   const hasEvaluation = step !== undefined && evals.some((row) => row.step === step);
   const request = reproduceRunId && step !== undefined && hasEvaluation && savedSteps.includes(step) ? { run_id: reproduceRunId, step } : null;
   const reason = step === undefined ? NOTHING_EVALUATED : hasEvaluation
@@ -125,7 +128,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
   const markers = useMemo(() => checkpoints.map((step) => ({ x: step, label: "Checkpoint" })), [checkpoints]);
   const activeMarkers = useMemo(() => step === undefined ? selectedMarkers
     : [...(selectedMarkers ?? []), { x: step, label: "Selected step" }], [step, selectedMarkers]);
-  const select = reproduceRunId ? (value: number) => setSelection({ run: reproduceRunId, step: value }) : undefined;
+  const select = selection?.select ?? (reproduceRunId ? (value: number) => setSelection({ run: reproduceRunId, step: value }) : undefined);
   const baseline = vocabSize ? Math.log(vocabSize) : null;
   const references = useMemo(() => (baseline === null ? [] : [{ y: baseline, label: `ln ${vocabSize} = ${baseline.toFixed(2)}` }]), [baseline, vocabSize]);
   const verdict = lossVerdict(evals);
@@ -146,7 +149,8 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
       </dl>
       <LineChart series={series} xLabel="Step" yLabel={selectedMarkers ? "Loss (nats per token)" : "Loss"} logY={logY}
         markers={markers} selectedMarkers={activeMarkers} references={references} height={260}
-        onReadX={select} />
+        onReadX={select} selectedX={selection?.step} />
+      {selection && <p className="run-chart__note">Choose a step on the chart or in the table. <a href="#layer-measurements">See the weights and gradients for that step</a>.</p>}
       <VisualReading
         what="The penalty for predicting the next piece of text. Giving the actual next piece a smaller chance produces a larger penalty."
         how="Left to right follows training updates. Height is the average penalty in nats per token. The legend separates practice-batch, sampled-practice and held-back readings; lower means better on that measured text."

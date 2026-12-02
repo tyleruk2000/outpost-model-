@@ -190,6 +190,7 @@ export type Device = "mps" | "cuda" | "cpu";
 /** `GET /api/system`: `app.py`. */
 export interface SystemInfo {
   network: boolean;
+  saved_source_protection?: boolean;
   access_token_required?: boolean;
   machine: string;
   roots: string[];

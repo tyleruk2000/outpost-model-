@@ -6,6 +6,7 @@ import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { A, B, compareLosses, compareRoutes, compareRun, tinyConfig, trainedOn } from "./compareFixtures";
 import { RunsScreen } from "./RunsScreen";
+import { catalogueFixture } from "../microscope/architecture/architectureFixtures";
 
 function Where() {
   const location = useLocation();
@@ -231,4 +232,172 @@ describe("Compare runs", () => {
     );
     await waitFor(() => expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("bbbbbb validation 2.5 at step 300"));
   });
+});
+
+describe("Compare the selected saved models", () => {
+  beforeEach(() => fakeEventSource());
+
+  it("keeps both questions visible when a GPT and a retrieval encoder are selected", async () => {
+    const requests = fakeFetch(compareRoutes([
+      compareRun(A, { checkpoints: [0, 12], snapshots: [] }),
+      compareRun(B, { kind: "embedding", checkpoints: [0, 24], snapshots: [] }),
+    ]));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    const lesson = await screen.findByRole("region", { name: "Compare saved models" });
+    expect(within(lesson).getByText(/predicts the next token/i)).toBeVisible();
+    expect(within(lesson).getByText(/ranks passages for a question/i)).toBeVisible();
+    expect(within(lesson).getByText(/different tasks.*separate evidence/i)).toBeVisible();
+    expect(within(within(lesson).getByRole("region", { name: "Model A" })).getByRole("option", { name: "Step 0 · starting weights" })).toBeInTheDocument();
+    expect(within(lesson).getByRole("link", { name: /Evaluate this encoder/ })).toHaveAttribute("href", `/embeddings/evaluate?run=${B}&step=24`);
+    expect(requests.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
+  });
+
+
+  it("describes the shared retrieval task of two encoders without opening either runtime", async () => {
+    const requests = fakeFetch(compareRoutes([
+      compareRun(A, { kind: "embedding", checkpoints: [0, 12], snapshots: [] }),
+      compareRun(B, { kind: "minilm", checkpoints: [0, 24], snapshots: [] }),
+    ]));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    const lesson = await screen.findByRole("region", { name: "Compare saved models" });
+    expect(within(lesson).getByText(/Both models rank passages.*candidate passages and relevance grades match/)).toBeVisible();
+    expect(within(lesson).queryByText(/Different tasks need separate evidence/)).not.toBeInTheDocument();
+    expect(within(lesson).getAllByRole("link", { name: /Evaluate this encoder/ })).toHaveLength(2);
+    expect(requests.mock.calls.every(([path, init]) => init?.method !== "POST" && !String(path).includes("/minilm/"))).toBe(true);
+  });
+
+  it("waits for both private choices and shows exactly the verified saved sources", async () => {
+    const user = userEvent.setup();
+    const source = catalogueFixture({ n_embd: 36, tie_weights: true }).manifest;
+    const record = { ...tinyConfig, trained_on: trainedOn({ dataset_private: true }) };
+    const requests = fakeFetch(compareRoutes([
+      compareRun(A, { config: record, checkpoints: [0, 12], snapshots: [] }),
+      compareRun(B, { config: record, checkpoints: [0, 24], snapshots: [] }),
+    ], {
+      [`POST /api/runs/${A}/model-state`]: { body: { ...source, run_id: A, step: 0 } },
+      [`POST /api/runs/${B}/model-state`]: { body: { ...source, run_id: B, step: 24, revision: "e".repeat(64) } },
+    }));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    const panel = await screen.findByRole("region", { name: "Compare saved models" });
+    const first = within(panel).getByRole("region", { name: "Model A" });
+    const second = within(panel).getByRole("region", { name: "Model B" });
+    await user.selectOptions(within(first).getByRole("combobox", { name: "Saved step for A" }), "0");
+    const verify = within(panel).getByRole("button", { name: "Verify saved GPT models" });
+    expect(verify).toBeDisabled();
+    await user.click(within(first).getByRole("checkbox", { name: "Use this private model" }));
+    expect(verify).toBeDisabled();
+    expect(requests.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    await user.click(within(second).getByRole("checkbox", { name: "Use this private model" }));
+    await user.click(verify);
+    expect(await within(first).findByText(source.revision)).toBeVisible();
+    expect(await within(second).findByText("e".repeat(64))).toBeVisible();
+    const posts = requests.mock.calls.filter(([, init]) => init?.method === "POST")
+      .map(([url, init]) => [url, JSON.parse(String(init?.body))]);
+    expect(posts).toEqual([
+      [`/api/runs/${A}/model-state`, { step: 0, format: "checkpoint", confirm_private: true }],
+      [`/api/runs/${B}/model-state`, { step: 24, format: "checkpoint", confirm_private: true }],
+    ]);
+    await user.click(within(second).getByRole("checkbox", { name: "Use this private model" }));
+    expect(within(panel).queryByText(source.revision)).not.toBeInTheDocument();
+    expect(verify).toBeDisabled();
+    await user.click(within(second).getByRole("checkbox", { name: "Use this private model" }));
+    expect(verify).toBeEnabled();
+    expect(within(panel).queryByText(source.revision)).not.toBeInTheDocument();
+    expect(requests.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+  });
+  it("uses separate loss charts for different sampled evaluation populations", async () => {
+    const second = compareRun(B, { config: { ...tinyConfig, seed: 29 } });
+    fakeFetch(compareRoutes([compareRun(A), second]));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    const loss = await screen.findByRole("region", { name: "Loss" });
+    expect(within(loss).getByText(/the runs used different sampled windows/i)).toBeVisible();
+    expect(within(loss).getAllByRole("list", { name: "Latest values" })).toHaveLength(2);
+  });
+});
+
+it.each([true, false])("requires an explicit shared text check and verifies candidate alignment (same vocabulary %s)", async match => {
+  fakeEventSource();
+  const user = userEvent.setup();
+  const manifest = catalogueFixture().manifest;
+  const first = { ...manifest, run_id: A, step: 250 };
+  const second = { ...manifest, run_id: B, step: 500, revision: "e".repeat(64),
+    tokeniser: { ...manifest.tokeniser, sha256: (match ? "b" : "c").repeat(64) } };
+  const observed: unknown[] = [];
+  const piece = { id: 1, text: "r", kind: "piece", bytes_hex: null };
+  const fetch = fakeFetch(compareRoutes([
+    compareRun(A, { checkpoints: [0, 250] }), compareRun(B),
+  ], {
+    [`POST /api/runs/${A}/model-state`]: { body: first },
+    [`POST /api/runs/${B}/model-state`]: { body: second },
+    "POST /api/model-prompt/observe": init => {
+      const body = JSON.parse(String(init?.body));
+      observed.push(body);
+      const source = body.primary.run_id === A ? first : second;
+      const p = source === first ? 0.1 : 0.3;
+      return { body: {
+        version: 1, mode: "cpu_eval_uncached", dtype: "float32",
+        input: { kind: "text", ids: [1], pieces: [piece], first: 0, total: 1, position: 0, absolute_position: 0, inspector_crop: 0 },
+        primary: { source, embedding: { token: [1], position: null, combined: [1] },
+          evidence: { kind: "prediction", top: [piece], logits: [1, 2], probabilities: [1 - p, p] } },
+        comparison: null, candidates: { ids: [1], pieces: [piece], primary_omitted_mass: 1 - p, comparison_omitted_mass: null },
+      } };
+    },
+  }));
+  renderAt(`/runs/compare?ids=${A},${B}`);
+  await user.click(await screen.findByRole("button", { name: "Verify saved GPT models" }));
+  const response = await screen.findByRole("region", { name: "Compare responses to one input" });
+  expect(observed).toEqual([]);
+  await user.type(within(response).getByRole("textbox", { name: "Text for both models" }), "r");
+  expect(observed).toEqual([]);
+  await user.click(within(response).getByRole("button", { name: "Compare this input" }));
+  await within(response).findByRole("region", { name: "Response B" });
+  expect(observed).toMatchObject([
+    { primary: { run_id: A, expected_revision: first.revision, step: 250, format: "checkpoint" }, input: { kind: "text", text: "r" } },
+    { primary: { run_id: B, expected_revision: second.revision, step: 500, format: "checkpoint" }, input: { kind: "text", text: "r" } },
+  ]);
+  const alignment = within(response).queryByRole("table", { name: "Chances for the same vocabulary IDs" });
+  if (match) expect(alignment).toHaveTextContent(/10%.*30%.*20/);
+  else {
+    expect(alignment).not.toBeInTheDocument();
+    expect(within(response).getByText(/each vocabulary defines its own token IDs/i)).toBeVisible();
+  }
+  expect(fetch.mock.calls.some(([path]) => String(path).endsWith("/generate"))).toBe(false);
+});
+
+it("explains a matched held-back target and preserves the loss when its probability underflows", async () => {
+  fakeEventSource();
+  const user = userEvent.setup();
+  const manifest = catalogueFixture().manifest;
+  const first = { ...manifest, run_id: A, step: 500 };
+  const second = { ...manifest, run_id: B, step: 500, revision: "e".repeat(64) };
+  const identity = (selected: typeof first, nats: number) => ({
+    source: { run_id: selected.run_id, step: selected.step, format: selected.format, revision: selected.revision },
+    dataset_id: "dddddddddddd", dataset_fingerprint: "f".repeat(64), mean_nats_per_target: nats,
+  });
+  const target = { id: 1, text: "r", kind: "piece", bytes_hex: null };
+  const other = { ...target, id: 0, text: "a" };
+  fakeFetch(compareRoutes(undefined, {
+    [`POST /api/runs/${A}/model-state`]: { body: first },
+    [`POST /api/runs/${B}/model-state`]: { body: second },
+    "POST /api/model-prompt/score-matched": { body: {
+      version: 1, mode: "cpu_eval_uncached", dtype: "float32", metric: "nats_per_target",
+      primary: identity(first, 1000), comparison: identity(second, Math.LN2), prefix: [other, target],
+      population: { split: "validation", text_sha256: "a".repeat(64), ids_sha256: "b".repeat(64),
+        tokeniser_sha256: manifest.tokeniser.sha256, target_ids_sha256: "c".repeat(64), first_index: 1, targets: 1, max_history: 8 },
+      examples: [{ index: 1, history: 1, target, primary_loss: 1000, comparison_loss: Math.LN2 }],
+    } },
+  }));
+  renderAt(`/runs/compare?ids=${A},${B}`);
+  await user.click(await screen.findByRole("button", { name: "Verify saved GPT models" }));
+  const validation = await screen.findByRole("region", { name: "Check the same held-back targets" });
+  await user.click(within(validation).getByRole("button", { name: "Score the matched validation prefix" }));
+  expect(await within(validation).findByText(/received only the earlier pieces/)).toBeVisible();
+  const flowA = within(validation).getByRole("figure", { name: "Follow target 1 through model A" });
+  const flowB = within(validation).getByRole("figure", { name: "Follow target 1 through model B" });
+  expect(within(flowA).getByText("a chance below display precision")).toBeVisible();
+  expect(within(flowA).getByText("1000 nats")).toBeVisible();
+  expect(within(flowB).getByText("50%")).toBeVisible();
+  expect(within(flowB).getByText("0.693147 nats")).toBeVisible();
+  expect(within(flowB).getByText("Chance assigned to r, ID 1.")).toBeVisible();
+  expect(within(validation).getByRole("link", { name: /Read how loss measures/ })).toBeVisible();
 });

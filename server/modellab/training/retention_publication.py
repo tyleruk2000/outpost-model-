@@ -177,6 +177,61 @@ def _receipt(identity, payload, owner):
     return {"version": 1, "owner": owner, "folder": _node(payload.stat()), **identity.model_dump(mode="json")}
 
 
+def publication_pending(local, count_entry):
+    """Observe unfinished publication records without settling or removing them."""
+    if local.lstat(_METADATA) is None:
+        return False
+    with local.folder(_METADATA) as metadata, metadata.folder("receipts") as receipts:
+        before = _version(receipts.stat())
+        pending = False
+        with receipts.scan() as scan:
+            for entry in scan:
+                count_entry()
+                pending |= entry.name.endswith(".pending")
+        entry = metadata.lstat("receipts")
+        current = local.lstat(_METADATA)
+        if (entry is None or _version(entry) != before or _version(receipts.stat()) != before
+                or current is None or not os.path.samestat(current, metadata.stat())):
+            raise UnsafeFile("The local checkpoint publication records changed")
+        return pending
+
+
+def _settled_receipt(receipts, payload, owner, identity):
+    name = f"{identity.format}-{identity.step}"
+    if receipts.lstat(f"{name}.pending") is not None:
+        return False
+    record = _read(receipts, f"{name}.json")
+    proof = _read(receipts, f"{name}.settled")
+    return (_same(record, _receipt(identity, payload, owner)) and proof == _digest(record)
+            and receipts.lstat(f"{name}.pending") is None)
+
+
+def observe_local_batch(local, payload, format, versions):
+    """Compare a bounded, already measured batch against one held ownership registry."""
+    try:
+        with (_folders(local.path, format) as (folders, config),
+              _receipts(folders, create=False) as (receipts, owner)):
+            if not (os.path.samestat(folders[2].stat(), local.stat())
+                    and os.path.samestat(folders[3].stat(), payload.stat())):
+                return set()
+            found = set()
+            for identity in versions:
+                try:
+                    if _settled_receipt(receipts, payload, owner, identity):
+                        found.add(identity)
+                except (OSError, KeyError, TypeError, ValueError, RecursionError):
+                    continue
+            with (_folders(local.path, format) as (current, current_config),
+                  _receipts(current, create=False) as (latest, token)):
+                if (token == owner and os.path.samestat(latest.stat(), receipts.stat())
+                        and all(os.path.samestat(a.stat(), b.stat()) for a, b in zip(folders, current, strict=True))
+                        and current_config == config):
+                    return found
+    except (retention_admission.AdmissionUnavailable, LabError, OSError, ValueError, KeyError, TypeError, RecursionError):
+        pass
+    return set()
+
+
 def registered_local(run: Path, format: str, step: int) -> SaveIdentity | None:
     """Observe ownership read-only. Missing, restored or uncertain files have no identity here."""
     _validate(run, format, step)
@@ -188,12 +243,7 @@ def registered_local(run: Path, format: str, step: int) -> SaveIdentity | None:
             payload = folders[-1]
             with payload.open(f"step_{step}.pt", "rb") as file:
                 identity = SaveIdentity(run_id=run.name, format=format, step=step, version=_version(os.fstat(file.fileno())))
-                if receipts.lstat(f"{format}-{step}.pending") is not None:
-                    return None
-                record = _read(receipts, f"{format}-{step}.json")
-                proof = _read(receipts, f"{format}-{step}.settled")
-                if (not _same(record, _receipt(identity, payload, owner)) or proof != _digest(record)
-                        or receipts.lstat(f"{format}-{step}.pending") is not None):
+                if not _settled_receipt(receipts, payload, owner, identity):
                     return None
                 _require_entry(payload, f"step_{step}.pt", file, identity.version)
                 with (_folders(run, format) as (current, current_config),

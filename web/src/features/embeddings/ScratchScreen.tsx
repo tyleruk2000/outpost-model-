@@ -10,6 +10,7 @@ import { prepareEvidencePath } from "./evidenceLinks";
 import { BundleHeading } from "./Bundle";
 import { EncoderStudy } from "./EncoderStudy";
 import { EncoderRanks } from "./EncoderRanks";
+import { DevelopmentEvaluation } from "./DevelopmentEvaluation";
 import { MiniLMBase, MiniLMRun } from "./MiniLMViews";
 import { isEncoderRun, miniLMInput } from "./minilmApi";
 import { inputEvidence } from "./scratchApi";
@@ -75,6 +76,7 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
         setStep={step => change(run.id, step)} />}
       {run?.kind === "minilm" && <MiniLMRun key={run.id} run={run} mode={mode} requested={full}
         setStep={step => change(run.id, step)} />}
+      {mode === "evaluate" && <DevelopmentEvaluation />}
       <Link to="/guides/embedding-training#follow-the-same-calculation-outside-the-app">Repeat a measured calculation in the terminal</Link>
     </div>
   </Page>;
