@@ -52,18 +52,25 @@ in a different input.
 
 The source may have passed through file reading, cleaning and the training /
 validation split before fitting. Open the linked dataset’s pipeline to inspect
-that preparation. Character fits on the full training split; this lab’s BPE
-fits on up to its first 50 million Unicode code points. Validation text is not
-used to fit either tokeniser.
+that preparation. Character fits on the full training split. Byte-pair fits
+on up to the first 50 million Unicode code points. Whole-word considers
+complete pieces ending within the first million code points. It can look
+one point beyond the limit to tell whether a word straddles the boundary.
+All three fit on the training split.
 
-Saved tokenisers currently record their dataset ID and their vocabulary/rules,
-but not a separate snapshot or fingerprint of the fitting text. Their source view
-therefore says **current saved training text**. A literal search result shows
-where the same text occurs now; it does not prove where a historical merge
-happened. The small guided lesson records the entire fitting example, each round it runs
-and the final pieces. You can trace that example completely, including the
-actual final pieces if the lesson reaches its six-merge limit; it does not claim
-to have counted a further round.
+New tokenisers save a fingerprint of their fitting input alongside the
+vocabulary or rules. **Verify fitting text** reads the corresponding part
+of the current training split and checks it against that record. The result
+shows the scope and reports if the current text differs, if the document
+mapping changed, or if the text is unavailable. Older tokenisers show that
+their fitting input was unrecorded. The current source reader can still
+show where a literal piece occurs when its dataset is available. A historical
+merge position would require a saved trace of the individual fit.
+[Saved rules reader](../../server/modellab/tokenisers/checked.py) · [Whole-word fitting](../../server/modellab/tokenisers/word.py)
+
+The small guided lesson records the entire fitting example, each round it
+runs and the final pieces. At the six-merge limit, its trace finishes with
+the actual pieces produced by those six steps.
 
 ### Why a letter can have two different numbers
 

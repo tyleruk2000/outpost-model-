@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import TEST_HOSTS
+from conftest import TEST_HOSTS, wait_for_tokeniser
 from modellab.app import create_app
 from modellab.datasets import builds
 from modellab.training.runs import RunStore
@@ -92,14 +92,35 @@ def test_archive_folder_must_exist_and_be_separate_from_the_data_folder(lab, tmp
     assert not (tmp_path / "missing").exists()
 
 
-def test_deleting_a_tokeniser_checks_its_training_and_run_references(lab):
+def test_deleting_a_tokeniser_checks_its_training_and_run_references(lab, monkeypatch):
+    from modellab.tokenisers import fitting_input
+    from modellab.tokenisers import store as tokenisers
+
     dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
-    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
-    url = f"/api/tokenisers/{tokeniser['id']}"
+    entered, release = threading.Event(), threading.Event()
+    capture = fitting_input.capture
+
+    def held_read(*args, **kwargs):
+        entered.set()
+        assert release.wait(10)
+        return capture(*args, **kwargs)
+
+    monkeypatch.setattr(tokenisers, "CHAR_IN_REQUEST_CHARS", 0)
+    monkeypatch.setattr(fitting_input, "capture", held_read)
+    try:
+        making = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"})
+        assert making.status_code == 200, making.text
+        tokeniser = making.json()
+        assert tokeniser["status"] == "training"
+        assert entered.wait(10)
+        url = f"/api/tokenisers/{tokeniser['id']}"
+        response = lab.client.delete(url)
+        assert response.status_code == 409 and response.json()["error"]["code"] == "tokeniser_training"
+    finally:
+        release.set()
+
+    wait_for_tokeniser(lab, tokeniser["id"])
     info_path = lab.data_dir / "tokenisers" / tokeniser["id"] / "info.json"
-    info_path.write_text(json.dumps({**tokeniser, "status": "training"}))
-    assert lab.client.delete(url).status_code == 409
-    info_path.write_text(json.dumps(tokeniser))
     runs = RunStore(lab.data_dir)
     run = runs.create("gpt", {"dataset_id": dataset["id"], "tokeniser_id": tokeniser["id"]})
     runs.set_status(run.id, "finished")

@@ -102,7 +102,7 @@ function OccurrenceSearch({ datasetId, dataset, query }: {
       Find this text in the current training split
     </button> : <>
       <h3 ref={searchHeading} tabIndex={-1}>Current saved training text</h3>
-      <p className="section__note">The tokeniser did not record the original fitting text. A literal match shows where the text occurs now. Its token boundaries in the full document may differ.</p>
+      <p className="section__note">Literal matches show where this text occurs in the current training split. Its token boundaries in the full document may differ. Finding a historical merge’s position would require a saved trace of the fitting process.</p>
       <p className="section__note">Exact search for <code>{exactText(query)}</code> · Part {part.number}</p>
       {results.isPending ? <Loading label="Searching this part of the training split" /> : results.isError ? <>
         <ErrorState error={results.error} retry={stale ? undefined : () => void results.refetch()} />

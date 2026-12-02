@@ -75,6 +75,28 @@ export function typeLabel(type: string): string {
 
 const revisionOptions = { staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false } as const;
 
+interface FittingScope {
+  split: "train";
+  coverage: "full_split" | "capped_prefix";
+  code_points: number;
+  utf8_bytes: number;
+  code_point_cap: number | null;
+  last_complete_piece_end?: number;
+  used_lookahead?: boolean;
+}
+
+export type FittingCheck =
+  | { status: "legacy" }
+  | { status: "unavailable"; reason: string; scope: FittingScope | null }
+  | { status: "changed"; scope: FittingScope }
+  | { status: "verified"; scope: FittingScope; origins:
+    { status: "verified"; source_count: number; document_count: number } | { status: "unavailable" | "changed" } };
+
+export function checkFittingInput(id: string, revision: string, confirmed: boolean, signal: AbortSignal) {
+  return api.post<FittingCheck>(`${path(id)}/fitting-input/verify`,
+    { expected_revision: revision, confirm_private: confirmed }, { signal });
+}
+
 export function originVocabQuery(id: string, read: number) {
   return {
     queryKey: ["tokenisers", id, "origin", "vocab", read] as const,

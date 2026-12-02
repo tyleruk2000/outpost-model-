@@ -96,7 +96,8 @@ def test_routes_create_list_get_vocab_and_encode(lab, tmp_path):
     r = lab.client.post("/api/tokenisers", json={"dataset_id": dataset_id, "type": "char", "vocab_size": None})
     assert r.status_code == 200
     created = r.json()
-    assert set(created) == {"id", "type", "dataset_id", "vocab_size", "status", "created_at", "error"}
+    assert set(created) == {"id", "type", "dataset_id", "vocab_size", "status", "created_at", "error", "has_fitting_input"}
+    assert created["has_fitting_input"] is True
     assert created["status"] == "ready" and created["vocab_size"] == 3 and created["error"] is None
 
     assert [t["id"] for t in lab.client.get("/api/tokenisers").json()] == [created["id"]]

@@ -42,12 +42,43 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await page.getByRole("button", { name: "Make tokeniser" }).click();
   const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Two field notes", exact: true }) });
   await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
+  const fittingRequests: unknown[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith("/fitting-input/verify")) fittingRequests.push(request.postDataJSON());
+  });
   await row.getByRole("link").click();
   await expect(page).toHaveTitle("Byte-pair tokeniser · Model lab");
   await page.getByRole("button", { name: "Light", exact: true }).click();
 
   const tokeniserPath = new URL(page.url()).pathname;
   const snapshot = await (await request.get(`/api${tokeniserPath}/merges?with_revision=true`)).json();
+  const dataset = await (await request.get(`/api/datasets/${datasetId}`)).json();
+  const fit = page.getByRole("region", { name: "Saved fitting input", exact: true });
+  const verify = fit.getByRole("button", { name: "Verify fitting text", exact: true });
+  await expect(verify).toBeEnabled();
+  expect(fittingRequests).toEqual([]);
+  const verified = page.waitForResponse(response => response.url().endsWith("/fitting-input/verify"));
+  await verify.press("Enter");
+  const evidence = await (await verified).json();
+  expect(evidence).toMatchObject({
+    status: "verified", scope: { coverage: "full_split", code_points: dataset.train_chars },
+    origins: { status: "verified", source_count: 2, document_count: 2 },
+  });
+  expect(fittingRequests).toEqual([{ expected_revision: snapshot.revision, confirm_private: false }]);
+  for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
+    await expect(fit.getByText(/matches the recorded fitting input/)).toBeVisible();
+    await expect(fit.getByText(/2 documents from 2 sources/)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await capture(fit, info, `fitting-input-${width}-${theme.toLowerCase()}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await page.reload();
+  await expect(verify).toBeEnabled();
+  await expect(fit.getByText(/matches the recorded fitting input/)).toHaveCount(0);
+  expect(fittingRequests).toHaveLength(1);
   const rule = snapshot.merges.find((merge: { new: { text: string } }) => merge.new.text === " ab");
   expect(rule).toBeDefined();
   const viewer = page.getByRole("region", { name: "Saved dataset text" });

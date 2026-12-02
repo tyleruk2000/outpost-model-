@@ -189,6 +189,28 @@ def train_to_completion(lab, config) -> str:
     return finished["id"]
 
 
+def wait_for_tokeniser(lab, tokeniser_id):
+    """Return a real fit's ready catalogue entry, or fail with its recorded error."""
+    from modellab.tokenisers.store import get_tokeniser
+    from test_runs_api import wait_for
+
+    def settled():
+        info = get_tokeniser(lab.data_dir, tokeniser_id)
+        return info if info.status != "training" else None
+
+    info = wait_for(settled, timeout=60)
+    assert info.status == "ready", info.error
+    return info
+
+
+def fit_bpe_tokeniser(lab, dataset_id, size):
+    """Fit a tokeniser through the production child and ready publication path."""
+    from modellab.tokenisers.store import create_tokeniser
+
+    tokeniser = create_tokeniser(lab.data_dir, lab.app.state.bus, dataset_id, "bpe", size)
+    return wait_for_tokeniser(lab, tokeniser.id)
+
+
 @pytest.fixture(scope="session")
 def trained_files(tmp_path_factory):
     """Keep only the files from training. The app and its worker threads close here."""

@@ -424,6 +424,8 @@ export interface TokeniserInfo {
   created_at: string;
   /** Why training failed, when the status is "failed". */
   error: ErrorInfo | null;
+  has_fitting_input?: true;
+  fitting_input_private?: true;
 }
 
 /** `POST /api/tokenisers`. `vocab_size` is for byte-pair and whole-word (1,024 if left out). */

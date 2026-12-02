@@ -12,18 +12,14 @@ import pyarrow
 import pyarrow.parquet
 import pytest
 import torch
+from conftest import fit_bpe_tokeniser
 from test_runs_api import record_events, sample_config, start, wait_for, wait_for_status
 
 from modellab.datasets import encoded, shards
 from modellab.datasets.store import create_dataset, load_split
 from modellab.inspect import neurons
-from modellab.tokenisers.bpe import BPETokeniser
-from modellab.tokenisers.store import (
-    _new_info,
-    _save_trained,
-    create_tokeniser,
-    load_tokeniser,
-)
+from modellab.tokenisers import store as tokenisers
+from modellab.tokenisers.store import create_tokeniser, load_tokeniser
 
 
 def char_split(lab):
@@ -153,7 +149,7 @@ def test_temporary_files_are_cleared_at_start(tmp_path):
 
 
 @pytest.mark.serial
-def test_a_byte_pair_encode_in_a_child_leaves_other_threads_their_speed(lab, tmp_path):
+def test_a_byte_pair_encode_in_a_child_leaves_other_threads_their_speed(lab, tmp_path, monkeypatch):
     """The child process has its own interpreter: a loop of small PyTorch operations (as
     a training step is) on a thread here runs about as fast as with nothing else going on.
     Encoding on a thread of the server instead made the same loop about 165 times slower."""
@@ -162,8 +158,9 @@ def test_a_byte_pair_encode_in_a_child_leaves_other_threads_their_speed(lab, tmp
     folder.mkdir()
     (folder / "big.txt").write_text(text * 40, encoding="utf-8")  # about 700 kB: ~1 s of encoding
     dataset = create_dataset(lab.data_dir, "Big", str(folder))
-    tokeniser = BPETokeniser.train(text[:3000], 300)
-    info = _save_trained(lab.data_dir, lab.app.state.bus, _new_info("bpe", dataset.id, 300), tokeniser)
+    monkeypatch.setattr(tokenisers, "BPE_TRAIN_CHARS", 3000)
+    info = fit_bpe_tokeniser(lab, dataset.id, 300)
+    tokeniser = load_tokeniser(lab.data_dir, info.id)
 
     a, b = torch.randn(2, 32, 32, generator=torch.Generator().manual_seed(0))
 
@@ -223,8 +220,7 @@ def test_an_empty_split_under_byte_pairs_is_empty_not_an_error(lab, tmp_path):
     folder.mkdir()
     (folder / "tiny.txt").write_text("abcdefghi", encoding="utf-8")  # 9 characters: an empty val.txt
     dataset = create_dataset(lab.data_dir, "Tiny", str(folder))
-    tokeniser = BPETokeniser.train("abcdefghi abcdefghi", 260)
-    info = _save_trained(lab.data_dir, lab.app.state.bus, _new_info("bpe", dataset.id, 260), tokeniser)
+    info = fit_bpe_tokeniser(lab, dataset.id, 260)
 
     val = encoded.encoded_split(lab.data_dir, dataset.id, info.id, "val")
     assert val.dtype == torch.long and val.shape == (0,)

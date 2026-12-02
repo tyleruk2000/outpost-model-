@@ -339,20 +339,19 @@ def test_malformed_reference_in_an_otherwise_valid_run_prevents_deletion(lab, co
 
 @pytest.mark.parametrize("kind", ["char", "bpe"])
 def test_deletion_during_tokeniser_publication(lab, monkeypatch, kind):
-    from modellab.tokenisers import store as tokenisers
+    from modellab.tokenisers import fitting_input
 
     dataset = create_dataset(lab.data_dir, "training text", None)
     entered, release = threading.Event(), threading.Event()
-    name = "_characters" if kind == "char" else "_start_of"
-    read = getattr(tokenisers, name)
+    capture = fitting_input.capture
 
-    def held_read(*args):
-        result = read(*args)
+    def held_read(*args, **kwargs):
+        result = capture(*args, **kwargs)
         entered.set()
         assert release.wait(10)
         return result
 
-    monkeypatch.setattr(tokenisers, name, held_read)
+    monkeypatch.setattr(fitting_input, "capture", held_read)
     with ThreadPoolExecutor(max_workers=2) as pool:
         making = pool.submit(lab.client.post, "/api/tokenisers", json={"dataset_id": dataset.id, "type": kind, "vocab_size": 257})
         try:
@@ -368,14 +367,14 @@ def test_deletion_during_tokeniser_publication(lab, monkeypatch, kind):
 
 
 def test_tokeniser_read_failure_releases_dataset_without_publishing(lab, monkeypatch):
-    from modellab.tokenisers import store as tokenisers
+    from modellab.tokenisers import fitting_input
 
     dataset = create_dataset(lab.data_dir, "training text", None)
 
     def fail(*args):
         raise LabError("source_changed", "The input changed.", status=409)
 
-    monkeypatch.setattr(tokenisers, "_characters", fail)
+    monkeypatch.setattr(fitting_input, "_pieces", fail)
     refused = lab.client.post("/api/tokenisers", json={"dataset_id": dataset.id, "type": "char"})
     assert refused.status_code == 409 and refused.json()["error"]["code"] == "source_changed"
     assert lab.client.get("/api/tokenisers").json() == []

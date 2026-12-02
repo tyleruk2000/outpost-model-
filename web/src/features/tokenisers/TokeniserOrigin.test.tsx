@@ -15,6 +15,7 @@ const vocab = tokeniserUrl + "/vocab?with_revision=true";
 const merges = tokeniserUrl + "/merges?with_revision=true";
 const encode = "POST " + tokeniserUrl + "/encode?with_revision=true";
 const search = "POST " + datasetUrl + "/search";
+const checkFit = "POST " + tokeniserUrl + "/fitting-input/verify";
 const excerpt = "A🌙";
 const firstPage = datasetUrl + "/data?split=train&with_origin=true";
 const dataset = { id: datasetId, name: "Field notes", preview: "An example from the field.", files: [], skipped: [],
@@ -39,6 +40,14 @@ function inspector() {
   return within(screen.getByRole("region", { name: "Inspect a piece" }));
 }
 
+function fittingInput() {
+  return within(screen.getByRole("region", { name: "Saved fitting input" }));
+}
+
+function fittingButton() {
+  return fittingInput().getByRole("button", { name: "Verify fitting text" });
+}
+
 async function chooseNew(text: string, name: RegExp) {
   const user = userEvent.setup();
   const box = await screen.findByRole("textbox", { name: "Text to tokenise" });
@@ -50,6 +59,110 @@ async function chooseNew(text: string, name: RegExp) {
 }
 
 beforeEach(fakeEventSource);
+
+it("checks the fitted prefix only on request and keeps a current literal match separate", async () => {
+  const user = userEvent.setup();
+  const requests: unknown[] = [];
+  const { client } = mount({
+    [tokeniserUrl]: { body: { ...info, has_fitting_input: true } },
+    [checkFit]: init => {
+      requests.push(JSON.parse(String(init?.body)));
+      return { body: { status: "verified", scope: { split: "train", coverage: "capped_prefix", code_points: 4,
+        utf8_bytes: 7, code_point_cap: 4 }, origins: { status: "verified", source_count: 1, document_count: 2 } } };
+    },
+    [search]: { body: { count: 1, exact_next: null, position_unit: "character",
+      matches: [{ document: "Field notes", position: 27, before: "", match: "A", after: "" }] } },
+  });
+  await waitFor(() => expect(fittingButton()).toBeEnabled());
+  const check = fittingButton();
+  const fit = fittingInput();
+  expect(requests).toEqual([]);
+  check.focus();
+  await user.keyboard("{Enter}");
+  expect(await fit.findByText(/matches the recorded fitting input/)).toBeVisible();
+  expect(fit.getByText(/Input scope when fitted: first 4 code points.*7 UTF-8 bytes/)).toBeVisible();
+  expect(fit.getByText(/2 documents from 1 source/)).toBeVisible();
+  expect(requests).toEqual([{ expected_revision: "saved", confirm_private: false }]);
+
+  await act(() => client.invalidateQueries({ queryKey: ["tokenisers"] }));
+  expect(requests).toHaveLength(1);
+  expect(fit.getByText(/matches the recorded fitting input/)).toBeVisible();
+
+  await chooseNew("A", /^A\s*1$/);
+  await user.click(await inspector().findByRole("button", { name: "Find this text in the current training split" }));
+  expect(await inspector().findByText(/Character offset 27/)).toBeVisible();
+  expect(inspector().getByText(/Literal matches/)).toBeVisible();
+  expect(inspector().queryByText(/did not record the original fitting text/)).not.toBeInTheDocument();
+  expect(requests).toHaveLength(1);
+});
+
+it("requires a deliberate private check and displays changed and unavailable outcomes separately", async () => {
+  const user = userEvent.setup();
+  const requests: unknown[] = [];
+  mount({
+    [tokeniserUrl]: { body: { ...info, has_fitting_input: true, fitting_input_private: true } },
+    [checkFit]: init => {
+      requests.push(JSON.parse(String(init?.body)));
+      return { body: { status: requests.length === 1 ? "changed" : "unavailable", reason: "dataset_offline",
+        scope: { split: "train", coverage: "full_split", code_points: 4, utf8_bytes: 7, code_point_cap: null } } };
+    },
+  });
+  const confirmation = () => fittingInput().getByRole("checkbox", { name: "Confirm checking the private training text locally" });
+  await screen.findByRole("region", { name: "Saved fitting input" });
+  expect(fittingButton()).toBeDisabled();
+  await waitFor(() => expect(confirmation()).toBeEnabled());
+  const fit = fittingInput();
+  const check = fittingButton();
+  await user.click(confirmation());
+  await user.click(check);
+  expect(await fit.findByText(/differs from the recorded fitting input/)).toBeVisible();
+  await user.click(check);
+  expect(await fit.findByText(/location is offline/)).toBeVisible();
+  expect(fit.queryByText(/differs from the recorded fitting input/)).not.toBeInTheDocument();
+  expect(requests).toEqual(Array(2).fill({ expected_revision: "saved", confirm_private: true }));
+  await user.click(confirmation());
+  expect(check).toBeDisabled();
+  expect(fit.queryByText(/location is offline/)).not.toBeInTheDocument();
+  expect(requests).toHaveLength(2);
+});
+
+it("drops a late fitting check when the saved vocabulary revision changes", async () => {
+  const user = userEvent.setup();
+  let revision = "original";
+  let signal: AbortSignal | null | undefined;
+  let release: (() => void) | undefined;
+  const requests: unknown[] = [];
+  const { client } = mount({
+    [tokeniserUrl]: { body: { ...info, has_fitting_input: true } },
+    [vocab]: () => ({ body: { revision, tokens: saved } }),
+    [checkFit]: async init => {
+      requests.push(JSON.parse(String(init?.body)));
+      if (requests.length === 1) {
+        signal = init?.signal;
+        await new Promise<void>(resolve => { release = resolve; });
+      }
+      return { body: { status: "unavailable", reason: "dataset_offline", scope: null } };
+    },
+  });
+  await waitFor(() => expect(fittingButton()).toBeEnabled());
+  await user.click(fittingButton());
+  await waitFor(() => expect(signal?.aborted).toBe(false));
+  revision = "changed";
+  await act(() => client.invalidateQueries({ queryKey: ["tokenisers", id, "origin", "vocab"] }));
+  await waitFor(() => expect(signal?.aborted).toBe(true));
+  await act(async () => release?.());
+  expect(fittingInput().queryByText(/location is offline/)).not.toBeInTheDocument();
+  expect(requests).toEqual([{ expected_revision: "original", confirm_private: false }]);
+  await user.click(fittingButton());
+  expect(await fittingInput().findByText(/location is offline/)).toBeVisible();
+  expect(requests[1]).toEqual({ expected_revision: "changed", confirm_private: false });
+});
+
+it("explains that older saved tokenisers have no fitting record", async () => {
+  const { fetch } = mount({});
+  expect(await screen.findByText(/predates saved fitting records/)).toBeVisible();
+  expect(fetch.mock.calls.some(([url]) => String(url).includes("/fitting-input"))).toBe(false);
+});
 
 it("handles stale exact cursors with a fresh exact query and keeps only the active part", async () => {
   const requests: unknown[] = [];

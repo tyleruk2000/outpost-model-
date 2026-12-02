@@ -52,6 +52,15 @@ def word_pieces(chunks: Iterable[str]) -> Iterator[tuple[int, str | None]]:
         yield end, "".join(word) if length <= MAX_PIECE_BYTES else None
 
 
+def fitting_pieces(text: str, max_chars: int | None) -> Iterator[tuple[int, str | None]]:
+    """Yield the complete pieces considered for a fit, checking one point past a cap."""
+    scanned = text if max_chars is None else text[:max_chars + 1]
+    for end, piece in word_pieces([scanned]):
+        if max_chars is not None and end > max_chars:
+            break
+        yield end, piece
+
+
 class WordTokeniser:
     """Give each known whole word or separator its own ID, with ID 0 for other pieces."""
 
@@ -67,17 +76,19 @@ class WordTokeniser:
     @classmethod
     def train(cls, text: str, vocab_size: int = DEFAULT_VOCAB_SIZE, *, max_chars: int | None = None) -> Self:
         """Keep the most frequent pieces, using Unicode order to break equal counts."""
+        return cls.fit_with_boundary(text, vocab_size, max_chars=max_chars)[0]
+
+    @classmethod
+    def fit_with_boundary(cls, text: str, vocab_size: int, *, max_chars: int | None) -> tuple[Self, int]:
+        """Return the native vocabulary and the last completed fitting piece's end."""
         check_vocab_size(vocab_size)
-        # Read one character beyond a cut to tell whether the final word finishes there.
-        scanned = text if max_chars is None else text[:max_chars + 1]
         counts: Counter[str] = Counter()
-        for end, piece in word_pieces([scanned]):
-            if max_chars is not None and end > max_chars:
-                break
+        end = 0
+        for end, piece in fitting_pieces(text, max_chars):
             if piece is not None:
                 counts[piece] += 1
         ranked = sorted(counts, key=lambda piece: (-counts[piece], piece))
-        return cls(ranked[:vocab_size - 1])  # ID 0 is already reserved.
+        return cls(ranked[:vocab_size - 1]), end  # ID 0 is already reserved.
 
     def iter_ids(self, chunks: Iterable[str]) -> Iterator[tuple[int, int]]:
         """Yield each piece's end and fitted ID, including one unknown ID per missing piece."""

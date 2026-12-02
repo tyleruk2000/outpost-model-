@@ -17,6 +17,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { TokeniserDataViewer } from "../datasets/DataViewer";
 import { datasetIsUsable, datasetQuery } from "../datasets/queries";
 import { EncodeBox } from "./EncodeBox";
+import { FittingInputCheck } from "./FittingInputCheck";
 import { MergeReplay } from "./MergeReplay";
 import { OtherTokenisers } from "./OtherTokenisers";
 import { originMergesQuery, originVocabQuery, tokeniserQuery, typeLabel } from "./queries";
@@ -48,6 +49,7 @@ function Workbench({ tokeniser, dataset, initialText }: {
   const input = useRef<HTMLTextAreaElement>(null);
   const settled = useDebounced(text, ENCODE_DELAY_MS);
   const sourceAvailable = dataset !== undefined && datasetIsUsable(dataset);
+  const datasetPrivate = Boolean(dataset?.private);
   const bpe = tokeniser.type === "bpe";
   const vocab = useQuery(originVocabQuery(tokeniser.id, read));
   const merges = useQuery({ ...originMergesQuery(tokeniser.id, read), enabled: bpe });
@@ -60,6 +62,8 @@ function Workbench({ tokeniser, dataset, initialText }: {
   const mismatch = mismatchedRules || Boolean(pick && (
     (vocabRevision && pick.revision !== vocabRevision) || (rulesRevision && pick.revision !== rulesRevision)));
   const revision = !pending && !error && !mismatch ? vocabRevision : undefined;
+  const fittingContext = [tokeniser.id, read, revision, tokeniser.has_fitting_input,
+    Boolean(tokeniser.fitting_input_private || datasetPrivate)].join("/");
   const rules = revision && merges.data?.revision === revision ? merges.data.merges : undefined;
   const graph = useMemo(() => rules ? buildRuleIndex(rules) : undefined, [rules]);
   const token = revision && pick ? vocab.data?.tokens.find(token => token.id === pick.token.id) : undefined;
@@ -96,6 +100,8 @@ function Workbench({ tokeniser, dataset, initialText }: {
       <div className="tokeniser-origin__workspace">
         <div className="tokeniser-origin__inputs">
           <div className="tokeniser-origin__source">
+            <FittingInputCheck key={fittingContext} tokeniser={tokeniser}
+              revision={revision} datasetPrivate={datasetPrivate} />
             {sourceAvailable ? <>
               <p className="section__note">{bpe
                 ? "Byte-pair fitting reads up to the first 50 million characters of the training split."

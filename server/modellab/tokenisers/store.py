@@ -24,9 +24,9 @@ from pathlib import Path
 from queue import Empty
 from typing import Literal, Protocol, TypedDict
 
-from modellab.datasets.store import DatasetInfo, iter_source, split_source, using_dataset
+from modellab.datasets.store import DatasetInfo, using_dataset
 from modellab.errors import LabError
-from modellab.tokenisers import bpe_process, word
+from modellab.tokenisers import bpe_process, fitting_input, word
 from modellab.tokenisers.base import Tokeniser, TokeniserType
 from modellab.tokenisers.bpe import BYTE_COUNT, DEFAULT_VOCAB_SIZE, BPETokeniser, check_vocab_size
 from modellab.tokenisers.char import CharTokeniser
@@ -83,6 +83,7 @@ class TokeniserInfo:
     status: Status
     created_at: str
     error: ErrorInfo | None = None  # why training failed, when the status is "failed"
+    fitting_input: dict | None = None
 
 
 def _tokenisers_dir(data_dir: Path) -> Path:
@@ -92,12 +93,24 @@ def _tokenisers_dir(data_dir: Path) -> Path:
 
 def _write_json(path: Path, value: dict) -> None:
     """Write through a temporary file and rename it into place, so a reader never sees half a file."""
+    _write_bytes(path, json.dumps(value, indent=2).encode("utf-8"))
+
+
+def _write_bytes(path: Path, value: bytes) -> None:
     temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
+    temporary.write_bytes(value)
     os.replace(temporary, path)
 
 
-def _save_trained(data_dir: Path, bus: Publisher, info: TokeniserInfo, tokeniser: Tokeniser) -> TokeniserInfo:
+def _stored_info(info: TokeniserInfo) -> dict:
+    data = asdict(info)
+    if info.fitting_input is None:
+        del data["fitting_input"]
+    return data
+
+
+def _save_trained(data_dir: Path, bus: Publisher, info: TokeniserInfo, tokeniser: Tokeniser,
+                  fitting: dict, *, active=None) -> TokeniserInfo:
     """Store a finished tokeniser, mark it ready and announce it.
 
     The tokeniser file is written before `info.json` says "ready", so a tokeniser that
@@ -106,9 +119,17 @@ def _save_trained(data_dir: Path, bus: Publisher, info: TokeniserInfo, tokeniser
     """
     directory = _tokenisers_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
-    _write_json(directory / "tokeniser.json", tokeniser.to_json())
-    info = replace(info, vocab_size=tokeniser.vocab_size, status="ready")
-    _write_json(directory / "info.json", asdict(info))
+    rules = directory / "tokeniser.json"
+    raw = json.dumps(tokeniser.to_json(), indent=2).encode("utf-8")
+    manifest = fitting_input.FittingInput(**fitting, tokeniser_sha256=hashlib.sha256(raw).hexdigest())
+    _write_bytes(rules, raw)
+    info = replace(info, vocab_size=tokeniser.vocab_size, status="ready", fitting_input=manifest.model_dump())
+    # The ready marker commits its receipt and exact rule digest together.
+    with _children_lock:
+        if active is not None and not active():
+            rules.unlink(missing_ok=True)
+            raise InterruptedError
+        _write_json(directory / "info.json", _stored_info(info))
     bus.publish({"type": "tokeniser.ready", "tokeniser_id": info.id})
     return info
 
@@ -127,8 +148,8 @@ def _new_info(type: str, dataset_id: str, vocab_size: int) -> TokeniserInfo:
 
 def _mark_failed(data_dir: Path, info: TokeniserInfo, error: ErrorInfo) -> TokeniserInfo:
     """Record that a tokeniser cannot be used, and why."""
-    info = replace(info, status="failed", error=error)
-    _write_json(_tokenisers_dir(data_dir) / info.id / "info.json", asdict(info))
+    info = replace(info, status="failed", error=error, fitting_input=None)
+    _write_json(_tokenisers_dir(data_dir) / info.id / "info.json", _stored_info(info))
     return info
 
 
@@ -165,7 +186,7 @@ def _failure(error: ErrorInfo | None, exitcode: int | None, stopped: bool) -> Er
     }
 
 
-def _watch_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, process: SpawnProcess, queue) -> None:
+def _watch_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, process: SpawnProcess, queue, fitting: dict) -> None:
     """Relay a training child's messages until it is done; runs on its own thread.
 
     Progress becomes `tokeniser.progress` events; the result is stored here, in the
@@ -191,7 +212,8 @@ def _watch_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, process: Spa
                 bus.publish({"type": "tokeniser.progress", "tokeniser_id": info.id, "done": message[1], "total": total})
                 continue
             if kind == "ready":
-                _save_trained(data_dir, bus, info, BPETokeniser.from_json(message[1]))
+                _save_trained(data_dir, bus, info, BPETokeniser.from_json(message[1]), fitting,
+                              active=lambda: _children.get(info.id) == (Path(data_dir), process))
                 return
             if kind == "lab_error":
                 error = {"code": message[1], "message": message[2], "hint": message[3]}
@@ -202,6 +224,8 @@ def _watch_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, process: Spa
                     "hint": "Try making it again; if it fails again, the lab's log has the details.",
                 }
             break
+    except InterruptedError:
+        pass
     except Exception as unexpected:
         logger.exception("Watching tokeniser %s's training failed", info.id)
         error = {
@@ -277,31 +301,31 @@ def create_tokeniser(
 
 def _train_on_dataset(data_dir: Path, bus: Publisher, dataset: DatasetInfo, kind: TokeniserType, vocab_size: int | None) -> TokeniserInfo:
     dataset_id = dataset.id
-    source = split_source(data_dir, dataset, "train")
 
     if kind == "char" and dataset.train_chars <= CHAR_IN_REQUEST_CHARS:
-        tokeniser = CharTokeniser(sorted(_characters(source, lambda: False)))
-        return _save_trained(data_dir, bus, _new_info(kind, dataset_id, tokeniser.vocab_size), tokeniser)
+        return _fit_characters(data_dir, bus, dataset, _new_info(kind, dataset_id, 0))
     if kind == "word":
-        text = _start_of(source, WORD_TRAIN_CHARS + 1)
-        tokeniser = word.WordTokeniser.train(text, vocab_size, max_chars=WORD_TRAIN_CHARS)
-        return _save_trained(data_dir, bus, _new_info(kind, dataset_id, tokeniser.vocab_size), tokeniser)
+        captured = fitting_input.capture(data_dir, dataset, kind, WORD_TRAIN_CHARS, fit=True)
+        tokeniser, end = word.WordTokeniser.fit_with_boundary(captured.text, vocab_size, max_chars=WORD_TRAIN_CHARS)
+        fitting = fitting_input.receipt(dataset, kind, WORD_TRAIN_CHARS, vocab_size, captured, word_end=end)
+        return _save_trained(data_dir, bus, _new_info(kind, dataset_id, tokeniser.vocab_size), tokeniser, fitting)
 
-    text = _start_of(source, BPE_TRAIN_CHARS) if kind == "bpe" else None
+    captured = fitting_input.capture(data_dir, dataset, kind, BPE_TRAIN_CHARS, fit=True) if kind == "bpe" else None
     # A background character tokeniser's size is only known once the split is read.
     info = _new_info(kind, dataset_id, vocab_size if kind == "bpe" else 0)
     directory = _tokenisers_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
-    _write_json(directory / "info.json", asdict(info))
+    _write_json(directory / "info.json", _stored_info(info))
     try:
-        if text is None:
+        if captured is None:
             stop = threading.Event()
-            trainer = threading.Thread(target=_train_chars, args=(data_dir, bus, info, source, stop), name=f"tokeniser-{info.id}", daemon=True)
+            trainer = threading.Thread(target=_train_chars, args=(data_dir, bus, info, stop), name=f"tokeniser-{info.id}", daemon=True)
             with _children_lock:
                 trainer.start()
                 _char_training[info.id] = (Path(data_dir), stop)
         else:
-            _start_watched_bpe(data_dir, bus, info, text)
+            fitting = fitting_input.receipt(dataset, kind, BPE_TRAIN_CHARS, vocab_size, captured)
+            _start_watched_bpe(data_dir, bus, info, captured.text, fitting)
     except Exception as error:
         logger.exception("Could not start training tokeniser %s", info.id)
         failed = _mark_failed(data_dir, info, {
@@ -313,10 +337,10 @@ def _train_on_dataset(data_dir: Path, bus: Publisher, dataset: DatasetInfo, kind
     return info
 
 
-def _start_watched_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, text: str) -> None:
+def _start_watched_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, text: str, fitting: dict) -> None:
     process, queue = bpe_process.start(text, info.vocab_size, PROGRESS_EVERY, BPE_TRAIN)
     try:
-        watcher = threading.Thread(target=_watch_bpe, args=(data_dir, bus, info, process, queue), name=f"tokeniser-{info.id}", daemon=True)
+        watcher = threading.Thread(target=_watch_bpe, args=(data_dir, bus, info, process, queue, fitting), name=f"tokeniser-{info.id}", daemon=True)
         with _children_lock:
             watcher.start()
             _children[info.id] = (Path(data_dir), process)
@@ -325,21 +349,21 @@ def _start_watched_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, text
         raise
 
 
-def _characters(source: dict, should_stop) -> set[str]:
-    """Every distinct character of a split, read a piece at a time."""
-    seen: set[str] = set()
-    for piece in iter_source(source):
-        if should_stop():
-            raise InterruptedError
-        seen.update(piece)
-    return seen
+def _fit_characters(data_dir, bus, dataset, info, stop=None) -> TokeniserInfo:
+    captured = fitting_input.capture(data_dir, dataset, "char", None, fit=True,
+                                      should_stop=stop.is_set if stop else lambda: False)
+    tokeniser = CharTokeniser(sorted(captured.characters))
+    fitting = fitting_input.receipt(dataset, "char", None, None, captured)
+    return _save_trained(data_dir, bus, info, tokeniser, fitting, active=(lambda: not stop.is_set()) if stop else None)
 
 
-def _train_chars(data_dir: Path, bus: Publisher, info: TokeniserInfo, source: dict, stop: threading.Event) -> None:
+def _train_chars(data_dir: Path, bus: Publisher, info: TokeniserInfo, stop: threading.Event) -> None:
     """Train a character tokeniser of a large split on its own thread, saying how it ended."""
     try:
-        tokeniser = CharTokeniser(sorted(_characters(source, stop.is_set)))
-        _save_trained(data_dir, bus, info, tokeniser)
+        if stop.is_set():
+            raise InterruptedError
+        with using_dataset(data_dir, info.dataset_id) as dataset:
+            _fit_characters(data_dir, bus, dataset, info, stop)
     except Exception as error:  # kept on the tokeniser for the person to see
         stopped = isinstance(error, InterruptedError)
         _mark_failed(data_dir, info, {
@@ -353,17 +377,6 @@ def _train_chars(data_dir: Path, bus: Publisher, info: TokeniserInfo, source: di
     finally:
         with _children_lock:
             _char_training.pop(info.id, None)
-
-
-def _start_of(source: dict, chars: int) -> str:
-    """The first `chars` characters of a split (all of it, if it is shorter), read only as far as that."""
-    pieces, size = [], 0
-    for piece in iter_source(source):
-        pieces.append(piece[: chars - size])
-        size += len(pieces[-1])
-        if size >= chars:
-            break
-    return "".join(pieces)
 
 
 def fail_interrupted_training(data_dir: Path) -> None:

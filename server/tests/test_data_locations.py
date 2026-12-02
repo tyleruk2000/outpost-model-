@@ -2,13 +2,14 @@
 import hashlib
 
 import pytest
+from conftest import fit_bpe_tokeniser
 from test_runs_api import sample_config, start, wait_for_status
 
 from modellab.datasets import encoded
 from modellab.datasets.shards import TokenSource
 from modellab.datasets.store import load_split
 from modellab.errors import LabError
-from modellab.tokenisers.store import create_tokeniser
+from modellab.tokenisers.store import create_tokeniser, load_tokeniser
 
 
 def location(lab, disk):
@@ -132,15 +133,13 @@ def test_external_download_record_survives_restart_offline_and_reconnect(tmp_pat
 def test_bpe_child_places_mapped_shards_and_pipeline_keeps_inventory_offline(lab, tmp_path, monkeypatch):
     from modellab.datasets import shards
     from modellab.datasets.store import create_dataset
-    from modellab.tokenisers.bpe import BPETokeniser
-    from modellab.tokenisers.store import _new_info, _save_trained
 
     disk = tmp_path / "other"
     lid = location(lab, disk)
     dataset = create_dataset(lab.data_dir, "Sample")
     text = load_split(lab.data_dir, dataset.id, "val")
-    bpe = BPETokeniser.train(text[:300], 260)
-    tokeniser = _save_trained(lab.data_dir, lab.app.state.bus, _new_info("bpe", dataset.id, 260), bpe)
+    tokeniser = fit_bpe_tokeniser(lab, dataset.id, 260)
+    bpe = load_tokeniser(lab.data_dir, tokeniser.id)
     monkeypatch.setattr(shards, "MAP_ABOVE_BYTES", 0)
     result = encoded.token_source(lab.data_dir, dataset.id, tokeniser.id, "val", location_id=lid)
     assert result.mapped and result.tensor().tolist() == bpe.encode(text)
@@ -240,8 +239,6 @@ def test_external_shard_writer_recovers_after_interruption_at_each_side_of_renam
 def test_preflight_reads_only_selected_external_byte_pair_inventory(lab, tmp_path):
     from conftest import TINY_RUN_CONFIG
     from modellab.datasets.store import create_dataset
-    from modellab.tokenisers.bpe import BPETokeniser
-    from modellab.tokenisers.store import _new_info, _save_trained
 
     disk = tmp_path / "text-drive"
     lid = location(lab, disk)
@@ -252,8 +249,8 @@ def test_preflight_reads_only_selected_external_byte_pair_inventory(lab, tmp_pat
     other_id = response.json()["id"]
     dataset = create_dataset(lab.data_dir, "Sample")
     text = load_split(lab.data_dir, dataset.id, "train")
-    bpe = BPETokeniser.train(text[:300], 260)
-    tokeniser = _save_trained(lab.data_dir, lab.app.state.bus, _new_info("bpe", dataset.id, 260), bpe)
+    tokeniser = fit_bpe_tokeniser(lab, dataset.id, 260)
+    bpe = load_tokeniser(lab.data_dir, tokeniser.id)
     stored = encoded.token_source(lab.data_dir, dataset.id, tokeniser.id, "train", location_id=lid)
     assert len(stored) == len(bpe.encode(text))
     count = len(stored)
