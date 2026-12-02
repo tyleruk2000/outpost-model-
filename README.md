@@ -128,11 +128,20 @@ saved evidence. Select a network block to open its actual arrays: signed weight
 heatmaps, changes, gradients, attention, temporary activations and paired prediction
 bars. Exact-value tables sit alongside the visuals. The planned update count is
 chosen before initialisation; step 0 is saved before learning and later steps
-come from real updates. [Tiny laboratory guide](docs/tiny-laboratory.md).
+come from real updates. A six-stage lesson follows the selected text position:
+expected next piece, actual prediction, loss, one changed weight and the new
+prediction. Token-labelled attention tables and connection diagrams show who
+contributes to whom. Feed-forward nodes expose their recorded values; projection
+tables show input × pre-update weight, products, bias and the saved result.
+[Tiny laboratory guide](docs/tiny-laboratory.md).
 
 ![Actual weights and captured learning in the Tiny laboratory](docs/screenshots/tiny-laboratory-light.png)
 
 [Dark view](docs/screenshots/tiny-laboratory-dark.png).
+
+![Actual attention connections and token-labelled percentages](docs/screenshots/tiny-attention.png)
+
+[Feed-forward network with actual dimensions and selected values](docs/screenshots/tiny-feed-forward.png).
 
 **Coding laboratory** lets you edit a real small PyTorch language model in
 CodeMirror, set breakpoints, step Python and inspect actual tensor slices using
@@ -157,6 +166,31 @@ different encoders are not comparable. No model or package downloads on page loa
 ![Real 384-dimensional vectors projected into an inspectable 3D map](docs/screenshots/knowledge-minilm-3d-1440-dark.png)
 
 [Narrow view](docs/screenshots/knowledge-minilm-3d-390-light.png).
+
+**Knowledge-base lab → Change a note experiment** holds one answer model fixed
+while you import an original note, inspect an unpublished edit against the old
+search snapshot, publish a new snapshot and optionally leave the note out of a
+later edition. Compare the actual source passages, model inputs and replies;
+refreshing the notes does not train the model. Old evidence remains available.
+[Changed-note guide](docs/changed-note-experiment.md).
+
+![The same model reading stale and refreshed note editions](docs/screenshots/changed-note-1440-light.png)
+
+[Narrow dark view](docs/screenshots/changed-note-390-dark.png).
+
+**Chat → Explain this reply → Play back this reply** follows the actual recorded
+input, lookup, layer work, probabilities, draw and appended piece. Playback does
+not generate another answer. Exact retained IDs and server-decoded text stay
+attached to the original reply; unavailable or unverified details are labelled.
+[Reply playback guide](docs/follow-a-chat-decision.md).
+
+![Recorded next-token chances and interactive reply playback](docs/screenshots/reply-playback.png)
+
+**Model microscope** retains the selected prompt and verified numerical evidence
+when moving between its panels. Attention connections and tables share a selected
+query and key; before, after and difference heatmaps share a selected cell. The
+stage table connects each operation’s actual dimensions to its next consumer.
+Expensive calculations still start only when requested.
 
 ## A first model in five minutes
 

@@ -139,6 +139,27 @@ and type entry, and refer to it from `web/src/content/explain.ts` or a concept g
   person is looking at, goes down to the arithmetic with shapes, and says what to try.
   A topic names the excerpt that does it, shown by `CodeExcerpt`. Check every claim
   against the server code it describes.
+- **Every visual teaches its meaning.** This applies across the application, including
+  datasets, tokenisers, training, runs, chat, RAG, embeddings, the microscope and the
+  coding laboratory. A guided task, a glossary definition or a labelled chart alone
+  is not enough. Beside each visual, explain what object it represents, where its
+  actual data came from, why this operation is useful and what happens next. Explain
+  rows, columns, axes, units, colours, lines and individual marks in terms of the
+  selected example. Say what is worth noticing and what the evidence cannot establish.
+  A negative weight is not a bad weight; a cluster is not proof of understanding.
+  Show missing, sampled, projected, reconstructed and historical data honestly.
+- **Connect explanations to the selected values.** Selecting a token, cell, point,
+  edge or bar should connect its plain-English role to its source, actual operands,
+  calculation, output and next consumer where those are available. Explain whether
+  it is saved data, a learned weight or a temporary calculation, and what changes in
+  preparation, training or inference. Keep the short explanation beside the visual;
+  expand worked calculations, numerical tables and developer details in place.
+  Do not replace the beginner explanation with source code or an extra Next button.
+- **Review understanding as well as rendering.** For each changed visual, verify that
+  a first-time reader can answer: what am I seeing, what does this selected value
+  represent, how was it produced, why is it needed, and what should I notice? Use a
+  real example and check its values against the underlying operation. Preserve
+  selected evidence when moving between learning, exploration and inspection.
 - Charts are plain SVG components with a text alternative; no chart library, and no
   asset of any kind from outside the machine.
 - Keyboard reachable, visible focus, sensible ARIA labels.
