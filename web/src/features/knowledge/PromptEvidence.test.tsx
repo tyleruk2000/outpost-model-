@@ -72,4 +72,6 @@ it("labels unavailable segment token counts instead of estimating Ollama interna
   await userEvent.click(screen.getByText("What is absent, what changes, and what does this cost?"));
   expect(screen.getByText(/No earlier conversation or callable tools/)).toBeVisible();
   expect(screen.getByText(/Electricity use and a monetary cost are not measured/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Follow one question through saved inputs" })).toHaveAttribute("href",
+    "/guides/concepts-context#follow-one-question-through-saved-inputs");
 });

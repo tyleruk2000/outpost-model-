@@ -64,3 +64,69 @@ and reply rather than regenerating or relabelling history.
 The context guide opening was corrected in this increment: weights can encode
 learned information, while context supplies the current request's inputs.
 Saving app history does not automatically put it into the model's input.
+
+## Worked request follow-up
+
+The context guide now follows an authored Falcon note through a real two-turn
+Chat, native Knowledge with and without a retrieved passage, and an explicitly
+authored tool protocol example. It includes the setup, expected evidence,
+actual tables, a diagram, the remaining measurements and a runnable path
+to the original request bodies. The model uses one saved CPU checkpoint
+for the Chat and Knowledge readings. The preparation data and checkpoints
+are created from scratch in the disposable test lab.
+
+- **Chat.** At step 240, the first request assembled 559 tokens and omitted
+  431 from the first 128-token window. It returned `ordinator` in four
+  tokens. The follow-up with that reply's exact IDs assembled 587 tokens
+  and omitted 459, including the user's original reference to Falcon.
+  It returned `[1].` and stopped at a newline without a supplied passage.
+  With only the identical follow-up, the same sampler and checkpoint
+  read 23 tokens, omitted none, and returned `Falcon uses three servers`
+  at the four-token limit. An exact repeat of the second request matched
+  its original token IDs and stop reason.
+- **Knowledge.** The saved model-only and RAG inputs used 40 and 71 tokens
+  with no omissions. The eight-token answers were
+  ` Falcon uses three servers. Its co` and
+  ` Falcon uses three servers [1].\nUse re`, where `\n` denotes the
+  returned newline. The second marker led to the full included passage,
+  whose first sentence supports the count. The model had trained on the
+  example answer. The two truncated outputs do not measure accuracy or
+  causal improvement. The original saved comparison reopened unchanged.
+- **No match.** An absent `Saffron meteor` query in the existing real
+  Knowledge journey returned `no_matching_terms` and zero selected
+  passages. RAG preview and comparison stayed disabled. The only POST
+  was the requested search, and the earlier comparison was unchanged.
+- **Tool example.** Both model replies and the tool proposal are authored.
+  The offline Python program executes the selected local register read,
+  then carries the structured call and its 64-byte result into round two.
+  The two request/response body pairs are 574/165 and 823/109 bytes. The
+  independent root read produced the same numbers and no provider token
+  values. Chromium used the actual Recorder capture store and body reads
+  and matched all four exact downloads. The test supplies only inert
+  setup status to avoid accessing an installed model store.
+
+The first Chromium attempt found a valid empty Chat reply at seed 71 and
+two test readiness issues. Reading the disposable saved checkpoint showed
+that seed 74 gave a non-empty reply suitable for the planned comparison.
+The Recorder check now waits for the Messages stage before selecting
+exchange two. The Knowledge test selects the populated search field using
+its accessible textbox name. The corrected three-case run passed in 26.8
+seconds. A final two-case run passed in 16.9 seconds and proved the three
+raw JSON files persist on disk after the temporary server shuts down. This
+last change wrote test evidence and scrolled screenshots to their targets.
+
+Verified with 48 focused web tests, 22 docs and host-fixture tests, TypeScript
+checking, and the project's Chromium workflow because the Browser plugin
+was unavailable. Keyboard interactions, 1440 px and 390 px, both themes,
+no page overflow, no browser errors, and no outside requests were checked.
+The guide's diagram has its existing focusable inner scroll region on
+narrow screens. Native records were generated in separate disposable
+data, with no live Outpost operation, provider connection or model download.
+This is implementation evidence. Learner comprehension remains for owner
+feedback.
+
+Private evidence is under `/private/tmp/modellab-djc1-context-l1i40bgn`.
+`browser-second.log` records the three-case run, including the no-match
+case. `browser-evidence.log` and `browser-evidence/` contain the final
+target screenshots plus `native-chat-requests.json`,
+`native-knowledge-comparison.json` and `authored-tool-trace.json`.

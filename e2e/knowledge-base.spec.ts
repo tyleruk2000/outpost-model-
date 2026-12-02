@@ -156,6 +156,28 @@ test("follows real notes through search, exact native input and saved RAG answer
   await expect(answerComparison.locator("header dl dd")).toHaveText(duration(recordedPreview));
   expect(await (await request.get(`/api/knowledge/comparisons/${status.result_id}`)).json()).toEqual(original);
   await captureStage("answers");
+  const followupPosts: string[] = [];
+  page.on("request", outgoing => {
+    if (outgoing.method() === "POST") followupPosts.push(new URL(outgoing.url()).pathname);
+  });
+  await activate("Find passages stage");
+  await page.getByRole("textbox", { name: "Question", exact: true }).fill("Saffron meteor");
+  const missing = page.waitForResponse(response => new URL(response.url()).pathname === "/api/knowledge/search" && response.request().method() === "POST");
+  await activate("Find passages");
+  const missingJob = await (await missing).json();
+  await expect(page.getByRole("heading", { name: "No ranked passages", exact: true })).toBeVisible();
+  await expect(page.getByText(/No indexed passage contains a matching word/)).toBeVisible();
+  const missingStatus = await (await request.get(`/api/knowledge/work/${missingJob.id}`)).json();
+  const missingReceipt = await (await request.get(`/api/knowledge/searches/${missingStatus.result_id}`)).json();
+  expect(missingReceipt).toMatchObject({ question: "Saffron meteor", no_match_reason: "no_matching_terms", selected_chunk_ids: [] });
+  await activate("Build model input");
+  await expect(page.getByText(/There are no selected passages/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preview model input" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Compare answers" })).toBeDisabled();
+  await expect(page.getByRole("region", { name: "Reviewed model input" })).toHaveCount(0);
+  expect(followupPosts).toEqual(["/api/knowledge/search"]);
+  expect(await (await request.get(`/api/knowledge/comparisons/${status.result_id}`)).json()).toEqual(original);
+  await captureStage("no-match");
   await page.getByRole("link", { name: "Knowledge-base guide", exact: true }).press("Enter");
   for (const [label, source] of [["Job timestamps", "service.py"], ["Ollama request options", "ollama.py"],
     ["Comparison measurements", "workflow.py"]]) {

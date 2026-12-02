@@ -4,7 +4,9 @@ The recorder lets you ask a question in a disposable copy of Outpost, then read
 what that copy sent to Ollama and what Ollama sent back. You can follow a question
 from document passage to cited answer. Use it to ask “Did the model receive the
 opening hours?” or “Who changed this citation?” For the wider patterns, start
-with [Real-world AI systems](real-world/README.md).
+with [Real-world AI systems](real-world/README.md). To read two tool-call
+rounds without starting a session, use the
+[authored offline tool example](concepts/context.md#a-host-adds-a-tool-result-in-a-second-request).
 
 A **recorder session** is one isolated setup and its saved evidence. A
 **captured turn** is one question and Outpost's attempt to answer it. A

@@ -187,7 +187,8 @@ verified local MiniLM results on the same notes and question. Inspect the actual
 encoder inputs, 32D or 384D vectors, scores, relevance judgements and separate
 2D/3D PCA maps. Projection is an approximation; distances between maps from
 different encoders are not comparable. No model or package downloads on page load.
-[Knowledge-base lab guide](docs/knowledge-base-lab.md).
+[Knowledge-base lab guide](docs/knowledge-base-lab.md). [Follow the Falcon question through Chat,
+Knowledge and an offline tool example](docs/concepts/context.md#follow-one-question-through-saved-inputs).
 
 ![Real 384-dimensional vectors projected into an inspectable 3D map](docs/screenshots/knowledge-minilm-3d-1440-dark.png)
 

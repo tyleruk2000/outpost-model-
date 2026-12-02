@@ -146,7 +146,8 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
       <p>Generation runs on your local machine or its configured local Ollama service. Electricity use and a monetary cost are not measured.
         After generation, Answers shows the timings and token counts actually recorded, with their measurement scope. No cost estimate is implied by these bars.</p>
       <div className="kb-actions"><Link to="/chat">Inspect conversation context in Chat</Link>
-        <Link to="/recorder">Inspect recorded Outpost requests</Link><Link to="/guides/concepts-context">Read how context and stored history differ</Link></div>
+        <Link to="/recorder">Inspect recorded Outpost requests</Link>
+        <Link to="/guides/concepts-context#follow-one-question-through-saved-inputs">Follow one question through saved inputs</Link></div>
     </details>
     {known ? <><p className="section__note">This is the assembled source text, before tokenisation and the context window.
       Struck-through text is outside the first window. A dotted underline marks a character whose bytes straddle its boundary.</p>

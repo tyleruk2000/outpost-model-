@@ -88,8 +88,9 @@ dropped`, the tokens the model reads.
 
 ## In large models
 
-This section describes the assistants you may have used. The lab does none of it; it is
-here so that what you see in the lab can be carried over.
+A hosted assistant uses the same idea, often with more room and more kinds of input.
+In the lab you can inspect supplied passages in Knowledge and captured request
+bodies in Recorder.
 
 The idea is the same at a vastly larger scale. A large model's window holds from
 thousands to hundreds of thousands of tokens or more, depending on the model, and
@@ -127,11 +128,6 @@ Deciding what goes into the window, in what order, and what to leave out is ofte
 called **context engineering**, since that decides what the model can possibly take
 into account.
 
-**Later in this project.** A later part of this project is planned to add a context
-inspector: the same kind of view as Chat's bar, for a request to another model, with
-every part of what was sent shown by where it came from and how many tokens it is. It is
-not built yet.
-
 ## See it
 
 In **Chat**, expand **How replies work and what the model reads** below the
@@ -155,6 +151,173 @@ conversation. Find these views under **What the model reads: its context**.
 Try it on a Tiny model. Send a longer message and use the bar and the exact token
 display to find the first token the last step could read.
 
+## Follow one question through saved inputs
+
+You have a project note that says **Falcon uses three servers.** You want the
+count and a way to check where it came from. These three views show how a
+conversation, a retrieved passage and a tool result can reach a reply. The
+tables record an authored practice run on one CPU GPT and a separate
+scripted tool example. Use the setup below to make your own copy. The
+token counts and replies describe the saved practice model and inputs.
+
+```mermaid
+flowchart TD
+  accTitle: Three ways of giving a reply useful input
+  accDescr: Chat resends earlier turns with the new question. Knowledge finds a saved passage before writing. In the authored tool example, the host reads a record between two requests and includes the result in the second.
+  Q[How many servers does Falcon use?]
+  Q --> C[Chat resends earlier turns]
+  Q --> K[Knowledge finds a saved passage]
+  Q --> T[Tool example proposes a lookup]
+  T --> H[Host reads the Falcon register]
+  H --> R[Next request includes the result]
+```
+
+### Chat sends the earlier turns again
+
+In the recorded exercise, the first [Chat](http://127.0.0.1:8321/chat)
+message named Falcon and included several repeated practice sentences. After the model replied, the second message asked
+**How many servers does it use?**
+
+The second request included the earlier message and the four token IDs
+the model wrote. The transcript still displayed the original message.
+The beginning of it, including your reference to Falcon, was outside the
+first window. The rest of the message, the earlier reply and the follow-up
+fit. For the follow-up alone, only the message list changed. Both
+follow-up requests used the same checkpoint, settings and seed.
+
+| Chat request | Assembled tokens | First window | Original reply and stop |
+| --- | ---: | --- | --- |
+| Earlier message alone | 559 | 128 retained, 431 omitted | `ordinator`, token limit |
+| Follow-up with earlier turns | 587 | 128 retained, 459 omitted | `[1].`, newline |
+| Identical follow-up alone | 23 | 23 retained, 0 omitted | `Falcon uses three servers`, token limit |
+
+Chat supplied no numbered passage, even when it wrote `[1].` The replies
+came from a model trained on the practice text. In Chat, use **Show the tokens the model read** to see the
+cut directly. For a fresh comparison, choose **New conversation** and send
+the same follow-up. Before sending, set the seed to the one the second
+reply used. In Chat, each successive reply normally adds one to the seed.
+
+### Knowledge finds a passage before asking for an answer
+
+In [Knowledge-base lab](http://127.0.0.1:8321/knowledge), word search
+ranked the passage containing the practice note for the self-contained
+question **How many servers does Falcon use?** The two replies used the
+same saved practice GPT, a 128-token window and an eight-token output
+budget. Knowledge sent the complete input in both cases and did not
+include conversation history.
+
+| Exact saved input | First window | Original reply |
+| --- | --- | --- |
+| Instructions, question and `A:` cue | 40 tokens retained, 0 omitted | ` Falcon uses three servers. Its co` |
+| Same input with the numbered Falcon passage | 71 tokens retained, 0 omitted | ` Falcon uses three servers [1].`, followed on a new line by `Use re` |
+
+The one supplied passage added 31 input tokens. The practice model had
+already trained on this question and answer. Both arms reached the output
+limit. The incomplete phrases are part of the saved outputs.
+
+In **Answers**, **Read passage [1]** opens the exact supplied text. In the
+note, the words “Falcon uses three servers” support the server count.
+The marker only links to the numbered passage. You still need to read it
+and check each claim. The model-only reply shows how the same words can
+come from a model's training without a supplied source.
+
+Try **Saffron meteor** on the same notes. Word search returns no ranked
+passages because none of their indexed words matches. The default RAG
+comparison has no passages to preview. You can choose **Model only** and
+preview a different input yourself. [Run a Knowledge experiment](../knowledge-base-lab.md#find-passages)
+
+### A host adds a tool result in a second request
+
+**Authored protocol example with scripted replies.** The tool request and
+both replies were written for this example. A small Python host actually
+reads the authored Falcon register and adds its result to the next
+request. Run it from the repository root with Python 3. It reads its
+local register and prints the original JSON bodies and UTF-8 byte counts.
+
+```sh
+python3 examples/context/request_trace.py
+```
+
+| Round | What the request carries | What comes back | Request and response bodies |
+| --- | --- | --- | --- |
+| 1 | System instruction, earlier user and assistant messages, follow-up, tool definition | Scripted call to `read_register` with project `Falcon` | 574 and 165 bytes |
+| 2 | The same messages and tool definition, the structured call and the returned record | Scripted answer `Falcon uses three servers [1].` | 823 and 109 bytes |
+
+The tool result’s text occupies 64 UTF-8 bytes. The request grew by 249
+bytes, including the call, result, JSON labels and punctuation. Here is the
+record returned by the host and supplied in the second request’s tool message.
+
+```json
+{"record":"Falcon register","text":"Falcon uses three servers."}
+```
+
+The example has no provider input or output token totals or first-window
+reading. Those depend on the model’s tokeniser and on how its runtime
+turns messages into input. The byte counts describe those two bodies.
+[Read the offline example’s source](../../examples/context/request_trace.py)
+
+[Recorder](http://127.0.0.1:8321/recorder) reads these same fields from saved
+captures. Its **Messages and tools** view shows the instruction, earlier
+messages, structured call and returned data. **Ollama exchanges** keeps
+each request and response together and offers the original bytes.
+[Read a saved exchange in Recorder](../outpost-recorder.md#check-one-native-exchange-from-its-saved-bodies)
+
+### Repeat the practice example
+
+From the repository root, run these commands in a terminal with Python 3.
+They print the three new file paths after writing the authored material into
+a fresh temporary folder.
+
+```sh
+practice=$(mktemp -d)
+python3 examples/context/falcon_practice.py notes > "$practice/falcon-notes.txt"
+python3 examples/context/falcon_practice.py training > "$practice/falcon-training.txt"
+python3 examples/context/falcon_practice.py earlier-message > "$practice/earlier-message.txt"
+ls "$practice"/*
+```
+
+1. Open **Datasets → New dataset** twice. Use **Paste text** to paste the
+   contents of `falcon-notes.txt` into one dataset and
+   `falcon-training.txt` into another. Name the first **Falcon notes** and the
+   second **Falcon practice**. Leave the text settings at their defaults.
+2. Open **Tokenisers → New tokeniser**, select **Falcon practice** and fit
+   **Byte-pair** with vocabulary size **330**. In **Train**, use that
+   dataset and tokeniser for a GPT. Set **CPU**, **1 layer**, **2 attention
+   heads**, **width 24**, **context length 128** and **dropout 0**. Under
+   Training, set **batch size 4**, **240 steps**, **learning rate 0.006**,
+   **warm-up 0**, **weight decay 0.1**, **gradient clip 1** and **seed 91**.
+   Leave random sampling selected. Set **Evaluate every** and **Save every**
+   to **240**, leave **Save starting weights** selected, set **Snapshot every**
+   to **0**, and use `Falcon` as the sample prompt. When the run finishes,
+   use its saved **step 240** in both apps.
+3. In **Chat**, paste the text of `earlier-message.txt` as the first message.
+   In **Reply settings**, use temperature **1**, top-k **0**, seed **74** and
+   **4 maximum new tokens**. Send the earlier message and then
+   **How many servers does it use?**. Open the context view on the second reply.
+   For the follow-up alone, choose **New conversation**, set seed **75** and
+   send just the follow-up again. The first prediction's exact window is in
+   the saved request evidence.
+4. In **Knowledge**, choose **Falcon notes**, chunk size **80** and overlap **8**.
+   Preview and save the snapshot. Find passages for
+   **How many servers does Falcon use?** using **Word search** and **Top
+   passages** set to **1**. Build model input, pin the GPT at **step 240** and
+   set an **8** token budget, temperature **0**, top-k **1**, and seed **72**.
+   Leave **Keep input through output** selected. Preview the input, compare
+   answers, and open the linked passage if your
+   output includes it. Try **Saffron meteor** after the saved comparison.
+
+The browser exercise also builds these inputs in a disposable lab and saves
+the original Chat streams, comparison receipt and scripted tool bodies. After
+[setting up the project for development](../../README.md#development) with
+Chromium available, you can run it from the repository root. It prints its
+pass or failure and keeps the evidence and screenshots in the folder below.
+
+```sh
+pnpm --dir e2e exec playwright test context-trace.spec.ts --trace off --output "$practice/browser"
+```
+
+[Read the practice material generator](../../examples/context/falcon_practice.py)
+
 ## Read it
 
 - [`server/modellab/chat/routes.py`](../../server/modellab/chat/routes.py), excerpt `chat_context`: `chat_prompt_ids`, the script laid out line by line, as token ids and as segments.
@@ -162,8 +325,10 @@ display to find the first token the last step could read.
 
 ## Common misunderstandings
 
-- **"The model remembers the conversation."** It remembers nothing. The app re-sends the
-  conversation for every reply, and the model reads what fits.
+- **"The model remembers the conversation."** Chat keeps the transcript.
+  The model does not carry earlier turns between requests. Chat re-sends the
+  available messages and the model reads what fits. The weights can still
+  retain patterns from training.
 - **"The context is the last few messages."** It is the last `block_size` tokens, cut
   wherever that falls, even mid-word.
 - **"A dropped message is still there somewhere."** Not for the model. The server sent

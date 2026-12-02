@@ -44,7 +44,8 @@ documents. Providing text to a model changes what its next prediction can see.
 Training changes the weights themselves. Importing an updated policy can give
 the same model current evidence without retraining. The searchable collection
 can hold private notes. Use the local deployment and review who can access
-the saved copies before importing them. [Follow a weight update](concepts/one-training-step.md)
+the saved copies before importing them. [Follow a weight update](concepts/one-training-step.md) ·
+[Follow one question through Chat, Knowledge and an offline tool example](concepts/context.md#follow-one-question-through-saved-inputs)
 
 ## Prepare documents
 

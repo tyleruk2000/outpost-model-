@@ -3,6 +3,7 @@
 const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../LICENSE",
   "../../../../examples/coding-laboratory/tiny_model.py",
+  "../../../../examples/context/{falcon_practice,request_trace}.py",
   "../../../../scripts/{coding-lab,prepare-coding-lab}.sh",
   "../../../../compose.yaml",
   "../../../../docs/experiments-results.json",
