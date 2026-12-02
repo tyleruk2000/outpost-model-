@@ -88,5 +88,22 @@ Final implementation checks:
 - Independent reviews completed with no remaining blockers. All identified source, coordinate, execution-order and recovery issues were corrected with focused regressions.
 - README screenshots are from actual disposable runs; the feed-forward image is rendered at 700 px for the documented size limit. No owner examples are published.
 
-Release commit and idle-safe deployment are pending. Owner datasets, tokenisers,
-runs and captures have not been changed by implementation or verification.
+Released application commits: `bab3d87` (runner) and `c516bb7` (teaching).
+Both were pushed to main and the remote HEAD verified. The idle live service was
+restarted from frozen snapshot `c516bb78d714a9e9fe4279099b135ac1d27ede43` on
+2 December 2026, at http://192.168.1.232:8321. This subsequent ledger-only commit
+does not change the installed application bytes.
+
+A fresh verified backup is `/private/tmp/modellab-owner-rollback-20261202-180059`.
+After startup all 140 original saved data files matched their pre-deployment
+SHA-256 hashes. Tiny, Follow, microscope and Coding routes returned 200; runner
+status confirmed enabled/reachable with no cleanup pending. The private process
+metadata is `/private/tmp/modellab-owner-app/process.json`; it identifies the
+launch key file without publishing the key. The runner admits loopback and this
+Mac's exact LAN origin/peer. Other home devices retain normal viewing; execution
+requires their explicit peer admission and the runner key.
+
+No Outpost change, owner-data deletion, training update or inference was made as
+part of deployment. The broader learning design remains open under `lab-sf8.12`
+and human educational acceptance under `lab-sf8.1`. Runner tickets `lab-218` and
+`lab-51z` are closed after implementation, independent review and verification.
