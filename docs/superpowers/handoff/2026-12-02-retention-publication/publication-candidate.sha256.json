@@ -1,0 +1,15 @@
+{
+  "patch": "2023f89d5351b41752f5f95289724108f2db23b3ef102bd154539422aef94f02",
+  "sources": {
+    "server/modellab/retention_admission.py": "47c0849d092e44ad098e19d8ddc407311d1c75b75ecac1f3d093e3cf4903eb50",
+    "server/modellab/training/loop.py": "61c6348814f480a21102d28682539d01d5c3a0197f4246946feb99eb99f71adf",
+    "server/modellab/training/placed_weights.py": "751efd8a762f55868bbf737a843d68e4160d8a16429dcd4db32144cd849b2ea6",
+    "server/modellab/training/retention_publication.py": "2d7a21750bc636aad0f0e7516c4f885b294cc8af1271bde6bffe6966aded989c",
+    "server/modellab/training/runs.py": "7f3e854d7be5310a85b83c07efa3f24747c9dc7f19f053dae5e44651ef939da0",
+    "server/tests/test_hardware.py": "b59c498cc627896df4a8c52e210ab7c96472a25ca2e6f816939099840fb7c346",
+    "server/tests/test_initial_checkpoint.py": "26c4801eaa1e6f508aa30f93af881e6be31e68a6e833ba4aebda42dd833d8f89",
+    "server/tests/test_one_step.py": "fb430a4c0d5018f7fdc4323d67ff3f1d89029a19bc540466a3bd5041e086a75b",
+    "server/tests/test_retention_admission.py": "6a983fb7c0e56af2f6c2b0474b7f703595a3280af23b72d15f212a0b72d74bce",
+    "server/tests/test_retention_publication.py": "4f10fe35b700335b11eeffeb602fbe303c42225d389be7ae39519c8463947d4b"
+  }
+}

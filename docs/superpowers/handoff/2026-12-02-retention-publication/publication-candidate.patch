@@ -1,0 +1,2186 @@
+diff --git a/server/modellab/retention_admission.py b/server/modellab/retention_admission.py
+new file mode 100644
+index 0000000..3834f43
+--- /dev/null
++++ b/server/modellab/retention_admission.py
+@@ -0,0 +1,248 @@
++"""Admission to one local catalogue shared by cooperating processes on one host.
++
++Explicitly enrol once, then acquire an owner or independent reader before using
++the catalogue. An exclusive context only excludes other readers. All checkpoint
++decisions, storage operations and higher-level shutdown barriers belong to the
++caller. Arbitrary same-user edits, copied catalogues, NFS and SMB are outside
++the protocol. Enrolment never repairs an incomplete or changed domain.
++"""
++
++import os
++import stat
++import sys
++import threading
++import weakref
++from contextlib import ExitStack, contextmanager
++from dataclasses import dataclass
++from pathlib import Path
++from typing import BinaryIO, Self
++
++from modellab.downloads.safefs import Folder
++
++_DIRECTORY = ".retention-admission"
++_ENROLMENT = ".retention-enrolment"
++_OWNER = "host-owner"
++_READERS = "external-readers"
++
++
++class AdmissionBusy(RuntimeError):
++    """A cooperating holder already has a conflicting lease."""
++
++
++class AdmissionUnavailable(RuntimeError):
++    """Missing capability, incomplete enrolment, changed anchor or closed handle."""
++
++
++def _require_local(root: Folder) -> None:
++    try:
++        from fcntl import flock
++    except ImportError as error:
++        raise AdmissionUnavailable("Catalogue locking is unavailable") from error
++    if not callable(flock) or not hasattr(os, "register_at_fork"):
++        raise AdmissionUnavailable("Catalogue locking requires fork-safe descriptors")
++    device = root.stat().st_dev
++    if sys.platform == "darwin":
++        import psutil
++
++        for mount in psutil.disk_partitions(all=True):
++            if mount.fstype in {"apfs", "hfs"} and "local" in mount.opts.split(","):
++                try:
++                    disk = os.stat(mount.device, follow_symlinks=False)
++                except FileNotFoundError:
++                    continue
++                if stat.S_ISBLK(disk.st_mode) and disk.st_rdev == device:
++                    return
++    elif sys.platform == "linux":
++        # mountinfo identifies the superblock by major:minor. An unrecognised
++        # filesystem (including an overlay with unknown backing storage) refuses.
++        number = f"{os.major(device)}:{os.minor(device)}"
++        with open("/proc/self/mountinfo", "rb") as mounts:
++            for line in mounts:
++                mount, _, info = line.partition(b" - ")
++                if mount.split()[2] == number.encode() and info.split()[0] in {
++                    b"ext2", b"ext3", b"ext4", b"xfs", b"btrfs", b"tmpfs",
++                }:
++                    return
++    raise AdmissionUnavailable("Catalogue requires a supported local filesystem")
++
++
++# Serialise short descriptor transactions with fork. The set is solely a list
++# of descriptors to close in a child. No participant shares a cached OS lock.
++_guard = threading.RLock()
++_live: set[ExitStack] = set()
++
++
++def _after_fork() -> None:
++    try:
++        for stack in _live:
++            stack.close()  # close copies only; never explicitly unlock a flock
++        _live.clear()
++    finally:
++        _guard.release()
++
++
++if hasattr(os, "register_at_fork"):
++    os.register_at_fork(before=_guard.acquire, after_in_parent=_guard.release, after_in_child=_after_fork)
++
++
++@contextmanager
++def _transaction():
++    with _guard, ExitStack() as stack:
++        try:
++            yield stack
++        except OSError as error:
++            raise AdmissionUnavailable(f"Catalogue admission unavailable: {error}") from error
++
++
++@dataclass
++class _Domain:
++    root: Folder
++    metadata: Folder
++    host: BinaryIO
++    readers: BinaryIO
++    enrolment: BinaryIO
++
++    def identities(self) -> tuple[tuple[int, int], ...]:
++        nodes = (self.root.stat(), self.metadata.stat(), os.fstat(self.host.fileno()),
++                 os.fstat(self.readers.fileno()), os.fstat(self.enrolment.fileno()))
++        if any(node.st_dev != nodes[0].st_dev for node in nodes):
++            raise AdmissionUnavailable("Coordination files must share the catalogue filesystem")
++        return tuple((node.st_dev, node.st_ino) for node in nodes)
++
++    def check(self) -> None:
++        identities = self.identities()
++        with Folder.anchored(self.root.path) as named:
++            entries = (named.stat(), named.lstat(_DIRECTORY),
++                       self.metadata.lstat(_OWNER), self.metadata.lstat(_READERS),
++                       named.lstat(_ENROLMENT))
++        for entry, identity in zip(entries, identities, strict=True):
++            if entry is None or identity != (entry.st_dev, entry.st_ino):
++                raise AdmissionUnavailable("Catalogue admission anchor changed")
++        if any(entry.st_nlink != 1 for entry in entries[2:]):
++            raise AdmissionUnavailable("Coordination file has another link")
++
++    def seal(self) -> bytes:
++        return ("modellab-admission-v2 " + " ".join(
++            f"{device}:{inode}" for device, inode in self.identities()
++        ) + "\n").encode("ascii")
++
++
++def _open(root: Path, stack: ExitStack, *, enrol: bool = False) -> _Domain:
++    catalogue = stack.enter_context(Folder.anchored(root))
++    _require_local(catalogue)
++    # Only the exclusive creator of the independent root record can make the
++    # lock directory. Losing either name alone cannot trigger a second election.
++    record = None
++    if enrol and catalogue.lstat(_DIRECTORY) is None:
++        try:
++            record = stack.enter_context(catalogue.open(_ENROLMENT, "xb", permissions=0o600))
++        except FileExistsError:
++            pass
++    creating = record is not None
++    if creating:
++        catalogue.mkdir(_DIRECTORY)
++    else:
++        record = stack.enter_context(catalogue.open(_ENROLMENT, "rb"))
++    metadata = stack.enter_context(catalogue.folder(_DIRECTORY))
++    if metadata.stat().st_dev != catalogue.stat().st_dev:
++        raise AdmissionUnavailable("Coordination directory is on another filesystem")
++    mode = "xb" if creating else "rb"
++    host = stack.enter_context(metadata.open(_OWNER, mode, permissions=0o600))
++    readers = stack.enter_context(metadata.open(_READERS, mode, permissions=0o600))
++    domain = _Domain(catalogue, metadata, host, readers, record)
++    domain.check()
++    seal = domain.seal()
++    if creating:
++        metadata.fsync(strict=True)
++        catalogue.fsync(strict=True)
++        record.write(seal)
++        record.flush()
++        os.fsync(record.fileno())
++    elif os.pread(record.fileno(), len(seal) + 1, 0) != seal:
++        raise AdmissionUnavailable("Incomplete or changed catalogue admission files")
++    return domain
++
++
++def enrol(root: Path) -> None:
++    """Create the root record and permanent locks, or verify the existing enrolment."""
++    with _transaction() as stack:
++        _open(root, stack, enrol=True)
++
++
++def _lock(file: BinaryIO, *, exclusive: bool) -> None:
++    import fcntl
++
++    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
++    try:
++        fcntl.flock(file, mode | fcntl.LOCK_NB)
++    except BlockingIOError as error:
++        raise AdmissionBusy("Conflicting catalogue admission") from error
++
++
++def _release(stack: ExitStack) -> None:
++    with _guard:
++        stack.close()
++        _live.discard(stack)
++
++
++class _Lease:
++    def __init__(self, domain: _Domain, stack: ExitStack):
++        self._domain = domain
++        self._pid = os.getpid()
++        self._depth = 0
++        held = stack.pop_all()
++        _live.add(held)
++        self._release = weakref.finalize(self, _release, held)
++
++    def _check(self) -> None:
++        if self._pid != os.getpid() or not self._release.alive:
++            raise AdmissionUnavailable("Closed or inherited catalogue admission")
++        self._domain.check()
++
++    def close(self) -> None:
++        with _guard:
++            self._release()
++
++    def __enter__(self) -> Self:
++        with _transaction():
++            self._check()
++            self._depth += 1
++            return self
++
++    def __exit__(self, *exc) -> None:
++        with _guard:
++            self._depth -= 1
++            if self._depth == 0:
++                self.close()
++
++
++class Owner(_Lease):
++    def exclusive(self) -> _Lease:
++        """Try once. A granted scope retains host ownership until it closes."""
++        with _transaction() as stack:
++            self._check()
++            domain = _open(self._domain.root.path, stack)
++            if domain.identities() != self._domain.identities():
++                raise AdmissionUnavailable("Catalogue admission anchor changed")
++            _lock(domain.readers, exclusive=True)
++            domain.check()
++            stack.callback(os.close, os.dup(self._domain.host.fileno()))
++            return _Lease(domain, stack)
++
++
++def owner(root: Path) -> Owner:
++    """Elect one writable owner, including among independent callers in one PID."""
++    with _transaction() as stack:
++        domain = _open(root, stack)
++        _lock(domain.host, exclusive=True)
++        domain.check()
++        return Owner(domain, stack)
++
++
++def reader(root: Path) -> _Lease:
++    """Acquire an independent read lease before the first catalogue lookup."""
++    with _transaction() as stack:
++        domain = _open(root, stack)
++        _lock(domain.readers, exclusive=False)
++        domain.check()
++        return _Lease(domain, stack)
+diff --git a/server/modellab/training/loop.py b/server/modellab/training/loop.py
+index 3002c03..d13f07f 100644
+--- a/server/modellab/training/loop.py
++++ b/server/modellab/training/loop.py
+@@ -451,7 +451,10 @@ def save_checkpoint(
+         with journal.folder(ctx.store, ctx.run.id, child="checkpoints") as directory:
+             journal.publish(directory, f"step_{step}.pt", stream.getvalue())
+     else:
+-        ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
++        ctx.store.publish_gpt_step(
++            ctx.run, "checkpoint", step, lambda target: _save_tensors(checkpoint, target),
++            retrain_finished=ctx.resume_step is None and ctx.run.status == "finished",
++        )
+     # A run stopped just after a snapshot saves a checkpoint at the same step; the
+     # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
+     ctx.store.discard_snapshot(ctx.run.id, step)
+@@ -472,7 +475,10 @@ def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:
+         "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
+     }
+     # Under a temporary name and renamed, as a checkpoint is.
+-    ctx.store.save_step(ctx.run.id, "snapshots", step, lambda target: _save_tensors(snapshot, target))
++    ctx.store.publish_gpt_step(
++        ctx.run, "snapshot", step, lambda target: _save_tensors(snapshot, target),
++        retrain_finished=ctx.resume_step is None and ctx.run.status == "finished",
++    )
+     ctx.report({"type": "run.snapshot", "run_id": ctx.run.id, "step": step})
+ 
+ 
+diff --git a/server/modellab/training/placed_weights.py b/server/modellab/training/placed_weights.py
+index 6494151..474c846 100644
+--- a/server/modellab/training/placed_weights.py
++++ b/server/modellab/training/placed_weights.py
+@@ -6,7 +6,7 @@ import uuid
+ from typing import Annotated, Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field, ValidationError
+-from contextlib import contextmanager
++from contextlib import ExitStack, contextmanager, suppress
+ 
+ from modellab import locations, storage
+ from modellab.downloads.safefs import Folder
+@@ -23,8 +23,10 @@ def _problem():
+                     "Reconnect the original location and check its saved files.", 409)
+ 
+ 
+-def _write(run, record):
+-    with Folder.anchored(run.parent.parent.resolve() / "runs" / run.name) as local:
++def _write(run, record, *, expected_local=None):
++    with Folder.anchored(_local_path(run)) as local:
++        if expected_local is not None and not os.path.samestat(local.stat(), expected_local.stat()):
++            raise _problem()
+         local.write(_INDEX, json.dumps(record).encode(), durable=True, strict=True)
+ 
+ 
+@@ -70,25 +72,33 @@ class _Inventory(_Record):
+     staging: _Staging | None = None
+ 
+ 
++def _local_path(run):
++    return run.parent.parent.resolve() / "runs" / run.name
++
++
++def _load_here(local, run_id):
++    raw = local.read(_INDEX)
++    if raw is None:
++        return None
++    record = json.loads(raw)
++    parsed = _Inventory.model_validate(record)
++    if parsed.id != run_id or set(parsed.files) != set(_KINDS) or (parsed.staging and parsed.pending):
++        raise _problem()
++    action = parsed.pending
++    if action:
++        existing = parsed.files[action.kind].get(action.name)
++        if (action.op == "delete" and action.version != existing) or (action.op == "publish" and existing is not None):
++            raise _problem()
++    return record
++
++
+ def load(run):
+     """The local catalogue, including its location and ownership markers."""
+     try:
+-        with Folder.anchored(run.parent.parent.resolve() / "runs" / run.name) as local:
+-            raw = local.read(_INDEX)
+-        if raw is None:
+-            return None
+-        record = json.loads(raw)
+-        parsed = _Inventory.model_validate(record)
+-        if parsed.id != run.name or set(parsed.files) != set(_KINDS) or (parsed.staging and parsed.pending):
+-            raise _problem()
+-        action = parsed.pending
+-        if action:
+-            existing = parsed.files[action.kind].get(action.name)
+-            if (action.op == "delete" and action.version != existing) or (action.op == "publish" and existing is not None):
+-                raise _problem()
++        with Folder.anchored(_local_path(run)) as local:
++            return _load_here(local, run.name)
+     except (ValidationError, ValueError, TypeError, OSError) as exc:
+         raise _problem() from exc
+-    return record
+ 
+ 
+ def initialise(run, location_id):
+@@ -123,10 +133,10 @@ def _version(node):
+     return [node.st_dev, node.st_ino, node.st_size, node.st_mtime_ns, node.st_ctime_ns] if node else None
+ 
+ 
+-def _finish(run, record, folder):
++def _finish(run, record, folder, *, expected_local=None):
+     """Finish one interrupted publication or deletion. A different file is never replaced."""
+     staged = record.get("staging")
+-    if staged and run not in _writing:
++    if staged and _local_path(run) not in _writing:
+         kind, temporary = staged["kind"], staged["temporary"]
+         if kind not in _KINDS or not re.fullmatch(r"\.save-[0-9a-f]{32}\.tmp", temporary):
+             raise _problem()
+@@ -138,7 +148,7 @@ def _finish(run, record, folder):
+                 directory.unlink(temporary)
+                 directory.fsync(strict=True)
+         record.pop("staging")
+-        _write(run, record)
++        _write(run, record, expected_local=expected_local)
+     action = record.get("pending")
+     if not action:
+         return
+@@ -172,7 +182,7 @@ def _finish(run, record, folder):
+             raise _problem()
+         directory.fsync(strict=True)
+     record["pending"] = None
+-    _write(run, record)
++    _write(run, record, expected_local=expected_local)
+ 
+ 
+ def require_settled(record):
+@@ -218,55 +228,123 @@ def open_step(run, record, kind, step):
+             yield storage.SavedStep(directory.path / name, handle)
+ 
+ 
++def _current_record(run, expected, origin=None):
++    """Match the canonical record and its configured storage to the selected run."""
++    from modellab.training.retention_publication import _read_unchanged
++
++    try:
++        with Folder.anchored(_local_path(run)) as local:
++            if origin is not None and not os.path.samestat(local.stat(), origin.stat()):
++                raise _problem()
++            current = _load_here(local, run.name)
++            if current is None or any(current[key] != expected[key] for key in ("id", "owner", "location_id")):
++                raise _problem()
++            config, _ = _read_unchanged(local, "config.json", 4 * 1024**2)
++            if config.get("id") != run.name or config.get("config", {}).get("checkpoint_location_id") != current["location_id"]:
++                raise _problem()
++            return current
++    except (OSError, ValueError, TypeError, AttributeError, RecursionError) as error:
++        raise _problem() from error
++
++
++def _staged_here(run, original, local, folder, directory, stage):
++    current = _current_record(run, original, local)
++    if current.get("staging") != stage or current.get("pending") is not None:
++        raise _problem()
++    with root(run, current) as live, live.folder(stage["kind"]) as payload:
++        if not os.path.samestat(live.stat(), folder.stat()) or not os.path.samestat(payload.stat(), directory.stat()):
++            raise _problem()
++    return current
++
++
+ def save(run, record, kind, step, writer):
+-    """Write directly to the destination then publish a complete file and its local inventory."""
++    """Reopen the chosen placement and match our own intent before settling a publication."""
+     name = _step_name(step)
+-    with root(run, record) as folder, folder.folder(kind) as directory:
+-        temporary = ".save-" + uuid.uuid4().hex + ".tmp"
+-        with directory.open(temporary, "xb") as handle:
+-            identity = os.fstat(handle.fileno())
+-            journalled = False
++    with ExitStack() as stack:
++        with storage.transfer_lock:
++            key = _local_path(run)
++            if key in _writing:
++                raise _problem()
++            local = stack.enter_context(Folder.anchored(key))
++            record = _current_record(run, record, local)
++            folder = stack.enter_context(root(run, record))
++            directory = stack.enter_context(folder.folder(kind))
++            _finish(run, record, folder, expected_local=local)
++            if directory.lstat(name) is not None:
++                raise _problem()
++            temporary = ".save-" + uuid.uuid4().hex + ".tmp"
++            handle = stack.enter_context(directory.open(temporary, "xb"))
++            node = os.fstat(handle.fileno())
++            stage = {"kind": kind, "temporary": temporary, "identity": [node.st_dev, node.st_ino]}
++            record["staging"] = stage
++            try:
++                _write(run, record, expected_local=local)
++            except BaseException:
++                # A failed sync can leave the actual journal present. Only
++                # reclaim a pre-journal file when the unchanged placement proves
++                # it has no live operation. Otherwise keep the evidence.
++                with suppress(LabError, OSError):
++                    current = _current_record(run, record, local)
++                    if not current.get("staging") and not current.get("pending"):
++                        with root(run, current) as live, live.folder(kind) as payload:
++                            if (os.path.samestat(live.stat(), folder.stat())
++                                    and os.path.samestat(payload.stat(), directory.stat())):
++                                found = directory.lstat(temporary)
++                                if found is not None and os.path.samestat(found, node) and found.st_nlink == 1:
++                                    directory.unlink(temporary)
++                with suppress(LabError, OSError):
++                    stack.close()
++                raise
++            _writing.add(key)
++        published_intent = False
++        try:
++            writer(handle)
++            handle.flush()
++            os.fsync(handle.fileno())
+             with storage.transfer_lock:
+-                if run in _writing:
++                current = _staged_here(run, record, local, folder, directory, stage)
++                version = _version(os.fstat(handle.fileno()))
++                if directory.lstat(name) is not None or _version(directory.lstat(temporary)) != version:
+                     raise _problem()
+-                _finish(run, record, folder)
+-                record["staging"] = {"kind": kind, "temporary": temporary,
+-                                     "identity": [identity.st_dev, identity.st_ino]}
+-                _write(run, record)
+-                _writing.add(run)
+-            try:
+-                writer(handle)
+-                handle.flush()
+-                os.fsync(handle.fileno())
+-                with storage.transfer_lock, root(run, record):
+-                    record = load(run)
+-                    _finish(run, record, folder)
+-                    version = _version(os.fstat(handle.fileno()))
+-                    if directory.lstat(name) is not None or _version(directory.lstat(temporary)) != version:
+-                        raise _problem()
+-                    directory.fsync(strict=True)
+-                    record.pop("staging", None)
+-                    record["pending"] = {"kind": kind, "name": name, "op": "publish", "version": version,
+-                                         "temporary": temporary}
+-                    _write(run, record)
+-                    journalled = True
+-                    _finish(run, record, folder)
+-            finally:
+-                with storage.transfer_lock:
+-                    _writing.discard(run)
+-                    if not journalled:
+-                        # Recheck the journal and inode even when the write failed midway.
+-                        _finish(run, load(run), folder)
++                directory.fsync(strict=True)
++                current.pop("staging")
++                current["pending"] = {"kind": kind, "name": name, "op": "publish", "version": version,
++                                      "temporary": temporary}
++                # From this transition, failure can leave either version of
++                # the journal. Let ordinary anchored recovery decide which.
++                published_intent = True
++                _write(run, current, expected_local=local)
++                _finish(run, current, folder, expected_local=local)
++        except BaseException:
++            with storage.transfer_lock:
++                _writing.discard(key)
++                if not published_intent:
++                    with suppress(LabError, OSError):
++                        current = _staged_here(run, record, local, folder, directory, stage)
++                        _finish(run, current, folder, expected_local=local)
++            # The named reader context translates I/O errors after its yield.
++            # Close it before propagating the original save error.
++            with suppress(LabError, OSError):
++                stack.close()
++            raise
++        else:
++            with storage.transfer_lock:
++                _writing.discard(key)
+ 
+ 
+ def discard(run, record, kind, step):
+     """Remove precisely one recorded file, retaining a retryable intention across disk failure."""
++    name = _step_name(step)
++    expected = record["files"][kind].get(name)
+     with storage.transfer_lock, root(run, record) as folder:
++        record = _current_record(run, record)
++        if record["files"][kind].get(name) != expected or _local_path(run) in _writing:
++            raise _problem()
+         _finish(run, record, folder)
+-        name = _step_name(step)
+-        version = record["files"][kind].get(name)
+-        if version is not None:
+-            record["pending"] = {"op": "delete", "kind": kind, "name": name, "version": version}
++        if record["files"][kind].get(name) != expected:
++            raise _problem()
++        if expected is not None:
++            record["pending"] = {"op": "delete", "kind": kind, "name": name, "version": expected}
+             _write(run, record)
+             _finish(run, record, folder)
+ 
+diff --git a/server/modellab/training/retention_publication.py b/server/modellab/training/retention_publication.py
+new file mode 100644
+index 0000000..6761a3e
+--- /dev/null
++++ b/server/modellab/training/retention_publication.py
+@@ -0,0 +1,411 @@
++"""Record native local GPT publications and recognise only their exact current files."""
++import ctypes
++import errno
++import hashlib
++import json
++import os
++import re
++import sys
++import uuid
++from contextlib import ExitStack, contextmanager, nullcontext, suppress
++from pathlib import Path
++
++from modellab import retention_admission, storage
++from modellab.downloads.safefs import BY_DESCRIPTOR, Folder, UnsafeFile
++from modellab.errors import LabError
++from modellab.training.checkpoint_retention import SaveIdentity
++from modellab.training.lesson import is_training_lesson
++
++_METADATA = ".checkpoint-retention"
++_FORMATS = {"checkpoint": "checkpoints", "snapshot": "snapshots"}
++
++
++def _node(stat):
++    return [stat.st_dev, stat.st_ino]
++
++
++def _version(stat):
++    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
++
++
++def _validate(run, format, step):
++    if (not re.fullmatch(r"[0-9a-f]{12}", run.name) or run.parent.name != "runs"
++            or format not in _FORMATS or type(step) is not int or not 0 <= step < 10**18):
++        raise ValueError("Invalid saved step identity")
++
++
++def _catalogue(run):
++    path = run.parent.parent.absolute()
++    # Only Darwin's canonical operating-system aliases are accepted as roots.
++    if sys.platform == "darwin" and len(path.parts) > 1 and path.parts[1] in ("tmp", "var"):
++        alias = Path("/") / path.parts[1]
++        canonical = Path("/private") / path.parts[1]
++        if alias.is_symlink() and alias.resolve() == canonical:
++            path = canonical.joinpath(*path.parts[2:])
++    return path
++
++
++def managed(run):
++    """Find complete or partial retention enrolment evidence on the named catalogue."""
++    for name in (".retention-enrolment", ".retention-admission"):
++        try:
++            (_catalogue(run) / name).lstat()
++        except FileNotFoundError:
++            continue
++        return True
++    return False
++
++
++def supported(run: Path) -> bool:
++    """Check whether the anchored catalogue supports local ownership records."""
++    if not BY_DESCRIPTOR:
++        return False
++    with Folder.anchored(_catalogue(run)) as root:
++        try:
++            retention_admission._require_local(root)
++        except retention_admission.AdmissionUnavailable:
++            return False
++    return True
++
++
++def _same_device(folders):
++    device = folders[0].stat().st_dev
++    if any(folder.stat().st_dev != device for folder in folders[1:]):
++        raise UnsafeFile("Checkpoint storage crosses a filesystem boundary")
++
++
++def _read_unchanged(folder, name, limit):
++    with folder.open(name, "rb") as stream:
++        node = os.fstat(stream.fileno())
++        if node.st_size > limit:
++            raise ValueError(f"{name} exceeds the size limit")
++        raw = stream.read(node.st_size + 1)
++        if len(raw) != node.st_size:
++            raise UnsafeFile(f"{name} changed during publication")
++
++        def unique(pairs):
++            result = dict(pairs)
++            if len(result) != len(pairs):
++                raise ValueError(f"Repeated field in {name}")
++            return result
++
++        value = json.loads(raw, object_pairs_hook=unique)
++        version = _version(node)
++        _require_entry(folder, name, stream, version)
++        return value, version
++
++
++def _require_entry(folder, name, stream, version):
++    entry = folder.lstat(name)
++    current = os.fstat(stream.fileno())
++    if (entry is None or entry.st_nlink != 1 or current.st_nlink != 1
++            or _version(entry) != version or _version(current) != version):
++        raise UnsafeFile(f"{name} changed during publication")
++
++
++def _require_config(local):
++    record, version = _read_unchanged(local, "config.json", 4 * 1024**2)
++    config = record["config"]
++    if (record["id"] != local.path.name or record["kind"] != "gpt" or is_training_lesson(config) or "tiny_laboratory" in config
++            or config.get("checkpoint_location_id", "local") != "local"):
++        raise UnsafeFile("This run does not have an ordinary local GPT destination")
++    return version
++
++
++@contextmanager
++def _folders(run, format, *, create=False, require_capability=True):
++    with (Folder.anchored(_catalogue(run)) as root, root.folder("runs") as runs, runs.folder(run.name) as local):
++        if require_capability:
++            retention_admission._require_local(root)
++        _same_device((root, runs, local))
++        config = _require_config(local)
++        with local.folder(_FORMATS[format], create=create) as payload:
++            _same_device((root, payload))
++            yield (root, runs, local, payload), config
++
++
++def _sync_directory(folder):
++    # Folder.fsync(strict=True) tolerates unsupported directory sync for older
++    # storage callers. A managed ownership record requires positive durability.
++    os.fsync(folder._fd)
++
++
++def _read(folder, name):
++    return _read_unchanged(folder, name, 2048)[0]
++
++
++def _same(left, right):
++    # A JSON boolean or float must not compare equal to an integer anchor.
++    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
++
++
++@contextmanager
++def _receipts(folders, *, create):
++    root, runs, local, _ = folders
++    fresh = False
++    if create:
++        try:
++            local.mkdir(_METADATA)
++        except FileExistsError:
++            pass
++        else:
++            fresh = True
++    with local.folder(_METADATA) as metadata:
++        _same_device((root, metadata))
++        if fresh:
++            metadata.mkdir("receipts")
++        with metadata.folder("receipts") as receipts:
++            _same_device((root, receipts))
++            anchors = [_node(d.stat()) for d in (root, runs, local, metadata, receipts)]
++            if fresh:
++                owner = uuid.uuid4().hex
++                seal = {"version": 1, "run_id": local.path.name, "owner": owner, "anchors": anchors}
++                metadata.write("owner.json", json.dumps(seal).encode(), durable=True, strict=True)
++            if create:
++                for directory in (metadata, local, runs, root):
++                    _sync_directory(directory)
++            seal = _read(metadata, "owner.json")
++            owner = seal.get("owner") if isinstance(seal, dict) else None
++            if not isinstance(owner, str) or not re.fullmatch(r"[0-9a-f]{32}", owner) or not _same(
++                seal, {"version": 1, "run_id": local.path.name, "owner": owner, "anchors": anchors}
++            ):
++                raise ValueError("The local checkpoint ownership record has changed")
++            yield receipts, owner
++
++
++def _receipt(identity, payload, owner):
++    return {"version": 1, "owner": owner, "folder": _node(payload.stat()), **identity.model_dump(mode="json")}
++
++
++def registered_local(run: Path, format: str, step: int) -> SaveIdentity | None:
++    """Observe ownership read-only. Missing, restored or uncertain files have no identity here."""
++    _validate(run, format, step)
++    try:
++        with (storage.transfer_lock, _folders(run, format) as (folders, config),
++              _receipts(folders, create=False) as pair):
++            storage.require_local(run)
++            receipts, owner = pair
++            payload = folders[-1]
++            with payload.open(f"step_{step}.pt", "rb") as file:
++                identity = SaveIdentity(run_id=run.name, format=format, step=step, version=_version(os.fstat(file.fileno())))
++                if receipts.lstat(f"{format}-{step}.pending") is not None:
++                    return None
++                record = _read(receipts, f"{format}-{step}.json")
++                proof = _read(receipts, f"{format}-{step}.settled")
++                if (not _same(record, _receipt(identity, payload, owner)) or proof != _digest(record)
++                        or receipts.lstat(f"{format}-{step}.pending") is not None):
++                    return None
++                _require_entry(payload, f"step_{step}.pt", file, identity.version)
++                with (_folders(run, format) as (current, current_config),
++                      _receipts(current, create=False) as (latest, token)):
++                    if (token == owner and os.path.samestat(latest.stat(), receipts.stat())
++                            and all(os.path.samestat(a.stat(), b.stat()) for a, b in zip(folders, current, strict=True))
++                            and current_config == config
++                            and latest.lstat(f"{format}-{step}.pending") is None):
++                        _require_entry(payload, f"step_{step}.pt", file, identity.version)
++                        return identity
++    except (retention_admission.AdmissionUnavailable, LabError, OSError, ValueError, KeyError, TypeError, RecursionError):
++        pass
++    return None
++
++
++def _digest(record):
++    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
++
++
++def _write_registration(receipts, leaf, record):
++    digest = _digest(record)
++    for suffix, value in ((".pending", digest), (".json", record), (".settled", digest)):
++        receipts.write(leaf + suffix, json.dumps(value).encode(), durable=True, strict=True)
++        _sync_directory(receipts)
++    # Only successful flushes of all three records can reach this retirement.
++    # An interrupted unlink can bring back the pending marker after a restart,
++    # which is conservative. Its absence proves every required flush finished.
++    receipts.unlink(leaf + ".pending")
++
++
++def reconcile_local(run: Path, format: str, step: int) -> SaveIdentity | None:
++    """Offline explicit settlement of one authored receipt. Never infer authorship from the file."""
++    _validate(run, format, step)
++    leaf = f"{format}-{step}"
++    with retention_admission.owner(_catalogue(run)) as owner, owner.exclusive(), storage.transfer_lock:
++        storage.require_local(run)
++        with _folders(run, format) as (folders, _), _receipts(folders, create=False) as (receipts, nonce):
++            payload = folders[-1]
++            name = f"step_{step}.pt"
++            with _publication_lock(payload), payload.open(name, "rb") as stream:
++                identity = SaveIdentity(run_id=run.name, format=format, step=step, version=_version(os.fstat(stream.fileno())))
++                record = _receipt(identity, payload, nonce)
++                if receipts.lstat(leaf + ".pending") is None:
++                    return registered_local(run, format, step)
++                if _read(receipts, leaf + ".pending") != _digest(record) or not _same(_read(receipts, leaf + ".json"), record):
++                    return None
++                os.fsync(stream.fileno())
++                _sync_directory(payload)
++                with _receipts(folders, create=True) as (current, token):
++                    if token != nonce or not os.path.samestat(current.stat(), receipts.stat()):
++                        return None
++                    _require_entry(payload, name, stream, identity.version)
++                    _write_registration(current, leaf, record)
++                return identity if registered_local(run, format, step) == identity else None
++
++
++def _exchange(staging, incoming, payload, name):
++    """Atomically install new bytes and preserve whatever occupied the previous name."""
++    libc = ctypes.CDLL(None, use_errno=True)
++    api = "renameatx_np" if sys.platform == "darwin" else "renameat2"
++    swap = getattr(libc, api, None)
++    if swap is None:
++        raise OSError(errno.ENOTSUP, "An atomic exchange is unavailable")
++    if swap(staging._fd, os.fsencode(incoming), payload._fd, os.fsencode(name), 2):
++        code = ctypes.get_errno()
++        raise OSError(code, os.strerror(code))
++
++
++def _install(staging, temporary, payload, name, stream, expected, written):
++    if expected is None:
++        staging.rename_exclusive(temporary, payload, name)
++        return
++    # An exchange preserves the displaced occupant in the private folder even
++    # if it changed between the open of the prior save and the rename.
++    with payload.open(name, "rb") as prior:
++        _require_entry(payload, name, prior, expected.version)
++        _exchange(staging, temporary, payload, name)
++        displaced = staging.lstat(temporary)
++        target = payload.lstat(name)
++        own_target = target is not None and _version(target)[:4] == written[:4] and target.st_nlink == 1
++        own_prior = (displaced is not None and _version(displaced)[:4] == expected.version[:4]
++                     and os.path.samestat(displaced, os.fstat(prior.fileno())) and displaced.st_nlink == 1)
++        if not own_target or not own_prior:
++            # Only swap back when the canonical entry still holds our publication.
++            # Any other occupant stays at its current name for inspection.
++            if displaced is not None and own_target:
++                with suppress(UnsafeFile):
++                    _require_entry(payload, name, stream, _version(target))
++                    _exchange(staging, temporary, payload, name)
++            _sync_directory(payload)
++            _sync_directory(staging)
++            raise UnsafeFile("Unexpected saved files were preserved during publication")
++        _sync_directory(payload)
++        _sync_directory(staging)
++        displaced_version = _version(displaced)
++        _require_entry(staging, temporary, prior, displaced_version)
++        return displaced_version
++
++
++@contextmanager
++def _publication_lock(folder):
++    # Even before process enrolment, every receipt-issuing local publisher
++    # serialises its short installation under this real payload directory.
++    import fcntl
++    fcntl.flock(folder._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
++    try:
++        yield
++    finally:
++        fcntl.flock(folder._fd, fcntl.LOCK_UN)
++
++
++def _discard_private(local, private, staging, temporary, created):
++    entry = local.lstat(private)
++    if entry is None or not os.path.samestat(entry, staging.stat()):
++        return
++    entry = staging.lstat(temporary)
++    if entry is not None and _node(entry) == created and entry.st_nlink == 1:
++        staging.unlink(temporary)
++    local.remove_folder_if_empty(private)
++
++
++def _require_current_location(run, folders, config, current, current_config, private, staging):
++    storage.require_local(run)
++    stage = current[-2].lstat(private)
++    if (not all(os.path.samestat(a.stat(), b.stat()) for a, b in zip(folders, current, strict=True))
++            or current_config != config or stage is None or not os.path.samestat(stage, staging.stat())):
++        raise UnsafeFile("The saved-step location changed during publication")
++
++
++def publish_local(run: Path, format: str, step: int, writer, *, expected: SaveIdentity | None = None,
++                  register=True) -> SaveIdentity | None:
++    """Write outside the mutation lock, install this inode and settle its ownership."""
++    _validate(run, format, step)
++    name = f"step_{step}.pt"
++    private = ".publish-" + uuid.uuid4().hex
++    temporary = "incoming"
++    with ExitStack() as stack:
++        with storage.transfer_lock:
++            storage.require_local(run)
++            folders, config = stack.enter_context(_folders(run, format, create=True, require_capability=register))
++            root, _, local, payload = folders
++            if expected is not None:
++                if managed(run) or registered_local(run, format, step) != expected:
++                    raise UnsafeFile("The requested rerun cannot replace this saved step")
++            elif payload.lstat(name) is not None:
++                raise FileExistsError(name)
++            if not register and managed(run):
++                raise UnsafeFile("This managed destination requires supported storage")
++            # Archive recursively copies the two payload trees. An in-flight or
++            # disputed staging entry is private to the local run alongside them.
++            local.mkdir(private)
++            staging = stack.enter_context(local.folder(private))
++            _same_device((root, staging))
++            try:
++                stream = stack.enter_context(staging.open(temporary, "xb"))
++            except OSError:
++                entry = local.lstat(private)
++                if entry is not None and os.path.samestat(entry, staging.stat()):
++                    local.remove_folder_if_empty(private)
++                raise
++            created = _node(os.fstat(stream.fileno()))
++        try:
++            writer(stream if register else staging.path / temporary)
++            stream.flush()
++            os.fsync(stream.fileno())
++            guard = _publication_lock(payload) if register else nullcontext()
++            with (storage.transfer_lock, guard,
++                  _folders(run, format, require_capability=register) as (current, current_config)):
++                _require_current_location(run, folders, config, current, current_config, private, staging)
++                written = _version(os.fstat(stream.fileno()))
++                _require_entry(staging, temporary, stream, written)
++                if expected is not None:
++                    status, _ = _read_unchanged(local, "status.json", 256 * 1024)
++                    if (status.get("status") != "finished" or managed(run)
++                            or registered_local(run, format, step) != expected):
++                        raise UnsafeFile("The requested rerun no longer identifies the previous save")
++                    # The directory holding any displaced prior save must survive the swap.
++                    _sync_directory(local)
++                    _sync_directory(staging)
++                if not register and managed(run):
++                    raise UnsafeFile("This managed destination requires supported storage")
++                displaced = _install(staging, temporary, payload, name, stream, expected, written)
++                if not register:
++                    return None
++                _sync_directory(payload)
++                version = _version(os.fstat(stream.fileno()))
++                _require_entry(payload, name, stream, version)
++                if version[:4] != written[:4]:
++                    raise UnsafeFile("The published file differs from the file written")
++                identity = SaveIdentity(run_id=run.name, format=format, step=step, version=version)
++                registered = None
++                try:
++                    with _receipts(folders, create=True) as (receipts, owner):
++                        record = _receipt(identity, payload, owner)
++                        leaf = f"{format}-{step}"
++                        _write_registration(receipts, leaf, record)
++                    if registered_local(run, format, step) == identity:
++                        registered = identity
++                except (OSError, ValueError, RecursionError):
++                    pass
++                if displaced is not None:
++                    # Keep the old authored inode through all directory syncs. Only
++                    # retire it once the intended replacement still occupies its name.
++                    with _folders(run, format) as (latest, latest_config):
++                        _require_current_location(run, folders, config, latest, latest_config, private, staging)
++                        entry = staging.lstat(temporary)
++                        _require_entry(payload, name, stream, version)
++                        if entry is not None and entry.st_nlink == 1 and _version(entry) == displaced:
++                            with suppress(OSError):
++                                staging.unlink(temporary)
++                return registered
++        finally:
++            # A cleanup failure must not hide the writer's ENOSPC or EDQUOT.
++            with storage.transfer_lock, suppress(OSError):
++                _discard_private(local, private, staging, temporary, created)
+diff --git a/server/modellab/training/runs.py b/server/modellab/training/runs.py
+index e78ae18..f6a42ce 100644
+--- a/server/modellab/training/runs.py
++++ b/server/modellab/training/runs.py
+@@ -36,7 +36,7 @@ from pathlib import Path
+ from typing import Literal, get_args
+ 
+ from modellab import locations, storage
+-from modellab.downloads.safefs import Folder
++from modellab.downloads.safefs import BY_DESCRIPTOR, Folder
+ from modellab.training import placed_weights
+ from modellab.errors import LabError
+ from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
+@@ -797,6 +797,45 @@ class RunStore:
+         writer(temporary)
+         temporary.replace(path)
+ 
++    def publish_gpt_step(self, run: RunInfo, format: str, step: int, writer, *, retrain_finished=False):
++        """Issue local ownership only for a new ordinary native GPT publication."""
++        from modellab.training import retention_publication as publication
++        from modellab.training.lesson import is_training_lesson
++
++        directory = self._run_dir(run.id)
++
++        def reopen():
++            return Folder.anchored(self.root.parent.resolve() / "runs" / run.id)
++
++        with storage.transfer_lock:
++            storage.require_local(directory)
++            if BY_DESCRIPTOR:
++                with reopen() as local, _status_lock:
++                    stored, status = _inspect_metadata(local, reopen)
++            else:
++                stored, status = self._stored(run.id)
++            config = stored["config"]
++            if (stored["id"] != run.id or stored["kind"] != run.kind
++                    or config.get("checkpoint_location_id", "local") != run.config.get("checkpoint_location_id", "local")):
++                raise LabError("placed_weights_changed", "The saved step's configured destination changed.", status=409)
++            if "tiny_laboratory" in config:
++                from modellab.tiny import journal
++
++                raise journal.problem("A Tiny model laboratory save needs its recorded operation.")
++            ordinary_local = (run.kind == "gpt" and not is_training_lesson(config)
++                              and config.get("checkpoint_location_id", "local") == "local")
++            if ordinary_local:
++                capable = publication.supported(directory)
++                if not capable and publication.managed(directory):
++                    raise LabError("retention_unavailable", "This managed destination cannot safely publish a checkpoint.",
++                                   "Reconnect the original supported storage.", status=409)
++                expected = None
++                if capable and retrain_finished and run.status == status.get("status") == "finished":
++                    expected = publication.registered_local(directory, format, step)
++        if ordinary_local and BY_DESCRIPTOR:
++            return publication.publish_local(directory, format, step, writer, expected=expected, register=capable)
++        return self.save_step(run.id, format + "s", step, writer)
++
+     def discard_snapshot(self, run_id: str, step: int):
+         """Remove only this run's snapshot for the given step."""
+         if placed := self._placement(run_id):
+diff --git a/server/tests/test_hardware.py b/server/tests/test_hardware.py
+index dfd6971..a62ad26 100644
+--- a/server/tests/test_hardware.py
++++ b/server/tests/test_hardware.py
+@@ -932,13 +932,18 @@ def test_local_checkpoint_save_preserves_a_system_quota_error(lab, monkeypatch):
+         def write(self, data):
+             raise OSError(errno.EDQUOT, "Disk quota exceeded")
+ 
+-    original = Path.open
+-    def quota_at_checkpoint(path, mode="r", *args, **kwargs):
+-        if path.name == ".step_1.pt.tmp" and "w" in mode:
+-            return QuotaFile()
+-        return original(path, mode, *args, **kwargs)
++    from modellab.training import loop
++
++    save_tensors = loop._save_tensors
++
++    def quota_at_checkpoint(checkpoint, target):
++        if checkpoint["step"] == 1:
++            with QuotaFile() as quota:
++                save_tensors(checkpoint, quota)
++        else:
++            save_tensors(checkpoint, target)
+ 
+-    monkeypatch.setattr(Path, "open", quota_at_checkpoint)
++    monkeypatch.setattr(loop, "_save_tensors", quota_at_checkpoint)
+     run = start(lab, sample_config(lab, steps=1, checkpoint_interval=1))
+     ended = wait_for_status(lab.client, run["id"], "stopped", "failed", "finished")
+     assert ended["status"] == "stopped" and "quota" in ended["error"]["message"]
+diff --git a/server/tests/test_initial_checkpoint.py b/server/tests/test_initial_checkpoint.py
+index 89b54a6..81592fa 100644
+--- a/server/tests/test_initial_checkpoint.py
++++ b/server/tests/test_initial_checkpoint.py
+@@ -1,6 +1,7 @@
+ """A GPT's true starting weights can be inspected and continued before any update."""
+ 
+ import errno
++from pathlib import Path
+ import threading
+ from dataclasses import replace
+ 
+@@ -239,10 +240,10 @@ def test_initial_disk_full_leaves_no_file_or_metric(lab, tmp_path, monkeypatch,
+ 
+     def fail_partial(checkpoint, target):
+         assert checkpoint["step"] == 0
+-        if placed:
+-            target.write(b"unfinished weights")
+-        else:
++        if isinstance(target, Path):
+             target.write_bytes(b"unfinished weights")
++        else:
++            target.write(b"unfinished weights")
+         raise OSError(errno.ENOSPC, "No space left on device")
+ 
+     monkeypatch.setattr(loop, "_save_tensors", fail_partial)
+diff --git a/server/tests/test_one_step.py b/server/tests/test_one_step.py
+index a3d878a..8f53b14 100644
+--- a/server/tests/test_one_step.py
++++ b/server/tests/test_one_step.py
+@@ -33,7 +33,7 @@ CONFIG = {
+ }
+ 
+ 
+-def train_by_hand(lab, resume: tuple[dict, int] | None = None, **change) -> dict:
++def train_by_hand(lab, resume: tuple[dict, int] | None = None, *, stop_after=None, **change) -> dict:
+     """A tiny GPT trained by the loop itself on the whole sample (the inputs the worker
+     would prepare), with `change` made to `CONFIG`: its id, config, each step's loss
+     and its store. With `resume`, (a run this made, a checkpoint step), that run is
+@@ -58,7 +58,7 @@ def train_by_hand(lab, resume: tuple[dict, int] | None = None, **change) -> dict
+         device="cpu",
+         report=lambda row: (store.append_metric(stored.id, row), rows.append(row)),
+         wait_if_paused=lambda: None,
+-        should_stop=lambda: False,
++        should_stop=lambda: stop_after is not None and store.get(stored.id, measure=False).step >= stop_after,
+         resume_step=resume[1] if resume else None,
+     )
+     train_gpt(ctx)
+@@ -271,7 +271,7 @@ def test_a_fresh_model_learns_from_one_step(trained_lab, run):
+ 
+ def test_with_dropout_the_sandbox_matches_legacy_continue_and_repeats_exactly(trained_lab):
+     # The sandbox starts a fresh dropout stream, as Continue did for older saves.
+-    trained = train_by_hand(trained_lab, dropout=0.2, steps=2, checkpoint_interval=1, snapshot_interval=0)
++    trained = train_by_hand(trained_lab, dropout=0.2, steps=2, checkpoint_interval=1, snapshot_interval=0, stop_after=1)
+     body = {"step": 1, "steps": 1, "weight": {"parameter": "blocks.0.mlp.fc.weight", "index": [1, 1]}}
+     first = ok(trained_lab, trained["id"], **body)
+ 
+diff --git a/server/tests/test_retention_admission.py b/server/tests/test_retention_admission.py
+new file mode 100644
+index 0000000..18bf642
+--- /dev/null
++++ b/server/tests/test_retention_admission.py
+@@ -0,0 +1,489 @@
++"""All participants use disposable catalogues. No lab service is started here."""
++
++import os
++import select
++import signal
++import subprocess
++import sys
++from contextlib import contextmanager, suppress
++from pathlib import Path
++from tempfile import TemporaryDirectory
++
++import pytest
++
++from modellab import retention_admission as admission
++
++
++def _environment():
++    return {**os.environ, "PYTHONPATH": str(Path(admission.__file__).resolve().parents[1])}
++
++
++@contextmanager
++def _peer(root, role):
++    process = subprocess.Popen(
++        [sys.executable, "-u", __file__, str(root), role],
++        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=_environment(),
++    )
++    try:
++        assert select.select([process.stdout], [], [], 10)[0], "peer admission timed out"
++        yield process.stdout.readline().strip(), process
++    finally:
++        if process.poll() is None:
++            process.kill()
++        process.wait(timeout=10)
++        process.stdout.close()
++        process.stdin.close()
++
++
++def _try(root, role):
++    with _peer(root, role) as (status, _):
++        return status
++
++
++@pytest.fixture
++def catalogue(tmp_path):
++    if sys.platform not in {"darwin", "linux"}:
++        pytest.skip("Real flock tests require Darwin or Linux")
++    # A container may keep its ordinary pytest directory on an overlay. Linux
++    # tmpfs is one of the local filesystems admitted by this primitive.
++    temp_parent = Path("/dev/shm") if sys.platform == "linux" else tmp_path
++    with TemporaryDirectory(dir=temp_parent if temp_parent.is_dir() else tmp_path) as folder:
++        root = Path(folder).resolve() / "catalogue"
++        root.mkdir()
++        yield root
++
++
++def test_independent_readers_and_writer_exclusion(catalogue):
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host:
++        assert _try(catalogue, "owner") == "busy"
++        with _peer(catalogue, "reader") as (first, normal):
++            with _peer(catalogue, "reader") as (second, abrupt):
++                assert (first, second) == ("held", "held")
++                with pytest.raises(admission.AdmissionBusy):
++                    host.exclusive()
++                normal.stdin.close()
++                assert normal.wait(timeout=10) == 0
++                with pytest.raises(admission.AdmissionBusy):
++                    host.exclusive()
++                assert _try(catalogue, "owner") == "busy"
++                abrupt.kill()
++                abrupt.wait(timeout=10)
++        with host.exclusive():
++            assert _try(catalogue, "reader") == "busy"
++            with pytest.raises(admission.AdmissionBusy):
++                host.exclusive()
++        assert _try(catalogue, "reader") == "held"
++    assert _try(catalogue, "owner") == "held"
++
++
++def test_nested_independent_scopes_and_owner_close(catalogue):
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host:
++        with pytest.raises(admission.AdmissionBusy):
++            admission.owner(catalogue)
++        with admission.reader(catalogue):
++            with admission.reader(catalogue) as inner:
++                inner.close()
++                inner.close()
++            with pytest.raises(admission.AdmissionBusy):
++                host.exclusive()
++        with host.exclusive():
++            host.close()
++            host.close()
++            with pytest.raises(admission.AdmissionUnavailable):
++                host.exclusive()
++            assert _try(catalogue, "owner") == "busy"
++            assert _try(catalogue, "reader") == "busy"
++        assert _try(catalogue, "owner") == "held"
++
++
++def test_abrupt_owner_exit_releases_ownership(catalogue):
++    admission.enrol(catalogue)
++    with _peer(catalogue, "owner") as (status, process):
++        assert status == "held"
++        with pytest.raises(admission.AdmissionBusy):
++            admission.owner(catalogue)
++        process.kill()
++        process.wait(timeout=10)
++    with admission.owner(catalogue) as owner, owner.exclusive():
++        assert _try(catalogue, "reader") == "busy"
++
++
++def _files(root):
++    metadata = root / ".retention-admission"
++    return metadata, metadata / "host-owner", metadata / "external-readers"
++
++
++def test_enrolment_preserves_checkpoints_and_identities(catalogue):
++    from modellab.reset_data import COLLECTIONS
++
++    checkpoint = catalogue / "runs" / "example" / "checkpoints" / "step_2.pt"
++    checkpoint.parent.mkdir(parents=True)
++    checkpoint.write_bytes(b"keep this exact file")
++    original = checkpoint.stat()
++    metadata, host, readers = _files(catalogue)
++    record = catalogue / ".retention-enrolment"
++    assert record.name not in COLLECTIONS
++    assert metadata.name not in COLLECTIONS
++    for role in ("owner", "reader"):
++        assert _try(catalogue, role) == "unavailable"
++    assert set(catalogue.iterdir()) == {checkpoint.parents[2]}
++    admission.enrol(catalogue)
++    identities = [path.stat().st_ino for path in (metadata, host, readers, record)]
++    with admission.owner(catalogue) as owner, owner.exclusive():
++        admission.enrol(catalogue)
++        assert _try(catalogue, "owner") == "busy"
++    assert set(catalogue.iterdir()) == {checkpoint.parents[2], metadata, record}
++    assert set(metadata.iterdir()) == {host, readers}
++    assert identities == [path.stat().st_ino for path in (metadata, host, readers, record)]
++    assert checkpoint.read_bytes() == b"keep this exact file"
++    after = checkpoint.stat()
++    assert (after.st_ino, after.st_ctime_ns) == (original.st_ino, original.st_ctime_ns)
++
++
++def test_missing_metadata_cannot_split_an_occupied_catalogue(catalogue):
++    admission.enrol(catalogue)
++    metadata, _, _ = _files(catalogue)
++    with _peer(catalogue, "reader") as (status, peer):
++        assert status == "held"
++        metadata.rename(catalogue / "moved-aside")
++        assert _try(catalogue, "enrol") == "unavailable"
++        assert _try(catalogue, "owner") == "unavailable"
++        assert not metadata.exists()
++        (catalogue / "moved-aside").rename(metadata)
++        with admission.owner(catalogue) as host, pytest.raises(admission.AdmissionBusy):
++            host.exclusive()
++        assert peer.poll() is None
++
++
++def test_missing_root_record_cannot_be_reissued_over_live_metadata(catalogue):
++    admission.enrol(catalogue)
++    record = catalogue / ".retention-enrolment"
++    with admission.reader(catalogue):
++        record.rename(catalogue / "moved-record")
++        assert _try(catalogue, "enrol") == "unavailable"
++        assert _try(catalogue, "owner") == "unavailable"
++        assert not record.exists()
++
++
++def test_interrupted_after_root_record_creation_leaves_catalogue_unavailable(catalogue):
++    (catalogue / ".retention-enrolment").touch()
++    assert _try(catalogue, "enrol") == "unavailable"
++    assert _try(catalogue, "reader") == "unavailable"
++    assert not _files(catalogue)[0].exists()
++
++
++def test_nested_same_handle_keeps_outer_scope(catalogue):
++    admission.enrol(catalogue)
++    with admission.reader(catalogue) as outer, admission.owner(catalogue) as host:
++        with outer:
++            pass
++        with pytest.raises(admission.AdmissionBusy):
++            host.exclusive()
++
++
++@pytest.mark.parametrize("part", ["root", "metadata", "enrolment", "host-owner", "external-readers"])
++def test_replaced_anchor_refuses_existing_host(catalogue, part):
++    admission.enrol(catalogue)
++    metadata, _, _ = _files(catalogue)
++    targets = {"root": catalogue, "metadata": metadata, "enrolment": catalogue / ".retention-enrolment"}
++    target = targets.get(part, metadata / part)
++    previous = target.with_name(target.name + "-old")
++    with admission.owner(catalogue) as host:
++        target.rename(previous)
++        if previous.is_dir():
++            target.mkdir()
++        else:
++            target.write_bytes(previous.read_bytes())
++        with pytest.raises(admission.AdmissionUnavailable):
++            host.exclusive()
++        assert _try(catalogue, "owner") == "unavailable"
++        assert _try(catalogue, "reader") == "unavailable"
++        if previous.is_file():
++            with pytest.raises(admission.AdmissionUnavailable):
++                admission.enrol(catalogue)
++        host.close()
++        host.close()
++
++
++@pytest.mark.parametrize("kind", ["symlink", "hardlink", "fifo", "directory"])
++def test_hostile_lock_entry_refused_without_following(catalogue, kind):
++    admission.enrol(catalogue)
++    _, _, readers = _files(catalogue)
++    victim = catalogue / "untouched"
++    victim.write_text("keep")
++    readers.rename(readers.with_suffix(".saved"))
++    if kind == "symlink":
++        readers.symlink_to(victim)
++    elif kind == "hardlink":
++        os.link(victim, readers)
++    elif kind == "fifo":
++        os.mkfifo(readers)
++    else:
++        readers.mkdir()
++    assert _try(catalogue, "reader") == "unavailable"
++    assert _try(catalogue, "owner") == "unavailable"
++    assert victim.read_text() == "keep"
++
++
++def test_replacement_during_flock_refuses_and_releases_original(catalogue, monkeypatch):
++    import fcntl
++
++    admission.enrol(catalogue)
++    _, host, _ = _files(catalogue)
++    original = host.with_suffix(".original")
++    lock = fcntl.flock
++
++    def replace_after_lock(file, flags):
++        lock(file, flags)
++        host.rename(original)
++        host.write_bytes(original.read_bytes())
++
++    with monkeypatch.context() as patch:
++        patch.setattr(fcntl, "flock", replace_after_lock)
++        with pytest.raises(admission.AdmissionUnavailable):
++            admission.owner(catalogue)
++    assert _try(catalogue, "owner") == "unavailable"
++    original.replace(host)
++    assert _try(catalogue, "owner") == "held"
++
++
++def test_catalogue_and_metadata_links_are_refused(catalogue):
++    admission.enrol(catalogue)
++    alias = catalogue.with_name("alias")
++    alias.symlink_to(catalogue, target_is_directory=True)
++    with admission.owner(catalogue):
++        assert _try(alias, "owner") == "unavailable"
++        alias.unlink()
++        alias.symlink_to(catalogue.parent, target_is_directory=True)
++        assert _try(alias / catalogue.name, "reader") == "unavailable"
++        # A real alternative spelling of the same directory shares its lock.
++        alias_root = Path("//" + str(catalogue).lstrip("/"))
++        assert catalogue.samefile(alias_root)
++        assert _try(alias_root, "owner") == "busy"
++        metadata, _, _ = _files(catalogue)
++        elsewhere = metadata.with_name("elsewhere")
++        metadata.rename(elsewhere)
++        metadata.symlink_to(elsewhere, target_is_directory=True)
++        assert _try(catalogue, "reader") == "unavailable"
++        with pytest.raises(admission.AdmissionUnavailable):
++            admission.enrol(catalogue)
++
++
++def test_partial_first_enrolment_is_never_silently_repaired(catalogue):
++    metadata, host, readers = _files(catalogue)
++    metadata.mkdir()
++    host.touch()
++    for incomplete in (True, False):
++        if not incomplete:
++            readers.touch()  # both names exist but the creator never sealed them
++        with pytest.raises(admission.AdmissionUnavailable):
++            admission.enrol(catalogue)
++        assert _try(catalogue, "reader") == "unavailable"
++        assert _try(catalogue, "owner") == "unavailable"
++        assert host.read_bytes() == b""
++        assert readers.exists() is (not incomplete)
++
++
++def test_concurrent_attach_during_first_enrolment(catalogue, monkeypatch):
++    from modellab.downloads.safefs import Folder
++
++    original = Folder.open
++    called = []
++
++    def before_second_file(self, name, mode, **keywords):
++        if name == "external-readers" and mode == "xb":
++            # Independent OS processes arrive after the owner file was created.
++            called.append(True)
++            assert _try(catalogue, "owner") == "unavailable"
++            assert _try(catalogue, "enrol") == "unavailable"
++        return original(self, name, mode, **keywords)
++
++    monkeypatch.setattr(Folder, "open", before_second_file)
++    admission.enrol(catalogue)
++    assert called == [True]
++    assert _try(catalogue, "owner") == "held"
++
++
++def test_refused_admissions_and_repeated_close_do_not_leak(catalogue):
++    import psutil
++
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host, admission.reader(catalogue):
++        before = psutil.Process().num_fds()
++        for _ in range(20):
++            with pytest.raises(admission.AdmissionBusy):
++                host.exclusive()
++            with pytest.raises(admission.AdmissionBusy):
++                admission.owner(catalogue)
++            nested = admission.reader(catalogue)
++            nested.close()
++            nested.close()
++        assert psutil.Process().num_fds() == before
++        _files(catalogue)[2].unlink()
++        for _ in range(20):
++            with pytest.raises(admission.AdmissionUnavailable):
++                admission.reader(catalogue)
++        assert psutil.Process().num_fds() == before
++
++
++def _fork_helper(root, role):
++    # Give the outer watchdog a group containing only this disposable family.
++    process = subprocess.Popen(
++        [sys.executable, "-u", __file__, str(root), role], start_new_session=True,
++        env=_environment(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
++    )
++    try:
++        output, errors = process.communicate(timeout=15)
++        assert process.returncode == 0, errors
++        return output.strip()
++    except BaseException:
++        with suppress(ProcessLookupError):
++            os.killpg(process.pid, signal.SIGKILL)
++        raise
++    finally:
++        process.wait(timeout=5)
++        process.stdout.close()
++        process.stderr.close()
++
++
++def test_fork_child_cannot_use_inherited_owner_or_extend_leases(catalogue):
++    _fork_helper(catalogue, "fork")
++
++
++def test_stalled_child_fork_hook_is_terminated_and_reaped(catalogue):
++    child_pid = int(_fork_helper(catalogue, "fork-stall"))
++    with pytest.raises(ProcessLookupError):
++        os.kill(child_pid, 0)
++
++
++def _fork_check(root, ready_timeout=8):
++    import psutil
++
++    admission.enrol(root)
++    other = root / "other"
++    other.mkdir()
++    admission.enrol(other)
++    with admission.owner(root) as host, host.exclusive() as probe, admission.reader(other) as reader:
++        child_read, parent_write = os.pipe()
++        parent_read, child_write = os.pipe()
++        pid = os.fork()
++        if pid == 0:
++            os.close(parent_write)
++            os.close(parent_read)
++            try:
++                with pytest.raises(admission.AdmissionUnavailable):
++                    host.exclusive()
++                with pytest.raises(admission.AdmissionBusy):
++                    admission.owner(root)
++                with pytest.raises(admission.AdmissionBusy):
++                    admission.reader(root)
++                with admission.owner(other) as other_host, pytest.raises(admission.AdmissionBusy):
++                    other_host.exclusive()
++                os.write(child_write, b"1")
++                assert os.read(child_read, 1) == b"1"
++                with admission.owner(root) as fresh, fresh.exclusive():
++                    # Inherited close after descriptor-number reuse is harmless.
++                    host.close()
++                    probe.close()
++                    with pytest.raises(admission.AdmissionBusy):
++                        admission.reader(root)
++            except BaseException:
++                os._exit(1)
++            os._exit(0)
++        os.close(child_read)
++        os.close(child_write)
++        child = psutil.Process(pid)
++        try:
++            if not select.select([parent_read], [], [], ready_timeout)[0]:
++                raise TimeoutError("child ready handshake timed out")
++            assert os.read(parent_read, 1) == b"1"
++            host.close()
++            probe.close()
++            reader.close()
++            with admission.owner(root) as new_host, new_host.exclusive():
++                with admission.owner(other) as other_host, other_host.exclusive():
++                    pass
++            os.write(parent_write, b"1")
++            assert child.wait(timeout=4) == 0
++        finally:
++            os.close(parent_read)
++            os.close(parent_write)
++            if child.is_running():
++                child.kill()
++                child.wait(timeout=4)
++
++
++def test_exec_cannot_extend_leases(catalogue):
++    admission.enrol(catalogue)
++    with admission.owner(catalogue) as host, host.exclusive() as probe:
++        peer = subprocess.Popen(
++            [sys.executable, "-uc", 'import sys; print("ready"); sys.stdin.readline()'],
++            stdin=subprocess.PIPE, stdout=subprocess.PIPE, close_fds=False,
++        )
++        try:
++            assert select.select([peer.stdout], [], [], 8)[0]
++            assert peer.stdout.readline() == b"ready\n"
++            host.close()
++            probe.close()
++            with admission.owner(catalogue) as fresh, fresh.exclusive():
++                assert _try(catalogue, "reader") == "busy"
++        finally:
++            peer.kill()
++            peer.wait(timeout=10)
++            peer.stdin.close()
++            peer.stdout.close()
++
++
++@pytest.mark.skipif(sys.platform != "darwin", reason="Darwin local-volume capability")
++def test_unknown_darwin_volume_refuses_before_enrolment(catalogue, monkeypatch):
++    import psutil
++
++    monkeypatch.setattr(psutil, "disk_partitions", lambda **kw: [])
++    with pytest.raises(admission.AdmissionUnavailable):
++        admission.enrol(catalogue)
++    assert not any(catalogue.iterdir())
++
++
++def test_missing_flock_capability_refuses_before_enrolment(catalogue, monkeypatch):
++    monkeypatch.setitem(sys.modules, "fcntl", None)
++    with pytest.raises(admission.AdmissionUnavailable):
++        admission.enrol(catalogue)
++    assert not any(catalogue.iterdir())
++
++
++def test_unsupported_platform_creates_nothing(tmp_path, monkeypatch):
++    monkeypatch.setattr(sys, "platform", "unsupported")
++    with pytest.raises(admission.AdmissionUnavailable):
++        admission.enrol(tmp_path.resolve())
++    assert not any(tmp_path.iterdir())
++
++
++if __name__ == "__main__":
++    path, role = Path(sys.argv[1]), sys.argv[2]
++    if role == "fork-stall":
++        def stalled_hook():
++            print(os.getpid(), flush=True)
++            signal.pause()
++
++        os.register_at_fork(after_in_child=stalled_hook)
++        with pytest.raises(TimeoutError, match="child ready handshake"):
++            _fork_check(path, ready_timeout=1)
++        sys.exit(0)
++    if role == "fork":
++        _fork_check(path)
++        sys.exit(0)
++    try:
++        lease = getattr(admission, role)(path)
++    except admission.AdmissionBusy:
++        print("busy")
++    except admission.AdmissionUnavailable:
++        print("unavailable")
++    else:
++        if role == "enrol":
++            print("enrolled")
++            sys.exit(0)
++        with lease:
++            print("held")
++            sys.stdin.readline()
+diff --git a/server/tests/test_retention_publication.py b/server/tests/test_retention_publication.py
+new file mode 100644
+index 0000000..033def5
+--- /dev/null
++++ b/server/tests/test_retention_publication.py
+@@ -0,0 +1,573 @@
++"""Ownership is issued by real publication and follows the published inode."""
++import errno
++import json
++import os
++import shutil
++from pathlib import Path
++from tempfile import TemporaryDirectory
++import sys
++
++import pytest
++
++from conftest import running_lab
++from modellab import retention_admission
++from modellab.downloads.safefs import Folder, UnsafeFile
++from modellab.errors import LabError
++from modellab.training import placed_weights, retention_publication as publication
++from modellab.training.loop import step_file_version
++from test_initial_checkpoint import small_config
++from test_locations import add
++from test_runs_api import start, wait_for_status
++
++
++@pytest.fixture
++def supported_lab(tmp_path):
++    parent = Path("/dev/shm") if sys.platform == "linux" else tmp_path
++    with TemporaryDirectory(dir=parent if parent.is_dir() else tmp_path) as temporary:
++        with running_lab(Path(temporary).resolve() / "data") as lab:
++            with Folder.anchored(lab.data_dir) as root:
++                try:
++                    retention_admission._require_local(root)
++                except retention_admission.AdmissionUnavailable:
++                    pytest.skip("Native receipt proof needs a recognised local practice volume")
++            yield lab
++
++
++def test_ordinary_training_records_only_the_new_exact_local_versions(supported_lab):
++    lab = supported_lab
++    tmp_path = lab.data_dir.parent
++
++    run_id = start(lab, small_config(lab))["id"]
++    run = wait_for_status(lab.client, run_id, "finished")
++    directory = lab.data_dir / "runs" / run_id
++    assert run["checkpoints"] == [0, 2, 3]
++    assert run["snapshots"] == [1]
++    for kind, steps in [("checkpoint", [0, 2, 3]), ("snapshot", [1])]:
++        for step in steps:
++            path = directory / (kind + "s") / f"step_{step}.pt"
++            identity = publication.registered_local(directory, kind, step)
++            assert identity and identity.version == step_file_version(path.stat())
++            assert identity.version[2] == len(path.read_bytes())
++
++    old = directory / "snapshots" / "step_1.pt"
++    copy = tmp_path / "copy.pt"
++    shutil.copy2(old, copy)
++    copy.replace(old)
++    assert publication.registered_local(directory, "snapshot", 1) is None
++    shutil.copy2(old, old.with_name("step_7.pt"))
++    assert publication.registered_local(directory, "snapshot", 7) is None
++    assert not (directory / ".checkpoint-retention" / "policy.json").exists()
++
++
++def test_named_writer_keeps_other_settled_publications_from_a_stale_lookup(lab, tmp_path):
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {"checkpoint_location_id": add(lab, tmp_path / "practice")})
++    directory = lab.data_dir / "runs" / run.id
++    stale = placed_weights.load(directory)
++    store.save_step(run.id, "snapshots", 1, lambda stream: stream.write(b"first"))
++    placed_weights.save(directory, stale, "checkpoints", 2, lambda stream: stream.write(b"second"))
++    current = store.get(run.id)
++    assert current.snapshots == [1] and current.checkpoints == [2]
++    for step, expected in [(1, b"first"), (2, b"second")]:
++        with store.open_step(current, step) as saved:
++            assert saved.file.read() == expected
++
++
++def write_bytes(content):
++    def write(target):
++        if isinstance(target, Path):
++            target.write_bytes(content)
++        else:
++            target.write(content)
++    return write
++
++
++def ordinary(lab):
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {})
++    return store, run, store.checkpoint_path(run.id, 2)
++
++
++def test_normal_save_never_replaces_an_unrelated_occupant_even_when_unenrolled(supported_lab):
++    store, run, path = ordinary(supported_lab)
++    path.write_bytes(b"unknown model")
++    before = step_file_version(path.stat())
++    with pytest.raises((OSError, LabError)):
++        store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"new model"))
++    assert path.read_bytes() == b"unknown model" and step_file_version(path.stat()) == before
++
++
++@pytest.mark.parametrize("evidence", ["complete", "partial"])
++def test_enrolled_root_cannot_fall_through_on_capability_loss(supported_lab, monkeypatch, evidence):
++    store, run, path = ordinary(supported_lab)
++    path.write_bytes(b"retain")
++    root = supported_lab.data_dir
++    if evidence == "complete":
++        retention_admission.enrol(root)
++    else:
++        (root / ".retention-enrolment").touch()
++    original = step_file_version(path.stat())
++    monkeypatch.setattr(publication, "supported", lambda *args: False)
++    with pytest.raises((OSError, LabError)):
++        store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"changed"))
++    assert step_file_version(path.stat()) == original and path.read_bytes() == b"retain"
++
++
++def test_known_unsupported_volume_still_writes_on_legacy_keep_all(supported_lab, monkeypatch):
++    store, run, path = ordinary(supported_lab)
++    monkeypatch.setattr(publication, "supported", lambda *args: False)
++    store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"legacy source"))
++    assert path.read_bytes() == b"legacy source"
++    assert publication.registered_local(path.parent.parent, "checkpoint", 2) is None
++
++
++@pytest.mark.parametrize("phase", ["payload", "owner", "pending", "receipt", "acknowledgement"])
++def test_failed_durability_cannot_make_a_receipt_eligible_after_reopen(supported_lab, monkeypatch, phase):
++    store, run, path = ordinary(supported_lab)
++    real_sync = os.fsync
++    failed = []
++
++    def fail_directory(fd):
++        if os.path.samestat(os.fstat(fd), path.parent.stat()) and path.exists() and phase == "payload":
++            failed.append(True)
++            raise OSError(errno.EIO, "injected directory sync failure")
++        base = path.parent.parent / ".checkpoint-retention"
++        suffix = {"pending": "pending", "acknowledgement": "settled"}.get(phase, "json")
++        directory, record = (base, "owner.json") if phase == "owner" else (base / "receipts", f"checkpoint-2.{suffix}")
++        if phase != "payload" and (directory / record).exists() and os.path.samestat(os.fstat(fd), directory.stat()):
++            failed.append(True)
++            raise OSError(errno.EINVAL, "injected unsupported directory sync")
++        real_sync(fd)
++
++    with monkeypatch.context() as patch:
++        patch.setattr(os, "fsync", fail_directory)
++        try:
++            store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"native payload"))
++        except OSError:
++            assert phase == "payload"
++        assert publication.registered_local(path.parent.parent, "checkpoint", 2) is None
++    assert failed and path.read_bytes() == b"native payload"
++    before = sorted((p, p.stat().st_mtime_ns) for p in path.parent.parent.rglob("*"))
++    assert publication.registered_local(Path(str(path.parent.parent)), "checkpoint", 2) is None
++    assert before == sorted((p, p.stat().st_mtime_ns) for p in path.parent.parent.rglob("*"))
++    if phase in ("receipt", "acknowledgement"):
++        retention_admission.enrol(supported_lab.data_dir)
++        identity = publication.reconcile_local(path.parent.parent, "checkpoint", 2)
++        assert identity == publication.registered_local(path.parent.parent, "checkpoint", 2)
++        assert identity.version == step_file_version(path.stat())
++
++
++@pytest.mark.parametrize("changed", ["owner", "location_id", "missing_staging", "different_staging", "folder", "local_folder"])
++@pytest.mark.parametrize("callback_fails", [False, True])
++def test_named_publication_cannot_finish_another_operation(supported_lab, changed, callback_fails):
++    lab = supported_lab
++    lid = add(lab, lab.data_dir.parent / "disk")
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {"checkpoint_location_id": lid})
++    directory = lab.data_dir / "runs" / run.id
++    other = {}
++    def changed_during_save(handle):
++        handle.write(b"genuine")
++        state = placed_weights.load(directory)
++        if changed in ("owner", "location_id"):
++            state[changed] = "f" * 32
++        elif changed == "missing_staging":
++            del state["staging"]
++        elif changed == "different_staging":
++            state["staging"]["temporary"] = ".save-" + "0" * 32 + ".tmp"
++        elif changed == "local_folder":
++            original = directory.with_name("kept-local")
++            directory.rename(original)
++            shutil.copytree(original, directory)
++        else:
++            with placed_weights.root(directory, state) as root:
++                real = root.path / "checkpoints"
++                real.rename(real.with_name("kept"))
++                real.mkdir()
++                (real / "ours.txt").write_text("retain")
++        placed_weights._write(directory, state)
++        other["journal"] = (directory / "placed-weights.json").read_bytes()
++        if callback_fails:
++            raise OSError(errno.ENOSPC, "injected")
++    with pytest.raises((OSError, LabError)) as caught:
++        store.save_step(run.id, "checkpoints", 2, changed_during_save)
++    if callback_fails:
++        assert isinstance(caught.value, OSError) and caught.value.errno == errno.ENOSPC
++    assert (directory / "placed-weights.json").read_bytes() == other["journal"]
++    assert not list((lab.data_dir.parent / "disk").rglob("step_2.pt"))
++
++
++@pytest.mark.parametrize("which", ["checkpoints", "receipts"])
++def test_changed_device_under_root_never_grants_ownership(supported_lab, monkeypatch, which):
++    from types import SimpleNamespace
++    store, run, path = ordinary(supported_lab)
++    published = store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"original"))
++    assert published is not None
++    stat = Folder.stat
++
++    def observed(folder):
++        node = stat(folder)
++        if folder.path.name == which:
++            return SimpleNamespace(st_dev=node.st_dev + 1, st_ino=node.st_ino)
++        return node
++
++    monkeypatch.setattr(Folder, "stat", observed)
++    assert publication.registered_local(path.parent.parent, "checkpoint", 2) is None
++    assert path.read_bytes() == b"original"
++
++
++def test_user_linked_catalogue_and_stale_current_placement_have_no_local_authority(supported_lab):
++    from modellab.training.runs import RunStore
++    store, run, path = ordinary(supported_lab)
++    store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"original"))
++    alias = supported_lab.data_dir.parent / "chosen-alias"
++    alias.symlink_to(supported_lab.data_dir, target_is_directory=True)
++    assert publication.registered_local(alias / "runs" / run.id, "checkpoint", 2) is None
++    with pytest.raises((OSError, LabError)):
++        RunStore(alias).publish_gpt_step(run, "checkpoint", 3, write_bytes(b"wrong"))
++    config = path.parent.parent / "config.json"
++    record = json.loads(config.read_bytes())
++    record["config"]["checkpoint_location_id"] = "a" * 32
++    config.write_text(json.dumps(record))
++    assert publication.registered_local(path.parent.parent, "checkpoint", 2) is None
++    with pytest.raises((OSError, LabError)):
++        store.publish_gpt_step(run, "checkpoint", 3, write_bytes(b"wrong"))
++    assert not path.with_name("step_3.pt").exists()
++
++
++def test_changed_authorised_rerun_source_survives_refusal(supported_lab):
++    store, run, path = ordinary(supported_lab)
++    store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"original"))
++    store.set_status(run.id, "finished")
++    finished = store.get(run.id)
++    expected = {}
++    def replace_earlier(target):
++        target.write(b"rerun")
++        other = path.with_suffix(".replacement")
++        other.write_bytes(b"changed independently")
++        other.replace(path)
++        expected["version"] = step_file_version(path.stat())
++    with pytest.raises((OSError, LabError)):
++        store.publish_gpt_step(finished, "checkpoint", 2, replace_earlier, retrain_finished=True)
++    assert path.read_bytes() == b"changed independently"
++    assert step_file_version(path.stat()) == expected["version"]
++    assert publication.registered_local(path.parent.parent, "checkpoint", 2) is None
++
++
++def test_stale_named_discard_must_not_remove_a_newer_version(supported_lab):
++    lab = supported_lab
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {"checkpoint_location_id": add(lab, lab.data_dir.parent / "disk")})
++    directory = lab.data_dir / "runs" / run.id
++    store.save_step(run.id, "snapshots", 1, write_bytes(b"old"))
++    stale = placed_weights.load(directory)
++    store.discard_snapshot(run.id, 1)
++    store.save_step(run.id, "snapshots", 1, write_bytes(b"new"))
++    with pytest.raises(LabError):
++        placed_weights.discard(directory, stale, "snapshots", 1)
++    with store.open_step(store.get(run.id), 1) as saved:
++        assert saved.file.read() == b"new"
++
++
++def test_stale_named_admission_allocates_no_temporary(supported_lab):
++    lab = supported_lab
++    disk = lab.data_dir.parent / "disk"
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {"checkpoint_location_id": add(lab, disk)})
++    directory = lab.data_dir / "runs" / run.id
++    earlier = placed_weights.load(directory)
++    current = dict(earlier, owner="a" * 32)
++    placed_weights._write(directory, current)
++    with pytest.raises(LabError):
++        placed_weights.save(directory, earlier, "snapshots", 1, write_bytes(b"save"))
++    assert not list(disk.rglob(".save-*.tmp"))
++
++
++
++def test_ordinary_temporary_is_outside_recursive_archive_inventory(supported_lab):
++    from modellab import storage
++
++    store, run, path = ordinary(supported_lab)
++    directory = path.parent.parent
++    with Folder.anchored(directory) as local:
++        before = storage._inventory(local)
++
++    def write(stream):
++        stream.write(b"still private")
++        with Folder.anchored(directory) as local:
++            assert storage._inventory(local) == before
++
++    store.publish_gpt_step(run, "checkpoint", 2, write)
++    assert path.read_bytes() == b"still private"
++    assert sorted(p.name for p in directory.glob(".publish-*")) == []
++
++
++def test_native_finished_programmatic_rerun_replaces_only_authored_save(supported_lab, ctx_factory):
++    from modellab.kinds.gpt_kind import GPTKind
++    from modellab.training.worker import prepare_inputs
++
++    lab = supported_lab
++    config = small_config(lab, steps=1, checkpoint_interval=1)
++    run_id = start(lab, config)["id"]
++    wait_for_status(lab.client, run_id, "finished")
++    store = lab.app.state.worker.store
++    directory = store.root / run_id
++    before = publication.registered_local(directory, "checkpoint", 1)
++    assert before
++    inputs = prepare_inputs(lab.data_dir, config)
++    try:
++        ctx, rows = ctx_factory(run=store.get(run_id))
++        ctx.store, ctx.data_dir, ctx.report = store, lab.data_dir, rows.append
++        ctx.tokeniser, ctx.train_ids, ctx.val_ids = inputs.tokeniser, inputs.train_ids, inputs.val_ids
++        GPTKind().train(ctx)
++    finally:
++        inputs.close()
++    after = publication.registered_local(directory, "checkpoint", 1)
++    assert after and after.version[:2] != before.version[:2]
++    assert [row["step"] for row in rows if row["type"] == "run.checkpoint"] == [0, 1]
++    assert not list(directory.glob(".publish-*"))
++
++
++@pytest.mark.parametrize("replace_after_exchange", [False, True])
++def test_unexpected_exchange_occupants_are_preserved(supported_lab, monkeypatch, replace_after_exchange):
++    store, run, path = ordinary(supported_lab)
++    directory = path.parent.parent
++    store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"authored old"))
++    store.set_status(run.id, "finished")
++    finished = store.get(run.id)
++    previous = path.with_suffix(".previous")
++    externally_moved = path.with_suffix(".external")
++    outsider = path.with_suffix(".outsider")
++    outsider.write_bytes(b"unrelated prior")
++    old_inode, outsider_inode = path.stat().st_ino, outsider.stat().st_ino
++    unexpected_target_inode = None
++    exchange = publication._exchange
++    calls = []
++
++    def move_at_exchange(staging, temporary, payload, name):
++        nonlocal unexpected_target_inode
++        if not calls:
++            path.rename(previous)
++            outsider.rename(path)
++        calls.append(True)
++        exchange(staging, temporary, payload, name)
++        if replace_after_exchange and len(calls) == 1:
++            path.rename(externally_moved)
++            path.write_bytes(b"unrelated target")
++            unexpected_target_inode = path.stat().st_ino
++
++    monkeypatch.setattr(publication, "_exchange", move_at_exchange)
++    with pytest.raises(UnsafeFile):
++        store.publish_gpt_step(finished, "checkpoint", 2, write_bytes(b"authored new"), retrain_finished=True)
++    assert previous.read_bytes() == b"authored old" and previous.stat().st_ino == old_inode
++    if replace_after_exchange:
++        assert len(calls) == 1
++        assert path.read_bytes() == b"unrelated target" and path.stat().st_ino == unexpected_target_inode
++        saved, = directory.glob(".publish-*/incoming")
++        assert saved.read_bytes() == b"unrelated prior" and saved.stat().st_ino == outsider_inode
++        assert externally_moved.read_bytes() == b"authored new"
++    else:
++        assert len(calls) == 2
++        assert path.read_bytes() == b"unrelated prior" and path.stat().st_ino == outsider_inode
++        assert not list(directory.glob(".publish-*"))
++    assert publication.registered_local(directory, "checkpoint", 2) is None
++
++
++def test_in_flight_save_does_not_travel_and_cannot_install_after_archive_restore(supported_lab):
++    from test_storage_runs import transfer
++
++    lab = supported_lab
++    store, run, path = ordinary(lab)
++    directory = path.parent.parent
++    archive = lab.data_dir.parent / "archive"
++    archive.mkdir()
++    response = lab.client.put("/api/settings", json={"archive_dir": str(archive)})
++    assert response.status_code == 200, response.text
++    assert store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"a settled save"))
++    store.set_status(run.id, "stopped")
++    before = path.stat().st_ino
++
++    def archive_during_save(stream):
++        stream.write(b"an unfinished save")
++        transfer(lab, run.id, "archive")
++        remote = archive / "runs" / run.id
++        assert list((remote / "checkpoints").iterdir()) == [remote / "checkpoints" / path.name]
++        assert not list(remote.glob(".publish-*"))
++        assert publication.registered_local(directory, "checkpoint", 2) is None
++        transfer(lab, run.id, "restore")
++        assert path.read_bytes() == b"a settled save" and path.stat().st_ino != before
++
++    with pytest.raises(UnsafeFile):
++        store.publish_gpt_step(store.get(run.id), "checkpoint", 3, archive_during_save)
++    assert not list(directory.glob(".publish-*"))
++    assert not path.with_name("step_3.pt").exists()
++    assert publication.registered_local(directory, "checkpoint", 2) is None
++    selected = store.get_for_inspection(run.id)
++    with store.open_inspection_step(selected, 2) as opened, opened.for_kind() as saved_path:
++        assert saved_path.read_bytes() == b"a settled save"
++
++
++@pytest.mark.parametrize("code", [errno.ENOSPC, errno.EDQUOT])
++@pytest.mark.parametrize("supported", [True, False])
++def test_partial_save_keeps_disk_error_with_stream_and_legacy_path(supported_lab, monkeypatch, code, supported):
++    store, run, path = ordinary(supported_lab)
++    if not supported:
++        monkeypatch.setattr(publication, "supported", lambda _: False)
++
++    def partial(target):
++        assert isinstance(target, Path) is not supported
++        write_bytes(b"incomplete")(target)
++        raise OSError(code, "injected disk error")
++
++    with pytest.raises(OSError) as caught:
++        store.publish_gpt_step(run, "checkpoint", 2, partial)
++    assert caught.value.errno == code
++    assert not path.exists() and not list(path.parent.parent.glob(".publish-*"))
++    assert publication.registered_local(path.parent.parent, "checkpoint", 2) is None
++
++
++@pytest.mark.parametrize("journal_was_written", [False, True])
++def test_named_initial_journal_fault_keeps_only_recoverable_stage(lab, tmp_path, monkeypatch, journal_was_written):
++    disk = tmp_path / "named"
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {"checkpoint_location_id": add(lab, disk)})
++    directory = store.root / run.id
++    write_journal = placed_weights._write
++
++    def fail_initial(run_dir, record, *, expected_local):
++        assert record.get("staging")
++        if journal_was_written:
++            write_journal(run_dir, record, expected_local=expected_local)
++        raise OSError(errno.EDQUOT, "injected quota")
++
++    with monkeypatch.context() as patch:
++        patch.setattr(placed_weights, "_write", fail_initial)
++        with pytest.raises(OSError) as caught:
++            store.save_step(run.id, "checkpoints", 1, lambda _: pytest.fail("writer must not start"))
++        assert caught.value.errno == errno.EDQUOT
++    record = placed_weights.load(directory)
++    assert bool(record.get("staging")) is journal_was_written
++    assert bool(list(disk.rglob(".save-*.tmp"))) is journal_was_written
++    assert store.get(run.id).checkpoints == []
++    assert not list(disk.rglob(".save-*.tmp"))
++
++
++def test_named_directory_fault_preserves_published_bytes_and_pending_receipt(lab, tmp_path, monkeypatch):
++    disk = tmp_path / "named"
++    store = lab.app.state.worker.store
++    run = store.create("gpt", {"checkpoint_location_id": add(lab, disk)})
++    directory = store.root / run.id
++    sync = Folder.fsync
++
++    def fail_installed(folder, strict=False):
++        if folder.path.name == "checkpoints" and folder.lstat("step_1.pt") is not None:
++            raise OSError(errno.EIO, "injected directory sync fault")
++        sync(folder, strict)
++
++    with monkeypatch.context() as patch:
++        patch.setattr(Folder, "fsync", fail_installed)
++        with pytest.raises(OSError) as caught:
++            store.save_step(run.id, "checkpoints", 1, write_bytes(b"native bytes"))
++        assert caught.value.errno == errno.EIO
++    published, = disk.rglob("step_1.pt")
++    assert published.read_bytes() == b"native bytes"
++    assert placed_weights.load(directory)["pending"]["op"] == "publish"
++    with pytest.raises(LabError) as error:
++        store.get_for_inspection(run.id)
++    assert error.value.code == "placed_weights_pending"
++    assert store.get(run.id).checkpoints == [1]
++    assert placed_weights.load(directory)["pending"] is None
++
++
++def test_tiny_native_operation_stays_outside_publication_ownership(supported_lab):
++    import uuid
++
++    from modellab.tiny import service
++    from test_tiny_laboratory import wait
++
++    worker = supported_lab.app.state.worker
++    run_id = service.initialise(worker, uuid.uuid4().hex, 1, None, None, False)["id"]
++    assert wait(worker, run_id).checkpoints == [0]
++    revision = service.detail(worker, run_id)["revision"]
++    service.advance(worker, run_id, uuid.uuid4().hex, revision, 1, True, False)
++    run = wait(worker, run_id)
++    assert run.checkpoints == [0, 1]
++    directory = worker.store.root / run_id
++    assert not (directory / ".checkpoint-retention").exists()
++    assert all(publication.registered_local(directory, "checkpoint", step) is None for step in [0, 1])
++    with pytest.raises(LabError):
++        worker.store.publish_gpt_step(run, "checkpoint", 2, lambda _: pytest.fail("writer must not start"))
++    assert not (directory / "checkpoints" / "step_2.pt").exists()
++
++
++
++def test_pending_retirement_failure_scrutinises_exact_saved_record(supported_lab, monkeypatch):
++    store, run, path = ordinary(supported_lab)
++    directory = path.parent.parent
++    unlink = Folder.unlink
++
++    def fail_retirement(folder, name):
++        if name == "checkpoint-2.pending":
++            assert folder.lstat("checkpoint-2.settled") is not None
++            raise OSError(errno.EIO, "injected interruption before pending retirement")
++        unlink(folder, name)
++
++    with monkeypatch.context() as patch:
++        patch.setattr(Folder, "unlink", fail_retirement)
++        assert store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"settled bytes")) is None
++        assert publication.registered_local(directory, "checkpoint", 2) is None
++    assert path.read_bytes() == b"settled bytes"
++    assert publication.registered_local(Path(str(directory)), "checkpoint", 2) is None
++
++    receipt = directory / ".checkpoint-retention" / "receipts" / "checkpoint-2.json"
++    original = receipt.read_bytes()
++    receipt.write_text("{}")
++    retention_admission.enrol(supported_lab.data_dir)
++    assert publication.reconcile_local(directory, "checkpoint", 2) is None
++    assert receipt.with_suffix(".pending").exists() and path.read_bytes() == b"settled bytes"
++    receipt.write_bytes(original)
++    repaired = publication.reconcile_local(directory, "checkpoint", 2)
++    assert repaired is not None and repaired == publication.registered_local(directory, "checkpoint", 2)
++    assert repaired.version == step_file_version(path.stat())
++
++
++@pytest.mark.parametrize("phase", ["payload_synced", "receipt_settled"])
++def test_authored_prior_survives_a_replacement_after_exchange(supported_lab, monkeypatch, phase):
++    store, run, path = ordinary(supported_lab)
++    directory = path.parent.parent
++    store.publish_gpt_step(run, "checkpoint", 2, write_bytes(b"authored old"))
++    old_inode = path.stat().st_ino
++    store.set_status(run.id, "finished")
++    finished = store.get(run.id)
++    moved = path.with_suffix(".moved")
++    sync = publication._sync_directory
++    register = publication._write_registration
++    unexpected_inode = None
++
++    def replace_published():
++        nonlocal unexpected_inode
++        path.rename(moved)
++        path.write_bytes(b"unexpected replacement")
++        unexpected_inode = path.stat().st_ino
++
++    def replace_after_sync(folder):
++        sync(folder)
++        if unexpected_inode is None and folder.path == path.parent and path.read_bytes() == b"authored new":
++            replace_published()
++
++    def replace_after_receipt(*args):
++        register(*args)
++        replace_published()
++
++    if phase == "payload_synced":
++        monkeypatch.setattr(publication, "_sync_directory", replace_after_sync)
++    else:
++        monkeypatch.setattr(publication, "_write_registration", replace_after_receipt)
++    with pytest.raises(UnsafeFile):
++        store.publish_gpt_step(finished, "checkpoint", 2, write_bytes(b"authored new"), retrain_finished=True)
++    assert unexpected_inode is not None
++    assert path.read_bytes() == b"unexpected replacement" and path.stat().st_ino == unexpected_inode
++    assert moved.read_bytes() == b"authored new"
++    retained, = directory.glob(".publish-*/incoming")
++    assert retained.read_bytes() == b"authored old" and retained.stat().st_ino == old_inode
++    assert publication.registered_local(directory, "checkpoint", 2) is None
