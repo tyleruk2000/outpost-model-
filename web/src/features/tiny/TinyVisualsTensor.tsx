@@ -5,7 +5,7 @@ import { count, type Depth, type Parameter, type Tensor, type Trace } from "./ty
 import { tensorMeaning, tokenText } from "./TinyVisualsNetwork";
 
 import { ActivationLesson } from "./TinyTeaching";
-import { AttentionRelationships, FeedForwardRelationships } from "./TinyRelationships";
+import { AttentionRelationships, FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";
 
 const pageSize = 32;
 const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumSignificantDigits: 3 }).format;
@@ -210,12 +210,14 @@ type ForwardName = keyof typeof tensorMeaning;
 export const arrayLabel = (name: string) => tensorMeaning[name as ForwardName]?.[0] ?? name.replaceAll("_", " ");
 export const arrayMeaning = (name: string) => tensorMeaning[name as ForwardName]?.[1];
 
-export function ActivationVisuals({ trace, depth, tensor, name, position, setPosition, vocabulary }: {
-  trace: Trace; depth: Depth; tensor: Tensor; name: string; position: number; setPosition: (position: number) => void; vocabulary: string[];
+export function ActivationVisuals({ trace, depth, tensor, name, position, setPosition, vocabulary, selectedColumn=0, changeColumn, selectNeuron }: {
+  trace: Trace; depth: Depth; tensor: Tensor; name: string; position: number; setPosition: (position: number) => void; vocabulary: string[]; selectedColumn?:number; changeColumn?:(c:number)=>void; selectNeuron?:(array:FeedForwardArray,column:number)=>void;
 }) {
-  const [column, setColumn] = useState(0);
+  const [localColumn, setLocalColumn] = useState(0);
+  const setColumn = changeColumn ?? setLocalColumn;
   const cols = tensor.shape.at(-1) ?? 1;
   const rows = tensor.values.length / cols;
+  const column = Math.min(changeColumn ? selectedColumn : localColumn,cols-1);
   const row = Math.min(position, rows - 1);
   const index = row * cols + column;
   const onSelect = (cell: number) => {
@@ -228,7 +230,7 @@ export function ActivationVisuals({ trace, depth, tensor, name, position, setPos
   const nonNegative = ["attention", "probabilities", "after_probabilities", "excluded"].includes(name);
   return <>
     <ActivationLesson trace={trace} name={name} position={row} column={column} />
-    {name.startsWith("mlp_") && <FeedForwardRelationships trace={trace} position={row} />}
+    {name.startsWith("mlp_") && <FeedForwardRelationships trace={trace} position={row} array={name} column={column} onSelect={selectNeuron} />}
     <h5>{label} <span className="tiny-shape">{dimensions(tensor.shape)}</span></h5>
     {name === "queries_keys_values" && <div className="tiny-qkv-groups" role="group" aria-label="Query key value column groups">
       {["Query", "Key", "Value"].map((group, i) => <button className="button" type="button" key={group} aria-pressed={Math.floor(column / (cols / 3)) === i} onClick={() => setColumn(i * cols / 3)}>{group}<small>{["This position’s matching vector", "Vector other positions compare against", "Information blended into the result"][i]}</small><small>Columns {i * cols / 3}–{(i + 1) * cols / 3 - 1}</small></button>)}
@@ -243,10 +245,11 @@ export function ActivationVisuals({ trace, depth, tensor, name, position, setPos
   </>;
 }
 
-export function AttentionVisuals({ trace, tensor, position, setPosition, depth }: {
-  trace: Trace; tensor: Tensor; position: number; setPosition: (position: number) => void; depth: Depth;
+export function AttentionVisuals({ trace, tensor, position, setPosition, depth, keyPosition: sharedKey, setKeyPosition: changeKey }: {
+  trace: Trace; tensor: Tensor; position: number; setPosition: (position: number) => void; depth: Depth; keyPosition?:number; setKeyPosition?:(k:number)=>void;
 }) {
-  const [keyPosition, setKeyPosition] = useState(0);
+  const [localKey, setLocalKey] = useState(0);
+  const keyPosition=sharedKey ?? localKey, setKeyPosition=changeKey ?? setLocalKey;
   const cols = tensor.shape.at(-1) ?? 1;
   const rows = tensor.values.length / cols;
   const mask = trace.forward?.excluded?.values;

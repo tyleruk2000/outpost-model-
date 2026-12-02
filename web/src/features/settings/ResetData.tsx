@@ -60,6 +60,7 @@ export function ResetData() {
     {remove.isError && <ErrorState error={remove.error} />}
     {plan && <>
       <p>Only these entries inside <code>{plan.data_dir}</code> will be removed:</p>
+      {plan.entries.length > 0 && <p className="section__note">Each entry is a folder or file the server recognised in this preview. Where a session count is shown, it belongs to that entry.</p>}
       {plan.entries.length ? <ul>{plan.entries.map(entry => <li key={entry.path}>{entry.label} (<code>{entry.path}</code>)
         {entry.path === "captures" && entry.count !== undefined && <span> · {entry.count} saved recorder {entry.count === 1 ? "session" : "sessions"}</span>}</li>)}</ul>
         : <p>There is no saved lab data to delete.</p>}

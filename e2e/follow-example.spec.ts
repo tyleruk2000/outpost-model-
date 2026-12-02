@@ -11,6 +11,9 @@ test("one verified example stays connected through captured arithmetic and infer
   await page.goto('/learn');
   await page.getByRole('link', { name: 'Follow one real example through the model' }).click();
   await page.getByRole('combobox', { name: 'Training run', exact: true }).selectOption(id);
+  const example = page.getByRole('combobox', { name: 'Example', exact: true });
+  await expect(example).toHaveValue('stream_window');
+  await example.selectOption('next_batch');
   await page.getByRole('button', { name: 'Follow this example' }).click();
   await expect(page.getByRole('heading', { name: 'Start with writing', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '5. Make questions and answers', exact: true }).click();

@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router";
 import type { Merge, Token } from "../../api/types";
+import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
 import { visibleText } from "../../components/TokenStrip";
 import { guideHref } from "../guides/guideSlugs";
@@ -109,6 +110,16 @@ export function VocabularyOverview({ bpe, hasRules, summary, filter, onFilter, c
       </div>
       <section className="vocabulary-overview__panel" aria-labelledby={headingId}>
         <h3 id={headingId}>Saved piece lengths</h3>
+        <VisualReading
+          what="The sizes of the text pieces this saved tokeniser can name. This counts dictionary entries, not how often they occur in your documents."
+          how={`Each bar groups entries by length in ${bpe ? "UTF-8 bytes" : "Unicode code points"}. A longer bar means more entries of that size. Full width is the largest group, not 100% of your text.`}
+          why="Longer reusable pieces can encode some text with fewer IDs. The actual saving depends on which pieces your input uses; the vocabulary alone does not measure it."
+          notice={filter !== null ? `The selected length group contains ${formatCount(summary.counts.get(filter) ?? 0)} saved entries. The table below is filtered to that length.`
+            : `${formatCount(summary.total)} entries are saved. Select a length bar to locate its actual pieces in the table.`}
+          source={bpe ? "The saved vocabulary and its matching pair-merge rules determine byte lengths. Missing rules remain unavailable."
+            : "The saved character vocabulary supplies these lengths. ID 0 is the separate unknown entry."}
+          limits="An ID is an arbitrary lookup label, not a meaning or learned model weight. Training a language model changes its embedding numbers; it does not change this saved dictionary."
+        />
         {sizeAvailable ? (
           <>
             {lengths.length > 0 ? (

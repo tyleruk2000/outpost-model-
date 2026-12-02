@@ -7,6 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { BarList } from "../../components/BarList";
+import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
 import { Heatmap } from "../../components/Heatmap";
 import { PythonForGpt, ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
@@ -49,6 +50,7 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
   const C = result.arch.n_embd;
 
   let vectors;
+  let reading;
   if (embeddings.isPending) vectors = <Loading label="Looking up the embeddings" />;
   else if (embeddings.isError) vectors = <ErrorState error={embeddings.error} retry={() => void embeddings.refetch()} />;
   else if (!embeddings.data.embeddings || !token) vectors = <ErrorState error={new Error("The server did not send the embeddings.")} />;
@@ -61,6 +63,19 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
     const size = Math.max(...[...tokenVector, ...positionVector, ...sumVector].map(Math.abs), 1e-6);
     const domain: [number, number] = [-size, size];
     const column = hovered ?? largestComponents(sumVector, 1)[0] ?? 0;
+    if (tokenVector.length && (positionRows === null || (positionVector.length && sumRows?.[position]?.length))) reading = <VisualReading
+      what="A token ID is an address in a saved table. Looking up its row supplies numbers the network can calculate with; the ID itself is not a meaning or a quantity."
+      how={positionRows === null
+        ? `This strip is the selected token row. Each square is one coordinate; blue is negative and red positive on the displayed scale from ${-size} to ${size}.`
+        : `Each square is one coordinate. All three strips share the displayed signed scale from ${-size} to ${size}: blue is negative and red positive. Corresponding columns are added, not joined.`}
+      why={positionRows === null
+        ? "The first block needs numerical input. Here the token row supplies that input directly, without a learned position-row addition."
+        : "The token row supplies a learned starting representation and the position row supplies information about where this occurrence sits. Their sum enters the first transformer block."}
+      notice={positionRows === null ? `Coordinate ${column}: ${three(tokenVector[column] ?? 0)} from the saved token row.`
+        : `Coordinate ${column}: ${three(tokenVector[column] ?? 0)} + ${three(positionVector[column] ?? 0)} = ${three(sumVector[column] ?? 0)} (display rounded to three places).`}
+      source={`Selected model ${inputs.runId}, saved step ${inputs.step}; input position ${position}, token ID ${token.id}.`}
+      limits="Training changes these saved rows. Looking them up during inference leaves the weights unchanged. Coordinates have no predefined labels such as animal or colour; a large value is not automatically useful."
+    />;
     const strip = (name: string, vector: number[], compact = true) => (
       <div className="embedding-strip">
         <p className="embedding-strip__name">{name}</p>
@@ -140,12 +155,13 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
       lede={`Each token id becomes a vector of ${formatCount(C)} numbers: its row of the token table. The vectors are only numbers; what they mean is whatever training made useful.`}
       topics={["embeddings", "position"]}
     >
+      {reading}
       {vectors}
       {result.arch.kind === "gpt" ? <ReproduceThis name="embeddings" request={snippetPrompt(inputs, result.tokens, { position })} /> : <PythonForGpt />}
       <div className="explore-two">
         <div className="explore-two__part">
           <h3 className="explore-panel__subtitle">Nearest neighbours{token ? <> of <code>{exactText(token.text)}</code></> : null}</h3>
-          <p className="explore-panel__note">Cosine similarity of rows of the token table: 1 is the same direction, 0 unrelated, -1 opposite.</p>
+          <p className="explore-panel__note">Cosine similarity of rows of the token table: 1 is the same direction, 0 perpendicular, −1 opposite. This compares numerical directions, not certainty that two tokens mean the same thing.</p>
           {similar}
           {result.arch.kind === "gpt" ? <ReproduceThis name="neighbours" request={snippetPrompt(inputs, result.tokens, { position })} /> : null}
         </div>

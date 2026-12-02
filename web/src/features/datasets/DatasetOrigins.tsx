@@ -15,6 +15,7 @@ function VisitedPages({ pages }: { pages: Visits }) {
   return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>Visited pages ({formatCount(pages.length)})</summary>
     {open && <>
+      <p className="section__note">Showing {formatCount(Math.min(limit, pages.length))} of {formatCount(pages.length)} recorded visits. Each row names a visited address and the saved result. Use the details to find a redirect, duplicate or reason text was left out.</p>
       <TableScroll label="Visited pages">
         <table className="data-table">
           <caption className="visually-hidden">Site visits</caption>
@@ -74,11 +75,11 @@ export function DatasetOrigins({ dataset }: { dataset: DatasetInfo }) {
   return <section className="section" aria-labelledby="origins-title">
     <h2 className="section__title" id="origins-title">Sources</h2>
     {sources.length === 0 ? <p>{sourceDescription(dataset)}</p> :
-      <ol className="dataset-origins">{sources.map((source, i) =>
+      <><p className="section__note">Each card names one source the lab was asked to read. The counts are the files and characters recorded for that source. The remaining fields help you find the version or file used again.</p><ol className="dataset-origins">{sources.map((source, i) =>
         <li key={i}>
           <h3>{source.label}</h3>
           <p className="section__note">{labels[source.type] ?? source.type} · {formatCount(source.files)} {source.files === 1 ? "file" : "files"} · {formatCount(source.chars)} characters</p>
           <SourceFacts source={source} />
-        </li>)}</ol>}
+        </li>)}</ol></>}
   </section>;
 }

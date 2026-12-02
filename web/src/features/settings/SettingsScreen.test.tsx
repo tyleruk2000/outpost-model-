@@ -72,6 +72,8 @@ it("posts exactly one chosen model and message on Try it and shows its reply", a
   await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), model);
   expect(screen.getByRole("heading", { name: `Reply from ${secondModel}` })).toBeVisible();
   expect(screen.getByText("the wet leaves")).toBeVisible();
+  expect(screen.getByText(/The reply uses the model name sent with that request.*exact saved step/i)).toBeVisible();
+  expect(completion).toHaveBeenCalledTimes(1);
 });
 
 it("shows settings loading and read failures, and the empty model list after a retry", async () => {

@@ -115,6 +115,9 @@ attention, predictions, loss and a real isolated AdamW update. Each stage explai
 what happens, why it exists, what enters and leaves, and which values change.
 Technical detail reveals actual tables and worked calculations; Developer links
 show where the Python runs and how to reproduce it from a terminal.
+Start in **Learn** with the actual training text and reveal its next piece.
+**Explore** connects the selected example to the model diagram; **Inspect** keeps
+the detailed numerical readers available. Switching modes does not run training.
 [Follow-one-example guide](docs/follow-one-example.md).
 
 ![Following one actual training example into attention arithmetic](docs/screenshots/follow-example-light.png)
@@ -128,12 +131,15 @@ saved evidence. Select a network block to open its actual arrays: signed weight
 heatmaps, changes, gradients, attention, temporary activations and paired prediction
 bars. Exact-value tables sit alongside the visuals. The planned update count is
 chosen before initialisation; step 0 is saved before learning and later steps
-come from real updates. A six-stage lesson follows the selected text position:
-expected next piece, actual prediction, loss, one changed weight and the new
-prediction. Token-labelled attention tables and connection diagrams show who
+come from real updates. Twenty short lessons follow the selected text position,
+from the original pieces through embedding lookup, attention, normalisation,
+predictions, loss and weight updates. Choose a lesson directly or replay the
+explanations; replaying does not repeat the update. Token-labelled attention tables and connection diagrams show who
 contributes to whom. Feed-forward nodes expose their recorded values; projection
 tables show input × pre-update weight, products, bias and the saved result.
 [Tiny laboratory guide](docs/tiny-laboratory.md).
+
+![Tiny Learn starts with an actual captured training window and its next piece](docs/screenshots/tiny-learn.png)
 
 ![Actual weights and captured learning in the Tiny laboratory](docs/screenshots/tiny-laboratory-light.png)
 
@@ -145,9 +151,10 @@ tables show input × pre-update weight, products, bias and the saved result.
 
 **Coding laboratory** lets you edit a real small PyTorch language model in
 CodeMirror, set breakpoints, step Python and inspect actual tensor slices using
-Python's debugger. It runs through a separate authenticated local helper in a
-bounded, offline container. Opening Model lab on the home network does not enable
-host code execution. The editable copy is separate from app code and saved
+Python's debugger, directly on the main Coding laboratory page. Python runs on
+the lab computer through a separately enabled local helper in a bounded, offline
+container. The runner has its own key even when ordinary viewing needs no token;
+LAN execution requires an exact address and admitted devices. The editable copy is separate from app code and saved
 models. [Setup, limits and manual commands](docs/coding-laboratory.md).
 
 ![Editing and stepping a real model in the coding laboratory](docs/screenshots/coding-lab-1440-light.png)

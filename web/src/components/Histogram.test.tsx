@@ -21,4 +21,9 @@ describe("Histogram", () => {
     expect(container.querySelectorAll("rect.histogram__bar")).toHaveLength(3);
     expect(screen.getByText("All 64 values are 0.")).toBeInTheDocument();
   });
+
+  it("reports both tallest ranges when their counts tie", () => {
+    render(<Histogram histogram={{ min: 0, max: 9, counts: [5, 0, 5] }} label="Line lengths" />);
+    expect(screen.getByText(/2 ranges tie at 5 values each.*0 to 3.*6 to 9/)).toBeVisible();
+  });
 });

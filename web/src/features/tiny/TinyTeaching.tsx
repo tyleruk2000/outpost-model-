@@ -1,4 +1,5 @@
-import { projectionCalculation } from "./TinyOperations";
+import { VisualReading } from "../../components/VisualReading";
+import { normalisedCell, residualCell, projectionCalculation } from "./TinyOperations";
 import { tokenText } from "./TinyVisualsNetwork";
 import type { Trace } from "./types";
 
@@ -69,9 +70,24 @@ export function ActivationLesson({ trace, name, position, column }: { trace: Tra
   const calculation = projectionCalculation(trace, name, position, column);
   if (!explanation || !tensor) return null;
   const width = tensor.shape.at(-1)!;
+  const residual = residualCell(trace,name,position,column), norm = normalisedCell(trace,name,position,column);
+  const isChance = ["attention","after_probabilities","probabilities"].includes(name), isMask = name === "excluded";
+  const isKey = isMask || name === "scaled_scores" || name === "attention";
+  const isCandidate = ["logits","after_logits","probabilities","after_probabilities"].includes(name);
+  const at = tensor.values[position*width+column];
+  const mean = tensor.values.reduce((sum,x) => sum+Number(x),0)/tensor.values.length;
+  const feature = name === "queries_keys_values" ? `${["query","key","value"][Math.floor(column/(width/3))]} feature ${column % (width/3)}`
+    : isKey ? `key position ${column+1}` : isCandidate ? `candidate ${tokenText(trace.vocabulary ?? [],column)}, ID ${column}` : `feature ${column}`;
   return <section className="tiny-array-lesson" aria-label="What this array does">
     <h5>{explanation[0]}</h5>
-    <p>{explanation[1]}</p>
+    <VisualReading what={<>{explanation[1]} The highlighted row follows {tokenText(trace.vocabulary ?? [],trace.inputs?.[position] ?? -1)} at position {position+1}.</>}
+      how={<>Each row is one input position. Each column is {isKey ? "a key position" : isCandidate ? "a vocabulary entry" : "one numerical feature"}.
+        {isMask ? " A true cell marks an excluded key." : isChance ? " A stronger shade means a larger share on a scale from 0 to 1." : " The two colours distinguish negative and positive values. A stronger shade means a larger distance from zero on this array’s scale."}</>}
+      why={explanation[2]} notice={<>The selected {feature} has value {String(at)}. Across all {tensor.values.length} cells,
+        the minimum is {String(Math.min(...tensor.values))}, maximum {String(Math.max(...tensor.values))} and mean {String(mean)}.</>}
+      source={<>Tiny run {trace.run_id}, update {trace.step}. {name.startsWith("after_") ? "Evaluation after the update" : "Recorded training forward pass before the update"}.
+        Weights revision <code>{(name.startsWith("after_") ? trace.revision : trace.source_revision) ?? "unavailable"}</code>. Full shape {tensor.shape.join(" × ")}.</>}
+      limits="One cell describes this operation on this text. Other features and later operations also affect the prediction." />
     <dl className="tiny-meaning-grid">
       <div><dt>Rows follow your text</dt><dd>One example · {trace.inputs?.length ?? "unknown"} token positions. Selected: position {position + 1}, {tokenText(trace.vocabulary ?? [], trace.inputs?.[position] ?? -1)}.</dd></div>
       <div><dt>Columns are numbers</dt><dd>{width} numbers per row. {name === "queries_keys_values" ? `Query: columns 0–${width / 3 - 1}; Key: ${width / 3}–${2 * width / 3 - 1}; Value: ${2 * width / 3}–${width - 1}.` : "Coordinates start at zero."}</dd></div>
@@ -79,6 +95,13 @@ export function ActivationLesson({ trace, name, position, column }: { trace: Tra
       <div><dt>Does this change the model?</dt><dd>No. These are temporary calculations for this input, called activations. Training later updates the stored weights. Inference uses weights without changing them.</dd></div>
     </dl>
     <p className="tiny-note">For signed heatmaps, blue means negative and red positive; neither means good or bad. Each square is one number, not a word or fact.</p>
+    {residual && <p>At feature {column} the saved <code>{residual.sources[0]}</code> value {residual.left} plus
+      the <code>{residual.sources[1]}</code> value {residual.right} gives {residual.sum}. Recorded sum {residual.recorded}. The browser sum can differ by float32 rounding.</p>}
+    {norm && <details className="tiny-detail"><summary>Work through this normalisation</summary>
+      <p>The input row is [{norm.row.join(", ")}]. Its {norm.row.length} features have mean {norm.mean} and variance {norm.variance}.
+        Variance divides the sum of the squared deviations by all {norm.row.length} features in this row.</p>
+      <p>Subtract the mean from {norm.row[column]} to get {norm.centred}. Divide by √({norm.variance} + {norm.epsilon}),
+        multiply by the learned scale {norm.scale} and add the bias {norm.bias}. Reconstructed {norm.result}. Native float32 result {norm.recorded}.</p></details>}
     {calculation && <details className="tiny-detail"><summary>How this selected number was made</summary>
       <p>Position {position + 1}, output column {column}: multiply each input number by the corresponding saved weight, add the products, then add the bias.</p>
       <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Projection operands"><table aria-label="Selected projection calculation">

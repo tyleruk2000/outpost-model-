@@ -1,3 +1,4 @@
+import { VisualReading } from "../../components/VisualReading";
 import { useId, useMemo, useState } from "react";
 import { Empty } from "../../components/StateViews";
 import { MiniLMEvidenceView } from "./MiniLMEvidence";
@@ -140,7 +141,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
   const heading = useId();
   const ranked = useMemo(() => search.candidates.filter(item => item.rank !== null), [search.candidates]);
   const chunks = useMemo(() => new Map(snapshot?.chunks.map(item => [item.id, item])), [snapshot]);
-  const candidate = search.candidates.find(item => item.chunk_id === inspected) ?? ranked[0] ?? search.candidates[0];
+  const candidate = search.candidates.find(item => item.chunk_id === inspected) ?? ranked[0];
   const chunk = candidate && chunks.get(candidate.chunk_id);
   const record = chunk && snapshot?.records.find(item => item.id === chunk.record_id);
   const current = level === "Beginner" ? ranked : all ? search.candidates : ranked;
@@ -153,6 +154,16 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
     <p className="kb-wrap"><strong>Question</strong> {search.question}</p>
     <p>{search.candidate_count} candidates · {ranked.length} ranked · {chosen.length} selected · {search.elapsed_ms.toLocaleString("en-GB", {maximumFractionDigits: 3})} ms to search</p>
     <p className="section__note">Read the ranked passages directly when you just need to find a fact. Search makes no language-model answer. A score orders passages for this question. It gives no probability that a passage is true.</p>
+    <VisualReading
+      what="Saved passages ranked for the question above. Retrieval finds text to read; a separate answer model can then use the selected passages in its input."
+      how={search.retrieval.kind === "bm25"
+        ? "The word-match score adds contributions from matching words, adjusted for their rarity and passage length. Bars share a scale relative to the largest score in this result. A long bar is not 100% certainty."
+        : "The encoder turns the question and each passage into lists of numbers. Cosine compares their direction, from −1 to 1. The score orders passages; it is not an answer probability."}
+      why="Search can be enough when you want to read a source. Adding retrieved text to a model’s input lets it compose an answer using those sources without updating its learned weights."
+      notice={candidate ? <>Inspected passage <code>{short(candidate.chunk_id)}</code>: rank {candidate.rank ?? "unavailable"}, score {number(candidate.score)}. {chosen.includes(candidate.chunk_id) ? "It is selected for the answer input." : "It is not selected for the answer input."}</> : "There are no usable ranked passages in this saved result."}
+      source={<>Search <code>{search.id}</code> against snapshot <code>{short(search.snapshot_id)}</code>, with {search.candidate_count} candidate passages. The shown question and saved scoring settings belong to that search.</>}
+      limits="Different retrieval methods use different score scales. Higher rank does not establish truth or support; read the source. Editing a note does not change this saved snapshot or previously saved answer."
+    />
     <Measurements search={search} />
     {search.retrieval.kind !== "bm25" && <Projection projection={search.projection} space={search.projection_space} candidates={search.candidates}
       inspected={candidate?.chunk_id} chosen={chosen} level={level} onInspect={id => {

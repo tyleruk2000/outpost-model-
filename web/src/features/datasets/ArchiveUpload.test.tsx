@@ -21,8 +21,10 @@ it("previews, selects and adds only chosen entries in archive order", async () =
     } });
   renderWithApp(<ArchiveUpload id="abc" onAdd={onAdd} onDone={onDone} />);
   expect(await screen.findByText("Unsupported attachment")).toBeVisible();
+  expect(screen.getByText(/70 expanded bytes selected/)).toBeVisible();
   expect(screen.getByLabelText("Include Table.csv")).not.toBeChecked();
   await userEvent.click(screen.getByLabelText("Include Other/Radio.md"));
+  expect(screen.getByText(/40 expanded bytes selected/)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Add 1 selected file" }));
   await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
   expect(requests).toEqual([{ members: ["Notes/Radio.md"] }]);

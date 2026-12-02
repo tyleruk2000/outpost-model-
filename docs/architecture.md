@@ -600,11 +600,21 @@ It uses the native worker/checkpoint path and journals operation identities so
 reopening a request cannot apply an update twice. The UI distinguishes durable
 states from isolated capture replay. See [Tiny laboratory](tiny-laboratory.md).
 
-`modellab.coding_laboratory` is a separate local helper, not a router on the main
-network application. Its explicit launcher serves the bundled CodeMirror view,
-checks a per-launch secret and controls the isolated execution runtime. The
-normal application route supplies setup information. See
-[the coding boundary](coding-laboratory.md).
+`modellab.coding_laboratory` keeps Python execution in a separate local helper.
+The main CodeMirror page sends explicitly requested commands through the optional
+`/api/coding-runner` bridge. Execution is disabled by default. When enabled, the
+bridge checks the exact origin, admitted peer and independent per-launch runner
+key, then forwards bounded commands over a private local socket. A separate
+supervisor owns the offline container, execution deadline and durable ownership
+journal. It confirms removal before another experiment starts, including after
+helper failure. The standalone editor uses the same execution and journal rules.
+No experiment mounts the app source or saved models. See
+[the coding boundary and setup](coding-laboratory.md).
+
+Learn, Explore and Inspect are presentations of the same authorised observation.
+The Tiny and Follow readers retain the selected occurrence while switching modes.
+Lesson playback changes the reading stage only; capture, training and generation
+have separate explicit controls. Source revision and expiry checks still apply.
 
 Knowledge retrieval adds `/api/knowledge/minilm/setup` and a `base_minilm` search
 variant using the separately pinned offline reader runtime. Its 384D evidence is

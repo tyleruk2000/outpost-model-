@@ -37,6 +37,7 @@ export function StorageScreen() {
             }}>Refresh storage</button>
         </div>
         <code>{data.data_dir}</code>
+        <p className="section__note">These figures cover the entire disk that holds the lab’s catalogue, including files belonging to other programs.</p>
         <div className="context-help-row">
           <p><strong className="num">{formatBytes(data.free_bytes)} free</strong> of <span className="num">{formatBytes(data.total_bytes)}</span> on this disk.</p>
           <ContextHelp term="local disk">
@@ -49,6 +50,7 @@ export function StorageScreen() {
       <ArchiveSetting archive={data.archive} />
       <section className="section storage-card" aria-labelledby="storage-items">
         <h2 className="section__title" id="storage-items">Stored items</h2>
+        {data.items.length > 0 && <p className="section__note">Each row names a saved item and its recorded size. Stored item sizes can include weights on another drive. Use the location and archive notes to see where those bytes belong.</p>}
         {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
         {hasRuns && runs.isPending && <Loading label="Checking which runs are in use" />}
         <p ref={notice} className={deleted ? "note" : "visually-hidden"} role="status" tabIndex={-1}>{deleted}</p>

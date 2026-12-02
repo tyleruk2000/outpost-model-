@@ -4,6 +4,10 @@ import { count, type Depth, type Tensor, type Trace } from "./types";
 import { network, TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
 import { ActivationVisuals, arrayLabel, arrayMeaning, AttentionVisuals, ParameterVisuals } from "./TinyVisualsTensor";
 import { LearningStory } from "./TinyTeaching";
+import { ReadingModes, type ReadingMode } from "../learning/ReadingModes";
+import { TrainingExample } from "../learning/TrainingExample";
+import { TinyCourse, chapters } from "./TinyCourse";
+import type { FeedForwardArray } from "./TinyRelationships";
 import { PredictionVisuals } from "./TinyVisualsPrediction";
 
 const views = {
@@ -43,23 +47,6 @@ function lookupCell(trace: Trace, name: string, position: number, current: numbe
   return row * columns + current % columns;
 }
 
-function TokenStrip({ trace, position, setPosition }: { trace: Trace; position: number; setPosition: (position: number) => void }) {
-  const { inputs, targets, vocabulary } = trace;
-  if (!inputs?.length || !targets || !vocabulary) return null;
-  return <section className="tiny-example" aria-label="Captured training input">
-    <div className="tiny-card-heading"><h4>Captured input</h4>
-      <span>Training split offset {trace.start ?? "—"}</span>
-    </div>
-    <div className="tiny-token-strip" role="group" aria-label="Select an input position">
-      {inputs.map((id, i) => <button type="button" className="tiny-token" key={i} aria-pressed={position === i}
-        aria-label={`Position ${i + 1}, token ${id}`} onClick={() => setPosition(i)}>
-        <small>{i + 1}</small><span>{tokenText(vocabulary, id)}</span>
-      </button>)}
-    </div>
-    <p className="tiny-note" aria-live="polite">Position {position + 1} · Read <strong>{tokenText(vocabulary, inputs[position]!)}</strong> · True next token <strong>{tokenText(vocabulary, targets[position]!)}</strong></p>
-  </section>;
-}
-
 export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace; depth: Depth; onPositionChange?: (position: number) => void }) {
   const names = Object.keys(trace.parameters);
   const forward: Record<string, Tensor> = {
@@ -68,6 +55,11 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     ...(trace.after_probabilities ? { after_probabilities: trace.after_probabilities } : {}),
   };
   const initialParameter = trace.parameters["tok_emb.weight"] ? "tok_emb.weight" : names[0] ?? "";
+  const [mode, setMode] = useState<ReadingMode>(trace.inputs?.length ? "Learn" : "Inspect");
+  const [lesson, setLesson] = useState<{ chapter: number; array?: string }>({ chapter: 0 });
+  const { chapter } = lesson;
+  const [feature, setFeature] = useState(0), [keyPosition, setKeyPosition] = useState(0);
+  const [pin, setPin] = useState<{position:number; label:string; facts:string} | null>(null);
   const [position, changePosition] = useState(0);
   useEffect(() => { onPositionChange?.(position); }, [position, onPositionChange]);
   const [expanded, setExpanded] = useState(false);
@@ -106,15 +98,68 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     if (panel && panel.getBoundingClientRect().top >= window.innerHeight) panel.focus();
   };
 
+  const visit = (index:number) => {
+    const entry = chapters[index]!;
+    setLesson({ chapter: index, array: entry.array });
+    if (entry.node) selectNode(entry.node);
+    if (entry.array && forward[entry.array]) { setActivation(entry.array); setView("activations"); }
+    if (index === 15 || index === 16) setView("gradients");
+    if (index === 17) setView("weights");
+  };
+  const fromMap = (id:NodeId) => {
+    const index = chapters.findIndex(entry => entry.node === id);
+    const related: Partial<Record<NodeId,number>> = {position:4,mix:8,attentionProjection:6,mlpNorm:11,expand:9,mlpProjection:9,secondAdd:10,finalNorm:11};
+    const chapter = index >= 0 ? index : related[id] ?? 5;
+    setLesson({ chapter, array: id === "attention" || id === "predict" ? undefined : network[id].array });
+    selectNode(id);
+  };
+  function selectNeuron(array: FeedForwardArray, column: number) {
+    const nodes: Record<FeedForwardArray,NodeId> = {mlp_input:"mlpNorm", mlp_activation:"gelu", mlp_output:"mlpProjection"};
+    selectNode(nodes[array]);
+    setLesson({chapter:9,array});
+    setFeature(column);
+  }
+  function pinReading() {
+    const source = `Run ${trace.run_id}, step ${trace.step}`;
+    const array = mode === "Learn" ? lesson.array : view === "activations" ? activation : undefined;
+    const tensor = array && forward[array];
+    if (array && tensor) {
+      const width = tensor.shape.at(-1)!;
+      const column = Math.min(feature,width-1);
+      setPin({position,label:`${arrayLabel(array)}, column ${column}`,facts:`${source}. Value ${tensor.values[position*width+column]}. ${array.startsWith("after_") ? "Evaluation after update" : "Training forward pass before update"}.`});
+    } else if ((mode === "Learn" ? chapter===6 || chapter===8 : view==="attention") && forward.attention) {
+      const width = forward.attention.shape.at(-1)!;
+      setPin({position,label:`Attention to key position ${keyPosition+1}`,facts:`${source}. Recorded mixing weight ${forward.attention.values[position*width+keyPosition]} before the update.`});
+    } else if ((mode === "Learn" && chapter < 3 || view === "predictions") && trace.inputs && trace.targets) {
+      const target = trace.targets[position]!, probability = forward.probabilities;
+      setPin({position,label:`Input ID ${trace.inputs[position]} → target ID ${target}`,facts:`${source}. Recorded target probability ${probability?.values[position*(probability.shape.at(-1) ?? 0)+target] ?? "unavailable"} before the update.`});
+    } else if (parameter) {
+      setPin({position,label:`${parameterName}, flat cell ${cell}`,facts:`${source}. Before ${parameter.before?.[cell] ?? "unavailable"} → saved value ${parameter.after[cell]}. Gradient before clipping ${parameter.gradient?.[cell] ?? "unavailable"}.`});
+    }
+  }
+  const pieces = trace.inputs && trace.targets?.length ? [...trace.inputs,trace.targets.at(-1)!].map(id => ({id,text:trace.vocabulary?.[id] ?? String(id),kind:trace.vocabulary?.[id]?.includes("�") ? "unresolved" : "piece"})) : [];
   return <div className="tiny-evidence">
     <header className="tiny-card-heading">
       <h3>{heading}</h3><span className="tiny-step-chip">Step {trace.step} · {initial ? "Initial weights" : checkpoint ? "Full checkpoint" : "Captured update"}</span>
     </header>
-    <TokenStrip trace={trace} position={position} setPosition={setPosition} />
-    <LearningStory trace={trace} position={position} />
-    <div className={`tiny-workspace${expanded ? " tiny-workspace--expanded" : ""}`}>
-      <TinyNetwork trace={trace} selected={node} onSelect={selectNode} />
-      <section className="tiny-inspector" aria-label="Inspect complete arrays" ref={inspector} tabIndex={-1}>
+    <ReadingModes mode={mode} change={setMode} />
+    {trace.inputs && trace.targets && <TrainingExample key={position} inputs={trace.inputs} targets={trace.targets} pieces={pieces}
+      position={position} select={setPosition} decoded={trace.decoded_input_and_final_target} exercise={mode === "Learn" && chapter===0}
+      source={`Captured Tiny update ${trace.step} · training split · token offset ${trace.start ?? "unavailable"}`}/>}
+    {parameter && <div className="tiny-actions"><button type="button" className="button" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
+    {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {pin.position+1} · {pin.label}</strong>
+      <p>{pin.facts} Before revision <code>{trace.source_revision ?? "unavailable"}</code>. Saved revision <code>{trace.revision}</code>.</p>
+      <button className="button" type="button" onClick={()=>setPin(null)}>Remove pin</button></aside>}
+    {mode === "Learn" && (trace.inputs && trace.targets ? <TinyCourse trace={trace} position={position} selectPosition={setPosition}
+      chapter={chapter} name={lesson.array} visit={visit} inspect={()=>setMode("Inspect")} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}
+      setColumn={setFeature} selectNeuron={selectNeuron} keyPosition={keyPosition} setKeyPosition={setKeyPosition} parameterName={parameterName} cell={cell}/>
+      : <LearningStory trace={trace} position={position}/>)}
+    {mode !== "Learn" && <div className={`tiny-workspace${expanded ? " tiny-workspace--expanded" : ""}`}>
+      <TinyNetwork trace={trace} selected={node} onSelect={fromMap} />
+      <section className="tiny-inspector" aria-label={mode==="Explore" ? "Explore the selected operation" : "Inspect complete arrays"} ref={inspector} tabIndex={-1}>
+        {mode==="Explore" && node && <section className="tiny-example"><h4>{network[node].label}</h4><p>{arrayMeaning(network[node].array)}</p>
+          <p>Follow position {position+1}{trace.inputs && <> · {tokenText(trace.vocabulary ?? [],trace.inputs[position]!)}</>}. This diagram describes the one-block Tiny model.
+            Read the arrows in order. Each skip path carries the earlier row into an addition.</p></section>}
         <button type="button" className="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show the model map alongside" : "Expand the visual workspace"}</button>
         <nav aria-label="Tiny evidence views" className="tiny-view-picker">
           {viewIds.map(id => <button type="button" key={id} className="tiny-view-button" aria-pressed={view === id}
@@ -135,14 +180,14 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
             stageMeaning ?? (initial ? "The starting numbers saved before any training update." : "These numbers belong to the selected saved step.")}</p>}
         </> : <p className="tiny-empty">No parameters are available in this save.</p>)}
         {view === "attention" && (forward.attention?.values.length
-          ? <AttentionVisuals trace={trace} tensor={forward.attention} position={position} setPosition={setPosition} depth={depth} />
+          ? <AttentionVisuals trace={trace} tensor={forward.attention} position={position} setPosition={setPosition} depth={depth} keyPosition={keyPosition} setKeyPosition={setKeyPosition} />
           : <p className="tiny-empty">{noCapture}</p>)}
         {view === "activations" && (Object.keys(forward).length ? <>
           <label className="tiny-parameter">Forward array <select value={activation} onChange={event => {setActivation(event.target.value); setNode(null);}}>
             {Object.keys(forward).map(name => <option key={name} value={name}>{arrayLabel(name)}</option>)}
           </select></label>
           {forward[activation]?.values.length
-            ? <ActivationVisuals trace={trace} key={activation} name={activation} tensor={forward[activation]} depth={depth} position={position}
+            ? <ActivationVisuals trace={trace} key={activation} name={activation} tensor={forward[activation]} depth={depth} position={position} selectedColumn={feature} changeColumn={setFeature} selectNeuron={selectNeuron}
                 setPosition={setPosition} vocabulary={trace.vocabulary ?? []} />
             : <p className="tiny-empty">This stage’s array is unavailable in this capture.</p>}
         </> : <>{stageMeaning && <p className="tiny-note">{stageMeaning}</p>}<p className="tiny-empty">{noCapture}</p></>)}
@@ -150,7 +195,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
           ? <PredictionVisuals trace={trace} position={position} />
           : <p className="tiny-empty">{noCapture}</p>)}
       </section>
-    </div>
+    </div>}
     <details className="tiny-detail">
       <summary>How to read this save</summary>
       {initial ? <p>Embedding and projection weights start as small random numbers. Biases start at zero and normalisation scales start at one. AdamW has yet to accumulate running averages.</p> :

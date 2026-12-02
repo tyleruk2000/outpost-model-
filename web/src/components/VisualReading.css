@@ -1,0 +1,20 @@
+.visual-reading {
+  margin-block: var(--space-4);
+  padding-block: var(--space-3);
+  border-block: var(--line-width) solid var(--line-1);
+  min-inline-size: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+.visual-reading__overview, .visual-reading__evidence {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+.visual-reading dt { font-weight: var(--weight-bold); color: var(--accent-ink); }
+.visual-reading dd { margin: var(--space-1) 0 0; }
+.visual-reading__notice { margin: var(--space-3) 0; }
+.visual-reading summary { cursor: pointer; margin-block-start: var(--space-2); }
+.visual-reading__evidence { padding-block-start: var(--space-3); }

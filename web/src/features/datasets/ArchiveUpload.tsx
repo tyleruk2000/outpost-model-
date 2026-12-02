@@ -56,9 +56,9 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
         <button type="button" className="button button--small" disabled={busy || !readable.length}
           onClick={() => setSelected(new Set(readable.map(item => item.path)))}>Select all readable files</button>
         <button type="button" className="button button--small" disabled={busy || !selected.size} onClick={() => setSelected(new Set())}>Clear selection</button>
-        <span role="status">{selected.size} selected · {preview.entries.length - readable.length} skipped</span>
+        <span role="status">{selected.size} selected · {preview.entries.length - readable.length} skipped · {preview.entries.reduce((total, entry) => selected.has(entry.path) ? total + entry.bytes : total, 0).toLocaleString("en-GB")} expanded bytes selected</span>
       </div>
-      {preview.entries.length > 0 && <div className="archive-upload__table" tabIndex={0} role="region" aria-label="Files inside ZIP">
+      {preview.entries.length > 0 && <><p className="section__note">Each row is one path inside the ZIP. Bytes gives its expanded size before text extraction and cleaning. The lab learns the final text length of a checked file during dataset preparation.</p><div className="archive-upload__table" tabIndex={0} role="region" aria-label="Files inside ZIP">
         <table className="data-table"><caption>File paths and sizes before text preparation</caption><thead><tr><th scope="col">Include</th><th scope="col">File</th><th scope="col">Bytes</th><th scope="col">Status</th></tr></thead>
           <tbody>{preview.entries.map(item => <tr key={item.path}>
             <td>{item.selectable ? <input type="checkbox" aria-label={`Include ${item.path}`} disabled={busy}
@@ -67,7 +67,7 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
               })} /> : "—"}</td>
             <td>{item.path}</td><td>{item.bytes.toLocaleString()}</td><td>{item.reason ?? "Available; text checked when dataset is made"}</td>
           </tr>)}</tbody></table>
-      </div>}
+      </div></>}
       <details><summary>ZIP size limits</summary><p>Up to 50 MB uploaded, 2,048 entries, 16 MiB per file and 64 MiB expanded in total. Very highly compressed archives, encrypted files and unsafe paths are refused. For larger exports, unzip locally and use a folder source.</p></details>
       {structured && <><SourceField label="Text column for selected ZIP files" name="archive_column" value={column}
         maxLength={200} onChange={event => setColumn(event.target.value)} disabled={busy} />

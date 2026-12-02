@@ -334,3 +334,6 @@
 .tiny-qkv-groups button:nth-child(2) {background:var(--diagram-input-wash);}
 .tiny-qkv-groups button:nth-child(3) {background:var(--diagram-output-wash);}
 .tiny-qkv-groups small {font-size:var(--text-xs);}
+
+.tiny-function { margin: .8rem 0; max-width: 34rem; }
+.tiny-function svg { display: block; width: 100%; }

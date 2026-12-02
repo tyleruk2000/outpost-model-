@@ -39,6 +39,7 @@ export function HubChoice({ selection, config, split, onAdd }: {
   }
 
   return <div className="hub-stack">
+    <p className="field__help">These counts describe the files the Hub lists for {config.name}/{split.name}. Parquet bytes measure the files to transfer. The uncompressed size describes their data before the lab chooses columns and extracts text.</p>
     <dl className="hub-facts">
       <div><dt>Rows in split</dt><dd>{count(split.rows)}</dd></div>
       <div><dt>Uncompressed size</dt><dd>{split.bytes === null ? "Unknown" : formatBytes(split.bytes)}</dd></div>
@@ -60,7 +61,7 @@ export function HubChoice({ selection, config, split, onAdd }: {
     </fieldset>
     <section className="hub-stack" aria-label="Preview">
       <h4>Preview</h4>
-      <p className="field__help">Up to 20 rows, with the first 1,000 characters of each text cell.</p>
+      <p className="field__help">This preview comes from the selected Hub split before the lab builds a dataset. A row is one source record. Each selected column supplies part of that record’s text, in the order shown. Up to 20 rows and 1,000 characters per text cell are shown. A dash means the preview has no text for that cell.</p>
       {preview?.reason && <p className="note">{preview.reason}</p>}
       {preview && preview.rows.length > 0 && columns.length > 0
         ? <div className="hub-preview" tabIndex={0} aria-label="Preview rows" role="region">

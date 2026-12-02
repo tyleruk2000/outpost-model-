@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FunctionPlot } from "./FunctionPlot";
 import { ActivationLesson, percentage } from "./TinyTeaching";
 import { tokenText } from "./TinyVisualsNetwork";
 import type { Trace, Tensor } from "./types";
@@ -22,9 +23,24 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
   const packed = trace.forward?.queries_keys_values;
   const mixture = trace.forward?.weighted_values;
   const [feature, setFeature] = useState(0);
+  const maximum = Math.max(...row);
+  const strongest = row.map((chance,index)=>chance===maximum ? index : -1).filter(index=>index>=0);
+  const querySlice = packed?.values.slice(query*3*vectorWidth,query*3*vectorWidth+vectorWidth);
+  const keySlice = packed?.values.slice((selectedKey*3+1)*vectorWidth,(selectedKey*3+2)*vectorWidth);
+  const dot = querySlice?.length===vectorWidth && keySlice?.length===vectorWidth && vectorWidth
+    ? querySlice.reduce((sum,value,i)=>sum+value*keySlice[i]!,0) : undefined;
   return <section className="tiny-relations" aria-label="How attention combines text">
     <h4>Which pieces contribute information to {label(query)}?</h4>
     <p>The selected position’s <strong>query</strong> is compared with <strong>keys</strong> at allowed positions. Each percentage tells us how much of that position’s <strong>value vector</strong> goes into the mixture.</p>
+    <p>The largest recorded share in the full row is {percentage(maximum)} at {strongest.map(i=>`position ${i+1} (${label(i)})`).join(", ")}.
+      These shares sum across all {width} possible source positions for this one query.</p>
+    {dot !== undefined && <details className="tiny-detail"><summary>From this query and key to their score</summary>
+      <p>Query at {query+1}: [{querySlice!.join(", ")}]. Key at {selectedKey+1}: [{keySlice!.join(", ")}].
+        Matching products [{querySlice!.map((x,i)=>x*keySlice![i]!).join(", ")}] sum to {dot}.
+        Divide by √{vectorWidth} to obtain {dot/Math.sqrt(vectorWidth)}. Scaling keeps wider dot products from growing merely because they contain more terms.</p>
+      <p>Recorded scaled score {trace.forward?.scaled_scores?.values[query*width+selectedKey] ?? "unavailable"}.
+        {blocked(query,selectedKey) ? " The recorded mask excludes this key. It takes no share of the value mixture." : blocked(query,selectedKey) === false ? " The recorded mask allows this key. Softmax compares the scaled score with all allowed keys." : " Mask evidence is unavailable."}
+        Recorded share {row[selectedKey]}.</p></details>}
     <div className="tiny-actions">
       <button type="button" className="button" disabled={!pageStart} onClick={() => select(query, pageStart - 6)}>Earlier connections</button>
       <span>Positions {pageStart + 1}–{Math.min(pageStart + 6, width)} of {width}</span>
@@ -70,14 +86,26 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
   </section>;
 }
 
-export function FeedForwardRelationships({ trace, position }: { trace: Trace; position: number }) {
+const feedForwardArrays = ["mlp_input", "mlp_activation", "mlp_output"] as const;
+export type FeedForwardArray = typeof feedForwardArrays[number];
+
+export function FeedForwardRelationships({ trace, position, array, column, onSelect }: {
+  trace: Trace; position: number; array?: string; column?: number;
+  onSelect?: (array: FeedForwardArray, column: number) => void;
+}) {
   const input = trace.forward?.mlp_input;
   const expanded = trace.forward?.mlp_activation;
   const output = trace.forward?.mlp_output;
-  const [selected, setSelected] = useState({ layer: 1, column: 0 });
+  const [local, setLocal] = useState({ layer: 1, column: 0 });
   if (!input || !expanded || !output) return null;
   const widths = [input.shape.at(-1)!, expanded.shape.at(-1)!, output.shape.at(-1)!];
   const arrays = [input, expanded, output];
+  const selectedLayer = feedForwardArrays.findIndex(name => name === array);
+  const selected = selectedLayer < 0 ? local : { layer: selectedLayer, column: Math.min(column ?? 0, widths[selectedLayer]! - 1) };
+  function setSelected(next: {layer: number; column: number}) {
+    setLocal(next);
+    onSelect?.(feedForwardArrays[next.layer]!, next.column);
+  }
   const labels = ["Input", "After GELU", "Project back"];
   // Tiny presets are bounded; unknown wider captures retain exact arrays elsewhere.
   if (widths.some(width => width > 64)) return <p>The connection diagram is limited to 64 values per layer. Use the array viewer for this larger capture.</p>;
@@ -98,6 +126,8 @@ export function FeedForwardRelationships({ trace, position }: { trace: Trace; po
     <div className="tiny-cell-facts" aria-live="polite"><strong>{labels[selected.layer]} · column {selected.column}</strong><p>Position {position + 1}: {arrays[selected.layer]!.values[position * widths[selected.layer]! + selected.column]}</p>
       {selected.layer === 1 && <p>Before GELU: {trace.forward?.mlp_pre_activation?.values[position * widths[1]! + selected.column] ?? "not recorded"} → after GELU: {expanded.values[position * widths[1]! + selected.column]}. GELU smoothly transforms each number; it is not an on/off switch.</p>}
     </div>
+    {selected.layer===1 && trace.forward?.mlp_pre_activation?.values[position*widths[1]!+selected.column] !== undefined &&
+      <FunctionPlot kind="gelu" input={trace.forward.mlp_pre_activation.values[position*widths[1]!+selected.column]!} output={expanded.values[position*widths[1]!+selected.column]!}/>}
     {selected.layer > 0 && <ActivationLesson trace={trace} name={selected.layer === 1 ? "mlp_pre_activation" : "mlp_output"} position={position} column={selected.column}/>}
   </section>;
 }

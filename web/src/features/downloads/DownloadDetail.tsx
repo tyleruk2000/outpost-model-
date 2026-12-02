@@ -11,8 +11,9 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { LineChart } from "../../components/LineChart";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { VisualReading } from "../../components/VisualReading";
 import { formatValue } from "../../components/chart";
-import { formatBytes } from "../../components/format";
+import { formatBytes, formatCount } from "../../components/format";
 import { guideHref } from "../guides/guideSlugs";
 import { DownloadControls } from "./DownloadControls";
 import { speedLabel, stateLabel, timeLeft } from "./format";
@@ -80,21 +81,32 @@ function useDownloadDetail(id: string) {
 function SpeedHistory({ detail }: { detail: DownloadDetailData }) {
   const { timing, speed_history: history, rate_limit_bytes_per_second: limit } = detail;
   const first = history[0];
+  const last = history.at(-1);
   const started = timing?.started_at ? Date.parse(timing.started_at) / 1000 : NaN;
   const origin = Number.isFinite(started) ? started : first?.t ?? 0;
   const peak = Math.max(...history.map((point) => point.bytes_per_second), 0);
   const scale = peak >= 1e9 ? { divisor: 1e9, unit: "GB" } : peak >= 1e6 ? { divisor: 1e6, unit: "MB" }
     : peak >= 1e3 ? { divisor: 1e3, unit: "kB" } : { divisor: 1, unit: "B" };
   const points = history.map(({ t, bytes_per_second }) => ({ x: t - origin, y: bytes_per_second / scale.divisor }));
+  const peakReadings = history.filter(point => point.bytes_per_second === peak);
+  const firstPeak = peakReadings[0];
+  const hasZero = history.some(point => point.bytes_per_second === 0);
 
   return (
     <section className="section download-detail__section download-detail__speed" aria-labelledby="download-speed">
       <h2 id="download-speed" className="section__title">Speed over time</h2>
-      {first ? (
+      {first && last && firstPeak ? (
         <>
-          <p className="section__note">Seconds since {Number.isFinite(started) ? "the download first started" : "the first reading"}.</p>
+          <VisualReading
+            what={`Recorded transfer speeds for ${detail.download.title}.`}
+            how={`Across is seconds since ${Number.isFinite(started) ? "the download first started" : "the first retained reading"}. Up is ${scale.unit} per second. A point marks the end of one measured interval.`}
+            why="Use the readings to see how the transfer speed varied while the file was arriving. File checks and dataset preparation have their own status."
+            notice={`${formatCount(history.length)} plotted ${history.length === 1 ? "interval ending" : "intervals ending"} ${first === last ? `at ${formatValue(first.t - origin)}` : `between ${formatValue(first.t - origin)} and ${formatValue(last.t - origin)}`} seconds. ${peakReadings.length === 1 ? `The highest plotted reading was ${speedLabel(peak)} at ${formatValue(firstPeak.t - origin)} seconds.` : `${formatCount(peakReadings.length)} plotted intervals share the highest plotted reading, ${speedLabel(peak)}.`}`}
+            source="The lab divides the increase in received bytes by the seconds between consecutive saved byte readings. The average below counts each interval with a positive rate equally. The peak and average use the saved readings before the lab reduces the plotted points."
+            limits="A connecting line does not measure the transfer between retained points. The chart alone cannot identify why the rate changed." />
+          {hasZero && <p className="section__note">A zero can mean no additional bytes were recorded, or the received byte count restarted.</p>}
           <LineChart
-            series={[{ name: "Speed", points, dots: points.length === 1 }]}
+            series={[{ name: "Speed", points, dots: true }]}
             xLabel="Elapsed seconds"
             yLabel={`Speed (${scale.unit}/s)`}
             formatX={formatValue}
@@ -104,6 +116,7 @@ function SpeedHistory({ detail }: { detail: DownloadDetailData }) {
             {timing?.peak_bytes_per_second != null ? <Fact label="Peak speed"><span className="num">{speedLabel(timing.peak_bytes_per_second)}</span></Fact> : null}
             {limit !== null ? <Fact label="Current limit for all downloads"><span className="num">{speedLabel(limit)}</span></Fact> : null}
           </dl>
+          {limit !== null && <p className="section__note">The current shared limit applies to active downloads. A reading saved earlier may have been made under different settings.</p>}
         </>
       ) : <p className="section__note">No speed readings yet</p>}
     </section>
@@ -131,7 +144,12 @@ function CurrentStatus({ detail, onRemoved }: { detail: DownloadDetailData; onRe
       </div>
       <p role="status"><span className="status download-detail__status" data-state={state}>{damaged ? "Damaged record" : stateLabel(state)}</span></p>
       {showProgress ? (
-        <progress className="download-detail__progress" aria-label="Download progress" value={total !== null && total > 0 ? received : undefined} max={total !== null && total > 0 ? total : undefined} />
+        <>
+          <progress className="download-detail__progress" aria-label="Download progress" value={total !== null && total > 0 ? received : undefined} max={total !== null && total > 0 ? total : undefined} />
+          <p className="section__note">{total !== null && total > 0
+            ? "The filled portion shows received bytes out of the expected file size. The lab checks the file before marking it complete."
+            : "The lab is receiving bytes and has no file size for a percentage yet."}</p>
+        </>
       ) : null}
       {showMessage ? <p>{download.message}</p> : null}
       {download.error && !(showMessage && download.error.code === "retrying") ? (
@@ -160,6 +178,7 @@ function SavedFacts({ detail }: { detail: DownloadDetailData }) {
       {source ? (
         <section className="section download-detail__section" aria-labelledby="download-source">
           <h2 className="section__title" id="download-source">Source</h2>
+          <p className="section__note">This is where the lab asked for the file. An address change can lead to a different file server. The version fields help the lab recognise the same file when continuing a transfer.</p>
           <dl className="facts">
             <Fact label="Requested address"><code>{source.url}</code></Fact>
             {source.final_url && source.final_url !== source.url ? <Fact label="Final address"><code>{source.final_url}</code></Fact> : null}
@@ -174,6 +193,7 @@ function SavedFacts({ detail }: { detail: DownloadDetailData }) {
       {integrity ? (
         <section className="section download-detail__section" aria-labelledby="download-integrity">
           <h2 className="section__title" id="download-integrity">File checks</h2>
+          <p className="section__note">A size check compares byte counts. A published checksum lets the lab compare the received file’s recorded fingerprint with the source’s value.</p>
           <dl className="facts">
             {integrity.expected_bytes !== null ? <Fact label="Expected size"><span className="num">{formatBytes(integrity.expected_bytes)}</span></Fact> : null}
             {integrity.size_ok !== null ? <Fact label="Size check">{integrity.size_ok ? "Matches the expected size" : "Does not match the expected size"}</Fact> : null}
@@ -189,6 +209,7 @@ function SavedFacts({ detail }: { detail: DownloadDetailData }) {
       {destination ? (
         <section className="section download-detail__section" aria-labelledby="download-destination">
           <h2 className="section__title" id="download-destination">Destination</h2>
+          <p className="section__note">These paths are on the lab server. A partial file holds bytes still arriving or awaiting checks. A completed file can be moved into a dataset’s source folder for preparation.</p>
           <dl className="facts">
             {download.location_name && <Fact label="Storage location">{download.location_name}{download.location_connected === false ? " · disconnected" : ""}</Fact>}
             <Fact label={download.location_name ? "Location folder" : "Data folder"}><code>{destination.data_dir}</code></Fact>
@@ -211,14 +232,14 @@ function StatusHistory({ events }: { events: DownloadDetailData["events"] }) {
     <section className="section download-detail__section" aria-labelledby="download-history">
       <h2 className="section__title" id="download-history">Status history</h2>
       {events.length > 0 ? (
-        <ol className="download-detail__history">
+        <><p className="section__note">Each entry records when this download changed state. Read these entries to see when it waited, transferred data or finished checking the file.</p><ol className="download-detail__history">
           {events.map(({ at, state, detail }, index) => (
             <li key={`${at}-${index}`}>
               <Timestamp value={at} />
               <div><strong>{stateLabel(state)}</strong>{detail ? <p>{detail}</p> : null}</div>
             </li>
           ))}
-        </ol>
+        </ol></>
       ) : <p className="section__note">No status changes recorded</p>}
     </section>
   );

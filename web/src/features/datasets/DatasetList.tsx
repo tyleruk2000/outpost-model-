@@ -35,7 +35,7 @@ export function DatasetList() {
     );
   else
     content = (
-      <TableScroll label="Datasets">
+      <><p className="section__note">Each row names one dataset and its recorded original sources. The character counts cover text saved for practice and for later checks. A dash means the build has not supplied that total on this list.</p><TableScroll label="Datasets">
         <table className="data-table">
           <caption className="visually-hidden">Datasets</caption>
           <thead>
@@ -72,7 +72,7 @@ export function DatasetList() {
             ))}
           </tbody>
         </table>
-      </TableScroll>
+      </TableScroll></>
     );
 
   return (

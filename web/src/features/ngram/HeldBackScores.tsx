@@ -30,6 +30,7 @@ function Scores({ data }: { data: Evaluation }) {
   const keys = (Object.keys(policies) as Policy[]).filter(key => data.scores[key]);
   return <div className="ngram-result" aria-label="Measured scores">
     <h3>Measured on {data.target_count} held-back targets</h3>
+    <p>This check asks whether a fitted model can predict text it was not fitted on. Each target is the next token actually saved in the validation text. The model assigns it a probability; the table turns that probability into a penalty. Smaller penalties mean more probability went to these recorded answers. Reading and scoring them does not update either model.</p>
     <p>Token indices {data.first_index} to {data.last_index} inclusive. Token zero supplies the first history. Every score below uses these same targets in order.</p>
     <p>Target ID fingerprint (SHA-256) <code>{data.target_id_sha256}</code></p>
     {data.reference && <p>Reference GPT run <Link to={'/runs/' + data.reference.run_id}>{data.reference.run_id}</Link>, saved step {data.reference.step}.</p>}

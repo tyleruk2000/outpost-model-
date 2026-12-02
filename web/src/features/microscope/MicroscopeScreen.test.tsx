@@ -791,3 +791,14 @@ it("drops a timeline input when the destination has a different frozen vocabular
   expect(await screen.findByRole("textbox", { name: "Text for the model" })).toHaveValue("");
   expect(fetch.mock.calls.filter(([url]) => String(url).includes("/model-prompt/"))).toHaveLength(0);
 });
+
+it("presents the same verified save in all reading modes without another model-state request", async () => {
+  const user = userEvent.setup();
+  const {fetch} = setup(`${route}&step=3`,[run()]);
+  await screen.findByRole("heading",{name:/saved step 3/i});
+  const count = () => fetch.mock.calls.filter(([,init])=>init?.method==="POST").length;
+  const before=count();
+  for (const name of ["Explore","Inspect","Learn"]) await user.click(screen.getByRole("button",{name}));
+  expect(count()).toBe(before);
+  expect(screen.getByRole("link",{name:/open a verified training example/i})).toHaveAttribute("href",`/learn/follow?run=${id}&step=3`);
+});

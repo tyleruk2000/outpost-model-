@@ -5,6 +5,7 @@
  */
 
 import { useId } from "react";
+import { VisualReading } from "../../components/VisualReading";
 import { BarList } from "../../components/BarList";
 import { formatCount, formatProbability } from "../../components/format";
 import { exactText, visibleText } from "../../components/TokenStrip";
@@ -35,7 +36,7 @@ export function CandidatesPanel({ turns, selection, onOpen }: CandidatesPanelPro
     const replyNumber = replyCount(turns, selection.turn) + 1;
     const name = `token ${formatCount(step.index + 1)} of reply ${formatCount(replyNumber)}`;
     const rank = rankOf(step);
-    const prob = rank === null ? null : (step.candidates[rank - 1]?.prob ?? null);
+    const prob = step.sampling_evidence?.prob ?? (rank === null ? null : (step.candidates[rank - 1]?.prob ?? null));
     const listed = step.candidates.length;
     body = (
       <>
@@ -43,21 +44,35 @@ export function CandidatesPanel({ turns, selection, onOpen }: CandidatesPanelPro
           Token {formatCount(step.index + 1)} of reply {formatCount(replyNumber)}: <code>{exactText(step.token.text)}</code>
         </h3>
         <p className="chat-side__text">
-          {rank === null || prob === null
+          {step.sampling_evidence?.forced ? "This was a forced token: the choice was supplied explicitly, rather than drawn from these chances." : rank === null || prob === null
             ? `Not among the ${formatCount(listed)} likeliest listed: the draw landed on one of the rest.`
             : rank === 1
               ? `Drawn at ${formatProbability(prob)}: the likeliest token.`
               : `Drawn at ${formatProbability(prob)}: the ${ordinal(rank)} likeliest, so not the model's favourite.`}
         </p>
+        {rank === null && prob !== null && <p>Chosen ID {step.token.id}: recorded chance {formatProbability(prob)}, outside this list.</p>}
+        {!step.sampling_evidence?.forced && prob === 1 && step.sampling_evidence?.omitted_mass === 0 &&
+          step.candidates.every(candidate => candidate.id === step.token.id || candidate.prob === 0) &&
+          <p>All recorded probability was on this piece after the settings. The recorded distribution offers no alternative with positive probability.</p>}
+        <VisualReading
+          what="Possible next text pieces at this exact point in the reply. A probability is the chance assigned to a piece, not the chance that an answer is true."
+          how={`Each row names one vocabulary piece. Bar length and its printed percentage show its chance after the generation settings; full width means 100%. ${rank === null ? "The chosen piece is outside this list." : "The marked row was taken."}`}
+          why="Compare alternatives to see how the reply was built one piece at a time. A likely piece can still produce an incorrect sentence."
+          notice={step.sampling_evidence?.omitted_mass !== undefined
+            ? `${formatProbability(step.sampling_evidence.omitted_mass)} of the recorded probability is outside the listed candidates.`
+            : "Older reply: probability outside the listed candidates was not recorded separately. Rounded visible percentages cannot recover it exactly."}
+          source={<>Recorded {name}.{turn.reply.generation && <> Model <code>{turn.reply.generation.run_id}</code>{turn.reply.generation.step === null ? ", with no numbered saved step reported" : `, saved step ${turn.reply.generation.step}`}.</>} These are the original reply’s stored candidates, not a fresh prediction.</>}
+          limits="Only the leading candidates are listed. Individual text pieces may be letters, word fragments or incomplete byte sequences. Reading this chart does not change the reply or train the model."
+        />
         <BarList
           items={step.candidates.map((candidate) => ({ key: candidate.id, label: visibleText(candidate.text) || "∅", value: candidate.prob }))}
           label={`Candidates for ${name}`}
-          max={step.candidates[0]?.prob ?? 1}
+          max={1}
           format={formatProbability}
           selected={rank === null ? undefined : rank - 1}
         />
         <p className="chat-side__note">
-          The {formatCount(listed)} likeliest tokens at this step, with the probabilities the draw was made from (after temperature and top-k). The marked one is the token taken.
+          The {formatCount(listed)} likeliest tokens at this step, with the probabilities after temperature and top-k. {rank === null ? "The selected token is not in this list." : "The marked one is the token taken."}
         </p>
         <button type="button" className="button button--small chat-side__link" onClick={() => onOpen(selection)}>
           Open this point in Explore

@@ -773,6 +773,10 @@ Multiply two numbers, then add their product to a running total. Matrix products
 
 Storage managed by Docker independently of one container's lifetime. Model lab's default volume holds its data at /data inside the container. Replacing a container preserves the volume; explicitly removing the volume removes its contents. See [Docker and backups](docker.md#keep-and-back-up-your-data).
 
+### Nanosecond (ns)
+
+One billionth of a second. A millisecond contains one million nanoseconds. Ollama can report durations in nanoseconds, while the Outpost recorder keeps its own elapsed readings in milliseconds. See [Outpost recorder](outpost-recorder.md).
+
 ### Nat (nats)
 
 The unit of surprise and of the loss, since both use the natural logarithm: a token

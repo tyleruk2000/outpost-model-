@@ -12,18 +12,35 @@ import { locationsQuery, type LocationInfo } from "./locations";
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });
 
 function Measurements({ locations }: { locations: LocationInfo[] }) {
-  const rows = locations.filter((location) => location.benchmark !== null);
-  if (!rows.length) return <Empty title="No speed measurements yet" hint="Start with the lab data folder. Once you have added another folder, test it too and compare the bars." />;
+  const rows = locations.flatMap(location => location.benchmark ? [{ ...location, benchmark: location.benchmark }] : []);
+  const first = rows[0]?.benchmark;
+  if (!first) return <Empty title="No speed measurements yet" hint="Start with the lab data folder. Once you have added another folder, test it too and compare the bars." />;
+  const transfers = rows.flatMap(({ name, benchmark }) => [
+    { label: `${name} read`, rate: benchmark.read_mb_s }, { label: `${name} write`, rate: benchmark.write_mb_s },
+  ]);
+  const highest = Math.max(...transfers.map(transfer => transfer.rate));
+  const fastestTransfers = transfers.filter(transfer => transfer.rate === highest).map(transfer => transfer.label);
+  const shortest = Math.min(...rows.map(({ benchmark }) => benchmark.random_read_ms));
+  const quickestLocations = rows.filter(({ benchmark }) => benchmark.random_read_ms === shortest).map(({ name }) => name);
+  const sameSequential = rows.every(({ benchmark }) => benchmark.bytes === first.bytes);
+  const sameSmallReads = rows.every(({ benchmark }) => benchmark.random_bytes === first.random_bytes && benchmark.random_reads === first.random_reads);
   return <div className="storage-card">
     <h3>Reading and writing one file in order</h3>
-    <p>Each bar shows how many megabytes moved per second during that folder’s latest test. A longer bar means more bytes per second. Reading and saving model files can involve long stretches like these.</p>
+    <p>Each row is a folder’s latest saved test. The thick bar is the read and the thin bar is the write, in megabytes per second. Full width is the largest displayed rate. Reading and saving model files can involve long stretches like these.</p>
+    <p>{sameSequential
+      ? `${fastestTransfers.join(", ")} ${fastestTransfers.length === 1 ? "has the highest saved rate" : "tie for the highest saved rate"}, ${numbers.format(highest)} MB/s, using ${formatBytes(first.bytes)} per test.`
+      : "The saved transfer tests used different file sizes. Check the test sizes before comparing the rates."}</p>
     <BarList label="Sequential transfer speeds" valueName="Read" compareName="Write"
-      items={rows.map(({id, name, benchmark}) => ({key: id, label: name, value: benchmark!.read_mb_s, compare: benchmark!.write_mb_s}))}
+      items={rows.map(({id, name, benchmark}) => ({key: id, label: name, value: benchmark.read_mb_s, compare: benchmark.write_mb_s}))}
       format={(value) => numbers.format(value) + " MB/s"} />
     <h3>Fetching small pieces from different positions</h3>
-    <p>This chart shows the average wait for one small read. A shorter bar means a shorter wait. Training can ask for windows of tokens far apart in a file.</p>
-    <BarList label="Average small read time" items={rows.map(({id, name, benchmark}) => ({key: id, label: name, value: benchmark!.random_read_ms}))}
+    <p>Each row shows average read time in milliseconds. This chart has its own scale, with full width at the longest average wait. Training can ask for windows of tokens far apart in a file.</p>
+    <p>{sameSmallReads
+      ? `${quickestLocations.join(", ")} ${quickestLocations.length === 1 ? "has the shortest saved average" : "tie for the shortest saved average"}, ${numbers.format(shortest)} ms, across ${first.random_reads} reads of ${formatBytes(first.random_bytes)} each.`
+      : "The saved small-read tests used different workloads. Check the read sizes and counts before comparing the waits."}</p>
+    <BarList label="Average small read time" items={rows.map(({id, name, benchmark}) => ({key: id, label: name, value: benchmark.random_read_ms}))}
       format={(value) => numbers.format(value) + " ms"} />
+    {rows.some(location => !location.connected) && <p>A disconnected folder’s bar shows its last saved test. It gives no current reading for that folder.</p>}
     <p>Recently used bytes may already be in the computer’s memory. These measurements include that cache. To see how much of a training run was spent getting batches, turn on phase timing on Train and follow its Where the time goes link under Stored items.</p>
   </div>;
 }

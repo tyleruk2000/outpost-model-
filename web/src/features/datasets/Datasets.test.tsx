@@ -218,6 +218,16 @@ describe("Dataset detail", () => {
     expect(within(skipped).getByText("broken.txt").closest("tr")).toHaveTextContent("Not UTF-8 text.");
   });
 
+  it("shows that an empty saved split has no share of text to calculate", async () => {
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset({ train_chars: 0, val_chars: 0, preview: "" }) },
+      "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    const table = within(await screen.findByRole("table", { name: "Saved text split" }));
+    expect(table.getAllByText("0", { exact: true })).toHaveLength(2);
+    expect(table.queryAllByText(/\(0%\)/)).toHaveLength(0);
+    expect(screen.getByText(/Both saved splits are empty.*no share/)).toBeVisible();
+  });
+
   it("keeps one Terminal lesson on Overview, Statistics, Pipeline and Export", async () => {
     const dataPath = "/api/datasets/aaaaaaaaaaaa";
     fakeFetch({

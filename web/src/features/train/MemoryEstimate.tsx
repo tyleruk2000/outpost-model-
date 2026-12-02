@@ -1,3 +1,4 @@
+import { VisualReading } from "../../components/VisualReading";
 /** Named working arrays and saved files for the proposed training configuration. */
 
 import type { Device, DiskEstimate, MemoryEstimate as MemoryEstimateData } from "../../api/types";
@@ -76,6 +77,14 @@ export function MemoryEstimate({ memory, disk, kind }: {
   return (
     <section className="memory-estimate" aria-label="Memory and saved files">
       <h3>Memory and saved files</h3>
+      <VisualReading
+        what="Estimated space for the model’s numerical arrays while learning and while using it. These bars describe working memory, not the files saved on disk."
+        how="Both bars use the same byte scale. Each colour is a named group of arrays; longer segments need more memory. The legend gives the actual accounted byte amounts."
+        why="Training needs weights, their gradients and AdamW’s running averages. Inference uses the learned weights without those training arrays, but still needs temporary working space."
+        notice={`Weights alone contain ${formatCount(weights.bytes / 4)} FP32 numbers × 4 bytes = ${formatCount(weights.bytes)} bytes. The accounted training subtotal is ${formatBytes(trainingSubtotal)}.`}
+        source="Calculated from the proposed architecture and settings, with shared weights counted once. The cache estimate, when present, assumes one sequence at full context."
+        limits="These are selected array payloads, not a measured peak or a guarantee the run fits. Temporary activations, allocator overhead, other processes and concurrent requests can require more. Disk storage preserves a model; it does not replace the working arrays used by this trainer."
+      />
       <div className="memory-estimate__stage">
         <h4>Training on {DEVICE_LABEL[training.device]}</h4>
         <MemoryStack segments={trainingSegments} scale={scale} />

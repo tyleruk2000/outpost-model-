@@ -13,6 +13,20 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await page.getByRole("button", {name: "Run one update and capture"}).click();
   await expect(page.getByText(/Stopped at a saved boundary · 1 of 3/)).toBeVisible();
   await page.getByRole("button", {name: "Replay saved update"}).click();
+  await expect(page.getByRole("heading", {name:"What follows this piece in the training text?"})).toBeVisible();
+  await page.getByRole("button", {name:"Reveal the answer"}).click();
+  await expect(page.getByLabel("Expected next piece")).toBeVisible();
+  if (process.env.MODELLAB_SCREENSHOTS_DIR) {
+    await page.addStyleTag({ content: ".machine-name, .shell__data-dir { visibility: hidden !important; }" });
+    await page.getByRole('button', {name:'Light', exact:true}).click();
+    await page.getByRole('heading', {name:'Follow the saved update'}).scrollIntoViewIfNeeded();
+    await page.screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-learn.png`});
+  }
+  await page.getByRole("button", {name:"Explore", exact:true}).press("Enter");
+  await expect(page.getByRole("region", {name:"Network diagram"})).toBeVisible();
+  await page.getByRole("button", {name:"Learn", exact:true}).press("Enter");
+  await expect(page.getByLabel("Expected next piece")).toBeVisible();
+  await page.getByRole("button", {name:"Inspect", exact:true}).click();
   await expect(page.getByRole("region", {name: "Network diagram"})).toBeVisible();
   await page.getByRole("button", {name: "Predictions", exact:true}).click();
   await expect(page.getByText(/Mean loss on this window/)).toBeVisible();
@@ -57,6 +71,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await page.getByRole("combobox", {name:"Lesson run", exact:true}).selectOption(run);
   await page.getByRole("combobox", {name:"Saved step", exact:true}).selectOption("1");
   await page.getByRole("button", {name:"Replay saved update"}).click();
+  await page.getByRole("button", {name:"Inspect", exact:true}).click();
   await page.getByRole("button", {name: "Attention", exact:true}).click();
   await page.getByText("Compact attention heatmap", {exact:true}).click();
   const attention = page.getByRole("group", {name: /Causal attention map/});
@@ -74,6 +89,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
     await page.locator(".tiny-relations").screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-attention.png`});
     await page.getByRole("button", {name:"Activations", exact:true}).click();
     await page.getByLabel("Forward array").selectOption("mlp_output");
+    await page.addStyleTag({content:".tiny-relations { max-width: 700px; }"});
     await page.locator(".tiny-relations").screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-feed-forward.png`});
   }
   await page.setViewportSize({width:390,height:844});

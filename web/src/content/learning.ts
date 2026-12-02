@@ -69,7 +69,7 @@ export const learningSteps = {
     what: "The model is one part of an application. A screen takes your question, server code prepares it, storage holds information and a model produces a response. This map separates those jobs.",
     example: "A document assistant can find a passage, add it beside your question, ask an existing model for a reply and show a link to the passage.",
     try: "Select a layer to read its job, then follow a Here now link to the part this lab implements.",
-    notice: "Some layers are planned rather than built. The lab’s token embeddings are numbers for individual tokens; they are not yet a search engine for whole documents.",
+    notice: "In Knowledge-base lab, a question can find passages in a saved snapshot. The passage encoder makes a vector for a question or passage. The GPT looks up a different kind of vector for each token it reads.",
     real: "Build a small flow from question to answer first. Add search, evaluation and permissions as needed. You do not have to train your own model to build the application around it.",
   },
   downloads: {

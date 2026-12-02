@@ -339,6 +339,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition, run
       }
       topics={["attention"]}
     >
+      <p className="explore-panel__note">These are temporary mixing amounts calculated for this input using the selected saved model. Each head compares a query from the selected position with keys from the permitted positions, then uses these shares to mix their value vectors. This gives the selected position information from its context. A large share means more of that value vector enters this head’s mixture; it does not prove why the complete model chose its answer. Inspecting this pattern does not train the model.</p>
       {content}
       <SeeElsewhere topic="forward-pass" />
       <ReproduceThis name="attention_row" request={snippetPrompt(inputs, result.tokens, { position, layer: opened?.layer ?? 0, head: opened?.head ?? 0 })} />

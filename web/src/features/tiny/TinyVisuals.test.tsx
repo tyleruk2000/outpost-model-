@@ -47,6 +47,7 @@ it("opens the tied token table or the position table from the starting model dia
 
 it("uses one signed scale for both weight maps and a separate scale for their actual differences", () => {
   renderWithApp(<TinyEvidence trace={captured} depth="Beginner" />);
+  fireEvent.click(screen.getByRole("button",{name:"Inspect"}));
   expect(screen.getByRole("img", { name: /Colour scale from -2 to 2.*Before and after/ })).toBeInTheDocument();
   expect(screen.getByRole("img", { name: /Colour scale from -0.25 to 0.25.*Difference/ })).toBeInTheDocument();
   const deltaMap = screen.getByRole("group", { name: /Difference heatmap/ });
@@ -79,7 +80,8 @@ it("uses zero-based heatmap coordinates and keeps the sign of a saved zero", () 
 });
 
 it("links the captured token ID and position to their own embedding rows", () => {
-  renderWithApp(<TinyEvidence trace={{ ...captured, inputs: [1, 0] }} depth="Beginner" />);
+  renderWithApp(<TinyEvidence trace={{ ...captured, inputs: [1, 0], targets: [0,1] }} depth="Beginner" />);
+  fireEvent.click(screen.getByRole("button",{name:"Inspect"}));
   const selected = screen.getByRole("region", { name: "Selected weight" });
   expect(selected).toHaveTextContent("Selected [1, 0]");
   const map = screen.getByRole("group", { name: /After heatmap/ });
@@ -94,6 +96,7 @@ it("links the captured token ID and position to their own embedding rows", () =>
 
 it("reads a saved causal mask and links the query position to paired predictions and activations", () => {
   renderWithApp(<TinyEvidence trace={captured} depth="Beginner" />);
+  fireEvent.click(screen.getByRole("button",{name:"Inspect"}));
   const network = screen.getByRole("region", { name: "Network diagram" });
   fireEvent.click(within(network).getByRole("button", { name: /Causal attention/ }));
   const map = screen.getByRole("group", { name: /Causal attention map/ });
@@ -114,4 +117,49 @@ it("reads a saved causal mask and links the query position to paired predictions
   fireEvent.keyDown(activation, { key: "ArrowRight" });
   fireEvent.keyDown(activation, { key: "Enter" });
   expect(screen.getByRole("region", { name: "Selected activation" })).toHaveTextContent("2");
+});
+
+it("starts a captured update at the text and keeps the selected occurrence and pinned comparison through modes", () => {
+  renderWithApp(<TinyEvidence trace={{...captured, decoded_input_and_final_target:"aba"}} depth="Beginner" />);
+  expect(screen.getByRole("button",{name:"Learn"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.queryByLabelText("Inspect complete arrays")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Position 2, token 1"}));
+  fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
+  fireEvent.click(screen.getByRole("button",{name:"Position 1, token 0"}));
+  for (const name of ["Explore","Inspect","Learn"]) fireEvent.click(screen.getByRole("button",{name}));
+  expect(screen.getByLabelText("Pinned Tiny reading")).toHaveTextContent("position 2");
+  expect(screen.getByLabelText("Selected piece")).toHaveTextContent("a");
+});
+
+it.each([
+  ["Final layer norm", "final_normalised_stream", "Final layer norm", 2],
+  ["Layer norm", "mlp_input", "MLP layer norm", 8],
+  ["Residual add", "block_output", "Second residual add", 14],
+] as const)("preserves the map's %s operation in its lesson, pin and inspector", (button, array, label, value) => {
+  const tensor = {shape:[1,2,1], values:[value,value+1]};
+  renderWithApp(<TinyEvidence trace={{...captured,forward:{...captured.forward,[array]:tensor}}} depth="Beginner"/>);
+  fireEvent.click(screen.getByRole("button",{name:"Explore"}));
+  const region = screen.getByRole("region",{name:button === "Final layer norm" ? "Network diagram" : "Feed-forward network"});
+  fireEvent.click(within(region).getByRole("button", {name:new RegExp(button)}));
+  fireEvent.click(screen.getByRole("button",{name:"Learn"}));
+  expect(screen.getByRole("region",{name:"What this array does"})).toHaveTextContent(`value ${value}.`);
+  fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
+  expect(screen.getByLabelText("Pinned Tiny reading")).toHaveTextContent(`${label}, column 0`);
+  fireEvent.click(screen.getByRole("button",{name:"How was this calculated?"}));
+  expect(screen.getByLabelText("Forward array")).toHaveValue(array);
+});
+
+it("pins the exact feed-forward neuron chosen by keyboard and opens that captured array in Inspect", () => {
+  const trace = {...captured, forward:{...captured.forward, mlp_input:{shape:[1,2,1],values:[10,20]}, mlp_output:{shape:[1,2,1],values:[30,40]}}};
+  renderWithApp(<TinyEvidence trace={trace} depth="Beginner"/>);
+  fireEvent.change(screen.getByLabelText("Lesson"),{target:{value:"9"}});
+  fireEvent.keyDown(screen.getByRole("button",{name:"After GELU column 2: 1"}),{key:"Enter"});
+  fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
+  const pinned = screen.getByLabelText("Pinned Tiny reading");
+  expect(pinned).toHaveTextContent("GELU activation, column 2");
+  expect(pinned).toHaveTextContent("Value 1.");
+  fireEvent.click(screen.getByRole("button",{name:"How was this calculated?"}));
+  expect(screen.getByLabelText("Forward array")).toHaveValue("mlp_activation");
+  expect(screen.getByLabelText("Selected activation")).toHaveTextContent("Selected [0, 0, 2]");
+  expect(screen.getByRole("button",{name:"After GELU column 2: 1"})).toHaveAttribute("aria-pressed","true");
 });

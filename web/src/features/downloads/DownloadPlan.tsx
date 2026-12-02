@@ -21,7 +21,7 @@ function forecast(item: QueueItem) {
 function QueueTimeline({ queue }: { queue: QueueItem[] }) {
   const horizon = queue.reduce((last, item) => Math.max(last, item.finishes_in_seconds ?? 0), 0);
   return <>
-    {horizon > 0 && <p className="dl-meta">The bars show estimated transfer time from now to {timeLeft(horizon)}.</p>}
+    {horizon > 0 && <p className="dl-meta">Each row is one file. Across is estimated time from now to {timeLeft(horizon)}. A bar starts where the transfer is expected to begin, and its length shows how long it may run. A row with unknown dates has no bar.</p>}
     <ul className="dl-rows">
     {queue.map((item) => (
       <li className="dl-forecast" key={item.id}>
@@ -83,6 +83,7 @@ export function DownloadPlanPanel() {
               <dd>{plan.finishes_in_seconds === null ? "Unknown" : timeLeft(plan.finishes_in_seconds)}</dd>
             </div>
           </dl>
+          <p className="dl-meta">The plan divides its assumed total speed equally among active transfers. It shows when known transfers might fit in the queue. Changes in speed, unknown sizes and later file checks can change when a file is ready.</p>
           <QueueTimeline queue={plan.queue} />
         </>}
         <div><h3>Local download drive</h3><DiskSpace disk={plan.disk} /></div>

@@ -5,6 +5,7 @@ import type { DatasetInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { Pipeline } from "./Pipeline";
+import { PipelineCleaning } from "./PipelineCleaning";
 import { PipelineProcessor } from "./PipelineProcessor";
 
 const dataset: DatasetInfo = {
@@ -40,6 +41,27 @@ const excerpts = Object.fromEntries(["dataset_record", "get_batch"].map((name) =
   "/api/source/" + name, { body: { name, file: "server/example.py", code: "pass", start_line: 1 } },
 ]));
 beforeEach(fakeEventSource);
+
+it("reads the selected cleaning rule even when the before and after passage bars are the same length", async () => {
+  renderWithApp(<PipelineCleaning stage={{ stage: "cleaning", passages_in: 4, passages_out: 3, steps: [
+    { name: "whitespace", label: "Tidy spaces", options: {}, passages_in: 4, passages_out: 4,
+      chars_in: 32, chars_out: 30, changed: 2, dropped: 0, examples: [{ before: "field  notes", after: "field notes" }] },
+    { name: "min_length", label: "Drop a short passage", options: {}, passages_in: 4, passages_out: 3,
+      chars_in: 30, chars_out: 29, changed: 0, dropped: 1, examples: [{ removed: "q" }] },
+  ] }} />);
+  expect(screen.getByText(/Tidy spaces changed 2 passages.*4 remained.*32 to 30/)).toBeVisible();
+  const bars = screen.getByRole("list", { name: "Passages before and after each cleaning step" });
+  const tidySpaces = within(bars).getByRole("button", { name: /Tidy spaces/ });
+  expect(within(tidySpaces).getAllByText("4")).toHaveLength(2);
+  const user = userEvent.setup();
+  await user.click(screen.getByText("Step details and examples"));
+  expect(screen.getAllByText("field notes").map(example => example.textContent)).toEqual(["field  notes", "field notes"]);
+  const drop = within(bars).getByRole("button", { name: /Drop a short passage/ });
+  drop.focus();
+  await user.keyboard("{Enter}");
+  expect(drop).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/Drop a short passage changed 0 passages and removed 1.*3 remained/)).toBeVisible();
+});
 
 it("uses the saved Spark receipt and keeps both digests in expandable evidence", async () => {
   fakeFetch({ ...excerpts, [route + "/pipeline"]: { body: evidence([records]) } });

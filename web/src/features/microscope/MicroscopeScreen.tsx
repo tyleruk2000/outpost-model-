@@ -17,6 +17,8 @@ import { archiveOffline } from "../storage/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
 import { observeStep } from "./modelState";
 import { microscopeSearch, microscopeViews, readMicroscopeRoute, type MicroscopeRoute, type StageId } from "./paths";
+import { ReadingModes, type ReadingMode } from "../learning/ReadingModes";
+import { SavedModelLesson } from "./SavedModelLesson";
 import { ProcessDiagram, StageConnections } from "./ProcessDiagram";
 import { RecordedMicroscope, type RecordedWorkspaceProps } from "./RecordedMicroscope";
 import { SavedComparison, SavedSources, SavedState } from "./SavedState";
@@ -213,6 +215,8 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
   recorded?: ChatHandoff;
   authorise?: () => boolean;
 }) {
+  const [readingChoice, setReadingChoice] = useState<{view:typeof view;mode:ReadingMode}>();
+  const readingMode = readingChoice && readingChoice.view === view ? readingChoice.mode : view ? "Inspect" : "Learn";
   const [panelState, setPanelState] = useState<{ id: string; status: PlaybackReadiness }>();
   const [projectionFrames, setProjectionFrames] = useState<readonly PlaybackFrame[]>();
   const drafts = useMemo(() => ({
@@ -436,8 +440,16 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
       <h2 className="microscope-comparison-error">Could not verify comparison step {compare}</h2>
       <ObservationError error={comparisonResult.error} step={compare} retry={verifyAgain} reopen={reopen} />
     </>}
+    {!recorded && canInspectSave && <>
+      <ReadingModes mode={readingMode} change={mode=>{playback.pause();setReadingChoice({view,mode});}} />
+      <SavedModelLesson manifest={primary.manifest} comparison={comparison?.manifest} mode={readingMode} stage={stage}
+        prompt={promptDraft.current && promptDraft.current.expires > Date.now() &&
+          promptDraft.current.observation?.source === JSON.stringify([selection?.primary,selection?.comparison])
+          ? promptDraft.current.observation.value : undefined}/>
+    </>}
     {!recorded && view && canInspectSave && <StageConnections stage={stage} manifest={primary.manifest}
       positions={retainedPositions} />}
+    <div hidden={!recorded && !!view && readingMode !== "Inspect"}>
     {view === undefined
       ? <>
         <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run}
@@ -495,6 +507,7 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
         </MicroscopeSelectionContext.Provider>
       </div>
     </Suspense>}
+    </div>
   </MicroscopeSelectionContext.Provider>;
 }
 

@@ -91,7 +91,7 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   const [countNotice, setCountNotice] = useState("");
   const [selectedPosition, setSelectedPosition] = useState(0);
   const [desired, setDesired] = useState<number | null>(null);
-  const [view, setView] = useState<{step: number; private: boolean; checkpoint: boolean; revision: string} | null>(null);
+  const [view, setView] = useState<{step: number; private: boolean; checkpoint: boolean; revision: string; sourceRevision?: string | null; expires:number} | null>(null);
   const [predictionStep, setPredictionStep] = useState<number | null>(null);
   const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
   const run = q.data;
@@ -108,16 +108,25 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   }, [remaining, steps]);
   const privacy = !!run?.private;
   const canRead = !!run && !q.error && (!privacy || confirmed);
-  const hasView = !!view && canRead && view.private === privacy;
+  const receipt = view && run?.receipts.find(item => item.step === view.step);
+  const changed = !!view && !!run && (!receipt || receipt.revision !== view.revision || receipt.source_revision !== view.sourceRevision);
+  const hasView = !!view && canRead && view.private === privacy && !changed && view.expires > Date.now();
   const trace = useQuery({queryKey: ["tiny-evidence", id, view?.step, view?.revision, view?.checkpoint, privacy, confirmed], enabled: hasView,
     gcTime: 0, staleTime: Infinity, retry: false, refetchOnWindowFocus: false,
-    queryFn: ({signal}) => api.post<Trace>(`${url}/steps/${view!.step}${view!.checkpoint ? "/weights" : ""}`,
-      {...(view!.checkpoint ? {revision: view!.revision} : {}), confirm_private: confirmed}, {signal})});
+    queryFn: async ({signal}) => { const result = await api.post<Trace>(`${url}/steps/${view!.step}${view!.checkpoint ? "/weights" : ""}`,
+      {...(view!.checkpoint ? {revision: view!.revision} : {}), confirm_private: confirmed}, {signal});
+      if (result.run_id !== id || result.step !== view!.step || result.revision !== view!.revision ||
+          (!view!.checkpoint && (result.source_revision ?? null) !== (view!.sourceRevision ?? null))) {
+        throw new Error("This saved evidence does not match the opened receipt. Reopen the current saved step.");
+      }
+      return result;
+    }});
   useEffect(() => {
-    if (!view || !hasView) return;
-    const timer = window.setTimeout(() => {setView(null); setConfirmed(false); setPrediction(null);}, 15 * 60 * 1000);
+    if (!view) return;
+    if (changed) {setView(null);setPrediction(null);return;}
+    const timer = window.setTimeout(() => {setView(null); setConfirmed(false); setPrediction(null);}, Math.max(0,view.expires-Date.now()));
     return () => clearTimeout(timer);
-  }, [view, hasView]);
+  }, [view, changed]);
   useEffect(() => {
     setConfirmed(false); setView(null); setPrediction(null);
   }, [privacy]);
@@ -168,7 +177,7 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
     <div className="tiny-actions"><label>Saved step <select value={selected?.step ?? ""} onChange={e => {setDesired(Number(e.target.value)); setView(null); setPrediction(null);}}>
       {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>
       <button className="button" disabled={!canRead || !selected} onClick={() => {
-        setView({step: selected!.step, private: privacy, revision: selected!.revision, checkpoint: selected!.status !== "captured"}); setPrediction(null);
+        setView({step: selected!.step, private: privacy, revision: selected!.revision, sourceRevision:selected!.source_revision, expires:Date.now()+15*60_000, checkpoint: selected!.status !== "captured"}); setPrediction(null);
       }}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>
       {hasView && <button className="button" onClick={() => {setView(null); setPrediction(null);}}>Clear evidence</button>}
     </div>

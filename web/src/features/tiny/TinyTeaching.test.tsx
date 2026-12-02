@@ -66,3 +66,16 @@ it("reads the selected after-prediction row even when before-probabilities were 
   const story=screen.getByRole("region",{name:"What happened in this learning step"});
   expect(story).toHaveTextContent('60%');
 });
+
+it("matches a Tiny residual and population-variance layer normalisation using the pre-update affine parameters", async () => {
+  const { residualCell, normalisedCell } = await import("./TinyOperations");
+  const tensor = (values:number[]) => ({shape:[1,1,2],values});
+  const value: Trace = {...trace, forward: {block_input:tensor([2,4]), attention_output:tensor([3,-1]),
+    stream_after_attention:tensor([5,3]), attention_input:tensor([-1.49999,4.499985])},
+    parameters: {"blocks.0.ln_1.weight":{shape:[2],before:[2,3],after:[7,8]},
+      "blocks.0.ln_1.bias":{shape:[2],before:[.5,1.5],after:[-2,-3]}}};
+  expect(residualCell(value,"stream_after_attention",0,1)).toMatchObject({left:4,right:-1,sum:3,recorded:3});
+  expect(normalisedCell(value,"attention_input",0,1)).toMatchObject({mean:3,variance:1,scale:3,bias:1.5,epsilon:.00001});
+  expect(normalisedCell(value,"attention_input",0,1)?.result).toBeCloseTo(4.499985,6);
+  expect(normalisedCell(value,"mlp_input",0,1)).toBeNull();
+});

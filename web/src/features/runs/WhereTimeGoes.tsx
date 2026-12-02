@@ -69,6 +69,8 @@ function PhaseChart({ rows }: { rows: RunPhaseRow[] }) {
   const [picked, pick] = useState<number | null>(null);
   const index = Math.min(picked ?? bins.length - 1, bins.length - 1);
   const current = bins[index]!;
+  const biggest = Math.max(...phases.map(phase => current.seconds[phase.key]));
+  const biggestNames = phases.filter(phase => current.seconds[phase.key] === biggest).map(phase => phase.label.toLowerCase()).join(", ");
   const peak = Math.max(...bins.map(bin => bin.elapsed / bin.steps));
   const width = 640 / bins.length;
   const steps = current.first === current.last ? `Step ${current.first}` : `Steps ${current.first}–${current.last}`;
@@ -97,6 +99,7 @@ function PhaseChart({ rows }: { rows: RunPhaseRow[] }) {
     <input id={id} type="range" min="0" max={bins.length - 1} value={index} disabled={bins.length < 2}
       aria-valuetext={steps} onChange={event => pick(Number(event.target.value))} />
     <Breakdown total={current} title={`${steps} · phase breakdown`} explain />
+    <p>In {steps.toLowerCase()}, {biggestNames} {phases.filter(phase => current.seconds[phase.key] === biggest).length > 1 ? "tie for the largest recorded component" : "is the largest recorded component"}, at {ms(biggest, current.steps)} ms per step. This describes this group, not necessarily the whole run.</p>
   </div>;
 }
 

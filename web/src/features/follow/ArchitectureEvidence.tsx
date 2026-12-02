@@ -41,12 +41,13 @@ function WeightShapes({ shape, open }: { shape: SavedArchitecture; open: boolean
 }
 
 export function ArchitectureEvidence({ manifest, inputIds, technical }: {
-  manifest: ModelManifest; inputIds: number[]; technical: boolean;
+  manifest: ModelManifest; inputIds?: readonly number[]; technical: boolean;
 }) {
   const title = useId();
   const shape = manifest.architecture;
   const { n_embd: width, vocab_size: vocab, n_head: heads, head_size: headWidth, n_layer: layers } = shape;
-  const rowShape = `${formatCount(inputIds.length)} positions × ${formatCount(width)} values`;
+  const positions = inputIds ? formatCount(inputIds.length) : "T";
+  const rowShape = `${positions} positions × ${formatCount(width)} values`;
   const normalise = shape.use_layer_norm ? "Normalise → " : "";
   const dropout = shape.dropout > 0 ? ` · ${formatProbability(shape.dropout)} training dropout` : "";
   return <>
@@ -58,7 +59,7 @@ export function ArchitectureEvidence({ manifest, inputIds, technical }: {
     <figure className="follow-architecture" aria-labelledby={title}>
       <figcaption id={title}>Saved model architecture</figcaption>
       <ol className="follow-architecture-flow">
-        <li><FlowCard name="Input token IDs in this window" detail={inputIds.join(" · ")} /></li>
+        <li><FlowCard name="Input token IDs in this window" detail={inputIds?.join(" · ") ?? "T means the number of retained input positions. No input was supplied to this view."} /></li>
         <li><div className="follow-lookup-grid">
           <FlowCard name="Look up token rows" detail={`${formatCount(vocab)} dictionary entries × ${formatCount(width)} values`} />
           {shape.use_position && <FlowCard name="Look up position rows" detail={`${formatCount(shape.block_size)} saved positions × ${formatCount(width)} values`} />}
@@ -77,7 +78,7 @@ export function ArchitectureEvidence({ manifest, inputIds, technical }: {
           </Branch> : <span>Feed-forward layer switched off.</span>}
         </li>
         {shape.use_layer_norm && <li><FlowCard name="Final normalisation" detail={rowShape} /></li>}
-        <li><FlowCard name="Project to vocabulary scores" detail={`${formatCount(inputIds.length)} positions × ${formatCount(vocab)} scores`} />
+        <li><FlowCard name="Project to vocabulary scores" detail={`${positions} positions × ${formatCount(vocab)} scores`} />
           <span className="follow-architecture-output">{shape.tie_weights ? "Reuses token embedding weights" : "Uses separate output weights"}</span></li>
       </ol>
     </figure>

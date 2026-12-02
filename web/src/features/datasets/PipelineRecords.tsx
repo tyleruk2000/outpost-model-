@@ -7,6 +7,7 @@ export function PipelineRecords({ dataset, stage }: { dataset: DatasetInfo; stag
   return (
     <>
       <p>Parquet files <span className="num">{formatCount(stage.files.length)}</span> · Size on disk <span className="num">{formatBytes(stage.bytes)}</span></p>
+      <p className="section__note">These files hold the prepared training and validation text before tokenisation. Each row holds a passage from one document. File size measures stored bytes, while the split totals count characters, including separators between documents.</p>
       <DatasetSplitNote dataset={dataset} rule={stage.split_rule} showSeed />
       {Object.entries(stage.splits).map(([split, totals]) => {
         const example = stage.examples[split];
@@ -17,7 +18,7 @@ export function PipelineRecords({ dataset, stage }: { dataset: DatasetInfo; stag
             <p>Rows <span className="num">{formatCount(totals.rows)}</span> · Characters <span className="num">{formatCount(totals.chars)}</span></p>
             {example && row ? (
               <>
-                <p>First row in <code>{example.file}</code></p>
+                <p>First row in <code>{example.file}</code>. The start character is the offset in the prepared document, counted from zero. The row points back to its source and supplies text for encoding.</p>
                 <dl className="pipeline__facts">
                   <div><dt>Document</dt><dd><code>{row.doc}</code></dd></div>
                   <div><dt>Document index</dt><dd className="num">{row.doc_index}</dd></div>

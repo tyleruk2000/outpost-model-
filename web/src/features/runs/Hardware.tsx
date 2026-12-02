@@ -208,6 +208,7 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
         </div>}
         <div className="run-chart">
           <h3 className="hardware__title">Processor</h3>
+          <p className="run-chart__note">These samples help you check where computation is happening. The horizontal axis is the last training step reported when sampled, not elapsed time. A line joins recorded samples; it does not measure everything between them. Process readings cover the lab’s other work too. The selected-step tables below distinguish an exact sample from nearby readings.</p>
           <LineChart series={processor} xLabel="Step" yLabel="Processor use (% of the whole machine)" selectedMarkers={selectedMarkers} height={170} />
           <p className="run-chart__note">
             {processorNote(logical, physical, torchThreads)}

@@ -5,9 +5,12 @@ import type { CapturedStep, Probe } from "../microscope/debugger/debuggerApi";
 import type { TensorCatalogue } from "../microscope/tensors/tensorApi";
 import type { PromptObservation, PromptGeneration } from "../microscope/prompt/promptApi";
 
+import type { ReadingMode } from "../learning/ReadingModes";
+
 export const LESSON_TTL = 15 * 60 * 1000;
 export type Lesson = Readonly<{
   observation: SavedObservation; targets: TargetData; expires: number; access: number;
+  inputVersion?: number; readingMode?: ReadingMode; pinned?: { row: number; position: number; token: number; target: number; probability?: number; origin: string };
   stage: number; depth: "beginner" | "technical" | "developer";
   row: number; position: number; layer: number; head: number; consentScope?: string;
   capture?: CapturedStep; prompt?: PromptObservation; generation?: PromptGeneration;
@@ -57,14 +60,17 @@ export function changeLesson(changes: Changes, now = Date.now()) {
 export function sameLesson(value: Lesson) {
   const active = readLesson();
   return active?.observation === value.observation && active.row === value.row && active.position === value.position
-    && active.layer === value.layer && active.head === value.head;
+    && active.layer === value.layer && active.head === value.head && active.inputVersion === value.inputVersion;
 }
 
 /** Changing the chosen token keeps the previous recording explicitly separate. */
 export function selectLessonInput(changes: { row?: number; position: number }) {
   const value = readLesson();
   if (!value) return;
-  changeLesson({ ...changes, previousCapture: value.capture ?? value.previousCapture,
+  const row = value.targets.rows[changes.row ?? value.row];
+  if (!row || !Number.isInteger(changes.position) || changes.position < 0 || changes.position >= row.inputs.length) return;
+  if ((changes.row ?? value.row) === value.row && changes.position === value.position) return;
+  changeLesson({ ...changes, inputVersion:(value.inputVersion ?? 0)+1, previousCapture: value.capture ?? value.previousCapture,
     capture: undefined, prompt: undefined, generation: changes.row !== undefined ? undefined : value.generation,
     probeDraft: undefined });
 }

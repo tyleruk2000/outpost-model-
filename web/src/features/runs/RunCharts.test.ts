@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunEvalRow } from "../../api/types";
-import { latestSavedEvaluation, lossVerdict } from "./RunCharts";
+import { chartLossReading, latestSavedEvaluation, lossVerdict } from "./RunCharts";
 
 function evalRow(step: number, train: number, val: number): RunEvalRow {
   return { type: "run.eval", run_id: "r", step, train_loss: train, val_loss: val, sample: "", layers: [] };
@@ -34,5 +34,24 @@ describe("the loss chart's Python program", () => {
 
   it("has no program if no evaluated step can be loaded", () => {
     expect(latestSavedEvaluation(evals, [105], "run")).toBeNull();
+  });
+});
+
+describe("reading the selected evaluation", () => {
+  it("uses externally selected microscope saves and reports a missing comparison evaluation", () => {
+    const reading = chartLossReading([evalRow(10, 1, 2), evalRow(20, 0.5, 0.25)], undefined,
+      [{ x: 10, label: "Selected" }, { x: 15, label: "Comparison" }]);
+    expect(reading).toContain("Selected: At step 10");
+    expect(reading).toContain("Comparison: No evaluation was recorded at step 15");
+    expect(reading).not.toContain("Choose a recorded evaluation");
+    expect(reading).not.toContain("At step 20");
+  });
+  it("compares matching observations and never borrows a neighbouring step", async () => {
+    const { selectedLossReading } = await import("./RunCharts");
+    const rows = [evalRow(10, 1, 2), evalRow(20, 0.5, 0.25)];
+    expect(selectedLossReading(rows, 10)).toContain("1.000 nats per token above");
+    expect(selectedLossReading(rows, 20)).toContain("0.250 nats per token below");
+    expect(selectedLossReading(rows, 15)).toContain("No evaluation was recorded at step 15");
+    expect(selectedLossReading(rows, undefined)).toContain("Choose a recorded evaluation");
   });
 });

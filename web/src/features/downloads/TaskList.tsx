@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Link } from "react-router";
 import type { BackgroundTask } from "../../api/types";
 import { ContextHelp } from "../../components/ContextHelp";
@@ -30,6 +31,7 @@ const stages: Record<string, string> = {
 };
 
 function TaskRow({ task }: { task: BackgroundTask }) {
+  const progressHelp = useId();
   const link = taskLink(task);
   const localSpark = task.kind === "dataset_build" && task.stage === "spark";
   const stageDetails = localSpark ? (task.label ?? "Preparing text with local Spark") :
@@ -44,7 +46,8 @@ function TaskRow({ task }: { task: BackgroundTask }) {
     {task.waiting_for && <p>Waiting for <Link to={`/downloads/${encodeURIComponent(task.waiting_for.download_id)}`}>the download</Link>
       {" "}({stateLabel(task.waiting_for.state).toLowerCase()}).</p>}
     {!localSpark && task.done !== null && <p className="dl-values">
-      {task.total !== null && task.total > 0 && <progress aria-label={`Progress of ${task.title}`} value={task.done} max={task.total} />}
+      {task.total !== null && task.total > 0 && <><progress aria-label={`Progress of ${task.title}`} aria-describedby={progressHelp} value={task.done} max={task.total} />
+        <span id={progressHelp} className="visually-hidden">Counts {task.unit ?? "units of work"} completed in this stage. The task can have further stages.</span></>}
       {formatCount(task.done)}{task.total !== null && ` of ${formatCount(task.total)}`}{task.unit && ` ${task.unit}`}
     </p>}
     {!localSpark && (task.rate_per_second !== null || task.eta_seconds !== null) && <p className="dl-meta num">
@@ -66,8 +69,8 @@ export function TaskList() {
     </div>
     {query.isPending && <Loading label="Loading tasks" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
-    {query.data && (query.data.tasks.length > 0 ? <ul className="dl-rows">
+    {query.data && (query.data.tasks.length > 0 ? <><p className="dl-meta">Each row follows a lab operation. A bar counts completed units out of the total for its current stage, such as training steps or passages. The next stage can count something different.</p><ul className="dl-rows">
       {query.data.tasks.map((task) => <TaskRow key={task.id} task={task} />)}
-    </ul> : <Empty title="No tasks under way" hint="Dataset builds, tokeniser training, encoding, neuron indexing and training runs appear here while they run or wait." />)}
+    </ul></> : <Empty title="No tasks under way" hint="Dataset builds, tokeniser training, encoding, neuron indexing and training runs appear here while they run or wait." />)}
   </section>;
 }

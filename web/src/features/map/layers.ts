@@ -13,7 +13,6 @@ export interface StackLayer {
   purpose: string;
   tools: string;
   lab: string;
-  planned?: { title: string; description: string };
   next: string;
   links: Destination[];
 }
@@ -49,19 +48,17 @@ export const layers: StackLayer[] = [
     name: "Data and vector stores",
     purpose: "Keep passages alongside their vectors, so a search can return the text behind the closest matches.",
     tools: "pgvector adds vector search to PostgreSQL. Qdrant stores and searches vectors alongside information about each item.",
-    lab: "The lab keeps its training text, token ids and checkpoints in local files so you can inspect and copy them. It has no store for searching passage vectors.",
-    planned: { title: "Comes with the retrieval lab", description: "Store passage vectors and use them to look up the matching text." },
-    next: "You can inspect the text kept for training today.",
-    links: [{ label: "Training data in Datasets", href: "/datasets" }],
+    lab: "A saved snapshot keeps prepared passages and their source positions in local files. A saved search connects the question and its scores to those same passages.",
+    next: "Open Knowledge-base lab to choose a dataset, prepare a snapshot and inspect the source text behind a search result.",
+    links: [{ label: "Search passages in the Knowledge-base lab", href: "/knowledge" }, { label: "Training data in Datasets", href: "/datasets" }],
   },
   {
     name: "Embeddings and retrieval libraries",
     purpose: "Turn a question and passages into lists of numbers called vectors. Compare them to find passages that may help answer the question.",
     tools: "Sentence Transformers can encode passages. Faiss can find nearby vectors in a collection.",
-    lab: "Explore shows the learned vector for each token, because that is what the GPT reads. Searching passages by meaning needs vectors for whole passages and a way to compare them with a question.",
-    planned: { title: "Comes with the embedding lab", description: "Encode whole passages and compare them with a question." },
-    next: "Open saved weights to inspect individual token vectors.",
-    links: [{ label: "Token embeddings in Explore", href: "/explore?panel=embeddings" }],
+    lab: "Knowledge-base lab can compare a question and passages using a saved scratch encoder or verified local MiniLM. The GPT uses a separate vector for each token as an input to its next-token calculation.",
+    next: "Inspect how an encoder combines the pieces of a passage into one vector, then see how search uses those vectors to rank passages.",
+    links: [{ label: "Inspect a passage encoder", href: "/embeddings/inspect" }, { label: "Token embeddings in Explore", href: "/explore?panel=embeddings" }],
   },
   {
     name: "Model access and serving",

@@ -9,8 +9,8 @@ import { MapScreen } from "./MapScreen";
 const layers = [
   ["Models", "PyTorch", "Here now", "Walkthrough", "/explore?panel=walkthrough"],
   ["Model access and serving", "llama.cpp", "Here now", "Chat API in Settings", "/settings"],
-  ["Embeddings and retrieval libraries", "Sentence Transformers", "Comes with the embedding lab", "Token embeddings in Explore", "/explore?panel=embeddings"],
-  ["Data and vector stores", "pgvector", "Comes with the retrieval lab", "Training data in Datasets", "/datasets"],
+  ["Embeddings and retrieval libraries", "Sentence Transformers", "Here now", "Inspect a passage encoder", "/embeddings/inspect"],
+  ["Data and vector stores", "pgvector", "Here now", "Search passages in the Knowledge-base lab", "/knowledge"],
   ["Backend and orchestration", "FastAPI", "Here now", "Architecture guide", "architecture"],
   ["Frontend", "React", "Here now", "Chat", "/chat"],
 ] as const;
@@ -26,7 +26,7 @@ describe("Map", () => {
     expect(within(diagram).getAllByRole("button")).toHaveLength(6);
     expect(within(diagram).getByRole("button", { pressed: true })).toHaveAccessibleName("Models");
     expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
-    expect(screen.getByText(/Some layers are planned rather than built/i)).toBeInTheDocument();
+    expect(screen.getByText(/Each block shows one part’s responsibility/)).toBeVisible();
     expect(screen.getByText(/change quickly/i)).toBeVisible();
     for (const [title, example, status, label, destination] of layers) {
       const button = within(diagram).getByRole("button", { name: title });
@@ -51,7 +51,7 @@ describe("Map", () => {
   it("keeps the local guide in step with each layer’s examples, lab choices and availability", () => {
     const prose = readFileSync("../docs/the-stack.md", "utf8").replace(/\s+/g, " ");
     for (const layer of diagramLayers) {
-      for (const part of [layer.name, layer.purpose, layer.tools, layer.lab, layer.next, ...(layer.planned ? [layer.planned.title, layer.planned.description] : [])]) {
+      for (const part of [layer.name, layer.purpose, layer.tools, layer.lab, layer.next]) {
         expect(prose).toContain(part);
       }
     }
@@ -66,5 +66,15 @@ describe("Map", () => {
     expect(layer).toHaveFocus();
     expect(layer).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("region", { name: "Frontend" })).toBeVisible();
+  });
+
+  it("distinguishes saved local snapshots from the example external stores", () => {
+    renderWithApp(<MapScreen />);
+    const layer = screen.getByRole("button", { name: "Data and vector stores" });
+    layer.focus();
+    fireEvent.keyDown(layer, { key: "Enter" });
+    const detail = within(screen.getByRole("region", { name: "Data and vector stores" }));
+    expect(detail.getByText(/saved snapshot.*local files/)).toBeVisible();
+    expect(detail.getByRole("link", { name: "Search passages in the Knowledge-base lab" })).toHaveAttribute("href", "/knowledge");
   });
 });

@@ -8,7 +8,7 @@ import "./map.css";
 export function MapScreen() {
   const [selected, select] = useState(modelsLayer);
   return (
-    <Page title="Map" guide="map" lede="An AI application has several parts. Select one to see its job and what you can try here.">
+    <Page title="Map" guide="map" lede="Each block shows one part’s responsibility, from the browser at the top to the model at the bottom. The check mark shows which part you are reading. This drawing describes the application’s structure.">
       <div className="stack-map">
         <svg className="stack-map__diagram" viewBox="0 0 320 288" role="group" aria-label="Application layers">
           {layers.map((layer, index) => (
@@ -49,10 +49,6 @@ export function MapScreen() {
               ))}
             </ul>
           </div>
-          {selected.planned && <>
-            <h3>{selected.planned.title}</h3>
-            <p>{selected.planned.description}</p>
-          </>}
         </section>
       </div>
       <ExplainPanel topic="application_stack" />

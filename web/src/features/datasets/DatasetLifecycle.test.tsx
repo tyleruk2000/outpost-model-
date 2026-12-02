@@ -66,7 +66,10 @@ it("shows background progress for this build and refetches the completed record 
   record = { ...dataset, status: "ready" };
   act(() => eventSources[0]?.emit({ type: "dataset.ready", dataset_id: dataset.id }));
   expect(await screen.findByRole("link", { name: "Make a tokeniser from it" })).toBeInTheDocument();
-  expect(screen.getAllByText(/characters \(0%\)/)).toHaveLength(2);
+  const splits = screen.getByRole("table", { name: "Saved text split" });
+  expect(within(splits).getByRole("row", { name: /^Training/ })).toHaveTextContent("0 characters");
+  expect(within(splits).getByRole("row", { name: /^Validation/ })).toHaveTextContent("0 characters");
+  expect(screen.getByText(/Both saved splits are empty/)).toBeVisible();
   expect(screen.getByText("Source not recorded")).toBeInTheDocument();
 });
 

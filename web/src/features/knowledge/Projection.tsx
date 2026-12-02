@@ -1,3 +1,4 @@
+import { VisualReading } from "../../components/VisualReading";
 import { useRef, useState } from "react";
 import { number, short, Table } from "./Teaching";
 import type { Candidate, Level, ProjectionEvidence, ProjectionSpace } from "./types";
@@ -89,6 +90,15 @@ export function Projection({ projection, space, candidates, inspected, chosen, l
     <figcaption><h3>Passage vector map</h3>
       <p className="section__note">Each dot is one saved passage vector. The diamond marks the question. The map uses directions that capture variation among the passage vectors. The rank uses cosine similarity across all {projection.source_dimensions} coordinates.</p>
     </figcaption>
+    <VisualReading
+      what={`A compressed map of ${projection.valid_passage_count} usable passage vectors. Each original vector has ${projection.source_dimensions} numbers; this view displays ${in3D ? 3 : 2} calculated directions.`}
+      how="Dots are passages; the diamond is the question. A ring marks an inspected passage or one selected for input review. Selection does not confirm that its text fitted into the answer model’s context window. The axes summarise variation in the vectors; they are not named topics or percentages of meaning."
+      why="Select a dot to connect a spatial pattern to the actual passage text and its retrieval score. Use the full-vector score to judge the recorded ranking."
+      notice={selectedIndex >= 0 ? `Selected passage ${short(ranked[selectedIndex]!.chunk_id)} has recorded rank ${ranked[selectedIndex]!.rank ?? "unavailable"} and full-vector cosine ${number(ranked[selectedIndex]!.score)}.`
+        : `Showing ${points.length} retained passage points. Choose one to connect its location to its original numerical score.`}
+      source="PCA was fitted to the valid passage vectors from this saved search; the question was placed using those same directions. Rotation changes the view, not the vectors or ranks."
+      limits="Nearness on this small map can differ from similarity in the full vector space. A cluster does not prove that the encoder understands a subject, that a passage answers the question or that the answer model will use it correctly."
+    />
     {(has3D || space) && <div className="kb-actions" role="group" aria-label="Passage map dimensions">
       <button type="button" className="button button--small" aria-pressed={!in3D} onClick={() => setMode("2D")}>2D passage map</button>
       <button type="button" className="button button--small" aria-pressed={in3D} disabled={!has3D}
@@ -155,7 +165,7 @@ export function Projection({ projection, space, candidates, inspected, chosen, l
       {!query && " The question had no usable vector to show."}</p>
     {(in3D || level !== "Beginner") && <div className="kb-stack">
       <Table label={in3D ? "Three-axis coordinates" : "Projected passage coordinates"}
-        headings={["Item", "PCA 1", "PCA 2", ...(in3D ? ["PCA 3"] : []), `${projection.source_dimensions}-coordinate cosine`, "Supplied passages"]}>
+        headings={["Item", "PCA 1", "PCA 2", ...(in3D ? ["PCA 3"] : []), `${projection.source_dimensions}-coordinate cosine`, "Selected for input review"]}>
         {query && <tr><th scope="row">Question</th><td>{query.x}</td><td>{query.y}</td>
           {in3D && <td>{query.z}</td>}<td>—</td><td>—</td></tr>}
         {ranked.slice(page * pointsPerPage, (page + 1) * pointsPerPage).map((point, index) =>

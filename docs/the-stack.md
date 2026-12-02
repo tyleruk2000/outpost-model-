@@ -5,8 +5,9 @@ predicts what to write, and a reply comes back. A document-search app also needs
 way to find relevant passages before the model writes. The Map follows these jobs
 from the model at the bottom to the interface at the top.
 
-Today the lab shows the bottom of the stack in depth and the upper layers hardly
-at all. The open tools named here change quickly. Naming an example implies no
+Each block names a responsibility. Its size and position explain the structure of
+the app rather than measure the length or importance of an operation. The open
+tools named here change quickly. Naming an example implies no
 endorsement. Open **Map** in the running lab to select a layer. Links into the lab
 below use its default local address. If you run it on another port, use the same
 path there.
@@ -69,13 +70,14 @@ to find passages that may help answer the question.
 **Open tools.** Sentence Transformers can encode passages. Faiss can find nearby
 vectors in a collection.
 
-**In this lab.** Explore shows the learned vector for each token, because that is
-what the GPT reads. Searching passages by meaning needs vectors for whole passages
-and a way to compare them with a question.
+**In this lab.** Knowledge-base lab can compare a question and passages using a
+saved scratch encoder or verified local MiniLM. The GPT uses a separate vector
+for each token as an input to its next-token calculation.
 
-**Here now.** Open saved weights to inspect individual token vectors. [Token embeddings in Explore](http://127.0.0.1:8321/explore?panel=embeddings)
-
-**Comes with the embedding lab.** Encode whole passages and compare them with a question.
+**Here now.** Inspect how an encoder combines the pieces of a passage into one
+vector, then see how search uses those vectors to rank passages.
+[Inspect a passage encoder](http://127.0.0.1:8321/embeddings/inspect) ·
+[Token embeddings in Explore](http://127.0.0.1:8321/explore?panel=embeddings)
 
 ## Data and vector stores
 
@@ -85,14 +87,14 @@ closest matches.
 **Open tools.** pgvector adds vector search to PostgreSQL. Qdrant stores and
 searches vectors alongside information about each item.
 
-**In this lab.** The lab keeps its training text, token ids and checkpoints in
-local files so you can inspect and copy them. It has no store for searching
-passage vectors.
+**In this lab.** A saved snapshot keeps prepared passages and their source
+positions in local files. A saved search connects the question and its scores
+to those same passages.
 
-**Here now.** You can inspect the text kept for training
-today. [Training data in Datasets](http://127.0.0.1:8321/datasets)
-
-**Comes with the retrieval lab.** Store passage vectors and use them to look up the matching text.
+**Here now.** Open Knowledge-base lab to choose a dataset, prepare a snapshot and
+inspect the source text behind a search result.
+[Search passages in the Knowledge-base lab](http://127.0.0.1:8321/knowledge) ·
+[Training data in Datasets](http://127.0.0.1:8321/datasets)
 
 ## Backend and orchestration
 

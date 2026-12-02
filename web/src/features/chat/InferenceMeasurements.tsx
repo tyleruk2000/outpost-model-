@@ -1,3 +1,4 @@
+import { VisualReading } from "../../components/VisualReading";
 import { useState } from "react";
 import type { ChatMeasurement } from "../../api/types";
 import { LineChart } from "../../components/LineChart";
@@ -19,7 +20,15 @@ function MemoryChart({ rows, baseline, overflow }: {
   const references = baseline === null ? [] : [{ y: baseline / bytesPerMegabyte, label: "Baseline RSS" }];
   return <div className="chat-measurements__rss">
     <h4>Memory over the reply</h4>
-    <LineChart series={[{ name: "Retained sample", points }]} references={references} xLabel="Elapsed wall time (ms)"
+    <VisualReading
+      what="Snapshots of how much physical memory the lab server process held while producing this reply. RSS includes weights, temporary calculations and other work in that process."
+      how="Across is elapsed wall time in milliseconds. Up is memory in decimal megabytes. Dots are retained samples; joining lines connect readings but do not measure what happened between them."
+      why="Compare the baseline with observed readings to investigate the resources inference used. Training is a different operation: this reply does not update weights."
+      notice={`${rows.length} retained samples span ${milliseconds(points[0]!.x)} to ${milliseconds(points.at(-1)!.x)}.${overflow ? " Later readings have a separate aggregate summary; they are not reconstructed as dots." : ""}`}
+      source="The native reply measurement sampled the whole lab server process. The table below contains the same elapsed times and memory values in bytes."
+      limits="A brief memory spike can occur between samples. Concurrent activity can contribute; this is not an exact allocation solely to the reply, nor a GPU memory measurement."
+    />
+    <LineChart series={[{ name: "Retained sample", points, dots: true }]} references={references} xLabel="Elapsed wall time (ms)"
       yLabel="Server process RSS (MB)" formatY={value => chartMegabytes.format(value)} />
     <p>The line connects sampled readings from the whole server process. The vertical scale follows their range.
       {overflow && " Later readings are shown in the separate summary."}</p>

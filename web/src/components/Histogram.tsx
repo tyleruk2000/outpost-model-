@@ -24,15 +24,18 @@ const counts = new Intl.NumberFormat("en-GB");
 /** The sentence under the chart: how many values, their range, and where most of them are. */
 export function describeHistogram({ min, max, counts: buckets }: HistogramData): string {
   const total = buckets.reduce((sum, count) => sum + count, 0);
+  if (!total) return "No values were counted.";
   if (max <= min) return `All ${counts.format(total)} values are ${formatValue(min)}.`;
-  let top = 0;
-  buckets.forEach((count, index) => {
-    if (count > (buckets[top] as number)) top = index;
-  });
+  const highest = Math.max(...buckets);
+  const modes = buckets.flatMap((count, index) => count === highest ? [index] : []);
   const width = (max - min) / buckets.length;
-  const from = min + top * width;
+  if (modes.length > 1) {
+    const ranges = modes.slice(0, 3).map(index => `${formatValue(min + index * width)} to ${formatValue(min + (index + 1) * width)}`);
+    return `${counts.format(total)} values from ${formatValue(min)} to ${formatValue(max)}. ${counts.format(modes.length)} ranges tie at ${counts.format(highest)} values each. ${ranges.join(", ")}${modes.length > ranges.length ? ` and ${counts.format(modes.length - ranges.length)} more` : ""}.`;
+  }
+  const from = min + modes[0]! * width;
   return `${counts.format(total)} values from ${formatValue(min)} to ${formatValue(max)}; the most, ${counts.format(
-    buckets[top] as number,
+    highest,
   )}, between ${formatValue(from)} and ${formatValue(from + width)}.`;
 }
 

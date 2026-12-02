@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter } from "react-router";
 import { beforeEach, expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { FollowScreen } from "./FollowScreen";
@@ -36,6 +36,7 @@ it("explains absence of a model and offers the tiny laboratory", async () => {
 it("follows one verified example through stages without another calculation on navigation", async () => {
   const fetch = setup(); const user = userEvent.setup();
   await user.selectOptions(await screen.findByLabelText("Training run"), run.id);
+  await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole("button", { name: "Follow this example" }));
   await screen.findByRole("heading", { name: "Start with writing" });
   const requests = fetch.mock.calls.length;
@@ -56,6 +57,7 @@ it("locks source controls while its exact saved selection is being opened", asyn
   fakeFetch({ '/api/datasets/123456789abc': { body: { id: '123456789abc', private: false, name: 'Practice' } }, '/api/runs?read_only=true': { body: [run] }, [`POST /api/runs/${run.id}/model-state`]: () => pending });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
   await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole('button', { name: 'Follow this example' }));
   expect(screen.getByLabelText('Training run')).toBeDisabled();
   expect(screen.getByLabelText('Saved step')).toBeDisabled();
@@ -66,6 +68,7 @@ it("revokes retained source values when the current dataset becomes private", as
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   setup(false, client); const user = userEvent.setup();
   await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole('button', { name: 'Follow this example' }));
   await screen.findByRole('heading', { name: 'Start with writing' });
   act(() => client.setQueryData(['datasets', '123456789abc'], { id: '123456789abc', name: 'Practice', private: true }));
@@ -84,6 +87,7 @@ it('uses draft head and weight choices only on explicit capture and keeps the dr
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
   await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole('button', { name: 'Follow this example' }));
   await screen.findByRole('heading', { name: 'Start with writing' });
   await user.click(screen.getByRole('button', { name: '7. Look up a token vector' }));
@@ -105,6 +109,7 @@ it('uses draft head and weight choices only on explicit capture and keeps the dr
 it('keeps final saves readable but does not offer another training update', async () => {
   setup(); const user = userEvent.setup();
   await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole('button', { name: 'Follow this example' }));
   await screen.findByRole('heading', { name: 'Start with writing' });
   const value = readLesson()!;
@@ -126,6 +131,7 @@ it('returns to an authorised private lesson only after fresh dataset verificatio
   const first = mount();
   await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
   await user.click(await screen.findByRole('checkbox', { name: 'Use this private model' }));
+  await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole('button', { name: 'Follow this example' }));
   await screen.findByRole('heading', { name: 'Start with writing' });
   await user.click(screen.getByRole('button', { name: '6. Build the initial model' }));
@@ -139,4 +145,56 @@ it('returns to an authorised private lesson only after fresh dataset verificatio
   await act(async () => finish(new Response(JSON.stringify({ id: '123456789abc', name: 'Private notes', private: true }), { headers: { 'Content-Type': 'application/json' } })));
   await screen.findByRole('heading', { name: 'Build the initial model' });
   expect(readLesson()?.stage).toBe(5);
+});
+
+it("keeps the verified occurrence and original deadline through all three reading modes", async () => {
+  const fetch = setup(); const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText("Training run"), run.id);
+  await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
+  await user.click(screen.getByRole("button", { name: "Follow this example" }));
+  await screen.findByRole("heading", {name: "What follows this piece in the training text?"});
+  await user.click(screen.getByRole("button", {name:"Position 2, token 2"}));
+  const calls = fetch.mock.calls.length, deadline = readLesson()?.expires;
+  for (const name of ["Explore","Inspect","Learn"]) await user.click(screen.getByRole("button", {name}));
+  expect(readLesson()?.expires).toEqual(deadline);
+  expect(readLesson()?.position).toBe(1);
+  expect(screen.getByLabelText("Selected piece").textContent).toBe("a");
+  expect(fetch.mock.calls.length).toBe(calls);
+});
+
+it("cancels an unfinished read when a new link names another run, step and revision", async () => {
+  const user = userEvent.setup();
+  const other = {...run,id:"aaaaaaaaaaaa",checkpoints:[2]};
+  const revision = "c".repeat(64);
+  let finishOld!: (reply:Response)=>void;
+  const oldResponse = new Promise<Response>(resolve=>{finishOld=resolve;});
+  const fetch = fakeFetch({
+    "/api/runs?read_only=true":{body:[run,other]},
+    "/api/datasets/123456789abc":{body:{id:"123456789abc",private:false}},
+    [`POST /api/runs/${run.id}/model-state`]:()=>oldResponse,
+    [`POST /api/runs/${other.id}/model-state`]:{body:{...manifest,run_id:other.id,step:2,revision}},
+    "POST /api/model-targets/read":{body:{...targets,mode:"stream_window",source:{...targets.source,run_id:other.id,step:2,revision}}},
+  });
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+    <MemoryRouter initialEntries={[{pathname:"/learn/follow",search:`?run=${run.id}&step=0`,state:{revision:manifest.revision}}]}>
+      <Link to={`/learn/follow?run=${other.id}&step=2`} state={{revision}}>Other saved model</Link>
+      <FollowScreen/>
+    </MemoryRouter></QueryClientProvider>);
+  const begin = await screen.findByRole("button",{name:"Follow this example"});
+  await waitFor(()=>expect(begin).toBeEnabled());
+  await user.click(begin);
+  const old = fetch.mock.calls.find(([url])=>String(url).includes(run.id+"/model-state"))!;
+  await user.click(screen.getByRole("link",{name:"Other saved model"}));
+  expect(old[1]?.signal?.aborted).toBe(true);
+  expect(screen.getByLabelText("Training run")).toHaveValue(other.id);
+  expect(screen.getByLabelText("Saved step")).toHaveValue("2");
+  await act(async ()=>finishOld(Response.json(manifest)));
+  const replacement = screen.getByRole("button",{name:"Follow this example"});
+  await waitFor(()=>expect(replacement).toBeEnabled());
+  await user.click(replacement);
+  await screen.findByRole("heading",{name:"What follows this piece in the training text?"});
+  expect(readLesson()?.observation.selection.revision).toBe(revision);
+  const request = fetch.mock.calls.find(([url])=>String(url).includes(other.id+"/model-state"))!;
+  expect(JSON.parse(String(request[1]?.body))).toMatchObject({step:2,expected_revision:revision});
+  expect(fetch.mock.calls.filter(([url])=>String(url).includes("/model-targets/read"))).toHaveLength(1);
 });

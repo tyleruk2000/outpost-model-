@@ -28,6 +28,25 @@ it("renders counts, measured shares, common words, rank and length plots, and th
   expect(screen.getByRole("table", { name: "Skipped files" })).toHaveTextContent("No text");
 });
 
+it("reads tied counts in the cleaned files, with denominators and the plotted rank subset", () => {
+  const stats = { ...sample.stats!, words: 9, top_words: [["café", 3], ["tea", 3]] as [string, number][],
+    word_ranks: [[1, 3], [2, 3], [5, 1]] as [number, number][] };
+  renderWithApp(<Stats dataset={{ ...sample, stats }} />);
+  const words = within(screen.getByRole("region", { name: "Commonest words" }));
+  expect(words.getByText(/café.*tea.*tie.*3 of the 9 counted words/)).toBeVisible();
+  expect(words.getByText(/2 word forms.*cleaned files before splitting/)).toBeVisible();
+  const ranks = within(screen.getByRole("region", { name: "Word frequency against rank" }));
+  expect(ranks.getByText(/3 recorded ranks.*rank 5/)).toBeVisible();
+  expect(ranks.getByText(/Ranks between dots can be absent/)).toBeVisible();
+});
+
+it("does not claim an exact word share for approximate counts", () => {
+  renderWithApp(<Stats dataset={{ ...sample, stats: { ...sample.stats!, words_approximate: true } }} />);
+  const words = within(screen.getByRole("region", { name: "Commonest words" }));
+  expect(words.getByText(/café.*largest displayed count.*2/)).toBeVisible();
+  expect(words.queryByText(/of the 4 counted words/)).toBeNull();
+});
+
 it("searches private text only on submit, continues a partial search, and shows the actual context", async () => {
   const calls = fakeFetch({ "POST /api/datasets/abc/search": init => {
     const body = JSON.parse(String(init?.body));

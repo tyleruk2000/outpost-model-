@@ -9,13 +9,20 @@ import type { BodyPreview, Exchange } from "./types";
 export type Stage = "question" | "passages" | "messages" | "rounds" | "answer";
 type Size = [string, number | null];
 const encoder = new TextEncoder();
+const measurementNumber = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 6 });
 
-function Chart({ title, rows, unit }: { title: string; rows: Size[]; unit: string }) {
-  const max = Math.max(1, ...rows.map(([, value]) => value ?? 0));
-  return <figure className="rec-chart"><figcaption>{title}</figcaption>
+function Chart({ title, description, rows, unit }: { title: string; description: string; rows: Size[]; unit: string }) {
+  const available = rows.flatMap(([label, value]) => value != null ? [{ label, value }] : []);
+  const max = Math.max(0, ...available.map(row => row.value));
+  const largest = available.filter(row => row.value === max);
+  const labels = largest.map(row => row.label).join(", ");
+  return <figure className="rec-chart" aria-label={title}><figcaption>{title}</figcaption>
+    <p>{description}</p>
+    {largest.length > 0 ? <p>{labels} {largest.length === 1 ? "has the largest recorded value" : "share the largest recorded value"} in this figure, {measurementNumber.format(max)} {unit}. A full bar is relative to this figure.</p>
+      : <p>No measurements were retained for this figure.</p>}
     <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt>
-      <dd>{value == null ? "Unavailable" : <>{value.toLocaleString("en-GB", { maximumFractionDigits: 6 })} {unit}
-        <svg aria-hidden="true" viewBox="0 0 100 5" preserveAspectRatio="none"><rect x="0" y="0" height="5" width={value * 100 / max} /></svg></>}</dd>
+      <dd>{value == null ? "Unavailable" : <>{measurementNumber.format(value)} {unit}
+        <svg aria-hidden="true" viewBox="0 0 100 5" preserveAspectRatio="none"><rect x="0" y="0" height="5" width={max > 0 ? value * 100 / max : 0} /></svg></>}</dd>
     </div>)}</dl></figure>;
 }
 
@@ -23,10 +30,12 @@ function Measurements({ x }: { x: Exchange }) {
   const reported = x.backend_timings_ns;
   const native = x.protocol === "native";
   return <section className="rec-section"><h3>Measurements for this exchange</h3>
-    <Chart title="Recorded HTTP body sizes" rows={[["Request", x.request_bytes], ["Response", x.state === "recording" ? null : x.response_bytes]]} unit="bytes" />
-    <Chart title="Recorder clock" unit="ms" rows={[["First response body byte", x.first_byte_ms], ["Elapsed through body close", x.elapsed_ms]]} />
-    <p>The recorder starts this clock after saving the request. First body byte can include protocol data before a visible word. Elapsed includes writing the response.</p>
-    <Chart title="Durations reported by Ollama" unit="ns" rows={Object.entries({ Total: reported.total_duration, Loading: reported.load_duration,
+    <Chart title="Recorded HTTP body sizes" description="Compare the captured request and response bodies in bytes. A body can include fields and protocol data as well as visible text. The response size can be partial if the exchange was interrupted."
+      rows={[["Request", x.request_bytes], ["Response", x.state === "recording" ? null : x.response_bytes]]} unit="bytes" />
+    <Chart title="Recorder clock" description="Both rows are elapsed milliseconds from just after the recorder saved the request. The first body byte can be protocol data before a visible word. The final reading includes writing the response."
+      unit="ms" rows={[["First response body byte", x.first_byte_ms], ["Elapsed through body close", x.elapsed_ms]]} />
+    <Chart title="Durations reported by Ollama" description="These readings are in nanoseconds, or billionths of a second, and come from Ollama, separate from the recorder clock. The phase rows show where the backend reported time. Some of the total can remain unexplained."
+      unit="ns" rows={Object.entries({ Total: reported.total_duration, Loading: reported.load_duration,
       "Evaluating the prompt": reported.prompt_eval_duration, "Generating the reply": reported.eval_duration }).map(([k, v]) => [k, v ?? null])} />
     <h4>Token totals reported by the backend</h4>
     <Facts rows={native ? [["Prompt (prompt_eval_count)", x.usage.prompt_eval_count], ["Generated (eval_count)", x.usage.eval_count]]
@@ -89,8 +98,8 @@ export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: strin
       {messages.length > 64 && <p>Showing the first 64 messages. Use the exact body for the remainder.</p>}
       <h4>Tool definitions</h4><p>These describe actions the model was offered. A request for a tool and its result appear separately in the captured messages. Later rounds may repeat earlier messages.</p>
       {body ? body.tools === undefined ? <p>No tools field in this request.</p> : <DataText value={body.tools} /> : <p>Unavailable</p>}
-      {!!sizes.length && <><Chart title="Message content encoded as UTF-8" rows={sizes} unit="bytes" />
-        <p>Each bar counts the text of that content field. JSON keys, escaping, roles, tools and other fields also occupy space in the full request.</p></>}
+      {!!sizes.length && <Chart title="Message content encoded as UTF-8" rows={sizes} unit="bytes"
+        description={`Compare the lengths of ${sizes.length} text content fields from the first ${Math.min(64, messages.length)} messages. Each bar counts bytes after encoding the content as UTF-8. JSON keys, escaping, roles and tools also take space in the full request.`} />}
     </>}
     {(stage === "answer" || stage === "rounds") && <>
       <h4>Visible model reply in this exchange</h4>

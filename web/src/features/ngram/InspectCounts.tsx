@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, streamPost } from "../../api/client";
+import { VisualReading } from "../../components/VisualReading";
 import { BarList } from "../../components/BarList";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { LearningFlow } from "../../components/LearningFlow";
@@ -8,7 +9,7 @@ import { ErrorState } from "../../components/StateViews";
 import { TokenStrip, visibleText } from "../../components/TokenStrip";
 import { modelPath, percentage, type ContinuationEvent, type Draw, type Inspection, type Limits, type Model } from "./api";
 
-function CountResult({ result }: { result: Inspection }) {
+function CountResult({ result, model }: { result: Inspection; model: Model }) {
   // Keep the token strip responsive for a long exact-ID transcript.
   const visible = result.tokens.slice(-64);
   const retained = visible.length - result.history_ids.length;
@@ -29,6 +30,15 @@ function CountResult({ result }: { result: Inspection }) {
     {result.row_total === 0 && <p>This history never occurred before a training target. Every token has the same chance, 1 / {result.vocab_size}.</p>}
     {result.row_total > 0 && result.candidate_count === 0 && <p>This row exists, but the selected token never followed it. All of its probability comes from smoothing.</p>}
     <h3>Most likely next tokens</h3>
+    <VisualReading
+      what="A counting model’s next-piece chances for the highlighted ending. It counted patterns in training text; it has no neural-network layers."
+      how={`Each row is a vocabulary piece. Count means how often it followed this history. Bar width is its chance after adding smoothing, with full width equal to 100%. Showing ${result.candidates.length} of ${result.vocab_size} vocabulary entries.`}
+      why="The counts show how many matching continuations were counted. Smoothing reserves some chance for continuations absent from those examples."
+      notice={result.row_total === 0 ? `No matching history was observed. All ${result.vocab_size} tokens tie; the first row is not a learned favourite.`
+        : `The selected piece occurred ${result.candidate_count} times after this history. Smoothing adds a small allowance before the probability calculation above.`}
+      source={<>Model <code>{model.id}</code> counted the training split of “{model.dataset_name}”. Its frozen tokeniser is <code>{model.tokeniser_id}</code>; validation text was held back from these counts.</>}
+      limits="These are fitted next-piece probabilities, not answer accuracy or retrieval relevance. Changing generation temperature changes draws, not the saved counts. Equal counts are ordered by token ID."
+    />
     <p>Each bar is a fitted probability. The labels give the observed counts before smoothing. Equal counts appear in token ID order.</p>
     <BarList label="Fitted next-token probabilities" max={1} format={percentage} items={result.candidates.map(t => ({
       key: String(t.id), label: `${visibleText(t.text)} · ID ${t.id} · count ${t.count}`, value: t.probability,
@@ -137,7 +147,7 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
       {mode === "inspect" && <p role="status">Looking up the saved row…</p>}
       {failure?.action === "inspect" && <ErrorState error={failure.cause} retry={() => void inspect(failure.draw)} />}
       {result && transcript && transcript.ids.length > limits.max_prompt_ids && <p>For this long sequence the lookup can submit up to {limits.max_prompt_ids.toLocaleString()} ending IDs. The complete history used by this model fits inside that ending.</p>}
-      {result && <CountResult result={result} />}
+      {result && <CountResult result={result} model={model} />}
       <ExplainPanel topic="ngram_probability" />
     </section>
     <section className="ngram-section" aria-labelledby="continue-heading"><h2 id="continue-heading">Continue the text</h2>

@@ -42,7 +42,7 @@ it("keeps earlier evidence available when the latest operation is uncertain", as
   fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [run], total_bytes: 1234 } },
     "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] },
     [`/api/tiny-laboratory/runs/${id}`]: { body: run },
-    [`POST /api/tiny-laboratory/runs/${id}/steps/0`]: { body: { step: 0, revision: "a", weight_bytes: 4,
+    [`POST /api/tiny-laboratory/runs/${id}/steps/0`]: { body: { run_id:id, step: 0, revision: "a", weight_bytes: 4,
       optimiser_bytes: 0, activation_bytes: 0, parameters: { bias: { shape: [1], after: [0] } } } } });
   renderWithApp(<TinyLaboratory />);
   await screen.findByRole("option", { name: /Red hen/ });
@@ -75,4 +75,19 @@ it("explains an older continuation count reduced when an update leaves fewer ste
   fireEvent.change(count,{target:{value:"25"}});
   expect(screen.getByText(/Enter a whole number from 1 to 2/)).toBeVisible();
   expect(count).toHaveValue(25);
+});
+
+it("refuses a captured trace whose saved revision differs from the opened receipt", async () => {
+  const id="123456789abc";
+  const r={id,dataset:"Example",horizon:4,step:1,status:"stopped",disk_bytes:32,private:false,checkpoints:[1],
+    revision:"a",receipts:[{step:1,revision:"a",source_revision:"s",status:"captured",checkpoint_bytes:4}],operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}, [`POST /api/tiny-laboratory/runs/${id}/steps/1`]:{body:{
+      run_id:id, step:1, revision:"wrong", source_revision:"s", parameters:{}, weight_bytes:0, optimiser_bytes:0, activation_bytes:0}}});
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("option",{name:/Example/});
+  fireEvent.change(screen.getByLabelText("Lesson run"),{target:{value:id}});
+  fireEvent.click(await screen.findByRole("button",{name:"Replay saved update"}));
+  expect(await screen.findByText(/does not match the opened receipt/)).toBeVisible();
+  expect(screen.queryByRole("group",{name:"How to read this model"})).toBeNull();
 });

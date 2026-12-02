@@ -23,6 +23,8 @@ function SplitEvidence({ train, val }: { train: number; val: number }) {
   const total = train + val;
   const percent = (count: number) => total > 0 ? Math.round(count / total * 100) : 0;
   return <div className="split">
+    {total > 0 ? <p className="section__note">The bar represents {formatCount(total)} saved characters. Its two colours match the training and validation rows below. The length of each part is its share of the saved text, with the percentage rounded in the table.</p>
+      : <p className="section__note">Both saved splits are empty. There is no share to calculate.</p>}
     {total > 0 && <div className="split__bar" aria-hidden="true">
       {train > 0 && <span className="split__train" style={{ flexGrow: train }} />}
       {val > 0 && <span className="split__val" style={{ flexGrow: val }} />}
@@ -35,7 +37,7 @@ function SplitEvidence({ train, val }: { train: number; val: number }) {
           ["train", "Training", train], ["val", "Validation", val],
         ] as const).map(([key, label, count]) => <tr key={key}>
           <th scope="row"><span className={`split__key split__key--${key}`}>{label}</span></th>
-          <td><span className="num">{formatCount(count)}</span> characters ({percent(count)}%)</td>
+          <td><span className="num">{formatCount(count)}</span> characters{total > 0 && ` (${percent(count)}%)`}</td>
           <td>{splitMeaning[key]}</td>
         </tr>)}</tbody>
       </table>

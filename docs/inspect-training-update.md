@@ -23,6 +23,16 @@ flowchart TD
   R --> V["Previous / Next / Replay: inspect those values"]
 ```
 
+## Read a captured example
+
+Open **Learning path → Follow one example** and choose a saved GPT. The default example is a window of its verified training IDs. Select a numbered occurrence in the passage, guess the following piece and reveal the answer. A repeated piece has the same dictionary ID at each occurrence. Its position identifies which prediction you are following. A byte fragment can have an ID even when it cannot be highlighted as a complete character.
+
+**Learn** follows the question for this occurrence. **Explore** shows where its row travels through the configured blocks. **Inspect** exposes the source identity and recorded values. The lesson player advances the reading position. To obtain measurements, choose **Calculate this prediction** for an evaluation or **Capture one isolated update** for a training experiment on a copy. A chosen window and the next scheduled batch are different experiments.
+
+In **Tiny laboratory**, open a captured update and use **Lesson** to move directly to any of the twenty operations. Select a query, a contributing key and a value feature, then open the weighted-sum calculation. At **Loss**, compare the chance of the actual following piece with its penalty. At **Optimisation**, follow one parameter from its pre-update value through its clipped gradient and AdamW moments to the saved result. A pin keeps the original position and cell while you select a second reading. Clearing or expiring the evidence clears the pin.
+
+The **Model microscope** can also start from a regular save. **Open a verified training example** carries the named run, step and revision into Follow. An explicit prompt observation reports what that save calculated for supplied IDs. A training target requires a verified source window. The three reading modes reuse the open evidence, and the advanced prompt, tensor, metrics and training debugger readers remain available from the microscope.
+
 ## What does “learning” change?
 
 Before training, a model already has a shape and numerical weights. Many weights

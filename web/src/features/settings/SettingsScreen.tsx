@@ -58,6 +58,7 @@ function TryMessage({ model, warning, completionPath }: { model?: string; warnin
           <h3 className="section__title">Reply from {reply.data.model}</h3>
           {message !== reply.variables.message && <p>In reply to “{reply.variables.message}”</p>}
           <p className="settings-reply">{reply.data.choices[0].message.content || "The model returned an empty line."}</p>
+          <p className="section__note">The reply uses the model name sent with that request. The response gives the text produced, with no exact saved step in this view.</p>
         </>}
       </div>
     </>
@@ -99,6 +100,7 @@ function AvailableModels({ network }: { network: boolean }) {
           <select id="settings-model-name" className="field__input field__input--mono" value={current} onChange={(event) => setSelected(event.target.value)}>
             {names.map((name) => <option value={name} key={name}>{name}</option>)}
           </select>
+          <p className="section__note">The server lists these names for other programs to call. A lab model name uses the latest eligible save when the request starts. A new save can change which weights it opens.</p>
         </div>
       )}
       <TryMessage completionPath={network ? "/api/settings/chat/completions" : "/v1/chat/completions"} model={current} warning={models.data?.data.find(model => model.id === current)?.privacy_warning} />

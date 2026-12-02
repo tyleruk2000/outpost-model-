@@ -1,3 +1,4 @@
+import { VisualReading } from "../../components/VisualReading";
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
@@ -147,6 +148,16 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
     <div className="scratch-inputs">
       <section className="scratch-inset corpus-stack" aria-label="Measured attention">
         <h3>Attention for piece {position}</h3>
+        <VisualReading
+          what="How this encoder position mixes information from other text positions in the selected attention head. These are temporary results for this input, not the saved model weights."
+          how="Each square is a source position. Its colour and number show its share of attention from 0 to 1. Padding is excluded. This encoder can read later positions as well as earlier ones."
+          why="Mixing positions lets a character’s representation depend on the surrounding text before the encoder combines the rows into a single passage or question vector."
+          notice={input.mask[position] && attention[position] !== undefined
+            ? `At position ${position}, this head assigns ${numberReading(attention[position]!)} to that same position. The remaining eligible positions contribute according to their own shown weights.`
+            : "Choose a real text position; padding supplies no readable attention row here."}
+          source={<>Run <code>{result.run_id}</code>, saved step {result.step}, selected head {(input.trace.head_indices[0] ?? 0) + 1}. The retained trace uses the displayed input pieces and mask.</>}
+          limits="Attention is one mixing operation, not a full explanation of the final similarity or an indication of human-like understanding. Inspect the hidden rows, average and final vector to follow the rest."
+        />
         <p>These weights show how much this head draws from each visible position. Later positions can contribute too.</p>
         {input.mask[position] && attention.length ? <>
           <Heatmap label="Measured weights from the selected piece" values={[attention]} domain={[0, 1]} rowHeight={22} maxCell={25}
@@ -183,6 +194,14 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
     </div>
     <section className="corpus-stack" aria-label="Full 32-coordinate vectors">
       <h3>Read all 32 coordinates</h3>
+      <VisualReading
+        what="One fixed-length numerical representation of the whole question or passage. The encoder averages the eligible hidden rows and scales that list to unit length."
+        how="Rows are texts and columns are numerical coordinates. Blue means negative and red positive relative to the displayed range. Neither colour means good or bad; a coordinate has no assigned word or topic meaning."
+        why="Fixed-length vectors let questions and passages be compared even when their text lengths differ. Cosine uses the direction across all coordinates, not a single square."
+        notice={`Selected coordinate ${coordinate}: ${vector[coordinate] === undefined ? "unavailable" : numberReading(vector[coordinate]!)} in the primary vector.${otherVector ? ` Comparison: ${otherVector[coordinate] === undefined ? "unavailable" : numberReading(otherVector[coordinate]!)}.` : ""}`}
+        source={<>Measured from saved step {result.step} of run <code>{result.run_id}</code>, using the text rows and mask above. The table and coloured squares show the same returned values.</>}
+        limits="One matching coordinate or similar colour does not establish semantic similarity. Use the full-vector score and judge retrieval against actual relevant passages."
+      />
       <p>Choose a square to measure that coordinate from the same saved weights.</p>
       <div className="scratch-vector-rows">
         <div aria-hidden="true"><span>{input.kind === "query" ? "Question" : input.kind === "passage" ? "Passage" : "Text"}</span>

@@ -1,0 +1,9 @@
+.reading-modes, .learning-pieces, .reading-playback { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; margin-block:.6rem; }
+.reading-modes .button[aria-pressed=true], .learning-pieces .button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 -2px var(--accent); }
+.learning-example { min-width:0; overflow-wrap:anywhere; padding:var(--space-5); background:var(--surface-panel); border:1px solid var(--line-2); border-radius:var(--radius-lg); }
+.learning-example blockquote { margin:.7rem 0; white-space:pre-wrap; font-family:var(--font-mono); font-size:var(--text-xl); }
+.learning-example mark { color:var(--ink-1); background:var(--surface-panel); outline:2px solid var(--accent); border-radius:2px; }
+.learning-example .learning-target { outline:1px dashed var(--ink-1); }
+.learning-source, .learning-pieces small { color:var(--ink-2); }
+.learning-example select { max-width:100%; margin-inline-end:.5rem; }
+@media (max-width: 36rem) { .learning-pieces { max-height:7.5rem; overflow:auto; padding:.2rem; } }

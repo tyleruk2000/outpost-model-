@@ -26,7 +26,7 @@ function Transfer({ reading }: { reading: StorageProgress }) {
     <span>{label} · <span className="num">{formatBytes(reading.done)} of {formatBytes(reading.total)}</span> copied</span>
     <progress aria-label="Bytes copied" aria-valuetext={formatBytes(reading.done) + " of " + formatBytes(reading.total)}
       value={reading.done} max={reading.total} />
-    {reading.done === reading.total && <span>Waiting for the transfer to finish.</span>}
+    {reading.done === reading.total && <span>All counted bytes have been copied. The lab is checking the transfer before marking it complete.</span>}
   </div>;
 }
 

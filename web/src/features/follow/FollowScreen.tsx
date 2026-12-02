@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "react-router";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import { ApiError } from "../../api/client";
 import { Page } from "../../components/Page";
@@ -18,6 +18,10 @@ import { readCatalogue } from "../microscope/tensors/tensorApi";
 import { CapturedReplay } from "../microscope/debugger/CapturedReplay";
 import { ProbeControls, lessonProbe } from "./ProbeControls";
 import { StageEvidence } from "./StageEvidence";
+import { ReadingModes } from "../learning/ReadingModes";
+import { ReadingPlayback } from "../learning/ReadingPlayback";
+import { TrainingExample } from "../learning/TrainingExample";
+import { ArchitectureEvidence } from "./ArchitectureEvidence";
 import { stages } from "./stages";
 import "../microscope/targets/targets.css";
 import "../microscope/debugger/debugger.css";
@@ -32,12 +36,28 @@ function pause(signal: AbortSignal) {
     if (signal.aborted) abort();
   });
 }
+type LinkedSave = { run: string; step: number; revision?: string };
+
 export function FollowScreen() {
+  const [search] = useSearchParams(), location = useLocation();
+  const run = search.get("run"), rawStep = search.get("step"), revision = location.state?.revision;
+  const link: LinkedSave | undefined = run && /^[0-9a-f]{12}$/.test(run) && rawStep && /^(0|[1-9][0-9]*)$/.test(rawStep) && Number.isSafeInteger(Number(rawStep))
+    ? {run, step:Number(rawStep), revision:typeof revision === "string" && /^[0-9a-f]{64}$/.test(revision) ? revision : undefined} : undefined;
+  return <FollowWorkspace key={JSON.stringify(link) ?? "unlinked"} link={link}/>;
+}
+
+function FollowWorkspace({link}: {link?:LinkedSave}) {
   const runs = useQuery({ ...readOnlyRunsQuery, refetchOnMount: "always" });
   const lesson = useSyncExternalStore(subscribeLesson, readLesson);
-  const [runId, setRunId] = useState(lesson?.observation.selection.runId ?? "");
-  const [step, setStep] = useState(lesson?.observation.selection.step ?? 0);
-  const [mode, setMode] = useState<"next_batch" | "stream_window">("next_batch");
+  const [runId, setRunId] = useState(link?.run ?? lesson?.observation.selection.runId ?? "");
+  const [step, setStep] = useState(link?.step ?? lesson?.observation.selection.step ?? 0);
+  const linkedRun = link?.run, linkedStep = link?.step, linkedRevision = link?.revision;
+  useLayoutEffect(() => {
+    const previous = readLesson()?.observation.selection;
+    if (previous && linkedRun && (previous.runId !== linkedRun || previous.step !== linkedStep ||
+      (linkedRevision && previous.revision !== linkedRevision))) clearLesson();
+  }, [linkedRun, linkedStep, linkedRevision]);
+  const [mode, setMode] = useState<"next_batch" | "stream_window">("stream_window");
   const [offset, setOffset] = useState("0");
   const [busy, setBusy] = useState(""); const [error, setError] = useState<unknown>();
   const pending = useRef<AbortController | null>(null);
@@ -59,7 +79,7 @@ export function FollowScreen() {
   const confirmed = consent.confirmed || retainedConsent;
   const sourceMissing = !!lesson && runs.isSuccess && runs.isFetchedAfterMount && (!run || !savedSteps(run).includes(lesson.observation.selection.step));
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => () => { pending.current?.abort(); pending.current = null; }, []);
+  useLayoutEffect(() => () => { pending.current?.abort(); pending.current = null; }, []);
   const changedDataset = !!lesson?.targets.dataset?.current_fingerprint && !!dataset.data?.fingerprint
     && lesson.targets.dataset.current_fingerprint !== dataset.data.fingerprint;
   useLayoutEffect(() => {
@@ -85,7 +105,7 @@ export function FollowScreen() {
   async function begin() {
     clearLesson();
     await action("Verifying the saved model and its training inputs", async signal => {
-      const observation = await observeStep(runId, step, confirmed, undefined, signal);
+      const observation = await observeStep(runId, step, confirmed, link?.run === runId && link.step === step ? link.revision : undefined, signal);
       const selection = mode === "next_batch" ? { mode, split: "train" as const, row: 0, column: 0 }
         : { mode, split: "train" as const, start: Number(offset), width: Math.min(24, observation.manifest.architecture.block_size) };
       const targets = await readLessonInputs(observation.selection, selection, signal, confirmed);
@@ -158,6 +178,8 @@ export function FollowScreen() {
       ? "This model exceeds the isolated debugger’s small-model limits." : null);
   function visit(stage: number) { changeLesson({ stage }); heading.current?.focus(); }
   const current = stages[lesson?.stage ?? 0]!;
+  const row = lesson?.targets.rows[lesson.row];
+  const readingMode = lesson?.readingMode ?? "Learn";
   return <Page title="Follow one example" lede="Keep the same real training example in view: where its numbers came from, what each operation does, and what learning changes.">
     {!lesson && <>
       <p>Pick a saved model. The lab checks its exact saved file and training inputs. This temporary lesson lasts 15 minutes; reload ends it without deleting your saved models.</p>
@@ -180,10 +202,22 @@ export function FollowScreen() {
     {datasetId && dataset.isPending && <Loading label="Checking current dataset privacy" />}
     {dataset.isError && <ErrorState error={dataset.error} />}
     {lesson && privacyReady && !blocked && !changedDataset && !sourceMissing && <>
-      <div className="follow-example"><div><strong>Saved step {lesson.observation.selection.step} · same example</strong>
-        <p><code>{lesson.targets.rows[lesson.row]!.decoded_text}</code></p>
-        <small>Training window · token IDs {lesson.targets.rows[lesson.row]!.inputs.join(", ")}</small></div>
-        <button type="button" className="button" onClick={clear}>Clear lesson</button></div>
+      <ReadingModes mode={readingMode} change={readingMode => changeLesson({readingMode})} />
+      {row && <TrainingExample key={`${lesson.row}-${lesson.position}`} inputs={row.inputs} targets={row.targets} pieces={row.pieces}
+        decoded={row.decoded_text} position={lesson.position} select={position => selectLessonInput({position})} disabled={!!busy}
+        exercise={readingMode === "Learn" && lesson.stage === 0}
+        source={`Saved step ${lesson.observation.selection.step} · training split · token offset ${row.stream_start ?? "unavailable"} · row ${lesson.row + 1}`} />}
+      <div className="follow-actions">
+        <button type="button" className="button" onClick={clear}>Clear lesson</button>
+        {row && <button type="button" className="button" onClick={() => changeLesson({pinned: {row: lesson.row, position: lesson.position,
+          token: row.inputs[lesson.position]!, target: row.targets[lesson.position]!, probability: lesson.capture?.record.prediction.target_probability,
+          origin: lesson.capture ? `isolated capture ${lesson.capture.checksum}` : "verified training window"}})}>{lesson.pinned ? "Replace pinned example" : "Pin this example"}</button>}
+      </div>
+      {lesson.pinned && <aside className="learning-example" aria-label="Pinned example">
+        <strong>Pinned at saved step {lesson.observation.selection.step}, row {lesson.pinned.row + 1}, position {lesson.pinned.position + 1}</strong>
+        <p>Input ID {lesson.pinned.token} → expected ID {lesson.pinned.target}. Source: {lesson.pinned.origin}.
+          {lesson.pinned.probability !== undefined && <> Recorded target probability {lesson.pinned.probability}.</>}</p>
+        <button className="button" type="button" onClick={() => changeLesson({pinned:undefined})}>Remove pin</button></aside>}
       <div className="follow-controls">
         <label>Detail <select value={lesson.depth} onChange={event => changeLesson({ depth: event.target.value as Lesson["depth"] })}>
           <option value="beginner">Beginner · what, why and how</option><option value="technical">Technical · actual numbers</option><option value="developer">Developer · source and manual commands</option></select></label>
@@ -203,7 +237,10 @@ export function FollowScreen() {
           <details open={lesson.depth !== "beginner"}><summary>How this operation works</summary><p>{current.how}</p></details>
           <p><strong>What changes? </strong>{current.change}</p>
           {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer + 1}, head {lesson.capture.record.probe.head + 1}, position {lesson.capture.record.probe.position}, weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
-          <StageEvidence lesson={lesson} />
+          {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
+          {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
+          <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson} />
+          {readingMode === "Learn" && <button className="button" type="button" onClick={() => changeLesson({readingMode:"Inspect"})}>How was this calculated?</button>}
           {lesson.stage >= 6 && lesson.stage <= 16 && <>{captureUnavailable ? <p>{captureUnavailable} You can still inspect saved predictions. <Link to="/tiny-laboratory">Initialise a Tiny model for a captured update</Link>.</p> :
             <ProbeControls lesson={lesson} busy={!!busy} load={() => void loadWeights(lesson)} />}</>}
           {lesson.previousCapture && <details><summary>Previous recording · its original selection</summary>
@@ -216,7 +253,7 @@ export function FollowScreen() {
             {lesson.stage === 17 && <button className="button" disabled={!!busy} onClick={() => void generate(lesson)}>Generate three pieces</button>}
           </div>
           {lesson.targets.mode === "stream_window" && <p>A capture here is a deliberate single-row experiment on your chosen window, not the run’s scheduled next batch. It uses the saved next learning rate and leaves the run unchanged.</p>}
-          {lesson.depth !== "beginner" && <details open><summary>Exact evidence and identity</summary>
+          {(readingMode === "Inspect" || lesson.depth !== "beginner") && <details open><summary>Exact evidence and identity</summary>
             <p>The following is recorded data, not an additional execution. Reconstructed predictions use evaluation mode on the displayed window.</p>
             <pre className="follow-raw" tabIndex={0}>{JSON.stringify({ source: lesson.observation.selection, tokeniser: lesson.targets.tokeniser,
               input: lesson.targets.rows[lesson.row], capture: lesson.capture, prediction: lesson.prompt }, null, 2)}</pre></details>}
@@ -224,6 +261,7 @@ export function FollowScreen() {
             <Link to="/guides/inspect-training-update">Run and inspect an isolated update from your terminal</Link><br />
             <Link to="/guides/source/server/modellab/model/gpt.py">Read the native GPT implementation</Link></div>}
           <Link to={`/guides/${current.guide}`}>Read the detailed lesson</Link>
+          <ReadingPlayback index={lesson.stage} count={stages.length} move={stage => changeLesson({stage})} />
           <nav className="follow-actions" aria-label="Move through this example"><button className="button" disabled={lesson.stage === 0} onClick={() => visit(lesson.stage - 1)}>Previous stage</button>
             <button className="button button--primary" disabled={lesson.stage === stages.length - 1} onClick={() => visit(lesson.stage + 1)}>Next stage</button></nav>
         </article></div>

@@ -1,6 +1,6 @@
 # A learning-first transformer laboratory
 
-**Proposal for owner confirmation, 2 December 2026.** The current guided-evidence batch supplies some of the readers and diagrams below. The three-mode redesign is proposed work. The reference brief is *Outpost Model Trainer — Educational UI/UX Redesign*. Section numbers below follow that brief.
+**Approved by the owner, 2 December 2026.** The current guided-evidence batch supplies some of the readers and diagrams below. The three-mode redesign is approved work; implementation is tracked separately. The reference brief is *Outpost Model Trainer — Educational UI/UX Redesign*. Section numbers below follow that brief.
 
 ## What am I looking at?
 

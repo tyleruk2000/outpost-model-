@@ -42,6 +42,18 @@ function renderDetail() {
 
 beforeEach(fakeEventSource);
 
+it("reads a retained zero speed and keeps the current limit and unthinned peak distinct", async () => {
+  fakeFetch({ [path]: { body: { ...detail, speed_history: [{ t: 1795939442, bytes_per_second: 0 }, detail.speed_history[1]],
+    rate_limit_bytes_per_second: 2_000_000, timing: { ...detail.timing!, peak_bytes_per_second: 4_000_000 } } } });
+  renderDetail();
+  const speed = within(await screen.findByRole("region", { name: "Speed over time" }));
+  expect(speed.getByText(/2 plotted intervals.*2.*4 seconds/)).toBeVisible();
+  expect(speed.getByText(/highest plotted reading.*3.0 MB\/s.*4 seconds/)).toBeVisible();
+  expect(speed.getByText(/A zero can mean.*received byte count restarted/)).toBeVisible();
+  expect(speed.getByText("4.0 MB/s")).toBeVisible();
+  expect(speed.getByText(/current shared limit.*saved earlier/)).toBeVisible();
+});
+
 it("explains resume, file integrity and the dataset hand-off without making a request", async () => {
   const fetch = fakeFetch({
     [path]: { body: detail },

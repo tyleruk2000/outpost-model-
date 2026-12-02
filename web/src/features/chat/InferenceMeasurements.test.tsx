@@ -20,6 +20,8 @@ it("plots the retained process samples without drawing the later aggregate as a 
   expect(screen.getByRole("img", { name: "Server process RSS (MB) against elapsed wall time (ms)" })).toBeInTheDocument();
   const plot = screen.getByRole("group", { name: /use the arrow keys to read the values/ });
   await user.tab();
+  expect(screen.getByText("Where these numbers come from, and their limits")).toHaveFocus();
+  await user.tab();
   expect(plot).toHaveFocus();
   expect(screen.getByTestId("chart-readout")).toHaveTextContent(/250.*234/);
   await user.keyboard("{Home}");

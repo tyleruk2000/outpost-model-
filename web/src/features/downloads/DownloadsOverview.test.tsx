@@ -34,8 +34,10 @@ describe("Downloads and tasks", () => {
     const forecast = screen.getByRole("region", { name: "Download plan" });
     expect(await within(forecast).findByText(/20 kB\/s/)).toBeVisible();
     expect(within(forecast).getByText(/50 s/, { selector: "span" })).toBeVisible();
+    expect(within(forecast).getByText(/Each row is one file.*bar starts.*its length/i)).toBeVisible();
     expect(await screen.findByRole("link", { name: "Training run x" })).toHaveAttribute("href", "/runs/x");
     expect(screen.getByText(/50 of 100 steps/)).toBeVisible();
+    expect(screen.getByRole("progressbar", { name: "Progress of Training run x" })).toHaveAccessibleDescription(/steps completed in this stage/i);
     act(() => eventSources[0]?.emit({ type: "download.updated", download_id: "one", download: { ...measured, received_bytes: 1.5e6 } }));
     expect(await within(queue).findByText(/1.5 MB of 2.0 MB/)).toBeVisible();
     expect(requests.mock.calls.filter(([url]) => url === "/api/downloads")).toHaveLength(1);

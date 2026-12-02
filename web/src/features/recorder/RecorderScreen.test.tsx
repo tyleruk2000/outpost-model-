@@ -250,6 +250,19 @@ it("links a complete native exchange to the matching-body exercise", async () =>
   expect(screen.getByText(/download the full request and response from this same exchange/i)).toBeVisible();
 });
 
+it("explains actual exchange bytes and separates the two clocks without inventing missing durations", async () => {
+  rounds([{ ...native, state: "complete", request_bytes: 190, response_bytes: 320, first_byte_ms: null, elapsed_ms: 28,
+    backend_timings_ns: { total_duration: 19_000_000, eval_duration: 11_000_000 } }], "earlier");
+  const bodies = within(await screen.findByRole("figure", { name: "Recorded HTTP body sizes" }));
+  expect(bodies.getByText(/Response has the largest recorded value in this figure, 320 bytes/)).toBeVisible();
+  const recorder = within(screen.getByRole("figure", { name: "Recorder clock" }));
+  expect(recorder.getByText("Unavailable")).toBeVisible();
+  expect(recorder.getByText(/Elapsed through body close has the largest recorded value in this figure, 28 ms/)).toBeVisible();
+  const ollama = within(screen.getByRole("figure", { name: "Durations reported by Ollama" }));
+  expect(ollama.getAllByText("Unavailable")).toHaveLength(2);
+  expect(ollama.getByText(/nanoseconds.*separate from the recorder/i)).toBeVisible();
+});
+
 it("offers the authored practice pair when the selected exchange is compatibility-only", async () => {
   rounds([compat], "later");
   expect(await screen.findByText(/uses the compatibility format/i)).toBeVisible();

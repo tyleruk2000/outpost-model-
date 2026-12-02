@@ -1,3 +1,4 @@
+import { VisualReading } from "../../components/VisualReading";
 /**
  * The run's step-by-step charts: the loss (with the baseline of a uniform guess), the
  * learning rate, and the speed and gradient norm. Each is memoised on the rows it
@@ -39,6 +40,16 @@ export function lossVerdict(evals: RunEvalRow[]): string {
   const lowest = last.val_loss > best.val_loss
     ? ` The recorded validation loss was lowest, ${formatLoss(best.val_loss)}, at step ${formatCount(best.step)}.` : "";
   return `${where}. ${summary}${lowest}`;
+}
+
+export function selectedLossReading(evals: RunEvalRow[], step: number | undefined): string {
+  if (step === undefined) return "Choose a recorded evaluation to compare its practice and held-back readings.";
+  const row = evals.find(item => item.step === step && Number.isFinite(item.train_loss) && Number.isFinite(item.val_loss));
+  return row ? lossVerdict([row]) : `No evaluation was recorded at step ${formatCount(step)}. Nearby measurements belong to different weights; they are not substituted here.`;
+}
+
+export function chartLossReading(evals: RunEvalRow[], step: number | undefined, markers?: ChartMarker[]): string {
+  return markers?.length ? markers.map(marker => `${marker.label}: ${selectedLossReading(evals, marker.x)}`).join(" ") : selectedLossReading(evals, step);
 }
 
 const EVALUATIONS_PER_PAGE = 8;
@@ -136,6 +147,14 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
       <LineChart series={series} xLabel="Step" yLabel={selectedMarkers ? "Loss (nats per token)" : "Loss"} logY={logY}
         markers={markers} selectedMarkers={activeMarkers} references={references} height={260}
         onReadX={select} />
+      <VisualReading
+        what="The penalty for predicting the next piece of text. Giving the actual next piece a smaller chance produces a larger penalty."
+        how="Left to right follows training updates. Height is the average penalty in nats per token. The legend separates practice-batch, sampled-practice and held-back readings; lower means better on that measured text."
+        why="Compare practice with text excluded from weight updates. A widening gap is a reason to investigate whether improvement carries over to unseen examples."
+        notice={chartLossReading(evals, step, selectedMarkers)}
+        source={<>Recorded measurements for {reproduceRunId ? <>run <code>{reproduceRunId}</code></> : "this run"}. Evaluation uses the saved log’s exact step; markers identify saved model states, not extra tests.</>}
+        limits="A lower loss does not prove factual knowledge or good answers. A checkpoint saves weights; an evaluation measures predictions. One can exist without the other, and gaps are not invented measurements."
+      />
       <LossReadings evals={evals} batchLoss={batchLoss} checkpoints={checkpoints} savedSteps={savedSteps}
         selectedStep={step} select={select} />
       <details className="run-chart__detail"><summary>Chart markers and scale</summary><p className="run-chart__note">

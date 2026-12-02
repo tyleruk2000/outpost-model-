@@ -91,6 +91,7 @@ export function DownloadGroups({ lists }: { lists: DownloadLists }) {
   return <>
     <section className="dl-section" aria-labelledby="downloads-in-progress">
       <h2 id="downloads-in-progress" tabIndex={-1} ref={progressHeading}>In progress</h2>
+      {lists.in_progress.length > 0 && <p className="dl-meta">Each row follows one file from its source to the lab. A filled bar shows received bytes out of the expected size. The status tells you whether the file still has checks to finish.</p>}
       <Rows downloads={lists.in_progress} empty="Nothing is downloading or waiting to download." onLeaveGroup={() => progressHeading.current?.focus()} />
     </section>
     <section className="dl-section" aria-labelledby="download-attention">

@@ -55,9 +55,11 @@ describe("Storage", () => {
       items: complete ? [{ ...run, archived: true, archived_bytes: 1e6 }] : [run] } }) });
     const row = within(await screen.findByRole("group", { name: run.name }));
     expect(row.getByText(/1.1 MB/)).toBeVisible();
+    expect(screen.getByText(/Stored item sizes can include weights on another drive/)).toBeVisible();
     expect(row.getByRole("button", { name: "Archive" })).toHaveAttribute("aria-disabled", "true");
     act(() => eventSources[0]?.emit({ ...moving, done: 1e6 }));
     expect(await row.findByText(/1.0 MB of 1.0 MB/)).toBeVisible();
+    expect(row.getByText(/All counted bytes have been copied.*checking the transfer/)).toBeVisible();
     expect(row.getByRole("button", { name: "Delete" })).toBeDisabled();
     expect(requests.mock.calls.filter(([url]) => url === "/api/storage")).toHaveLength(1);
     complete = true;
