@@ -1,0 +1,81 @@
+{
+  "base_revision": "1de7f31609b070d59b09c3c015d39b8b1d403b5d",
+  "shared_head_at_freeze": "0c79941e2340dd945e358dd219b0e44724cdf920",
+  "shared_overlap": [
+    {
+      "path": "README.md",
+      "shared_sha256_at_freeze": "f9ba4b803b6a4994c422aee5a22d817305b30312846074795d2b32c8f8ecba88"
+    }
+  ],
+  "files": {
+    "README.md": {
+      "before_sha256": "7d99a89ad04cb37da6d7a199dad9d423c22bd2b501378181ade34007aed4455a",
+      "after_sha256": "b3f7e3b040769085822a4bb07ff2dcd6f03fd11e470d533ba85daa395c8b0f4f"
+    },
+    "docs/screenshots/knowledge-preview-next-action.png": {
+      "before_sha256": null,
+      "after_sha256": "d0c64157b43100caf36b38b5d8000b21df9099c816cc915cb99dee3cb511f6dc"
+    },
+    "docs/screenshots/ngram-count-teaching.png": {
+      "before_sha256": null,
+      "after_sha256": "41a9f9802f0c48bbd946e5c1033e8a09ea8c29cc4a09c72aebccd5f55f75dea0"
+    },
+    "docs/superpowers/handoff/2026-12-02-backlog-sf813-click-first.md": {
+      "before_sha256": null,
+      "after_sha256": "814a98de0e5a4a4004e66d9e27431157b0aff7c6469952ae761ffb32a0c8e9f9"
+    },
+    "e2e/backlog-learning.spec.ts": {
+      "before_sha256": "03640a5b18db30cdccc8a67fbe65a99807cfd77a32909ebd92955240f6bd47a2",
+      "after_sha256": "233698bba0226abf43acbb292ed4b470ff48093d6f762dc48e8f771db7ace0c1"
+    },
+    "e2e/knowledge-base.spec.ts": {
+      "before_sha256": "c7c2ccc6c5c27cfde1267b3627e0da2bfd30663b2ca988d79c1fa477551d5157",
+      "after_sha256": "018fa38abaf5ae70da65e65987f42405989fbce7cd198e5c3723b04333fd63ad"
+    },
+    "e2e/ngram.spec.ts": {
+      "before_sha256": "b23ec155fe76649d1736d19adbd02fe7cc48a3c7723e761722008dc53d67b51c",
+      "after_sha256": "6c7bcde917b0fcab8d2ea7b7d4de2038ab0428716b540c48a2e9cef72a4b4448"
+    },
+    "web/src/features/datasets/NewDatasetForm.tsx": {
+      "before_sha256": "62276d2d86522adda4f506b5d431852964c3d63f4bd908a9b42410450891c798",
+      "after_sha256": "8f833237396feaa09718428a20cd5db635279aabcfc4152f505b98cd7d85790c"
+    },
+    "web/src/features/datasets/Sources.test.tsx": {
+      "before_sha256": "4390ebddeb1f9f4584751eb66fa4519312c4cea1196723fe6fe511e3a8440b27",
+      "after_sha256": "6409247eab6f672a17e5bb56c751f1f509080dcd3314a8100bab962281fe70d6"
+    },
+    "web/src/features/knowledge/Context.tsx": {
+      "before_sha256": "e5878ea637a578668b317c9b1483512203ca3092ae393b15c2e9d1e1ac5c9439",
+      "after_sha256": "aab9e745177fe5a185514109ae80d03611adfee56e0053a4a04ad4c414771f91"
+    },
+    "web/src/features/knowledge/KnowledgeScreen.test.tsx": {
+      "before_sha256": "3ddabde1c04fc07dca213949a115e645ca86bf46bebb847df9aad9d36e559c06",
+      "after_sha256": "2bfa7cd0cc42c64c108da24a63aca886f33368174b53cb12a6b237abaeb4ed28"
+    },
+    "web/src/features/knowledge/knowledge.css": {
+      "before_sha256": "488df10cbfe087487f97445108f77fc2d01f4af37f8080ae0e284a476a624e31",
+      "after_sha256": "ea110694d9971e219d3b8406b9c0beeaae8a89f3d66199600a06fce23cde6e94"
+    },
+    "web/src/features/ngram/InspectCounts.tsx": {
+      "before_sha256": "870036aae3d77a6f01286993cf91d99501e7b57f319ee5d0a05bac54545ef8a0",
+      "after_sha256": "c01766f90a55cb0f7506690cb911f842796607da2c890663fa9f6c37d0d3957f"
+    },
+    "web/src/features/ngram/NgramLab.test.tsx": {
+      "before_sha256": "281ba6fd72463ebade476bdd9d46f2d05efae4759955f332cb5315f0e1cc491d",
+      "after_sha256": "872273cee9f769d8d51f59e256faaa88e76753407193dcc999af0b605eeeaa53"
+    },
+    "web/src/features/ngram/ngram.css": {
+      "before_sha256": "fa509e58b66e025e1a5df120f6132560e8689eb39ea4b796c08474ff298e9951",
+      "after_sha256": "83a3a707279ed3152e924a5aea016cb90429bb6b8091e3089da04eb88247810a"
+    },
+    "web/src/features/settings/SettingsScreen.tsx": {
+      "before_sha256": "adb807a98a9b102075c87c5b95a4d4c41740665a2da1ecfad719567dd07b4636",
+      "after_sha256": "debb38a2c560b7b47e27e02bcc8ec477cb4093e223db609b579d45549e747398"
+    },
+    "web/src/features/settings/SettingsScreen.test.tsx": {
+      "before_sha256": "e145a410e59e7c85d71ed3955c36a0fb4ca857f55caf9823b039d7117264adba",
+      "after_sha256": "b13bab5b1a793ff3432e974142a395cd63ef753c75046b68385e46a9c845d8a9"
+    }
+  },
+  "patch_sha256": "fc823fbf305efc4866fbb7db30c1f410f0c7f2c792d2607f0f714d6d9674a09a"
+}

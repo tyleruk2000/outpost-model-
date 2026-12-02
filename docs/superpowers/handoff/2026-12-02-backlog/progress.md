@@ -500,3 +500,22 @@ broader teaching/audit, practical RAG, guarded retention and later standalone
 projects. No all-backlog completion claim. Deployment verification follows.
 
 Sixth deployment verified: source1de7f31 at unchangedLAN address,316ownerfiles exacthash/inventory preserved, actual1440/390recordedretrieval and Train checks passed. See `../2026-12-02-sixth-batch/deployment.md`. PracticalRAG and newclick-first audit continue privately; retirement changes remain behind independent fault review.
+
+## Seventh teaching release
+
+Committed `4ae98d2`: practical RAG patterns and an interactive passage
+rank/context diagram, plus four observed first-action fixes. All 3,729 server
+tests (21 optional skips), 1,670 web tests, types/build, 21 documentation checks
+and six actual browser scenarios passed. The optional exact Qwen rerun has
+separate real isolated acceptance; recorded reading is independently tested.
+Root recomputed all 32 retrieval metric rows and checked all 35 saved replies.
+Closed lab-djc.2; broader Knowledge and teaching parents remain open.
+See `../2026-12-02-seventh-batch/release.md`.
+
+The fresh audit observed 46 cold addresses, 40 narrow entry/theme combinations,
+four real ready workflows and 78 Guide article returns. This does not establish
+coverage of all meaningful states or human understanding. Missing-detail return
+paths and first-action placement are the next private cohort. Guarded retirement
+helpers passed independent review but remain inactive; native Continue after
+retiring an older full checkpoint is the next dependency. No owner retention
+policy is enabled.

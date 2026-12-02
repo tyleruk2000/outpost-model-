@@ -1,0 +1,13 @@
+{
+  "base": "0c79941e2340dd945e358dd219b0e44724cdf920",
+  "base_patch_sha256": "6853f12da4735b38453a0c603c9f72028563cb9df6496eca028ee05a70e2519f",
+  "patch_sha256": "f0af47ca49dd6fb16a39da8f8991642b9f2608145c7fec9dfa27609a1f89ab5b",
+  "paths": {
+    "docs/real-world/rag.md": "683e6b6c25214adbc3d4867efe24aa8fa093bd42e8fea62b57c8fc2c48d3c30a",
+    "e2e/knowledge-practice.spec.ts": "2d6a5feaa457f5293fa7550b59a5acc8477350791f1e0f11dddeef7c968c0000",
+    "web/src/features/knowledge/practice/PracticeScreen.tsx": "0b3a4bef70fde595ff605945d3e503aea2ac0c436ec6a660170fa46876dadb92",
+    "web/src/features/knowledge/practice/RankMovement.test.tsx": "a7f3a91faa32795883bb06bc891d8b7d9eab9932136d21a06b098eda7aeddeb4",
+    "web/src/features/knowledge/practice/RankMovement.tsx": "56c6f84954ff57c89556591de5660cd764fe7db15f6dfa284396c54c7b8e41ac",
+    "web/src/features/knowledge/practice/practice.css": "44937f8bbf9e8aafc7f3cd879bec24d72096ef17b22fd8d9b810e25563ad9c51"
+  }
+}

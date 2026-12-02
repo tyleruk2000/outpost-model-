@@ -1,0 +1,26 @@
+{
+  "base": "0c79941e2340dd945e358dd219b0e44724cdf920",
+  "patch_sha256": "6853f12da4735b38453a0c603c9f72028563cb9df6496eca028ee05a70e2519f",
+  "paths": {
+    "README.md": "f3faf798eab475cff4abda03dc8762737d339881e4c73811f8cd7afb2e95cfc9",
+    "docs/knowledge-base-lab.md": "afda2fa0ed7c59c8ac3435524d5773d023b89fc1b8b5ed96c25819b47964a8d5",
+    "docs/real-world/rag.md": "9ec35e84ffedcf6ebd2e476594910ce29c68a1d0b02e95eef9f2a8ec5316af51",
+    "docs/superpowers/handoff/2026-12-02-practical-rag.md": "fd85cce982fec068878617bdf5f79edfc8166a32fa9c2985c9e013fbc5e39327",
+    "e2e/knowledge-practice.spec.ts": "d9dbfa2e10987333e926bf51be555bb7ba540571f8e8f32c3029a576630156c6",
+    "examples/knowledge_base.py": "f49940f06fe39d8051e4a7dba82da27e56532232e395a28075b714a32fa46ec2",
+    "server/modellab/knowledge/practice/example.json": "76141ac1d3ebc18971b31122f4fe55abfab7d9fbce0e812b93a8c1c0087504b1",
+    "server/modellab/knowledge/practice/inputs.json": "fef5127d4bdd18ee4361df4b1f722e83f536e71f9af0485e29caab062c561286",
+    "server/modellab/knowledge/practice/rubric.json": "b9fd92ea114ff506dee89161648104610056149982616c19659dce6ced9a8b5e",
+    "server/modellab/knowledge/practice_answers.py": "74211334948eeb2d61fdfc7327d44382facca812c68d2d4d2c0d69aa9c533390",
+    "server/modellab/knowledge/practice_lesson.py": "4ae05454f03de0c379964d454dbd978ef0ad45c0782ecdd9af4350c8ac1ff7d5",
+    "server/modellab/knowledge/practice_routes.py": "c9941f9543df653d353432dab3e1736af9ad4e3c71d81a64f457b2714ce40585",
+    "server/modellab/knowledge/prompts.py": "641bd3e551c207cbbd01893091144d5e043099bb6cc30162b36147dba6dcd34b",
+    "server/modellab/knowledge/routes.py": "43b3b3197bf93fe0479d21365decb6aad32f07fec84a118313a27129269b57f4",
+    "server/tests/test_rag_practice.py": "da56c170c027a3c577699318661a78bf47ce2aa51e035139f8ef7b2c78b2d50b",
+    "server/tests/test_rag_practice_api.py": "5049d303d68d05aa30629f25108c975b3c17619a2695e4b5e4e5680dea9cfdc1",
+    "web/src/features/guides/guideApiPaths.json": "8ff90be9425f730441ffd27f8f16595af849eed2e926e9c3c6a4267006a210eb",
+    "web/src/features/knowledge/KnowledgeScreen.tsx": "700c5b8a41428bcd8d0196587a37e1dc8e80cd28a9927951627faaab7f32bee7",
+    "web/src/features/knowledge/practice/PracticeScreen.tsx": "0d38f9f879ecb6cf97538ef778f9ef7bb811a741a8c0d5dc73c4ef84f504082e",
+    "web/src/features/knowledge/practice/practice.css": "17085aae6c81cac2b4e7cdadf9f7d0b5eed9e13855bd260d11d050e02cdc8768"
+  }
+}
