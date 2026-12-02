@@ -362,3 +362,71 @@ The next three agents work only in private candidates: source protection under
 lab-g3c.11.8, export under lab-lf3.4, and architecture under lab-sf8.6. The first
 q8 export recipe failed its predeclared numerical floor and remains recorded
 as failed; no adoption or compatibility claim has been made.
+
+## Fifth batch integration in progress
+
+The general architecture now supplies explicit real-operation calculations and
+a keyboard-accessible spatial overview. Its independent review checked native
+FP32 outputs, the exact input occurrence, paged products, mask exclusions and
+saved-weight coordinates. A second pass clarified GELU and population variance;
+the README uses a real word-token example with its numerical table open.
+
+Exact-source protection is an increment of `lab-g3c.11.8`, not its completion.
+Native reads, whole projection cohorts, actual generation, ready frequency
+results and capture claims retain their format-qualified files while working.
+Browser protection endpoints have bounded capabilities and expiry; the engaged
+tab interface, policy inventory and pruning remain unfinished. No owner policy
+is enabled by this work. Independent review reproduced and fixed two catalogue
+callers dropping the snapshot/full qualifier, and playback now preserves a
+selected snapshot when a full checkpoint exists at the same step.
+
+Root merged the six shared frontend paths explicitly, preserving both the
+architecture's authorised caches and the format checks. Independent review
+approved the merged runtime paths. Integrated focused checks passed **113
+server tests** and **97 frontend tests**. The actual browser integration gate
+is running; full release gates and publication are still pending.
+
+The optional MiniLM export runs both actual FP32 and dynamic-q8 graphs through
+an unchanged offline worker copy. Its first per-matrix scale recipe failed the
+frozen controls. A separately declared per-channel recipe passed those same
+controls. Both results remain separate; passing numerical conversion checks
+does not establish better retrieval. Root review requested immutable hashes
+for the native graph checks and an explicit way to reopen saved reports without
+installed export tools. Those corrections are being verified before integration.
+
+All three scoped candidates have now passed independent review and are
+integrated. Root reran actual ordinary MiniLM training and export through the
+API: **one real test passed in 67.17 seconds**, including reuse without the
+tools and corrupt-evidence refusal. The candidate passed all 47 frozen
+conversion controls. The complete frontend gate passed **1,646 tests across
+143 files**, TypeScript and production build.
+
+The first combined browser pass gave eight passes and one stale test assertion:
+the expected Chat source omitted the newly explicit checkpoint format. The
+actual request retained the correct run, step, revision and consent. Strengthened
+the assertion to check format on the stream, model-state reads, all five prompt
+reads, tensors and projections. The final combined Chromium gate passed **all
+10 scenarios in 2.7 minutes**, including both actual export recipes, unavailable
+setup with read-only reopening, model architectures, operation arithmetic,
+recorded Chat and sparse checkpoint playback. The complete server gate remains
+in progress. The independently verified owner backup still contains 316 files.
+
+The first complete server gate finished with **3,691 passes, 20 skips and one
+failure**: the teaching-docstring audit found missing descriptions on
+`VerifiedSource`, `require_managed` and `SourceUse.close`. Added those three
+accurate docstrings without changing behaviour. All **21 documentation tests**
+passed afterwards. A fresh complete server gate is running before publication.
+
+The fresh complete server gate passed **3,692 tests, with 20 skips**, in 472.33
+seconds. The only warning is the existing deliberate Darwin fork test. Together
+with the 1,646 frontend tests, typecheck/build, ten actual browser scenarios and
+separate optional MiniLM API run, this settles the fifth release gates. Close
+`lab-sf8.6` and `lab-lf3.4` on those reviewed outcomes. `lab-g3c.11.8` remains open
+for its engaged-tab interface, inventory and post-publication retention work.
+
+Fifth implementation committed as `56b1830` on `main`. The original candidate
+manifests are retained as review records, not asserted to be the final merge
+hashes: root resolved shared architecture/format paths, strengthened the Chat
+wire-format tests, clarified the glossary, adjusted the export-reopen progress
+label and added the three teaching docstrings. All final gates above ran on the
+integrated result. No further product edit followed the final server gate.
