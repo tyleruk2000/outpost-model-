@@ -1,3 +1,10 @@
+> Closeout, 2 December 2026: all Deeper look tickets are closed. The owner's
+> later instruction to use compatible libraries across the app resolves the old
+> dependency allowlist decision; the installed and bundled notices were rechecked.
+> Model lab remains MIT. See [the closeout evidence](../2026-12-02-backlog-reconciliation.md#1-deeper-look-closeout).
+> The pending decision mentioned below is historical. New educational and later
+> projects continue in their own Beads; this does not declare those complete.
+
 > Continuation, 30 November 2026: the owner subsequently authorised merging to
 > `main` and the connected learning programme. Its current ledger is
 > [connected learning journey](../../plans/2026-11-30-connected-learning-journey.md).
