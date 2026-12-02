@@ -59,3 +59,27 @@ def test_unrecovered_private_intent_counts_storage_and_blocks_deletion(tmp_path)
     with pytest.raises(LabError) as caught:
         service.store.delete("comparisons", seed.id, ())
     assert caught.value.code == "knowledge_recovery_pending"
+
+
+def test_interrupted_journal_write_does_not_block_unrelated_deletion(tmp_path, monkeypatch):
+    from modellab.knowledge import recovery
+    from modellab.errors import LabError
+    service = KnowledgeService(tmp_path)
+    service.store.register("comparisons", Comparison)
+    existing, interrupted = attempt(), attempt()
+    service.store.save("comparisons", existing)
+    write = recovery._write
+
+    def disk_full(folder, name, raw):
+        write(folder, name, b"{")
+        raise OSError("disk full before journal publication")
+
+    monkeypatch.setattr(recovery, "_write", disk_full)
+    with pytest.raises(LabError):
+        with recovery.pending_attempt(service.store, interrupted):
+            pytest.fail("generation must not start without a durable intent")
+    restarted = KnowledgeService(tmp_path)
+    restarted.store.register("comparisons", Comparison)
+    recovery.recover_attempts(restarted.store)
+    restarted.store.delete("comparisons", existing.id, ())
+    assert restarted.store.catalogue("comparisons", None, 20)["items"] == []

@@ -115,6 +115,46 @@ def test_partial_generation_is_saved_as_cancelled_never_complete(evidence):
     assert saved.arms[0]["identity_verified_after"] is False
 
 
+@pytest.mark.parametrize("failed_writes", [1, 2])
+def test_cancelled_partial_reply_survives_one_failed_publication(evidence, monkeypatch, failed_writes):
+    from contextlib import contextmanager
+    from modellab.knowledge.workflow import prompt_preview, compare_work, cancelled_comparison
+    service, _, receipt = evidence
+    class StoppedProvider(Provider):
+        def generate(self, *args, on_piece, **kwargs):
+            self.calls.append("once")
+            on_piece({"content": "Partial", "thinking": ""})
+            assert service.cancel(service._active.status.id).state == "stopping"
+            raise LabError("knowledge_ollama_stopped", "Stopped", status=409)
+    provider = StoppedProvider()
+    body = request(receipt)
+    preview = prompt_preview(service, provider, body)
+    stage = service.store.stage
+    failures = []
+    @contextmanager
+    def fail_once(collection, result):
+        if collection == "comparisons" and result.state == "cancelled" and len(failures) < failed_writes:
+            failures.append(result)
+            raise OSError("one-off disk failure")
+        with stage(collection, result) as commit:
+            yield commit
+    monkeypatch.setattr(service.store, "stage", fail_once)
+    job = service.submit("compare", lambda control: compare_work(service, provider,
+                         CompareRequest(**body.model_dump(), expected_prompt_digest=preview["digest"]), control),
+                         cancelled=cancelled_comparison)
+    state = wait(service, job)
+    assert state.state == "cancelled" and state.result_id
+    saved = service.store.load("comparisons", state.result_id)
+    assert saved.state == "cancelled"
+    if failed_writes == 1:
+        assert saved.arms[0]["output"] == "Partial"
+    else:
+        assert saved.arms == ()
+        assert saved.error.code == "knowledge_stopped"
+    assert provider.calls == ["once"]
+    assert len(failures) == failed_writes
+
+
 def test_public_flow_has_no_implicit_connection_and_pins_the_preview(lab, evidence):
     service, snapshot, receipt = evidence
     provider = Provider()

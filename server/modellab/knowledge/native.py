@@ -60,6 +60,7 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
                        "Use shorter passages or a shorter question, or choose model-only generation.")
     return {"name": name, "text": text, "messages": [], "segments": segments,
             "ids": ids, "decoded_input": frozen.decode(ids),
+            "first_window_decoded_input": frozen.decode(ids[window_start:]),
             "pieces": pieces, "passage_windows": passage_windows, "first_window_chunk_ids": full,
             "included_chunk_ids": [chunk["id"] for chunk in accepted], "omitted_chunks": omitted,
             "context": {"capacity": capacity, "input_tokens": len(ids), "output_budget": output,

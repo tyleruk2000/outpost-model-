@@ -23,6 +23,26 @@ def test_source_segments_reconstruct_the_exact_submitted_text():
     }
 
 
+@pytest.mark.parametrize("byte_pair", [False, True])
+def test_first_window_decodes_the_actual_suffix_including_unknowns_and_split_bytes(byte_pair):
+    from modellab.knowledge.native import _arm
+    from modellab.tokenisers.bpe import BPETokeniser
+    from modellab.tokenisers.char import CharTokeniser
+    from modellab.tokenisers.store import ReadyTokeniser
+    question = "Why 🪶?"
+    text, _ = assemble_text(question, [])
+    tokeniser = BPETokeniser([]) if byte_pair else CharTokeniser.train(text.replace("🪶", ""))
+    ready = ReadyTokeniser("a" * 12, b"", "b" * 64, tokeniser)
+    # The byte encoder starts inside the feather's four-byte encoding.
+    cut = len(text[:text.index("🪶")].encode("utf-8")) + 1 if byte_pair else text.index("🪶")
+    ids = tokeniser.encode(text)
+    arm = _arm("without_passages", question, [], ready, len(ids) - cut, 1, "take_suffix")
+    assert arm["first_window_decoded_input"] == tokeniser.decode(ids[cut:])
+    assert arm["first_window_decoded_input"].startswith("�")
+    assert arm["text"] == text
+    assert arm["context"]["omitted_input_tokens"] == cut
+
+
 @pytest.fixture(scope="module")
 def native_case(tmp_path_factory):
     from conftest import running_lab

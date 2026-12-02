@@ -212,9 +212,23 @@ class KnowledgeService:
                 result = work(control)
                 if result.collection != collection:
                     raise _failure()
+                publication_retries = 1
                 while True:
                     state = getattr(result, "state", "complete")
-                    outcome = self._publish(job, collection, result, state)
+                    try:
+                        outcome = self._publish(job, collection, result, state)
+                    except (LabError, OSError):
+                        if collection != "comparisons" or publication_retries == 0:
+                            raise
+                        # Keep the observed output and resource lease. Retrying a
+                        # write must never repeat inference or replace it with the
+                        # empty pre-generation crash journal after a transient fault.
+                        publication_retries -= 1
+                        if job.event.is_set() and cancelled is not None:
+                            result = cancelled(result)
+                        elif state == "complete" and time.monotonic() > job.deadline and expired is not None:
+                            result = expired(result)
+                        continue
                     if outcome == "published":
                         break
                     callback = cancelled if outcome == "cancelled" else expired
@@ -248,15 +262,15 @@ class KnowledgeService:
                 return "published"
 
     def _finish_without_result(self, job, error):
-        recovered = None
-        if job.recovery_id is not None and job.status.result_id is None:
-            from .recovery import recover_attempts
-            recover_attempts(self.store)
-            try:
-                recovered = self.store.load("comparisons", job.recovery_id)
-            except LabError:
-                pass
         with self._lock:
+            recovered = None
+            if job.recovery_id is not None and job.status.result_id is None:
+                from .recovery import recover_attempts
+                recover_attempts(self.store, cancelled_id=job.recovery_id if job.event.is_set() else None)
+                try:
+                    recovered = self.store.load("comparisons", job.recovery_id)
+                except LabError:
+                    pass
             if job.status.result_id is None:
                 state = "cancelled" if job.event.is_set() or error is None else "failed"
                 detail = None if error is None else WorkError(code=error.code, message=error.message, hint=error.hint)

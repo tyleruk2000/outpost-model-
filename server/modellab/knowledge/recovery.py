@@ -2,12 +2,13 @@
 import logging
 import re
 from contextlib import contextmanager
+from uuid import uuid4
 
 from modellab.errors import LabError
 
 from .limits import MAX_COMPARISON_BYTES
 from .store import _read, _write
-from .types import canonical_bytes
+from .types import WorkError, canonical_bytes
 
 logger = logging.getLogger(__name__)
 _PENDING = re.compile(r"\.pending-([0-9a-f]{32})")
@@ -22,10 +23,17 @@ def pending_attempt(store, interrupted):
                        "Choose fewer passages.", 413)
     with store._folder("comparisons", create=True) as entries:
         name = f".pending-{interrupted.id}"
-        entries.mkdir(name)
-        with entries.folder(name) as pending:
-            _write(pending, "evidence.json", raw)
-            pending.fsync(strict=True)
+        temporary = f".stage-{uuid4().hex}"
+        entries.mkdir(temporary)
+        try:
+            with entries.folder(temporary) as pending:
+                _write(pending, "evidence.json", raw)
+                pending.fsync(strict=True)
+            # Only complete, durable intents can become recovery records. A crash
+            # before this rename leaves a disposable stage, never a broken journal.
+            entries.rename_exclusive(temporary, entries, name)
+        finally:
+            entries.remove_folder(temporary)
         entries.fsync(strict=True)
         try:
             yield
@@ -38,7 +46,7 @@ def pending_attempt(store, interrupted):
             entries.fsync(strict=True)
 
 
-def recover_attempts(store):
+def recover_attempts(store, *, cancelled_id=None):
     try:
         with store._folder("comparisons") as entries, entries.scan() as rows:
             for row in rows:
@@ -50,6 +58,12 @@ def recover_attempts(store):
                     with entries.folder(row.name) as pending:
                         interrupted = store._decode("comparisons", identifier,
                                                     _read(pending, "evidence.json", MAX_COMPARISON_BYTES))
+                    if identifier == cancelled_id:
+                        fields = interrupted.model_dump(exclude={"digest", "schema_version"})
+                        fields.update(state="cancelled", arms=tuple(fields["arms"]), error=WorkError(
+                            code="knowledge_stopped", message="Stopped before the observed output could be saved.",
+                            hint="Only the pre-generation input was recovered; unsaved output is unavailable."))
+                        interrupted = type(interrupted).seal(**fields)
                     try:
                         store.load("comparisons", identifier)
                     except LabError as error:
