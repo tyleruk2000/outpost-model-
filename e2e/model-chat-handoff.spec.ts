@@ -170,7 +170,12 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   await expect(banner.getByRole("link", { name: "Open this piece in the model microscope" })).toBeFocused();
 
   const later = await sendChat(page, run, 0, 0, 71);
-  await path.getByRole("button", { name: "Next token" }).press("Enter");
+  const nextToken = path.getByRole("button", { name: "Next token" });
+  // Explain can open on the first streamed piece. Wait for the next actual
+  // piece and its visible selection before opening the recorded receipt.
+  await expect(nextToken).toBeEnabled();
+  await nextToken.press("Enter");
+  await expect(path.getByText(/Reply 1 · token 2 of /)).toBeVisible();
   await open.press("Enter");
   await expect(banner).toContainText("Reply 1 · token 2");
   const laterInput = decisionInput(later, 1);

@@ -20,3 +20,28 @@ The real debugger browser test can retry only `model_state_busy`, with up to thr
 - The real interleaved server test passed both normally and with the timing wrapper. The wrapper only measures request timing and leaves the endpoint and its held-read barrier intact.
 - The real private debugger scenario passed three isolated Chromium runs in 33.6 seconds, with actual captured arrays and clean shutdown of the disposable lab. The first restricted attempt could not bind a local socket. A permitted local run was used for the measurements.
 - A separate disposable copy of the browser test replaced just the first authorised step-zero HTTP response with the server's exact named 409. The next read and all captures used the real server. Chromium received the refusal, exercised the keyboard recovery and matched the console conflict to the named response. The complete journey passed in 15.4 seconds with clean shutdown. That controlled copy is at `/private/tmp/modellab-guw-browser.NMamvT/e2e/model-debugger.spec.ts`.
+
+## Integrated browser gate follow-up
+
+The first combined Chromium run passed the private debugger and exposed a
+separate Chat handoff test race. It opened a real recorded receipt for token 1
+while the test expected token 2. There was no busy error at the failed
+assertion. In Chat, **Explain this reply** can open as soon as the first
+streamed token is present. **Next token** is disabled until the second piece is
+available. The harness sent two adjacent keyboard commands without looking for
+the enabled Next control or the selected token in between. Playwright's
+`locator.press` focuses and sends the keys without checking whether the control
+is enabled. The correction checks that the Next control is enabled, presses it
+once, and waits for the visible token 2 selection before opening the receipt.
+The recorded token, exact input and numerical assertions are unchanged.
+Failure artifact: `/private/tmp/modellab-guw-chat-token-race-error-context.md`.
+
+The integrated run ended with 69 passing cases, four optional skips and the one
+Chat readiness failure above (5.5 minutes), with a clean disposable shutdown.
+Log: `/private/tmp/modellab-guw-full-browser-20261202.log`.
+The fresh run of all four Chat handoff cases plus the original debugger journey
+passed all five in 33.1 seconds and shut down cleanly. Log:
+`/private/tmp/modellab-guw-handoff-rerun-20261202.log`. The only correction
+between these runs was in the browser test. The checked SHA-256 of
+`e2e/model-chat-handoff.spec.ts` is
+`e5df23932aa9e44cb302548fa9061e6b199f590cde282cc4480f7d7b970411fc`.
