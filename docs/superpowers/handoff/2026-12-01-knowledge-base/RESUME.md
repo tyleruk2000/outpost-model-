@@ -166,3 +166,18 @@ readable column widths and horizontal table scrolling rather than squeezing
 labels to one character. Desktop screenshots are accurate; no narrow screenshot
 is advertised in README. This is recorded in lab-djc.7.6.1 for the release pass.
 The production app and owner data have not been changed.
+
+## Small layout follow-up, 2 December
+
+After a delayed approval, the owner requested one small task rather than resuming
+the release. The Technical PCA table now keeps button labels and exact numerical
+values on one line, using the existing keyboard-accessible sideways table scroll
+on narrow screens. The real vector browser regression failed on the original
+390px wrapping and passed after the scoped CSS fix, at 1440/390px in both themes.
+The narrow screenshot was visually inspected. The web gate also exposed the
+README handoff link missing from the local source catalogue; it is now included.
+
+The earlier source checkpoint and README were committed and pushed as 5541aed
+and 11e79e5. This small follow-up has not had independent agent review; include
+it in the pending whole-change review. Native browser acceptance and the other
+release checks remain parked in lab-djc.7.6.1. No deployment or owner data changes.

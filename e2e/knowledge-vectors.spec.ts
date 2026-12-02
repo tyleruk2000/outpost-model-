@@ -185,6 +185,20 @@ test("reopens real dense search coordinates and navigates the linked passage evi
       await themeButtons.getByRole("button", { name: theme, exact: true }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
       expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      // Keep labels and exact coordinates readable; narrow screens scroll the table.
+      for (const cell of [mapped(2), queryCells.nth(0), queryCells.nth(1)]) {
+        expect(await cell.evaluate(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          // React can split one line into several text nodes.
+          return new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size;
+        })).toBe(1);
+      }
+      if (width === 390) {
+        const scroll = page.getByRole("region", { name: "Projected passage coordinates", exact: true });
+        await expect(scroll).toHaveAttribute("tabindex", "0");
+        expect(await scroll.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+      }
       const label = `knowledge-vector-map-${width}-${theme.toLowerCase()}`;
       const path = info.outputPath(`${label}.png`);
       await plot.locator("..").screenshot({ path, animations: "disabled", style: "header { visibility: hidden !important; }" });

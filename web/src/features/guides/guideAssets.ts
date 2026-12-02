@@ -6,6 +6,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../docs/experiments-results.json",
   "../../../../docs/superpowers/handoff/2026-11-29-deeper-look/task-27-report.md",
   "../../../../docs/superpowers/handoff/2026-12-01-knowledge-base/task-4-provider-report.md",
+  "../../../../docs/superpowers/handoff/2026-12-01-knowledge-base/RESUME.md",
   "../../../../docs/superpowers/specs/2026-11-28-model-lab-design.md",
   "../../../../examples/README.md",
   "../../../../examples/data_tools/spark/{README.md,process.py}",
