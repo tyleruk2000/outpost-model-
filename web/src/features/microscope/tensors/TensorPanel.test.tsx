@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { api } from "../../../api/client";
 import { fakeFetch, jsonResponse, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { TensorPanel, type TensorWindowDraft } from "./TensorPanel";
@@ -80,11 +81,16 @@ describe("saved tensor panel", () => {
     a.focus();
     await user.keyboard("{ArrowRight}");
     expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 0, column 1 = 1");
+    await user.keyboard("{Enter}");
+    expect(within(screen.getByRole("region", { name: "B · saved step 3" })).getByRole("status")).toHaveTextContent("Row 0, column 1 = 2");
     expect(screen.getByText("Shared signed scale for A and B")).toBeVisible();
     expect(screen.getByText("Signed difference scale for this window")).toBeVisible();
     await user.click(screen.getByText("Exact window values"));
     const table = await screen.findByRole("table", { name: "Exact window values" });
     expect(within(table).getAllByRole("row")).toHaveLength(5);
+    await user.click(within(table).getByRole("button", { name: "Select row 1, column 0" }));
+    expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 2");
+    expect(within(screen.getByRole("region", { name: "B · saved step 3" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 1");
     expect(within(table).getByRole("cell", { name: "-3" })).toBeVisible();
     expect(within(table).getAllByRole("columnheader").map(header => header.textContent))
       .toEqual(["Row", "Column", "A", "B", "B − A"]);
@@ -209,4 +215,67 @@ it("keeps the chosen tensor coordinates across exact saves without reading unreq
   expect(await screen.findByRole("spinbutton", { name: "Start row" })).toHaveValue(1);
   expect(screen.getByRole("spinbutton", { name: "Start column" })).toHaveValue(1);
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([`${base}/catalogue`, `${base}/catalogue`]);
+});
+
+it("restores the matching window and table coordinate only inside their original source and deadline", async () => {
+  const user = userEvent.setup();
+  const draft = { current: undefined as TensorWindowDraft | undefined };
+  const fetch = fakeFetch({
+    [`POST ${base}/catalogue`]: { body: catalogue },
+    [`POST ${base}/window`]: { body: observed(true) },
+  });
+  const mount = (compare = true) => <MemoryRouter><MicroscopeSelectionContext.Provider value={{ primary, comparison: compare ? comparison : undefined }}>
+    <TensorPanel onReopen={vi.fn()} playbackDraft={draft} />
+  </MicroscopeSelectionContext.Provider></MemoryRouter>;
+  const view = render(mount());
+  await user.click(await screen.findByRole("button", { name: "Show values" }));
+  await user.click(await screen.findByText("Exact window values"));
+  await user.click(await screen.findByRole("button", { name: "Select row 1, column 0" }));
+  view.rerender(<></>);
+  view.rerender(mount());
+  await screen.findByRole("region", { name: "Difference · B − A" });
+  expect(within(screen.getByRole("region", { name: "Difference · B − A" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = -1");
+  expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/window"))).toHaveLength(1);
+  const original = draft.current!;
+  view.rerender(mount(false));
+  await screen.findByRole("button", { name: "Show values" });
+  expect(screen.queryByText("Exact window values")).toBeNull();
+  view.rerender(<></>);
+  draft.current = { ...original, expires: Date.now() - 1 };
+  view.rerender(mount());
+  await screen.findByRole("button", { name: "Show values" });
+  expect(screen.queryByText("Exact window values")).toBeNull();
+});
+
+it("discards a finished export when the tensor deadline passed before its timer ran", async () => {
+  const user = userEvent.setup();
+  fakeFetch({
+    [`POST ${base}/catalogue`]: { body: catalogue },
+    [`POST ${base}/window`]: { body: observed(false) },
+  });
+  const draft = { current: undefined as TensorWindowDraft | undefined };
+  let finish!: (blob: Blob) => void;
+  const exportRead = vi.spyOn(api, "postBlob").mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const createObjectURL = vi.fn(() => "blob:late");
+  vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL: vi.fn() }));
+  const now = vi.spyOn(Date, "now");
+  try {
+    render(<MemoryRouter><MicroscopeSelectionContext.Provider value={{ primary }}>
+      <TensorPanel onReopen={vi.fn()} playbackDraft={draft} onDeadline={vi.fn()} />
+    </MicroscopeSelectionContext.Provider></MemoryRouter>);
+    await user.click(await screen.findByRole("button", { name: "Show values" }));
+    await user.click(await screen.findByRole("button", { name: "Download window" }));
+    expect(exportRead).toHaveBeenCalledOnce();
+    now.mockReturnValue(draft.current!.expires! + 1);
+    await act(async () => finish(new Blob(["late private window"])));
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(link).not.toHaveBeenCalled();
+    expect(screen.queryByText("Window download started")).toBeNull();
+  } finally {
+    now.mockRestore();
+    exportRead.mockRestore();
+    link.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });

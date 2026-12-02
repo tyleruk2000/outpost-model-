@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { readOnlyRunsQuery } from "../../api/queries";
@@ -9,6 +9,7 @@ import { runPrivacyWarning, usePrivateModelConsent } from "../../components/Priv
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { authoriseChatHandoff, promptFromChat, revokeChatHandoff, type ChatHandoff } from "../chat/chatHandoff";
 import { matchesRecordedChatConsent } from "../chat/RecordedChatConsent";
+import { accessRequired, sessionGeneration, useAccessRequired } from "../access/session";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { savedSteps } from "../explore/state";
 import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
@@ -16,7 +17,7 @@ import { archiveOffline } from "../storage/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
 import { observeStep } from "./modelState";
 import { microscopeSearch, microscopeViews, readMicroscopeRoute, type MicroscopeRoute, type StageId } from "./paths";
-import { ProcessDiagram } from "./ProcessDiagram";
+import { ProcessDiagram, StageConnections } from "./ProcessDiagram";
 import { RecordedMicroscope, type RecordedWorkspaceProps } from "./RecordedMicroscope";
 import { SavedComparison, SavedSources, SavedState } from "./SavedState";
 import { canReadSavedEvidence, MicroscopeSelectionContext, type MicroscopeSelectionPair } from "./selection";
@@ -58,11 +59,12 @@ const privateRefusal: PrivateModelWarning = {
   message: "The server says this run uses private training data. Any weights trained on it may retain parts of its writing.",
 };
 
-function ChooseModel({ runs, steps, selection, onChange }: {
+function ChooseModel({ runs, steps, selection, onChange, onStep }: {
   runs: RunInfo[];
   steps: number[];
   selection: MicroscopeRoute;
   onChange: (selection: MicroscopeRoute) => void;
+  onStep: (step: number) => void;
 }) {
   const run = runs.find(entry => entry.id === selection.runId);
   const { runId, step, compare } = selection;
@@ -85,10 +87,7 @@ function ChooseModel({ runs, steps, selection, onChange }: {
       <label className="field">
         <span className="field__label">Saved step</span>
         <select className="field__input" value={step ?? ""} disabled={steps.length === 0}
-          onChange={event => {
-            const next = Number(event.target.value);
-            onChange({ ...selection, step: next });
-          }}>
+          onChange={event => onStep(Number(event.target.value))}>
           {!validStep && <option value={step ?? ""} disabled>{step === undefined ? "Waiting for a save" : "Requested step unavailable"}</option>}
           {steps.map(saved => <option key={saved} value={saved}>{stepTitle(run, saved)}</option>)}
         </select>
@@ -195,7 +194,8 @@ interface SelectedProps {
   pins: FramePins;
   entry: string;
   frameNavigation?: FrameNavigation;
-  move: (step: number, options?: NavigationOptions) => void;
+  move: (step: number, options?: NavigationOptions) => string | void;
+  manualStep?: RefObject<((step: number) => void) | null>;
   reopenSelection: (step: number) => void;
   comparisonMatches: boolean;
 }
@@ -207,7 +207,7 @@ function PanelReady() {
 
 function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUnavailable, stage, view, requestedTensor,
   requestedTensorRow, openTensorRow, onStage, pins, confirmed, onPrivateRefusal, entry, frameNavigation,
-  move, reopenSelection, comparisonMatches, recorded, authorise }: SelectedProps & {
+  move, manualStep, reopenSelection, comparisonMatches, recorded, authorise }: SelectedProps & {
   confirmed: boolean;
   onPrivateRefusal: (value: boolean) => void;
   recorded?: ChatHandoff;
@@ -215,23 +215,48 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
 }) {
   const [panelState, setPanelState] = useState<{ id: string; status: PlaybackReadiness }>();
   const [projectionFrames, setProjectionFrames] = useState<readonly PlaybackFrame[]>();
-  const promptDraft = useRef<PromptPlaybackDraft | undefined>(undefined);
+  const drafts = useMemo(() => ({
+    prompt: { current: undefined as PromptPlaybackDraft | undefined },
+    tensor: { current: undefined as TensorWindowDraft | undefined },
+    revision: undefined as string | undefined,
+    component: { current: undefined as { id: string; expires: number } | undefined },
+  }), [run.id, step, comparisonChoice, confirmed]);
+  const promptDraft = drafts.prompt;
+  const tensorDraft = drafts.tensor;
   const promptPlayback = useRef<PromptPlaybackDraft | undefined>(undefined);
+  const frameInput = useRef<{
+    origin: string; destination: string; tokeniser: string; draft: PromptPlaybackDraft;
+  } | undefined>(undefined);
   const [promptDeadline, setPromptDeadline] = useState<number>();
+  const [retainedPositionCount, setRetainedPositionCount] = useState<number>();
   const [promptGeneration, setPromptGeneration] = useState(0);
   const [promptExpired, setPromptExpired] = useState(false);
-  const tensorDraft = useRef<TensorWindowDraft | undefined>(undefined);
+  const [tensorDeadline, setTensorDeadline] = useState<number>();
+  const [tensorGeneration, setTensorGeneration] = useState(0);
+  const trackTensorDeadline = useCallback((deadline: number) => {
+    if (deadline > Date.now()) {
+      setTensorDeadline(deadline);
+    } else if (tensorDraft.current?.expires === deadline) {
+      tensorDraft.current = undefined;
+      setTensorDeadline(undefined);
+      setTensorGeneration(value => value + 1);
+    }
+  }, [tensorDraft]);
+  useEffect(() => {
+    if (!tensorDeadline) return;
+    const expire = () => trackTensorDeadline(tensorDeadline);
+    const timer = window.setTimeout(expire, Math.max(0, tensorDeadline - Date.now()));
+    window.addEventListener("focus", expire);
+    return () => { window.clearTimeout(timer); window.removeEventListener("focus", expire); };
+  }, [tensorDeadline, trackTensorDeadline]);
   const forgetPrompt = useCallback(() => {
     promptDraft.current = undefined;
     promptPlayback.current = undefined;
+    frameInput.current = undefined;
     setPromptDeadline(undefined);
+    setRetainedPositionCount(undefined);
     setPromptExpired(false);
-  }, []);
-  useEffect(() => {
-    if (view !== "prompt") forgetPrompt();
-    if (view !== "tensors") tensorDraft.current = undefined;
-  }, [forgetPrompt, view]);
-  useEffect(forgetPrompt, [comparisonChoice, forgetPrompt]);
+  }, [promptDraft]);
   const { progress, verifyAgain } = useSavedObservations({
     runId: run.id, step, compare, confirmPrivate: confirmed, pins, onPrivateRefusal, entry, frame: frameNavigation?.frame,
     catalogueFormats: `${run.checkpoints.includes(step)}:${compare === undefined ? "" : run.checkpoints.includes(compare)}`,
@@ -246,6 +271,26 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
   const checkingComparison = primary !== undefined && compare !== undefined && comparisonResult === undefined;
   const selection = primary ? Object.freeze({ primary: primary.selection, comparison: comparison?.selection, authorise }) : null;
   const canInspectSave = !comparisonUnavailable && primary && (compare === undefined || comparison);
+  const verifiedRevision = canInspectSave ? JSON.stringify([primary.selection, comparison?.selection]) : undefined;
+  const refusedSource = comparisonUnavailable || (primaryResult && "error" in primaryResult) || (comparisonResult && "error" in comparisonResult);
+  const transfer = frameInput.current;
+  if (transfer && (refusedSource || (entry !== transfer.origin && entry !== transfer.destination))) frameInput.current = undefined;
+  if (refusedSource || (verifiedRevision && drafts.revision !== verifiedRevision)) {
+    // A timeline step may explicitly carry the input. Only this destination can
+    // consume it, after verification, and never with the previous model's output.
+    const arriving = frameInput.current;
+    const build = primary?.manifest.architecture;
+    const compatible = arriving && arriving.destination === entry && verifiedRevision && build &&
+      arriving.draft.expires > Date.now() && arriving.tokeniser === primary.manifest.tokeniser.sha256 &&
+      (arriving.draft.retained?.ids.length ?? 0) <= build.block_size &&
+      (arriving.draft.kind === "prediction" || arriving.draft.layer < build.n_layer) &&
+      (arriving.draft.kind !== "attention" || arriving.draft.head < build.n_head);
+    drafts.prompt.current = compatible ? arriving.draft : undefined;
+    if (arriving?.destination === entry) frameInput.current = undefined;
+    drafts.tensor.current = undefined;
+    drafts.component.current = undefined;
+    drafts.revision = verifiedRevision;
+  }
   const saved = savedSteps(run).filter(value => !recorded || value === step || value === compare);
   const frameLabels = saved.map(step => ({ step, label: stepTitle(run, step) }));
   const activeProjection = useRef<MicroscopeSelectionPair | null>(null);
@@ -269,13 +314,13 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
   });
   const pausePlayback = playback.pause;
   const expirePrompt = useCallback((deadline: number) => {
-    const currentDeadline = promptDraft.current?.expires ?? promptPlayback.current?.expires;
+    const currentDeadline = promptDraft.current?.expires ?? promptPlayback.current?.expires ?? frameInput.current?.draft.expires;
     if (currentDeadline !== deadline) return;
     pausePlayback();
     forgetPrompt();
     setPromptGeneration(previous => previous + 1);
     setPromptExpired(true);
-  }, [forgetPrompt, pausePlayback]);
+  }, [forgetPrompt, pausePlayback, promptDraft]);
   const rememberPrompt = useCallback((draft: PromptPlaybackDraft | undefined) => {
     // A queued change can reach us before its overdue timer after suspension.
     // Complete expiry while the old exact deadline still identifies the draft.
@@ -284,9 +329,10 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
       return;
     }
     promptDraft.current = draft;
+    setRetainedPositionCount(draft?.retained?.ids.length);
     setPromptDeadline(draft?.expires ?? promptPlayback.current?.expires);
     if (draft) setPromptExpired(false);
-  }, [expirePrompt]);
+  }, [expirePrompt, promptDraft]);
   // This workspace remains mounted while the selected frame is still being read.
   useEffect(() => {
     if (!promptDeadline) return;
@@ -307,7 +353,8 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
       void playback.start(async () => cohort);
     } else {
       const probe = promptDraft.current;
-      promptPlayback.current = view === "prompt" && probe?.retained && probe.expires > Date.now() ? probe : undefined;
+      promptPlayback.current = view === "prompt" && probe?.retained && probe.expires > Date.now()
+        ? { ...probe, observation: undefined } : undefined;
       const initialArms = new Map(pins);
       void playback.start(async signal => {
         try {
@@ -359,10 +406,22 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
       ? "Reached the end of this group. Play again to continue through the saved steps." :
       view === "embeddings" && !projectionFrames ? "Analyse chosen saves below to play their exact embedding frames." :
       saved.length > MAX_PLAYBACK_SAVES ? "Each playback group contains up to 120 consecutive saves. The chooser lists every save." : undefined;
+  const retainedPositions = canInspectSave && promptDraft.current?.retained && promptDraft.current.expires > Date.now()
+    ? retainedPositionCount : undefined;
+  function chooseStep(next: number) {
+    playback.pause();
+    const draft = promptDraft.current;
+    const destination = move(next);
+    frameInput.current = view === "prompt" && canInspectSave && destination && draft && draft.expires > Date.now()
+      ? { origin: entry, destination, tokeniser: primary.manifest.tokeniser.sha256, draft: { ...draft, observation: undefined } }
+      : undefined;
+  }
+  // The outer saved-step picker and the timeline enter the same verified workspace.
+  useImperativeHandle(manualStep, () => chooseStep);
   return <MicroscopeSelectionContext.Provider value={selection}>
     {!recorded && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice}
       playDisabled={readiness !== "ready" || (view === "embeddings" && projectionSteps.length < 2)}
-      onStep={next => { playback.pause(); move(next); }} toggle={pauseOrPlay} />}
+      onStep={chooseStep} toggle={pauseOrPlay} />}
     {playback.error !== undefined && <ErrorState error={playback.error} />}
     {view === "prompt" && promptExpired && <p role="status">The retained prompt has expired. Enter another input to follow it.</p>}
     {!progress && <Loading label="Checking selected saved step" />}
@@ -377,9 +436,12 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
       <h2 className="microscope-comparison-error">Could not verify comparison step {compare}</h2>
       <ObservationError error={comparisonResult.error} step={compare} retry={verifyAgain} reopen={reopen} />
     </>}
+    {!recorded && view && canInspectSave && <StageConnections stage={stage} manifest={primary.manifest}
+      positions={retainedPositions} />}
     {view === undefined
       ? <>
         <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run}
+          positions={retainedPositions}
           architecturePath={architecturePath} frequencyPath={frequencyPath} promptLink={promptLink} />
         {primary && comparison && <SavedComparison run={run} primary={primary.manifest} comparison={comparison.manifest} />}
         {primary && <SavedSources key={primary.selection.revision} primary={primary} comparison={comparison} />}
@@ -390,8 +452,19 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
         {view === "tensors" && (requestedTensorRow && linkedRow === undefined
           ? <><Empty title="Requested tensor row unavailable" hint="Return to the embedding map to choose a verified saved row." />
             <PanelReady /></>
-          : <TensorPanel {...actions} requestedTensor={requestedTensor} requestedRow={linkedRow} playbackDraft={tensorDraft} />)}
-        {view === "architecture" && <ArchitecturePanel {...actions} />}
+          : <TensorPanel generation={tensorGeneration} {...actions} requestedTensor={requestedTensor} requestedRow={linkedRow}
+            playbackDraft={recorded ? undefined : tensorDraft} onDeadline={recorded ? undefined : trackTensorDeadline} />)}
+        {view === "architecture" && <ArchitecturePanel {...actions} trail={recorded ? undefined : {
+          selected: drafts.component.current && drafts.component.current.expires > Date.now() ? drafts.component.current.id : undefined,
+          select: id => { drafts.component.current = { id, expires: Date.now() + 15 * 60_000 }; },
+          inspect: choice => {
+            const remembered = promptDraft.current;
+            const previous = remembered && remembered.expires > Date.now() ? remembered : undefined;
+            rememberPrompt({ text: "", suffix: false, position: "", feature: 0,
+              expires: Date.now() + 15 * 60_000, activationFeatures: primary.manifest.architecture.use_mlp,
+              ...previous, ...choice, observation: undefined });
+          },
+        }} />}
         {view === "targets" && <TargetPanel {...actions} />}
         {view === "token-frequencies" && <TokenFrequencyPanel {...actions} />}
         {view === "debugger" && <DebuggerPanel {...actions} />}
@@ -427,6 +500,9 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
 
 function SelectedWorkspace(props: SelectedProps) {
   const [refused, setRefused] = useState(false);
+  const locked = useAccessRequired();
+  const generation = sessionGeneration();
+  const authorise = useCallback(() => !accessRequired() && sessionGeneration() === generation, [generation]);
   const recorded = runPrivacyWarning(props.run);
   const warning = recorded ? {
     ...recorded,
@@ -439,12 +515,12 @@ function SelectedWorkspace(props: SelectedProps) {
   }, [consent.blocked, onClearTensorRow, requestedTensorRow]);
   return <>
     {consent.notice}
-    {consent.blocked ? props.view === undefined
+    {locked ? <Empty title="Access required" hint="Unlock the lab to inspect a saved model." /> : consent.blocked ? props.view === undefined
       ? <ProcessDiagram stage={props.stage} onChange={props.onStage} />
       : <Empty title={props.view === "tensors" ? "Private saved tensors" : `Private ${viewLabels[props.view].toLowerCase()}`}
         hint={props.view === "tensors" ? "Confirm access above to inspect this model's saved arrays."
           : "Confirm access above to inspect this saved model."} />
-      : <VerifiedWorkspace key={JSON.stringify([consent.scope, consent.confirmed])} {...props}
+      : <VerifiedWorkspace key={JSON.stringify([consent.scope, consent.confirmed, generation])} authorise={authorise} {...props}
         confirmed={consent.confirmed} onPrivateRefusal={setRefused} />}
   </>;
 }
@@ -477,6 +553,7 @@ function SavedMicroscope() {
   const catalogue = useQuery(readOnlyRunsQuery);
   const previous = useRef<string | undefined>(undefined);
   const entryCount = useRef(0);
+  const manualStep = useRef<((step: number) => void) | null>(null);
   const rowLink = useRef<TensorRowLink | undefined>(undefined);
   const [, updateRowLink] = useState(0);
   const requested = readMicroscopeRoute(search);
@@ -485,8 +562,12 @@ function SavedMicroscope() {
   // Record the newest available save as soon as one is chosen by default. Later
   // run events can add choices but cannot move the step the address now names.
   const step = requested.step ?? steps.at(-1);
-  const stage = requested.panel ?? "text";
   const view = requested.view;
+  const stageForView: Partial<Record<NonNullable<MicroscopeRoute["view"]>, StageId>> = {
+    architecture: "layers", tensors: "update", targets: "loss", "token-frequencies": "tokeniser",
+    embeddings: "embeddings", debugger: "gradients", prompt: "predictions", metrics: "loss",
+  };
+  const stage = requested.panel ?? (view && stageForView[view]) ?? "text";
   const current = search.toString();
   const selection = { ...requested, step };
   const canonical = microscopeSearch(selection).toString();
@@ -527,6 +608,7 @@ function SavedMicroscope() {
     const keepFrame = next.runId === requested.runId && next.step === oldFrame?.step && options.reopen !== next.step;
     const frame = options.frame ?? (keepFrame ? oldFrame : undefined);
     setSearch(microscopeSearch(next), { replace: options.replace, state: { savedFrame: { entry, frame, position: options.position } } });
+    return entry;
   }
   const onStage = (panel: StageId) => change({ ...selection, panel });
   function openTensorRow(source: EmbeddingSource, row: number) {
@@ -548,7 +630,11 @@ function SavedMicroscope() {
     {catalogue.isPending ? <Loading label="Loading training runs" /> : catalogue.isError
       ? <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />
       : <>
-        {!!catalogue.data.length && <ChooseModel runs={catalogue.data} steps={steps} selection={selection} onChange={change} />}
+        {!!catalogue.data.length && <ChooseModel runs={catalogue.data} steps={steps} selection={selection} onChange={change}
+          onStep={next => {
+            if (manualStep.current) manualStep.current(next);
+            else change({ ...selection, step: next });
+          }} />}
         <nav className="microscope-views" aria-label="Microscope views">
           {[undefined, ...microscopeViews].map(target => <Link className="button" key={target ?? "stages"}
             to={{ search: microscopeSearch({ ...selection, view: target }).toString() }}
@@ -561,7 +647,7 @@ function SavedMicroscope() {
             comparisonUnavailable={comparisonUnavailable} stage={stage} view={view} requestedTensor={requested.tensor}
             onStage={onStage} pins={pins} requestedTensorRow={requestedTensorRow} onClearTensorRow={clearTensorRow}
             openTensorRow={openTensorRow} entry={entry} frameNavigation={frameNavigation} comparisonMatches={comparisonMatches}
-            move={(step, options) => change({ ...selection, step }, options)}
+            manualStep={manualStep} move={(step, options) => change({ ...selection, step }, options)}
             reopenSelection={step => change(selection, { reopen: step })} />
             : <Empty title="Saved history entry expired" hint="Reopen this step to check the currently available file."
               action={<button className="button button--small" type="button" onClick={() => change(selection, { reopen: step })}>

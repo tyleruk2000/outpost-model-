@@ -178,3 +178,22 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+.prompt-connections__keys .button {
+  display: grid;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.prompt-percentages td,
+.prompt-percentages th {
+  font-variant-numeric: tabular-nums;
+}
+
+.prompt-percentages [aria-pressed="true"] {
+  background-color: var(--surface-sunken);
+}
+
+.prompt-percentages [aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}

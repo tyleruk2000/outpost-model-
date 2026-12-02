@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Heatmap, type HeatCell } from "../../../components/Heatmap";
+import { Heatmap } from "../../../components/Heatmap";
 import { Histogram } from "../../../components/Histogram";
 import { TableScroll } from "../../../components/TableScroll";
 import { TokenStrip, visibleText } from "../../../components/TokenStrip";
@@ -12,16 +12,19 @@ const mass = (value: number) => `${compact(value * 100)}%`;
 const attentionTick = (value: number) => `${Number((value * 100).toFixed(1))}%`;
 const pageSize = 24;
 
-export function ExactRows({ label, columns, rows }: { label: string; columns: string[]; rows: string[][] }) {
-  const [page, setPage] = useState(0);
+export function ExactRows({ label, columns, rows, selected, choose }: {
+  label: string; columns: string[]; rows: string[][]; selected?: number; choose?: (row: number) => void;
+}) {
+  const [page, setPage] = useState(Math.floor((selected ?? 0) / pageSize));
   const first = page * pageSize;
   return <div className="prompt-values">
     <TableScroll label={label}>
       <table className="data-table">
         <caption className="visually-hidden">{label}</caption>
         <thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
-        <tbody>{rows.slice(first, first + pageSize).map(([index, ...cells]) => <tr key={index}>
-          <th scope="row">{index}</th>
+        <tbody>{rows.slice(first, first + pageSize).map(([index, ...cells], offset) => <tr key={index}>
+          <th scope="row">{choose ? <button type="button" className="button button--small" aria-pressed={selected === first + offset}
+            onClick={() => choose(first + offset)}>Key {index}</button> : index}</th>
           {cells.map((value, column) => <td key={columns[column + 1]}>{value}</td>)}
         </tr>)}</tbody>
       </table>
@@ -99,8 +102,13 @@ function Predictions({ observation }: { observation: PromptObservation }) {
 function Connections({ row, query, pieces, visible, highlight, onSelect }: {
   row: number[]; query: number; pieces: Piece[]; visible: number; highlight: number | undefined; onSelect: (value: number) => void;
 }) {
-  const shown = row.slice(0, visible).map((value, key) => ({ key, value }))
-    .filter(({ value }) => value > 0).sort((a, b) => b.value - a.value || a.key - b.key).slice(0, 8);
+  const ranked = row.slice(0, visible).map((value, key) => ({ key, value }))
+    .filter(({ value }) => value > 0).sort((a, b) => b.value - a.value || a.key - b.key);
+  const shown = ranked.slice(0, 8);
+  if (highlight !== undefined && highlight < visible && !shown.some(item => item.key === highlight)) {
+    if (shown.length === 8) shown.pop();
+    shown.push({ key: highlight, value: row[highlight]! });
+  }
   const shownKeys = new Set(shown.map(({ key }) => key));
   const omitted = row.slice(0, visible).reduce((sum, value, key) => shownKeys.has(key) ? sum : sum + value, 0);
   return <div className="prompt-connections">
@@ -114,29 +122,64 @@ function Connections({ row, query, pieces, visible, highlight, onSelect }: {
         const description = `Key position ${key}: ${describePiece(pieces[key]!)}, weight ${exact(value)}`;
         return <button type="button" key={key} className="button button--small"
           aria-label={description} title={description} aria-pressed={highlight === key}
-          onFocus={() => onSelect(key)} onClick={() => onSelect(key)}>{key}</button>;
+          onClick={() => onSelect(key)}><span>{key} · {visibleText(pieces[key]!.text)}</span><small>{mass(value)}</small></button>;
       })}
     </div>
     <p>{visible - shown.length} other visible keys carry {mass(omitted)} of this row's weight. The table includes every key.</p>
   </div>;
 }
 
-function AttentionArm({ data, label, query, pieces, highlight, onQuery, onKey }: {
+function PercentageMatrix({ data, pieces, label, query, selectedKey, choose }: {
+  data: AttentionEvidence; pieces: Piece[]; label: string; query: number; selectedKey: number;
+  choose: (query: number, key: number) => void;
+}) {
+  const size = 6;
+  const positions = (centre: number) => {
+    const first = Math.max(0, Math.min(centre - 2, pieces.length - size));
+    return Array.from({ length: Math.min(size, pieces.length) }, (_, i) => first + i);
+  };
+  const queries = positions(query);
+  const keys = positions(selectedKey);
+  return <>
+    <p>Read across a row to see how a token mixes information from other positions.
+      Each percentage uses the full row. × marks a blocked connection.</p>
+    <TableScroll label={`${label} attention percentages`}>
+      <table className="data-table prompt-percentages">
+        <caption>{label} attention percentages</caption>
+        <thead><tr><th scope="col">Query ↓ / Key →</th>{keys.map(k => <th key={k} scope="col">{k} · {visibleText(pieces[k]!.text)}</th>)}</tr></thead>
+        <tbody>{queries.map(q => <tr key={q}><th scope="row">{q} · {visibleText(pieces[q]!.text)}</th>
+          {keys.map(k => {
+            const blocked = k >= (data.visible_counts?.[q] ?? pieces.length);
+            const value = blocked ? "×" : mass(data.weights[q]![k]!);
+            return <td key={k}><button type="button" className="button button--small"
+              aria-pressed={q === query && k === selectedKey}
+              aria-label={`Query ${q} ${describePiece(pieces[q]!)}, key ${k} ${describePiece(pieces[k]!)}, ${blocked ? "blocked" : value}`}
+              onClick={() => choose(q, k)}>{value}</button></td>;
+          })}</tr>)}</tbody>
+      </table>
+    </TableScroll>
+    {pieces.length > size && <p>Showing query positions {queries[0]}–{queries.at(-1)} and key positions {keys[0]}–{keys.at(-1)}
+      {" "}of {pieces.length}. Choose another position in the full map or exact row to move the window.</p>}
+  </>;
+}
+
+function AttentionArm({ data, label, query, pieces, highlight, onCell, onKey }: {
   data: AttentionEvidence; label: string; query: number; pieces: Piece[]; highlight?: number;
-  onQuery: (value: number) => void; onKey: (value: number) => void;
+  onCell: (q: number, k: number) => void; onKey: (value: number) => void;
 }) {
   const row = data.weights[query]!;
   const visible = data.visible_counts?.[query] ?? row.length;
   const labels = useMemo(() => pieces.map((piece, index) => `Position ${index}: ${describePiece(piece)}`), [pieces]);
-  const labelCell = (cell: HeatCell) => { onQuery(cell.row); onKey(cell.col); };
+  const select = onCell;
   return <div className="prompt-arm">
     <h4>{label}</h4>
+    <PercentageMatrix data={data} label={label} pieces={pieces} query={query} selectedKey={highlight ?? query} choose={select} />
     <Heatmap label={`${label} attention weights`} values={data.weights}
       rowLabels={labels} colLabels={labels} selected={{ row: query, col: highlight }}
       isNone={data.visible_counts ? (q, key) => key >= data.visible_counts![q]! : undefined}
       noneLabel="Masked key" domain={[0, 1]} curve="sqrt" strongest={0} drawLabels={false}
       formatValue={exact} formatLegendValue={attentionTick}
-      onHover={cell => { if (cell) labelCell(cell); }} onSelect={labelCell} />
+      onSelect={cell => select(cell.row, cell.col)} />
     <p>Query {query} reads {visible} of {row.length} keys. Its row sum is {exact(data.row_sums[query]!)}.</p>
     {highlight !== undefined && <p role="status">Query {query} · {describePiece(pieces[query]!)}.
       Key {highlight} · {describePiece(pieces[highlight]!)}. Weight {exact(row[highlight]!)}
@@ -144,7 +187,7 @@ function AttentionArm({ data, label, query, pieces, highlight, onQuery, onKey }:
     <Connections row={row} query={query} pieces={pieces} visible={visible} highlight={highlight} onSelect={onKey} />
     <details>
       <summary>Read the exact attention row</summary>
-      <ExactRows key={query} label={`${label} exact attention row for query ${query}`}
+      <ExactRows key={`${query}-${Math.floor((highlight ?? 0) / pageSize)}`} selected={highlight} choose={onKey} label={`${label} exact attention row for query ${query}`}
         columns={["Key position", "Piece", "ID", "Weight", "Mask"]}
         rows={row.map((value, key) => [String(key), [visibleText(pieces[key]!.text), pieceKind(pieces[key]!)].filter(Boolean).join(" · "),
           String(pieces[key]!.id), exact(value), key < visible ? "Visible" : "Masked"])} />
@@ -152,12 +195,11 @@ function AttentionArm({ data, label, query, pieces, highlight, onQuery, onKey }:
   </div>;
 }
 
-function Attention({ observation, query, setQuery }: {
-  observation: PromptObservation; query: number; setQuery: (value: number) => void;
+function Attention({ observation, query, onCell, selectedKey: key, setKey }: {
+  observation: PromptObservation; query: number; onCell: (q: number, k: number) => void; selectedKey: number; setKey: (value: number) => void;
 }) {
   const a = observation.primary.evidence;
   const b = observation.comparison?.evidence;
-  const [key, setKey] = useState<number>();
   const title = useId();
   if (a.kind !== "attention" || (b && b.kind !== "attention")) return null;
   return <section className="prompt-evidence" aria-labelledby={title}>
@@ -170,9 +212,9 @@ function Attention({ observation, query, setQuery }: {
     <p>Testing whether a piece changes the final prediction takes a separate experiment.</p>
     <div className="prompt-pair">
       <AttentionArm data={a} label={b ? "A" : "Saved step"} query={query} pieces={observation.input.pieces}
-        highlight={key} onQuery={setQuery} onKey={setKey} />
+        highlight={key} onCell={onCell} onKey={setKey} />
       {b && <AttentionArm data={b} label="B" query={query} pieces={observation.input.pieces}
-        highlight={key} onQuery={setQuery} onKey={setKey} />}
+        highlight={key} onCell={onCell} onKey={setKey} />}
     </div>
   </section>;
 }
@@ -249,9 +291,17 @@ function Activations({ observation }: { observation: PromptObservation }) {
   </section>;
 }
 
-export function PromptReadout({ observation }: { observation: PromptObservation }) {
+export function PromptReadout({ observation, selected, onSelection, recalculate }: {
+  observation: PromptObservation; selected?: { query: number; key: number };
+  onSelection?: (query: number, key: number) => void; recalculate?: (position: number) => void;
+}) {
   const { input, primary, comparison } = observation;
-  const [query, setQuery] = useState(input.position);
+  const [local, setLocal] = useState({ query: input.position, key: input.position });
+  const { query, key } = selected ?? local;
+  function select(q: number, k: number) {
+    setLocal({ query: q, key: k });
+    onSelection?.(q, k);
+  }
   const strip = useMemo(() => piecesForStrip(input.pieces), [input.pieces]);
   const attention = primary.evidence.kind === "attention";
   return <div className="prompt-result">
@@ -259,11 +309,13 @@ export function PromptReadout({ observation }: { observation: PromptObservation 
       {input.inspector_crop > 0 && ` The requested suffix dropped ${input.inspector_crop} tokens.`}</p>
     <p>Selected position {query} · input position {input.first + query} · ID {input.ids[query]}.</p>
     <TokenStrip tokens={input.pieces} selected={query} {...strip}
-      onSelect={attention ? setQuery : undefined} label="Retained input pieces" />
-    <Embedding arm={primary} position={input.position} label={comparison ? "A" : undefined} />
-    {comparison && <Embedding arm={comparison} position={input.position} label="B" />}
+      onSelect={attention ? q => select(q, key) : undefined} label="Retained input pieces" />
+    {query !== input.position ? <p>The lookup was calculated for position {input.position}.
+      {recalculate && <> <button className="button button--small" type="button" onClick={() => recalculate(query)}>Calculate position {query} using these IDs</button></>}
+    </p> : <><Embedding arm={primary} position={input.position} label={comparison ? "A" : undefined} />
+    {comparison && <Embedding arm={comparison} position={input.position} label="B" />}</>}
     {primary.evidence.kind === "prediction" && <Predictions observation={observation} />}
-    {attention && <Attention observation={observation} query={query} setQuery={setQuery} />}
+    {attention && <Attention observation={observation} query={query} onCell={select} selectedKey={key} setKey={k => select(query, k)} />}
     {primary.evidence.kind === "activations" && <Activations observation={observation} />}
     <details>
       <summary>Saved source and evaluation</summary>

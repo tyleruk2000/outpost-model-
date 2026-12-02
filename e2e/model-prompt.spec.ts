@@ -186,7 +186,9 @@ test("follows actual prompt predictions, attention and activations, then explici
   }
   const attentionPanel = panel.getByRole("region", { name: "Attention weights" });
   const matrix = attentionPanel.getByRole("group", { name: /A attention weights/ });
+  await matrix.press("Home");
   await matrix.press("ArrowRight");
+  await matrix.press("Enter");
   await expect(matrix).toBeFocused();
   const firstArm = attentionPanel.locator(".prompt-arm").first();
   await expect(firstArm.getByRole("img", { name: /Colour scale/ }))

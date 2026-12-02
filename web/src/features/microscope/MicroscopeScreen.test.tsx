@@ -665,3 +665,129 @@ it("keeps a deliberate newer private input when the old deadline passes", async 
     vi.useRealTimers();
   }
 });
+
+it("retains a private prompt across panels at the same verified revision and discards it on consent withdrawal", async () => {
+  const user = userEvent.setup();
+  const input = await privatePromptInput();
+  fireEvent.change(input, { target: { value: "Remember only in this tab" } });
+  await user.click(screen.getByRole("link", { name: "Model stages" }));
+  await user.click(screen.getByRole("link", { name: "Prompt inspector" }));
+  expect(await screen.findByRole("textbox", { name: "Text for the model" })).toHaveValue("Remember only in this tab");
+  await user.click(screen.getByRole("checkbox", { name: "Use this private model" }));
+  await user.click(screen.getByRole("checkbox", { name: "Use this private model" }));
+  expect(await screen.findByRole("textbox", { name: "Text for the model" })).toHaveValue("");
+});
+
+it("shows the configured output shape and next consumer for a verified stage", async () => {
+  setup(`${route}&step=0&panel=layers`, [run()]);
+  const table = await screen.findByRole("table", { name: "Layer stack connections" });
+  expect(table).toHaveTextContent("Next use");
+  expect(table).toHaveTextContent("Vocabulary scores");
+  expect(table).toHaveTextContent(/per position/);
+});
+
+it("reopens the selected query and key without a second calculation, then clears them when the primary is replaced", async () => {
+  const user = userEvent.setup();
+  const pieces = ["a", "b"].map((text, id) => ({ text, id, kind: "piece", bytes_hex: null }));
+  let replaced = false;
+  const { fetch } = setup(`${route}&step=0&panel=layers&view=prompt`, [run()], init => {
+    if (replaced && body(init).expected_revision === revision(0)) return refusal("checkpoint_changed", "Saved revision replaced");
+    return { body: { ...saved(0), revision: replaced ? "f".repeat(64) : revision(0) } };
+  }, {
+    "POST /api/model-prompt/observe": { body: {
+      version: 1, mode: "cpu_eval_uncached", dtype: "float32", input: { kind: "text", ids: [0, 1], pieces,
+        first: 0, total: 2, position: 1, absolute_position: 1, inspector_crop: 0 },
+      primary: { source: saved(0), embedding: { token: [2], position: null, combined: [2] }, evidence: {
+        kind: "attention", layer: 0, head: 0, weights: [[1, 0], [0.25, 0.75]], visible_counts: [1, 2], row_sums: [1, 1],
+      } }, comparison: null, candidates: null,
+    } },
+  });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Text for the model" }), { target: { value: "ab" } });
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  const keyButton = await screen.findByRole("button", { name: /Key position 0:.*weight 0.25/ });
+  expect(screen.getByRole("table", { name: "Layer stack connections" })).toHaveTextContent("2 retained positions");
+  await user.click(keyButton);
+  await user.click(screen.getByRole("link", { name: "Model stages" }));
+  await user.click(screen.getByRole("link", { name: "Prompt inspector" }));
+  expect(await screen.findByRole("button", { name: /Key position 0:.*weight 0.25/ })).toHaveAttribute("aria-pressed", "true");
+  expect(fetch.mock.calls.filter(([url]) => String(url).includes("model-prompt/observe"))).toHaveLength(1);
+  await user.click(screen.getByRole("checkbox", { name: /If the input is longer/ }));
+  expect(screen.getByRole("table", { name: "Layer stack connections" })).not.toHaveTextContent("2 retained positions");
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  await screen.findByRole("table", { name: "Saved step attention percentages" });
+  expect(screen.getByRole("table", { name: "Layer stack connections" })).toHaveTextContent("2 retained positions");
+  replaced = true;
+  await user.click(screen.getByRole("link", { name: "Model stages" }));
+  await user.click(await screen.findByRole("button", { name: "Reopen step 0" }));
+  await user.click(screen.getByRole("link", { name: "Prompt inspector" }));
+  expect(await screen.findByRole("textbox", { name: "Text for the model" })).toHaveValue("");
+  expect(screen.queryByRole("table", { name: "Saved step attention percentages" })).toBeNull();
+  expect(fetch.mock.calls.filter(([url]) => String(url).includes("model-prompt/observe"))).toHaveLength(2);
+});
+
+it("expires the tensor coordinates without reading the catalogue or a numerical window again", async () => {
+  const catalogue = catalogueFixture();
+  const { fetch } = setup(`${route}&step=0&view=tensors`, [run()], undefined, {
+    "POST /api/model-tensors/catalogue": { body: { ...catalogue, manifest: { ...catalogue.manifest, ...saved(0) } } },
+  });
+  const row = await screen.findByRole("spinbutton", { name: "Start row" });
+  vi.useFakeTimers();
+  try {
+    fireEvent.change(row, { target: { value: "1" } });
+    expect(row).toHaveValue(1);
+    const requests = () => fetch.mock.calls.filter(([url]) => String(url).includes("model-tensors/"));
+    const before = requests().length;
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    fireEvent.change(row, { target: { value: "2" } });
+    expect(screen.getByRole("spinbutton", { name: "Start row" })).toHaveValue(0);
+    expect(requests()).toHaveLength(before);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(["timeline", "dropdown"])("carries the exact prompt through the %s without reusing or calculating the destination's evidence", async control => {
+  const user = userEvent.setup();
+  const requests: { input: { kind: string; ids?: number[] }; primary: { step: number } }[] = [];
+  setup(`${route}&step=3&panel=layers&view=prompt`, [run()], undefined, {
+    "POST /api/model-prompt/observe": init => {
+      const request = JSON.parse(String(init?.body));
+      requests.push(request);
+      const source = saved(request.primary.step);
+      const pieces = ["x", "y"].map((text, id) => ({ text, id, kind: "piece", bytes_hex: null }));
+      return { body: { version: 1, mode: "cpu_eval_uncached", dtype: "float32", input: { kind: request.input.kind,
+        ids: [0, 1], pieces, total: 2, first: 0, position: 1, absolute_position: 1, inspector_crop: 0 },
+        primary: { source, embedding: { token: [source.step], position: null, combined: [source.step] }, evidence: {
+          kind: "attention", layer: 0, head: 0, weights: [[1, 0], [0.25, 0.75]], visible_counts: [1, 2], row_sums: [1, 1],
+        } }, comparison: null, candidates: null } };
+    },
+  });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Text for the model" }), { target: { value: "xy" } });
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  await screen.findByRole("table", { name: "Saved step attention percentages" });
+  if (control === "timeline") await user.click(screen.getByRole("button", { name: "Previous saved step" }));
+  else await user.selectOptions(screen.getByRole("combobox", { name: "Saved step" }), "0");
+  await screen.findByRole("heading", { name: "Before training — saved step 0" });
+  expect(await screen.findByRole("textbox", { name: "Text for the model" })).toHaveValue("xy");
+  expect(screen.queryByRole("table", { name: "Saved step attention percentages" })).toBeNull();
+  expect(requests).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  await screen.findByRole("table", { name: "Saved step attention percentages" });
+  expect(requests[1]).toMatchObject({ primary: { step: 0, expected_revision: revision(0) }, input: {
+    kind: "ids", ids: [0, 1], tokeniser_sha256: saved(0).tokeniser.sha256, supplied_window: { first: 0, total: 2 },
+  } });
+});
+
+it("drops a timeline input when the destination has a different frozen vocabulary", async () => {
+  const user = userEvent.setup();
+  const { fetch } = setup(`${route}&step=3&view=prompt`, [run()], init => {
+    const manifest = saved(body(init).step);
+    if (manifest.step === 0) manifest.tokeniser.sha256 = "d".repeat(64);
+    return { body: manifest };
+  });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Text for the model" }), { target: { value: "Original text" } });
+  await user.click(screen.getByRole("button", { name: "Previous saved step" }));
+  await screen.findByRole("heading", { name: "Before training — saved step 0" });
+  expect(await screen.findByRole("textbox", { name: "Text for the model" })).toHaveValue("");
+  expect(fetch.mock.calls.filter(([url]) => String(url).includes("/model-prompt/"))).toHaveLength(0);
+});

@@ -30,13 +30,16 @@ function coordinates(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">):
   return `Row ${result.window.row + cell.row}, column ${column}`;
 }
 
-function WindowHeatmap({ title, result, values, domain, revision }: {
+export type TensorCell = Pick<HeatCell, "row" | "col">;
+type CellSelection = { selected: TensorCell; choose: (cell: TensorCell) => void };
+
+function WindowHeatmap({ title, result, values, domain, revision, selected, choose }: CellSelection & {
   title: string; result: TensorWindow; values: CellValue[]; domain: [number, number]; revision?: string;
 }) {
   const id = useId();
-  const [active, setActive] = useState<Pick<HeatCell, "row" | "col"> | null>(null);
+  const [preview, setPreview] = useState<TensorCell | null>(null);
   const { row, column, rows, columns } = result.window;
-  const cell = active ?? { row: 0, col: 0 };
+  const cell = preview ?? selected;
   const matrix = Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => {
     const value = values[r * columns + c];
     return typeof value === "number" ? value : 0;
@@ -47,8 +50,8 @@ function WindowHeatmap({ title, result, values, domain, revision }: {
     <h3 id={id}>{title}</h3>
     {revision && <p className="tensor-map__revision">Revision <code title={revision}>{revision.slice(0, 12)}</code></p>}
     <Heatmap label={title} values={matrix} rowLabels={rowLabels} colLabels={colLabels} compact
-      scale="diverging" onlyZeroNeutral domain={domain} strongest={0} maxCell={28} selected={cell} drawLabels={rows <= 16 && columns <= 16}
-      onHover={setActive} onSelect={setActive} isNone={(r, c) => typeof values[r * columns + c] !== "number"}
+      scale="diverging" onlyZeroNeutral domain={domain} strongest={0} maxCell={28} selected={selected} drawLabels={rows <= 16 && columns <= 16}
+      onHover={setPreview} onSelect={cell => { setPreview(null); choose(cell); }} isNone={(r, c) => typeof values[r * columns + c] !== "number"}
       noneLabel="No finite value" formatValue={displayCell} />
     <output className="tensor-map__readout" aria-live="polite">
       {coordinates(result, cell)} = <code>{displayCell(values[cell.row * columns + cell.col])}</code>
@@ -96,7 +99,7 @@ function TensorDistribution({ arm, label }: { arm: WindowArm; label: string }) {
   </section>;
 }
 
-function WindowTable({ result }: { result: TensorWindow }) {
+function WindowTable({ result, selected, choose }: { result: TensorWindow } & CellSelection) {
   const [open, setOpen] = useState(false);
   const { row, column, columns } = result.window;
   return <details className="tensor-detail" onToggle={event => setOpen(event.currentTarget.open)}>
@@ -110,19 +113,28 @@ function WindowTable({ result }: { result: TensorWindow }) {
           <th scope="col">{result.comparison ? "A" : "Value"}</th>
           {result.comparison && <><th scope="col">B</th><th scope="col">B − A</th></>}
         </tr></thead>
-        <tbody>{result.primary.values.map((value, index) => <tr key={index}>
+        <tbody>{result.primary.values.map((value, index) => {
+          const cell = { row: Math.floor(index / columns), col: index % columns };
+          const chosen = selected.row === cell.row && selected.col === cell.col;
+          return <tr key={index} className={chosen ? "tensor-selected-row" : undefined}>
           {result.axes.length === 2 && <td>{row + Math.floor(index / columns)}</td>}
-          <td>{result.axes.length ? column + index % columns : "Scalar"}</td>
+          <td><button type="button" className="button button--small" aria-label={`Select ${coordinates(result, cell).toLowerCase()}`}
+            aria-pressed={chosen} onClick={() => choose(cell)}>{result.axes.length ? column + cell.col : "Scalar"}</button></td>
           <td>{displayCell(value)}</td>
           {result.comparison && <><td>{displayCell(result.comparison.values[index])}</td>
             <td>{displayCell(result.difference?.values[index])}</td></>}
-        </tr>)}</tbody>
+        </tr>; })}</tbody>
       </table>
     </TableScroll>}
   </details>;
 }
 
-export function TensorReadout({ result }: { result: TensorWindow }) {
+export function TensorReadout({ result, initialCell, onCell }: { result: TensorWindow; initialCell?: TensorCell; onCell?: (cell: TensorCell) => void }) {
+  const [selected, setSelected] = useState(initialCell ?? { row: 0, col: 0 });
+  function choose({ row, col }: TensorCell) {
+    setSelected({ row, col });
+    onCell?.({ row, col });
+  }
   const a = result.primary;
   const b = result.comparison;
   const delta = result.difference;
@@ -141,15 +153,15 @@ export function TensorReadout({ result }: { result: TensorWindow }) {
         caption="Signed difference scale for this window" />}
     </div>
     <p className="tensor-muted">Blue marks negative values, neutral marks zero and red marks positive values. Stronger colours mark larger magnitudes.
-      Blank cells have no finite number on the scale. Use the arrow keys on a grid to read the exact number.</p>
+      Blank cells have no finite number on the scale. Use the arrow keys to preview a number. Press Enter or choose a table row to select that coordinate in every view.</p>
     <div className={b ? "tensor-maps tensor-maps--comparison" : "tensor-maps"}>
-      <WindowHeatmap title={`A · saved step ${a.source.step}`} result={result} values={a.values} domain={common} revision={a.source.revision} />
-      {b && <WindowHeatmap title={`B · saved step ${b.source.step}`} result={result} values={b.values} domain={common} revision={b.source.revision} />}
-      {delta && differenceDomain && <WindowHeatmap title="Difference · B − A" result={result} values={delta.values} domain={differenceDomain} />}
+      <WindowHeatmap selected={selected} choose={choose} title={`A · saved step ${a.source.step}`} result={result} values={a.values} domain={common} revision={a.source.revision} />
+      {b && <WindowHeatmap selected={selected} choose={choose} title={`B · saved step ${b.source.step}`} result={result} values={b.values} domain={common} revision={b.source.revision} />}
+      {delta && differenceDomain && <WindowHeatmap selected={selected} choose={choose} title="Difference · B − A" result={result} values={delta.values} domain={differenceDomain} />}
     </div>
     {b && <p className="tensor-muted">B − A subtracts the value in A from B at the same coordinate. It shows the change between these
       saves and can cover several updates. A difference is unavailable when either value is non-finite.</p>}
-    <WindowTable result={result} />
+    <WindowTable result={result} selected={selected} choose={choose} />
     <div className="tensor-distributions">
       <TensorDistribution arm={a} label={`A · step ${a.source.step}`} />
       {b && <TensorDistribution arm={b} label={`B · step ${b.source.step}`} />}

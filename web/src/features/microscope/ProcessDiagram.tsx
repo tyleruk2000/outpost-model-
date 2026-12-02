@@ -1,6 +1,7 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { RunInfo, TrainedOn } from "../../api/types";
+import { TableScroll } from "../../components/TableScroll";
 import { formatCount } from "../../components/format";
 import type { ModelManifest } from "./modelState";
 import { lessons } from "./lessons";
@@ -50,11 +51,41 @@ function SavedEvidence({ stage, manifest, run }: { stage: StageId; manifest: Mod
   </div>;
 }
 
-export function ProcessDiagram({ stage, onChange, manifest, run, architecturePath, frequencyPath, promptLink }: {
+export function StageConnections({ stage, manifest, positions }: { stage: StageId; manifest: ModelManifest; positions?: number }) {
+  const { n_embd: width, vocab_size: vocab, block_size: limit, parameter_count: parameters } = manifest.architecture;
+  const length = positions === undefined ? `T positions (up to ${limit})` : `${positions} retained positions`;
+  const stream = `${length} × ${width} features`;
+  const scores = `${vocab} scores per position`;
+  const connections: Record<StageId, [string, string, string]> = {
+    text: ["Dataset sources", "Training and validation text", "The tokeniser reads each split"],
+    tokeniser: ["Text and frozen vocabulary", "One vocabulary ID per piece", "Token IDs select lookup rows"],
+    ids: [length, `One lookup index per position, in 0–${vocab - 1}`, "Embedding table"],
+    embeddings: [`${length}, ${width} numbers per lookup row`, stream, "First transformer layer"],
+    layers: [stream, `${width} updated features per position`, "Vocabulary scores via the output projection"],
+    predictions: [stream, scores, "Next-piece choice in generation, or loss in training"],
+    loss: [`${scores} and one target ID per training position`, "One average loss across the training batch", "Backward pass"],
+    gradients: ["A training loss and the operations used to calculate it", "One derivative for each participating parameter", "Optimiser"],
+    update: ["Parameter values and gradients from training", `Updated weights in a model with ${formatCount(parameters)} parameters`, "Next forward pass"],
+  };
+  const [input, output, next] = connections[stage];
+  const title = stage === "layers" ? "Layer stack connections" : `${lessons[stage].title} connections`;
+  return <div className="microscope-stage__connections">
+    <TableScroll label={title}><table className="data-table">
+      <caption>{title}</caption>
+      <thead><tr><th scope="col">Input</th><th scope="col">Operation</th><th scope="col">Output</th><th scope="col">Next use</th></tr></thead>
+      <tbody><tr><td>{input}</td><td>{lessons[stage].action}</td><td>{output}</td><td>{next}</td></tr></tbody>
+    </table></TableScroll>
+    <small>Configured shapes for save {manifest.step}, revision <code title={manifest.revision}>{manifest.revision.slice(0, 12)}</code>.
+      {positions !== undefined ? ` The last calculated input retained ${positions} positions.` : " T is the number of positions in one input."}</small>
+  </div>;
+}
+
+export function ProcessDiagram({ stage, onChange, manifest, run, architecturePath, frequencyPath, promptLink, positions }: {
   stage: StageId;
   onChange: (stage: StageId) => void;
   manifest?: ModelManifest;
   run?: RunInfo;
+  positions?: number;
   architecturePath?: string;
   frequencyPath?: string;
   promptLink?: { path: string; label: string };
@@ -105,6 +136,7 @@ export function ProcessDiagram({ stage, onChange, manifest, run, architecturePat
           <div><dt>Output</dt><dd>{lesson.output}</dd></div>
           <div><dt>What changes</dt><dd>{lesson.fixed}</dd></div>
         </dl>
+        {manifest && <StageConnections stage={stage} manifest={manifest} positions={positions} />}
         {manifest && run && <SavedEvidence stage={stage} manifest={manifest} run={run} />}
         {stage === "layers" && architecturePath && <Link to={architecturePath}>Inspect this architecture</Link>}
         {stage === "tokeniser" && frequencyPath && <Link to={frequencyPath}>Explore saved token frequencies</Link>}

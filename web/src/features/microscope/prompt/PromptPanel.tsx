@@ -19,6 +19,7 @@ export interface PromptPlaybackDraft {
   text: string; kind: Kind; position: string; layer: number; head: number; feature: number; suffix: boolean;
   activationFeatures: boolean;
   retained?: Retained;
+  observation?: { source: string; value: PromptObservation; selected?: { query: number; key: number } };
   expires: number;
 }
 interface Props {
@@ -55,7 +56,10 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
   const [suffix, setSuffix] = useState(remembered?.suffix ?? false);
   const [retained, setRetained] = useState(remembered?.retained);
   const [expires, setExpires] = useState(remembered?.expires);
-  const [state, setState] = useState<Result>({ kind: "idle" });
+  const source = JSON.stringify([pair.primary, pair.comparison]);
+  const previous = !playback && remembered?.observation?.source === source ? remembered.observation : undefined;
+  const [state, setState] = useState<Result>(previous ? { kind: "ready", value: previous.value } : { kind: "idle" });
+  const [selected, setSelected] = useState(previous?.selected);
   const active = useRef<AbortController | null>(null);
   const auto = useRef<AbortController | null>(null);
   const contextLimit = Math.min(128, architecture?.block_size ?? 128);
@@ -72,10 +76,11 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
   }, [expires, onPlaybackDraftChange, playback]);
   useEffect(() => {
     if (!playbackDraft) return;
-    const draft = expires ? { text, kind, position, layer, head, feature, suffix, retained, expires, activationFeatures: hasMlp } : undefined;
+    const draft = expires ? { text, kind, position, layer, head, feature, suffix, retained, expires, activationFeatures: hasMlp,
+      observation: state.kind === "ready" ? { source, value: state.value, selected } : undefined } : undefined;
     if (onPlaybackDraftChange) onPlaybackDraftChange(draft);
     else playbackDraft.current = draft;
-  }, [playbackDraft, onPlaybackDraftChange, expires, text, kind, position, layer, head, feature, suffix, retained, hasMlp]);
+  }, [playbackDraft, onPlaybackDraftChange, expires, text, kind, position, layer, head, feature, suffix, retained, hasMlp, source, selected, state]);
 
   useEffect(() => {
     if (!playback) {
@@ -114,7 +119,7 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
     setState({ kind: "failed", error });
   }
 
-  async function follow(probe?: PromptPlaybackDraft) {
+  async function follow(probe?: PromptPlaybackDraft, at?: number) {
     if (!canReadSavedEvidence(pair.authorise)) return;
     const now = Date.now();
     const oldDeadline = probe?.expires ?? expires;
@@ -127,7 +132,7 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
       setState({ kind: "failed", error: expiredPlayback() });
       return;
     }
-    const deadline = probe?.expires ?? now + lifetime;
+    const deadline = oldDeadline ?? now + lifetime;
     if (!probe && !recorded) setExpires(deadline);
     const controller = new AbortController();
     active.current = controller;
@@ -137,7 +142,7 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
     const view: PromptView = requestedKind === "attention" ? { kind: requestedKind, layer: requestedLayer, head: probe?.head ?? head }
       : requestedKind === "activations" ? { kind: requestedKind, layer: requestedLayer,
         ...((probe?.activationFeatures ?? hasMlp) && { feature_start: probe?.feature ?? feature }) } : { kind: requestedKind };
-    const selectedPosition = recorded ? "" : probe?.position ?? position;
+    const selectedPosition = recorded ? "" : at === undefined ? probe?.position ?? position : String(at);
     const input = recorded ?? probe?.retained ?? retained;
     const body: PromptRequest = {
       input: input ?? { kind: "text", text }, position: selectedPosition === "" ? null : Number(selectedPosition),
@@ -153,8 +158,11 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
     try {
       const value = await read(pair, body, controller.signal);
       if (acceptsCompletion()) {
-        if (playbackDraft) setRetained({ kind: "ids", ids: value.input.ids, tokeniser_sha256: value.primary.source.tokeniser.sha256,
+        if (!recorded) setRetained({ kind: "ids", ids: value.input.ids, tokeniser_sha256: value.primary.source.tokeniser.sha256,
           supplied_window: { first: value.input.first, total: value.input.total } });
+        setSelected(value.primary.evidence.kind === "attention" ? {
+          query: value.input.position, key: selected && selected.key < value.input.ids.length ? selected.key : value.input.position,
+        } : undefined);
         setState({ kind: "ready", value });
       }
     } catch (error) {
@@ -172,6 +180,7 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
         <textarea className="field__input" required maxLength={4096} rows={3} value={text}
           onChange={event => {
             clear();
+            setSelected(undefined);
             setText(event.target.value);
             setRetained(undefined);
             setExpires(Date.now() + lifetime);
@@ -234,7 +243,10 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
         </div>}
     </>}
     {state.kind === "ready" && <>
-      <PromptReadout observation={state.value} />
+      <PromptReadout observation={state.value} selected={selected} onSelection={(query, key) => {
+        if (!recorded) setPosition(String(query));
+        setSelected({ query, key });
+      }} recalculate={recorded ? undefined : query => void follow(undefined, query)} />
       {!recorded && state.value.primary.evidence.kind === "prediction" && !pair.comparison &&
         <PromptGenerate source={pair.primary} observation={state.value} generate={generate} onSourceFailure={fail} />}
     </>}

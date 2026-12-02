@@ -42,6 +42,7 @@ describe("architecture panel", () => {
     await user.click(alias);
     expect(within(tensor.closest("li")!).getByText(/Alias for/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Calculate scores in Explore" })).toHaveAttribute("href", `/explore?run=${runId}&step=0&panel=odds`);
+    expect(screen.getByRole("link", { name: "Inspect this component with a prompt" })).toHaveAttribute("href", `/microscope?run=${runId}&step=0&compare=3&panel=predictions&view=prompt`);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
       primary: { run_id: runId, step: 0, expected_revision: revision, confirm_private: true },

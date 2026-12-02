@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
 import { ContextHelp } from "../../../components/ContextHelp";
@@ -6,7 +6,7 @@ import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
 import { readChatHandoffKey } from "../../chat/chatHandoff";
 import { guideHref } from "../../guides/guideSlugs";
-import { microscopeSearch } from "../paths";
+import { microscopeSearch, type StageId } from "../paths";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import { readCatalogue } from "../tensors/tensorApi";
@@ -18,7 +18,15 @@ const reopening = new Set([
   "checkpoint_changed", "checkpoint_not_found", "checkpoint_revision_unavailable", "tensor_identity_mismatch",
 ]);
 
+export type ComponentInspection = { kind: "prediction" | "attention" | "activations"; layer: number; head: number };
+interface ComponentTrail {
+  selected?: string;
+  select?: (node: string) => void;
+  inspect?: (choice: ComponentInspection) => void;
+}
+const ComponentTrailContext = createContext<ComponentTrail>({});
 interface Actions {
+  trail?: ComponentTrail;
   onReopen: (step: number) => void;
   onPrivateRefusal: (refused: true) => void;
 }
@@ -54,15 +62,23 @@ function TensorReference({ entry, pair }: { entry: ArchitectureTensor; pair: Mic
 }
 
 function Component({ node, pair, id }: { node: ArchitectureNode; pair: MicroscopeSelectionPair; id: string }) {
-  const [open, setOpen] = useState(false);
+  const trail = useContext(ComponentTrailContext);
+  const containsSelection = (item: ArchitectureNode): boolean => item.id === trail.selected || item.children.some(containsSelection);
+  const [open, setOpen] = useState(() => containsSelection(node));
   const { runId, step } = pair.primary;
   const [address] = useSearchParams();
   const example = address.has("reply") ? undefined : node.explore;
   const examplePath = example && `/explore?${new URLSearchParams({ run: runId, step: String(step), panel: example })}`;
-  return <details className="architecture-component" onToggle={event => {
+  const block = /^block-(\d+)/.exec(node.id);
+  const head = /-head-(\d+)$/.exec(node.id);
+  const attention = !!head || /-(attention|qkv|mask|heads|attn-out)$/.test(node.id);
+  const stage: StageId = block ? "layers" : node.id === "output" ? "predictions" : node.id === "input" ? "ids" : "embeddings";
+  const promptPath = microscopeSearch({ runId, step, compare: pair.comparison?.step, panel: stage, view: "prompt" });
+  const kind = attention ? "attention" : stage === "layers" || stage === "embeddings" ? "activations" : "prediction";
+  return <details className="architecture-component" open={open} onToggle={event => {
     if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
   }}>
-    <summary id={id}>
+    <summary id={id} onClick={() => { if (!open) trail.select?.(node.id); }}>
       {node.title}
       {node.state !== "active" && <small>{stateLabels[node.state]}</small>}
     </summary>
@@ -88,6 +104,13 @@ function Component({ node, pair, id }: { node: ArchitectureNode; pair: Microscop
       {node.tensors.length > 0 && <ul className="architecture-arrays" aria-label="Saved arrays">
         {node.tensors.map(entry => <TensorReference key={entry.nativeName} entry={entry} pair={pair} />)}
       </ul>}
+      {!address.has("reply") && (example || block || node.id === "token" || node.id === "position") && node.state !== "off" &&
+        <p><Link to={`/microscope?${promptPath}`} onClick={event => {
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            trail.select?.(node.id);
+            trail.inspect?.({ kind, layer: Number(block?.[1] ?? 0), head: Number(head?.[1] ?? 0) });
+          }
+        }}>Inspect this component with a prompt</Link></p>}
       {example && examplePath && <p><Link to={examplePath}>{exploreLabels[example]}</Link>. Explore reads the currently available file for step {step} independently.</p>}
       {node.children.length > 0 && <div className="architecture-components architecture-components--nested">
         {node.children.map(child => <Component key={child.id} id={`${id}-${child.id}`} node={child} pair={pair} />)}
@@ -98,6 +121,7 @@ function Component({ node, pair, id }: { node: ArchitectureNode; pair: Microscop
 
 function Architecture({ model, pair }: { model: ArchitectureModel; pair: MicroscopeSelectionPair }) {
   const base = useId();
+  const trail = useContext(ComponentTrailContext);
   const expanded = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const revealOnClose = useRef<string | undefined>(undefined);
@@ -105,6 +129,7 @@ function Architecture({ model, pair }: { model: ArchitectureModel; pair: Microsc
   const { shape, total } = model;
 
   function showComponent(id: string) {
+    trail.select?.(id);
     const summary = document.getElementById(`${base}-${id}`);
     if (summary?.parentElement instanceof HTMLDetailsElement) {
       summary.parentElement.open = true;
@@ -221,7 +246,7 @@ function VerifiedArchitecture({ pair, onReopen, onPrivateRefusal }: Actions & { 
   return <Architecture model={result.model} pair={pair} />;
 }
 
-export function ArchitecturePanel({ onReopen, onPrivateRefusal }: Actions) {
+export function ArchitecturePanel({ onReopen, onPrivateRefusal, trail }: Actions) {
   const id = useId();
   const pair = useMicroscopeSelection();
   return <section className="architecture-panel" aria-labelledby={id}>
@@ -229,8 +254,8 @@ export function ArchitecturePanel({ onReopen, onPrivateRefusal }: Actions) {
       <h2 id={id}>Model architecture</h2>
       <p>Follow the numbered pieces through the saved GPT build to one score per vocabulary entry.</p>
     </div>
-    {pair ? <VerifiedArchitecture key={JSON.stringify([pair.primary, pair.comparison])} pair={pair}
-      onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} />
+    {pair ? <ComponentTrailContext.Provider value={trail ?? {}}><VerifiedArchitecture key={JSON.stringify([pair.primary, pair.comparison])} pair={pair}
+      onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} /></ComponentTrailContext.Provider>
       : <Empty title="Choose a verified saved model" hint="Select a saved step to see how its components connect." />}
   </section>;
 }

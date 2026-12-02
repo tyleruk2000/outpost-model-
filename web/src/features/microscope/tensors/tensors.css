@@ -233,3 +233,5 @@
   background: var(--accent-wash);
   font-weight: var(--weight-bold);
 }
+
+.tensor-selected-row { background-color: var(--surface-sunken); }

@@ -8,18 +8,22 @@ import { readChatHandoffKey } from "../../chat/chatHandoff";
 import { guideHref } from "../../guides/guideSlugs";
 import { microscopeSearch } from "../paths";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
-import { TensorReadout } from "./TensorReadout";
+import { TensorReadout, type TensorCell } from "./TensorReadout";
 import { downloadWindow, readCatalogue, readWindow, type ExportFormat, type TensorArray,
   type TensorCatalogue, type TensorInfo, type TensorQuery, type TensorWindow } from "./tensorApi";
 import "./tensors.css";
 
 const PAGE_SIZE = 24;
 const REOPEN_CODES = new Set(["checkpoint_changed", "checkpoint_not_found", "checkpoint_revision_unavailable", "tensor_identity_mismatch"]);
-export type TensorWindowDraft = Readonly<{ name: string; row: string; column: string; size: number | "row" }>;
+export type TensorWindowDraft = Readonly<{ name: string; row: string; column: string; size: number | "row";
+  expires?: number; source?: string; array?: TensorArray; result?: TensorWindow; cell?: TensorCell;
+}>;
 type PanelActions = {
   onReopen: (step: number) => void; onPrivateRefusal?: (value: true) => void;
   requestedTensor?: string; requestedRow?: number;
   playbackDraft?: RefObject<TensorWindowDraft | undefined>;
+  onDeadline?: (deadline: number) => void;
+  generation?: number;
 };
 type PanelProps = PanelActions & { pair: MicroscopeSelectionPair };
 
@@ -98,17 +102,22 @@ function TensorFacts({ tensor }: { tensor: TensorInfo }) {
 
 const steps = [4, 8, 16, 32];
 
-function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requestedRow, playbackDraft }: PanelProps & {
+function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requestedRow, playbackDraft, onDeadline }: PanelProps & {
   catalogue: TensorCatalogue; first: TensorInfo;
 }) {
-  const remembered = requestedRow === undefined && playbackDraft?.current?.name === first.name
-    ? playbackDraft.current : undefined;
+  const candidate = playbackDraft?.current;
+  const source = JSON.stringify([pair.primary, pair.comparison]);
+  const remembered = requestedRow === undefined && candidate?.name === first.name &&
+    (candidate.expires === undefined || candidate.expires > Date.now()) ? candidate : undefined;
+  const exact = remembered?.source === source ? remembered : undefined;
+  const [expires] = useState(() => remembered?.expires ?? Date.now() + 15 * 60_000);
   const [tensor, setTensor] = useState(first);
   const [row, setRow] = useState(remembered?.row ?? String(requestedRow ?? 0));
   const [column, setColumn] = useState(remembered?.column ?? "0");
   const [size, setSize] = useState<number | "row">(remembered?.size ?? (requestedRow === undefined ? 8 : "row"));
-  const [array, setArray] = useState<TensorArray>("weight");
-  const [result, setResult] = useState<TensorWindow>();
+  const [array, setArray] = useState<TensorArray>(exact?.array ?? "weight");
+  const [result, setResult] = useState<TensorWindow | undefined>(exact?.result);
+  const [cell, setCell] = useState<TensorCell | undefined>(exact?.cell);
   const [format, setFormat] = useState<ExportFormat>("npz");
   const [error, setError] = useState<{ error: unknown; operation: "read" | "export" }>();
   const [busy, setBusy] = useState<"read" | "export">();
@@ -120,8 +129,11 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
     request.current = null;
   }, []);
   useEffect(() => {
-    if (playbackDraft) playbackDraft.current = { name: tensor.name, row, column, size };
-  }, [playbackDraft, tensor.name, row, column, size]);
+    if (playbackDraft && Date.now() < expires) {
+      playbackDraft.current = { name: tensor.name, row, column, size, array, source, result, cell, expires };
+    }
+    onDeadline?.(expires);
+  }, [playbackDraft, tensor.name, row, column, size, array, source, result, cell, expires, onDeadline]);
 
   const matrix = tensor.shape.length === 2;
   const maxRows = matrix ? tensor.shape[0]! : 1;
@@ -140,6 +152,7 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
 
   function clear() {
     setResult(undefined);
+    setCell(undefined);
     setError(undefined);
     setDownloaded(false);
   }
@@ -154,21 +167,27 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
   }
 
   async function perform(operation: "read" | "export", query: TensorQuery) {
-    if (request.current || !valid || !canReadSavedEvidence(pair.authorise)) return;
+    const authoriseWindow = () => {
+      if (!canReadSavedEvidence(pair.authorise)) return false;
+      if (!onDeadline || Date.now() < expires) return true;
+      onDeadline(expires);
+      return false;
+    };
+    if (request.current || !valid || !authoriseWindow()) return;
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
     setError(undefined);
     setDownloaded(false);
     setBusy(operation);
-    if (operation === "read") setResult(undefined);
+    if (operation === "read") { setCell(undefined); setResult(undefined); }
     try {
       if (operation === "read") {
         const observed = await readWindow(pair, query, signal);
-        if (canReadSavedEvidence(pair.authorise, signal)) setResult(observed);
+        if (canReadSavedEvidence(authoriseWindow, signal)) setResult(observed);
       } else {
-        const downloaded = await downloadWindow(pair, query, format, signal);
-        if (downloaded && canReadSavedEvidence(pair.authorise, signal)) setDownloaded(true);
+        const downloaded = await downloadWindow({ ...pair, authorise: authoriseWindow }, query, format, signal);
+        if (downloaded && canReadSavedEvidence(authoriseWindow, signal)) setDownloaded(true);
       }
     } catch (caught) {
       if (!canReadSavedEvidence(pair.authorise, signal)) return;
@@ -272,7 +291,7 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
     {busy === "read" && <Loading label="Reading the saved window" />}
     {error && <TensorError error={error.error} pair={pair} onReopen={onReopen} retry={retry} />}
     {result && <>
-      <TensorReadout result={result} />
+      <TensorReadout result={result} initialCell={cell} onCell={setCell} />
       <div className="tensor-cluster tensor-export">
         <label className="field">
           <span className="field__label">Download format</span>
@@ -295,7 +314,7 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
   </>;
 }
 
-function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor, requestedRow, playbackDraft }: PanelProps) {
+function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor, requestedRow, playbackDraft, onDeadline, generation }: PanelProps) {
   const [address] = useSearchParams();
   const reply = readChatHandoffKey(address);
   const [attempt, setAttempt] = useState(0);
@@ -332,7 +351,8 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
 
   if (error) return <TensorError error={error} pair={pair} onReopen={onReopen} retry={retry} />;
   if (!result) return <Loading label="Reading the tensor catalogue" />;
-  const chosenName = requestedTensor ?? (forgetDraft ? undefined : playbackDraft?.current?.name);
+  const savedDraft = playbackDraft?.current;
+  const chosenName = requestedTensor ?? (!forgetDraft && savedDraft && (savedDraft.expires ?? Infinity) > Date.now() ? savedDraft.name : undefined);
   const first = chosenName ? result.catalogue.tensors.find(tensor =>
     tensor.name === chosenName || tensor.aliases.includes(chosenName)) : result.catalogue.tensors[0];
   if (!first && chosenName) {
@@ -353,8 +373,8 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
     return <Empty title="Requested tensor row unavailable" hint="Choose another verified row of the saved token table." />;
   }
   return <>
-    <Windows catalogue={result.catalogue} first={first} pair={pair} requestedRow={requestedRow}
-      onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} playbackDraft={playbackDraft} />
+    <Windows key={generation} catalogue={result.catalogue} first={first} pair={pair} requestedRow={requestedRow}
+      onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} playbackDraft={playbackDraft} onDeadline={onDeadline} />
     <details className="tensor-detail">
       <summary>Safe saved metadata</summary>
       <p>Model settings, frozen tokeniser fingerprint, file size, unique tensor descriptions and any verified optimiser counters.</p>
