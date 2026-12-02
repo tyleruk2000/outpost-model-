@@ -75,3 +75,103 @@ Read the approval reply. If approved, mark the design agreed and begin Task 1
 Keep unrelated automatic interaction audit and old untracked Outpost design out
 of commits. Full adaptation comparisons, hybrid/reranking, generic model servers
 and advanced resource attribution remain separate Beads.
+
+
+## Approval and preflight
+
+Owner approved the concrete design on 1 December ("Yeah I approve") and
+confirmed "With rag". The earlier pending-approval gate is satisfied. Execute
+all six tasks; no additional routine design question is needed.
+
+Ruling: keep the existing owner-authorised main checkout rather than creating
+another branch/worktree. Preserve the two unrelated dirty items; agents own
+explicit files, and root alone stages/commits/deploys.
+
+| Task/pair | Contract checked | Ruling |
+| --- | --- | --- |
+| 1 | Snapshot bounds, child reader, jobs and safe storage | Implement no partial snapshot publication; cancelled attempts are a separate terminal state. |
+| 2 | Real lexical/dense data and immutable search receipts | Dense receipt owns encoder-version vectors; no mutable unversioned index. |
+| 3 | Strict fit, saved GPT identity, actual answer | Full input plus output must fit unless explicit rolling mode; never claim hidden evidence was read. |
+| 4 | Local Ollama and observed identity | Operator configuration owns endpoint; tag checks are observed identity, not proof. |
+| 5 | Four connected stages and historical state | Use server receipts as evidence, not mutable form values. |
+| 6 | Real acceptance and release | Native fixture actually includes evidence; Qwen smoke must be real and use installed files. |
+| 1/2 | Snapshot -> SearchReceipt | Strict immutable schemas reviewed before integrating search. |
+| 1/3/4 | Service, storage and cancellation | Shared lease/status/publication contract; root resolves integration edits. |
+| 2/3 | SearchReceipt -> prompt | Selected IDs must belong to frozen receipt; no silent search replay. |
+| 3/4 | Two answer providers | Common comparison schema but different observability; optional fields remain unknown. |
+| 1–4/5 | Public HTTP schemas -> typed UI | Freeze API contract before delegated UI integration. |
+| 5/6 | Visual flow -> browser acceptance | Reopen original evidence, not a new inference; shared docs use measured behaviour only. |
+
+No contradictory requirement remains after the builder-check resolutions.
+Task 1 begins with source and job lifecycle tests. Agents use the existing
+repository skills, with root integration and independent review gates.
+
+
+Ruling: implement the independent Ollama transport portion of Task 4 alongside
+Task 1; it uses only existing HTTP/error utilities, with no integration against
+unreviewed foundation code. Task order/review still gates integration. This saves
+idle time without allowing one unfinished subsystem to build on another.
+Owner further clarified the core lesson: search-only vs model-only vs RAG,
+multiple models and extensive actual visuals. Search receipt is the search-only
+baseline; no third generation request is needed. If a database is needed use
+SQLite; immutable file storage remains appropriate for this release.
+
+## Backend implementation and review, 1 December
+
+Task 1: foundation implemented; 31 focused checks green. Independent review
+found canonical cascade validation and interruption-safe deletion gaps; both
+were reproduced and fixed before integration. Task 2: 12 retrieval checks green,
+including actual saved encoder and immutable receipt round trip. Task 4: 70
+provider checks green and independent provider review found no blocking issue.
+
+Root native generation: actual 256-context GPT evidence, unchanged checkpoint
+hash, strict fit, exact tokens and cancellation verified. Native reviewer found
+suffix-mode evidence visibility, whole-vocabulary finite checking and preserving
+a finished first arm. Regression tests cover the corrected behaviour. Native
+input now reuses actual byte spans from the saved tokeniser, distinguishes
+full/partial/omitted passages, and refuses a RAG input with no complete passage.
+Markers for wholly absent passages are separate from valid mapped markers.
+
+Root integration: prepare/search/pin/preview/compare/reopen routes are wired.
+Public native test trains a real small GPT, includes a complete source passage,
+records both actual answers and reopens without generating again. Every answer
+attempt is marked private because questions and outputs can themselves contain
+private material. This is conservative export protection, not an assertion that
+all source datasets were marked private.
+
+Independent integration review reproduced late-expiry data loss and a pending
+journal surviving deletion. Regression fixes preserve actual completed arms in
+a failed expiry receipt, count hidden private recovery bytes, and refuse deletion
+while any recovery intent remains. Pending input is durably recorded before
+inference, restored as interrupted after a crash, and never automatically rerun.
+Lost in-flight tokens are explicitly unavailable. Publication and job exclusion
+stay coupled until final cleanup. The planned /prompt route is also supported.
+
+A real full API smoke used a disposable app/data folder and cloud-disabled
+Ollama 0.40.16 with existing Qwen3 0.6b files (no download or Outpost changes).
+The no-evidence answer invented Falcon Games; the RAG arm answered three
+servers from the supplied note but failed to cite it correctly. Both exact
+payloads, outputs, reported counters and measured lab wall times were retained
+and reopening returned the original evidence. This is one observed experiment,
+not an accuracy claim. The temporary app/daemon were stopped afterwards.
+
+Ruling: the owner's new screenshots add a linked actual 2D PCA passage map to
+this release. Fit on valid saved passage vectors only and project the question
+with the same basis. Full-vector cosine scores remain authoritative; no invented
+semantic clusters or percentage-correct interpretation. Degenerate data must
+show an unavailable reason. A database is not required for these bounded
+immutable snapshots; any later database work starts with SQLite, per owner.
+
+Verification note: the first full server invocation lacked local socket access,
+so its loopback server tests could not run. A fresh full gate with local socket
+permission is in progress; do not report that first invocation as a passing gate.
+
+## Owner-requested source checkpoint
+
+On 2 December the owner explicitly requested all changes committed and pushed
+and README updated with actual screenshots. This authorises preserving the
+unfinished source checkpoint, not declaring release acceptance complete.
+Fresh web suite: 1,455 passed; typecheck/build passed. Vector browser passed;
+native browser synchronisation and narrow Technical table layout remain in
+lab-djc.7.6.1. README uses verified desktop dark/light vector captures.
+Deployment remains unchanged. See RESUME.md for current next actions.

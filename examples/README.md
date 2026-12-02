@@ -1,5 +1,20 @@
 # Python examples
 
+## Search notes and compare document answers
+
+Use Python 3 and a local Model lab. From the checkout root, prepare the first
+authored note and print its saved snapshot:
+
+```sh
+python3 examples/knowledge_base.py prepare --notes examples/knowledge_base_notes/falcon-3.txt --confirm-private
+```
+
+Continue with `search`, `preview`, `compare` and `show` to read the same
+evidence as the browser. The search command can run BM25 or a saved scratch
+encoder. The [Knowledge-base lab lesson](../docs/knowledge-base-lab.md#run-the-lesson-from-terminal)
+shows each command, what it saves and how to use a local GPT or installed
+Ollama model. [Read the complete client](knowledge_base.py).
+
 ## A complete lesson through the running application
 
 Follow [Run the training lesson yourself](../docs/run-a-training-lesson.md)

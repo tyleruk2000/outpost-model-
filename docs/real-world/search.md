@@ -266,9 +266,11 @@ registered reranker in the inspected revision.
 [Passage search source](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/search/service.ts) ·
 [Retrieval registration](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/retrieval/index.ts)
 
-**Planned lab.** The sentence-embedding lab is tracked as `lab-lf3`.
-The knowledge-base lab and its retrieval patterns are tracked as
-`lab-djc` and `lab-djc.2`.
+**Try in this lab.** In [Knowledge-base lab](http://127.0.0.1:8321/knowledge),
+run Word search and a saved scratch encoder on the same question and snapshot.
+Compare their actual rankings, then choose a passage to inspect its term
+contributions or cosine calculation. Keep the answer model fixed to see what
+changing retrieval does. [Knowledge-base lab lesson](../knowledge-base-lab.md#find-passages)
 
 For a next experiment, label which passage answers each query. Print
 its positions at the candidate, fused and final stages. A changed

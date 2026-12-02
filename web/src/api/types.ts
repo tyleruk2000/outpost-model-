@@ -1080,7 +1080,7 @@ export interface StorageProgress {
 }
 
 export interface StorageItem {
-  type: "run" | "dataset" | "tokeniser" | "upload";
+  type: "run" | "dataset" | "tokeniser" | "upload" | "knowledge";
   id: string;
   name: string;
   bytes: number | null;
@@ -2043,10 +2043,10 @@ export interface DownloadDetailData {
 /** TaskBoard.tasks in tasks.py. Work that has finished drops off this board. */
 export interface BackgroundTask {
   id: string;
-  kind: "dataset_build" | "dataset_conversion" | "tokeniser_training" | "encoding" | "neuron_index" | "training" | "recorder";
+  kind: "dataset_build" | "dataset_conversion" | "tokeniser_training" | "encoding" | "neuron_index" | "training" | "recorder" | "knowledge";
   title: string;
   state: "running" | "waiting" | "queued";
-  subject: { dataset_id?: string; tokeniser_id?: string; run_id?: string; split?: string; step?: number; session_id?: string; turn_id?: string };
+  subject: { dataset_id?: string; tokeniser_id?: string; run_id?: string; split?: string; step?: number; session_id?: string; turn_id?: string; knowledge_work_id?: string };
   stage: string | null;
   label: string | null;
   done: number | null;

@@ -88,8 +88,9 @@ class TaskBoard:
     the list. `worker` is the training worker (its run and the queue's store).
     """
 
-    def __init__(self, data_dir: Path, worker, recorder=None) -> None:
+    def __init__(self, data_dir: Path, worker, recorder=None, knowledge=None) -> None:
         self.recorder = recorder
+        self.knowledge = knowledge
         self.data_dir = Path(data_dir)
         self.worker = worker
         self._lock = threading.Lock()
@@ -173,6 +174,8 @@ class TaskBoard:
         found = [*self._builds(), *self._conversions(), *self._tokenisers(), *self._encodes(), *self._neurons(), *self._training()]
         if self.recorder is not None and (recorder_task := self.recorder.task()):
             found.append(recorder_task)
+        if self.knowledge is not None and (knowledge_task := self.knowledge.task()):
+            found.append(knowledge_task)
         order = {"running": 0, "waiting": 1, "queued": 2}
         return sorted(found, key=lambda task: (order.get(task["state"], 3), task["started_at"] or ""))
 
@@ -181,7 +184,8 @@ class TaskBoard:
         tokens, characters = self._tokeniser_ids()
         return (len(self._build_ids()) + len(self._conversion_ids()) + len(tokens) + len(characters)
                 + len(self._encode_jobs()) + int(self._neuron_job() is not None) + training
-                + int(self.recorder is not None and self.recorder.task_running))
+                + int(self.recorder is not None and self.recorder.task_running)
+                + int(self.knowledge is not None and self.knowledge.busy()))
 
     def _dataset_name(self, dataset_id: str) -> str:
         from modellab.datasets.store import read_dataset

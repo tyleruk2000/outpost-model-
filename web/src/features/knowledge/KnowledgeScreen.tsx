@@ -1,0 +1,188 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
+import { Page } from "../../components/Page";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { Answers } from "./Answers";
+import { activeJob, catalogueKey, evidenceId, evidenceQuery, knowledgePath, promptSearch, workQuery } from "./api";
+import { Context } from "./Context";
+import { EvidenceActions, History } from "./History";
+import { Preparation } from "./Preparation";
+import { Retrieval, type SearchSetup } from "./Retrieval";
+import { guide, modelTitle, stages, Teaching, type Stage } from "./Teaching";
+import type { Collection, Comparison, JobStatus, Level, Model, SearchReceipt } from "./types";
+import { useWork, WorkPage, WorkStatus } from "./Work";
+import "./knowledge.css";
+
+export function KnowledgeScreen() {
+  return <Page title="Knowledge-base lab" lede="Answer a question using your documents. Retrieval-augmented generation (RAG) finds relevant passages and includes them in the model’s input. See what changes when the same model gets those passages."
+    actions={<Link className="button button--small" to={guide}>Knowledge-base guide</Link>}>
+    <div className="kb-stack kb-workspace">
+      <Routes>
+        <Route index element={<Workspace />} />
+        <Route path="snapshots/:id" element={<Saved collection="snapshots" />} />
+        <Route path="searches/:id" element={<Saved collection="searches" />} />
+        <Route path="comparisons/:id" element={<Saved collection="comparisons" />} />
+        <Route path="work/:id" element={<SavedWork />} />
+        <Route path="*" element={<Empty title="Unknown knowledge-base page" action={<Link to="/knowledge">Open knowledge-base lab</Link>} />} />
+      </Routes>
+    </div>
+  </Page>;
+}
+
+function SavedWork() {
+  const { id = "" } = useParams();
+  return <WorkPage key={id} id={id} />;
+}
+
+function Saved({ collection }: { collection: Collection }) {
+  const { id = "" } = useParams();
+  const query = useQuery(evidenceQuery(collection, id));
+  const comparison = collection === "comparisons" ? query.data as Comparison | undefined : undefined;
+  const search = useQuery(evidenceQuery("searches", comparison?.search_id ?? ""));
+  if (!evidenceId(id)) return <Empty title="Unknown saved evidence" action={<Link to="/knowledge">Open knowledge-base lab</Link>} />;
+  if (query.isPending) return <Loading label="Opening saved evidence" />;
+  if (query.isError) return <div className="kb-stack">
+    <ErrorState error={query.error} retry={() => void query.refetch()} />
+    <EvidenceActions collection={collection} id={id} privateCopy />
+    <Link to="/knowledge">Back to the knowledge-base lab</Link>
+  </div>;
+  if (comparison && search.isPending) return <Loading label="Opening saved inputs" />;
+  const initialSearch = collection === "searches" ? query.data as SearchReceipt : search.data;
+  const snapshotId = collection === "snapshots" ? id : initialSearch?.snapshot_id ?? comparison?.snapshot_id;
+  return <Workspace key={id} initialSnapshot={snapshotId} initialSearch={initialSearch} initialComparison={comparison}
+    initialStage={collection === "comparisons" ? 3 : collection === "searches" ? 1 : 0} />;
+}
+
+const initialSetup = (search?: SearchReceipt): SearchSetup => ({
+  question: search?.question ?? "", retrieval: search ? promptSearch(search) : { kind: "bm25" },
+  topK: String(search?.top_k ?? 3), encoderPrivate: search?.retrieval.kind === "scratch_encoder" && search.retrieval.private,
+});
+const matchesSearch = (search: SearchReceipt, setup: SearchSetup) => search.question === setup.question &&
+  search.top_k === Number(setup.topK) && JSON.stringify(promptSearch(search)) === JSON.stringify(setup.retrieval);
+
+function Workspace({ initialSnapshot, initialSearch, initialComparison, initialStage = 0 }: {
+  initialSnapshot?: string | undefined; initialSearch?: SearchReceipt | undefined;
+  initialComparison?: Comparison | undefined; initialStage?: Stage;
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const client = useQueryClient();
+  const [stage, selectStage] = useState<Stage>(initialStage);
+  const [visited, setVisited] = useState<Stage[]>([initialStage]);
+  const [level, selectLevel] = useState<Level>("Beginner");
+  const [setup, writeSetup] = useState(() => initialSetup(initialSearch));
+  const [model, setModel] = useState<Model | null>(initialComparison?.preview.model ?? null);
+  const [snapshotId, setSnapshot] = useState(initialSnapshot ?? "");
+  const [searchId, setSearch] = useState(initialSearch?.id ?? "");
+  const [comparisonId, setComparison] = useState(initialComparison?.id ?? "");
+  const [chosen, setChosen] = useState<{ search: string; ids: string[] } | null>(initialComparison?.preview.mode === "with_without" && initialSearch
+    ? { search: initialSearch.id, ids: initialComparison.preview.selected_chunk_ids } : null);
+  const [inspected, setInspected] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [jobId, setJob] = useState("");
+  const [jobPending, setPending] = useState(false);
+  const finished = useRef("");
+  const snapshot = useQuery(evidenceQuery("snapshots", snapshotId));
+  const search = useQuery(evidenceQuery("searches", searchId));
+  const comparison = useQuery(evidenceQuery("comparisons", comparisonId));
+  const searchSnapshot = useQuery(evidenceQuery("snapshots", search.data?.snapshot_id ?? ""));
+  const work = useWork(jobId);
+  const busy = jobPending || activeJob(work.query.data);
+  const current = !!search.data && search.data.snapshot_id === snapshotId && matchesSearch(search.data, setup);
+  const confirmed = chosen?.search === searchId ? chosen.ids : search.data?.selected_chunk_ids ?? [];
+  const invalidate = () => setRevision(value => value + 1);
+  const goTo = (next: Stage) => {
+    selectStage(next);
+    setVisited(old => old.includes(next) ? old : [...old, next]);
+  };
+  const inspect = (id: string) => { setInspected(id); goTo(1); };
+  const onSetup = (next: SearchSetup) => { writeSetup(next); invalidate(); };
+  const onJob = (job: JobStatus) => {
+    client.setQueryData(workQuery(job.id).queryKey, job);
+    setJob(job.id);
+    setPending(true);
+    if (job.kind === "compare") goTo(3);
+  };
+
+  useEffect(() => {
+    const job = work.query.data;
+    if (!job || activeJob(job) || finished.current === job.id) return;
+    finished.current = job.id;
+    setPending(false);
+    if (!job.result_id) return;
+    if (job.kind === "prepare") {
+      setSnapshot(job.result_id);
+      setRevision(value => value + 1);
+    } else if (job.kind === "search") {
+      setSearch(job.result_id);
+      setInspected("");
+      setRevision(value => value + 1);
+    } else {
+      setComparison(job.result_id);
+    }
+    void client.invalidateQueries({ queryKey: catalogueKey });
+    void client.invalidateQueries({ queryKey: ["storage"] });
+  }, [client, work.query.data]);
+
+  const onDeleted = (collection: Collection, id: string) => {
+    if (collection === "snapshots") { setSnapshot(""); setSearch(""); setComparison(""); }
+    if (collection === "searches") { setSearch(""); setComparison(""); }
+    if (collection === "comparisons") setComparison("");
+    invalidate();
+    if (location.pathname === knowledgePath(collection, id)) navigate("/knowledge", { replace: true });
+  };
+  const actions = (collection: Collection, item: { id: string; private: boolean }) => <EvidenceActions collection={collection}
+    key={item.id} id={item.id} privateCopy={item.private} onDeleted={() => onDeleted(collection, item.id)} />;
+
+  return <>
+    <nav className="kb-stages" aria-label="Knowledge-base stages">
+      {stages.map((item, i) => <button key={item.name} type="button" className="kb-stage"
+        aria-label={`${item.name} stage`} aria-current={stage === i ? "step" : undefined}
+        onClick={() => goTo(i as Stage)}>
+        <span className="kb-step" aria-hidden="true">{i + 1}</span><span>{item.name}</span>
+      </button>)}
+    </nav>
+    <dl className="kb-status" aria-label="Current experiment setup">
+      <div><dt>Documents</dt><dd>{snapshot.data?.dataset.name ?? "Choose documents"}</dd></div>
+      <div><dt>Search</dt><dd>{setup.retrieval?.kind === "bm25" ? "Word search (BM25)" : "Scratch embedding model"}</dd></div>
+      <div><dt>Answer model</dt><dd>{model ? modelTitle(model) : "Choose a model"}</dd></div>
+    </dl>
+    <Teaching stage={stage} level={level} onLevel={selectLevel} />
+    {jobId && <WorkStatus work={work} />}
+    {snapshot.isError && <ErrorState error={snapshot.error} retry={() => void snapshot.refetch()} />}
+    {search.isError && <ErrorState error={search.error} retry={() => void search.refetch()} />}
+    {comparison.isError && <ErrorState error={comparison.error} retry={() => void comparison.refetch()} />}
+    {visited.includes(0) && <div hidden={stage !== 0} className="kb-stack">
+      <Preparation snapshot={snapshot.data} waiting={snapshot.isLoading} level={level} busy={busy} onJob={onJob} />
+      {snapshot.data && <div className="kb-panel">
+        <div className="kb-actions"><button type="button" className="button button--primary" onClick={() => goTo(1)}>Continue to search</button>
+          <Link to={knowledgePath("snapshots", snapshot.data.id)}>Link to this snapshot</Link></div>
+        {actions("snapshots", snapshot.data)}
+      </div>}
+    </div>}
+    {visited.includes(1) && <div hidden={stage !== 1} className="kb-stack">
+      {searchSnapshot.isError && <ErrorState error={searchSnapshot.error} retry={() => void searchSnapshot.refetch()} />}
+      <Retrieval snapshot={snapshot.data} evidenceSnapshot={searchSnapshot.data} search={search.data} setup={setup}
+        current={current} busy={busy} waiting={search.isLoading || searchSnapshot.isLoading} level={level}
+        onSetup={onSetup} chosen={confirmed} inspected={inspected} onInspect={setInspected}
+        onChoose={ids => { setChosen({ search: searchId, ids }); invalidate(); }} onJob={onJob} onInput={() => goTo(2)} />
+      {search.data && <div className="kb-panel">{actions("searches", search.data)}
+        <Link to={knowledgePath("searches", search.data.id)}>Link to this saved search</Link></div>}
+    </div>}
+    {visited.includes(2) && <div hidden={stage !== 2} className="kb-stack">
+      <Context search={search.data} snapshot={snapshot.data} current={current} level={level} chosen={confirmed}
+        inspected={inspected} onInspect={inspect} model={model} onModel={setModel} initial={initialComparison?.preview} busy={busy} onJob={onJob} revision={revision} />
+    </div>}
+    {visited.includes(3) && <div hidden={stage !== 3} className="kb-stack">
+      {comparison.data && (!current || comparison.data.search_id !== searchId || activeJob(work.query.data) || comparison.data.preview.model.kind !== model?.kind) && <p className="note">This saved answer keeps its original inputs. The current controls may describe another attempt.</p>}
+      <Answers comparison={comparison.data} currentSearch={searchId} waiting={comparison.isLoading} level={level} onInspect={inspect}
+        actions={comparison.data && <>
+          <div className="kb-actions"><button type="button" className="button" onClick={() => goTo(2)}>Try another answer model</button>
+            <Link to={knowledgePath("comparisons", comparison.data.id)}>Link to this saved attempt</Link></div>
+          {actions("comparisons", comparison.data)}
+        </>} />
+    </div>}
+    <History initialComparison={initialComparison?.id} focusOnOpen={location.hash === "#saved-evidence"} />
+  </>;
+}

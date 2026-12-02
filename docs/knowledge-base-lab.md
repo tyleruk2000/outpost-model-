@@ -1,0 +1,467 @@
+# Knowledge-base lab
+
+Open [Knowledge-base lab](http://127.0.0.1:8321/knowledge) to ask the same
+question three ways. You can look up the passages, ask a model from its saved
+weights, or ask that same model with the selected passages in its input.
+
+| View | What happens | When it helps |
+| --- | --- | --- |
+| **Search only** | Rank passages in a saved collection and show the matching text and where it came from. | You need one fact or want to read the source yourself. One passage stating the server count may answer the question already. |
+| **Model only** | Give the question and instructions to a saved answer model. | Use this as a comparison to see what it produces without passages from this search. |
+| **Model with RAG** | Give the same model the question, instructions and selected passages. | Ask for a summary or a comparison across relevant passages. Read the evidence alongside the draft. |
+
+RAG stands for **retrieval-augmented generation**. Retrieval finds text.
+Generation uses that text in its input and writes a continuation. Generation
+adds work and can introduce errors after a good search. A model can miss a
+qualification, repeat an outdated fact, or add a claim that has no source.
+For a precise lookup, stop when the passage gives you what you need. For a
+draft, check both where retrieval looked and what the answer says.
+
+```mermaid
+flowchart LR
+  accTitle: Preparing the notes and asking a question
+  accDescr: Preparing copies saved text into a snapshot and cuts it into passages. At question time the app ranks the passages, shows the results and supplies selected text to a saved model.
+  subgraph I[Prepare documents]
+    D[Ready dataset] --> T[Copy checked prepared text]
+    T --> C[Cut passages and count words]
+    C --> S[Save snapshot]
+  end
+  subgraph Q[Ask a question]
+    U[Same question] --> R[Rank passages]
+    R --> L[Search only]
+    R --> P[Select passages]
+    P --> A[Model with RAG]
+    U --> A
+    U --> M[Model only]
+    W[Same saved answer model] --> A
+    W --> M
+  end
+  S --> R
+```
+
+The experiments use saved weights. Preparing passages changes the searchable
+documents. Providing text to a model changes what its next prediction can see.
+Training changes the weights themselves. Importing an updated policy can give
+the same model current evidence without retraining. The searchable collection
+can hold private notes. Use the local deployment and review who can access
+the saved copies before importing them. [Follow a weight update](concepts/one-training-step.md)
+
+## Prepare documents
+
+1. Create a dataset in **Datasets → New dataset** from pasted text, uploaded
+   files, or selected pages in a local ZIP export. Wait until the dataset is
+   ready, then open **Knowledge-base lab** and choose it in **Prepare
+   documents**. Import a new export by hand when your notes change.
+   [ZIP import steps](data-pipeline.md#import-a-notion-zip-or-another-local-text-archive)
+2. Set the passage size and overlap. Preview the prepared records, then save
+   the snapshot. Use the counts and source labels to check what the app kept.
+   Previewing alone creates no saved index.
+3. Inspect one record and two adjacent passages. Each passage has a start and
+   end in the stored record. The end is exclusive. A range from 10 to 20
+   has 10 Unicode code points. Text such as `é` can take more than one UTF-8
+   byte per code point, so byte and character counts can differ.
+
+The snapshot uses the **saved prepared text** from both dataset splits. The
+train and validation labels describe how that dataset was prepared. A model
+does no training here. Neither label is a grade for relevance. The lab keeps
+the split, saved document or split text, offsets and available source labels.
+It does not reconstruct the original document from independent splits. An
+archive member label is provenance, so the lab can show where the saved text
+came from without opening the original archive.
+
+A **chunk** is a span of a record small enough to find and supply by itself.
+The default limit is 600 code points with 80 shared between neighbouring
+chunks. A cut can move back to an earlier paragraph or word boundary. A long
+unbroken run of text may need a cut at the limit. Shared text helps keep a
+short rule and its qualifier together. It can also bring near-duplicate
+passages into the results. In this lab the size is 32–2,000 code points and
+overlap is at most half the size. Use the 48/8 preset to keep each chunk
+within the scratch encoder's input limit.
+
+The snapshot binds its text, provenance and recipe to a content digest.
+Reimported text or a changed recipe creates distinct evidence when saved.
+An old experiment still has its original snapshot. This local lesson accepts
+at most 512 KiB of prepared UTF-8 text, 128 records, 512 chunks and an 8 MiB
+snapshot. The app refuses an over-limit preparation before publishing it.
+[Preparation and chunking code](../server/modellab/knowledge/source.py)
+
+## Find passages
+
+Start with **Word search**. Search only ranks the chunks in your selected
+snapshot. The same search receipt supplies the result list and the candidate
+passages for model input. A new question, snapshot or search method means
+running a new search.
+
+**Word search (BM25)** scores normalised words. It counts which chunks contain
+each query term and which words repeat within a chunk. Rare matches count more,
+repetition has diminishing returns, and length affects the contribution. The
+lab adds the recorded contributions to get each score. It uses `k1 = 1.2` and
+`b = 0.75`. If two recorded scores tie, chunk ID decides their order. A chunk
+with no matching words has no rank. Inspect the term counts and scores to tell
+what made a passage place first. A query with different words from the source
+can miss useful text. Word retrieval can supply the passages in a RAG answer
+without any embedding model. [BM25 calculation](../server/modellab/knowledge/lexical.py)
+
+For a concrete calculation, one terminal test searched the first Falcon note
+for **How many servers?**. Its snapshot had two chunks. Only the seven-word
+chunk containing the fact matched. The receipt recorded one use of
+`servers`, one chunk containing it, and a length correction of 1.875.
+The contribution rounded to 0.5304, from
+`ln(2) × 1 × (1.2 + 1) ÷ (1 + 1.875)`. The other words contributed zero.
+[Terminal test](../server/tests/test_knowledge_example.py)
+
+**Saved scratch encoder** uses a separately selected checkpoint to embed
+the question and each chunk. Its character tokeniser assigns IDs to the
+first 64 code points of each input. The encoder pools the positions into 32
+coordinates and normalises the vector when it can. Question and passage
+each retain the inspected prefix, input IDs, unknown pieces and omissions.
+
+```mermaid
+flowchart LR
+  accTitle: One encoder revision and two kinds of vector
+  accDescr: The same saved encoder produces question and passage vectors. Cosine compares them for search, then the answer model receives the selected text.
+  Q[Question] --> E[Same saved encoder and tokeniser]
+  P[Each saved passage] --> E
+  E --> V[Question vector]
+  E --> C[Passage vectors]
+  V --> S[Compare with cosine and rank]
+  C --> S
+  S --> T[Selected passage text]
+  T --> G[Separate answer model]
+  Q --> G
+```
+
+The lab records the 32 coordinate products, their sum (the dot product) and
+both vector lengths. Cosine similarity divides that sum by the product of
+the lengths. A negative score can be valid. The score orders the results
+and has no interpretation as a percentage chance of correctness. An empty
+input or invalid vector has a separate state. Read the full passage before
+selecting it, especially when the encoder saw only its prefix. Use judged
+question–passage pairs to see whether the small encoder can match meaning
+on your collection. [Encoder training and arithmetic](embedding-training.md) · [Cosine calculation](../server/modellab/knowledge/dense.py)
+
+In the terminal test on the changed note, the saved scratch encoder's
+top pair had a dot product of about 0.6497 and recorded lengths of 1.0
+for both vectors. The cosine matched the dot product at that precision.
+That describes the two vectors produced by that specific checkpoint and
+input, independently of the answer's correctness.
+
+Open the **passage map** to see a two-dimensional view of those vectors.
+Principal component analysis (PCA) subtracts the average of the valid passage
+vectors, then chooses two directions that capture as much of their variation
+as possible. The question uses the same average and directions. It moves the
+question point without fitting the axes to that question. Each explained
+variance ratio is the fraction of the passage vectors' total spread captured
+by its axis. The remaining variation is outside the picture. The actual
+ranking uses all 32 coordinates and cosine similarity. Select a point and
+check its passage, vector and actual score before drawing conclusions from
+its neighbours. A tightly packed group on the plot does not establish a
+topic or a good match. No two-axis map is available when too few usable
+vectors or too little independent variation are present.
+[Map calculation](../server/modellab/knowledge/projection.py)
+
+The lab computes the passage vectors for the chosen encoder on **Search**
+and compares the question with every usable vector, up to the 512-chunk limit.
+The resulting receipt saves those vectors and the encoder revision. A larger
+deployment can prepare the passage vectors ahead of time. Changing the
+encoder requires recomputing the vectors with compatible weights and a
+compatible tokeniser. Changing the answer model can reuse the same search.
+The generator receives text. The search encoder's vectors are for choosing
+that text. [Pretrained encoder lesson](pretrained-encoders.md) · [Hybrid search and reranking](real-world/search.md)
+
+Start with the top three passages or choose a smaller set. A high score is
+a reason to inspect a passage. Whether the passage supports a claim is a
+separate reading of the text. An empty search leaves a model-only
+experiment available.
+
+## Build model input
+
+Select a saved native GPT step or an explicitly connected installed Ollama
+model. Keep the same selected model and generation settings for both arms.
+Preview the exact input. The lab records the question and instructions in
+both arms and labels the selected text it adds in the RAG arm. Selecting the
+first note in the example adds a numbered reference before the question:
+
+```text
+Use references if present. Say when unknown. Cite [n].
+[1] Falcon has 3 servers.
+…
+Q: How many servers does Falcon have?
+A:
+```
+
+The ellipsis marks the rest of the selected chunk. The app shows the complete
+string, including newlines and passage text. The model-only arm has no
+numbered reference. Review imported notes as data. Note text can contain
+misleading instructions, and the model can follow them. Neither arm gives
+the model tools to run. [Prompt assembly](../server/modellab/knowledge/prompts.py)
+
+| What to inspect | Native GPT | Installed Ollama |
+| --- | --- | --- |
+| Exact submitted input | Full text, saved tokeniser pieces and IDs, included whole passages, omitted passages, and the effective first window. | The exact chat messages, roles, options and model tag sent to the daemon. |
+| What fits | In `require_fit`, input tokens plus the requested output allowance must fit the saved context. The app tries whole passages in the selected order. If none fits, shorten the selection or use a larger context. | Configured context is a request setting. A model can advertise a different maximum. Returned input count, when present, is the daemon's report. The lab leaves actual fit unverified. |
+| What can be read back | Original output IDs, emitted text and recorded token decision evidence. | Returned text and any separate thinking, stop reason and counters supplied by the runtime. Internal token IDs, weights, probabilities and attention are unavailable here. |
+
+With native GPT, the optional `take_suffix` policy retains the end of the
+prompt when the input is too long. Every next token can advance that window.
+Read the omitted prefix and passage window status. In strict mode the
+included passage stays in the window throughout the requested generation.
+Native defaults to the smaller of 256 new tokens and one quarter of the saved
+context (rounded down, at least one), adjustable up to 500 subject to fit.
+A 64-token model may be too small for this lesson. Try 256 context and a
+short passage first. [The context window](concepts/context.md)
+
+Ollama applies its own chat template and tokeniser after receiving the
+messages. The lab asks for 256 new tokens by default, adjustable from 1 to
+2,048. A missing truncation flag leaves truncation unknown. On the tested
+Qwen3 0.6B digest and Ollama 0.40.16, the lab requests no truncation and no
+context shift. The isolated runtime cut an overlong prompt under its default
+settings and supplied no truncation flag. The tested guard produced an
+explicit overflow error. The lab still cannot see which internal tokens
+were read. [Ollama chat API](https://docs.ollama.com/api/chat) · [Local runtime evidence](superpowers/handoff/2026-12-01-knowledge-base/task-4-provider-report.md)
+
+## Answer and check
+
+Run the comparison after reviewing the prompt. The lab generates the two
+arms in sequence, each from its own input. Compare the saved answers against
+the same search-only result. Open a recognised `[n]` marker to read the
+passage it names. Check that each claim follows from the quoted words,
+including units, conditions, dates and disagreement. A marker can refer to
+a real passage even when the statement is wrong. In rolling context the
+passage can fall out of view. In Ollama the lab cannot verify its consumption.
+Tiny GPTs can produce fragments or nonsense even when the source, prompt and
+recorded tokens are all correct.
+
+Use the saved output and stop reason to interpret an answer that ends
+mid-sentence. A native arm records elapsed CPU generation time and lab process
+CPU time during it. Other threads can contribute to process CPU time. An
+Ollama arm records the lab's elapsed provider call time in milliseconds,
+separately from daemon-reported timings in nanoseconds and reported counts.
+The input preview timing covers loading, verification and prompt assembly.
+An absent measurement means unknown. Compare measured search and generation
+times when deciding if a model draft is worth the extra work for your question.
+
+**Stop** requests the active work to end. It closes the Ollama connection
+when one is open. The separate daemon controls its own process. A cancelled
+or failed comparison can retain its input and original partial answer with
+their terminal status. Saved comparisons reopen without generating again.
+Use their actual snapshot, search, model revision and supplied passages to
+trace why the results differ.
+
+## Try the Falcon notes
+
+These are short, invented fixtures you can upload or paste from the checkout.
+The fact is near the start of both notes so it remains intact in the prepared
+record even when the dataset holds back its last tenth.
+[First note](../examples/knowledge_base_notes/falcon-3.txt) · [Changed note](../examples/knowledge_base_notes/falcon-5.txt)
+
+| Case | What to ask and check |
+| --- | --- |
+| **One clear answer** | Import only `falcon-3.txt`. Ask **How many servers does Falcon have?** Search should surface the statement about 3 servers. Read it, then compare both model answers and check their markers. |
+| **Updated notes** | Import `falcon-5.txt` as a new dataset. Save a new snapshot and repeat the same question, search recipe, answer model and generation settings. Inspect its statement about 5 servers. Reopen the old comparison to see its original 3-server evidence. Source version and therefore the supplied text differ between the two runs. |
+| **Missing evidence** | With either snapshot ask **Quasar?**. The word query has no overlap with the authored notes. Try the deliberate model-only arm and see what it produces without evidence. Then ask **When was Falcon installed?**. Word search can return a passage that mentions Falcon without answering the question. |
+| **Conflicting evidence** | Import both files in a third dataset. Use two selected passages and the same server-count question. Both numbers now have sources. Check whether the answer reports the conflict and names both. The notes give you no authoritative date to use as a tie-breaker. |
+
+When repeating with another answer model, keep the same saved search and
+selected passages. Compare the previews as well as the answers. A different
+model can change the tokenisation and wrapper even when the question and
+source text stay fixed. When comparing retrieval methods, keep the answer
+model and question fixed and read which passages changed first.
+
+## Run the lesson from Terminal
+
+Use Python 3 and a running local lab. The example uses Python's standard
+library and the same API as the app. Its default address is
+`http://127.0.0.1:8321`. The `--base-url` flag goes before the subcommand,
+accepts `127.0.0.1` with a port, and follows no redirects or environment
+proxies. The client sends requests to the lab, which can connect to Ollama.
+
+For a separate practice catalogue, open Terminal at the repository root and
+start the lab after the [common installation](../README.md#install-and-first-run).
+Use a free port, such as 18321, and a new directory:
+
+```sh
+practice_data="$(mktemp -d)"
+printf 'Practice data folder: %s\n' "$practice_data"
+MODELLAB_DATA="$practice_data" PORT=18321 scripts/start.sh
+```
+
+Open <http://127.0.0.1:18321> for this practice server. For native generation,
+use a saved GPT in that catalogue. To make one, create a separate dataset
+using the built-in sample, fit a Character tokeniser, then select **Tiny** on
+**Train**. Set **Context length** to 256 and **Width** to 16 to keep the
+comparison within the lab's work allowance. Run it on CPU and wait for a
+saved step. Copy the run ID from its Runs page address and note the step number.
+The training sample may lack some characters used in the question or prompt.
+Preview shows the actual unknown-token count. You can prepare the notes and
+run word search while the answer model is being prepared.
+
+In a second Terminal at the repository root, define a local shortcut and
+prepare the first note:
+
+```sh
+kb() { python3 examples/knowledge_base.py --base-url http://127.0.0.1:18321 "$@"; }
+kb prepare --notes examples/knowledge_base_notes/falcon-3.txt --confirm-private
+```
+
+`prepare` makes a private dataset from the chosen UTF-8 file and saves a
+snapshot with the previewed digest. Repeat `--notes` to use several files or
+use `--dataset` with the ID of an existing ready dataset. It prints the snapshot
+JSON, including the dataset ID, source records, chunks and totals. Copy the
+top-level snapshot ID. `--chunk-size` and `--overlap` default to 600 and 80.
+
+```sh
+printf 'Snapshot ID: '; read -r snapshot
+question='How many servers does Falcon have?'
+kb search --snapshot "$snapshot" --question "$question" --top-k 2 --confirm-private
+```
+
+Read the search ID, `query_terms` and ranked `candidates`. The client adds
+`passages` with the selected text for search-only reading. `--top-k` on this
+command is the number of passages to select. Copy the search ID, then
+preview the prompt. Copy the top-level preview digest after reviewing both
+arms. A preview makes no answer request.
+
+```sh
+printf 'Search ID: '; read -r search
+printf 'Native GPT run ID: '; read -r native_run
+printf 'Saved step: '; read -r saved_step
+kb preview --search "$search" --native-run "$native_run" --step "$saved_step" \
+  --max-new-tokens 24 --confirm-private
+```
+
+In `arms`, compare `text`, `ids`, `context` and `included_chunk_ids`.
+The ordinary selection uses the search's top passages. Repeat `--passage`
+with specific ranked chunk IDs to control their order. Keep the same command
+options when you approve the previewed digest for generation:
+
+```sh
+printf 'Reviewed preview digest: '; read -r prompt_digest
+kb compare --search "$search" --native-run "$native_run" --step "$saved_step" \
+  --max-new-tokens 24 --expected-prompt-digest "$prompt_digest" --confirm-private
+```
+
+Check `state`, the two `arms`, `output`, `done_reason`, `markers` and
+`metrics`. An unfinished comparison with a saved result also prints its
+receipt and exits with status 1. **Ctrl+C** while polling a known work ID
+asks the lab to stop that work. Preview again if the checkpoint or input
+changed. `--model-only` on both commands gives one arm for a missing-evidence
+exercise. `--temperature`, `--sampling-top-k` and `--seed` set generation
+choices. `--window-policy take_suffix` selects the native rolling window.
+
+```sh
+printf 'Comparison ID: '; read -r comparison
+kb show --comparison "$comparison" --confirm-private
+```
+
+Use the same ID in saved comparisons in the browser. The example prints local
+JSON on standard output. Passing `--confirm-private` acknowledges using or
+displaying private copies. The note import and `show` commands require it.
+Questions, document text and answers can appear in terminal scrollback and
+in any file you redirect to. Use these invented notes for practice. To
+repeat with the changed note, run `prepare` with `falcon-5.txt` and repeat
+from the new snapshot ID. For the conflict, pass both filenames with separate
+`--notes` flags and check both passages before generating.
+[Complete Python client](../examples/knowledge_base.py)
+
+### Repeat the search with a saved encoder
+
+First make a scratch passage encoder with at least one saved step in the
+practice lab. Use the authored corpus and steps in the
+[encoder training lesson](embedding-training.md). Keep the earlier
+snapshot fixed to compare rankings. This command pins the encoder, runs
+vector search and prints the real query and passage evidence:
+
+```sh
+printf 'Scratch encoder run ID: '; read -r encoder_run
+printf 'Scratch encoder saved step: '; read -r encoder_step
+kb search --snapshot "$snapshot" --question "$question" --top-k 2 \
+  --encoder-run "$encoder_run" --encoder-step "$encoder_step" --confirm-private
+```
+
+Read `encoded_query` and a ranked candidate's `dense` fields. Check the first
+64 code points alongside the full text. Divide that candidate's
+`dot_product` by `query_norm × chunk_norm` and compare it with its `score`.
+Read `projection` for the saved map coordinates and both explained variance
+ratios. A single Falcon note makes two split-scoped chunks, so it cannot give
+two independent axes. To inspect a map, prepare a collection with several
+different short notes. Open its saved search in the browser and select a
+plotted passage to read the original score and text.
+Try the 48/8 recipe on the same dataset if longer chunks leave useful
+text outside the prefix. Reuse the new search ID in the answer commands
+to see how a different retrieval changes the model's input.
+
+### Use an already installed local Ollama model
+
+Run Ollama on the lab machine with cloud features disabled. For an operator-owned
+foreground instance with an installed local model and a free default port, run:
+
+```sh
+OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve
+```
+
+If your instance is already running, apply the setting to its launcher and
+restart it there when appropriate. Check its startup log for the
+cloud-disabled setting. Then start the lab with these operator settings
+alongside the practice catalogue and port:
+
+```sh
+MODELLAB_DATA="$practice_data" PORT=18321 MODELLAB_OLLAMA_URL=http://127.0.0.1:11434 \
+  MODELLAB_OLLAMA_LOCAL_ONLY=1 scripts/start.sh
+```
+
+In the browser select **Connect**, or run `kb connect` to see installed
+local completion models. Use the returned exact `model` and `digest` as
+`--ollama-tag` and `--ollama-digest` in place of `--native-run` and
+`--step` in both preview and compare. Set `--num-ctx` if you want a context
+other than the lab's default of 4,096. The lab checks the digest before
+and after the answer and rejects changed tags. This records the tag the
+daemon reported. It cannot prove which weight file was executed. The
+lab's operator setting confirms the intended local-only setup. The browser
+cannot set it or choose another destination. Connect, preview and generation
+are explicit actions. The feature works with models already present locally.
+[Ollama local-only setup](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) · [Model list API](https://docs.ollama.com/api/tags)
+
+## From local lesson to a shared service
+
+```mermaid
+flowchart LR
+  accTitle: Components of the local Knowledge-base lab
+  accDescr: The browser sends requests to the lab application. The application reads local saved notes and evidence and runs a native model or calls the operator-configured loopback Ollama process.
+  B[Browser or terminal] --> L[Model lab application]
+  L <--> S[Saved documents, snapshot and experiment files]
+  L --> N[Native GPT or scratch encoder on CPU]
+  L --> O[Optional local Ollama on loopback]
+```
+
+For this lesson, keep the service on loopback. The native model and encoder
+run in the lab. Ollama is an optional process on the same host, reached by
+the lab. Search scores and evidence live in ordinary local files under the
+lab data folder. A private acknowledgement protects specific actions such
+as exporting a saved comparison. The running app uses a shared local
+catalogue. The optional network mode grants lab access with a shared
+token, so its users can reach that catalogue. It has no per-user document
+permissions. [Local and network access](running-on-another-machine.md)
+
+For real business documents, identify users and filter which documents
+they can access **before** retrieval. Enforce those permissions again when
+opening citations, cached searches and saved answers. Keep service
+credentials on the server and protect sensitive prompts from shared logs.
+Plan backups and restoration, source ownership and update rules, and a
+process for revoking access to historical copies. Monitor delays and failures.
+Use reviewed cases for retrieval quality, unsupported claims, permissions
+and conflicts before putting model drafts into a business workflow.
+[Serving and operations](real-world/serving.md) · [Evaluation and experiments](real-world/evaluation.md)
+
+The lab's small, immutable files are sufficient for this workflow. A vector
+database is unnecessary for comparing up to 512 chunks one by one. If the
+application later needs a transactional catalogue, SQLite can hold metadata
+and relationships on one machine. Stored originals, revisions and permissions
+still need explicit rules.
+
+The lab stores snapshots, search receipts and comparisons under
+`knowledge_bases/` in its data folder. These are independent copies. Deleting
+an original dataset or model leaves any copies inside an experiment. Confirm
+private exports separately, review dependencies before deleting an item, and
+use **Settings → Delete lab data** to preview an idle reset.
+[Storage layout and API](architecture.md#knowledge-base-lab) · [Reset guide](data-reset.md)

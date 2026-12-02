@@ -1,0 +1,64 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { TableScroll } from "../../components/TableScroll";
+import type { ArmName, Level, Model, Split } from "./types";
+
+export const stages = [
+  { name: "Prepare documents", input: "Saved text", operation: "Cut into passages", output: "Saved snapshot",
+    purpose: "Give search a small piece of text to return. The lab copies prepared text from both saved splits, tracks each record separately and counts words to make an index." },
+  { name: "Find passages", input: "Question + snapshot", operation: "Score the passages", output: "Saved ranks",
+    purpose: "Find the places worth reading. Word search scores words in common and needs no embedding model. A saved scratch encoder is an embedding model. It compares vectors for the question and passages, while a separate answer model generates text." },
+  { name: "Build model input", input: "Question + chosen passages", operation: "Assemble both inputs", output: "Reviewed input",
+    purpose: "The lab puts the same question into both inputs and adds selected evidence to one. Check what fits before asking the model to answer." },
+  { name: "Answer and check", input: "Reviewed input", operation: "Generate and check", output: "Saved comparison",
+    purpose: "Search-only already shows the source. A model can turn passages into a summary or combine them, but it can also ignore evidence or invent claims. Read the source beside the answer." },
+] as const;
+
+export type Stage = 0 | 1 | 2 | 3;
+
+export const armTitle: Record<ArmName, string> = { without_passages: "Model only", with_passages: "Model with RAG" };
+export const stateTitle = { complete: "Complete", cancelled: "Cancelled", failed: "Failed", running: "Running", stopping: "Stopping" };
+export const splitTitle: Record<Split, string> = { train: "Training split", val: "Validation split" };
+export function modelTitle(model: Model) {
+  return model.kind === "native" ? `GPT run ${short(model.run_id)}, step ${model.step}` : model.model;
+}
+export const short = (id: string) => id.slice(0, 8);
+export const number = (value: number | null | undefined) => value == null ? "Unavailable" : value.toString();
+export const codePoints = (text: string, start: number, end?: number) => Array.from(text).slice(start, end).join("");
+export const guide = "/guides/knowledge-base-lab";
+
+export function Teaching({ stage, level, onLevel }: { stage: Stage; level: Level; onLevel: (level: Level) => void }) {
+  const reading = stages[stage];
+  return <div className="kb-teaching">
+    <p>{reading.purpose}</p>
+    <dl className="kb-flow" aria-label="Current stage flow">
+      <div><dt>Input</dt><dd>{reading.input}</dd></div>
+      <div><dt>Operation</dt><dd>{reading.operation}</dd></div>
+      <div><dt>Output</dt><dd>{reading.output}</dd></div>
+    </dl>
+    <div className="kb-actions kb-level" role="group" aria-label="Teaching detail">
+      {(["Beginner", "Technical", "Developer"] as const).map(item =>
+        <button key={item} className="button button--small" type="button" aria-pressed={level === item}
+          onClick={() => onLevel(item)}>{item}</button>)}
+    </div>
+  </div>;
+}
+
+export function Table({ label, headings, children }: { label: string; headings: ReactNode[]; children: ReactNode }) {
+  return <TableScroll label={label}><table className="kb-table">
+    <caption>{label}</caption>
+    <thead><tr>{headings.map((heading, index) => <th key={index} scope="col">{heading}</th>)}</tr></thead>
+    <tbody>{children}</tbody>
+  </table></TableScroll>;
+}
+
+export function Developer({ label, value, source }: { label: string; value: unknown; source?: string }) {
+  return <details className="kb-details"><summary>{label}</summary>
+    <p><Link to={guide}>Run the lab from a terminal</Link>{source && <> · Server source <code>{source}</code></>}</p>
+    <pre className="kb-text">{JSON.stringify(value, null, 2)}</pre>
+  </details>;
+}
+
+export function Text({ children, label }: { children: ReactNode; label?: string }) {
+  return <pre className="kb-text" aria-label={label}>{children}</pre>;
+}

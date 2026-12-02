@@ -1,0 +1,114 @@
+"""Search one trusted snapshot and seal the full bounded result."""
+
+from collections.abc import Callable
+from pathlib import Path
+from time import perf_counter_ns
+
+from modellab.errors import LabError
+from modellab.model.encoder import CONTEXT, WIDTH
+from modellab.training.embedding_saved import (
+    VerifiedEmbedding, capture_versions, checkpoint_changed, embedding_revision, read_embedding_step,
+    recheck_versions, require_embedding_kind, require_privacy,
+)
+from modellab.training.runs import RunStore
+
+from .dense import rank_dense
+from .lexical import B, K1, rank_bm25
+from .limits import MAX_SEARCH_BYTES
+from .projection import project_vectors
+from .retrieval_types import BM25Identity, Candidate, EncoderIdentity, SearchInput, SearchReceipt
+from .source import private_confirmation
+from .types import Snapshot, canonical_bytes
+
+
+def _encoder_source(data_dir: Path, run_id: str, step: int, confirm_private: bool):
+    store = RunStore(data_dir)
+    run = store.get(run_id, measure=False, recover_placed=False)
+    require_embedding_kind(run)
+    require_privacy(run, confirm_private)
+    version, = capture_versions(store, run, (step,))
+    return store, run, version
+
+
+def _encoder_identity(saved: VerifiedEmbedding, run_id: str, step: int) -> EncoderIdentity:
+    bundle = saved.inputs.bundle
+    return EncoderIdentity(
+        kind="scratch_encoder", run_id=run_id, step=step, revision=saved.revision,
+        tokeniser_sha256=saved.inputs.data.tokeniser.sha256, bundle_id=bundle.bundle_id,
+        context=CONTEXT, dimensions=WIDTH, private=bundle.header.private,
+    )
+
+
+def pin_encoder(data_dir: Path, run_id: str, step: int, confirm_private: bool) -> EncoderIdentity:
+    """Read the checked checkpoint identity before the learner requests a search."""
+    store, run, version = _encoder_source(data_dir, run_id, step, confirm_private)
+    saved = read_embedding_step(store, run, step, expected_version=version)
+    recheck_versions(store, run, (step,), (version,))
+    return _encoder_identity(saved, run_id, step)
+
+
+def search_snapshot(
+    data_dir: Path,
+    snapshot: Snapshot,
+    body: SearchInput,
+    check_stop: Callable[[], None],
+    progress: Callable[[str, int, int], None],
+) -> SearchReceipt:
+    """Score the selected immutable chunks, and check cancellation before handing off."""
+    check_stop()
+    if body.snapshot_id != snapshot.id:
+        raise LabError("knowledge_snapshot_changed", "The selected snapshot differs from the supplied search snapshot.",
+                       "Select the snapshot again and repeat the search.", status=409)
+    if snapshot.private and not body.confirm_private:
+        raise private_confirmation()
+
+    started = perf_counter_ns()
+    selection = body.retrieval
+    private = snapshot.private
+    terms = ()
+    encoded_query = None
+    projection = None
+    if selection.kind == "bm25":
+        corpus = snapshot.lexical
+        terms, lexical_rows = rank_bm25(corpus, snapshot.chunks, body.question, check_stop, progress)
+        identity = BM25Identity(kind="bm25", normalisation_version=corpus.normalisation_version,
+                                k1=K1, b=B, average_chunk_length=corpus.average_chunk_length)
+        candidates = tuple(Candidate(chunk_id=row.chunk_id, rank=row.rank, score=row.score, reason=row.reason,
+                                     bm25=row.bm25) for row in lexical_rows)
+        absent = "no_matching_terms" if terms else "empty_query"
+    else:
+        store, run, version = _encoder_source(data_dir, selection.run_id, selection.step, body.confirm_private)
+        if embedding_revision(version) != selection.expected_revision:
+            raise checkpoint_changed(selection.step)
+        check_stop()
+        saved = read_embedding_step(store, run, selection.step, expected_version=version)
+        identity = _encoder_identity(saved, selection.run_id, selection.step)
+        private = private or identity.private
+        encoded_query, dense_rows = rank_dense(saved.state.model, saved.inputs.data.tokeniser, snapshot.chunks,
+                                               body.question, check_stop, progress)
+        progress("projecting_vectors", 0, 1)
+        projection = project_vectors(dense_rows, encoded_query, check_stop)
+        progress("projecting_vectors", 1, 1)
+        recheck_versions(store, run, (selection.step,), (version,))
+        candidates = tuple(Candidate(chunk_id=row.chunk_id, rank=row.rank, score=row.score, reason=row.reason,
+                                     dense=row.dense) for row in dense_rows)
+        if encoded_query.invalid_reason == "empty":
+            absent = "empty_query"
+        elif encoded_query.invalid_reason is not None:
+            absent = "invalid_query"
+        else:
+            absent = "no_valid_chunks"
+
+    selected = tuple(row.chunk_id for row in candidates if row.rank is not None)[:body.top_k]
+    check_stop()
+    receipt = SearchReceipt.seal(
+        snapshot_id=snapshot.id, snapshot_digest=snapshot.digest, private=private, question=body.question,
+        retrieval=identity, top_k=body.top_k, candidate_count=len(candidates), candidates=candidates,
+        selected_chunk_ids=selected, query_terms=terms, encoded_query=encoded_query, projection=projection,
+        no_match_reason=None if selected else absent, elapsed_ms=(perf_counter_ns() - started) / 1_000_000,
+    )
+    if len(canonical_bytes(receipt)) > MAX_SEARCH_BYTES:
+        raise LabError("knowledge_search_limit", "This search produces more than 16 MiB of evidence.",
+                       "Use fewer distinct words, or search a snapshot with fewer chunks.", status=413)
+    check_stop()
+    return receipt

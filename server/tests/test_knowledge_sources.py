@@ -1,0 +1,259 @@
+import hashlib
+import json
+from dataclasses import asdict
+
+import pytest
+
+from modellab.datasets import records
+from modellab.datasets.store import DatasetInfo
+
+DATASET_ID = "abc012345678"
+
+
+def saved_dataset(data_dir, train, val, *, private=False, source=None, legacy=False):
+    """Write genuine saved split files, with split-local document indices."""
+    root = data_dir / "datasets" / DATASET_ID
+    root.mkdir(parents=True)
+    info = DatasetInfo(DATASET_ID, "Prepared notes", None, [], [], 0, 0, "2026-12-01", "", private=private)
+    if legacy:
+        for key, text in (("train", train), ("val", val)):
+            (root / f"{key}.txt").write_bytes(text.encode())
+            setattr(info, f"{key}_chars", len(text))
+    else:
+        data = root / "data"
+        data.mkdir()
+        results = {}
+        info.sources = [source or {"type": "paste", "label": "Notes"}]
+        for key, parts in (("train", train), ("val", val)):
+            writer = records.SplitWriter(data, key)
+            for idx, (label, start, text) in enumerate(parts):
+                writer.add(idx, 0, label, start, text)
+            results[key] = writer.close()
+            setattr(info, f"{key}_chars", results[key]["chars"])
+        if [part[0] for part in train] == [part[0] for part in val]:
+            info.files = [{"path": a[0], "source": 0, "format": "text", "chars": len(a[2] + b[2])}
+                          for a, b in zip(train, val, strict=True)]
+        else:
+            info.files = [{"path": "Dataset text", "source": 0, "format": "text",
+                           "chars": sum(len(p[2]) for p in train + val),
+                           "stored_documents": {"train": len(train), "val": len(val)},
+                           "source_chars": {"0": sum(len(p[2]) for p in train + val)}}]
+        for k, v in records.describe(results["train"], results["val"], []).items():
+            setattr(info, k, v)
+    (root / "info.json").write_text(json.dumps(asdict(info)), encoding="utf-8")
+    return root
+
+
+def preview(lab, *, size=32, overlap=8, confirm_private=False):
+    return lab.client.post("/api/knowledge/preview", json={
+        "dataset_id": DATASET_ID, "recipe": {"size": size, "overlap": overlap},
+        "confirm_private": confirm_private,
+    })
+
+
+def test_source_spans_cover_each_split_local_record_exactly(lab):
+    train = "A 🛰️ café. e\u0301\r\n\r\n" + "α" * 85 + "\n"
+    val = "同じ index, different source record"
+    saved_dataset(lab.data_dir, [("one.txt", 0, train)], [("two.txt", 7, val)])
+    response = preview(lab)
+    assert response.status_code == 200, response.text
+    evidence = response.json()
+    first, second = evidence["records"]
+    assert [(r["split"], r["document_index"], r["document_start"], r["text"]) for r in (first, second)] == [
+        ("train", 0, 0, train), ("val", 0, 7, val),
+    ]
+    assert first["id"] != second["id"]
+    assert evidence["totals"]["utf8_bytes"] == len((train + val).encode())
+    for record in evidence["records"]:
+        seen = set()
+        chunks = [c for c in evidence["chunks"] if c["record_id"] == record["id"]]
+        for chunk in chunks:
+            start, end = chunk["start"], chunk["end"]
+            assert chunk["text"] == record["text"][start:end]
+            assert chunk["digest"] == hashlib.sha256(chunk["text"].encode()).hexdigest()
+            assert chunk["characters"] == end - start <= 32
+            seen.update(range(start, end))
+        assert seen == set(range(len(record["text"])))
+        assert all(a["end"] - b["start"] == 8 for a, b in zip(chunks, chunks[1:]))
+    assert any(c["boundary"] == "hard_limit" for c in evidence["chunks"])
+    assert not (lab.data_dir / "knowledge_bases").exists()
+
+
+def test_legacy_split_does_not_invent_document_provenance(lab):
+    saved_dataset(lab.data_dir, "one\r\n\r\ntwo", "held out", legacy=True)
+    response = preview(lab)
+    assert response.status_code == 200, response.text
+    rows = response.json()["records"]
+    assert [(r["split"], r["origin"], r["document_index"], r["source_index"], r["text"]) for r in rows] == [
+        ("train", "flattened_split", None, None, "one\r\n\r\ntwo"),
+        ("val", "flattened_split", None, None, "held out"),
+    ]
+
+
+def test_archive_provenance_is_display_only_and_private_preview_needs_confirmation(lab, tmp_path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("must never be read")
+    saved_dataset(
+        lab.data_dir, [(str(outside), 0, "actual saved copy")], [(str(outside), 17, "")], private=True,
+        source={"type": "upload", "label": "Portable notes", "archive_name": "work.zip",
+                "archive_path": str(outside), "imported_from": str(outside)},
+    )
+    assert preview(lab).status_code == 403
+    response = preview(lab, confirm_private=True)
+    assert response.status_code == 200, response.text
+    evidence = response.json()
+    assert evidence["private"] is True
+    assert evidence["dataset"]["sources"][0]["archive_name"] == "work.zip"
+    assert evidence["dataset"]["sources"][0]["archive_path"] == str(outside)
+    assert evidence["records"][0]["text"] == "actual saved copy"
+    assert "must never be read" not in response.text
+
+
+@pytest.mark.parametrize("damage", ["shard", "logical_digest", "provenance", "duplicate_metadata_key", "linked_shard", "linked_metadata"])
+def test_unsafe_or_damaged_evidence_cannot_be_previewed(lab, tmp_path, damage):
+    root = saved_dataset(lab.data_dir, [("one", 0, "saved text")], [("one", 10, "x")])
+    shard = next((root / "data").glob("train-*"))
+    manifest = root / "info.json"
+    if damage == "shard":
+        data = bytearray(shard.read_bytes())
+        data[10] ^= 1
+        shard.write_bytes(data)
+    elif damage == "logical_digest":
+        metadata = json.loads(manifest.read_text())
+        metadata["splits"]["train"]["text_sha256"] = "0" * 64
+        metadata["fingerprint"] = records.fingerprint(
+            {name: split["text_sha256"] for name, split in metadata["splits"].items()}, [], metadata["split_rule"])
+        manifest.write_text(json.dumps(metadata))
+    elif damage == "provenance":
+        metadata = json.loads(manifest.read_text())
+        metadata["sources"][0]["archive_path"] = ["bad"]
+        manifest.write_text(json.dumps(metadata))
+    elif damage == "duplicate_metadata_key":
+        manifest.write_text(manifest.read_text().replace('"private": false', '"private": true, "private": false'))
+    else:
+        file = shard if damage == "linked_shard" else manifest
+        outside = tmp_path / "linked"
+        file.rename(outside)
+        file.symlink_to(outside)
+    response = preview(lab)
+    assert response.status_code == 409, response.text
+    assert not (lab.data_dir / "knowledge_bases").exists()
+
+
+@pytest.mark.parametrize(("text", "size", "expected", "code"), [
+    ("💡" * 131_072, 2000, 200, None),
+    ("💡" * 131_072 + "x", 2000, 413, "knowledge_source_limit"),
+    ("x" * 16_384, 32, 200, None),
+    ("x" * 16_385, 32, 413, "knowledge_chunk_limit"),
+])
+def test_actual_utf8_and_chunk_boundaries(lab, text, size, expected, code):
+    saved_dataset(lab.data_dir, text, "", legacy=True)
+    response = preview(lab, size=size, overlap=0)
+    assert response.status_code == expected, response.text[:400]
+    if code:
+        assert response.json()["error"]["code"] == code
+
+
+@pytest.mark.parametrize(("count", "expected"), [(64, 200), (65, 413)])
+def test_record_limit_counts_split_records_including_empty_ones(lab, count, expected):
+    saved_dataset(lab.data_dir, [(str(i), 0, "x") for i in range(count)],
+                  [(str(i), 1, "") for i in range(count)])
+    response = preview(lab, overlap=0)
+    assert response.status_code == expected, response.text[:400]
+    if expected == 200:
+        assert len(response.json()["records"]) == 128
+    else:
+        assert response.json()["error"]["code"] == "knowledge_record_limit"
+
+
+def test_snapshot_wire_limit_counts_json_escaping_and_overlapped_copies(lab):
+    saved_dataset(lab.data_dir, "\x01" * 512_000, "", legacy=True)
+    response = preview(lab, size=2000, overlap=1000)
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "knowledge_snapshot_limit"
+    assert not (lab.data_dir / "knowledge_bases").exists()
+
+
+@pytest.mark.parametrize("damage", ["missing_archive_path", "document_character_count"])
+def test_incomplete_provenance_is_not_accepted_with_valid_text_hashes(lab, damage):
+    root = saved_dataset(
+        lab.data_dir, [("one", 0, "saved text")], [("one", 10, "x")],
+        source={"type": "upload", "label": "Notes", "archive_name": "notes.zip", "archive_path": "one"},
+    )
+    manifest = root / "info.json"
+    metadata = json.loads(manifest.read_text())
+    if damage == "missing_archive_path":
+        del metadata["sources"][0]["archive_path"]
+    else:
+        metadata["files"][0]["chars"] += 1
+    manifest.write_text(json.dumps(metadata))
+    response = preview(lab)
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "knowledge_source_unavailable"
+
+
+def test_prepared_split_joins_are_measured_but_do_not_cross_document_chunks(lab):
+    saved_dataset(lab.data_dir, [("one", 0, "abc"), ("two", 0, "def")], [("one", 3, ""), ("two", 3, "")])
+    response = preview(lab, overlap=0)
+    assert response.status_code == 200, response.text
+    evidence = response.json()
+    assert [chunk["text"] for chunk in evidence["chunks"]] == ["abc", "def"]
+    assert evidence["totals"]["separator_characters"] == 4
+    assert evidence["totals"]["empty_records"] == 2
+    assert [s["text_sha256"] for s in evidence["dataset"]["splits"]] == [
+        hashlib.sha256(b"abc\n\ndef").hexdigest(), hashlib.sha256(b"\n\n").hexdigest(),
+    ]
+
+
+def test_actual_zip_member_survives_import_and_reopening_without_original_upload(lab):
+    from test_archive_uploads import take, upload, zipped
+
+    label = "Notes/Radio.md"
+    document = "A radio sends signals. " * 5
+    archive = upload(lab, zipped([(label, document)]))
+    selected = take(lab, archive, [label]).json()["uploads"][0]["id"]
+    data = lab.client.post("/api/datasets", json={
+        "name": "ZIP notes", "sources": [{"type": "upload", "id": selected}], "private": True,
+    })
+    assert data.is_success, data.text
+    assert lab.client.delete(f"/api/uploads/{archive}").is_success
+    response = lab.client.post("/api/knowledge/preview", json={
+        "dataset_id": data.json()["id"], "confirm_private": True,
+    })
+    assert response.is_success, response.text
+    evidence = response.json()
+    member = evidence["dataset"]["sources"][0]
+    assert (member["archive_name"], member["archive_path"]) == ("Notion.zip", label)
+    parts = [row for row in evidence["records"] if row["document"] == label]
+    assert "".join(row["text"] for row in parts) == document
+
+
+def test_historical_asymmetric_export_reimport_checks_internal_split_joins(lab, tmp_path):
+    from test_dataset_builds import wait_built
+    from test_dataset_exports import notes
+    from test_records import make_old_form
+
+    created = notes(lab)["id"]
+    make_old_form(lab, created)
+    source = lab.data_dir / "datasets" / created
+    train = source / "train.txt"
+    actual = train.read_bytes().replace(b"\n\nWet.", b"xyWet.")
+    train.write_bytes(actual)
+    converted = lab.client.post(f"/api/datasets/{created}/convert")
+    assert converted.is_success, converted.text
+    destination = tmp_path / "prepared-export"
+    response = lab.client.post(f"/api/datasets/{created}/export", json={"folder": str(destination)})
+    assert response.is_success, response.text
+    built = lab.client.post("/api/datasets", json={
+        "name": "Restored notes", "sources": [{"type": "folder", "path": str(destination)}],
+    })
+    assert built.is_success, built.text
+    ready = wait_built(lab, built.json()["id"])
+    assert ready.status == "ready", ready.error
+    response = lab.client.post("/api/knowledge/preview", json={"dataset_id": ready.id})
+    assert response.is_success, response.text
+    evidence = response.json()
+    assert evidence["records"][0]["origin"] == "flattened_split"
+    assert evidence["records"][0]["text"].encode() == actual
+    assert len([row for row in evidence["records"] if row["split"] == "val"]) == 2
+    assert evidence["totals"]["separator_characters"] == 2

@@ -24,6 +24,7 @@ export const navItems: NavItem[] = [
   { path: "/chat", label: "Chat", accent: "chat", relatedPaths: ["/chat/*"] },
   { path: "/ngram", label: "N-gram lab", utility: true, relatedPaths: ["/ngram/:modelId"] },
   { path: "/embeddings", label: "Embeddings", utility: true, relatedPaths: ["/embeddings/:bundleId"] },
+  { path: "/knowledge", label: "Knowledge-base lab", utility: true, relatedPaths: ["/knowledge/*"] },
   { path: "/learn", label: "Learning path", utility: true },
   { path: "/guides", label: "Guides", utility: true, relatedPaths: ["/guides/:slug", "/guides/source/*"] },
   { path: "/recorder", label: "Outpost recorder", utility: true, accent: "recorder" },

@@ -1,0 +1,146 @@
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { knowledge } from "./api";
+import { ModelPicker } from "./ModelPicker";
+import { PromptEvidence } from "./PromptEvidence";
+import { Developer, modelTitle, short } from "./Teaching";
+import type { Generation, JobStatus, Level, Mode, Model, PromptPreview, PromptRequest, SearchReceipt, Snapshot, WindowPolicy } from "./types";
+
+const defaults = { output: "", temperature: "0", topK: "", seed: "0", context: "4096" };
+type Props = { search?: SearchReceipt | undefined; snapshot?: Snapshot | undefined; current: boolean; level: Level;
+  chosen: string[]; inspected: string; onInspect: (id: string) => void; revision: number; busy: boolean; onJob: (job: JobStatus) => void;
+  model: Model | null; onModel: (model: Model | null) => void; initial?: PromptPreview | undefined };
+
+export function Context({ search, snapshot, current, level, chosen, inspected, onInspect, revision, busy, onJob, model, onModel, initial }: Props) {
+  const [provider, setProvider] = useState<Model["kind"]>(model?.kind ?? "native");
+  const [privateModel, setPrivateModel] = useState(initial?.model.kind === "native");
+  const [capacity, setCapacity] = useState<number | null>(null);
+  const [consentKey, setConsentKey] = useState("");
+  const [policy, setPolicy] = useState<WindowPolicy>(initial?.arms[0]?.context.window_policy ?? "require_fit");
+  const [mode, setMode] = useState<Mode>(initial?.mode ?? "with_without");
+  const [settings, setSettings] = useState(initial ? {
+    output: initial.generation.max_new_tokens == null ? "" : String(initial.generation.max_new_tokens),
+    temperature: String(initial.generation.temperature), topK: initial.generation.top_k == null ? "" : String(initial.generation.top_k),
+    seed: String(initial.generation.seed), context: String(initial.generation.num_ctx),
+  } : defaults);
+  const connect = useMutation({ mutationFn: knowledge.connect });
+  const preview = useMutation({ mutationFn: ({ body }: { body: PromptRequest; revision: number }) => knowledge.prompt(body) });
+  const generate = useMutation({ mutationFn: knowledge.compare, onSuccess: onJob });
+  const connection = connect.data;
+  const selected = connection?.models.find(item => model?.kind === "ollama" && model.model === item.model && model.digest === item.digest);
+  const needsConsent = provider === "ollama" || privateModel || snapshot?.private || search?.private;
+  const consentIdentity = JSON.stringify([search?.id, model, provider]);
+  const consent = consentKey === consentIdentity;
+  const generation: Generation = {
+    max_new_tokens: settings.output === "" ? null : Number(settings.output),
+    temperature: Number(settings.temperature), top_k: settings.topK === "" ? null : Number(settings.topK),
+    seed: Number(settings.seed), num_ctx: provider === "ollama" ? Number(settings.context) : 4096,
+  };
+  const within = (value: number | null, min: number, max: number) => value === null || Number.isInteger(value) && value >= min && value <= max;
+  const requested: PromptRequest | undefined = model && search ? { model, search_id: search.id, selected_chunk_ids: mode === "model_only" ? [] : chosen,
+    generation, window_policy: provider === "native" ? policy : "require_fit", mode: mode, confirm_private: consent } : undefined;
+  const valid = requested && current && (mode === "model_only" || chosen.length > 0) && model?.kind === provider && (!needsConsent || consent) &&
+    (provider === "native" || connection?.local_only_attested && selected) &&
+    within(generation.max_new_tokens, 1, provider === "native" ? 500 : 2048) &&
+    within(generation.top_k, 1, 2048) && settings.temperature !== "" && generation.temperature >= 0 &&
+    generation.temperature <= 2 && settings.seed !== "" && within(generation.seed, 0, 2 ** 31 - 1) && within(generation.num_ctx, 256, 32768);
+  const reviewed = preview.data && current && preview.variables?.revision === revision &&
+    JSON.stringify(preview.variables?.body) === JSON.stringify(requested) ? preview.data : undefined;
+  const locked = busy || preview.isPending || generate.isPending || connect.isPending;
+  const invalidate = () => { preview.reset(); generate.reset(); };
+  const useModel = (next: Model | null) => { onModel(next); invalidate(); setConsentKey(""); };
+  const set = (key: keyof typeof defaults, value: string) => { setSettings(old => ({ ...old, [key]: value })); invalidate(); };
+
+  return <div className="kb-stack">
+    <section className="kb-panel">
+      <h2>Build model input</h2>
+      <p>The lab puts the same question and instructions in both inputs and adds chosen passages to the RAG input. Passages are supplied as text. They cannot enable tools or change the sources this app reads.</p>
+      {!current && <Empty title="Run a search for this setup first" hint="Both answer methods use the exact question from a saved search." />}
+      {current && search && <p className="kb-wrap"><strong>Saved question</strong> {search.question} · {chosen.length} chosen {chosen.length === 1 ? "passage" : "passages"}</p>}
+      <label className="kb-single-field">Answer provider<select value={provider} disabled={locked} onChange={event => {
+        setProvider(event.target.value === "ollama" ? "ollama" : "native"); setPrivateModel(false); setCapacity(null); useModel(null);
+      }}><option value="native">Saved lab GPT</option><option value="ollama">Local Ollama</option></select></label>
+      {provider === "native" ? <>
+        <p className="section__note">Use a saved GPT step. Scratch encoders can search and have no answer generator here.</p>
+        <ModelPicker purpose="answer" disabled={locked} initial={model?.kind === "native" ? model : undefined} onChange={() => {
+          setPrivateModel(false); setCapacity(null); useModel(null);
+        }} onPinned={point => {
+          setPrivateModel(point.private ?? false); setCapacity(point.architecture.block_size);
+          useModel({ kind: "native", run_id: point.run_id, step: point.step, expected_revision: point.revision });
+        }} />
+        {model?.kind === "native" && <p role="status">Pinned {modelTitle(model)} · Revision <code>{short(model.expected_revision)}</code>
+          {capacity && ` · ${capacity} context tokens`}</p>}
+      </> : <>
+        <p className="section__note">Connect to the Ollama service configured by the operator on this lab machine. Only installed local models are listed.</p>
+        <div className="kb-actions"><button className="button" type="button" disabled={locked} onClick={() => {
+          invalidate(); connect.mutate();
+        }}>{connection ? "Refresh local Ollama models" : "Connect to local Ollama"}</button></div>
+        {connect.isPending && <Loading label="Connecting to the configured Ollama service" />}
+        {connect.isError && <><ErrorState error={connect.error} />
+          <p className="section__note">Start Ollama on the lab machine. The operator may set <code>MODELLAB_OLLAMA_URL</code> before starting Model lab.</p></>}
+        {connection && <>
+          <p className="kb-wrap">Ollama {connection.version} · <code>{connection.endpoint}</code>
+            {connection.listing_truncated && " · Model list truncated"}</p>
+          {!connection.local_only_attested && <p className="note">Generation is disabled until the operator configures Ollama with cloud features off and starts Model lab with <code>MODELLAB_OLLAMA_LOCAL_ONLY=1</code>.</p>}
+          {!connection.models.length && <Empty title="No eligible installed models" hint="Install a compatible local model from the Ollama terminal, then refresh this list." />}
+          {!!connection.models.length && <label className="kb-single-field">Installed Ollama model<select value={selected?.model ?? ""} disabled={locked}
+            onChange={event => {
+              const item = connection.models.find(entry => entry.model === event.target.value);
+              useModel(item ? { kind: "ollama", model: item.model, digest: item.digest } : null);
+            }}><option value="">Choose an installed model</option>
+            {connection.models.map(item => <option key={item.model} value={item.model}>{item.model} · {short(item.digest)}</option>)}
+          </select></label>}
+          {selected && <p className="section__note">{selected.architecture ?? "Architecture unavailable"} · {selected.context_length == null ?
+            "Model-reported context unavailable" : `Model reports ${selected.context_length} context tokens`}. The configured context below is separate.</p>}
+        </>}
+      </>}
+      <form className="kb-stack" onSubmit={event => {
+        event.preventDefault();
+        if (valid && requested && !locked) { generate.reset(); preview.mutate({ body: requested, revision }); }
+      }}>
+        <fieldset className="kb-fields" disabled={locked}>
+          <label>Answer experiment<select value={mode} onChange={event => {
+            setMode(event.target.value === "model_only" ? "model_only" : "with_without"); invalidate();
+          }}><option value="with_without">Compare model only and model with RAG</option>
+            <option value="model_only">Model only</option></select></label>
+          <label>New token budget<input type="number" min={1} max={provider === "native" ? 500 : 2048}
+            placeholder={provider === "native" ? capacity == null ? "Saved model default" : String(Math.max(1, Math.min(256, Math.floor(capacity / 4)))) : "256"}
+            value={settings.output} onChange={event => set("output", event.target.value)} /></label>
+          {provider === "native" && <label>Context policy<select value={policy} onChange={event => {
+            setPolicy(event.target.value === "take_suffix" ? "take_suffix" : "require_fit"); invalidate();
+          }}><option value="require_fit">Keep input through output</option><option value="take_suffix">Keep newest tokens when full</option></select></label>}
+          {provider === "ollama" && <label>Configured context (tokens)<input type="number" min={256} max={32768}
+            value={settings.context} onChange={event => set("context", event.target.value)} /></label>}
+        </fieldset>
+        {!chosen.length && current && <p className="note">There are no selected passages. Choose Model only to preview and run an answer without passages.</p>}
+        <details className="kb-details"><summary>Sampling settings</summary>
+          <fieldset className="kb-fields" disabled={locked}>
+            <label>Temperature<input type="number" min={0} max={2} step="any" value={settings.temperature} onChange={event => set("temperature", event.target.value)} /></label>
+            <label>Sampling top-k<input type="number" min={1} max={2048} placeholder="All candidates" value={settings.topK} onChange={event => set("topK", event.target.value)} /></label>
+            <label>Seed<input type="number" min={0} max={2 ** 31 - 1} value={settings.seed} onChange={event => set("seed", event.target.value)} /></label>
+          </fieldset>
+        </details>
+        {needsConsent && <label className="kb-check"><input type="checkbox" disabled={locked} checked={consent}
+          onChange={event => { setConsentKey(event.target.checked ? consentIdentity : ""); invalidate(); }} />
+          {provider === "ollama" ? "I agree to send the question and selected passages to this local Ollama service when I generate." :
+            "I agree to use the private material in this experiment and save its local evidence."}</label>}
+        <p className="section__note">A generation attempt saves the question, supplied passages and output as a private copy. The model’s weights stay fixed.</p>
+        <div className="kb-actions"><button className="button" disabled={!valid || locked}>Preview model input</button>
+          <button className="button button--primary" type="button" disabled={!valid || !reviewed || locked} onClick={() => {
+            if (requested && reviewed && valid) generate.mutate({ ...requested, expected_prompt_digest: reviewed.digest });
+          }}>{mode === "model_only" ? "Generate model-only answer" : "Compare answers"}</button></div>
+      </form>
+      {preview.isPending && <Loading label="Checking the exact model input" />}
+      {generate.isPending && <Loading label="Starting generation" />}
+      {preview.isError && <ErrorState error={preview.error} />}
+      {generate.isError && <ErrorState error={generate.error} />}
+      {preview.data && !reviewed && <p className="note">The setup changed. Preview this input again before generating.</p>}
+      {level === "Developer" && requested && <Developer label="Input request (POST /api/knowledge/prompt-preview)" value={requested} />}
+    </section>
+    {reviewed && <section className="kb-panel" aria-label="Reviewed model input">
+      <div className="kb-head"><h2>Reviewed model input</h2><span>{reviewed.generation.max_new_tokens} new tokens per answer</span></div>
+      <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} onInspect={onInspect} />
+    </section>}
+  </div>;
+}

@@ -1,0 +1,151 @@
+"""The document assistant uses real saved GPT tokens and preserves its evidence."""
+import hashlib
+import json
+
+import pytest
+
+from modellab.errors import LabError
+from modellab.knowledge.generation_types import GenerationSettings, NativeModel
+from modellab.knowledge.native import native_preview, native_generate
+from modellab.knowledge.prompts import assemble_text, marker_check
+from modellab.training.runs import RunStore
+from test_model_targets import make_run, source
+
+
+def test_source_segments_reconstruct_the_exact_submitted_text():
+    text, segments = assemble_text("How many servers?", [{"id": "a" * 32, "text": "Falcon has 3 servers."}])
+    assert "Falcon has 3 servers." in text and "How many servers?" in text
+    assert "".join(text[item["start"]:item["end"]] for item in segments) == text
+    assert [s["chunk_id"] for s in segments if s["kind"] == "passage"] == ["a" * 32]
+    assert marker_check("Three [1], never [4].", ["a" * 32]) == {
+        "valid": [{"marker": 1, "chunk_id": "a" * 32}], "unknown": [4],
+        "meaning": "Markers link to supplied text; they do not prove that it supports the answer.",
+    }
+
+
+@pytest.fixture(scope="module")
+def native_case(tmp_path_factory):
+    from conftest import running_lab
+    folder = tmp_path_factory.mktemp("knowledge-native")
+    with running_lab(folder) as lab:
+        text = ("Falcon has 3 servers. How many servers? Use references if present. "
+                "Say when unknown. Cite [1]. Q: A: abcdefghijklmnopqrstuvwxyz\n") * 50
+        run, *_ = make_run(lab, texts=(text, text), private=True,
+                           config={"block_size": 256, "batch_size": 2, "n_embd": 16})
+        pin = source(lab, run, 3)
+    return folder, NativeModel(kind="native", run_id=run, step=3, expected_revision=pin["expected_revision"])
+
+
+def test_native_receipt_matches_actual_tokens_and_keeps_weights_unchanged(native_case):
+    folder, model = native_case
+    path = RunStore(folder).checkpoint_path(model.run_id, model.step)
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    chunks = [{"id": "a" * 32, "text": "Falcon has 3 servers."}]
+    settings = GenerationSettings(max_new_tokens=8, temperature=0.0)
+    preview = native_preview(folder, model, "How many servers?", chunks, settings,
+                             "require_fit", True, "with_without")
+    evidence = preview["arms"][1]
+    assert evidence["included_chunk_ids"] == ["a" * 32]
+    assert evidence["context"]["input_tokens"] + 8 <= 256
+    assert "Falcon has 3 servers." in evidence["text"]
+    pieces = []
+    result = native_generate(folder, model, "How many servers?", chunks, settings,
+                             "require_fit", True, "with_without", preview["digest"],
+                             on_piece=lambda name, event: pieces.append((name, event)))
+    assert result["preview"] == preview
+    assert [arm["name"] for arm in result["arms"]] == ["without_passages", "with_passages"]
+    for arm in result["arms"]:
+        assert arm["state"] == "complete" and arm["done_reason"] == "length"
+        assert len(arm["output_ids"]) == len(arm["events"]) == 8
+        assert arm["output"] == arm["events"][-1]["output_so_far"]
+        assert all(event["omitted_prompt_tokens"] == 0 for event in arm["events"])
+        assert all(0 <= c["prob"] <= 1 for event in arm["events"] for c in event["candidates"])
+    assert len(pieces) == 16
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+
+
+def test_no_evidence_is_not_a_fake_rag_comparison(native_case):
+    folder, model = native_case
+    with pytest.raises(LabError, match="passage"):
+        native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=8),
+                       "require_fit", True, "with_without")
+    preview = native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=8),
+                             "require_fit", True, "model_only")
+    assert len(preview["arms"]) == 1
+
+
+def test_strict_fit_lists_omissions_and_refuses_all_omitted(native_case):
+    folder, model = native_case
+    with pytest.raises(LabError, match="fit"):
+        native_preview(folder, model, "Servers?", [{"id": "b" * 32, "text": "x" * 400}],
+                       GenerationSettings(max_new_tokens=8), "require_fit", True, "with_without")
+    with pytest.raises(LabError, match="complete passage"):
+        native_preview(folder, model, "Servers?", [{"id": "b" * 32, "text": "x" * 400}],
+                       GenerationSettings(max_new_tokens=8), "take_suffix", True, "with_without")
+    preview = native_preview(folder, model, "Servers?", [
+        {"id": "b" * 32, "text": "x" * 400}, {"id": "a" * 32, "text": "Falcon has 3 servers."}],
+        GenerationSettings(max_new_tokens=8), "take_suffix", True, "with_without")
+    evidence = preview["arms"][1]
+    assert evidence["context"]["omitted_input_tokens"] > 0
+    assert evidence["first_window_chunk_ids"] == ["a" * 32]
+    assert evidence["passage_windows"][0]["first_window"] == "partial"
+    assert len(evidence["ids"]) > 256  # original input preserved
+
+
+def test_changed_preview_or_private_confirmation_fails_before_tokens(native_case):
+    folder, model = native_case
+    pieces = []
+    with pytest.raises(LabError) as error:
+        native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=1),
+                       "require_fit", False, "model_only")
+    assert error.value.code == "private_training_data"
+    with pytest.raises(LabError) as error:
+        native_generate(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=1),
+                        "require_fit", True, "model_only", "0" * 64,
+                        on_piece=lambda *event: pieces.append(event))
+    assert error.value.code == "knowledge_prompt_changed" and not pieces
+
+
+def test_cancellation_keeps_original_partial_evidence_in_callback(native_case):
+    folder, model = native_case
+    settings = GenerationSettings(max_new_tokens=8)
+    preview = native_preview(folder, model, "Servers?", [], settings, "require_fit", True, "model_only")
+    pieces = []
+    def stop():
+        if len(pieces) >= 2:
+            raise LabError("knowledge_cancelled", "Stopped.")
+    with pytest.raises(LabError) as error:
+        native_generate(folder, model, "Servers?", [], settings, "require_fit", True, "model_only",
+                        preview["digest"], check_stop=stop,
+                        on_piece=lambda name, event: pieces.append(event))
+    assert error.value.code == "knowledge_cancelled" and len(pieces) == 2
+    assert pieces[-1]["output_so_far"]
+
+
+def test_completed_first_arm_survives_second_arm_cancellation(native_case):
+    folder, model = native_case
+    settings = GenerationSettings(max_new_tokens=2)
+    chunks = [{"id": "a" * 32, "text": "Falcon has 3 servers."}]
+    preview = native_preview(folder, model, "Servers?", chunks, settings, "require_fit", True, "with_without")
+    completed = []
+    def stop():
+        if completed:
+            raise LabError("test_stopped", "Stopped after first arm.")
+    with pytest.raises(LabError):
+        native_generate(folder, model, "Servers?", chunks, settings, "require_fit", True, "with_without",
+                        preview["digest"], check_stop=stop, on_arm=completed.append)
+    assert len(completed) == 1
+    assert completed[0]["state"] == "complete" and len(completed[0]["output_ids"]) == 2
+
+
+def test_markers_for_wholly_hidden_passages_are_explicitly_unavailable(native_case):
+    from modellab.knowledge.native import native_markers
+    folder, model = native_case
+    chunks = [{"id": "a" * 32, "text": "First source."}, {"id": "b" * 32, "text": "x" * 400},
+              {"id": "c" * 32, "text": "Falcon has 3 servers."}]
+    preview = native_preview(folder, model, "Servers?", chunks, GenerationSettings(max_new_tokens=2),
+                             "take_suffix", True, "with_without")
+    markers = native_markers("First [1], middle [2], final [3].", preview["arms"][1])
+    assert [item["marker"] for item in markers["valid"]] == [2, 3]
+    assert markers["omitted"] == [{"marker": 1, "chunk_id": "a" * 32, "first_window": "omitted"}]
+    assert markers["valid"][0]["first_window"] == "partial"

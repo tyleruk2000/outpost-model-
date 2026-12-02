@@ -227,5 +227,8 @@ outside-lab exercises above to observe retrieval.
 
 In [Outpost recorder](http://127.0.0.1:8321/recorder), ask the same question in two fresh conversations with library search on and off. Inspect the actual request for the passage that contains the answer. [Worked retrieval exercise](../outpost-recorder.md#try-the-same-question-with-and-without-a-passage)
 
-**Planned lab.** The knowledge-base lab and measured RAG comparison are
-tracked as `lab-djc` and `lab-djc.2`.
+**Try in this lab.** In [Knowledge-base lab](http://127.0.0.1:8321/knowledge),
+read the search-only result, then compare the same question with and without
+the passages supplied to one pinned answer model. Import the changed Falcon
+note and repeat the question. Inspect which text reached each model and
+whether its answer follows from the source. [Falcon exercises](../knowledge-base-lab.md#try-the-falcon-notes)

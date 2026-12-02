@@ -29,6 +29,12 @@ from modellab.downloads import routes as downloads_routes
 from modellab.downloads import service as downloads
 from modellab.embeddings import routes as embeddings_routes
 from modellab.embeddings import scratch_routes
+from modellab.knowledge import routes as knowledge_routes
+from modellab.knowledge.service import KnowledgeService
+from modellab.knowledge.ollama import OllamaProvider
+from modellab.knowledge.recovery import recover_attempts
+from modellab.knowledge.generation_types import Comparison
+from modellab.knowledge.retrieval_types import SearchReceipt
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import TrustedHostMiddleware
@@ -216,6 +222,7 @@ def create_app(
         await asyncio.to_thread(app.state.token_frequency_jobs.shutdown)
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
         await asyncio.to_thread(app.state.ngram.shutdown)
+        await asyncio.to_thread(app.state.knowledge.shutdown)
         await asyncio.to_thread(app.state.recorder.shutdown)
         await asyncio.to_thread(locations.stop_benchmarks, data_dir)
         await asyncio.to_thread(app.state.storage.shutdown)
@@ -251,6 +258,11 @@ def create_app(
     app.state.threads = threads
     app.state.bus = EventBus()
     app.state.ngram = NgramService(data_dir)
+    app.state.knowledge = KnowledgeService(data_dir)
+    app.state.knowledge.store.register("searches", SearchReceipt)
+    app.state.knowledge.store.register("comparisons", Comparison)
+    recover_attempts(app.state.knowledge.store)
+    app.state.knowledge_ollama = OllamaProvider()
     app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.projection_jobs = make_projection_jobs(data_dir)
     app.state.prompt_work = PromptWork(data_dir)
@@ -294,7 +306,7 @@ def create_app(
         app.state.downloads_failure = error
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
-    app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder)
+    app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge)
     app.state.bus.listen(app.state.tasks.listen)
     registry.register_builtin()
     # Read the code excerpts now, so a broken region fails here, not on a request.
@@ -305,6 +317,7 @@ def create_app(
     app.include_router(ngram_routes.router)
     app.include_router(embeddings_routes.router)
     app.include_router(scratch_routes.router)
+    app.include_router(knowledge_routes.router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)
     app.include_router(export_routes.router)

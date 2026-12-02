@@ -8,7 +8,7 @@
 
 **Tech stack:** Existing Python/FastAPI/PyTorch server, React/TypeScript client and local Ollama HTTP API; no new framework dependency or downloaded model.
 
-**Spec:** `docs/superpowers/specs/2026-12-01-knowledge-base-lab-design.md` (pending owner review; implementation waits for agreed new-lab design).
+**Spec:** `docs/superpowers/specs/2026-12-01-knowledge-base-lab-design.md` (approved by the owner on 1 December 2026; execute all six tasks).
 
 ## Global constraints
 

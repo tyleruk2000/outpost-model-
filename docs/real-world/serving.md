@@ -208,3 +208,9 @@ and remote download features are separate choices.
 [Checkpoint export to Ollama](../export-for-ollama.md)
 
 **Try in this lab.** In [Outpost recorder](http://127.0.0.1:8321/recorder), compare the recorder's first body byte with the model server's reported timings. Stop a running reply, then inspect which bytes and terminal fields were saved. [Read a stream and its measurements](../outpost-recorder.md#read-a-stream-and-its-measurements)
+
+**Try in this lab.** In [Knowledge-base lab](http://127.0.0.1:8321/knowledge),
+compare measured search time and native generation time with a saved
+question. With an operator-configured local Ollama daemon, also compare
+the lab's elapsed call time with the runtime's own reported durations.
+[Local layout and business access requirements](../knowledge-base-lab.md#from-local-lesson-to-a-shared-service)

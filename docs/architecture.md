@@ -157,6 +157,10 @@ data/
 ├── embedding_corpora/
 │   ├── bundles/<pair_id>.jsonl  immutable sources, passages, questions and grades
 │   └── staged/outpost-docs/    verified local copy of selected pinned documentation
+├── knowledge_bases/
+│   ├── snapshots/<id>/      evidence.json and summary.json for prepared text and word statistics
+│   ├── searches/<id>/       the question, ranked candidates and score calculations
+│   └── comparisons/<id>/   exact model input, original output and terminal state
 ├── ngram/<id>.json       a saved count model, frozen tokeniser and both split fingerprints
 ├── experiments/
 │   └── <id>.json          a guided experiment started: catalogue id, title, run ids, its wording then
@@ -222,6 +226,52 @@ only a verified lab-owned stage; the browser cannot choose a Git checkout or
 run staging commands. [Corpus lesson](embedding-lab.md)
 
 ## The API, in outline
+
+### Knowledge-base lab
+
+Knowledge-base lab reads a ready dataset's checked saved splits. Preparation
+copies bounded records and their source labels, cuts Unicode character spans,
+counts normalised words and seals the snapshot. An expected digest connects
+the save to its preview. The evidence store publishes verified local files
+atomically and remains separate from the training corpus and runs.
+
+Search reads one snapshot and writes a receipt. BM25 uses its lexical
+statistics. The scratch encoder reads a pinned checkpoint to calculate
+question and passage vectors for this search and records their exact values
+and cosine scores. A two-axis PCA view fits valid passage vectors and projects
+the question into the same basis. The full vector search determines the ranks.
+The answer stage reads a saved search. It adds checked
+selected text to the baseline input and runs both arms with one pinned
+model and matching settings. The native adapter uses the GPT sampler.
+The optional Ollama adapter sends validated messages to the operator's
+loopback daemon. It records payloads and reported values, while internal
+tokenisation and actual window fit remain unverified.
+
+The API prefix is `/api/knowledge`.
+
+| Method and suffix | Input and result |
+| --- | --- |
+| `GET` at the prefix | Paged `snapshots`, `searches` and `comparisons` lists and `limits`. Supply independent `snapshot_after`, `search_after` and `comparison_after` cursor values as needed. |
+| `POST /preview` | `dataset_id`, `recipe` with `size` and `overlap`, and optional `confirm_private` produce the proposed snapshot and digest. |
+| `POST /prepare` | Same fields plus `expected_digest` start snapshot preparation. |
+| `POST /search` | `snapshot_id`, `question`, `retrieval`, `top_k` and optional `confirm_private` start retrieval. Retrieval is `{kind:"bm25"}` or `{kind:"scratch_encoder",run_id,step,expected_revision}`. |
+| `POST /models/pin` | `kind` (`native` or `scratch_encoder`), `run_id`, `step` and optional `confirm_private` read the exact saved revision. |
+| `POST /ollama/connect` | An empty object asks the operator-configured daemon for its version and eligible local installed completion models. |
+| `POST /prompt-preview` or `POST /prompt` | `search_id`, `selected_chunk_ids`, `model`, `generation`, `window_policy`, `mode` and optional `confirm_private` return exact input and its digest. Model is `{kind:"native",run_id,step,expected_revision}` or `{kind:"ollama",model,digest}`. |
+| `POST /compare` | Same selection plus `expected_prompt_digest` start generation. |
+| `GET /work/{id}` or `DELETE /work/{id}` | Read status or request Stop. The prepare, search and compare POSTs return this work object with HTTP 202. A terminal job may offer `result_id`, including a saved failed or cancelled comparison. |
+| `GET /{collection}/{id}` or `POST /{collection}/{id}/export` | Read exact saved evidence or download its JSON. Export of a private record requires `confirm_private:true`. |
+| `GET /{collection}/{id}/delete-preview` or `POST /{collection}/{id}/delete` | List dependent evidence, then confirm the exact ordered dependant IDs as `cascade` before deletion. Dataset originals and models are outside this deletion. |
+
+One active operation holds its work slot through publication and finalisation.
+Reset waits for idle. A comparison stores a recovery record with verified
+input before generation. If the lab is interrupted, it can reopen that input
+as a failed comparison without calling the model again. It cannot recover
+unsaved output. A stopped job can keep actual partial evidence. Knowledge-base
+records count towards Storage and are covered by the lab's reset preview.
+Comparison exports are private because questions and answers can include user
+data. The local or network-mode app uses one shared catalogue.
+[Routes](../server/modellab/knowledge/routes.py) · [Terminal example](knowledge-base-lab.md#run-the-lesson-from-terminal)
 
 ### Embedding corpus preparation
 

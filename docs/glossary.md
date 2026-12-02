@@ -1401,6 +1401,12 @@ Using a language model to help read, plan, write or check software. Vibe coding
 is an informal name for building through successive plain-language requests.
 See [AI-assisted coding](real-world/ai-assisted-coding.md).
 
+### Answer model (generator)
+
+A model that produces text from the question and any included passages.
+The search encoder has a separate job and produces vectors to rank
+passages. See [Knowledge-base lab](knowledge-base-lab.md#find-passages).
+
 ### Approximate nearest-neighbour index
 
 A data structure that reduces the work of finding nearby vectors and may
@@ -1436,6 +1442,12 @@ needed to understand and change it. See [AI-assisted coding](real-world/ai-assis
 
 An evidence-based check of how easily maintainers can make a realistic next
 change correctly. See [AI-assisted coding](real-world/ai-assisted-coding.md#codebase-health-audit).
+
+### Comparison arm
+
+One run in a comparison. In Knowledge-base lab a model-only arm uses
+the question and instructions, and its RAG arm adds selected passages.
+See [the comparison lesson](knowledge-base-lab.md#answer-and-check).
 
 ### Confusion matrix
 
@@ -1569,6 +1581,13 @@ again. See [tool use and agents](real-world/agents.md).
 An identifier for a published set of indexed records and the rules and
 inputs that produced it. See [the data workflow](real-world/data-workflow.md).
 
+### Knowledge-base snapshot (source snapshot)
+
+A saved version of prepared text, passage cuts, source locations and
+word statistics. A new import can make a new snapshot while earlier
+experiments keep their original evidence.
+See [document preparation](knowledge-base-lab.md#prepare-documents).
+
 ### Lexical search (keyword search)
 
 Search that matches terms in the query to terms in indexed text, possibly
@@ -1689,6 +1708,13 @@ window shape and coordinates tell you how to arrange its returned values.
 ### Routing
 
 Choosing a workflow, data source or handler for an input. See [tool use and agents](real-world/agents.md).
+
+### Search receipt
+
+Saved evidence for one question and snapshot, including the search method,
+candidate ranks, score calculations and selected passage IDs. The RAG
+comparison can use it without searching again.
+See [passage search](knowledge-base-lab.md#find-passages).
 
 ### Server-sent events (SSE)
 
@@ -1982,6 +2008,13 @@ A numerical method that chooses orthogonal directions describing variation in
 a collection of vectors. A 2D or 3D plot retains only some of those directions.
 Closeness on the plot need not preserve closeness in the original dimensions.
 See [the embedding map](inspect-embedding-movement.md#why-does-the-map-need-pca).
+
+### Explained variance ratio
+
+The share of the original vectors' total variation represented by one
+PCA direction. Knowledge-base lab reports one ratio for each map axis.
+Both ratios describe the passage vectors used to fit the map.
+See [passage search and the map](knowledge-base-lab.md#find-passages).
 
 ### Fixed-reference projection
 

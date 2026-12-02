@@ -78,6 +78,10 @@ def _inventory(state) -> list[dict]:
             except (LabError, FileNotFoundError):
                 # A damaged or just-deleted item does not hide its neighbours.
                 continue
+    knowledge_bytes = state.knowledge.store.disk_bytes()
+    if knowledge_bytes != 0:
+        items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence",
+                      "bytes": knowledge_bytes, "archived": False})
     return items
 
 

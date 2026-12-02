@@ -1,0 +1,177 @@
+import { useId, useMemo, useState } from "react";
+import { Empty } from "../../components/StateViews";
+import { PassageSpan } from "./Preparation";
+import { Projection } from "./Projection";
+import { codePoints, Developer, number, short, splitTitle, Table, Text } from "./Teaching";
+import type { Candidate, Encoding, Level, SearchReceipt, Snapshot } from "./types";
+
+const noMatches = {
+  empty_query: "The search found no searchable words in this question.",
+  no_matching_terms: "No indexed passage contains a matching word.",
+  invalid_query: "The encoder did not produce a usable question vector.",
+  no_valid_chunks: "The encoder did not produce a usable vector for any passage.",
+};
+const reasonLabel = { no_matching_terms: "No matching words", invalid_query: "Invalid question vector", invalid_chunk: "Invalid passage vector" };
+const pageSize = 15;
+type Props = { search: SearchReceipt; snapshot?: Snapshot | undefined; level: Level;
+  chosen: string[]; onChoose?: ((ids: string[]) => void) | undefined;
+  inspected: string; onInspect: (id: string) => void; disabled?: boolean };
+
+function SignedBar({ value, scale }: { value: number; scale: number }) {
+  const percent = Math.min(50, 50 * Math.abs(value) / (scale || 1));
+  return <svg className="kb-score-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="100" height="10" rx="2" className="kb-map-track" />
+    <rect x={value < 0 ? 50 - percent : 50} y="2" width={percent} height="6"
+      className={value < 0 ? "kb-bar-negative" : "kb-map-active"} />
+    <path d="M 50 0 V 10" className="kb-bar-axis" />
+  </svg>;
+}
+
+function BM25({ search, candidate }: { search: SearchReceipt; candidate: Candidate }) {
+  if (search.retrieval.kind !== "bm25" || !candidate.bm25) return null;
+  const { k1, b, average_chunk_length: average } = search.retrieval;
+  const evidence = candidate.bm25;
+  const byIndex = new Map(evidence.term_counts.map(([index, count], row) => [index, { count, contribution: evidence.term_scores[row] ?? 0 }]));
+  const maximum = Math.max(0, ...evidence.term_scores);
+  return <div className="kb-stack">
+    <p>Rare matching words count for more. Repetition helps less with each occurrence, and longer passages are adjusted by their word count. Related words such as synonyms can be missed.</p>
+    <p className="section__note">{evidence.chunk_length} normalised words in this passage · Average {average} · Length correction {number(evidence.length_correction)} · <code>k1 = {k1}, b = {b}</code></p>
+    <Table label="BM25 term contributions" headings={["Query term", "Count in question", "Passages with term", "IDF", "Count in passage", "Contribution"]}>
+      {search.query_terms.map((term, index) => {
+        const measure = byIndex.get(index);
+        return <tr key={term.term}><th scope="row">{term.term}</th><td>{term.query_count}</td><td>{term.document_frequency}</td>
+          <td>{term.idf}</td><td>{measure?.count ?? 0}</td><td><SignedBar value={measure?.contribution ?? 0} scale={maximum} />
+            {measure?.contribution ?? 0}</td></tr>;
+      })}
+    </Table>
+    <p className="num">Sum of matching contributions = {number(candidate.score)}</p>
+    <details className="kb-details"><summary>Word score formula</summary>
+      <p>For each distinct query word, multiply IDF by <code>count × (k1 + 1) ÷ (count + length correction)</code>. The length correction is <code>k1 × (1 − b + b × passage length ÷ average length)</code>. The lab adds the contributions and breaks equal positive scores by chunk ID.</p>
+    </details>
+  </div>;
+}
+
+function EncodedInput({ label, encoding, full }: { label: string; encoding: Encoding; full?: string | undefined }) {
+  return <div className="kb-stack"><h4>{label}</h4>
+    <Text><mark className="kb-mark">{encoding.encoded_prefix}</mark>
+      {full && encoding.omitted_count > 0 && <span className="kb-omitted-text">{codePoints(full, encoding.original_count - encoding.omitted_count)}</span>}</Text>
+    <p className="section__note">{encoding.original_count - encoding.omitted_count} characters read · {encoding.omitted_count} omitted
+      {encoding.invalid_reason && ` · ${encoding.invalid_reason === "empty" ? "Empty input" : "Vector norm too close to zero"}`}</p>
+    <p className="kb-id-list"><strong>Token IDs</strong> {encoding.token_ids.join(", ") || "None"}</p>
+    <p className="kb-id-list"><strong>Unknown token positions (from zero)</strong> {encoding.unknown_positions.join(", ") || "None"}</p>
+  </div>;
+}
+
+function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: Candidate; text?: string | undefined }) {
+  const [index, setIndex] = useState(0);
+  const query = search.encoded_query;
+  const dense = candidate.dense;
+  if (!dense) return null;
+  const passage = dense.encoding;
+  const coordinates = passage.coordinates.map((other, i) => ({ value: query?.coordinates[i], other, product: dense.coordinate_products?.[i] }));
+  const max = Math.max(0, ...(query?.coordinates ?? []).map(Math.abs), ...passage.coordinates.map(Math.abs));
+  return <div className="kb-stack">
+    <p>The scratch embedding model reads up to 64 Unicode characters and returns 32 numbers. It learned during an earlier run. The answer model is separate. Cosine measures vector alignment from −1 to 1. Read the retrieved text to see whether it supports the question.</p>
+    <div className="kb-two">
+      {query ? <EncodedInput label="Question prefix" encoding={query} full={search.question} /> :
+        <p className="section__note">No question encoding was retained.</p>}
+      <EncodedInput label="Passage prefix" encoding={passage} full={text} />
+    </div>
+    {!!coordinates.length && <div className="kb-stack">
+      <div className="kb-coordinate-map" aria-label="All saved vector coordinates">
+        {coordinates.map((item, i) => <button type="button" key={i} className="kb-coordinate" aria-pressed={index === i}
+          aria-label={`Inspect coordinate ${i + 1}`} onClick={() => setIndex(i)}>
+          <svg viewBox="0 0 20 34" aria-hidden="true">
+            <path d="M 0 17 H 20" className="kb-bar-axis" />
+            {[{ value: item.value, x: 3, className: "kb-coordinate-question" }, { value: item.other, x: 11, className: "kb-coordinate-passage" }].map(bar => {
+              if (bar.value == null) return null;
+              const h = 15 * bar.value / (max || 1);
+              return <rect key={bar.x} x={bar.x} y={17 - Math.max(0, h)} width="6" height={Math.abs(h)} className={bar.className} />;
+            })}
+          </svg>
+          <span>{i + 1}</span>
+        </button>)}
+      </div>
+      <p className="section__note">Each pair shows a question value on the left and a passage value on the right. The same scale applies to every coordinate. Bars below the line are negative.</p>
+      <label>Vector coordinate <select value={String(index)} onChange={event => setIndex(Number(event.target.value))}>
+        {coordinates.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
+      </select></label>
+      {coordinates[index] && <figure className="kb-stack">
+        <figcaption>Coordinate {index + 1} · shared scale from −{max} to {max}</figcaption>
+        <div className="kb-vector-line"><span>Question {number(coordinates[index].value)}</span><SignedBar value={coordinates[index].value ?? 0} scale={max} /></div>
+        <div className="kb-vector-line"><span>Passage {number(coordinates[index].other)}</span><SignedBar value={coordinates[index].other ?? 0} scale={max} /></div>
+      </figure>}
+      <Table label="Saved vector coordinates" headings={["Coordinate", "Question", "Passage", "Product"]}>
+        {coordinates.map((item, i) => <tr key={i} data-selected={i === index}>
+          <th scope="row"><button type="button" className="button button--small" aria-pressed={index === i}
+            onClick={() => setIndex(i)}>{i + 1}</button></th>
+          <td>{number(item.value)}</td><td>{number(item.other)}</td><td>{number(item.product)}</td></tr>)}
+      </Table>
+      {coordinates[index] && <p className="num">Coordinate {index + 1} contributes {number(coordinates[index].product)} to the dot product.</p>}
+      <p className="num">Dot product {number(dense.dot_product)} ÷ (question norm {dense.query_norm} × passage norm {dense.chunk_norm}) = cosine {number(candidate.score)}</p>
+    </div>}
+  </div>;
+}
+
+export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, inspected, onInspect, disabled }: Props) {
+  const [page, setPage] = useState(0);
+  const [all, setAll] = useState(false);
+  const heading = useId();
+  const ranked = useMemo(() => search.candidates.filter(item => item.rank !== null), [search.candidates]);
+  const chunks = useMemo(() => new Map(snapshot?.chunks.map(item => [item.id, item])), [snapshot]);
+  const candidate = search.candidates.find(item => item.chunk_id === inspected) ?? ranked[0] ?? search.candidates[0];
+  const chunk = candidate && chunks.get(candidate.chunk_id);
+  const record = chunk && snapshot?.records.find(item => item.id === chunk.record_id);
+  const current = level === "Beginner" ? ranked : all ? search.candidates : ranked;
+  const activePage = Math.min(page, Math.max(0, Math.ceil(current.length / pageSize) - 1));
+  const scale = search.retrieval.kind === "bm25" ? Math.max(0, ...ranked.map(item => item.score ?? 0)) : 1;
+  return <section className="kb-panel" aria-labelledby={heading}>
+    <div className="kb-head"><h2 id={heading}>Search only</h2><span>{search.retrieval.kind === "bm25" ? "Word search (BM25)" : "Saved scratch encoder"}</span></div>
+    <p className="kb-wrap"><strong>Question</strong> {search.question}</p>
+    <p>{search.candidate_count} candidates · {ranked.length} ranked · {chosen.length} selected · {search.elapsed_ms.toLocaleString("en-GB", {maximumFractionDigits: 3})} ms to search</p>
+    <p className="section__note">Read the ranked passages directly when you just need to find a fact. Search makes no language-model answer. A score orders passages for this question. It gives no probability that a passage is true.</p>
+    {search.retrieval.kind === "scratch_encoder" && <Projection projection={search.projection} candidates={search.candidates}
+      inspected={candidate?.chunk_id} chosen={chosen} level={level} onInspect={id => {
+        const position = current.findIndex(item => item.chunk_id === id);
+        if (position >= 0) setPage(Math.floor(position / pageSize));
+        onInspect(id);
+      }} />}
+    {search.no_match_reason && <Empty title="No ranked passages" hint={`${noMatches[search.no_match_reason]} You can still ask a model without passages.`} />}
+    {candidate && level !== "Beginner" && <label className="kb-check">
+      <input type="checkbox" checked={all} onChange={event => { setAll(event.target.checked); setPage(0); }} /> Show unranked candidates
+    </label>}
+    {!!current.length && <Table label="Ranked passage scores" headings={["Rank", "Passage", "Score", onChoose ? "Include" : "Selection"]}>
+      {current.slice(activePage * pageSize, (activePage + 1) * pageSize).map(item => {
+        const itemChunk = chunks.get(item.chunk_id);
+        const selected = chosen.includes(item.chunk_id);
+        return <tr key={item.chunk_id} data-selected={item.chunk_id === candidate?.chunk_id}>
+          <th scope="row">{item.rank ?? "Unranked"}</th>
+          <td><button type="button" className="button button--small" aria-pressed={item.chunk_id === candidate?.chunk_id}
+            onClick={() => onInspect(item.chunk_id)}>Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_id)}</button>
+            <small>{itemChunk && `${splitTitle[itemChunk.split]} · characters ${itemChunk.start}–${itemChunk.end}`}</small></td>
+          <td>{item.score !== null && <SignedBar value={item.score} scale={scale} />}{number(item.score)}
+            {item.reason && <small>{reasonLabel[item.reason]}</small>}</td>
+          <td>{onChoose && item.rank !== null ? <input type="checkbox" checked={selected} disabled={disabled || !selected && chosen.length >= 10}
+            aria-label={`Include rank ${item.rank} in model input`} onChange={event =>
+              onChoose(event.target.checked ? [...chosen, item.chunk_id] : chosen.filter(id => id !== item.chunk_id))} /> :
+            selected ? "Selected" : "—"}</td>
+        </tr>;
+      })}
+    </Table>}
+    {current.length > pageSize && <div className="kb-actions">
+      <button className="button button--small" type="button" disabled={activePage === 0} onClick={() => setPage(activePage - 1)}>Previous ranks</button>
+      <span>{activePage * pageSize + 1}–{Math.min(current.length, (activePage + 1) * pageSize)} of {current.length}</span>
+      <button className="button button--small" type="button" disabled={(activePage + 1) * pageSize >= current.length} onClick={() => setPage(activePage + 1)}>Next ranks</button>
+    </div>}
+    {chunk && (candidate?.rank !== null || all || inspected === candidate?.chunk_id) && <div className="kb-stack">
+      <h3>Passage at rank {candidate?.rank ?? "unranked"}</h3>
+      {record ? <><p>{record.document} · {splitTitle[chunk.split]}</p><PassageSpan record={record} chunk={chunk} overlap={0} /></> : <Text>{chunk.text}</Text>}
+    </div>}
+    {level !== "Beginner" && candidate && (candidate.rank !== null || all || inspected === candidate.chunk_id) &&
+      (search.retrieval.kind === "bm25" ? <BM25 search={search} candidate={candidate} /> :
+        <Dense key={candidate.chunk_id} search={search} candidate={candidate} text={chunk?.text} />)}
+    {level !== "Beginner" && !ranked.length && search.encoded_query && <EncodedInput label="Question prefix" encoding={search.encoded_query} full={search.question} />}
+    {level === "Developer" && <Developer label="Saved retrieval identity and selected candidate" source="server/modellab/knowledge/retrieval.py"
+      value={{ id: search.id, digest: search.digest, snapshot_digest: search.snapshot_digest, retrieval: search.retrieval, selected_chunk_ids: chosen, candidate }} />}
+  </section>;
+}

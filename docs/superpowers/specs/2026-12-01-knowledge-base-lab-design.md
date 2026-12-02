@@ -1,9 +1,8 @@
 # Knowledge-base lab: build and inspect a document assistant
 
-Status: concrete design for owner review. The owner has requested implementation
-of the discussed lab; this document settles the new project's interfaces and
-release boundary before building, as required by AGENTS.md. Automatic Notion
-synchronisation is cancelled. No application implementation has started.
+Status: approved by the owner on 1 December 2026 ("Yeah I approve", followed
+by "With rag"). Implement the real RAG lab below. Automatic Notion
+synchronisation is cancelled; live Outpost and existing user data stay unchanged.
 
 ## Purpose and success
 
@@ -335,3 +334,18 @@ These settle implementation details, not new owner requirements.
 - **Unknown Ollama fit:** gate verified-fit claims on actual runtime evidence. If
   unavailable, label the fallback unverified instead of claiming that the model
   consumed every passage.
+
+
+## Owner teaching clarification after approval
+
+Make search-only, model-only and RAG visible side by side for the same question.
+Search-only is the actual ranked passages with links, no language-model answer.
+Explain when it is sufficient (finding a precise fact or reading the source),
+when generation helps (summarising/combining supplied passages), and added failure
+modes/latency. It is not inevitable that RAG beats plain search. The same saved
+retrieval receipt supplies the search-only baseline and the RAG arm. Compare
+other supported models while preserving question/corpus/settings provenance.
+Use extensive connected diagrams, source tables, score graphs, input-segment
+views and real examples, with why/what/how throughout. If an application database
+becomes necessary, use SQLite; PostgreSQL is later. Existing immutable local
+file records are acceptable and avoid an unnecessary database dependency.

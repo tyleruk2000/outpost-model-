@@ -1,0 +1,147 @@
+import { useMemo, useState } from "react";
+import { armTitle, codePoints, Developer, number, short, Table, Text } from "./Teaching";
+import type { Level, PromptArm, PromptPreview } from "./types";
+
+const piecePageSize = 32;
+const segmentCopy: Record<string, string> = {
+  instructions: "Application instructions", passage: "Reference passage", question: "Question", answer_prefix: "Answer prefix",
+};
+
+type PromptEvidenceProps = { preview: PromptPreview; level: Level; inspected?: string | undefined;
+  onInspect?: ((id: string) => void) | undefined };
+
+export function PromptEvidence({ preview, level, inspected, onInspect }: PromptEvidenceProps) {
+  const [armName, setArm] = useState(preview.arms.at(-1)?.name);
+  const arm = preview.arms.find(item => item.name === armName);
+  if (!arm) return null;
+  return <div className="kb-stack">
+    <div className="kb-actions" role="group" aria-label="Input arm">
+      {preview.arms.map(item => <button className="button button--small" key={item.name} type="button"
+        aria-pressed={item.name === armName} onClick={() => setArm(item.name)}>{armTitle[item.name]}</button>)}
+    </div>
+    <InputArm key={`${arm.name}/${inspected ?? ""}`} arm={arm} preview={preview} level={level} inspected={inspected} onInspect={onInspect} />
+  </div>;
+}
+
+function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceProps & { arm: PromptArm }) {
+  const [segment, setSegment] = useState(() => Math.max(0, arm.segments.findIndex(item => item.chunk_id === inspected)));
+  const [piece, setPiece] = useState<number | null>(null);
+  const length = useMemo(() => Array.from(arm.text).length, [arm.text]);
+  const byteRanges = useMemo(() => {
+    if (!arm.pieces) return [];
+    const encoder = new TextEncoder();
+    let byte = 0;
+    return arm.segments.map(item => {
+      const start = byte;
+      byte += encoder.encode(codePoints(arm.text, item.start, item.end)).length;
+      return { start, end: byte };
+    });
+  }, [arm.pieces, arm.segments, arm.text]);
+  const [page, setPage] = useState(() => {
+    const start = byteRanges[segment]?.start;
+    return Math.max(0, Math.floor((start === undefined ? 0 :
+      arm.pieces?.findIndex(item => item.byte_end > start) ?? 0) / piecePageSize));
+  });
+  const range = byteRanges[segment];
+  const sourceId = arm.segments[segment]?.chunk_id;
+  const { context } = arm;
+  const known = context.input_tokens !== null;
+  const visible = context.effective_first_tokens ?? 0;
+  const reserved = context.strict_through_output ? context.output_budget : 0;
+  const label = (item: PromptArm["segments"][number]) => item.chunk_id ?
+    `Reference [${arm.included_chunk_ids.indexOf(item.chunk_id) + 1}]` : segmentCopy[item.kind] ?? item.kind;
+  const chooseSegment = (index: number) => {
+    setSegment(index);
+    setPiece(null);
+    const target = byteRanges[index];
+    const first = target && arm.pieces?.findIndex(item => item.byte_end > target.start);
+    if (first != null && first >= 0) setPage(Math.floor(first / piecePageSize));
+  };
+  return <div className="kb-stack">
+    <h3>Exact model input · {armTitle[arm.name]}</h3>
+    <div className="kb-actions" role="group" aria-label="Input segments">
+      {arm.segments.map((item, index) => <button type="button" key={index} className="button button--small kb-segment-control" data-kind={item.kind}
+        aria-pressed={index === segment} onClick={() => chooseSegment(index)}>{label(item)}</button>)}
+    </div>
+    <svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" className="kb-span-map"
+      aria-label={`Input segments by character count, ${length} characters`}>
+      {arm.segments.map((item, index) => <rect key={index} x={100 * item.start / (length || 1)} y="1" height="8"
+        width={100 * (item.end - item.start) / (length || 1)} data-kind={item.kind}
+        className={index === segment ? "kb-seg-band-selected" : "kb-seg-band"} />)}
+    </svg>
+    {known ? <Text label={`Exact text for ${armTitle[arm.name]}`}>
+      {arm.segments.map((item, index) => <span key={index} className="kb-segment-text" data-kind={item.kind} data-selected={index === segment}>
+        {codePoints(arm.text, item.start, item.end)}</span>)}
+    </Text> : <><p className="section__note">The lab assembles these text segments into roles for Ollama. Read the exact submitted roles below.</p>
+      <Text label={`Assembled text for ${armTitle[arm.name]}`}>
+        {arm.segments.map((item, index) => <span key={index} className="kb-segment-text" data-kind={item.kind} data-selected={index === segment}>
+          {codePoints(arm.text, item.start, item.end)}</span>)}
+      </Text>
+      <div className="kb-stack" aria-label="Messages submitted to Ollama">
+        {arm.messages.map((message, index) => <div key={index}><h4>{message.role} message</h4><Text>{message.content}</Text></div>)}
+      </div>
+      {arm.payload && <details className="kb-details"><summary>Exact Ollama messages and options</summary><Text>{JSON.stringify(arm.payload, null, 2)}</Text></details>}
+    </>}
+    {sourceId && onInspect && <div><button type="button" className="button button--small" onClick={() => onInspect(sourceId)}>
+      Inspect this passage in search
+    </button></div>}
+    <div className="kb-budget">
+      <h4>{known ? "Saved model context capacity" : "Configured Ollama context"}</h4>
+      {known ? <>
+        <svg viewBox="0 0 100 12" className="kb-span-map" role="img" preserveAspectRatio="none"
+          aria-label={`${visible} first-window input tokens, ${reserved} reserved for output, capacity ${context.capacity}`}>
+          <rect width="100" height="12" rx="2" className="kb-map-track" />
+          <rect width={100 * visible / context.capacity} height="12" className="kb-map-active" />
+          <rect x={100 * visible / context.capacity} width={100 * reserved / context.capacity} height="12" className="kb-map-output" />
+        </svg>
+        <dl className="kb-stats"><div><dt>Capacity</dt><dd>{context.capacity} tokens</dd></div>
+          <div><dt>Input</dt><dd>{context.input_tokens} tokens</dd></div>
+          <div><dt>First window</dt><dd>{visible} tokens</dd></div>
+          <div><dt>Output budget</dt><dd>{context.output_budget} tokens</dd></div></dl>
+        <p className="section__note">{context.omitted_input_tokens ?? 0} input tokens outside the first window · {context.unknown_tokens ?? 0} unknown tokens.
+          {context.strict_through_output ? " The chosen input fits through the whole output budget." :
+            " The lab keeps the newest tokens when the window fills. More of the original beginning may drop as generation advances."}</p>
+      </> : <><p>{context.capacity} configured context tokens · {context.output_budget} requested new tokens</p>
+        <p className="section__note">Context fit is unverified. Ollama applies its own template and tokeniser. Its internal input IDs and token count are unavailable here.</p></>}
+    </div>
+    {!!arm.omitted_chunks.length && <div className="note"><strong>Passages left out of the input</strong>
+      <ul>{arm.omitted_chunks.map(item => <li key={item.chunk_id}>Passage <code>{short(item.chunk_id)}</code> · {item.reason === "context_budget" ? "Context budget" : item.reason}</li>)}</ul>
+    </div>}
+    {!!arm.passage_windows?.length && <Table label="Passage visibility in the first input window"
+      headings={["Passage", "Start token", "End token (excluded)", "First window"]}>
+      {arm.passage_windows.map(item => <tr key={item.chunk_id}><th scope="row">[{arm.included_chunk_ids.indexOf(item.chunk_id) + 1}] <code>{short(item.chunk_id)}</code></th>
+        <td>{item.token_start}</td><td>{item.token_end}</td><td>{item.first_window === "full" ? "Fully visible" : item.first_window === "partial" ? "Partly visible" : "Outside window"}</td></tr>)}
+    </Table>}
+    {level !== "Beginner" && !!arm.pieces?.length && <div className="kb-stack">
+      <p className="section__note">Text segments use character offsets. Token pieces use UTF-8 byte offsets and can cross segment boundaries.</p>
+      <div className="kb-piece-list" role="group" aria-label="Exact input token pieces">
+        {arm.pieces.slice(page * piecePageSize, (page + 1) * piecePageSize).map((item, i) => {
+          const index = i + page * piecePageSize;
+          const inSegment = range && item.byte_start < range.end && item.byte_end > range.start;
+          return <button key={index} type="button" className="button button--small kb-piece" data-in-range={Boolean(inSegment)}
+            aria-pressed={piece === index} aria-label={`Input token ${index + 1}, ID ${item.id}`} onClick={() => {
+              setPiece(index);
+              const hit = byteRanges.findIndex(span => item.byte_start < span.end && item.byte_end > span.start);
+              if (hit >= 0) setSegment(hit);
+            }}><code>{JSON.stringify(item.text)}</code><small>{item.id}</small></button>;
+        })}
+      </div>
+      <div className="kb-actions"><button type="button" className="button button--small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous tokens</button>
+        <span>{page * piecePageSize + 1}–{Math.min((page + 1) * piecePageSize, arm.pieces.length)} of {arm.pieces.length}</span>
+        <button type="button" className="button button--small" disabled={(page + 1) * piecePageSize >= arm.pieces.length} onClick={() => setPage(page + 1)}>Next tokens</button></div>
+      <Table label="Exact token pieces and byte spans" headings={["Position", "ID", "Piece", "Byte start", "Byte end", "Kind"]}>
+        {arm.pieces.slice(page * piecePageSize, (page + 1) * piecePageSize).map((item, i) => {
+          const index = i + page * piecePageSize;
+          return <tr key={index} data-selected={piece === index}><th scope="row">{index + 1}</th>
+            <td>{item.id}</td><td><code>{JSON.stringify(item.text)}</code></td><td>{item.byte_start}</td><td>{item.byte_end}</td><td>{item.kind}</td></tr>;
+        })}
+      </Table>
+      <details className="kb-details"><summary>All encoded IDs and decoded text</summary>
+        <Text label="All encoded IDs">{arm.ids?.join(", ")}</Text><Text label="Decoded model input">{arm.decoded_input}</Text>
+      </details>
+    </div>}
+    {level === "Developer" && <Developer label="Exact input evidence and model metadata" source="server/modellab/knowledge/workflow.py"
+      value={{ digest: preview.digest, model: preview.model, identity: preview.identity, settings: preview.generation,
+        context, payload: arm.payload, segments: arm.segments, input_tokens: number(context.input_tokens) }} />}
+  </div>;
+}

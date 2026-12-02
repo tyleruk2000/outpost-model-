@@ -38,13 +38,26 @@ interface Props {
   onDeleted: (name: string) => void;
 }
 
-export function StorageItemRow({ item, run, connected, reading, onDeleted }: Props) {
+export function StorageItemRow(props: Props) {
+  const { item } = props;
+  if (item.type === "knowledge") return <li className="storage-item">
+    <div className="storage-item__head">
+      <div><h3><Link to="/knowledge#saved-evidence">{item.name}</Link></h3>
+        <p className="section__note">Snapshots, searches and answer attempts. Review dependent copies in the knowledge-base lab before deletion.</p></div>
+      <span className="storage-item__size num">{item.bytes === null ? "Size unknown" : formatBytes(item.bytes)}</span>
+    </div>
+    {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}
+  </li>;
+  return <StoredItem {...props} type={item.type} />;
+}
+
+function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & { type: keyof typeof folders }) {
   const client = useQueryClient();
   const titleId = useId();
   const question = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
-  const path = "/api/" + folders[item.type] + "/" + encodeURIComponent(item.id);
+  const path = "/api/" + folders[type] + "/" + encodeURIComponent(item.id);
   const change = useMutation({
     mutationFn: (action: "archive" | "restore" | "delete") =>
       action === "delete" ? api.delete(path) : api.post<StorageProgress>(path + "/" + action),
@@ -52,7 +65,7 @@ export function StorageItemRow({ item, run, connected, reading, onDeleted }: Pro
       // Even a tiny copy can finish before its POST returns. Read the latest committed state.
       if (action === "delete") {
         onDeleted(item.name);
-        void client.invalidateQueries({ queryKey: [folders[item.type]] });
+        void client.invalidateQueries({ queryKey: [folders[type]] });
       }
       await client.invalidateQueries({ queryKey: storageKey });
     },
@@ -75,7 +88,7 @@ export function StorageItemRow({ item, run, connected, reading, onDeleted }: Pro
     <div className="storage-item__head">
       <div>
         <h3 id={titleId}>{isRun && !item.error ? <Link to={"/runs/" + encodeURIComponent(item.id)}>{item.name}</Link> : item.name}</h3>
-        <p className="section__note">{names[item.type]}{item.name !== item.id && <> · <code>{item.id}</code></>}
+        <p className="section__note">{names[type]}{item.name !== item.id && <> · <code>{item.id}</code></>}
           {item.archived && " · Archived"}
           {run?.checkpoint_location_connected != null && <> · Saved weights on {String(run.config.checkpoint_location_name ?? "the chosen location")} ({run.checkpoint_location_connected ? "connected" : "disconnected"})</>}</p>
       </div>

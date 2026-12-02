@@ -8,6 +8,8 @@ import { stateLabel, timeLeft } from "./format";
 import { useTasks } from "./queries";
 
 function taskLink({ kind, subject, stage }: BackgroundTask) {
+  if (kind === "knowledge") return subject.knowledge_work_id ?
+    `/knowledge/work/${encodeURIComponent(subject.knowledge_work_id)}` : "/knowledge";
   if (kind === "recorder") {
     if (!subject.session_id || stage === "start") return "/recorder";
     const selection = new URLSearchParams({ session: subject.session_id });
@@ -22,6 +24,8 @@ function taskLink({ kind, subject, stage }: BackgroundTask) {
 const stages: Record<string, string> = {
   read: "Reading files", decode: "Decoding text", rows: "Reading rows", download: "Fetching a source",
   convert: "Converting documents", train: "Training", encode: "Encoding", merges: "Learning merges",
+  generating_answers: "Generating answers", scoring_words: "Scoring words",
+  encoding_query: "Encoding question", encoding_chunks: "Encoding passages",
   model_assets: "Preparing model files", preparing: "Preparing text", scanning: "Scanning windows",
 };
 

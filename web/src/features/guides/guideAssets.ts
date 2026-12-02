@@ -5,12 +5,14 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../compose.yaml",
   "../../../../docs/experiments-results.json",
   "../../../../docs/superpowers/handoff/2026-11-29-deeper-look/task-27-report.md",
+  "../../../../docs/superpowers/handoff/2026-12-01-knowledge-base/task-4-provider-report.md",
   "../../../../docs/superpowers/specs/2026-11-28-model-lab-design.md",
   "../../../../examples/README.md",
   "../../../../examples/data_tools/spark/{README.md,process.py}",
   "../../../../examples/data_tools/delta/{README.md,lesson.py}",
   "../../../../examples/data_tools/mlflow/{README.md,record.py,serve.py}",
-  "../../../../examples/{attention_numpy,ngram_baseline,lab_lifecycle,lab_chat,train_bpe,train_tiny,sample,read_attention,score_text,logit_lens,one_training_step}.py",
+  "../../../../examples/{attention_numpy,ngram_baseline,lab_lifecycle,lab_chat,knowledge_base,train_bpe,train_tiny,sample,read_attention,score_text,logit_lens,one_training_step}.py",
+  "../../../../examples/knowledge_base_notes/{falcon-3,falcon-5}.txt",
   "../../../../examples/standard_tools/{README.md,pyproject.toml,train.py,adapt.py,inspect_saved.py}",
   "../../../../examples/embeddings/{README.md,prepare.py,scratch.py,embedding_numpy.py}",
   "../../../../exercises/{01_char_tokeniser,02_bpe_merge_step,03_embeddings,04_one_attention_head,05_causal_mask,06_multi_head_attention,07_mlp,08_block,09_full_model,10_loss,11_training_step,12_sampling}/exercise.py",
@@ -20,6 +22,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/recorder/{capture,model_assets,protocol,proxy,routes,service}.py",
   "../../../../server/tests/test_recorder_proxy.py",
   "../../../../server/modellab/chat/routes.py",
+  "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source}.py",
   "../../../../server/modellab/datasets/store.py",
   "../../../../server/modellab/hardware.py",
   "../../../../server/modellab/locations.py",
@@ -32,7 +35,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/openai/routes.py",
   "../../../../server/modellab/tokenisers/{base,bpe,char,checked,compare,prompt}.py",
   "../../../../server/modellab/training/{lesson,loop,one_step,schedule,timing,weight_updates}.py",
-  "../../../../server/tests/{test_examples,test_kinds}.py",
+  "../../../../server/tests/{test_examples,test_kinds,test_knowledge_example}.py",
 ], { query: "?raw", import: "default" });
 
 const IMAGE_URLS = import.meta.glob<string>("../../../../docs/screenshots/*.{png,jpg,jpeg,webp,gif}", {

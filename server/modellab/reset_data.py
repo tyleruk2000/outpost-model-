@@ -33,19 +33,20 @@ COLLECTIONS = {
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
+    "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers",
     "uploads": "Uploaded copies",
     "downloads": "Downloads, partial files, history and download settings",
     "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-")
+WRITER_PREFIXES = ("dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
 def busy() -> LabError:
     return LabError("reset_busy", "The lab is still doing work.",
-                    "Stop training and cancel dataset jobs and downloads, wait for other work to finish, then preview deletion again.", status=409)
+                    "Stop training, knowledge-base work, dataset jobs and downloads. Wait for the work to finish, then preview deletion again.", status=409)
 
 
 class ResetGate:
@@ -144,7 +145,7 @@ def _inventory(data_dir: Path):
 
 
 def _assert_idle(state):
-    if (state.ngram.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
+    if (state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
@@ -230,6 +231,7 @@ def reset(body: ResetRequest, request: Request):
                 else:
                     shutil.rmtree(path)  # never follows nested symbolic links
             state.ngram.reset()
+            state.knowledge.reset()
             state.recorder.reset()
             state.storage = StorageService(state.data_dir, state.bus)
             with state.tasks._lock:
