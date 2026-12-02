@@ -242,3 +242,37 @@ Frontend remains **1,632 passed**, typecheck/build and final guide-source checks
 passed. UOP's real authored browser and independent source/measurement review
 are recorded in `../2026-12-02-backlog-uop.md`. Closing lab-uop against those
 checks; older owner builds remain truthfully unrecorded.
+
+## Third batch published
+
+Committed the collector as `7fa4c0b`, the report/teaching as `f16d925`, and the
+review evidence as `88f9141`. All three are pushed to `origin/main`. The idle
+home preview now runs the frozen `88f9141a28f2c7ff6f00712ab0968fb01b04bff3`
+snapshot, PID 7065, at `http://192.168.1.232:8321`. All 316 owner files matched
+the verified 21:07 backup after restart. Viewing protection stays off and coding
+execution stays gated; the private key was refreshed without displaying it.
+
+Read-only local Chromium opened the owner's existing dataset Build report,
+verified its truthful historical-unavailable state, followed the Pipeline link
+and returned using the keyboard. Desktop and 390 px had no page overflow,
+browser errors or write requests. No fixture was added to the owner's data.
+Browser plugin was unavailable; the existing installed Playwright was used.
+
+## Context teaching follow-up integrated
+
+Applied the independently read `c8695e9bc9fc98bb1dfac580f07738a8210e4f0e26101bcffe8621abd6e61546`
+patch. Root checked the authored host script and original body counts, read the
+real Chat/RAG/citation and Recorder browser assertions and inspected the guide's
+desktop screenshot. The tool replies are explicitly scripted; the local lookup
+is executed. Actual Chat and Knowledge use the same saved native GPT and keep
+its incomplete replies. The guide supplies full manual reproduction and never
+claims that a citation or this training fixture proves general factual accuracy.
+
+Root integration checks: 22 documentation/host-example tests and all 1,632 web
+tests passed, with typecheck and production build. The agent's exact candidate
+passed the three real browser scenarios and final two-case artefact check; its
+handoff records originals, numerical assertions and accessibility coverage.
+No production server code changed in this follow-up. Broader integration gates
+will run again when the independent MiniLM and retention candidates are ready.
+Closing `lab-djc.1` against the implemented context acceptance; owner feedback
+about comprehension remains part of the overall learning review.
