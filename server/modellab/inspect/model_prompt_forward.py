@@ -12,11 +12,12 @@ from torch import Tensor
 from modellab.errors import LabError
 from modellab.inspect.checkpoint import Architecture, Manifest, Source
 from modellab.inspect.checkpoint_tensors import _statistics
+from modellab.inspect.model_prompt_operation import OperationReader, validate_operation
 from modellab.inspect.model_prompt_types import (
     MAX_ARCHIVE_BYTES, MAX_CONTEXT, MAX_FEATURES, MAX_HEADS, MAX_LAYERS, MAX_MACS,
     MAX_OBSERVATION_BYTES, MAX_PARAMETERS, MAX_TEXT_BYTES, MAX_VOCAB, MAX_WIDTH, TOP_ITEMS,
     ActivationEvidence, ActivationView, AttentionEvidence, AttentionView, EmbeddingEvidence,
-    EvidenceArm, EvidenceSource, IDsPrompt, ObservePrompt, Piece, PredictionEvidence, PromptView,
+    EvidenceArm, EvidenceSource, IDsPrompt, ObservePrompt, OperationView, Piece, PredictionEvidence, PromptView,
     RetainedPrompt, Vector,
 )
 from modellab.model.gpt import GPT
@@ -230,6 +231,7 @@ def _measure(model: GPT, plan: PreparedPrompt, check_stop: Callable[[], None]) -
                 before(block.mlp.proj, lambda value: sites.__setitem__("after_gelu", _vector(value[0, p], plan.features)))
             before(model.ln_f, lambda value: saved.__setitem__("final_stream", _vector(value[0, p])))
             output(model.ln_f, lambda value: saved.__setitem__("projection_input", _vector(value[0, p])))
+        operation = OperationReader(model, view, plan.retained, hooks) if isinstance(view, OperationView) else None
         logits, _ = model(torch.tensor([plan.retained.ids], dtype=torch.long, device="cpu"))
         check_stop()
         if isinstance(view, AttentionView):
@@ -237,6 +239,8 @@ def _measure(model: GPT, plan: PreparedPrompt, check_stop: Callable[[], None]) -
         elif isinstance(view, ActivationView):
             evidence = ActivationEvidence(view.layer, tuple(blocks), tuple(sites.items()),
                                           saved["final_stream"], saved["projection_input"])
+        elif operation is not None:
+            evidence = operation.finish(saved["token"], saved.get("position"), saved["combined"])
         else:
             evidence = _prediction(logits[0, p], plan.tokeniser)
         check_stop()
@@ -308,6 +312,8 @@ class PromptCalculation:
             retained = primary.retained
         else:
             retained = _retained(self.request, frozen.tokeniser, source)
+        if isinstance(self.request.view, OperationView):
+            validate_operation(self.request.view, source.architecture, retained)
         features = _features(self.request.view, source.architecture)
         estimate = forward_macs(source.architecture, len(retained.ids))
         if self._macs + estimate > MAX_MACS:

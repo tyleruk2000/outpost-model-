@@ -1,6 +1,7 @@
 """Typed saved-embedding requests and immutable numerical evidence."""
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Annotated, Literal, Protocol
 
@@ -35,6 +36,7 @@ class ExactSource(Frozen):
     step: Step
     expected_revision: Revision
     confirm_private: bool
+    format: Literal["checkpoint", "snapshot"] | None = None
 
 
 class SavedSource(Frozen):
@@ -44,7 +46,8 @@ class SavedSource(Frozen):
     format: Literal["checkpoint", "snapshot"]
 
     def matches(self, source: ExactSource) -> bool:
-        return (self.run_id, self.step, self.revision) == (source.run_id, source.step, source.expected_revision)
+        return ((self.run_id, self.step, self.revision) == (source.run_id, source.step, source.expected_revision)
+                and (source.format is None or self.format == source.format))
 
 
 class TokeniserIdentity(Frozen):
@@ -212,6 +215,8 @@ class ObservedEmbedding:
 
 class ProjectionSourceProvider(Protocol):
     """The host can keep exact read and cohort rechecks under its source policy."""
+
+    def protect(self, sources: tuple[ExactSource, ...]) -> AbstractContextManager: ...
 
     def read(self, source: ExactSource, *, include_pieces: bool,
              check_stop: Callable[[], None]) -> ObservedEmbedding: ...

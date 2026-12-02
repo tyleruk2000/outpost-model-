@@ -27,6 +27,10 @@ import { canReadSavedEvidence, MicroscopeSelectionContext, type MicroscopeSelect
 import { stepTitle } from "./stepLabels";
 import { useSavedObservations } from "./useSavedObservations";
 import { TensorPanel, type TensorWindowDraft } from "./tensors/TensorPanel";
+import type { Camera } from "./embeddings/plotCamera";
+import type { OperationDraft } from "./architecture/OperationPanel";
+import type { PromptObservation, SavedWeightCell } from "./prompt/promptApi";
+import type { CatalogueRead } from "./tensors/tensorApi";
 import type { PromptPlaybackDraft } from "./prompt/PromptPanel";
 import { readRecordedPrompt } from "./prompt/recordedPrompt";
 import { readPlaybackFrames } from "./timeline/framesApi";
@@ -231,14 +235,35 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     tensor: { current: undefined as TensorWindowDraft | undefined },
     revision: undefined as string | undefined,
     component: { current: undefined as { id: string; expires: number } | undefined },
+    operation: { current: undefined as OperationDraft | undefined },
+    catalogue: { current: undefined as CatalogueRead | undefined },
+    weight: { current: undefined as { cell: SavedWeightCell; expires: number } | undefined },
+    resumeOperation: { current: false },
+    diagram: { current: undefined as { mode: 2 | 3; camera: Camera } | undefined },
   }), [run.id, step, comparisonChoice, confirmed]);
   const promptDraft = drafts.prompt;
   const tensorDraft = drafts.tensor;
   const promptPlayback = useRef<PromptPlaybackDraft | undefined>(undefined);
   const frameInput = useRef<{
-    origin: string; destination: string; tokeniser: string; draft: PromptPlaybackDraft;
+    origin: string; destination: string; tokeniser: string; draft: PromptPlaybackDraft; operation?: OperationDraft;
   } | undefined>(undefined);
   const [promptDeadline, setPromptDeadline] = useState<number>();
+  const [operationDeadline, setOperationDeadline] = useState<number>();
+  useEffect(() => {
+    if (operationDeadline === undefined) return;
+    const discard = () => {
+      if (Date.now() < operationDeadline) return;
+      if (drafts.operation.current?.expires === operationDeadline) drafts.operation.current = undefined;
+      if (drafts.weight.current?.expires === operationDeadline) {
+        drafts.weight.current = undefined;
+        drafts.resumeOperation.current = false;
+      }
+      setOperationDeadline(current => current === operationDeadline ? undefined : current);
+    };
+    const timer = window.setTimeout(discard, Math.max(0, operationDeadline - Date.now()));
+    window.addEventListener("focus", discard);
+    return () => { window.clearTimeout(timer); window.removeEventListener("focus", discard); };
+  }, [drafts, operationDeadline]);
   const [retainedPositionCount, setRetainedPositionCount] = useState<number>();
   const [promptGeneration, setPromptGeneration] = useState(0);
   const [promptExpired, setPromptExpired] = useState(false);
@@ -272,6 +297,7 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     runId: run.id, step, compare, confirmPrivate: confirmed, pins, onPrivateRefusal, entry, frame: frameNavigation?.frame,
     catalogueFormats: `${run.checkpoints.includes(step)}:${compare === undefined ? "" : run.checkpoints.includes(compare)}`,
     primaryRevision: recorded?.point.revision ?? undefined,
+    primaryFormat: recorded?.point.generation?.format,
     authorise,
   });
   const primaryResult = progress?.primary;
@@ -299,7 +325,12 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     drafts.prompt.current = compatible ? arriving.draft : undefined;
     if (arriving?.destination === entry) frameInput.current = undefined;
     drafts.tensor.current = undefined;
-    drafts.component.current = undefined;
+    drafts.component.current = compatible && arriving.operation ? { id: arriving.operation.node, expires: arriving.draft.expires } : undefined;
+    drafts.operation.current = compatible ? arriving.operation : undefined;
+    drafts.catalogue.current = undefined;
+    drafts.weight.current = undefined;
+    drafts.resumeOperation.current = false;
+    drafts.diagram.current = undefined;
     drafts.revision = verifiedRevision;
   }
   const saved = savedSteps(run).filter(value => !recorded || value === step || value === compare);
@@ -314,7 +345,8 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     setPanelState(current => current?.id === panelId && current.status === status ? current : { id: panelId, status });
   }, [panelId]);
   const expectedFormat = frameNavigation?.frame?.format;
-  const formatChanged = expectedFormat !== undefined && (expectedFormat === "checkpoint") !== run.checkpoints.includes(step);
+  const formatChanged = expectedFormat === "checkpoint" ? !run.checkpoints.includes(step) :
+    expectedFormat === "snapshot" && !(run.snapshots ?? []).includes(step);
   const hasError = formatChanged || comparisonUnavailable || (primaryResult && "error" in primaryResult) ||
     (comparisonResult && "error" in comparisonResult);
   const readiness = hasError ? "failed" : !canInspectSave ? "pending" : view === undefined ? "ready" :
@@ -344,6 +376,26 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     setPromptDeadline(draft?.expires ?? promptPlayback.current?.expires);
     if (draft) setPromptExpired(false);
   }, [expirePrompt, promptDraft]);
+  function rememberOperation(value: PromptObservation, expires: number, text: string) {
+    const previous = promptDraft.current;
+    const { input, primary } = value;
+    const old = previous?.observation?.value.input;
+    const operation = primary.evidence.kind === "operation" ? primary.evidence.view : undefined;
+    const same = old && old.position === input.position && old.first === input.first && old.total === input.total &&
+      old.ids.length === input.ids.length && old.ids.every((id, index) => id === input.ids[index]);
+    const sameSelectors = previous?.kind === "prediction" ||
+      ((operation?.layer === undefined || operation.layer === previous?.layer) &&
+        (previous?.kind !== "attention" || operation?.head === undefined || operation.head === previous.head));
+    rememberPrompt({
+      kind: "prediction", feature: 0, activationFeatures: primary.source.architecture.use_mlp,
+      ...previous,
+      text, expires, suffix: false, position: String(input.position),
+      layer: operation?.layer ?? previous?.layer ?? 0, head: operation?.head ?? previous?.head ?? 0,
+      retained: { kind: "ids", ids: input.ids, tokeniser_sha256: primary.source.tokeniser.sha256,
+        supplied_window: { first: input.first, total: input.total } },
+      observation: same && sameSelectors ? previous?.observation : undefined,
+    });
+  }
   // This workspace remains mounted while the selected frame is still being read.
   useEffect(() => {
     if (!promptDeadline) return;
@@ -384,6 +436,9 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     else if (!recorded) frameHistory.reopenExtra(run.id, selectedStep);
   }
   const actions = { onReopen: reopen, onPrivateRefusal };
+  const weightLink = drafts.weight.current;
+  const linkedWeight = weightLink && weightLink.expires > Date.now() &&
+    weightLink.cell.name === requestedTensor ? weightLink.cell : undefined;
   const rowRevision = requestedTensorRow?.source.revision;
   const linkedRow = rowRevision === primary?.selection.revision ||
     (recorded && rowRevision === comparison?.selection.revision) ? requestedTensorRow?.row : undefined;
@@ -396,12 +451,13 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
       : pins.get(key) ?? frameHistory.extra(run.id, selectedStep);
     if (recorded && !revision) throw new ApiError({ status: 409, code: "checkpoint_revision_unavailable",
       message: "Choose a verified comparison save first." });
-    const observed = await observeStep(run.id, selectedStep, confirmed, revision ?? undefined, signal);
+    const format = selectedStep === step ? recorded?.point.generation?.format : undefined;
+    const observed = await observeStep(run.id, selectedStep, confirmed, revision ?? undefined, signal, undefined, format);
     if (!canReadSavedEvidence(authorise, signal)) throw new DOMException("Inspection ended.", "AbortError");
     if (!recorded) frameHistory.pinExtra(run.id, selectedStep, observed.selection.revision);
     return observed.selection;
   }
-  const architecturePath = canInspectSave && stage === "layers"
+  const architecturePath = canInspectSave
     ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "architecture" })}` : undefined;
   const frequencyPath = canInspectSave && stage === "tokeniser"
     ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "token-frequencies" })}` : undefined;
@@ -423,8 +479,11 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     playback.pause();
     const draft = promptDraft.current;
     const destination = move(next);
-    frameInput.current = view === "prompt" && canInspectSave && destination && draft && draft.expires > Date.now()
-      ? { origin: entry, destination, tokeniser: primary.manifest.tokeniser.sha256, draft: { ...draft, observation: undefined } }
+    const operation = view === "architecture" ? drafts.operation.current : undefined;
+    const carry = view === "prompt" || (view === "architecture" && draft?.retained !== undefined);
+    frameInput.current = carry && canInspectSave && destination && draft && draft.expires > Date.now()
+      ? { origin: entry, destination, tokeniser: primary.manifest.tokeniser.sha256, draft: { ...draft, observation: undefined },
+          operation: operation?.receipt ? { ...operation, receipt: undefined } : undefined }
       : undefined;
   }
   // The outer saved-step picker and the timeline enter the same verified workspace.
@@ -453,6 +512,8 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
         prompt={promptDraft.current && promptDraft.current.expires > Date.now() &&
           promptDraft.current.observation?.source === JSON.stringify([selection?.primary,selection?.comparison])
           ? promptDraft.current.observation.value : undefined}/>
+      {view === "architecture" && readingMode !== "Inspect" && <p><button className="button" type="button"
+        onClick={() => setReadingChoice({ view, mode: "Inspect" })}>Show the saved architecture map</button></p>}
     </>}
     {!recorded && view && canInspectSave && <StageConnections stage={stage} manifest={primary.manifest}
       positions={retainedPositions} />}
@@ -472,10 +533,23 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
           ? <><Empty title="Requested tensor row unavailable" hint="Return to the embedding map to choose a verified saved row." />
             <PanelReady /></>
           : <TensorPanel generation={tensorGeneration} {...actions} requestedTensor={requestedTensor} requestedRow={linkedRow}
+            requestedCell={linkedWeight} catalogueDraft={drafts.catalogue}
             playbackDraft={recorded ? undefined : tensorDraft} onDeadline={recorded ? undefined : trackTensorDeadline} />)}
-        {view === "architecture" && <ArchitecturePanel {...actions} trail={recorded ? undefined : {
+        {view === "architecture" && <ArchitecturePanel {...actions} trail={{
           selected: drafts.component.current && drafts.component.current.expires > Date.now() ? drafts.component.current.id : undefined,
-          select: id => { drafts.component.current = { id, expires: Date.now() + 15 * 60_000 }; },
+          select: id => { drafts.component.current = { id, expires: recorded?.expires ?? Date.now() + 15 * 60_000 }; },
+          catalogue: drafts.catalogue,
+          operation: drafts.operation,
+          operationDeadline: recorded ? undefined : setOperationDeadline,
+          resumeFocus: drafts.resumeOperation,
+          diagram: drafts.diagram,
+          prompt: !recorded && promptDraft.current && promptDraft.current.expires > Date.now() ? promptDraft.current : undefined,
+          recorded: recorded ? { input: recordedInput, expires: recorded.expires } : undefined,
+          retained: rememberOperation,
+          openWeight: (cell, expires) => {
+            drafts.weight.current = { cell, expires };
+            drafts.resumeOperation.current = true;
+          },
           inspect: choice => {
             const remembered = promptDraft.current;
             const previous = remembered && remembered.expires > Date.now() ? remembered : undefined;

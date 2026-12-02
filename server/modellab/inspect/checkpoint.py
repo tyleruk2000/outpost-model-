@@ -11,7 +11,7 @@ from typing import Literal, TypeVar
 import torch
 from pydantic import BaseModel, ConfigDict, Field
 
-from modellab import storage
+from modellab import retention_runtime, storage
 from modellab.chat.inspector import revision
 from modellab.datasets.input_evidence import is_v1_evidence, mismatch
 from modellab.datasets.provenance import require_private_training_confirmation
@@ -33,6 +33,8 @@ from modellab.model.gpt import GPT, GPTConfig
 from modellab.ngram.store import checked_tokeniser
 from modellab.tokenisers.base import TokeniserType
 from modellab.tokenisers.store import ReadyTokeniser
+from modellab.training import retention_sources
+from modellab.training.checkpoint_retention import SaveIdentity
 from modellab.training.gpt_rng import SavedDropoutStateError, checked_cpu_rng_state, training_rng_device
 from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import model_config, step_file_version, verify_step_inputs
@@ -49,6 +51,7 @@ P = TypeVar("P")
 class StateRequest(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
     step: int = Field(ge=0, le=10**18 - 1)
+    format: SavedFormat | None = None
     expected_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     expected_frame: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     confirm_private: bool = False
@@ -215,25 +218,41 @@ def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
         except LabError:
             raise LabError("private_training_data", "This run uses a private dataset.",
                            "Confirm viewing this run's private model state.", status=403) from None
-    storage.require_idle(store.root / run_id)
+    with retention_runtime.source_folder(store.root.parent, "runs", run_id) as opened:
+        storage.require_idle(store.root / run_id if opened is None else opened)
     return run
 
 
 @contextmanager
-def _descriptor(store: RunStore, run: RunInfo, step: int) -> Iterator:
-    with store.open_inspection_step(run, step) as entry:
+def _descriptor(store: RunStore, run: RunInfo, step: int, format: SavedFormat | None = None) -> Iterator:
+    with store.open_inspection_step(run, step, format=format) as entry:
         if entry.file is not None:  # named placement and archives already pin a safe descriptor
             yield entry.file
         else:
-            folder = "checkpoints" if step in run.checkpoints else "snapshots"
+            folder = "checkpoints" if format == "checkpoint" or (format is None and step in run.checkpoints) else "snapshots"
             directory = store.root.parent.resolve() / "runs" / run.id / folder
             with Folder.anchored(directory) as parent, parent.open(f"step_{step}.pt", "rb") as stream:
                 yield stream
 
 
+def _saved_format(run: RunInfo, request: StateRequest) -> SavedFormat | None:
+    if request.format != "snapshot" and request.step in run.checkpoints:
+        return "checkpoint"
+    if request.format != "checkpoint" and request.step in run.snapshots:
+        return "snapshot"
+    return None
+
+
+def _request_descriptor(store: RunStore, run: RunInfo, request: StateRequest):
+    if request.format is None:
+        return _descriptor(store, run, request.step)
+    return _descriptor(store, run, request.step, request.format)
+
+
 def _select(store: RunStore, run_id: str, request: StateRequest) -> _Selection:
     run = _run(store, run_id, request)
-    if request.step not in run.steps_available:
+    format = _saved_format(run, request)
+    if format is None:
         if request.expected_revision is not None or request.expected_frame is not None:
             raise checkpoint_changed(request.step)
         raise LabError("checkpoint_not_found", "The selected step has no saved weights.",
@@ -242,9 +261,8 @@ def _select(store: RunStore, run_id: str, request: StateRequest) -> _Selection:
     if not is_v1_evidence(evidence) or not _ID.fullmatch(evidence["tokeniser_id"]):
         raise mismatch("This run has no verified record of its saved tokeniser and training inputs.")
     _architecture(run.config, run.config.get("vocab_size", 1))
-    format: SavedFormat = "checkpoint" if request.step in run.checkpoints else "snapshot"
     run_identity = run_stamp(run)
-    with _descriptor(store, run, request.step) as stream:
+    with _request_descriptor(store, run, request) as stream:
         version = step_file_version(os.fstat(stream.fileno()))
         if request.expected_frame is not None and request.expected_frame != frame_stamp(
             run_identity, request.step, format, version,
@@ -283,10 +301,9 @@ def _pin_descriptor(store: RunStore, run_id: str, request: StateRequest, format:
         try:
             with storage.transfer_lock:
                 current = _run(store, run_id, request)
-                if (run_stamp(current) != run_identity or request.step not in current.steps_available
-                        or (request.step in current.checkpoints) != (format == "checkpoint")):
+                if run_stamp(current) != run_identity or _saved_format(current, request) != format:
                     raise checkpoint_changed(request.step)
-                stream = held.enter_context(_descriptor(store, current, request.step))
+                stream = held.enter_context(_request_descriptor(store, current, request))
                 if step_file_version(os.fstat(stream.fileno())) != version:
                     raise checkpoint_changed(request.step)
         except FileNotFoundError as error:
@@ -303,16 +320,34 @@ def _checked_descriptor(store: RunStore, selected: _Selection):
                            selected.version, selected.run_identity)
 
 
-def _claim_check(store: RunStore, selected: _Selection) -> Callable[[], None]:
-    """Keep a short source identity and its explicit authorisation for one ready job."""
-    run_id, request, format, version = selected.run.id, selected.request, selected.format, selected.version
-    run_identity = selected.run_identity
+@dataclass(frozen=True)
+class _ClaimCheck:
+    store: RunStore
+    request: StateRequest
+    source: SaveIdentity
+    run_identity: bytes
 
-    def recheck() -> None:
-        with _pin_descriptor(store, run_id, request, format, version, run_identity):
+    def __call__(self) -> None:
+        with _pin_descriptor(self.store, self.source.run_id, self.request, self.source.format,
+                             self.source.version, self.run_identity):
             pass
 
-    return recheck
+    @contextmanager
+    def protected(self):
+        data_dir = self.store.root.parent
+        with retention_runtime.external_read(data_dir, host_owned=True):
+            with storage.transfer_lock:
+                self()
+                use = retention_sources.protect(data_dir, (self.source,))
+            with use:
+                yield
+
+
+def _claim_check(store: RunStore, selected: _Selection) -> _ClaimCheck:
+    """Keep a short source identity and its explicit authorisation for one ready job."""
+    source = SaveIdentity(run_id=selected.run.id, step=selected.request.step,
+                          format=selected.format, version=selected.version)
+    return _ClaimCheck(store, selected.request, source, selected.run_identity)
 
 
 def _recheck(store: RunStore, selected: _Selection):
@@ -500,14 +535,51 @@ def _public_read_errors():
 
 
 @contextmanager
-def _selected_sources(data_dir: Path, sources: tuple[Source, ...]):
-    """Select exact identities and recheck them after the caller assembles its result."""
-    if not 1 <= len(sources) <= 2:
-        raise ValueError("Select one or two saved steps.")
-    with _public_read_errors():
+def _protected_sources(data_dir: Path, sources: tuple[Source, ...], maximum: int):
+    if not 1 <= len(sources) <= maximum:
+        raise ValueError("The selection has too many saved steps.")
+    with _public_read_errors(), retention_runtime.external_read(data_dir, host_owned=True), ExitStack() as held:
         store = RunStore(data_dir)
         with storage.transfer_lock:
-            selected = tuple(_select(store, source.run_id, source.request) for source in sources)
+            selected = []
+            for source in sources:
+                try:
+                    selected.append(_select(store, source.run_id, source.request))
+                except LabError as error:
+                    error.step = source.request.step
+                    raise
+            held.enter_context(retention_sources.protect(data_dir, tuple(
+                SaveIdentity(run_id=item.run.id, step=item.request.step, format=item.format, version=item.version)
+                for item in selected
+            )))
+        yield store, tuple(selected)
+
+
+def reserve_source(data_dir: Path, source: Source):
+    """Return one detachable managed lease for a bounded ready result."""
+    from contextlib import nullcontext
+    from modellab.retention_host import current
+
+    if current(data_dir) is None or retention_runtime.reading(data_dir):
+        return nullcontext()
+    with _public_read_errors(), storage.transfer_lock:
+        selected = _select(RunStore(data_dir), source.run_id, source.request)
+        identity = SaveIdentity(run_id=source.run_id, step=source.request.step,
+                                format=selected.format, version=selected.version)
+        return retention_sources.protect(data_dir, (identity,))
+
+
+@contextmanager
+def protect_sources(data_dir: Path, sources: tuple[Source, ...]):
+    """Protect a complete bounded operation cohort before its first numerical read."""
+    with _protected_sources(data_dir, sources, 4):
+        yield
+
+
+@contextmanager
+def _selected_sources(data_dir: Path, sources: tuple[Source, ...]):
+    """Select exact identities and recheck them after the caller assembles its result."""
+    with _protected_sources(data_dir, sources, 2) as (store, selected):
         yield store, selected
         with storage.transfer_lock:
             for item in selected:
@@ -537,6 +609,27 @@ def admission():
         yield _observe
     finally:
         _slot.release()
+
+
+def verify_browser_source(data_dir: Path, source: Source, tab: str):
+    """Issue an opaque receipt after verifying the exact public saved revision."""
+    from modellab.training import retention_browser
+
+    retention_browser.require_managed(data_dir)
+    if source.request.expected_revision is None or source.request.format is None:
+        raise ValueError("Browser protection requires an exact format and revision.")
+
+    def check(store, selected, _):
+        with _checked_archive(store, selected) as (_, manifest, _, _):
+            verified = _claim_check(store, selected)
+            private = selected.run.config["trained_on"]["dataset_private"]
+            return retention_browser.issue(data_dir, tab, retention_browser.VerifiedSource(
+                verified.source, manifest.revision, private, verified,
+            ))
+
+    with admission():
+        receipt, = _observe_selected(data_dir, (source,), check)
+        return receipt
 
 
 def observe(data_dir: Path, sources: tuple[Source, ...],
@@ -711,7 +804,9 @@ def _observe_capture(data_dir: Path, source: Source,
             archive = checked.data
         del checked, schema, tokeniser
         check_stop()
-        return measure(manifest, inputs, archive, _claim_check(store, selected))
+        claim = _claim_check(store, selected)
+        retention_sources.keep_for_work(data_dir, (claim.source,))
+        return measure(manifest, inputs, archive, claim)
 
     if source.request.expected_revision is None:
         raise capture_failure("debugger_source_mismatch")

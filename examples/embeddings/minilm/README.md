@@ -154,3 +154,66 @@ From the MiniLM example directory, run the complete optional suite with
 reader controls, `MODELLAB_MINILM_TEST_INPUT` selects a verified projected
 training bundle and `MODELLAB_MINILM_TEST_AUTHORED` selects the three-question
 authored training projection for a separate-process continuation check.
+
+## Export to ONNX and check the unchanged worker
+
+Keep the verified adaptation environment frozen. The checked export toolchain
+uses Python 3.13.5 on ARM64 macOS 15.6.1. It adds ONNX 1.23.2 and ONNX Runtime
+1.31.1 to a separate private copy of the already installed environment. The
+[host wheel manifest](export-toolchain/wheels-macos-arm64-cp313.json) lists the
+precise package filenames, licences and SHA-256 digests. Supply those wheels in
+a local wheelhouse. The installer command below reads the wheelhouse offline.
+Use the interpreter path from the copy, since launchers copied from a different
+environment can refer to their original paths.
+
+Run from the Model lab repository root. Give `reader` the verified adaptation
+environment, `wheels` the local wheelhouse, `outpost` the already installed,
+matching Outpost source checkout, `tuned` the checked FP32 inference export, and
+`lineage_sha` its actual lineage file digest. `projection` is the public teaching
+selection from the pinned export controls. The worker harness checks its exact
+hash and grades before scoring. Provision new practice paths inside a fresh
+private directory, such as `/private/tmp/` on macOS.
+
+```sh
+repo=$(pwd -P)
+practice=$(mktemp -d /private/tmp/modellab-onnx.XXXXXXXX)
+umask 077
+cp -R "$reader" "$practice/export-env"
+export_python="$practice/export-env/bin/python"
+"$export_python" -B -c 'import sys; print(sys.prefix)'
+uv pip install --python "$export_python" --offline --no-index \
+  --cache-dir "$practice/uv-cache" --find-links "$wheels" --require-hashes \
+  -r examples/embeddings/minilm/export-toolchain/requirements-macos-arm64-cp313.txt
+uv pip check --python "$export_python" --offline --cache-dir "$practice/uv-cache"
+
+node="$node_binary"
+"$node" runtime/embeddings/stage-worker.mjs "$outpost" "$practice/worker"
+mkdir "$practice/graphs"
+offline="$repo/runtime/embeddings/offline.sb"
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1
+candidate=$(/usr/bin/sandbox-exec -f "$offline" "$export_python" -I -B \
+  examples/embeddings/minilm/export.py "$tuned" "$practice/graphs" \
+  --expected-lineage-sha256 "$lineage_sha" --per-channel)
+/usr/bin/sandbox-exec -f "$offline" "$node" runtime/embeddings/worker-compare.mjs \
+  "$practice/worker" "$practice/worker/reference" "$candidate" \
+  "$projection" "$practice/evidence"
+/usr/bin/sandbox-exec -f "$offline" "$export_python" -I -B \
+  examples/embeddings/minilm/export_compare.py "$tuned" "$practice/evidence" \
+  --expected-lineage-sha256 "$lineage_sha"
+```
+
+`node_binary` must be the checked Node 26.13.1 executable. The stage command
+copies the exact installed packages, worker source, licences and shipping
+reference into the private practice folder. A failed tolerance leaves its
+report and exits with status 2. To measure the one-scale-per-matrix recipe,
+omit `--per-channel` and give the worker comparison a fresh evidence folder.
+The two recipes produce distinct candidate identities.
+
+For the app, configure `MODELLAB_MINILM_EXPORT_PYTHON`,
+`MODELLAB_MINILM_EXPORT_NODE`, `MODELLAB_MINILM_EXPORT_WORKER` and
+`MODELLAB_MINILM_EXPORT_PROJECTION` to the four corresponding absolute paths
+above, then start the lab normally. The **Check saved export in the worker**
+action writes or reopens the checked candidate and comparison under the lab's
+data folder. The interface links to the same frozen question and passage. The
+raw reports keep the actual worker values, the separate diagnostics, the
+PyTorch comparison and immutable file identities.

@@ -430,3 +430,82 @@ def test_disconnect_discards_native_values_and_holds_admission_until_the_worker_
         assert ready["primary"]["evidence"]["kind"] == "attention"
 
     asyncio.run(verify())
+
+
+def operation_receipt(folder, run, name, *, position=2, **selectors):
+    body = request(folder, run, position=position, view={"kind": "operation", "operation": name, **selectors})
+    calculation = PromptCalculation(body)
+    result = json.loads(calculation.finish((read(folder, calculation, body.primary),)))
+    return result, result["primary"]["evidence"]
+
+
+def test_operation_uses_native_fp32_values_and_accounts_for_unshown_products(saved_runs):
+    folder, run, *_ = saved_runs
+    result, receipt = operation_receipt(folder, run, "vocabulary_logit", coordinate=1, start=17)
+    expected = oracle(folder, run, 0, result["input"]["ids"], 2)["logits"][1].item()
+    assert receipt["observed"] == expected
+    assert receipt["weight"] == {"name": "tok_emb.weight", "row": 1, "column": 17}
+    assert receipt["observed"] == pytest.approx(receipt["reconstructed"], abs=1e-6)
+    assert [term["index"] for term in receipt["terms"]] == list(range(17, 40))
+    assert receipt["omitted_count"] == 17
+    assert receipt["reconstructed"] == pytest.approx(
+        receipt["omitted_contribution"] + sum(term["contribution"] for term in receipt["terms"]), abs=1e-14)
+
+
+def test_operation_preserves_unmasked_native_score_and_reports_a_masked_cell_without_infinity(saved_runs):
+    folder, run, *_ = saved_runs
+    result, receipt = operation_receipt(folder, run, "attention_softmax", layer=0, head=1, key=4)
+    assert receipt["state"] == "masked"
+    assert receipt["observed"] == receipt["reconstructed"] == 0
+    assert receipt["facts"]["permitted_keys"] == 3
+    assert receipt["facts"]["shifted_denominator"] == pytest.approx(
+        sum(term["contribution"] for term in receipt["terms"] if term["contribution"] is not None))
+    assert receipt["terms"][4]["left"] is None
+    assert receipt["terms"][4]["contribution"] is None
+    assert result["input"]["position"] == 2
+    _, score = operation_receipt(folder, run, "attention_score", layer=0, head=1, key=4)
+    assert score["state"] == "active"
+    assert score["observed"] == pytest.approx(score["reconstructed"], abs=1e-7)
+
+
+def test_operation_uses_selected_occurrence_and_distinguishes_off_pass_through_and_replace(saved_runs):
+    folder, normal, switched, *_ = saved_runs
+    for position in (0, 5):
+        result, receipt = operation_receipt(folder, normal, "position_lookup", position=position, coordinate=7)
+        assert receipt["weight"]["row"] == position
+        assert receipt["observed"] == oracle(folder, normal, 0, result["input"]["ids"], position)["pos"][7].item()
+    _, norm = operation_receipt(folder, switched, "attention_norm", coordinate=7, layer=0)
+    assert norm["state"] == "pass-through" and norm["observed"] == norm["reconstructed"]
+    _, gelu = operation_receipt(folder, switched, "gelu", coordinate=0, layer=0)
+    assert gelu["state"] == "disabled" and gelu["observed"] is None
+    _, add = operation_receipt(folder, switched, "attention_residual", coordinate=7, layer=0)
+    assert add["state"] == "replace" and add["observed"] == add["facts"]["branch"]
+
+
+@pytest.mark.parametrize(("op", "fields"), [
+    ("token_lookup", {"coordinate": 2}), ("embedding_sum", {"coordinate": 2}),
+    ("qkv_projection", {"layer": 0, "head": 1, "coordinate": 2, "part": "query", "start": 32}),
+    ("qkv_projection", {"layer": 0, "head": 1, "coordinate": 2, "part": "key", "key": 1}),
+    ("attention_mask", {"layer": 0, "head": 1, "key": 1}),
+    ("attention_mix", {"layer": 0, "head": 1, "coordinate": 2}),
+    ("attention_projection", {"layer": 0, "coordinate": 2}),
+    ("attention_residual", {"layer": 0, "coordinate": 2}),
+    ("mlp_norm", {"layer": 0, "coordinate": 2}), ("mlp_expand", {"layer": 0, "coordinate": 2}),
+    ("gelu", {"layer": 0, "coordinate": 2}), ("mlp_project", {"layer": 0, "coordinate": 2, "start": 128}),
+    ("mlp_residual", {"layer": 0, "coordinate": 2}), ("final_norm", {"coordinate": 2}),
+])
+def test_selected_operation_reconstructs_the_native_output(saved_runs, op, fields):
+    folder, run, *_ = saved_runs
+    _, row = operation_receipt(folder, run, op, **fields)
+    assert row["view"] == {"kind": "operation", "operation": op, **fields}
+    assert row["state"] == "active"
+    assert row["observed"] == pytest.approx(row["reconstructed"], abs=3e-6)
+    assert len(row["terms"]) <= 32
+
+
+def test_operation_refuses_out_of_build_coordinate_and_irrelevant_fields(saved_runs):
+    folder, run, *_ = saved_runs
+    with pytest.raises(LabError, match="coordinate"):
+        operation_receipt(folder, run, "token_lookup", coordinate=40)
+    with pytest.raises(ValueError, match="selection fields"):
+        operation_receipt(folder, run, "token_lookup", coordinate=3, head=0)

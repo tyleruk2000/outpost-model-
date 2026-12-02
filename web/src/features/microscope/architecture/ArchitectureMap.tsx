@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import type { ArchitectureModel, ArchitectureNode } from "./architectureModel";
+import { architecturePath, type ArchitectureModel, type ArchitectureNode } from "./architectureModel";
 
 const ZOOM_FACTOR = 1.25;
 const MAX_ZOOM = 2;
@@ -7,6 +7,7 @@ const PAN = 72;
 
 interface Props {
   model: ArchitectureModel;
+  selected?: string | undefined;
   onSelect: (id: string) => void;
   onExpand?: (trigger: HTMLButtonElement) => void;
 }
@@ -33,7 +34,9 @@ function StagePreview({ node, model }: { node: ArchitectureNode; model: Architec
   </span>;
 }
 
-export function ArchitectureMap({ model, onSelect, onExpand }: Props) {
+export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) {
+  const path = selected ? architecturePath(model.nodes, selected) : [];
+  const active = path.at(-1);
   const viewport = useRef<HTMLDivElement>(null);
   const flow = useRef<HTMLOListElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -116,7 +119,7 @@ export function ArchitectureMap({ model, onSelect, onExpand }: Props) {
         <ol className="architecture-map__flow" ref={flow} style={{ transform: `scale(${zoom})` }}>
           {model.nodes.map((node, index) => <li className="architecture-map__stage" key={node.id}>
             <button className="architecture-map__node" data-component={node.id}
-              type="button" aria-label={`Inspect ${node.title}`} onClick={() => onSelect(node.id)}>
+              type="button" aria-pressed={path[0]?.id === node.id} aria-label={`Inspect ${node.title}`} onClick={() => onSelect(node.id)}>
               <strong>{node.title}</strong>
               <StagePreview node={node} model={model} />
             </button>
@@ -125,6 +128,13 @@ export function ArchitectureMap({ model, onSelect, onExpand }: Props) {
         </ol>
       </div>
     </div>
+    {active && <div className="architecture-map__tools" role="group" aria-label="Selected component">
+      {path.slice(0, -1).map(node => <button type="button" className="button button--small" key={node.id}
+        onClick={() => onSelect(node.id)}>{node.title}</button>)}
+      <strong>{active.title}</strong>
+      {active.children.map(node => <button type="button" className="button button--small" key={node.id}
+        onClick={() => onSelect(node.id)} aria-label={`Inspect ${node.title}`}>{node.title}</button>)}
+    </div>}
     <p className="architecture-map__hint">Drag or use the arrow keys to move around the map. Use + and − to zoom and 0 to fit it.</p>
   </div>;
 }

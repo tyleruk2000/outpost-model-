@@ -145,7 +145,7 @@ async function read<T>(operation: string, body: object, signal: AbortSignal): Pr
 
 export async function startProjection(sources: readonly MicroscopeSelection[], referenceStep: number): Promise<string> {
   const status = await read<Progress>("start", { reference_step: referenceStep, sources: sources.map(source => ({
-    run_id: source.runId, step: source.step, expected_revision: source.revision, confirm_private: source.confirmPrivate,
+    run_id: source.runId, step: source.step, expected_revision: source.revision, format: source.format, confirm_private: source.confirmPrivate,
   })) }, AbortSignal.timeout(8000));
   validResponse(() => ticketPattern.test(status.ticket) && ["queued", "reading", "calculating"].includes(status.phase));
   return status.ticket;

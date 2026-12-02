@@ -6,7 +6,7 @@ const base = "/api/model-token-frequencies";
 const boundedBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 export type Split = "train" | "val";
 export type FrequencyRequest = {
-  source: { run_id: string; step: number; expected_revision: string; confirm_private: boolean };
+  source: { run_id: string; step: number; expected_revision: string; format?: MicroscopeSelection["format"]; confirm_private: boolean };
   split: Split;
   scope: "exact";
 };
@@ -36,7 +36,7 @@ function mismatch() {
 
 export function frequencyRequest(selection: MicroscopeSelection, split: Split): FrequencyRequest {
   return { source: { run_id: selection.runId, step: selection.step, expected_revision: selection.revision,
-    confirm_private: selection.confirmPrivate }, split, scope: "exact" };
+    format: selection.format, confirm_private: selection.confirmPrivate }, split, scope: "exact" };
 }
 
 export async function startCount(request: FrequencyRequest) {

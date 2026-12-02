@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
 import { ContextHelp } from "../../../components/ContextHelp";
@@ -9,9 +9,16 @@ import { guideHref } from "../../guides/guideSlugs";
 import { microscopeSearch, type StageId } from "../paths";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
-import { readCatalogue } from "../tensors/tensorApi";
+import type { SavedArchitecture } from "../modelState";
+import type { PromptPlaybackDraft } from "../prompt/PromptPanel";
+import type { PromptObservation, SavedWeightCell } from "../prompt/promptApi";
+import { readCatalogue, type CatalogueRead } from "../tensors/tensorApi";
+import { OperationPanel, type OperationDraft, type RecordedOperation } from "./OperationPanel";
+import { operationChoices } from "./operations";
+import { homeCamera, type Camera } from "../embeddings/plotCamera";
+import { ArchitectureSpatialMap } from "./ArchitectureSpatialMap";
 import { ArchitectureMap } from "./ArchitectureMap";
-import { buildArchitecture, type ArchitectureModel, type ArchitectureNode, type ArchitectureTensor } from "./architectureModel";
+import { architecturePath, buildArchitecture, type ArchitectureModel, type ArchitectureNode, type ArchitectureTensor } from "./architectureModel";
 import "./architecture.css";
 
 const reopening = new Set([
@@ -21,8 +28,19 @@ const reopening = new Set([
 export type ComponentInspection = { kind: "prediction" | "attention" | "activations"; layer: number; head: number };
 interface ComponentTrail {
   selected?: string;
+  resumeFocus?: RefObject<boolean>;
+  diagram?: RefObject<{ mode: 2 | 3; camera: Camera } | undefined>;
+  prompt?: PromptPlaybackDraft;
+  operation?: RefObject<OperationDraft | undefined>;
+  operationDeadline?: (deadline: number) => void;
+  recorded?: RecordedOperation;
+  retained?: (receipt: PromptObservation, expires: number, text: string) => void;
+  openWeight?: (cell: SavedWeightCell, expires: number) => void;
+  catalogue?: RefObject<CatalogueRead | undefined>;
   select?: (node: string) => void;
   inspect?: (choice: ComponentInspection) => void;
+  opened?: ReadonlySet<string>;
+  setOpened?: (node: string, open: boolean) => void;
 }
 const ComponentTrailContext = createContext<ComponentTrail>({});
 interface Actions {
@@ -61,10 +79,12 @@ function TensorReference({ entry, pair }: { entry: ArchitectureTensor; pair: Mic
   </li>;
 }
 
-function Component({ node, pair, id }: { node: ArchitectureNode; pair: MicroscopeSelectionPair; id: string }) {
+function Component({ node, pair, base, build, actions }: {
+  node: ArchitectureNode; pair: MicroscopeSelectionPair; base: string; build: SavedArchitecture; actions: Actions;
+}) {
   const trail = useContext(ComponentTrailContext);
-  const containsSelection = (item: ArchitectureNode): boolean => item.id === trail.selected || item.children.some(containsSelection);
-  const [open, setOpen] = useState(() => containsSelection(node));
+  const id = `${base}-${node.id}`;
+  const open = trail.opened?.has(node.id) ?? false;
   const { runId, step } = pair.primary;
   const [address] = useSearchParams();
   const example = address.has("reply") ? undefined : node.explore;
@@ -76,7 +96,9 @@ function Component({ node, pair, id }: { node: ArchitectureNode; pair: Microscop
   const promptPath = microscopeSearch({ runId, step, compare: pair.comparison?.step, panel: stage, view: "prompt" });
   const kind = attention ? "attention" : stage === "layers" || stage === "embeddings" ? "activations" : "prediction";
   return <details className="architecture-component" open={open} onToggle={event => {
-    if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
+    if (event.target === event.currentTarget && event.currentTarget.open !== open) {
+      trail.setOpened?.(node.id, event.currentTarget.open);
+    }
   }}>
     <summary id={id} onClick={() => { if (!open) trail.select?.(node.id); }}>
       {node.title}
@@ -92,6 +114,10 @@ function Component({ node, pair, id }: { node: ArchitectureNode; pair: Microscop
         <div><dt>Unique parameters</dt><dd>{formatCount(node.total.parameters)}</dd></div>
         <div><dt>Unique weight data</dt><dd>{formatCount(node.total.bytes)} bytes</dd></div>
       </dl>
+      {trail.selected === node.id && operationChoices(node.id).operations.length > 0 &&
+        <OperationPanel node={node.id} build={build} pair={pair} draft={trail.operation}
+          prompt={trail.prompt} recorded={trail.recorded} onDeadline={trail.operationDeadline} onRetain={trail.retained}
+          onOpenWeight={trail.openWeight} onReopen={actions.onReopen} onPrivateRefusal={actions.onPrivateRefusal} />}
       {node.headRows && <div className="architecture-component__coordinates">
         <strong>Coordinates in the joint projection</strong>
         <p>These zero-based rows in the weight matrix and matching indices in the bias vector belong to this head.</p>
@@ -113,29 +139,62 @@ function Component({ node, pair, id }: { node: ArchitectureNode; pair: Microscop
         }}>Inspect this component with a prompt</Link></p>}
       {example && examplePath && <p><Link to={examplePath}>{exploreLabels[example]}</Link>. Explore reads the currently available file for step {step} independently.</p>}
       {node.children.length > 0 && <div className="architecture-components architecture-components--nested">
-        {node.children.map(child => <Component key={child.id} id={`${id}-${child.id}`} node={child} pair={pair} />)}
+        {node.children.map(child => <Component key={child.id} base={base} node={child} pair={pair} build={build} actions={actions} />)}
       </div>}
     </div>}
   </details>;
 }
 
-function Architecture({ model, pair }: { model: ArchitectureModel; pair: MicroscopeSelectionPair }) {
+function Architecture({ model, pair, actions }: { model: ArchitectureModel; pair: MicroscopeSelectionPair; actions: Actions }) {
   const base = useId();
   const trail = useContext(ComponentTrailContext);
   const expanded = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const revealOnClose = useRef<string | undefined>(undefined);
   const [showDialog, setShowDialog] = useState(false);
+  const diagramDraft = trail.diagram;
+  const [diagram, setDiagram] = useState(() => diagramDraft?.current ?? { mode: 2 as 2 | 3, camera: homeCamera });
+  const { mode, camera } = diagram;
+  function moveDiagram(next: typeof diagram) {
+    if (diagramDraft) diagramDraft.current = next;
+    setDiagram(next);
+  }
+  const [selected, setSelected] = useState(trail.selected);
+  const [opened, changeOpened] = useState(() =>
+    new Set(trail.selected ? architecturePath(model.nodes, trail.selected).map(node => node.id) : []));
+  const [focus, requestFocus] = useState(() => trail.resumeFocus?.current && trail.selected ? { id: trail.selected } : undefined);
   const { shape, total } = model;
+  const { resumeFocus } = trail;
+
+  function select(id: string) {
+    setSelected(id);
+    trail.select?.(id);
+  }
+
+  function setOpened(id: string, open: boolean) {
+    changeOpened(current => {
+      if (current.has(id) === open) return current;
+      const next = new Set(current);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
 
   function showComponent(id: string) {
-    trail.select?.(id);
-    const summary = document.getElementById(`${base}-${id}`);
-    if (summary?.parentElement instanceof HTMLDetailsElement) {
-      summary.parentElement.open = true;
-      summary.focus();
-    }
+    const path = architecturePath(model.nodes, id);
+    if (!path.length) return;
+    select(id);
+    changeOpened(current => new Set([...current, ...path.map(node => node.id)]));
+    requestFocus({ id });
   }
+
+  useLayoutEffect(() => {
+    if (focus) {
+      document.getElementById(`${base}-${focus.id}`)?.focus();
+      if (resumeFocus) resumeFocus.current = false;
+    }
+  }, [base, focus, resumeFocus]);
 
   function expand(trigger: HTMLButtonElement) {
     opener.current = trigger;
@@ -152,6 +211,20 @@ function Architecture({ model, pair }: { model: ArchitectureModel; pair: Microsc
     if (revealOnClose.current) showComponent(revealOnClose.current);
     else opener.current?.focus();
     revealOnClose.current = undefined;
+  }
+
+  function renderMap(expandMap: boolean) {
+    const onSelect = expandMap ? showComponent : (id: string) => { revealOnClose.current = id; close(); };
+    const options = expandMap ? { onExpand: expand } : {};
+    return <>
+      <div className="architecture-map__tools" role="group" aria-label="Architecture view">
+        {([2, 3] as const).map(value => <button key={value} className="button button--small" type="button"
+          aria-pressed={mode === value} onClick={() => moveDiagram({ mode: value, camera })}>{value}D view</button>)}
+      </div>
+      {mode === 3
+        ? <ArchitectureSpatialMap model={model} selected={selected} camera={camera} onCamera={camera => moveDiagram({ mode, camera })} onSelect={onSelect} {...options} />
+        : <ArchitectureMap model={model} selected={selected} onSelect={onSelect} {...options} />}
+    </>;
   }
 
   return <>
@@ -175,21 +248,23 @@ function Architecture({ model, pair }: { model: ArchitectureModel; pair: Microsc
       </div>
     </dl>
     {pair.comparison && <p>Saved steps {pair.primary.step} and {pair.comparison.step} use this build. Open a tensor to compare its values.</p>}
-    <ArchitectureMap model={model} onSelect={showComponent} onExpand={expand} />
+    {renderMap(true)}
     <dialog ref={expanded} className="architecture-dialog" aria-labelledby={`${base}-map-title`} onClose={onClose}>
       {showDialog && <>
         <div className="architecture-dialog__header">
           <h3 id={`${base}-map-title`}>Expanded architecture map</h3>
           <button className="button" type="button" onClick={close} autoFocus>Close map</button>
         </div>
-        <ArchitectureMap model={model} onSelect={id => { revealOnClose.current = id; close(); }} />
+        {renderMap(false)}
       </>}
     </dialog>
     <div className="architecture-components">
       <h3>Components</h3>
       <p>Open any component to see its connections, sizes and saved arrays.</p>
       <div className="architecture-components__list">
-        {model.nodes.map(node => <Component key={node.id} id={`${base}-${node.id}`} node={node} pair={pair} />)}
+        <ComponentTrailContext.Provider value={{ ...trail, selected, select, opened, setOpened }}>
+          {model.nodes.map(node => <Component key={node.id} base={base} node={node} pair={pair} build={shape} actions={actions} />)}
+        </ComponentTrailContext.Provider>
       </div>
     </div>
     <details className="architecture-help">
@@ -209,8 +284,9 @@ function Architecture({ model, pair }: { model: ArchitectureModel; pair: Microsc
 function VerifiedArchitecture({ pair, onReopen, onPrivateRefusal }: Actions & { pair: MicroscopeSelectionPair }) {
   const [address] = useSearchParams();
   const [attempt, setAttempt] = useState(0);
+  const { catalogue: cached } = useContext(ComponentTrailContext);
   const [result, setResult] = useState<{ model: ArchitectureModel } | { error: unknown }>();
-  const { runId, step, revision, confirmPrivate } = pair.primary;
+  const { runId, step, revision, format, confirmPrivate } = pair.primary;
   const { authorise } = pair;
   usePlaybackReadiness(!result ? "pending" : "error" in result ? "failed" : "ready");
 
@@ -221,8 +297,12 @@ function VerifiedArchitecture({ pair, onReopen, onPrivateRefusal }: Actions & { 
     void Promise.resolve().then(async () => {
       if (!canReadSavedEvidence(authorise, signal)) return;
       try {
-        const { catalogue } = await readCatalogue({ runId, step, revision, confirmPrivate }, signal);
-        if (canReadSavedEvidence(authorise, signal)) setResult({ model: buildArchitecture(catalogue) });
+        const observed = cached?.current ?? await readCatalogue({ runId, step, revision, format, confirmPrivate }, signal);
+        if (canReadSavedEvidence(authorise, signal)) {
+          const model = buildArchitecture(observed.catalogue);
+          if (cached) cached.current = observed;
+          setResult({ model });
+        }
       } catch (error) {
         if (!canReadSavedEvidence(authorise, signal)) return;
         if (error instanceof ApiError && error.code === "private_training_data") onPrivateRefusal(true);
@@ -230,20 +310,21 @@ function VerifiedArchitecture({ pair, onReopen, onPrivateRefusal }: Actions & { 
       }
     });
     return () => controller.abort();
-  }, [attempt, runId, step, revision, confirmPrivate, onPrivateRefusal, authorise]);
+  }, [attempt, runId, step, revision, format, confirmPrivate, onPrivateRefusal, authorise, cached]);
 
   if (!result) return <Loading label="Checking the saved architecture" />;
   if ("error" in result) {
     const stale = result.error instanceof ApiError && reopening.has(result.error.code);
     return <>
       <ErrorState error={result.error} retry={stale ? undefined : () => {
+        if (cached) cached.current = undefined;
         setResult(undefined);
         setAttempt(previous => previous + 1);
       }} />
       {stale && !address.has("reply") && <button className="button button--small" type="button" onClick={() => onReopen(step)}>Reopen step {step}</button>}
     </>;
   }
-  return <Architecture model={result.model} pair={pair} />;
+  return <Architecture model={result.model} pair={pair} actions={{ onReopen, onPrivateRefusal }} />;
 }
 
 export function ArchitecturePanel({ onReopen, onPrivateRefusal, trail }: Actions) {

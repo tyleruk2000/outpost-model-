@@ -44,12 +44,13 @@ export type TensorQuery = TensorCoordinates & { name: string; array: TensorArray
 
 const base = "/api/model-tensors";
 
-function source({ runId, step, revision, confirmPrivate }: MicroscopeSelection) {
-  return { run_id: runId, step, expected_revision: revision, confirm_private: confirmPrivate };
+function source({ runId, step, revision, format, confirmPrivate }: MicroscopeSelection) {
+  return { run_id: runId, step, expected_revision: revision, format, confirm_private: confirmPrivate };
 }
 
 function assertIdentity(actual: WindowSource, pinned: MicroscopeSelection) {
-  if (actual.run_id !== pinned.runId || actual.step !== pinned.step || actual.revision !== pinned.revision) {
+  if (actual.run_id !== pinned.runId || actual.step !== pinned.step || actual.revision !== pinned.revision ||
+      (pinned.format !== undefined && actual.format !== pinned.format)) {
     throw new ApiError({ status: 409, code: "tensor_identity_mismatch",
       message: "The response does not match the selected saved model.", hint: "Reopen the saved step and try again." });
   }
@@ -59,7 +60,9 @@ function body({ primary, comparison }: MicroscopeSelectionPair, query: TensorQue
   return { primary: source(primary), comparison: query.array === "weight" && comparison ? source(comparison) : undefined, ...query };
 }
 
-export async function readCatalogue(primary: MicroscopeSelection, signal: AbortSignal) {
+export type CatalogueRead = { catalogue: TensorCatalogue; raw: string };
+
+export async function readCatalogue(primary: MicroscopeSelection, signal: AbortSignal): Promise<CatalogueRead> {
   const raw = await api.postJsonText(`${base}/catalogue`, { primary: source(primary) }, { signal, cache: "no-store" });
   signal.throwIfAborted();
   const catalogue = JSON.parse(raw) as TensorCatalogue;

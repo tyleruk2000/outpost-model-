@@ -84,8 +84,8 @@ type CaptureStatus = Readonly<{
 
 const base = "/api/model-debugger";
 
-function requestSource({ runId, step, revision, confirmPrivate }: MicroscopeSelection) {
-  return { run_id: runId, step, expected_revision: revision, confirm_private: confirmPrivate };
+function requestSource({ runId, step, revision, format, confirmPrivate }: MicroscopeSelection) {
+  return { run_id: runId, step, expected_revision: revision, format, confirm_private: confirmPrivate };
 }
 
 function invalidReply() {

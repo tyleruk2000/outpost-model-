@@ -12,7 +12,7 @@ import { isStalePromptSource, observePrompt, type GeneratePrompt, type ObservePr
   type PromptObservation, type PromptRequest, type PromptView } from "./promptApi";
 import "./prompt.css";
 
-type Kind = PromptView["kind"];
+type Kind = Exclude<PromptView["kind"], "operation">;
 type Result = { kind: "idle" | "working" } | { kind: "failed"; error: unknown } | { kind: "ready"; value: PromptObservation };
 type Retained = Extract<PromptInput, { kind: "ids" }>;
 export interface PromptPlaybackDraft {

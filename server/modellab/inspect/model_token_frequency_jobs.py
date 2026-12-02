@@ -1,6 +1,6 @@
 """Run one protected frequency observation, with an independently verified result claim."""
 from collections.abc import Callable
-from contextlib import AbstractContextManager, ExitStack
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass, field
 from secrets import compare_digest, token_urlsafe
 from threading import Event, Lock, Thread, Timer
@@ -102,6 +102,7 @@ class _Job:
     claim_done: Event | None = None
     timer: Timer | None = None
     expires_at: float | None = None
+    source_use: ExitStack | None = None
     revoked: bool = False
     state: str = "running"
     phase: str = "verifying"
@@ -154,8 +155,9 @@ def _problem(error):
 class FrequencyJobs:
     """Retain one cancellable job and one expiring numeric cache per app."""
 
-    def __init__(self, admit: Admission, *, ttl: float = 300, deadline: float = 30):
+    def __init__(self, admit: Admission, *, protect=lambda _: nullcontext(), ttl: float = 300, deadline: float = 30):
         self._admit = admit
+        self._protect = protect
         self._host = retention_host.current()
         self._ttl = ttl
         self._deadline = deadline
@@ -222,29 +224,32 @@ class FrequencyJobs:
                                         expected_tokens=identity.tokens, check_stop=check_stop, progress=progress)
             return _Counted(identity, counts)
 
-        value = error = None
-        try:
-            with lease:
-                check_stop()
-                value = observe(job.request, measure, check_stop=check_stop)
-                if not isinstance(value, _Counted):
-                    raise _failed()
-                check_stop()
-        except Exception as failure:
-            error = _public_error(failure)
-        with self._lock:
-            job.worker = None
-            if job.revoked:
-                self._retire(job)
-            else:
-                if job.stop.is_set():
-                    job.state = "cancelled"
-                elif error is not None:
-                    job.state, job.error = "failed", _problem(error)
-                    self._forget_matching_cache(job.request)
+        with ExitStack() as source_use:
+            value = error = None
+            try:
+                with lease:
+                    check_stop()
+                    source_use.enter_context(self._protect(job.request))
+                    value = observe(job.request, measure, check_stop=check_stop)
+                    if not isinstance(value, _Counted):
+                        raise _failed()
+                    check_stop()
+            except Exception as failure:
+                error = _public_error(failure)
+            with self._lock:
+                job.worker = None
+                if job.revoked:
+                    self._retire(job)
                 else:
-                    job.state, job.value = "ready", value
-                self._arm_job_expiry(job)
+                    if job.stop.is_set():
+                        job.state = "cancelled"
+                    elif error is not None:
+                        job.state, job.error = "failed", _problem(error)
+                        self._forget_matching_cache(job.request)
+                    else:
+                        job.state, job.value = "ready", value
+                        job.source_use = source_use.pop_all()
+                    self._arm_job_expiry(job)
 
     def status(self, ticket: FrequencyTicket) -> FrequencyStatus:
         """Read only the phase, numeric progress and safe state for this capability."""
@@ -257,6 +262,7 @@ class FrequencyJobs:
             job = self._matching(ticket)
             job.stop.set()
             job.state, job.value, job.error = "cancelled", None, None
+            self._release_source(job)
             self._arm_job_expiry(job)
             return job.status()
 
@@ -304,6 +310,7 @@ class FrequencyJobs:
                     self._retire(job)
                 elif error is not None:
                     job.state, job.value, job.error = "failed", None, _problem(error)
+                    self._release_source(job)
                     self._forget_matching_cache(job.request)
                 elif completed:
                     self._remember(value)
@@ -342,10 +349,17 @@ class FrequencyJobs:
         with self._lock:
             self._retire(job)
 
+    @staticmethod
+    def _release_source(job):
+        if not job.occupied and job.source_use is not None:
+            job.source_use.close()
+            job.source_use = None
+
     def _retire(self, job):
         job.revoked = True
         job.stop.set()
         job.value = job.error = None
+        self._release_source(job)
         if job.timer is not None:
             job.timer.cancel()
             job.timer = None

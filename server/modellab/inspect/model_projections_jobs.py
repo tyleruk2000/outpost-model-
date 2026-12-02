@@ -1,6 +1,7 @@
 """One temporary embedding analysis, with exact cohort checks at publication."""
 
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from hmac import compare_digest
 from math import ceil
@@ -27,6 +28,8 @@ T = TypeVar("T")
 # lifetime. Only these safe messages cross the temporary job boundary.
 _PROBLEMS = {
     "private_training_data": (403, "This model requires private training-data confirmation."),
+    "checkpoint_in_use": (409, "The lab is already using too many saved steps."),
+    "retention_unavailable": (409, "The managed saved steps are unavailable."),
     "checkpoint_changed": (409, "The selected saved revision changed or became unavailable."),
     "checkpoint_not_found": (404, "The selected saved weights could not be opened."),
     "checkpoint_revision_unavailable": (409, "The exact saved revision could not be verified."),
@@ -180,61 +183,64 @@ class ProjectionJobs:
                 check_stop()
                 job.phase = ProjectionProgress(ticket=job.ticket, phase=phase, ordinal=ordinal, total=len(job.request.sources))
 
-        evidence = None
-        problem = None
-        saved_step = None
-        try:
-            observations: list[ObservedEmbedding] = []
-            for index, source in enumerate(job.request.sources):
-                saved_step = source.step
-                reference = source.step == job.request.reference_step
-                progress("reading", index + 1)
-                item = self._provider.read(source, include_pieces=reference, check_stop=check_stop)
-                check_stop()
-                if (not item.source.matches(source) or reference != (item.pieces is not None)
-                        or (observations and not _same_inventory(observations[0], item))
-                        or (item.pieces is not None and (
-                            len(item.pieces) != item.table.vocabulary
-                            or any(piece.id != index for index, piece in enumerate(item.pieces))
-                        ))):
-                    raise LabError("projection_source_mismatch", "The saved embedding identity differs.", status=409)
-                observations.append(item)
-            observed = tuple(observations)
+        with ExitStack() as held:
+            evidence = None
+            problem = None
             saved_step = None
-            consent = job.request.sources[0].confirm_private
-            self._provider.verify(observed, confirm_private=consent)
-            progress("calculating")
-            reference_index = next(index for index, item in enumerate(observed) if item.source.step == job.request.reference_step)
-            projection = project_in_child(tuple(item.table for item in observed), reference_index=reference_index,
-                                          check_stop=check_stop)
-            ref = observed[reference_index]
-            assert ref.pieces is not None
-            receipt = ProjectionReceipt.from_projection(projection, tuple(item.source for item in observed),
-                                                        ref.tokeniser, ref.pieces,
-                                                        shape=(ref.table.vocabulary, ref.table.width))
-            if len(receipt.model_dump_json().encode("utf-8")) > MAX_RECEIPT_BYTES:
-                raise LabError("projection_budget", "The projection receipt is too large.", status=413)
-            check_stop()
-            self._provider.verify(observed, confirm_private=consent)
-            check_stop()
-            evidence = _Evidence(receipt, observed)
-        except Exception as error:
-            problem = _problem(error, job.steps, saved_step)
+            try:
+                check_stop()
+                held.enter_context(self._provider.protect(job.request.sources))
+                observations: list[ObservedEmbedding] = []
+                for index, source in enumerate(job.request.sources):
+                    saved_step = source.step
+                    reference = source.step == job.request.reference_step
+                    progress("reading", index + 1)
+                    item = self._provider.read(source, include_pieces=reference, check_stop=check_stop)
+                    check_stop()
+                    if (not item.source.matches(source) or reference != (item.pieces is not None)
+                            or (observations and not _same_inventory(observations[0], item))
+                            or (item.pieces is not None and (
+                                len(item.pieces) != item.table.vocabulary
+                                or any(piece.id != index for index, piece in enumerate(item.pieces))
+                            ))):
+                        raise LabError("projection_source_mismatch", "The saved embedding identity differs.", status=409)
+                    observations.append(item)
+                observed = tuple(observations)
+                saved_step = None
+                consent = job.request.sources[0].confirm_private
+                self._provider.verify(observed, confirm_private=consent)
+                progress("calculating")
+                reference_index = next(index for index, item in enumerate(observed) if item.source.step == job.request.reference_step)
+                projection = project_in_child(tuple(item.table for item in observed), reference_index=reference_index,
+                                              check_stop=check_stop)
+                ref = observed[reference_index]
+                assert ref.pieces is not None
+                receipt = ProjectionReceipt.from_projection(projection, tuple(item.source for item in observed),
+                                                            ref.tokeniser, ref.pieces,
+                                                            shape=(ref.table.vocabulary, ref.table.width))
+                if len(receipt.model_dump_json().encode("utf-8")) > MAX_RECEIPT_BYTES:
+                    raise LabError("projection_budget", "The projection receipt is too large.", status=413)
+                check_stop()
+                self._provider.verify(observed, confirm_private=consent)
+                check_stop()
+                evidence = _Evidence(receipt, observed)
+            except Exception as error:
+                problem = _problem(error, job.steps, saved_step)
 
-        with self._lock:
-            job.worker = None
-            job.active = False
-            if job.revoked or job.stop.is_set():
-                self._retire(job)
-                return
-            job.evidence = evidence
-            if problem is not None:
-                job.phase = FailedProjection(ticket=job.ticket, error=problem)
-            job.expires = monotonic() + self._ttl
-            timer = Timer(self._ttl, self._expire, args=(job,))
-            job.timer = timer
-            timer.daemon = True
-            timer.start()
+            with self._lock:
+                job.worker = None
+                job.active = False
+                if job.revoked or job.stop.is_set():
+                    self._retire(job)
+                    return
+                job.evidence = evidence
+                if problem is not None:
+                    job.phase = FailedProjection(ticket=job.ticket, error=problem)
+                job.expires = monotonic() + self._ttl
+                timer = Timer(self._ttl, self._expire, args=(job,))
+                job.timer = timer
+                timer.daemon = True
+                timer.start()
 
     def _retire(self, job: _Job) -> None:
         job.revoked = True
@@ -278,25 +284,27 @@ class ProjectionJobs:
 
     def _claim(self, job: _Job, claim: ProjectionClaim, evidence: _Evidence,
                produce: Callable[[_Evidence], T], *, recheck_after: bool) -> T:
-        problem = None
-        try:
-            self._provider.verify(evidence.observed, confirm_private=claim.confirm_private)
-            result = produce(evidence)
-            if recheck_after:
+        with ExitStack() as held:
+            problem = None
+            try:
+                held.enter_context(self._provider.protect(job.request.sources))
                 self._provider.verify(evidence.observed, confirm_private=claim.confirm_private)
-        except Exception as error:
-            problem = _problem(error, job.steps)
-        finally:
-            with self._lock:
-                job.claiming = False
-                if job.revoked:
-                    self._retire(job)
-                self._matching(claim)
-                if problem:
-                    if problem.code != "projection_token_invalid":
+                result = produce(evidence)
+                if recheck_after:
+                    self._provider.verify(evidence.observed, confirm_private=claim.confirm_private)
+            except Exception as error:
+                problem = _problem(error, job.steps)
+            finally:
+                with self._lock:
+                    job.claiming = False
+                    if job.revoked:
                         self._retire(job)
-                    raise ProjectionClaimFailure(problem)
-        return result
+                    self._matching(claim)
+                    if problem:
+                        if problem.code != "projection_token_invalid":
+                            self._retire(job)
+                        raise ProjectionClaimFailure(problem)
+            return result
 
     def status(self, claim: ProjectionClaim) -> ProjectionStatus | bytes:
         with self._lock:

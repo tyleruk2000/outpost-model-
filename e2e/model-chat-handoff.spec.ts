@@ -240,9 +240,31 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   await expect(banner).toContainText("Reply 1 · token 2");
 
   const replyKey = new URL(page.url()).searchParams.get("reply");
+  await architecture.getByRole("button", { name: "Inspect Vocabulary scores" }).press("Enter");
+  const operation = architecture.getByRole("region", { name: "Follow one calculation" });
+  await expect(operation.getByText(/last retained token that led to the recorded reply/)).toBeVisible();
+  await expect(operation.getByRole("textbox", { name: "Input text" })).toHaveCount(0);
+  const candidate = later.events[1]!.sampling_evidence!.sampled_id;
+  await operation.getByRole("spinbutton", { name: "Vocabulary ID" }).fill(String(candidate));
+  expect(posted.filter(call => call.path === "/api/model-prompt/observe")).toHaveLength(4);
+  const operationRead = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/observe"));
+  await operation.getByRole("button", { name: "Calculate this cell" }).press("Enter");
+  const operationResponse = await operationRead;
+  expect(operationResponse.ok(), await operationResponse.text()).toBeTruthy();
+  const calculated: PromptObservation = await operationResponse.json();
+  expect(calculated.input).toMatchObject(laterInput);
+  expect(calculated.primary.evidence).toMatchObject({
+    kind: "operation", view: { operation: "vocabulary_logit", coordinate: candidate },
+    observed: laterNative.logits[candidate], facts: { probability: laterNative.probs[candidate] },
+  });
+  expect(calculated.comparison?.source.step).toBe(3);
+  await expect(operation.getByRole("region", { name: "Calculated operation" })).toBeVisible();
+  await expect(banner).toContainText("Reply 1 · token 2");
+  expect(new URL(page.url()).searchParams.get("reply")).toBe(replyKey);
   await architecture.getByRole("button", { name: "Inspect Embeddings" }).press("Enter");
-  await architecture.getByText("Token lookup", { exact: true }).press("Enter");
-  await architecture.getByRole("link", { name: "Open tok_emb.weight in Saved tensors" }).press("Enter");
+  await architecture.locator("summary", { hasText: /^Token lookup$/ }).press("Enter");
+  const tokenLookup = architecture.locator("summary", { hasText: /^Token lookup$/ }).locator("..");
+  await tokenLookup.getByRole("link", { name: "Open tok_emb.weight in Saved tensors" }).press("Enter");
   expect(new URL(page.url()).searchParams.get("reply")).toBe(replyKey);
   const tensors = page.getByRole("region", { name: "Saved tensors" });
   await tensors.getByRole("button", { name: "Show values" }).press("Enter");
@@ -285,11 +307,13 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   await expect(page.getByRole("heading", { name: "Recorded reply unavailable" })).toBeVisible();
 
   const reads = posted.filter(call => call.path.startsWith("/api/model-"));
-  const exactA = { run_id: run, step: 0, expected_revision: rev, confirm_private: true };
+  const exactA = { run_id: run, step: 0, expected_revision: rev, format: "checkpoint", confirm_private: true };
+  expect(finalReply.first.generation.format).toBe("checkpoint");
   const openA = posted.filter(call => call.path.endsWith("/model-state") && call.body.step === 0);
   expect(openA.length).toBeGreaterThan(3);
-  expect(openA.every(call => call.body.expected_revision === rev && call.body.confirm_private === true)).toBeTruthy();
-  expect(reads.filter(call => call.path === "/api/model-prompt/observe")).toHaveLength(4);
+  expect(openA.every(call => call.body.expected_revision === rev && call.body.format === "checkpoint" && call.body.confirm_private === true)).toBeTruthy();
+  expect(reads.filter(call => call.path === "/api/model-prompt/observe")).toHaveLength(5);
+  for (const call of reads.filter(call => call.path === "/api/model-prompt/observe")) expect(call.body.primary).toEqual(exactA);
   expect(reads.filter(call => call.path.startsWith("/api/model-prompt/")).every(call => call.path.endsWith("/observe"))).toBeTruthy();
   expect(reads.filter(call => call.path.startsWith("/api/model-tensors/")).map(call => call.body.primary)).toContainEqual(exactA);
   expect(reads.find(call => call.path === "/api/model-projections/start")?.body.sources?.[0]).toEqual(exactA);
@@ -297,7 +321,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   expect(posted.filter(call => call.path === "/api/runs")).toHaveLength(0);
   expect(faults).toEqual([]);
   writeFileSync(info.outputPath("chat-handoff-identities.json"), JSON.stringify({
-    firstInput, firstResult, laterInput, paired, attention, activated,
+    firstInput, firstResult, laterInput, paired, attention, activated, calculated,
     recordedNewline: finalReply.events[0], recordedSource: finalReply.first.generation,
   }, null, 2) + "\n");
 });

@@ -96,6 +96,19 @@ class Capture:
     detailed: bool = False
     scaled_scores: list[Tensor] = field(default_factory=list)
     excluded: list[Tensor] = field(default_factory=list)
+    # A single-sequence inspector can retain one head/query row. The detailed
+    # Explore trace leaves this unset and retains its usual complete matrices.
+    selected_attention: tuple[int, int] | None = None
+
+    def attention_values(self, values: Tensor, *, exclusions: bool = False) -> Tensor:
+        """Retain attention scores or the exclusion mask, optionally for one query row."""
+        selected = self.selected_attention
+        if selected is not None:
+            head, query = selected
+            values = values[0, head, query]
+        result = _keep(torch.isneginf(values) if exclusions else values)
+        return result.clone() if selected is not None else result
+
 
 # Per layer, the keys and values computed so far, each (B, H, T_so_far, D).
 #
@@ -218,7 +231,7 @@ class CausalSelfAttention(nn.Module):
         scores = attention_scores(q, k)  # (B, H, T, T_total)
 
         if capture is not None and capture.detailed:
-            capture.scaled_scores.append(_keep(scores))
+            capture.scaled_scores.append(capture.attention_values(scores))
 
         # Break it: without the mask every token can see the tokens after it.
         # The model can learn to read the next token straight from the training text,
@@ -228,7 +241,7 @@ class CausalSelfAttention(nn.Module):
 
         # Softmax turns each row of scores into weights between 0 and 1 that sum to 1.
         if capture is not None and capture.detailed:
-            capture.excluded.append(_keep(torch.isneginf(scores)))
+            capture.excluded.append(capture.attention_values(scores, exclusions=True))
         pattern = F.softmax(scores, dim=-1)  # (B, H, T, T_total) [step: softmax]
 
         # Each token's output is its weighted average of the values. Dropout here

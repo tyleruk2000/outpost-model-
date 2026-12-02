@@ -25,6 +25,15 @@ function setup(selection: MicroscopeSelectionPair | null, routes: Routes = {}) {
 }
 
 describe("architecture panel", () => {
+  it("carries an explicit snapshot through the catalogue read", async () => {
+    const saved = catalogueFixture();
+    const { fetch } = setup({ primary: { ...primary, format: "snapshot" } }, {
+      [endpoint]: { body: { ...saved, manifest: { ...saved.manifest, format: "snapshot" } } },
+    });
+    await screen.findByRole("region", { name: "Architecture map" });
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).primary.format).toBe("snapshot");
+  });
+
   it("only reads the exact catalogue and links to the output table without starting a calculation", async () => {
     const user = userEvent.setup();
     const { fetch, replace } = setup(null);
@@ -64,6 +73,21 @@ describe("architecture panel", () => {
     await user.click(second);
     expect(first.parentElement).toHaveAttribute("open");
     expect(second.parentElement).not.toHaveAttribute("open");
+  });
+
+  it("opens every ancestor and focuses the selected head with its own saved layer", async () => {
+    const user = userEvent.setup();
+    const { fetch } = setup({ primary });
+    const map = await screen.findByRole("region", { name: "Architecture map" });
+    await user.click(within(map).getByRole("button", { name: "Inspect Layer 2" }));
+    await user.click(screen.getByRole("button", { name: "Inspect Attention" }));
+    await user.click(screen.getByRole("button", { name: "Inspect Attention heads" }));
+    await user.click(screen.getByRole("button", { name: "Inspect Head 2" }));
+    const head = screen.getByText("Head 2", { selector: "summary" });
+    expect(head).toHaveFocus();
+    expect(head.parentElement).toHaveAttribute("open");
+    expect(within(head.parentElement!).getByRole("link", { name: "Open blocks.1.attn.qkv.weight in Saved tensors" })).toBeVisible();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the exact link visible with each array's independent native disclosure", async () => {
@@ -147,4 +171,106 @@ describe("architecture panel", () => {
     expect(onReopen).toHaveBeenCalledWith(0);
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
+});
+
+it("rotates a spatial map of the same two-layer catalogue without reading new evidence", async () => {
+  const user = userEvent.setup();
+  const { fetch } = setup({ primary }, { [endpoint]: { body: catalogueFixture({ n_layer: 2 }) } });
+  const map = await screen.findByRole("region", { name: "Architecture map" });
+  await user.click(within(map).getByRole("button", { name: "Inspect Layer 2" }));
+  await user.click(screen.getByRole("button", { name: "3D view" }));
+  const diagram = screen.getByRole("img", { name: "Three-dimensional architecture" });
+  const vertices = () => [...diagram.querySelectorAll("polygon")].map(face => face.getAttribute("points"));
+  const initial = vertices();
+  expect(initial.length).toBeGreaterThan(12);
+  await user.click(screen.getByRole("button", { name: "Rotate right" }));
+  expect(vertices()).not.toEqual(initial);
+  await user.click(screen.getByRole("button", { name: "Reset camera" }));
+  expect(vertices()).toEqual(initial);
+  await user.click(screen.getByRole("button", { name: "Fit map" }));
+  await user.click(screen.getByRole("button", { name: "Inspect Attention" }));
+  expect(screen.getByText("Attention", { selector: "summary" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "2D view" }));
+  expect(screen.getByRole("region", { name: "Architecture map" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Inspect Layer 2" })).toHaveAttribute("aria-pressed", "true");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+function operationFixture() {
+  const catalogue = catalogueFixture();
+  return {
+    version: 1, mode: "cpu_eval_uncached", dtype: "float32",
+    input: { kind: "text", ids: [1, 1], pieces: [
+      { id: 1, text: "a", kind: "piece", bytes_hex: null },
+      { id: 1, text: "a", kind: "piece", bytes_hex: null },
+    ], first: 0, total: 2, position: 0, absolute_position: 0, inspector_crop: 0 },
+    primary: { source: catalogue.manifest, embedding: { token: [], position: null, combined: [] }, evidence: {
+      kind: "operation", view: { kind: "operation", operation: "vocabulary_logit", coordinate: 1, start: 0 },
+      state: "active", observed: 0.75, reconstructed: 0.75000003,
+      facts: { probability: 0.14, vocabulary_size: 12, row_maximum: 1, shifted_denominator: 4 },
+      terms: [{ index: 0, left: 1, right: 0.5, contribution: 0.5 }], omitted_count: 39, omitted_contribution: 0.25000003,
+      weight: { name: "tok_emb.weight", row: 1, column: 0 }, bias: null, attention_weights: null,
+    } }, comparison: null, candidates: null,
+  };
+}
+
+async function chooseOccurrence(user: ReturnType<typeof userEvent.setup>) {
+  const map = await screen.findByRole("region", { name: "Architecture map" });
+  await user.click(within(map).getByRole("button", { name: "Inspect Vocabulary scores" }));
+  await user.type(screen.getByRole("textbox", { name: "Input text" }), "aa");
+  await user.type(screen.getByRole("spinbutton", { name: "Position in the retained input" }), "0");
+  await user.clear(screen.getByRole("spinbutton", { name: "Vocabulary ID" }));
+  await user.type(screen.getByRole("spinbutton", { name: "Vocabulary ID" }), "1");
+}
+
+const observe = "POST /api/model-prompt/observe";
+
+it("calculates a selected occurrence explicitly and explains the native cell and omitted operands", async () => {
+  const user = userEvent.setup();
+  const { fetch } = setup({ primary }, { [observe]: { body: operationFixture() } });
+  await chooseOccurrence(user);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Calculate this cell" }));
+  expect(await screen.findByText("Observed FP32 output")).toBeVisible();
+  expect(screen.getByText("0.75", { exact: true })).toBeVisible();
+  expect(screen.getByText(/39 unshown terms/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open saved weight at row 1 · column 0" })).toBeVisible();
+  expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toMatchObject({
+    input: { kind: "text", text: "aa" }, position: 0,
+    view: { kind: "operation", operation: "vocabulary_logit", coordinate: 1, start: 0 },
+  });
+});
+
+it.each(["coordinate", "occurrence"] as const)("refuses a receipt for a different %s", async mismatch => {
+  const user = userEvent.setup();
+  const receipt = operationFixture();
+  if (mismatch === "coordinate") receipt.primary.evidence.view.coordinate = 0;
+  else receipt.input.position = receipt.input.absolute_position = 1;
+  const { onReopen } = setup({ primary }, { [observe]: { body: receipt } });
+  await chooseOccurrence(user);
+  await user.click(screen.getByRole("button", { name: "Calculate this cell" }));
+  expect(await screen.findByText("The operation receipt does not match the requested cell and input.")).toBeVisible();
+  expect(screen.queryByText("Observed FP32 output")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Reopen step 0" }));
+  expect(onReopen).toHaveBeenCalledWith(0);
+});
+
+it("discards an in-flight receipt after an operation edit or a source refusal", async () => {
+  const user = userEvent.setup();
+  let finish!: (result: { body: unknown }) => void;
+  let sent: AbortSignal | null | undefined;
+  const delayed = new Promise<{ body: unknown }>(done => { finish = done; });
+  const { replace } = setup({ primary }, { [observe]: init => { sent = init?.signal; return delayed; } });
+  await chooseOccurrence(user);
+  await user.click(screen.getByRole("button", { name: "Calculate this cell" }));
+  expect(sent?.aborted).toBe(false);
+  await user.clear(screen.getByRole("spinbutton", { name: "Vocabulary ID" }));
+  expect(sent?.aborted).toBe(true);
+  await user.type(screen.getByRole("spinbutton", { name: "Vocabulary ID" }), "1");
+  await user.click(screen.getByRole("button", { name: "Calculate this cell" }));
+  expect(sent?.aborted).toBe(false);
+  replace(null);
+  expect(sent?.aborted).toBe(true);
+  await act(() => finish({ body: operationFixture() }));
+  expect(screen.queryByText("Observed FP32 output")).not.toBeInTheDocument();
 });

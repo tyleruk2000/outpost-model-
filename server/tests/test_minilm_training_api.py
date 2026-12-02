@@ -133,6 +133,38 @@ def test_pinned_model_trains_through_ordinary_train_and_runs(lab, monkeypatch):
         assert (wrong_view.status_code, wrong_view.json()["error"]["code"]) == (400, "ability_unavailable")
     generate = lab.client.post("/api/generate", json={"run_id": run_id, "step": 2, "text": "Hello"})
     assert (generate.status_code, generate.json()["error"]["code"]) == (400, "ability_unavailable")
+    if os.getenv("MODELLAB_MINILM_TEST_EXPORT") == "1":
+        setup = lab.client.get(root + "/onnx/setup")
+        assert setup.json()["configured"] is True
+        path = root + f"/onnx/runs/{run_id}/steps/1/compare"
+        missing = lab.client.post(path, json={**selection, "per_channel": True, "reuse_only": True})
+        assert (missing.status_code, missing.json()["error"]["code"]) == (404, "minilm_export_missing")
+        converted = lab.client.post(path, json={**selection, "per_channel": True})
+        assert converted.status_code == 200, converted.text
+        result = converted.json()
+        assert result["revision"] == tuned["revision"] and result["per_channel"] is True
+        assert result["q8_case_count"] == 47 and result["quantised_matmuls"] == 36
+        assert result["initializers"]["word_table_bytes"] == 46_881_792
+        assert result["initializers"]["int8_bytes"] == 10_616_832
+        artifact = lab.data_dir / result["folder"]
+        assert (artifact / "graphs" / result["id"] / "model.q8.onnx").is_file()
+        monkeypatch.setenv("MODELLAB_MINILM_EXPORT_PYTHON", str(lab.data_dir / "absent-tool"))
+        assert lab.client.get(root + "/onnx/setup").json()["configured"] is False
+        reopened = lab.client.post(path, json={**selection, "per_channel": True, "reuse_only": True})
+        assert reopened.status_code == 200 and reopened.json() == result
+        native = artifact / "graphs" / result["id"] / "native-checks.json"
+        original = native.read_bytes()
+        changed = native.with_name("replacement.json")
+        changed.write_bytes(original.replace(b"46881792", b"46881793"))
+        assert changed.read_bytes() != original
+        changed.replace(native)
+        mismatched = lab.client.post(path, json={**selection, "per_channel": True, "reuse_only": True})
+        assert (mismatched.status_code, mismatched.json()["error"]["code"]) == (409, "minilm_export_artifact")
+        native.write_bytes(original)
+        (artifact / "evidence" / "q8-worker.json").unlink()
+        partial = lab.client.post(path, json={**selection, "per_channel": True})
+        assert (partial.status_code, partial.json()["error"]["code"]) == (409, "minilm_export_artifact")
+        print("Pinned ordinary export verdict", result["passed"], result["q8_failures"], result["q8_min_cosine"])
 
 
 def test_setup_is_passive_and_explicit_verification_reports_missing_runtime(lab, tmp_path, monkeypatch):

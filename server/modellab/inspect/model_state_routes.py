@@ -1,13 +1,18 @@
 """Prompt-free metadata for an explicitly selected saved model."""
+from typing import Annotated
+
 from fastapi import APIRouter, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from modellab.retention_host import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import ClientDisconnect
 
 from modellab.errors import LabError
-from modellab.inspect.checkpoint import Manifest, Source, StateRequest, admission
-from modellab.inspect.checkpoint_frames import MAX_FRAMES_REQUEST_BYTES, Frames, FramesRequest, inventory
+from modellab.inspect.checkpoint import Manifest, Source, StateRequest, admission, verify_browser_source
+from modellab.inspect.checkpoint_frames import MAX_FRAMES_REQUEST_BYTES, Frames, FramesRequest, SavedFormat, inventory
+
+from modellab.training import retention_browser
 
 
 class ModelStateRoute(APIRoute):
@@ -72,3 +77,52 @@ async def model_frames(run_id: str, body: FramesRequest, request: Request) -> Fr
 
 
 router.include_router(frames_router)
+
+
+_Capability = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{32}$")]
+
+
+class ProtectionSelection(StateRequest):
+    tab: _Capability
+    format: SavedFormat
+    expected_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class BrowserTab(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+    tab: _Capability
+
+
+class AcquireProtection(BrowserTab):
+    receipts: list[_Capability] = Field(min_length=1, max_length=retention_browser.MAX_PER_TAB)
+    confirm_private: bool = False
+
+
+class ReleaseProtection(BrowserTab):
+    lease: _Capability
+
+
+class RenewProtection(ReleaseProtection):
+    confirm_private: bool = False
+
+
+@router.post("/api/runs/{run_id}/model-state/protection-receipt")
+async def protection_receipt(run_id: str, body: ProtectionSelection, request: Request):
+    source = StateRequest(step=body.step, format=body.format, expected_revision=body.expected_revision,
+                          expected_frame=body.expected_frame, confirm_private=body.confirm_private)
+    return await run_in_threadpool(verify_browser_source, request.app.state.data_dir, Source(run_id, source), body.tab)
+
+
+@router.post("/api/saved-source-protection/acquire")
+def acquire_protection(body: AcquireProtection, request: Request):
+    return retention_browser.acquire(request.app.state.data_dir, body.tab, body.receipts, body.confirm_private)
+
+
+@router.post("/api/saved-source-protection/renew")
+def renew_protection(body: RenewProtection, request: Request):
+    return retention_browser.renew(request.app.state.data_dir, body.tab, body.lease, body.confirm_private)
+
+
+@router.post("/api/saved-source-protection/release")
+def release_protection(body: ReleaseProtection, request: Request):
+    return retention_browser.release(request.app.state.data_dir, body.tab, body.lease)

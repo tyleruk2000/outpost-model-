@@ -1337,11 +1337,14 @@ export interface Neighbour {
 
 // ---------------------------------------------------------------- generation and chat
 
+export type SavedModelFormat = "checkpoint" | "snapshot";
+
 /** Options shared by generation and chat: `chat/routes.py` `GenerateOptions`. */
 export interface GenerateOptions {
   confirm_private?: boolean;
   run_id: string;
   step?: number | null;
+  format?: SavedModelFormat;
   /** 1 to 500; 100 if left out. */
   max_new_tokens?: number;
   temperature?: number;
@@ -1412,6 +1415,7 @@ export interface ReplyGeneration {
   run_id: string;
   step: number | null;
   revision: string | null;
+  format?: SavedModelFormat;
   /** Identifies which implementation generated this reply, independently of today's catalogue. */
   native_gpt?: boolean;
   temperature: number;

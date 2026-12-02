@@ -265,3 +265,167 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
     writeFileSync(proof, JSON.stringify({ run: run.id, native: frames, catalogueReads }, null, 2) + "\n");
     await info.attach("architecture-native-evidence", { path: proof, contentType: "application/json" });
   });
+
+test("follows a single saved occurrence through spatial attention, one exact weight and back", async ({ page, request }, info) => {
+  const run = await train(request, false);
+  const data = assertDisposableDataDir(process.env.MODELLAB_E2E_DATA);
+  const path = resolve(data, "runs", run.id, "checkpoints", "step_3.pt");
+  const digest = () => execFileSync("shasum", ["-a", "256", path], { encoding: "utf8" }).split(" ")[0];
+  const initialFile = digest();
+  const reads: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("request", outgoing => {
+    const path = new URL(outgoing.url()).pathname;
+    if (/^\/api\/(model-prompt|model-tensors)\//.test(path)) reads.push(path);
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/runs/${run.id}`);
+  const checkpoints = page.getByRole("table", { name: "Checkpoints" });
+  await expect(checkpoints.getByRole("link", { name: "Open architecture at step 0" })).toHaveAttribute(
+    "href", `/microscope?run=${run.id}&step=0&view=architecture`);
+  await page.goto(`/explore?run=${run.id}&step=3`);
+  await page.getByRole("link", { name: "Open model architecture" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Private architecture" })).toBeVisible();
+  expect(reads).toEqual([]);
+  await page.getByRole("checkbox", { name: "Use this private model" }).press("Space");
+  const panel = page.getByRole("region", { name: "Model architecture", exact: true });
+  await panel.getByRole("button", { name: "3D view", exact: true }).press("Enter");
+  const spatial = panel.getByRole("img", { name: "Three-dimensional architecture" });
+  const points = () => spatial.locator("polygon").evaluateAll(faces => faces.map(face => face.getAttribute("points")));
+  const initial = await points();
+  await spatial.press("ArrowRight");
+  expect(await points()).not.toEqual(initial);
+  await panel.getByRole("button", { name: "Reset camera" }).press("Enter");
+  expect(await points()).toEqual(initial);
+  const expand = panel.getByRole("button", { name: "Expand map" });
+  await expand.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Expanded architecture map" });
+  await expect(dialog.getByRole("img", { name: "Three-dimensional architecture" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(expand).toBeFocused();
+  await panel.getByRole("button", { name: "Inspect Layer 2" }).press("Enter");
+  await panel.getByRole("button", { name: "Inspect Attention", exact: true }).press("Enter");
+  await panel.getByRole("button", { name: "Inspect Attention heads", exact: true }).press("Enter");
+  await panel.getByRole("button", { name: "Inspect Head 2", exact: true }).press("Enter");
+  await expect(panel.getByText("Head 2", { exact: true }).and(panel.locator("summary"))).toBeFocused();
+  await panel.getByRole("combobox", { name: "Operation", exact: true }).selectOption("attention_softmax");
+  await panel.getByRole("textbox", { name: "Input text" }).fill("a".repeat(70));
+  await panel.getByRole("checkbox", { name: /take the last 64 tokens/ }).check();
+  await panel.getByRole("spinbutton", { name: "Position in the retained input" }).fill("2");
+  await panel.getByRole("spinbutton", { name: "Key position" }).fill("3");
+  expect(reads).toEqual(["/api/model-tensors/catalogue"]);
+  const calculate = async () => {
+    const response = page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/model-prompt/observe");
+    await panel.getByRole("button", { name: "Calculate this cell" }).press("Enter");
+    const reply = await response;
+    expect(reply.ok(), await reply.text()).toBeTruthy();
+    const result = await reply.json();
+    await expect(panel.getByRole("region", { name: "Calculated operation" })).toBeVisible();
+    return result;
+  };
+  const mask = await calculate();
+  expect(mask.input).toMatchObject({ first: 6, total: 70, position: 2, absolute_position: 8 });
+  expect(new Set(mask.input.ids).size).toBe(1);
+  expect(mask.primary.evidence).toMatchObject({
+    view: { operation: "attention_softmax", layer: 1, head: 1, key: 3 },
+    state: "masked", observed: 0, reconstructed: 0, facts: { permitted_keys: 3 },
+  });
+  expect(mask.primary.evidence.attention_weights.slice(3)).toEqual(Array(61).fill(0));
+  await expect(panel.getByText(/the first 6 original positions/i)).toBeVisible();
+  await expect(panel.getByText(/the mask excludes it from the softmax sum/i)).toBeVisible();
+  expect(reads).toHaveLength(2);
+
+  await panel.getByRole("button", { name: "Inspect Layer 2" }).press("Enter");
+  await panel.getByRole("button", { name: "Inspect Attention", exact: true }).press("Enter");
+  await panel.getByRole("button", { name: "Inspect Query, key and value projection", exact: true }).press("Enter");
+  const calculation = panel.getByRole("region", { name: "Follow one calculation" });
+  await expect(calculation.getByText("Using the same 64 retained token IDs.", { exact: false })).toBeVisible();
+  await calculation.getByRole("spinbutton", { name: "Head index" }).fill("1");
+  await calculation.getByRole("spinbutton", { name: "Output feature index" }).fill("4");
+  const dot = await calculate();
+  const { observed, reconstructed, terms, omitted_contribution: omitted, omitted_count: omittedCount, weight, facts } = dot.primary.evidence;
+  expect(dot.input).toMatchObject({ first: 6, total: 70, position: 2, absolute_position: 8 });
+  expect(dot.input.ids).toEqual(mask.input.ids);
+  expect(weight).toEqual({ name: "blocks.1.attn.qkv.weight", row: 36, column: 0 });
+  expect(terms.length).toBe(32);
+  expect(omittedCount).toBe(32);
+  expect(terms.reduce((sum: number, term: { contribution: number }) => sum + term.contribution, 0) + omitted + facts.bias)
+    .toBeCloseTo(reconstructed, 12);
+  expect(observed).toBeCloseTo(reconstructed, 5);
+  const oracle = JSON.parse(execFileSync(resolve("../server/.venv/bin/python"), ["-c", [
+    "import json, os, sys, torch",
+    "sys.path.insert(0, os.path.abspath('../server'))",
+    "from modellab.model.gpt import GPT",
+    "from modellab.training.loop import model_config",
+    "saved = torch.load(sys.argv[1], map_location='cpu', weights_only=True)",
+    "build = saved['config']",
+    "torch.set_num_threads(1)",
+    "model = GPT(model_config(build, build['vocab_size'])).eval()",
+    "model.load_state_dict(saved['model'])",
+    "out = {}",
+    "qkv = model.blocks[1].attn.qkv",
+    "def observe(_, args, result):",
+    "    out.update(observed=result[0,2,36].item(), input=args[0][0,2,:].tolist(), weights=qkv.weight[36].tolist())",
+    "with torch.inference_mode():",
+    "    handle = qkv.register_forward_hook(observe)",
+    "    model(torch.tensor([json.loads(sys.argv[2])]))",
+    "    handle.remove()",
+    "print(json.dumps(out))",
+  ].join("\n"), path, JSON.stringify(dot.input.ids)], { encoding: "utf8" }));
+  expect(observed).toEqual(oracle.observed);
+  expect(terms.map((term: { left: number; right: number }) => [term.left, term.right]))
+    .toEqual(oracle.input.slice(0, 32).map((value: number, index: number) => [value, oracle.weights[index]]));
+  const diagramScreenshot = info.outputPath("architecture-exact-spatial-1440.png");
+  await panel.locator(".architecture-map").screenshot({ path: diagramScreenshot, animations: "disabled",
+    style: ".shell__header { position: static !important; visibility: hidden !important; }" });
+  await info.attach("architecture-exact-spatial-1440", { path: diagramScreenshot, contentType: "image/png" });
+  const operationScreenshot = info.outputPath("architecture-exact-operation-1440.png");
+  await calculation.screenshot({ path: operationScreenshot, animations: "disabled",
+    style: ".shell__header { position: static !important; visibility: hidden !important; }" });
+  await info.attach("architecture-exact-operation-1440", { path: operationScreenshot, contentType: "image/png" });
+
+  for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
+    await calculation.locator("summary", { hasText: /^Exact operands$/ }).press("Enter");
+    await calculation.locator("summary", { hasText: /^Exact source and receipt$/ }).press("Enter");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await calculation.locator("summary", { hasText: /^Exact source and receipt$/ }).press("Enter");
+    await calculation.locator("summary", { hasText: /^Exact operands$/ }).press("Enter");
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const cell = calculation.getByRole("link", { name: "Open saved weight at row 36 · column 0" });
+  await cell.press("Enter");
+  await expect(page.getByRole("spinbutton", { name: "Start row" })).toHaveValue("36");
+  await expect(page.getByRole("spinbutton", { name: "Start column" })).toHaveValue("0");
+  expect(reads).toEqual(["/api/model-tensors/catalogue", "/api/model-prompt/observe", "/api/model-prompt/observe"]);
+  const windowResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/api/model-tensors/window");
+  await page.getByRole("button", { name: "Show values" }).press("Enter");
+  const window: TensorWindow = await (await windowResponse).json();
+  expect(window.name).toBe(weight.name);
+  expect(window.window).toMatchObject({ row: 36, column: 0 });
+  expect(window.primary.values[0]).toBe(oracle.weights[0]);
+  await page.getByRole("link", { name: "Return to the calculated operation" }).press("Enter");
+  await expect(panel.locator("summary", { hasText: /^Query, key and value projection$/ })).toBeFocused();
+  await expect(calculation.getByText("Observed FP32 output")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "3D view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await calculation.getByRole("link", { name: "Open the prompt inspector" }).press("Enter");
+  await expect(page.getByRole("spinbutton", { name: "Token position" })).toHaveValue("2");
+  expect(reads).toEqual(["/api/model-tensors/catalogue", "/api/model-prompt/observe", "/api/model-prompt/observe", "/api/model-tensors/window"]);
+  const views = page.getByRole("navigation", { name: "Microscope views" });
+  await views.getByRole("link", { name: "Architecture", exact: true }).press("Enter");
+  await expect(calculation.getByText("Observed FP32 output")).toBeVisible();
+  await page.getByRole("combobox", { name: "Saved step" }).selectOption("0");
+  await expect(calculation.getByText("Using the same 64 retained token IDs.", { exact: false })).toBeVisible();
+  await expect(calculation.getByRole("spinbutton", { name: "Position in the retained input" })).toHaveValue("2");
+  await expect(calculation.getByRole("spinbutton", { name: "Head index" })).toHaveValue("1");
+  await expect(calculation.getByText("Observed FP32 output")).toHaveCount(0);
+  expect(reads.slice(4)).toEqual(["/api/model-tensors/catalogue"]);
+  expect(digest()).toBe(initialFile);
+  expect(pageErrors).toEqual([]);
+  const evidence = info.outputPath("architecture-operation-proof.json");
+  writeFileSync(evidence, JSON.stringify({ mask, dot, oracle, window, initialFile, reads }, null, 2) + "\n");
+  await info.attach("architecture-operation-proof", { path: evidence, contentType: "application/json" });
+});

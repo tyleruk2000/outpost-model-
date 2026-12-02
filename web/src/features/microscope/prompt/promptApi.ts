@@ -5,9 +5,51 @@ import type { MicroscopeSelection, MicroscopeSelectionPair } from "../selection"
 export type PromptInput = { kind: "text"; text: string } | {
   kind: "ids"; ids: readonly number[]; tokeniser_sha256: string; supplied_window?: { first: number; total: number };
 };
+export type Operation =
+  | "token_lookup" | "position_lookup" | "embedding_sum" | "attention_norm" | "qkv_projection"
+  | "attention_score" | "attention_mask" | "attention_softmax" | "attention_mix" | "attention_projection"
+  | "attention_residual" | "mlp_norm" | "mlp_expand" | "gelu" | "mlp_project" | "mlp_residual"
+  | "final_norm" | "vocabulary_logit";
+
+export interface OperationView {
+  kind: "operation";
+  operation: Operation;
+  layer?: number;
+  head?: number;
+  key?: number;
+  coordinate?: number;
+  part?: "query" | "key" | "value";
+  start?: number;
+}
+export interface SavedWeightCell {
+  name: string;
+  row: number;
+  column: number;
+}
+export interface OperationTerm {
+  index: number;
+  left: number | null;
+  right: number | null;
+  contribution: number | null;
+}
+export interface OperationEvidence {
+  kind: "operation";
+  view: OperationView;
+  state: "active" | "pass-through" | "disabled" | "replace" | "masked";
+  observed: number | null;
+  reconstructed: number | null;
+  facts: Record<string, number>;
+  terms: OperationTerm[];
+  omitted_count: number;
+  omitted_contribution: number | null;
+  weight: SavedWeightCell | null;
+  bias: SavedWeightCell | null;
+  attention_weights: number[] | null;
+}
+
 export type PromptView = { kind: "prediction" } | { kind: "attention"; layer: number; head: number } | {
   kind: "activations"; layer: number; feature_start?: number; feature_count?: number;
-};
+} | OperationView;
 export interface PromptRequest {
   input: PromptInput;
   position: number | null;
@@ -92,7 +134,7 @@ export interface ActivationEvidence {
 export interface EvidenceArm {
   source: PromptSource;
   embedding: EmbeddingEvidence;
-  evidence: PredictionEvidence | AttentionEvidence | ActivationEvidence;
+  evidence: PredictionEvidence | AttentionEvidence | ActivationEvidence | OperationEvidence;
 }
 export interface PromptObservation {
   version: 1;
@@ -121,11 +163,12 @@ export function isStalePromptSource(error: unknown): boolean {
 }
 
 function exact(source: MicroscopeSelection) {
-  return { run_id: source.runId, step: source.step, expected_revision: source.revision, confirm_private: source.confirmPrivate };
+  return { run_id: source.runId, step: source.step, expected_revision: source.revision, format: source.format, confirm_private: source.confirmPrivate };
 }
 
 function same(source: PromptSource | undefined, expected: MicroscopeSelection) {
-  return source?.run_id === expected.runId && source.step === expected.step && source.revision === expected.revision;
+  return source?.run_id === expected.runId && source.step === expected.step && source.revision === expected.revision &&
+    (expected.format === undefined || source.format === expected.format);
 }
 
 function parseResponse<T>(raw: string): T | null {
@@ -141,6 +184,52 @@ function identityMismatch(message: string) {
     hint: "Reopen the selected saved steps and calculate again." });
 }
 
+function exactOperation(arm: EvidenceArm, wanted: OperationView, length: number): boolean {
+  const row = arm.evidence;
+  if (row.kind !== "operation" || !row.view || Object.keys(row.view).length !== Object.keys(wanted).length ||
+      Object.entries(wanted).some(([key, value]) => row.view[key as keyof OperationView] !== value)) return false;
+  const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+  const optional = (value: unknown) => value === null || finite(value);
+  const coordinate = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+  const cell = (value: SavedWeightCell | null) => value === null ||
+    (value && typeof value.name === "string" && coordinate(value.row) && coordinate(value.column));
+  const includesAttention = ["attention_mask", "attention_softmax", "attention_mix"].includes(wanted.operation);
+  const actualAttention = includesAttention
+    ? Array.isArray(row.attention_weights) && row.attention_weights.length === length && row.attention_weights.every(finite)
+    : row.attention_weights === null;
+  return actualAttention && (wanted.key === undefined || wanted.key < length) &&
+    ["active", "pass-through", "disabled", "replace", "masked"].includes(row.state) &&
+    optional(row.observed) && optional(row.reconstructed) && optional(row.omitted_contribution) &&
+    coordinate(row.omitted_count) && row.facts !== null && typeof row.facts === "object" && !Array.isArray(row.facts) &&
+    Object.values(row.facts).every(finite) && Array.isArray(row.terms) && row.terms.length <= 32 &&
+    row.terms.every((term, i) => term?.index === (wanted.start ?? 0) + i &&
+      optional(term.left) && optional(term.right) && optional(term.contribution)) && cell(row.weight) && cell(row.bias);
+}
+
+function exactOperationInput(result: PromptObservation, body: PromptRequest) {
+  const returned = result.input;
+  const vocabulary = result.primary.source.architecture?.vocab_size;
+  if (!Number.isSafeInteger(vocabulary) || !returned || returned.kind !== body.input.kind || !Array.isArray(returned.ids) ||
+      returned.ids.length < 1 || returned.ids.length > 128 || !Array.isArray(returned.pieces) ||
+      returned.pieces.length !== returned.ids.length ||
+      !returned.ids.every((id, index) => Number.isSafeInteger(id) && id >= 0 &&
+        id < vocabulary && returned.pieces[index]?.id === id && typeof returned.pieces[index]?.text === "string") ||
+      !Number.isSafeInteger(returned.first) || returned.first < 0 || !Number.isSafeInteger(returned.total) ||
+      !Number.isSafeInteger(returned.inspector_crop) || returned.inspector_crop < 0 ||
+      returned.total !== returned.first + returned.ids.length ||
+      returned.position !== (body.position ?? returned.ids.length - 1) || returned.position >= returned.ids.length ||
+      returned.absolute_position !== returned.first + returned.position ||
+      (body.window_policy === "require_fit" && returned.inspector_crop !== 0)) return false;
+  if (body.input.kind === "text") return returned.first === returned.inspector_crop;
+  const known = body.input;
+  const window = known.supplied_window ?? { first: 0, total: known.ids.length };
+  return returned.first === window.first + returned.inspector_crop && returned.total === window.total &&
+    returned.ids.length + returned.inspector_crop === known.ids.length &&
+    returned.ids.every((id, i) => id === known.ids[i + returned.inspector_crop]) &&
+    result.primary.source.tokeniser?.sha256 === known.tokeniser_sha256 &&
+    (!result.comparison || result.comparison.source.tokeniser?.sha256 === known.tokeniser_sha256);
+}
+
 export const observePrompt: ObservePrompt = async (pair, body, signal) => {
   const raw = await api.postJsonText("/api/model-prompt/observe", {
     ...body,
@@ -154,6 +243,11 @@ export const observePrompt: ObservePrompt = async (pair, body, signal) => {
       !same(result.primary?.source, pair.primary) || !comparison ||
       (result.comparison && result.comparison.evidence?.kind !== body.view.kind)) {
     throw identityMismatch("The readout could not be verified against the saved selection.");
+  }
+  if (body.view.kind === "operation" && (result.dtype !== "float32" ||
+      !exactOperationInput(result, body) || !exactOperation(result.primary, body.view, result.input.ids.length) ||
+      (result.comparison && !exactOperation(result.comparison, body.view, result.input.ids.length)))) {
+    throw identityMismatch("The operation receipt does not match the requested cell and input.");
   }
   return result;
 };

@@ -27,6 +27,7 @@ from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
 from modellab.downloads import service as downloads
 from modellab.embeddings import minilm_routes, routes as embeddings_routes
+from modellab.embeddings import export_routes as onnx_routes
 from modellab.embeddings.optional import active_session_count, start_local_sessions, stop_local_sessions
 from modellab.embeddings import scratch_routes
 from modellab.knowledge import routes as knowledge_routes
@@ -347,6 +348,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(ngram_routes.router)
     app.include_router(embeddings_routes.router)
     app.include_router(minilm_routes.router)
+    app.include_router(onnx_routes.router)
     app.include_router(scratch_routes.router)
     app.include_router(knowledge_routes.router)
     app.include_router(tiny_router)

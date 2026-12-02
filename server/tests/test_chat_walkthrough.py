@@ -113,7 +113,7 @@ def test_real_chat_token_reconstructs_its_own_truncated_window_and_draw(trained_
     prompt, first, done = stream[0], stream[1], stream[-1]
     record = prompt["generation"]
     assert record["run_id"] == run["id"] and record["step"] in run["checkpoints"]
-    assert record["native_gpt"] is True
+    assert record["native_gpt"] is True and record["format"] == "checkpoint"
     assert record["seed"] == 1 and record["temperature"] == 0.8 and record["top_k"] == 5
     assert prompt["dropped"] > 0
     draw = first["sampling_evidence"]

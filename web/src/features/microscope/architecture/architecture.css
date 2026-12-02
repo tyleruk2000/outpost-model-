@@ -331,3 +331,124 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.architecture-spatial-map {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-block-size: 28rem;
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  touch-action: none;
+  cursor: grab;
+}
+
+.architecture-spatial-map__connection {
+  stroke: var(--line-control-on-wash);
+  stroke-width: 1.5;
+}
+
+.architecture-spatial-map__face {
+  fill: var(--surface-raised);
+  stroke: var(--line-control-on-wash);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+
+.architecture-spatial-map__face[data-face="1"] {
+  fill: var(--surface-hover);
+}
+
+.architecture-spatial-map__face[data-face="2"] {
+  fill: var(--surface-panel);
+}
+
+.architecture-spatial-map__face[data-selected="true"] {
+  fill: var(--accent-wash);
+  stroke: var(--accent-ink);
+  stroke-width: 2;
+}
+
+.architecture-spatial-map__face:is([data-state="off"], [data-state="unused"], [data-state="pass-through"]) {
+  stroke-dasharray: 3 2;
+}
+
+.architecture-spatial-map text {
+  fill: var(--ink-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.architecture-map__tools button[aria-pressed="true"] {
+  border-color: var(--accent-ink);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.architecture-operation,
+.architecture-operation__form,
+.architecture-operation__receipt,
+.architecture-operation__arm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.architecture-operation {
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.architecture-operation h4 {
+  margin-block: 0 var(--space-1);
+  font-size: var(--text-md);
+}
+
+.architecture-operation__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+}
+
+.architecture-operation__fields .field__input {
+  min-inline-size: 0;
+}
+
+.architecture-operation__flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.architecture-operation__flow span {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.architecture-operation__flow span:nth-child(2) {
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+}
+
+.architecture-operation__flow span:not(:first-child)::before {
+  content: "→ ";
+}
+
+.architecture-operation__arm {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.architecture-operation__arm pre {
+  overflow: auto;
+  max-block-size: 20rem;
+  margin: var(--space-2);
+}

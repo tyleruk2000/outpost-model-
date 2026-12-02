@@ -58,6 +58,14 @@ function observed(paired: boolean) {
 }
 
 describe("saved tensor panel", () => {
+  it("carries an explicit snapshot through the catalogue read", async () => {
+    const { fetch } = setup({ primary: { ...primary, format: "snapshot" } }, {
+      [`POST ${base}/catalogue`]: { body: { ...catalogue, manifest: { ...catalogue.manifest, format: "snapshot" } } },
+    });
+    await screen.findByRole("button", { name: "Show values" });
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).primary.format).toBe("snapshot");
+  });
+
   it("waits for a verified selection, then preserves native aliases and the exact original seed", async () => {
     const user = userEvent.setup();
     const { fetch, rerender } = setup(null);

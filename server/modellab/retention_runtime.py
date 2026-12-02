@@ -120,6 +120,30 @@ def reader_folder(data_dir, *parts):
 
 
 @contextmanager
+def source_folder(data_dir, *parts):
+    """Use the actual catalogue of an external reader or an active host operation."""
+    from modellab.retention_host import current
+
+    if _reader(_root_name(data_dir)) is not None:
+        with reader_folder(data_dir, *parts) as opened:
+            yield opened
+    elif host := current(data_dir):
+        with host.folder(*parts) as opened:
+            yield opened
+    else:
+        yield None
+
+
+def source_identity(data_dir):
+    """Identify the physical catalogue of a current bounded saved-source read."""
+    with source_folder(data_dir) as opened:
+        if opened is not None:
+            node = opened.stat()
+            return node.st_dev, node.st_ino
+    return None
+
+
+@contextmanager
 def external_read(data_dir, *, host_owned=False):
     """Hold a shared lease from before source selection through final validation."""
     root = _root_name(data_dir)

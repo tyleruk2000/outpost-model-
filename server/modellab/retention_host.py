@@ -2,7 +2,7 @@
 import asyncio
 import os
 import threading
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from contextvars import ContextVar
 
 from starlette.concurrency import run_in_threadpool as _run_in_threadpool
@@ -26,6 +26,7 @@ class _Work:
 
     def __init__(self, host):
         self.host = host
+        self.resources = ExitStack()
 
     @contextmanager
     def activate(self):
@@ -61,6 +62,17 @@ class Host:
         except (admission.AdmissionUnavailable, OSError) as error:
             raise _unavailable() from error
 
+    @contextmanager
+    def folder(self, *parts):
+        """Open children of the physically elected catalogue for an active operation."""
+        self.verify()
+        folder = self._lease._domain.root
+        with ExitStack() as children:
+            for part in parts:
+                folder = children.enter_context(folder.folder(part))
+            yield folder
+        self.verify()
+
     def exclusive(self):
         """Obtain exclusive external-reader admission for one maintenance operation."""
         return _admit(self.root, lambda _: self._lease.exclusive())
@@ -92,8 +104,11 @@ class Host:
                 return
             self._work.remove(work)
             release = self._closed and not self._work
-        if release:
-            self._lease.close()
+        try:
+            work.resources.close()
+        finally:
+            if release:
+                self._lease.close()
 
     @contextmanager
     def active(self):
@@ -198,6 +213,15 @@ def current(data_dir=None):
     if data_dir is not None and work.host.root != _root_name(data_dir):
         return None
     return work.host
+
+
+def keep_for_work(host, close):
+    """Release one in-process resource when the actual admitted operation returns."""
+    work = _active.get()
+    with host._lock:
+        if host._pid != os.getpid() or work not in host._work:
+            raise _closed()
+        work.resources.callback(close)
 
 
 def start_thread(thread, *, host=_INHERIT):

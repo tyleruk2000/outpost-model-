@@ -1,5 +1,6 @@
 """Check projection publication against an injected source authority."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from threading import Event
 from time import monotonic, sleep
 
@@ -31,6 +32,9 @@ class Provider:
         self.read_gate = None
         self.verify_gate = None
         self.inside = Event()
+
+    def protect(self, sources):
+        return nullcontext()
 
     def read(self, source: ExactSource, *, include_pieces, check_stop):
         self.reads.append((source, include_pieces))

@@ -473,9 +473,9 @@ The second programme works from exported numbers with the lab stopped.
 ### Open the actual model structure
 
 **Model microscope → Architecture** draws the selected saved model's components
-and connections. Zoom, pan or expand the map, then open a component to learn its
-purpose, input/output sizes and weight arrays. Its links open the corresponding
-named array in Saved tensors. A component list provides the same access by keyboard.
+and connections. Choose 2D or rotate the 3D map, then open a component to see its
+purpose, input and output sizes, and weight arrays. The boxes use diagram
+coordinates. The component list provides the same access by keyboard.
 
 ![A real saved model with two transformer layers, two heads per layer and its verified parameter counts](docs/screenshots/model-architecture-dark.png)
 
@@ -484,8 +484,16 @@ representation and 106,240 unique parameters. Its parameter arrays occupy
 424,960 bytes; running or training it needs additional memory. Help beside those
 figures explains the difference. Shared arrays count once. Other saved builds
 show their own layer count and switches, including stored arrays that are unused
-when a branch is disabled. The map describes structure; prompt-specific values
-are calculated separately.
+when a branch is disabled.
+
+Choose an operation, a token occurrence and an output coordinate, then select
+**Calculate this cell**. The receipt shows the model's observed FP32 value and
+the reconstruction from its actual operands. It accounts for unshown terms and
+links to the matching saved weight coordinate. Dropout passes through during
+this evaluation. A recorded Chat reply keeps its original sampled choice.
+
+[3D architecture with layer 2 selected](docs/screenshots/model-architecture-spatial.png) ·
+[A query projection for “Three red boats turn slowly.” with measured operands](docs/screenshots/model-architecture-operation.png).
 
 Follow [the architecture and numerical inspection guide](docs/inspect-model-numbers.md#start-with-the-architecture-map)
 for definitions and a terminal command that prints the same saved build and
@@ -617,10 +625,12 @@ its rank. A changed score does not by itself establish better search.
 
 **Save FP32 inference export** writes a separate local copy of the tuned model
 and its file identities. Keep the full checkpoint if you want to continue
-training. The unchanged Outpost worker's ONNX/q8 export and compatibility checks
-remain in progress; an FP32 export is not yet that deployment package.
-Read the [adaptation guide](docs/embedding-training.md#adapt-the-pinned-minilm-encoder)
-and [offline setup and terminal commands](examples/embeddings/minilm/README.md).
+training. **Check the exported encoder in the worker** writes two ONNX graphs
+and measures them using a private offline copy of the unchanged Outpost worker.
+The fixed checks show the file sizes, vector agreement and score changes on the
+same saved question. An export can pass the numeric checks and still change the
+order of close passages. Read the [adaptation and export guide](docs/embedding-training.md#check-the-exported-encoder-in-the-worker)
+and [offline setup and terminal commands](examples/embeddings/minilm/README.md#export-to-onnx-and-check-the-unchanged-worker).
 
 ![MiniLM's inspection guide connects word pieces, six layers, averaging and search, explaining why each stage exists](docs/screenshots/minilm-search-vector.png)
 

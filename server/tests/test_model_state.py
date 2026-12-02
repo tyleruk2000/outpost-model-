@@ -590,3 +590,33 @@ def test_pinned_oversized_source_is_unverifiable_before_read(fixture, monkeypatc
     for step, expected in ((0, previously_admitted), (24, chat_only)):
         error(read_fixture(fixture, step=step, expected_revision=expected), 409, "checkpoint_revision_unavailable")
         error(read_fixture(fixture, step=step), 413, "checkpoint_too_large")
+
+
+def test_explicit_snapshot_keeps_its_revision_when_a_full_save_appears(fixture):
+    lab, run_id = fixture
+    store = RunStore(lab.data_dir)
+    step = 12
+    full = path_for(fixture, step)
+    snapshot = store.snapshot_path(run_id, step)
+    snapshot.parent.mkdir(exist_ok=True)
+    saved = payload(fixture, step)
+    for key in ("optimiser", "batch_rng", "cpu_rng", "training_rng"):
+        saved.pop(key, None)
+    torch.save(saved, snapshot)
+    hidden_full = full.with_suffix(".original")
+    full.rename(hidden_full)
+    snapshot_view = read_fixture(fixture, step=step).json()
+    assert snapshot_view["format"] == "snapshot"
+    hidden_full.rename(full)
+
+    qualified = read_fixture(fixture, step=step, format="snapshot", expected_revision=snapshot_view["revision"])
+    assert qualified.status_code == 200, qualified.text
+    assert qualified.json() == snapshot_view
+    assert qualified.json()["file_bytes"] == snapshot.stat().st_size
+    ordinary = read_fixture(fixture, step=step).json()
+    assert ordinary["format"] == "checkpoint" and ordinary["revision"] != snapshot_view["revision"]
+    error(read_fixture(fixture, step=step, expected_revision=snapshot_view["revision"]), 409, "checkpoint_changed")
+    error(manifest(lab, run_id, step=step, format="snapshot"), 403, "private_training_data")
+    snapshot.unlink()
+    error(read_fixture(fixture, step=step, format="snapshot", expected_revision=snapshot_view["revision"]),
+          409, "checkpoint_changed")

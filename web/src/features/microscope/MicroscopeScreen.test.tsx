@@ -577,7 +577,7 @@ it("keeps an embedding row pinned when the tensor catalogue reports a stale revi
   expect(router.state.location.search).toBe(`?run=${id}&step=0&view=tensors&tensor=tok_emb.weight`);
   const sent = fetch.mock.calls.find(([path]) => path === "/api/model-tensors/catalogue");
   expect(JSON.parse(String(sent?.[1]?.body)).primary).toEqual({
-    run_id: id, step: 0, expected_revision: revision(0), confirm_private: false,
+    run_id: id, step: 0, format: "checkpoint", expected_revision: revision(0), confirm_private: false,
   });
 
   reopen = true;
@@ -847,3 +847,21 @@ it("presents the same verified save in all reading modes without another model-s
   expect(count()).toBe(before);
   expect(screen.getByRole("link",{name:/open a verified training example/i})).toHaveAttribute("href",`/learn/follow?run=${id}&step=3`);
 });
+
+it("keeps playing an explicitly pinned snapshot when a full save also occupies that step", async () => {
+  const user = userEvent.setup();
+  const requests: Array<ReturnType<typeof body> & { format?: string }> = [];
+  const stamp = "b".repeat(64);
+  setup(`${route}&step=0`, [run({ checkpoints: [0, 3, 6] })], init => {
+    const request = body(init);
+    requests.push(request);
+    return { body: saved(request.step) };
+  }, { [`POST /api/runs/${id}/model-frames`]: {
+    body: { run_id: id, frames: [0, 3, 6].map(step => ({ step, format: step === 3 ? "snapshot" : "checkpoint", stamp })) },
+  } });
+  const play = await screen.findByRole("button", { name: "Play saved steps" });
+  await waitFor(() => expect(play).toBeEnabled());
+  await user.click(play);
+  await waitFor(() => expect(requests.some(request => request.step === 3 && request.format === "snapshot")).toBe(true));
+  expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" }, { timeout: 4300 })).toBeVisible();
+}, 6000);

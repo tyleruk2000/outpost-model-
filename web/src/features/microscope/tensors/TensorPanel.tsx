@@ -10,7 +10,8 @@ import { microscopeSearch } from "../paths";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { TensorReadout, type TensorCell } from "./TensorReadout";
 import { downloadWindow, readCatalogue, readWindow, type ExportFormat, type TensorArray,
-  type TensorCatalogue, type TensorInfo, type TensorQuery, type TensorWindow } from "./tensorApi";
+  type CatalogueRead, type TensorCatalogue, type TensorInfo, type TensorQuery, type TensorWindow } from "./tensorApi";
+import type { SavedWeightCell } from "../prompt/promptApi";
 import "./tensors.css";
 
 const PAGE_SIZE = 24;
@@ -21,6 +22,8 @@ export type TensorWindowDraft = Readonly<{ name: string; row: string; column: st
 type PanelActions = {
   onReopen: (step: number) => void; onPrivateRefusal?: (value: true) => void;
   requestedTensor?: string; requestedRow?: number;
+  requestedCell?: SavedWeightCell;
+  catalogueDraft?: RefObject<CatalogueRead | undefined>;
   playbackDraft?: RefObject<TensorWindowDraft | undefined>;
   onDeadline?: (deadline: number) => void;
   generation?: number;
@@ -102,18 +105,18 @@ function TensorFacts({ tensor }: { tensor: TensorInfo }) {
 
 const steps = [4, 8, 16, 32];
 
-function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requestedRow, playbackDraft, onDeadline }: PanelProps & {
+function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requestedRow, requestedCell, playbackDraft, onDeadline }: PanelProps & {
   catalogue: TensorCatalogue; first: TensorInfo;
 }) {
   const candidate = playbackDraft?.current;
   const source = JSON.stringify([pair.primary, pair.comparison]);
-  const remembered = requestedRow === undefined && candidate?.name === first.name &&
+  const remembered = requestedRow === undefined && requestedCell === undefined && candidate?.name === first.name &&
     (candidate.expires === undefined || candidate.expires > Date.now()) ? candidate : undefined;
   const exact = remembered?.source === source ? remembered : undefined;
   const [expires] = useState(() => remembered?.expires ?? Date.now() + 15 * 60_000);
   const [tensor, setTensor] = useState(first);
-  const [row, setRow] = useState(remembered?.row ?? String(requestedRow ?? 0));
-  const [column, setColumn] = useState(remembered?.column ?? "0");
+  const [row, setRow] = useState(remembered?.row ?? String(requestedCell?.row ?? requestedRow ?? 0));
+  const [column, setColumn] = useState(remembered?.column ?? String(requestedCell?.column ?? 0));
   const [size, setSize] = useState<number | "row">(remembered?.size ?? (requestedRow === undefined ? 8 : "row"));
   const [array, setArray] = useState<TensorArray>(exact?.array ?? "weight");
   const [result, setResult] = useState<TensorWindow | undefined>(exact?.result);
@@ -314,14 +317,14 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
   </>;
 }
 
-function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor, requestedRow, playbackDraft, onDeadline, generation }: PanelProps) {
+function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor, requestedRow, requestedCell, catalogueDraft, playbackDraft, onDeadline, generation }: PanelProps) {
   const [address] = useSearchParams();
   const reply = readChatHandoffKey(address);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ catalogue: TensorCatalogue; raw: string }>();
+  const [result, setResult] = useState<CatalogueRead>();
   const [error, setError] = useState<unknown>();
   const [forgetDraft, setForgetDraft] = useState(false);
-  const { runId, step, revision, confirmPrivate } = pair.primary;
+  const { runId, step, revision, format, confirmPrivate } = pair.primary;
   const { authorise } = pair;
   usePlaybackReadiness(error ? "failed" : result ? "ready" : "pending");
 
@@ -332,8 +335,11 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
     void Promise.resolve().then(async () => {
       if (!canReadSavedEvidence(authorise, signal)) return;
       try {
-        const observed = await readCatalogue({ runId, step, revision, confirmPrivate }, signal);
-        if (canReadSavedEvidence(authorise, signal)) setResult(observed);
+        const observed = catalogueDraft?.current ?? await readCatalogue({ runId, step, revision, format, confirmPrivate }, signal);
+        if (canReadSavedEvidence(authorise, signal)) {
+          if (catalogueDraft) catalogueDraft.current = observed;
+          setResult(observed);
+        }
       } catch (caught) {
         if (canReadSavedEvidence(authorise, signal)) {
           handlePrivateRefusal(caught, onPrivateRefusal);
@@ -342,9 +348,10 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
       }
     });
     return () => controller.abort();
-  }, [attempt, runId, step, revision, confirmPrivate, onPrivateRefusal, authorise]);
+  }, [attempt, runId, step, revision, format, confirmPrivate, onPrivateRefusal, authorise, catalogueDraft]);
 
   function retry() {
+    if (catalogueDraft) catalogueDraft.current = undefined;
     setError(undefined);
     setAttempt(old => old + 1);
   }
@@ -372,8 +379,15 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
       || first.shape[1]! > 1024)) {
     return <Empty title="Requested tensor row unavailable" hint="Choose another verified row of the saved token table." />;
   }
+  const cellMatches = requestedCell?.name === first.name && Number.isSafeInteger(requestedCell.row) &&
+    requestedCell.row >= 0 && requestedCell.row < (first.shape.length === 2 ? first.shape[0]! : 1) &&
+    Number.isSafeInteger(requestedCell.column) && requestedCell.column >= 0 &&
+    requestedCell.column < (first.shape.at(-1) ?? 1);
+  const returnPath = microscopeSearch({ runId, step, compare: pair.comparison?.step, view: "architecture", reply });
   return <>
-    <Windows key={generation} catalogue={result.catalogue} first={first} pair={pair} requestedRow={requestedRow}
+    {requestedCell && !cellMatches && <p role="status">The exact operand coordinate is unavailable in this saved array.</p>}
+    {requestedCell && <Link to={`/microscope?${returnPath}`} replace={reply !== null}>Return to the calculated operation</Link>}
+    <Windows key={generation} catalogue={result.catalogue} first={first} pair={pair} requestedRow={requestedRow} requestedCell={cellMatches ? requestedCell : undefined}
       onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} playbackDraft={playbackDraft} onDeadline={onDeadline} />
     <details className="tensor-detail">
       <summary>Safe saved metadata</summary>
@@ -386,7 +400,7 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
 export function TensorPanel(actions: PanelActions) {
   const id = useId();
   const pair = useMicroscopeSelection();
-  const key = pair && JSON.stringify([pair.primary, pair.comparison, actions.requestedTensor, actions.requestedRow]);
+  const key = pair && JSON.stringify([pair.primary, pair.comparison, actions.requestedTensor, actions.requestedRow, actions.requestedCell]);
   return <section className="tensor-panel" aria-labelledby={id}>
     <div>
       <h2 id={id}>Saved tensors</h2>

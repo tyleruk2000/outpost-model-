@@ -391,6 +391,10 @@ def _verify_export(folder, result, receipt):
 @router.post("/runs/{run_id}/steps/{step}/export")
 def export_saved(request: Request, run_id: str, step: SavedStep, body: SavedSelection) -> dict:
     """Save a checked FP32 inference export in the lab's private managed data directory."""
+    return _export_for_step(request, run_id, step, body)
+
+
+def _export_for_step(request, run_id, step, body, *, reuse=False):
     store, run, settings, evidence, receipt = _selection(request, run_id, step, body)
     if step == 0:
         raise LabError("minilm_no_update", "Choose a MiniLM checkpoint saved after an update.", status=409)
@@ -416,11 +420,18 @@ def export_saved(request: Request, run_id: str, step: SavedStep, body: SavedSele
                     except FileExistsError:
                         pass
                     with data.folder("minilm-exports") as destination:
-                        tuned.rename_exclusive(export_id, destination, export_id)
-                        with destination.folder(export_id) as published:
-                            if not os.path.samestat(staged.stat(), published.stat()):
-                                raise _bad_artifact()
-                        destination.fsync(strict=True)
+                        try:
+                            tuned.rename_exclusive(export_id, destination, export_id)
+                        except FileExistsError:
+                            if not reuse:
+                                raise
+                            with destination.folder(export_id) as existing:
+                                _verify_export(existing, result, receipt)
+                        else:
+                            with destination.folder(export_id) as published:
+                                if not os.path.samestat(staged.stat(), published.stat()):
+                                    raise _bad_artifact()
+                            destination.fsync(strict=True)
         except FileExistsError:
             raise LabError("minilm_export_exists", "This exact MiniLM inference export is already saved.", status=409) from None
         except (OSError, ValueError):

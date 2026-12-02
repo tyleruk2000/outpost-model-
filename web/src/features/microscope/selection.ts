@@ -1,10 +1,12 @@
 import { createContext, useContext } from "react";
+import type { SavedModelFormat } from "../../api/types";
 
-/** Pass all four fields when asking for evidence from a verified saved model. */
+/** A verified saved model and its explicit format when that format was pinned. */
 export type MicroscopeSelection = Readonly<{
   runId: string;
   step: number;
   revision: string;
+  format?: SavedModelFormat;
   confirmPrivate: boolean;
 }>;
 

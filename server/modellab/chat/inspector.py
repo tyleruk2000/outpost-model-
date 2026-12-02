@@ -3,6 +3,7 @@ import hashlib
 import json
 from contextlib import contextmanager
 from threading import BoundedSemaphore
+from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
@@ -33,14 +34,18 @@ def revision(adapter):
 
 def generation_record(adapter, options):
     """The effective request and saved inputs for this reply; a plugin may expose fewer internals."""
-    return dict(run_id=options.run_id, step=getattr(adapter, "checkpoint_step", options.step), revision=revision(adapter),
-                seed=options.seed, temperature=options.temperature, top_k=options.top_k, use_cache=options.use_cache,
-                max_new_tokens=options.max_new_tokens, forced=options.forced, native_gpt=isinstance(adapter, GPTAdapter))
+    receipt = dict(run_id=options.run_id, step=getattr(adapter, "checkpoint_step", options.step), revision=revision(adapter),
+                   seed=options.seed, temperature=options.temperature, top_k=options.top_k, use_cache=options.use_cache,
+                   max_new_tokens=options.max_new_tokens, forced=options.forced, native_gpt=isinstance(adapter, GPTAdapter))
+    if getattr(adapter, "checkpoint_format", None) is not None:
+        receipt["format"] = adapter.checkpoint_format
+    return receipt
 
 
 class ChatTrace(BaseModel):
     run_id: str
     step: int = Field(ge=0)
+    format: Literal["checkpoint", "snapshot"] | None = None
     revision: str = Field(pattern="^[a-f0-9]{64}$")
     ids: list[int] = Field(min_length=1, max_length=1024)
     head: int = Field(default=0, ge=0)
@@ -57,7 +62,13 @@ def verified_chat_input(body: ChatTrace, request: Request):
         require_private_training_confirmation(run.config)
     if run.kind != "gpt":
         raise LabError("ability_unavailable", "This model does not expose the local GPT calculation.", status=409)
-    adapter = read_step(store, run, body.step, "cpu", require_settled=True)
+    options = {"format": body.format} if body.format is not None else {}
+    try:
+        adapter = read_step(store, run, body.step, "cpu", require_settled=True, **options)
+    except (FileNotFoundError, LabError) as error:
+        if body.format is not None and (isinstance(error, FileNotFoundError) or error.code == "checkpoint_not_found"):
+            raise _changed() from error
+        raise
     require_ability(adapter, "walkthrough")
     if not isinstance(adapter, GPTAdapter):
         raise LabError("ability_unavailable", "This model does not expose the local GPT calculation.", status=409)
@@ -66,7 +77,7 @@ def verified_chat_input(body: ChatTrace, request: Request):
         if not body.confirm_private:
             require_private_training_confirmation(current_run.config)
         try:
-            with store.open_step(current_run, body.step, require_settled=True) as saved:
+            with store.open_step(current_run, body.step, require_settled=True, **options) as saved:
                 current = step_file_version(saved.stat())
         except FileNotFoundError:
             current = None

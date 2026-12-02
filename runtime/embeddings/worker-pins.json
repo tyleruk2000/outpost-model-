@@ -1,0 +1,192 @@
+{
+  "node": {
+    "arch": "arm64",
+    "platform": "darwin",
+    "sha256": "d46c780e48aa829a1c349f90f223acbd5306551d2350d8fd67491ffd16099f13",
+    "version": "26.13.1"
+  },
+  "outpost_source_revision": "ddee6baf25e923bf90b41a313a6de29c37dd9138",
+  "packages": {
+    "@huggingface/tokenizers": {
+      "bytes": 360962,
+      "licence": "Apache-2.0",
+      "sha256": "4039c1863d4a9330a10877614d141fe24bd2ab1fc3dae576f060552a3e6f5af3",
+      "version": "0.2.0"
+    },
+    "@protobufjs/aspromise": {
+      "bytes": 9055,
+      "licence": "BSD-3-Clause",
+      "sha256": "65c73fda2ea16a9305d05e1309427e5c83343029963c3e195c83613ad88da165",
+      "version": "1.1.2"
+    },
+    "@protobufjs/base64": {
+      "bytes": 9224,
+      "licence": "BSD-3-Clause",
+      "sha256": "de9e73ee130cbd29be7258d1b13c2f4b19dc4adaa4542f8b23c00b8ba295abd3",
+      "version": "1.1.2"
+    },
+    "@protobufjs/codegen": {
+      "bytes": 9749,
+      "licence": "BSD-3-Clause",
+      "sha256": "45ea1b58a833d5fa50b42dde5d8d3cce6fc735a50b88905fc1f43cc96ec18da1",
+      "version": "2.0.5"
+    },
+    "@protobufjs/eventemitter": {
+      "bytes": 10310,
+      "licence": "BSD-3-Clause",
+      "sha256": "754c434fb0a419be56200c372c5233ec05a7da5934bce312022d2744fc271ddc",
+      "version": "1.1.1"
+    },
+    "@protobufjs/fetch": {
+      "bytes": 14872,
+      "licence": "BSD-3-Clause",
+      "sha256": "8d7401af93aba1504a83888df9b738be63b16324c37acdcbd459888a9a92c180",
+      "version": "1.1.1"
+    },
+    "@protobufjs/float": {
+      "bytes": 26968,
+      "licence": "BSD-3-Clause",
+      "sha256": "3b77abfe4ea8ddb67daf2fec9a2a49635a61efa51a38ad5bf4bb843c5f341a0b",
+      "version": "1.0.2"
+    },
+    "@protobufjs/path": {
+      "bytes": 7770,
+      "licence": "BSD-3-Clause",
+      "sha256": "1384e74ea53eb08e0059ca712a6883b44a62793d808c67f73d21d4845a5acca2",
+      "version": "1.1.2"
+    },
+    "@protobufjs/pool": {
+      "bytes": 6249,
+      "licence": "BSD-3-Clause",
+      "sha256": "f69335025ff0aa434b200f52fc1aba9e74f80ae7540ac991fa2067b33058abb2",
+      "version": "1.1.0"
+    },
+    "@protobufjs/utf8": {
+      "bytes": 42558,
+      "licence": "BSD-3-Clause",
+      "sha256": "6ba4c70bcee2f8784bfa7e357457a56dafd460013d68be6bc31721cc064a2f56",
+      "version": "1.1.2"
+    },
+    "@types/node": {
+      "bytes": 2586357,
+      "licence": "MIT",
+      "sha256": "5db80be446d519cd06bbe0c821a2787c886b0ff04d2f603955483b029b226461",
+      "version": "26.6.6"
+    },
+    "flatbuffers": {
+      "bytes": 288122,
+      "licence": "Apache-2.0",
+      "sha256": "dc2db7c06f782a7afb8756e806cd3d2b5bcff6dfdb2d329d27e1134df0277458",
+      "version": "25.9.23"
+    },
+    "guid-typescript": {
+      "bytes": 4549,
+      "licence": "ISC",
+      "sha256": "d8f7d55b8da8f6952c3b30314e317444405726f73d861edf299b1098c4bab528",
+      "version": "1.0.9"
+    },
+    "long": {
+      "bytes": 139458,
+      "licence": "Apache-2.0",
+      "sha256": "d0ab38d50e11d0dbb02c75158c67818e6f980bd76f1a55112553076f91eda784",
+      "version": "5.3.2"
+    },
+    "onnxruntime-common": {
+      "bytes": 616136,
+      "licence": "MIT",
+      "sha256": "9dd0f01813f88a826d64bb0699e7a4b60e120c20298fa567dab220c974d0ea63",
+      "version": "1.31.1"
+    },
+    "onnxruntime-web": {
+      "bytes": 150622959,
+      "licence": "MIT",
+      "sha256": "c5357025847454a084a272dea4029d850602b12b9fb309f724a1b5665bfe894e",
+      "version": "1.31.1"
+    },
+    "platform": {
+      "bytes": 47052,
+      "licence": "MIT",
+      "sha256": "9541ee25c6ceb9fa390c825097b0bc3c90e7a7b62bac614c32c66225dbe6cd68",
+      "version": "1.3.6"
+    },
+    "protobufjs": {
+      "bytes": 3053104,
+      "licence": "BSD-3-Clause",
+      "sha256": "7946d385540e96c4be9438a7b83cd0de0098a477f45c7b9560b3f4d82091f04c",
+      "version": "7.6.6"
+    },
+    "undici-types": {
+      "bytes": 120779,
+      "licence": "MIT",
+      "sha256": "149ea7f6445d13c6c6efd512c029972283f0982a2530674c1677e8337e5d40dd",
+      "version": "8.9.0"
+    }
+  },
+  "reference": {
+    "dimensions": 384,
+    "files": {
+      "model": {
+        "bytes": 22972370,
+        "path": "onnx/model_quantized.onnx",
+        "sha256": "afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1"
+      },
+      "tokenizer": {
+        "bytes": 711661,
+        "path": "tokenizer.json",
+        "sha256": "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"
+      },
+      "tokenizerConfig": {
+        "bytes": 366,
+        "path": "tokenizer_config.json",
+        "sha256": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"
+      }
+    },
+    "languages": "English",
+    "licence": "Apache-2.0",
+    "longText": "consecutive stretches, mean by length",
+    "madeBy": "The Sentence Transformers project (sentence-transformers/all-MiniLM-L6-v2), converted to ONNX and quantised to 8 bits for Transformers.js (Xenova/all-MiniLM-L6-v2)",
+    "maxTokens": 256,
+    "name": "all-MiniLM-L6-v2",
+    "pooling": "mean",
+    "source": {
+      "baseModel": "sentence-transformers/all-MiniLM-L6-v2",
+      "host": "huggingface.co",
+      "repository": "Xenova/all-MiniLM-L6-v2",
+      "revision": "751bff37182d3f1213fa05d7196b954e230abad9"
+    },
+    "variant": "q8"
+  },
+  "source": {
+    "built-in-model.json": {
+      "bytes": 1141,
+      "sha256": "dda6d4f57f0993a4d79d4e7af1da9c619247827d811d245812ca3114d7832f5a"
+    },
+    "built-in-model.ts": {
+      "bytes": 6296,
+      "sha256": "31e1feeb3d9013ce7c09d346068c41ce0322ff025a50e248868ae8372af992ca"
+    },
+    "embed-types.ts": {
+      "bytes": 1330,
+      "sha256": "95d36b27f41099de82a5284487683863d0214c024e4a5b34a05d83fce8ea8671"
+    },
+    "embed.worker.ts": {
+      "bytes": 9184,
+      "sha256": "67361f92e93a4af450e93f3b5cdafc6f469212b945b97f5455b851149246e078"
+    },
+    "stretches.ts": {
+      "bytes": 1783,
+      "sha256": "e3b0faa1f1a9133b7c863242d83d382e1ae4979abceb0c913c197e17c4901d6f"
+    }
+  },
+  "version": 1,
+  "wasm": {
+    "ort-wasm-simd-threaded.mjs": {
+      "bytes": 24738,
+      "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"
+    },
+    "ort-wasm-simd-threaded.wasm": {
+      "bytes": 14848852,
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+    }
+  }
+}

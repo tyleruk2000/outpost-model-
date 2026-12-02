@@ -85,6 +85,13 @@ The same source and IDs remain selected when you change depth or move between
 stages. Selecting a new token needs a new corresponding calculation; the lab
 cannot query the live state of a discarded temporary capture.
 
+For an independently saved GPT, open **Model microscope → Architecture** and
+choose the layer or head you want to inspect in the 2D or 3D map. Follow one
+input through a [saved operation](inspect-model-numbers.md#calculate-one-saved-operation),
+then open its exact saved weight coordinate. This CPU evaluation has fixed
+weights and dropout off. The Tiny lesson above preserves the original
+pre-update operands from its teaching run.
+
 This lesson lasts fifteen minutes in the current tab and ends on reload or
 **Clear lesson**. It does not write private text or weights into URLs or browser
 storage. Saved datasets and checkpoints remain. A changed file, revoked access

@@ -10,9 +10,10 @@ import threading
 import weakref
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import ExitStack
 from pathlib import Path
 
-from modellab import retention_runtime
+from modellab import retention_host, retention_runtime, storage
 from modellab.config import pick_device
 from modellab.errors import LabError
 from modellab.kinds.base import ModelAdapter, ModelKind
@@ -129,12 +130,13 @@ def _load(kind: ModelKind, run: RunInfo, saved: SavedStep, data_dir: Path, devic
         raise
 
 
-def _verify_managed_load(store, run, step, saved, version, catalogue, adapter):
+def _verify_managed_load(store, run, step, saved, version, catalogue, adapter, options):
     from modellab.kinds.gpt_kind import GPTAdapter
     from modellab.training.loop import step_file_version
 
-    with store.open_step(run, step) as current:
-        if (retention_runtime.reader_identity(store.root.parent) != catalogue
+    current_run = store.get_for_inspection(run.id)
+    with store.open_step(current_run, step, **options) as current:
+        if (current_run.kind != run.kind or retention_runtime.source_identity(store.root.parent) != catalogue
                 or current.path != saved.path
                 or step_file_version(current.stat()) != version
                 or step_file_version(saved.stat()) != version
@@ -144,7 +146,8 @@ def _verify_managed_load(store, run, step, saved, version, catalogue, adapter):
 
 
 def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=False,
-              on_cache: Callable[[bool], None] | None = None, require_settled: bool = False) -> ModelAdapter:
+              on_cache: Callable[[bool], None] | None = None, require_settled: bool = False,
+              format=None) -> ModelAdapter:
     """Use the selected step's verified file throughout the kind load, including on retries."""
     kind = get(run.kind)
     if kind.id == "minilm":
@@ -155,13 +158,22 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
         from modellab.training.embedding_saved import require_privacy
         require_privacy(run, False)
         cached = False
-    catalogue = retention_runtime.reader_identity(store.root.parent)
+    data_dir = store.root.parent
+    catalogue = retention_runtime.reader_identity(data_dir)
+    if catalogue is None and kind.id == "gpt":
+        catalogue = retention_runtime.source_identity(data_dir)
+    options = {"require_settled": require_settled}
+    if format is not None:
+        options["format"] = format
     for attempt in (1, 2):
-        with store.open_step(run, step, require_settled=require_settled) as saved:
-            version = None
-            if catalogue is not None:
-                from modellab.training.loop import step_file_version
-                version = step_file_version(saved.stat())
+        with ExitStack() as held:
+            with storage.transfer_lock:
+                saved = held.enter_context(store.open_step(run, step, **options))
+                version = None
+                selected_format = format or ("checkpoint" if step in run.checkpoints else "snapshot")
+                if catalogue is not None:
+                    from modellab.training.loop import step_file_version
+                    version = step_file_version(saved.stat())
             key = (run.id, saved.path, device, version, catalogue)
             if cached:
                 with _adapters_lock:
@@ -170,14 +182,14 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
                         _adapters.move_to_end(key)
                 if existing is not None:
                     if catalogue is not None:
-                        _verify_managed_load(store, run, step, saved, version, catalogue, existing)
+                        _verify_managed_load(store, run, step, saved, version, catalogue, existing, options)
                     if on_cache is not None:
                         on_cache(True)
                     return existing
             try:
                 adapter = _load(kind, run, saved, store.root.parent, device)
             except FileNotFoundError as error:
-                with store.open_step(run, step, require_settled=require_settled) as current:
+                with store.open_step(run, step, **options) as current:
                     if attempt == 1 and current.path != saved.path:
                         continue
                     if current.file is not None or current.path.is_file():
@@ -186,7 +198,11 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
                                f"The checkpoint of run {run.id} at step {step} was removed while it was being opened.",
                                "Choose one of the run's saved checkpoints.", status=404) from error
             if catalogue is not None:
-                _verify_managed_load(store, run, step, saved, version, catalogue, adapter)
+                _verify_managed_load(store, run, step, saved, version, catalogue, adapter, options)
+            if kind.id == "gpt":
+                from modellab.kinds.gpt_kind import GPTAdapter
+                if isinstance(adapter, GPTAdapter):
+                    adapter.checkpoint_format = selected_format
             if cached:
                 with _adapters_lock:
                     _adapters[key] = adapter
@@ -198,7 +214,7 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
 
 
 def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu", *,
-                 on_cache: Callable[[bool], None] | None = None, host_owned: bool = False) -> ModelAdapter:
+                 on_cache: Callable[[bool], None] | None = None, host_owned: bool = False, format=None) -> ModelAdapter:
     """Load the checkpoint or snapshot of `run_id` at `step` (the latest of either if
     None) with its kind's loader.
 
@@ -209,30 +225,32 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
     with `host_owned`. Without that exact active host, ordinary external admission applies.
     """
     with retention_runtime.external_read(data_dir, host_owned=host_owned):
-        return _load_adapter(data_dir, run_id, step, device, on_cache=on_cache)
+        return _load_adapter(data_dir, run_id, step, device, on_cache=on_cache, format=format)
 
 
-def _load_adapter(data_dir, run_id, step, device, *, on_cache):
+def _load_adapter(data_dir, run_id, step, device, *, on_cache, format):
     # Resolved first, so "auto" and the device it stands for share one cache entry.
     device = pick_device(None if device in (None, "auto") else device)
     store = RunStore(data_dir)
     # Only the steps are needed, not what the folder holds on disk.
-    run = store.get(run_id, measure=False)
+    run = (store.get_for_inspection(run_id) if retention_host.current(data_dir) is not None
+           else store.get(run_id, measure=False))
     # Exploring needs only the weights, which a snapshot holds as well as a checkpoint.
+    available = {"checkpoint": run.checkpoints, "snapshot": run.snapshots}.get(format, run.steps_available)
     if step is None:
-        if not run.steps_available:
+        if not available:
             raise LabError(
                 "checkpoint_not_found",
                 f"The run {run_id} has no checkpoints yet.",
                 "Wait for the run to save its first checkpoint.",
                 status=404,
             )
-        step = run.steps_available[-1]
-    elif step not in run.steps_available:
+        step = available[-1]
+    elif step not in available:
         raise LabError(
             "checkpoint_not_found",
             f"The run {run_id} has no checkpoint or snapshot at step {step}.",
             "Choose one of the run's saved checkpoints.",
             status=404,
         )
-    return read_step(store, run, step, device, cached=True, on_cache=on_cache)
+    return read_step(store, run, step, device, cached=True, on_cache=on_cache, format=format)

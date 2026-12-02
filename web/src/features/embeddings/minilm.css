@@ -65,3 +65,7 @@
 .minilm-passage-text label {
   margin-block-start: var(--space-3);
 }
+
+.minilm-onnx-passage {
+  white-space: pre-wrap;
+}

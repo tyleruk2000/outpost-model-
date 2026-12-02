@@ -1,7 +1,7 @@
 """One per-app capture slot, with exclusive reauthorisation and consume-once claim."""
 
 from collections.abc import Callable
-from contextlib import AbstractContextManager, ExitStack
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass, field
 from secrets import compare_digest, token_urlsafe
 from threading import Event, Lock, Thread, Timer
@@ -24,6 +24,7 @@ SHUTDOWN_SECONDS = 2
 class CompletedCapture:
     capture: CapturedStep
     check_claim: Callable[[], None]
+    protect_claim: Callable[[], AbstractContextManager] = nullcontext
 
 
 type Producer = Callable[[CaptureStart, Callable[[], None], Callable[[WorkerPhase], None]], CompletedCapture]
@@ -187,28 +188,30 @@ class CaptureJobs:
             assert result is not None
             job.claiming = True
 
-        problem = None
-        try:
-            result.check_claim()
-        except Exception as error:
-            problem = _problem(error)
-        finally:
-            with self._lock:
-                job.claiming = False
-                # If cancellation/revocation won while the identity was being
-                # checked, the ready record was already cleared under this lock.
-                if job.revoked or self._expired(job):
-                    self._retire(job)
-                    raise _unavailable()
-                if job.stop.is_set():
-                    status = job.status()
-                elif problem is not None:
-                    job.phase, job.problem, job.result = "failed", problem, None
-                    status = job.status()
-                else:
-                    self._retire(job)
-                    status = CaptureStatus(token=job.token, phase="ready", capture=result.capture)
-        return status
+        with ExitStack() as held:
+            problem = None
+            try:
+                held.enter_context(result.protect_claim())
+                result.check_claim()
+            except Exception as error:
+                problem = _problem(error)
+            finally:
+                with self._lock:
+                    job.claiming = False
+                    # If cancellation/revocation won while the identity was being
+                    # checked, the ready record was already cleared under this lock.
+                    if job.revoked or self._expired(job):
+                        self._retire(job)
+                        raise _unavailable()
+                    if job.stop.is_set():
+                        status = job.status()
+                    elif problem is not None:
+                        job.phase, job.problem, job.result = "failed", problem, None
+                        status = job.status()
+                    else:
+                        self._retire(job)
+                        status = CaptureStatus(token=job.token, phase="ready", capture=result.capture)
+            return status
 
     def cancel(self, ticket: CaptureTicket) -> CaptureStatus:
         with self._lock:

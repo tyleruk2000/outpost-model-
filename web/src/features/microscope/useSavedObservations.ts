@@ -1,3 +1,4 @@
+import type { SavedModelFormat } from "../../api/types";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { observeStep, type SavedObservation } from "./modelState";
@@ -17,7 +18,7 @@ function isPrivateRefusal(error: unknown): boolean {
 }
 
 export function useSavedObservations({
-  runId, step, compare, confirmPrivate, pins, onPrivateRefusal, entry, frame, catalogueFormats, primaryRevision, authorise,
+  runId, step, compare, confirmPrivate, pins, onPrivateRefusal, entry, frame, catalogueFormats, primaryRevision, primaryFormat, authorise,
 }: {
   runId: string;
   step: number;
@@ -29,23 +30,25 @@ export function useSavedObservations({
   frame?: PlaybackFrame;
   catalogueFormats: string;
   primaryRevision?: string;
+  primaryFormat?: SavedModelFormat;
   authorise?: () => boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Progress>();
-  const request = JSON.stringify([entry, runId, step, compare, confirmPrivate, attempt, frame?.stamp, frame?.revision, catalogueFormats, primaryRevision]);
+  const request = JSON.stringify([entry, runId, step, compare, confirmPrivate, attempt, frame?.stamp, frame?.revision, catalogueFormats, primaryRevision, primaryFormat]);
   const progress = result?.request === request ? result : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
 
-    async function verify(selectedStep: number, expected?: PlaybackFrame, revision?: string): Promise<Result | undefined> {
+    async function verify(selectedStep: number, expected?: PlaybackFrame, revision?: string,
+                          format?: SavedModelFormat): Promise<Result | undefined> {
       if (!canReadSavedEvidence(authorise, signal)) return;
       const key = stepKey(runId, selectedStep);
       try {
         const observation = await observeStep(runId, selectedStep, confirmPrivate,
-          revision ?? expected?.revision ?? pins.get(key), signal, expected);
+          revision ?? expected?.revision ?? pins.get(key), signal, expected, format);
         if (!canReadSavedEvidence(authorise, signal)) return;
         if (!revision) pins.set(key, observation.selection.revision);
         return { observation };
@@ -57,7 +60,7 @@ export function useSavedObservations({
     }
 
     async function readSelection() {
-      const primary = await verify(step, frame, primaryRevision);
+      const primary = await verify(step, frame, primaryRevision, primaryFormat);
       if (!primary || !canReadSavedEvidence(authorise, signal)) return;
       setResult({ request, primary });
       // The server has one observation slot. It releases it before responding.
@@ -70,7 +73,7 @@ export function useSavedObservations({
       if (!signal.aborted) return readSelection();
     });
     return () => controller.abort();
-  }, [request, compare, confirmPrivate, onPrivateRefusal, pins, runId, step, frame, primaryRevision, authorise]);
+  }, [request, compare, confirmPrivate, onPrivateRefusal, pins, runId, step, frame, primaryRevision, primaryFormat, authorise]);
 
   return { progress, verifyAgain: () => setAttempt(current => current + 1) };
 }

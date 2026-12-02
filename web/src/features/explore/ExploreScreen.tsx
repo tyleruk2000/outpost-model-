@@ -14,7 +14,7 @@ import { runsQuery } from "../../api/queries";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
-import { microscopePath } from "../microscope/paths";
+import { microscopePath, microscopeSearch } from "../microscope/paths";
 import { shortId } from "../runs/queries";
 import { MissingChatHandoff } from "../chat/HistoricalChat";
 import { ExploreView } from "./ExploreView";
@@ -37,14 +37,18 @@ function PromptExplore() {
   const params = readParams(search);
   const runs = useQuery(runsQuery);
 
-  const frame = (content: ReactNode, run?: RunInfo) => (
-    <Page title={TITLE} guide="explore" lede={LEDE}
-      actions={<Link className="button" to={microscopePath(run?.id, run ? chooseStep(run, params.step) ?? undefined : undefined)}>
-        Open in Model microscope
-      </Link>}>
+  const frame = (content: ReactNode, run?: RunInfo) => {
+    const step = run ? chooseStep(run, params.step) ?? undefined : undefined;
+    const architecture = run?.kind === "gpt" && step !== undefined && savedSteps(run).includes(step) && !archiveOffline(run)
+      ? microscopeSearch({ runId: run.id, step, view: "architecture" }) : undefined;
+    return <Page title={TITLE} guide="explore" lede={LEDE}
+      actions={<>
+        {architecture && <Link className="button" to={`/microscope?${architecture}`}>Open model architecture</Link>}
+        <Link className="button" to={microscopePath(run?.id, step)}>Open in Model microscope</Link>
+      </>}>
       {content}
-    </Page>
-  );
+    </Page>;
+  };
 
   if (runs.isPending) return frame(<Loading label="Loading runs" />);
   if (runs.isError) return frame(<ErrorState error={runs.error} retry={() => void runs.refetch()} />);

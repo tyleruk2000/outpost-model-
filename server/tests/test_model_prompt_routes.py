@@ -455,3 +455,38 @@ def test_queued_http_request_releases_unused_lease_before_dispatch(saved_runs, m
                 await asyncio.gather(post, return_exceptions=True)
 
     asyncio.run(verify())
+
+
+def test_operation_route_binds_occurrence_arms_and_exact_vocabulary_before_forward(saved_runs, monkeypatch):
+    folder, run, *_ = saved_runs
+    native = model_prompt_forward.GPT.forward
+    calls = []
+
+    def tracked(model, *args, **kwargs):
+        calls.append(model.training)
+        return native(model, *args, **kwargs)
+
+    monkeypatch.setattr(model_prompt_forward.GPT, "forward", tracked)
+    with TestClient(app_for(folder)) as client:
+        body = body_for(folder, run, view={"kind": "operation", "operation": "vocabulary_logit", "coordinate": 3})
+        body["primary"]["confirm_private"] = False
+        denied = client.post(OBSERVE, json=body)
+        assert_error(denied, "private_training_data", 403)
+        assert calls == []
+        body["primary"]["confirm_private"] = True
+        bad = {**body, "input": {"kind": "ids", "ids": [3, 3, 1], "tokeniser_sha256": "f" * 64}}
+        assert_error(client.post(OBSERVE, json=bad), "prompt_tokeniser_mismatch", 409)
+        assert calls == []
+        response = client.post(OBSERVE, json=body)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert calls == [False, False]
+        assert result["input"]["position"] == 2
+        assert [result[arm]["source"]["revision"] for arm in ("primary", "comparison")] == [
+            body[arm]["expected_revision"] for arm in ("primary", "comparison")
+        ]
+        for arm, step in (("primary", 0), ("comparison", 2)):
+            expected = oracle(folder, run, step, result["input"]["ids"], 2)
+            evidence = result[arm]["evidence"]
+            assert evidence["observed"] == expected["logits"][3].item()
+            assert evidence["facts"]["probability"] == expected["probs"][3].item()

@@ -71,7 +71,7 @@ export async function readTargets(source: MicroscopeSelection, selection: Target
                                   confirmCurrentPrivate = false): Promise<TargetData> {
   const result = await api.post<TargetData>("/api/model-targets/read", {
     source: { run_id: source.runId, step: source.step, expected_revision: source.revision,
-      confirm_private: source.confirmPrivate },
+      format: source.format, confirm_private: source.confirmPrivate },
     selection,
     ...(confirmCurrentPrivate ? { confirm_current_private: true } : {}),
   }, { signal });

@@ -85,8 +85,55 @@ class ActivationView(Strict):
     feature_count: int | None = Field(default=None, ge=1, le=MAX_FEATURES)
 
 
+Operation = Literal[
+    "token_lookup", "position_lookup", "embedding_sum", "attention_norm", "qkv_projection",
+    "attention_score", "attention_mask", "attention_softmax", "attention_mix", "attention_projection",
+    "attention_residual", "mlp_norm", "mlp_expand", "gelu", "mlp_project", "mlp_residual",
+    "final_norm", "vocabulary_logit",
+]
+QKVPart = Literal["query", "key", "value"]
+OPERANDS_PER_PAGE = 32
+
+_OPERATION_FIELDS = {
+    "token_lookup": "coordinate", "position_lookup": "coordinate", "embedding_sum": "coordinate",
+    "attention_norm": "layer coordinate", "qkv_projection": "layer head coordinate part",
+    "attention_score": "layer head key", "attention_mask": "layer head key",
+    "attention_softmax": "layer head key", "attention_mix": "layer head coordinate",
+    "attention_projection": "layer coordinate", "attention_residual": "layer coordinate",
+    "mlp_norm": "layer coordinate", "mlp_expand": "layer coordinate", "gelu": "layer coordinate",
+    "mlp_project": "layer coordinate", "mlp_residual": "layer coordinate",
+    "final_norm": "coordinate", "vocabulary_logit": "coordinate",
+}
+PAGED_OPERATIONS = frozenset({
+    "attention_norm", "qkv_projection", "attention_score", "attention_softmax", "attention_mix",
+    "attention_projection", "mlp_norm", "mlp_expand", "mlp_project", "final_norm", "vocabulary_logit",
+})
+
+
+class OperationView(Strict):
+    kind: Literal["operation"]
+    operation: Operation
+    layer: int | None = Field(default=None, ge=0, lt=MAX_LAYERS)
+    head: int | None = Field(default=None, ge=0, lt=MAX_HEADS)
+    key: int | None = Field(default=None, ge=0, lt=MAX_CONTEXT)
+    coordinate: int | None = Field(default=None, ge=0, lt=MAX_VOCAB)
+    part: QKVPart | None = None
+    start: int | None = Field(default=None, ge=0, lt=4 * MAX_WIDTH)
+
+    @model_validator(mode="after")
+    def check_fields(self):
+        required = set(_OPERATION_FIELDS[self.operation].split())
+        if self.operation == "qkv_projection" and self.part in {"key", "value"}:
+            required.add("key")
+        fields = self.model_fields_set - {"kind", "operation"}
+        allowed = required | ({"start"} if self.operation in PAGED_OPERATIONS else set())
+        if not required <= fields <= allowed or any(getattr(self, field) is None for field in fields):
+            raise ValueError("Use the selection fields for this operation.")
+        return self
+
+
 PromptInput = Annotated[TextPrompt | IDsPrompt, Field(discriminator="kind")]
-PromptView = Annotated[PredictionView | AttentionView | ActivationView, Field(discriminator="kind")]
+PromptView = Annotated[PredictionView | AttentionView | ActivationView | OperationView, Field(discriminator="kind")]
 
 
 class ObservePrompt(Strict):
@@ -205,10 +252,41 @@ class ActivationEvidence:
 
 
 @dataclass(frozen=True)
+class WeightCell:
+    name: str
+    row: int
+    column: int
+
+
+@dataclass(frozen=True)
+class OperationTerm:
+    index: int
+    left: float | None
+    right: float | None
+    contribution: float | None
+
+
+@dataclass(frozen=True)
+class OperationEvidence:
+    view: dict[str, str | int]
+    state: Literal["active", "pass-through", "disabled", "replace", "masked"]
+    observed: float | None
+    reconstructed: float | None
+    facts: dict[str, float]
+    terms: tuple[OperationTerm, ...] = ()
+    omitted_count: int = 0
+    omitted_contribution: float | None = None
+    weight: WeightCell | None = None
+    bias: WeightCell | None = None
+    attention_weights: Numbers | None = None
+    kind: Literal["operation"] = "operation"
+
+
+@dataclass(frozen=True)
 class EvidenceArm:
     source: EvidenceSource
     embedding: EmbeddingEvidence
-    evidence: PredictionEvidence | AttentionEvidence | ActivationEvidence
+    evidence: PredictionEvidence | AttentionEvidence | ActivationEvidence | OperationEvidence
 
 
 @dataclass(frozen=True)

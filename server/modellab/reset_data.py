@@ -190,7 +190,7 @@ def reset(body: ResetRequest, request: Request):
     from modellab.downloads import service as downloads
     from modellab.kinds import registry
     from modellab.storage import StorageService, transfer_lock
-    from modellab.training import one_step
+    from modellab.training import one_step, retention_browser
 
     state = request.app.state
     gate = state.reset_gate
@@ -257,6 +257,7 @@ def reset(body: ResetRequest, request: Request):
                         path.unlink()
                     else:
                         shutil.rmtree(path)  # never follows nested symbolic links
+                retention_browser.clear(state.data_dir)
             state.ngram.reset()
             state.knowledge.reset()
             state.recorder.reset()

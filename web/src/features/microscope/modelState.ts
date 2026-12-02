@@ -1,5 +1,5 @@
 import { api, ApiError } from "../../api/client";
-import type { TokeniserType } from "../../api/types";
+import type { SavedModelFormat, TokeniserType } from "../../api/types";
 import { runPath } from "../runs/queries";
 import type { MicroscopeSelection } from "./selection";
 import type { PlaybackFrame } from "./timeline/useSavedPlayback";
@@ -27,7 +27,7 @@ export interface ModelManifest {
   step: number;
   revision: string;
   kind: "gpt";
-  format: "checkpoint" | "snapshot";
+  format: SavedModelFormat;
   file_bytes: number;
   architecture: SavedArchitecture;
   // The saved seed can exceed Number.MAX_SAFE_INTEGER. Its exact value is in the raw response.
@@ -44,20 +44,23 @@ export interface SavedObservation {
 }
 
 export async function observeStep(
-  runId: string, step: number, confirmPrivate: boolean, revision: string | undefined, signal: AbortSignal, frame?: PlaybackFrame,
+  runId: string, step: number, confirmPrivate: boolean, revision: string | undefined, signal: AbortSignal,
+  frame?: PlaybackFrame, format?: SavedModelFormat,
 ): Promise<SavedObservation> {
   signal.throwIfAborted();
+  const pinnedFormat = format ?? frame?.format;
   const raw = await api.postJsonText(`${runPath(runId)}/model-state`, {
-    step, confirm_private: confirmPrivate, expected_revision: revision, expected_frame: frame?.stamp,
+    step, format: pinnedFormat, confirm_private: confirmPrivate, expected_revision: revision, expected_frame: frame?.stamp,
   }, { signal, cache: "no-store" });
   signal.throwIfAborted();
 
   const manifest = JSON.parse(raw) as ModelManifest;
   if (manifest.run_id !== runId || manifest.step !== step || manifest.kind !== "gpt" ||
       !/^[a-f0-9]{64}$/.test(manifest.revision) || (revision !== undefined && manifest.revision !== revision) ||
-      (frame !== undefined && (frame.step !== manifest.step || frame.format !== manifest.format))) {
+      (pinnedFormat !== undefined && pinnedFormat !== manifest.format) || (frame !== undefined && frame.step !== manifest.step)) {
     throw new ApiError({ status: 409, code: "model_state_identity_mismatch",
       message: "The server did not verify the selected saved state.", hint: "Choose the saved step again." });
   }
-  return { manifest, raw, selection: Object.freeze({ runId, step, revision: manifest.revision, confirmPrivate }) };
+  return { manifest, raw, selection: Object.freeze({ runId, step, revision: manifest.revision, confirmPrivate,
+    ...(pinnedFormat !== undefined ? { format: pinnedFormat } : {}) }) };
 }

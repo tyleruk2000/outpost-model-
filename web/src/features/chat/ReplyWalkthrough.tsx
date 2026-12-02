@@ -66,9 +66,9 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
   const ids = decisionWindow(reply, index);
   const matches = record?.run_id === runId && record.step === checkpoint && !!record.revision && !!ids?.length;
   const trace = useQuery({
-    queryKey: ["chat", "decision", runId, checkpoint, record?.revision, ids, confirmed],
+    queryKey: ["chat", "decision", runId, checkpoint, record?.revision, record?.format, ids, confirmed],
     queryFn: ({ signal }) => api.post<TraceResult>("/api/chat/inspect-token", { run_id: runId, step: checkpoint,
-      revision: record?.revision, ids, ...(confirmed ? { confirm_private: true } : {}) }, { signal }),
+      revision: record?.revision, format: record?.format, ids, ...(confirmed ? { confirm_private: true } : {}) }, { signal }),
     enabled: requested && matches, staleTime: Infinity, gcTime: 0, retry: false,
   });
   const draw = step.sampling_evidence;

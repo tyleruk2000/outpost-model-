@@ -27,15 +27,18 @@ registry.on_forget(_forget_run)
 
 def make_frequency_jobs(data_dir: Path) -> FrequencyJobs:
     """Use the same admission and immutable saved splits as input inspection."""
+    def selection(pinned):
+        return checkpoint.Source(pinned.run_id, checkpoint.StateRequest(
+            step=pinned.step, expected_revision=pinned.expected_revision,
+            confirm_private=pinned.confirm_private, format=pinned.format,
+        ))
+
     @contextmanager
     def admit():
         with checkpoint.input_admission() as observe_inputs:
             def observe(request, measure, *, check_stop):
                 pinned, split = request.source, request.split
-                source = checkpoint.Source(pinned.run_id, checkpoint.StateRequest(
-                    step=pinned.step, expected_revision=pinned.expected_revision,
-                    confirm_private=pinned.confirm_private,
-                ))
+                source = selection(pinned)
 
                 def inspect(inputs):
                     expected, frozen = inputs.split(split), inputs.tokeniser
@@ -60,7 +63,7 @@ def make_frequency_jobs(data_dir: Path) -> FrequencyJobs:
 
             yield observe
 
-    jobs = FrequencyJobs(admit)
+    jobs = FrequencyJobs(admit, protect=lambda request: checkpoint.reserve_source(data_dir, selection(request.source)))
     with _jobs_lock:
         _jobs.add(jobs)
     return jobs

@@ -58,9 +58,9 @@ function context(value: unknown): boolean {
 }
 
 function generation(value: unknown): boolean {
-  return shape(value, "run_id step revision temperature top_k seed use_cache max_new_tokens forced native_gpt")
+  return shape(value, "run_id step revision temperature top_k seed use_cache max_new_tokens forced native_gpt format")
     && compatible(value.run_id, runId) && nullable(value.step, integer) && nullable(value.revision, item => compatible(item, revision))
-    && optional(value.native_gpt, boolean)
+    && optional(value.native_gpt, boolean) && optional(value.format, item => choice(item, "checkpoint", "snapshot"))
     && nonnegative(value.temperature) && nullable(value.top_k, integer) && integer(value.seed) && boolean(value.use_cache)
     && integer(value.max_new_tokens) && value.max_new_tokens >= 1 && value.max_new_tokens <= 500 && record(value.forced)
     && Object.entries(value.forced).every(([at, token]) => /^(0|[1-9]\d{0,2})$/.test(at)

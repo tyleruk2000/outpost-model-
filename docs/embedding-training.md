@@ -516,3 +516,39 @@ The local [MiniLM commands](../examples/embeddings/minilm/README.md) show how to
 prepare an exact bundle, verify the base, adapt the encoder, reopen a saved
 checkpoint in a fresh process, evaluate both FP32 versions and save the tuned
 inference files. The standalone commands and the app run the same calculations.
+
+## Check the exported encoder in the worker
+
+A trained encoder can write its calculation as an **ONNX graph** so another
+runtime can execute the same operations. Open a saved MiniLM update after step
+zero. In **Inspect**, use **Check the exported encoder in the worker**. This
+runs the unchanged Outpost worker in a private local copy with networking
+disabled. The lab uses a separate pinned export environment. Follow the
+[local prerequisites and executable commands](../examples/embeddings/minilm/README.md#export-to-onnx-and-check-the-unchanged-worker)
+when the tools are unavailable.
+
+Read the result in this order.
+
+1. Compare the files. The FP32 ONNX graph keeps 32-bit floating-point weights.
+   Dynamic q8 stores the checked linear matrix weights as eight-bit integers
+   and uses scaling values when the worker calculates. The word embedding table
+   stays in FP32 in these exports. The report shows its actual byte count beside
+   the integer weights and the whole files.
+2. Check the same input. Both ONNX files take int64 token IDs and masks and
+   return a floating-point row of 384 coordinates at each position. The unchanged
+   worker pools the rows, including its two markers. Open the separate two-stretch
+   diagnostic to follow one coordinate from the two means through weighting and
+   its final unit length. Its receipt checks how closely it reproduced the actual
+   worker vector.
+3. Compare scores on the fixed question. The same public passages and saved
+   grades appear in every arm. The gap to the next score explains where two
+   passages can swap places. Read the measured score beside the original saved
+   passage and grade. The frozen numerical result covers these tested inputs.
+   The app keeps each recipe's graph and report under its own identity.
+
+**One scale per weight matrix** and **one scale per output channel** are separate
+ways of quantising the same trained weights. The tested per-matrix recipe missed
+the frozen cosine floor. The tested per-channel recipe passed these controls.
+Their full rank orders still changed. Use the worker comparison to check a
+specific export. Adoption in a running installation and measurement of broader
+retrieval need their own evidence.

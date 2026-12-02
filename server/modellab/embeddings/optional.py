@@ -11,7 +11,7 @@ import signal
 import subprocess
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, Condition, Event, Lock
-from time import monotonic
+from time import monotonic, sleep
 
 from modellab import retention_host
 from modellab.downloads.safefs import Folder
@@ -108,8 +108,10 @@ def _reap(process: subprocess.Popen) -> None:
         pass
     _signal_group(process, signal.SIGKILL)
     process.wait()
-    process.stdin.close()
-    process.stdout.close()
+    if process.stdin is not None:
+        process.stdin.close()
+    if process.stdout is not None:
+        process.stdout.close()
 
 
 def start_local_sessions(data_dir: Path) -> None:
@@ -158,12 +160,13 @@ def _forget_session(session) -> None:
 class MiniLMSession:
     """Own one child, one private working folder, and one command at a time."""
 
-    def __init__(self, data_dir: Path, run_id: str, *, training: bool = False):
-        python, base = _paths(data_dir)
-        if not _has_runtime(python) or not _WORKER.is_file():
-            raise _error("runtime")
-        if not base.is_absolute():
-            raise _error("assets")
+    def __init__(self, data_dir: Path, run_id: str, *, training: bool = False, _transport: bool = True):
+        if _transport:
+            python, base = _paths(data_dir)
+            if not _has_runtime(python) or not _WORKER.is_file():
+                raise _error("runtime")
+            if not base.is_absolute():
+                raise _error("assets")
         self.run_id = run_id
         self.data_dir = Path(data_dir).resolve()
         self.training = training
@@ -190,11 +193,12 @@ class MiniLMSession:
                     self._job = TemporaryDirectory(prefix=".job-", dir=working.path)
             self.root = Path(self._job.name)
             self.check_live()
-            self._process = subprocess.Popen(
-                [str(python), "-I", "-B", str(_WORKER), str(base)],
-                cwd=self.root, env=_environment(self.root), close_fds=True, start_new_session=True,
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            )
+            if _transport:
+                self._process = subprocess.Popen(
+                    [str(python), "-I", "-B", str(_WORKER), str(base)],
+                    cwd=self.root, env=_environment(self.root), close_fds=True, start_new_session=True,
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                )
             self.check_live()
         except OSError:
             self._close_workspace()
@@ -336,12 +340,12 @@ class MiniLMSession:
 class MiniLMEncoderSession(MiniLMSession):
     """Share one full pretrained encoder slot across training and read-only commands."""
 
-    def __init__(self, data_dir: Path, run_id: str, *, training: bool = False):
+    def __init__(self, data_dir: Path, run_id: str, *, training: bool = False, _transport: bool = True):
         if not _ENCODER_SLOT.acquire(blocking=False):
             raise _error("busy")
         self._slot_owned = True
         try:
-            super().__init__(data_dir, run_id, training=training)
+            super().__init__(data_dir, run_id, training=training, _transport=_transport)
         except BaseException:
             self._slot_owned = False
             _ENCODER_SLOT.release()
@@ -355,6 +359,50 @@ class MiniLMEncoderSession(MiniLMSession):
                 super().close()
             finally:
                 _ENCODER_SLOT.release()
+
+
+class MiniLMExportSession(MiniLMEncoderSession):
+    """Reuse the same private workspace, lifecycle and slot across export executables."""
+
+    def __init__(self, data_dir: Path, run_id: str):
+        super().__init__(data_dir, run_id, _transport=False)
+
+    def run_command(self, arguments: list[str], *, timeout: float, allowed=(0,)) -> bytes:
+        """Run one trusted offline command with a bounded reply, deadline and cleanup."""
+        if not self._lock.acquire(blocking=False):
+            raise _error("busy")
+        try:
+            self.check_live()
+            if self._closed:
+                raise _error("stopping")
+            with Folder.anchored(self.root) as directory, directory.open("command.stdout", "xb", permissions=0o600) as output:
+                self._process = subprocess.Popen(arguments, cwd=self.root, env=_environment(self.root),
+                                                 close_fds=True, start_new_session=True, stdin=subprocess.DEVNULL,
+                                                 stdout=output, stderr=subprocess.DEVNULL)
+                deadline = monotonic() + timeout
+                try:
+                    while self._process.poll() is None:
+                        if os.fstat(output.fileno()).st_size > MAX_FRAME:
+                            raise _error("protocol")
+                        sleep(self._wait(deadline, self.check_live))
+                    self._wait(deadline, self.check_live)
+                    with directory.open("command.stdout", "rb") as reader:
+                        if not os.path.samestat(os.fstat(output.fileno()), os.fstat(reader.fileno())):
+                            raise _error("protocol")
+                        raw = reader.read(MAX_FRAME + 1)
+                    if len(raw) > MAX_FRAME:
+                        raise _error("protocol")
+                    if self._process.returncode not in allowed:
+                        raise _error("worker")
+                    return raw
+                finally:
+                    _reap(self._process)
+                    self._process = None
+                    directory.unlink("command.stdout")
+        except OSError:
+            raise _error("runtime") from None
+        finally:
+            self._lock.release()
 
 
 def verify_local_setup(data_dir: Path, *, require_assets: bool = True) -> dict:

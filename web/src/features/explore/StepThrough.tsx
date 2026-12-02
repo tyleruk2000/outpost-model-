@@ -1,3 +1,4 @@
+import type { GenerateRequest } from "../../api/types";
 /**
  * Step through: the prompt continued one token at a time.
  *
@@ -65,7 +66,7 @@ export interface StepThroughProps {
   onChooseMoment: (moment: Moment | null) => void;
   /** Parts switched off while it writes; null for the whole model. */
   ablation?: AblationRequest | null;
-  pinned?: { revision: string; authorise: () => boolean };
+  pinned?: { revision: string; format?: GenerateRequest["format"]; authorise: () => boolean };
 }
 
 function momentOf(state: BranchState, index: number): Moment {
@@ -130,7 +131,7 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
           ...(consent.confirmed ? { confirm_private: true } : {}),
           step: checkpoint,
           ids: pinned ? idsOf(base, from - 1).slice(-arch.block_size) : idsOf(base, from - 1),
-          ...(pinned ? { expected_revision: pinned.revision } : {}),
+          ...(pinned ? { expected_revision: pinned.revision, format: pinned.format } : {}),
           max_new_tokens: count,
           temperature,
           top_k: settings.topK,

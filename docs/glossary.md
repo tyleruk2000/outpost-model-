@@ -1889,6 +1889,13 @@ The gradients describe how small changes to the parameters would affect the
 current loss. The optimiser then uses them to choose an update. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Reconstructed output
+
+An operation value calculated from recorded operands. The CPU model supplies
+the observed FP32 value. The reconstruction can round at different points while
+using the same inputs, weights and operations. A bounded table accounts for
+unshown products through their combined contribution.
+
 ### FP32 (float32)
 
 A format that uses 32 bits, four bytes, to store each floating-point number. The
@@ -2124,3 +2131,25 @@ Time that elapses from the start to the end of an operation. It includes any
 time spent waiting during that operation. In the knowledge-base lab, the
 preparation job and the input preview each measure their own elapsed time.
 See the [knowledge-base lab](knowledge-base-lab.md).
+
+## ONNX graph
+
+A portable description of the operations a runtime executes, together with the
+weights or references it needs. The MiniLM export keeps its weights in the same
+graph file and returns one floating-point row per input position. See the
+[worker comparison](embedding-training.md#check-the-exported-encoder-in-the-worker).
+
+## Dynamic quantisation
+
+A calculation that stores selected weights using a smaller integer type and
+chooses scales for values that arrive during inference. The MiniLM lab compares
+one scale for each quantised weight matrix with one scale per output channel.
+See the [worker comparison](embedding-training.md#check-the-exported-encoder-in-the-worker).
+
+## Output channel
+
+One output dimension of a layer. In this ONNX export's matrix multiplication,
+each column of weights contributes to one output coordinate and can have its
+own quantisation scale. PyTorch stores the corresponding linear weights with
+output dimensions as rows; the storage orientation must be labelled when
+inspecting either format.

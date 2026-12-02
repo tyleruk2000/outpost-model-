@@ -16,6 +16,7 @@ class CaptureSource(Frozen):
     step: int = Field(ge=0, le=100_000)
     expected_revision: Digest
     confirm_private: bool
+    format: Literal["checkpoint", "snapshot"] | None = None
 
 
 class CaptureStart(Frozen):

@@ -59,7 +59,8 @@ class GenerateOptions(BaseModel):
     """Which checkpoint writes, and how it samples. Shared by generation and chat."""
 
     run_id: str
-    step: int | None = None  # None: the latest checkpoint
+    step: int | None = None  # None: the latest saved step
+    format: Literal["checkpoint", "snapshot"] | None = None
     max_new_tokens: int = Field(default=100, ge=1, le=MAX_NEW_TOKENS)
     # Finite and at most MAX_TEMPERATURE: far beyond it every token is equally likely.
     temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
@@ -130,11 +131,12 @@ def _prepare(
     """
     if text == "" and given_ids is None:
         raise _empty_prompt()
+    selection = {"format": options.format} if options.format is not None else {}
     if measurement is None:
-        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, host_owned=True)
+        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, host_owned=True, **selection)
     else:
         started = monotonic_ns()
-        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, on_cache=measurement.cache_result, host_owned=True)
+        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, on_cache=measurement.cache_result, host_owned=True, **selection)
         measurement.model_load_ms = milliseconds(monotonic_ns() - started)
     adapter = require_generating(loaded)
     vocab_size = adapter.describe()["vocab_size"]
@@ -224,7 +226,7 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
         if body.text is not None or body.step is None or body.step < 0 or not body.ids or len(body.ids) > 1024:
             raise LabError("bad_prompt", "A recorded continuation needs a saved step and up to 1,024 exact input IDs.", status=422)
         pin = ChatTrace(run_id=body.run_id, step=body.step, revision=body.expected_revision, ids=body.ids,
-                        confirm_private=body.confirm_private)
+                        format=body.format, confirm_private=body.confirm_private)
         with verified_chat_input(pin, request) as (checked, ids):
             adapter = require_generating(checked)
             _check_forced(body, adapter.describe()["vocab_size"])

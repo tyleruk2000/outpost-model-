@@ -29,7 +29,7 @@ function useVerifiedRead<T>(receipt: ChatHandoff, operation: "inspect-token" | "
       if (!ids || !point.revision || !authoriseChatHandoff(receipt)) throw new Error("This recorded input is unavailable.");
       try {
         const result = await api.post<T>(`/api/chat/${operation}`, {
-          run_id: point.runId, step: point.step, revision: point.revision, ids,
+          run_id: point.runId, step: point.step, revision: point.revision, format: point.generation?.format, ids,
           ...(receipt.consent.confirmed ? { confirm_private: true } : {}),
         }, { signal });
         signal.throwIfAborted();
@@ -75,7 +75,7 @@ function RecordedContinuation({ receipt }: { receipt: ChatHandoff }) {
             : <StepThrough consent={{ blocked: false, confirmed: receipt.consent.confirmed, notice: null }}
               runId={receipt.point.runId} step={receipt.point.step} prompt={query.data.text} arch={query.data.arch}
               promptTokens={query.data.tokens} chosenStep={selected} onChooseMoment={next => setSelected(next?.step ?? null)}
-              pinned={{ revision, authorise: () => authoriseChatHandoff(receipt) }} />}
+              pinned={{ revision, format: receipt.point.generation?.format, authorise: () => authoriseChatHandoff(receipt) }} />}
   </section>;
 }
 

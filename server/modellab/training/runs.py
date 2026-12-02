@@ -35,9 +35,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, get_args
 
-from modellab import locations, retention_runtime, storage
+from modellab import locations, retention_host, retention_runtime, storage
 from modellab.downloads.safefs import BY_DESCRIPTOR, Folder
-from modellab.training import placed_weights
+from modellab.training import placed_weights, retention_browser, retention_sources
+from modellab.training.checkpoint_retention import SaveIdentity
 from modellab.errors import LabError
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 
@@ -498,11 +499,11 @@ class RunStore:
         def not_found():
             return LabError("run_not_found", "There is no run with this id.", "Choose a run from the list.", status=404)
 
-        external = retention_runtime.reading(self.root.parent)
+        managed = retention_runtime.reading(self.root.parent) or retention_host.current(self.root.parent) is not None
 
         def reopen():
-            if external:
-                return retention_runtime.reader_folder(self.root.parent, "runs", run_id)
+            if managed:
+                return retention_runtime.source_folder(self.root.parent, "runs", run_id)
             # The configured data folder may be an operator-selected alias.
             # Its managed children must be plain directories.
             return Folder.anchored(self.root.parent.resolve() / "runs" / run_id)
@@ -532,7 +533,7 @@ class RunStore:
                     if not isinstance(location_id, str) or not re.fullmatch(r"local|[0-9a-f]{32}", location_id):
                         raise ValueError("Malformed saved run location ID.")
                 return self._info(self.root / run_id, stored, status, False, placement="inspection",
-                                  opened=directory if external or stored["kind"] == "minilm" else None)
+                                  opened=directory if managed or stored["kind"] == "minilm" else None)
             except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
                 raise _inspection_unreadable() from error
 
@@ -814,6 +815,13 @@ class RunStore:
         is dropped from the file. The hardware rows after `step` go the same way. Snapshots after `step` belong to the future being
         redone, and the run saves them again as it gets there.
         """
+        with storage.transfer_lock:
+            retention_sources.require_clear(self.root.parent, run_id, format="snapshot", after=step)
+            with retention_sources.exclusive(self.root.parent):
+                self._rewind(run_id, step)
+                retention_browser.invalidate(self.root.parent, run_id, format="snapshot", after=step)
+
+    def _rewind(self, run_id: str, step: int) -> None:
         directory = self._run_dir(run_id)
         path = directory / "metrics.jsonl"
         hardware = directory / "hardware.jsonl"
@@ -846,7 +854,7 @@ class RunStore:
             _write_json(directory / "status.json", {**current, "step": step, **losses})
         for later in self.get(run_id, measure=False).snapshots:
             if later > step:
-                self.discard_snapshot(run_id, later)
+                self._discard_snapshot(run_id, later)
         self.drop_stale_neuron_indexes(run_id)
 
     def clear_temporary_files(self) -> list[Path]:
@@ -980,8 +988,19 @@ class RunStore:
                         folder.unlink(name)
                         folder.fsync(strict=True)
 
-    def discard_snapshot(self, run_id: str, step: int):
-        """Remove only this run's snapshot for the given step."""
+    def discard_snapshot(self, run_id: str, step: int, *, defer_when_protected: bool = False):
+        """Remove this snapshot, or keep it when an automatic retirement would interrupt a reader."""
+        try:
+            with storage.transfer_lock:
+                retention_sources.require_clear(self.root.parent, run_id, format="snapshot", step=step,
+                                                include_browser=defer_when_protected)
+                with retention_sources.exclusive(self.root.parent):
+                    self._discard_snapshot(run_id, step)
+        except LabError as error:
+            if not defer_when_protected or error.code not in {"checkpoint_in_use", "retention_busy"}:
+                raise
+
+    def _discard_snapshot(self, run_id: str, step: int):
         if placed := self._placement(run_id):
             placed_weights.discard(self._run_dir(run_id), placed, "snapshots", step)
         else:
@@ -1010,12 +1029,16 @@ class RunStore:
                 storage.require_local(self._run_dir(run_id))
                 self.checkpoint_disk(run_id)
 
-    def open_step(self, run: RunInfo, step: int, *, full_checkpoint: bool = False, require_settled: bool = False):
+    def open_step(self, run: RunInfo, step: int, *, full_checkpoint: bool = False, require_settled: bool = False,
+                  format: Literal["checkpoint", "snapshot"] | None = None):
         """Pin the selected file. A comparison also needs a settled placement journal."""
-        folder = "checkpoints" if full_checkpoint or step in run.checkpoints else "snapshots"
+        folder = "checkpoints" if full_checkpoint or format == "checkpoint" or (
+            format is None and step in run.checkpoints) else "snapshots"
         location_id = run.config.get("checkpoint_location_id", "local")
         if retention_runtime.reading(self.root.parent):
             return self._open_for_reader(run.id, folder, step, location_id)
+        if run.kind == "gpt" and retention_host.current(self.root.parent) is not None:
+            return self._open_for_reader(run.id, folder, step, location_id, require_idle=True)
         directory = self._run_dir(run.id)
         if location_id != "local":
             if require_settled:
@@ -1024,22 +1047,30 @@ class RunStore:
         return storage.open_step(directory, folder, step)
 
     @contextmanager
-    def _open_for_reader(self, run_id, folder, step, location_id):
-        """A managed external load reads the descriptor checked at selection."""
-        with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as local:
-            if location_id == "local":
-                with storage.open_step(local.path, folder, step, local_folder=local) as saved:
-                    yield saved
-            else:
-                with self._open_settled_placement(local.path, folder, step, location_id=location_id, opened=local) as saved:
-                    yield saved
+    def _open_for_reader(self, run_id, folder, step, location_id, *, require_idle=False):
+        """A managed load reads only the catalogue held by its current admission."""
+        with ExitStack() as held:
+            with storage.transfer_lock:
+                local = held.enter_context(retention_runtime.source_folder(self.root.parent, "runs", run_id))
+                if require_idle:
+                    storage.require_idle(local)
+                if location_id == "local":
+                    entry = storage.open_step(local.path, folder, step, local_folder=local)
+                else:
+                    entry = self._open_settled_placement(local.path, folder, step, location_id=location_id, opened=local)
+                saved = held.enter_context(entry)
+                if require_idle:
+                    source = SaveIdentity(run_id=run_id, step=step, format=folder.removesuffix("s"),
+                                          version=_plain_metadata_version(saved.stat()))
+                    retention_sources.keep_for_work(self.root.parent, (source,))
+            yield saved
 
-    def open_inspection_step(self, run: RunInfo, step: int):
-        """Open the exact save chosen from `get_for_inspection`, without rereading config."""
+    def open_inspection_step(self, run: RunInfo, step: int, *, format: Literal["checkpoint", "snapshot"] | None = None):
+        """Open the selected format, using the ordinary full-first default when omitted."""
         directory = self.root / run.id
-        folder = "checkpoints" if step in run.checkpoints else "snapshots"
+        folder = "checkpoints" if format == "checkpoint" or (format is None and step in run.checkpoints) else "snapshots"
         location_id = run.config.get("checkpoint_location_id", "local")
-        if retention_runtime.reading(self.root.parent):
+        if retention_runtime.reading(self.root.parent) or retention_host.current(self.root.parent) is not None:
             return self._open_for_reader(run.id, folder, step, location_id)
         if location_id != "local":
             return self._open_settled_placement(directory, folder, step, location_id=location_id)
@@ -1104,7 +1135,8 @@ class RunStore:
         link alone is removed. An archived run is deleted by the archive service so a
         restart can finish deleting both copies.
         """
-        with storage.transfer_lock:
+        with storage.transfer_lock, retention_sources.exclusive(self.root.parent):
+            retention_sources.require_clear(self.root.parent, run_id)
             directory = self._deletable_folder(run_id)
             if directory.is_symlink():
                 _remove(directory, f"the run {run_id}")
@@ -1112,15 +1144,18 @@ class RunStore:
             if placed := self._placement(run_id):
                 placed_weights.delete_files(directory, placed, ("snapshots", "checkpoints"))
             if storage.delete_archive(directory):
+                retention_browser.invalidate(self.root.parent, run_id)
                 return  # the archived delete took care of both folders
             staged = stage_delete(directory)
+            retention_browser.invalidate(self.root.parent, run_id)
         finish_delete(staged)
 
     def delete_snapshots(self, run_id: str) -> None:
         """Remove the run's `snapshots/` folder (its checkpoints stay) and the neuron
         indexes of the snapshots' steps; raises `run_not_found`, or `delete_failed`
         saying what could not be removed."""
-        with storage.transfer_lock:
+        with storage.transfer_lock, retention_sources.exclusive(self.root.parent):
+            retention_sources.require_clear(self.root.parent, run_id, format="snapshot")
             directory = self._deletable_folder(run_id)
             if directory.is_symlink():
                 raise LabError(
@@ -1133,6 +1168,7 @@ class RunStore:
             else:
                 _remove(directory / "snapshots", f"the snapshots of run {run_id}")
             self.drop_stale_neuron_indexes(run_id)
+            retention_browser.invalidate(self.root.parent, run_id, format="snapshot")
 
     # Last, because inside the class body this name hides the built-in `list` from
     # the annotations of any method defined after it.

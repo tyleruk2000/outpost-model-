@@ -130,6 +130,7 @@ export function ProcessDiagram({ stage, onChange, manifest, run, architecturePat
         <div className="microscope-stage__intro">
           <h3>{lesson.title}</h3>
           <p>{lesson.what}</p>
+          {architecturePath && <Link to={architecturePath}>Inspect this architecture</Link>}
         </div>
         <dl className="microscope-stage__io">
           <div><dt>Why it matters</dt><dd>{lesson.why}</dd></div>
@@ -139,7 +140,6 @@ export function ProcessDiagram({ stage, onChange, manifest, run, architecturePat
         </dl>
         {manifest && <StageConnections stage={stage} manifest={manifest} positions={positions} />}
         {manifest && run && <SavedEvidence stage={stage} manifest={manifest} run={run} />}
-        {stage === "layers" && architecturePath && <Link to={architecturePath}>Inspect this architecture</Link>}
         {stage === "tokeniser" && frequencyPath && <Link to={frequencyPath}>Explore saved token frequencies</Link>}
         {promptLink && <Link to={promptLink.path}>{promptLink.label}</Link>}
         <details className="microscope-details" key={stage}>

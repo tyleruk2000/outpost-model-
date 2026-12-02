@@ -13,6 +13,7 @@ import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { prepareEvidencePath } from "./evidenceLinks";
 import { GradeLabel } from "./Grades";
 import { MiniLMSetup } from "./MiniLMSetup";
+import { MiniLMOnnx } from "./MiniLMOnnx";
 import { StepSelect } from "./ScratchControls";
 import {
   miniLMApi, miniLMReadingKey, miniLMSetupQuery, miniLMStepsQuery, type MiniLMEvaluation, type MiniLMInspection, type MiniLMStep,
@@ -81,6 +82,7 @@ export function MiniLMRun({ run, mode, requested, setStep }: {
       <MiniLMInspect key={context} label={"MiniLM at saved update " + step.step}
         read={(text, trace) => miniLMApi.inspect(run.id, step.step, selected, text, trace)} />
       {step.step > 0 && <TunedExport key={"export/" + context} runId={run.id} step={step} selected={selected} />}
+      {step.step > 0 && <MiniLMOnnx key={"onnx/" + context} run={run.id} step={step.step} selected={selected} />}
     </> : <MiniLMRank key={context} runId={run.id} step={step} selected={selected} hasBase={steps.some(item => item.step === 0)} />)}
   </section>;
 }

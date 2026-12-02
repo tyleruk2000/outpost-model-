@@ -220,3 +220,18 @@ def test_managed_shutdown_retains_owner_until_its_minilm_session_is_disposed(tmp
     assert optional.active_session_count(managed_root) == 0
     with retention_admission.owner(managed_root):
         pass
+
+
+def test_optional_export_command_is_bounded_and_counts_until_cleanup(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODELLAB_MINILM_PYTHON", str(tmp_path / "reader-not-used"))
+    with optional.MiniLMExportSession(tmp_path, RUN) as session:
+        root = session.root
+        assert optional.active_session_count(tmp_path) == 1
+        result = session.run_command([sys.executable, "-B", "-c", "print('complete')"], timeout=1)
+        assert result == b"complete\n"
+        with pytest.raises(LabError, match="returned invalid evidence"):
+            session.run_command([sys.executable, "-B", "-c", "print('X' * 100000)"], timeout=1)
+        with pytest.raises(LabError, match="time limit"):
+            session.run_command([sys.executable, "-B", "-c", "import time; time.sleep(2)"], timeout=0.05)
+        assert session._process is None
+    assert not root.exists() and optional.active_session_count(tmp_path) == 0

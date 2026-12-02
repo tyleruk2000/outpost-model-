@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "width": 384,
+  "threads": 1,
+  "max_positions": 256,
+  "max_utf16_units": 50000,
+  "tolerances": {
+    "unit_norm_max_error": 1e-05,
+    "diagnostic_coordinate_max_error": 1e-06,
+    "diagnostic_cosine_distance_max": 1e-06,
+    "fp32_token_state_max_error": 0.0003,
+    "fp32_coordinate_max_error": 2e-05,
+    "fp32_cosine_distance_max": 1e-06,
+    "q8_short_cosine_min": 0.96,
+    "q8_multi_cosine_min": 0.94,
+    "q8_coordinate_max_error": 0.08
+  },
+  "cases": [
+    {
+      "id": "empty",
+      "kind": "literal",
+      "text": ""
+    },
+    {
+      "id": "whitespace",
+      "kind": "literal",
+      "text": " \t\n "
+    },
+    {
+      "id": "one-piece",
+      "kind": "literal",
+      "text": "pump"
+    },
+    {
+      "id": "punctuation-and-accents",
+      "kind": "literal",
+      "text": "Café, Á. Is BRINE-410 ready?"
+    },
+    {
+      "id": "greek-final-sigma",
+      "kind": "literal",
+      "text": "ΟΣ κόσμος"
+    },
+    {
+      "id": "supplementary-cjk",
+      "kind": "literal",
+      "text": "a😀漢字𠀀z"
+    },
+    {
+      "id": "pieces-253",
+      "kind": "repeat-word",
+      "word": "pump",
+      "count": 253,
+      "content_count": 253
+    },
+    {
+      "id": "pieces-254",
+      "kind": "repeat-word",
+      "word": "pump",
+      "count": 254,
+      "content_count": 254
+    },
+    {
+      "id": "pieces-255",
+      "kind": "repeat-word",
+      "word": "pump",
+      "count": 255,
+      "content_count": 255
+    },
+    {
+      "id": "pieces-509",
+      "kind": "repeat-word",
+      "word": "pump",
+      "count": 509,
+      "content_count": 509
+    },
+    {
+      "id": "different-stretches",
+      "kind": "segments",
+      "segments": [
+        {
+          "word": "pump",
+          "count": 254
+        },
+        {
+          "word": "radio",
+          "count": 7
+        }
+      ],
+      "content_count": 261
+    },
+    {
+      "id": "utf16-49999",
+      "kind": "utf16-boundary",
+      "prefix": "a",
+      "filler": " ",
+      "tail": "𠀀",
+      "units": 49999
+    },
+    {
+      "id": "utf16-50000",
+      "kind": "utf16-boundary",
+      "prefix": "a",
+      "filler": " ",
+      "tail": "𠀀",
+      "units": 50000
+    },
+    {
+      "id": "utf16-50001",
+      "kind": "utf16-boundary",
+      "prefix": "a",
+      "filler": " ",
+      "tail": "𠀀",
+      "units": 50001
+    }
+  ],
+  "invalid_utf8_hex": "f0a080",
+  "rank_demo": {
+    "bundle_id": "pair_3a53f65b2a1f1cd23c0e2db69e940765668bd22bea35a90b49b9710cad708659",
+    "selection_sha256": "9a1de78fb1bd0faee0562ab9d315b404d5832a60064dbec3a0fc1b60712f904f",
+    "question_id": "weak-downloads-and-tasks-46",
+    "question_version": 1,
+    "split": "validation",
+    "candidate_ids": [
+      "pas_0cd4a266231a7184ffbca2e947411474c50acd77ef369d62c7eb8eddfc643ebe",
+      "pas_0d6e7e3c8dc811b98398b115d976b71a7f8ddd7d2ebe92fb7342b82aa20b1966",
+      "pas_131deae0083a9f519387f6cafdd37d94b84e08061f6e81b4374630e686053b20",
+      "pas_2e91707475fbc08f3c086e4a527093a687bbe808a1d3a67656eafaa48bdeefc8",
+      "pas_3440602dc9d15c1eaa2533940933767b81e0a59a9e2faec8af768c760b8c53fe",
+      "pas_3773d11a25c22f9ff9ecb4832729179b4519a0049359911fdf66b8114b6f549b",
+      "pas_3992360ce3bc50f76e95f0f12d064af71c63e62b95a73fc71e486d79520931e2",
+      "pas_3b49bd79f5d75deaab702c64e8cd032cef75654508cd1dfc871e8b925d18f69c",
+      "pas_4280fa903e54ac6ce1f1bdd102b36b098350684654b4078bb555da60c0f4a312",
+      "pas_535646da4a2013622144d64c86dbc7a0d83265fbcff9bd561b458be70b7da656",
+      "pas_5dbe0b782e29b0bde07f8656dd3e08744feee1c4ce711b71507cb0ca8be7c2e3",
+      "pas_686e10f7c10376f28618926e42278f358f61c5bb9f6ff484903e84c981f1b88e",
+      "pas_68b5e647b4800da83ebfd87a3b7ad3faae5ebf3a6eebc04a804d81ccfd01fb87",
+      "pas_71f346cf875b75eb23d5d85da0e52b1cb25ffd9a710115e3f470f9cae58e42cf",
+      "pas_760b50d9243a04aaf4e22ca45dbb059f077d91b06f6d521fef424b831c8a257b",
+      "pas_7775d769a2f050c39df88b4945c318dc437ba423416fb7974fb041ec4a939dbb",
+      "pas_7ebbb8194c45c1163417e155d0cd136adf509a3603d8c7d89b5ba2f2689ef899",
+      "pas_8deed29b8f069b37bd79f74029acb228e50bf10ec58343137f63b6dc3dc095d7",
+      "pas_946d3cb5f109c0923885b0ab21bdc01312ec11fb8d2cf73566f071fd14e4b62c",
+      "pas_968fa3e0e70e929fe1738891adf98e83aa776b2018da9b8574932437c11390f7",
+      "pas_b0bbe5c4ef4f3ee86d51834590b88d46d4939bd138220aea0202af092f899803",
+      "pas_b7b84d4ce4d1747b7188eac1b9f6c7ac959ef1bb7bd1c72c025a0d4c1d60ad85",
+      "pas_c4372f256ccfed15f2d6cc529aa5ad3ab4016607bf7862302a7f6b5aa5fb2df5",
+      "pas_c743012cd094d2695948056e4b3a792a74ed5441267e803b22b624c993e31c75",
+      "pas_c79e4c3517328819ae0a25a3189327e172251132a8910d8d85d09de15aa944f7",
+      "pas_d1f29412d08ddf8adbb033438dabd650c0dce87cb5ad22fb31de01ffbc86d131",
+      "pas_ec06e35520fcd63ffb8faac9da84474a12bc76c21d75af48760bfb987c92d0fd",
+      "pas_ed0bfed3892412042a4c2ce23a0035e683f0181109a0abd1c7fc968f92db2bcd",
+      "pas_ed5915631120c473b46c5ed8d1aaba73cb494e1dd20aaa501b139aeaffe33541",
+      "pas_efdc6f3827b78bcbdd59973e5124cec6985bcb3fbca6254fa4eaccba59f677f2",
+      "pas_effb1a3672584c46dc144516abdd4ee0fa597e68e441e20f2e7ea07eb04aab51",
+      "pas_f382ea167c6cc5410eaedaf67edb54365ff0ce02ac57a242f0d808c136cbfbee"
+    ],
+    "grades": {
+      "pas_2e91707475fbc08f3c086e4a527093a687bbe808a1d3a67656eafaa48bdeefc8": 2,
+      "pas_3773d11a25c22f9ff9ecb4832729179b4519a0049359911fdf66b8114b6f549b": 2
+    },
+    "k": 3
+  }
+}

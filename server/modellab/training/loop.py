@@ -457,8 +457,8 @@ def save_checkpoint(
         )
     # A run stopped just after a snapshot saves a checkpoint at the same step; the
     # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
-    ctx.store.discard_snapshot(ctx.run.id, step)
     ctx.report({"type": "run.checkpoint", "run_id": ctx.run.id, "step": step})
+    ctx.store.discard_snapshot(ctx.run.id, step, defer_when_protected=True)
 
 
 def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:

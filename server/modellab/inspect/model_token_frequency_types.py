@@ -27,6 +27,7 @@ class FrequencySource(_Frozen):
     step: int = Field(ge=0, le=10**18 - 1)
     expected_revision: Digest
     confirm_private: bool
+    format: Literal["checkpoint", "snapshot"] | None = None
 
 
 class FrequencyStart(_Frozen):
@@ -80,7 +81,8 @@ class FrequencyIdentity:
     def matches(self, request: FrequencyStart) -> bool:
         """Require the provider's identity to match the requested save and split."""
         return (self.source.run_id == request.source.run_id and self.source.step == request.source.step
-                and self.source.revision == request.source.expected_revision and self.split == request.split)
+                and self.source.revision == request.source.expected_revision and self.split == request.split
+                and (request.source.format is None or self.source.format == request.source.format))
 
 
 @dataclass(frozen=True)

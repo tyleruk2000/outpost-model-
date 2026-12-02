@@ -35,7 +35,7 @@ def make_capture_jobs(data_dir) -> CaptureJobs:
                 pinned = request.source
                 source = checkpoint.Source(pinned.run_id, checkpoint.StateRequest(
                     step=pinned.step, expected_revision=pinned.expected_revision,
-                    confirm_private=pinned.confirm_private,
+                    confirm_private=pinned.confirm_private, format=pinned.format,
                 ))
 
                 def measure(manifest, inputs, archive, check_checkpoint):
@@ -67,7 +67,7 @@ def make_capture_jobs(data_dir) -> CaptureJobs:
                     phase("verifying")
                     check_claim()
                     check_stop()
-                    return CompletedCapture(capture, check_claim)
+                    return CompletedCapture(capture, check_claim, check_checkpoint.protected)
 
                 return observe(data_dir, source, measure, check_stop=check_stop)
 

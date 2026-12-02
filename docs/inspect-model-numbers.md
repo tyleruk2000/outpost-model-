@@ -41,11 +41,42 @@ to the same saved array; they do not double its storage. Some deliberate
 **Break it** configurations keep a stored array whose operation is skipped.
 The map labels that state instead of drawing an active path through it.
 
-Use **Fit map** after zooming or panning, or open **Expand map**. The component
-list gives the same relationships without needing to drag a diagram. The
-terminal programme below prints the saved build and array catalogue that underlie
-these figures. Opening the map does not run a prompt through the model;
-input-dependent attention and hidden values are separate observations.
+Choose **2D view** to scan the stages or **3D view** to rotate the same saved
+architecture. The boxes use diagram coordinates. Read their labels and the
+component list for the actual shapes, byte counts and switches. Choose a stage
+to open its branch. **Fit map** recentres and fits the view. **Expand map** opens
+a larger view and Escape returns focus to its button. In 3D, the arrow keys
+rotate and Shift with the arrow keys pans. Both views work with the keyboard.
+
+### Calculate one saved operation
+
+Select **Vocabulary scores**. In **Follow one calculation**, enter `The red boat`.
+Choose a vocabulary ID from your model and leave the position blank to inspect the
+last retained occurrence. **Calculate this cell** runs one evaluation with the
+selected saved revision. The next-token probability uses every vocabulary ID in
+the same row, even when the operands show a small window.
+
+For attention, choose a layer, then **Attention → Attention heads → Head 2** if
+your saved model has that head. Choose **Attention weight**, enter a key position
+and calculate. A token ID identifies the piece. The position identifies an
+occurrence of that piece, so repeated IDs can have different outputs. Positions in
+the retained input start at 0. If you explicitly keep only the end of a long
+input, the receipt also gives the original position. Choose a later key under
+a causal mask to see its zero weight and which earlier keys are allowed.
+
+The recipe beside the result names what entered the operation, how the value was
+calculated and which stage uses the output. **Observed FP32 output** comes from
+the actual CPU forward pass. **Reconstructed output** uses the recorded operands
+and may round differently. **Exact operands** shows up to 32 terms in one read,
+with the count and total contribution of any unshown terms. A weight link
+preselects the matching row and column in Saved tensors. **Show values** reads
+the window. **Return to the calculated operation** brings the selection and
+its receipt back within the same authorised tab.
+
+Evaluation uses fixed weights and disables dropout. The original sampled choice
+in a recorded Chat reply remains above the new calculation. Use the training
+debugger or the Tiny lesson to inspect arithmetic captured during a real
+training update.
 
 ## What the grid means
 
@@ -172,6 +203,20 @@ for label, values in [
     print(values[4:])
 print("Source A:", result["primary"]["source"])
 print("Source B:", result["comparison"]["source"])
+
+receipt = lab.request("/api/model-prompt/observe", {
+    "primary": later, "input": {"kind": "text", "text": "The red boat"},
+    "position": None, "window_policy": "require_fit",
+    "view": {"kind": "operation", "operation": "vocabulary_logit",
+             "coordinate": 0, "start": 0},
+})
+cell = receipt["primary"]["evidence"]
+occurrence = receipt["input"]
+print("Occurrence:", occurrence["position"], "original", occurrence["absolute_position"])
+print("Native FP32 score:", cell["observed"])
+print("Reconstructed score:", cell["reconstructed"])
+print("Unshown terms and their contribution:", cell["omitted_count"], cell["omitted_contribution"])
+print("Saved weight coordinate:", cell["weight"])
 PY
 ```
 

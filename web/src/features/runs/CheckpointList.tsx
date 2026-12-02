@@ -11,7 +11,7 @@ import { oneStepPath } from "./oneStepHelpers";
 import { formatLoss } from "./queries";
 import { TableScroll } from "../../components/TableScroll";
 import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
-import { microscopePath } from "../microscope/paths";
+import { microscopePath, microscopeSearch } from "../microscope/paths";
 
 export interface CheckpointListProps {
   runId: string;
@@ -93,6 +93,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
                 <td>
                   <span className="checkpoints__links">
                     {offline ? "Saved weights disconnected" : <>
+                      <Link to={`/microscope?${microscopeSearch({ runId, step, view: "architecture" })}`}>Open architecture at step {step}</Link>
                       <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
                       <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
                       {oneStep ? <Link to={oneStepPath(runId, step)}>Open one step from step {step}</Link> : null}

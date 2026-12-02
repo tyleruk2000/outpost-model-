@@ -34,6 +34,16 @@ export interface ArchitectureModel {
   total: Total;
 }
 
+/** Find an operation and the ancestors which must be open to read it. */
+export function architecturePath(nodes: readonly ArchitectureNode[], id: string): ArchitectureNode[] {
+  for (const node of nodes) {
+    if (node.id === id) return [node];
+    const nested = architecturePath(node.children, id);
+    if (nested.length) return [node, ...nested];
+  }
+  return [];
+}
+
 type NodeDescription = Omit<ArchitectureNode, "state" | "tensors" | "children" | "total"> &
   Partial<Pick<ArchitectureNode, "state" | "tensors" | "children">>;
 

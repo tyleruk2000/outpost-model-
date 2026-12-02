@@ -671,15 +671,15 @@ class TrainingWorker:
         read can still be deleted: that is what its error says to do."""
         with self._changed:
             self.check_can_delete(run_id)
-            registry.forget_adapters(run_id)
             self.store.delete(run_id)
+            registry.forget_adapters(run_id)
 
     def delete_snapshots(self, run_id: str) -> None:
         """Delete the run's snapshots, keeping its checkpoints; refused while it trains."""
         with self._changed:
             self.check_can_delete(run_id)
-            registry.forget_adapters(run_id)
             self.store.delete_snapshots(run_id)
+            registry.forget_adapters(run_id)
 
     def _latest_continue_step(self, run: RunInfo) -> int | None:
         """Guard committed history when a run's saved weights disappear."""

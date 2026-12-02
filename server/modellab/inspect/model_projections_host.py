@@ -40,10 +40,18 @@ class CheckedEmbeddingProvider:
     def __init__(self, data_dir: Path):
         self._data_dir = data_dir
 
-    def read(self, source: ExactSource, *, include_pieces: bool, check_stop: Callable[[], None]) -> ObservedEmbedding:
-        pin = checkpoint.Source(source.run_id, checkpoint.StateRequest(
+    @staticmethod
+    def _request(source: ExactSource) -> checkpoint.Source:
+        return checkpoint.Source(source.run_id, checkpoint.StateRequest(
             step=source.step, expected_revision=source.expected_revision, confirm_private=source.confirm_private,
+            format=source.format,
         ))
+
+    def protect(self, sources: tuple[ExactSource, ...]):
+        return checkpoint.protect_sources(self._data_dir, tuple(self._request(source) for source in sources))
+
+    def read(self, source: ExactSource, *, include_pieces: bool, check_stop: Callable[[], None]) -> ObservedEmbedding:
+        pin = self._request(source)
 
         def measure(manifest, frozen, raw_table, recheck):
             vocabulary = manifest.architecture.vocab_size

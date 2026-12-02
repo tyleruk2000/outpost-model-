@@ -10,7 +10,7 @@ const turns: Turn[] = [{ role: "you", text: "  <strong>One?</strong>\r\n  " }, {
   steps: [{ index: 0, token: { id: 195, text: "�" }, candidates: [{ id: 195, text: "�", logit: 1, prob: 0.5 }],
     ms: 1.25, cache_used: true, computed_positions: 2, reused_positions: 0 }],
   text: "é  ", canonicalPrefix: true, ids: null, seed: 1, maxNewTokens: 20, error: null,
-  generation: { run_id: runId, step: 0, revision: "a".repeat(64), seed: 1, max_new_tokens: 20,
+  generation: { run_id: runId, step: 0, revision: "a".repeat(64), format: "snapshot", seed: 1, max_new_tokens: 20,
     temperature: 0.8, top_k: null, use_cache: true, forced: {} },
 } }];
 

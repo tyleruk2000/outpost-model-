@@ -798,11 +798,15 @@ class StorageService:
 
     def start(self, run_id: str, operation: str) -> dict:
         """Reserve a stopped run and return immediately; caller holds the training worker's guard."""
+        from modellab.training import retention_browser, retention_sources
+
         run = self.data_dir / "runs" / run_id
         if operation not in ("archive", "restore") or not _RUN.fullmatch(run_id):
             raise _problem("The storage operation or run id is invalid.")
         _check_run(run)
-        with transfer_lock:
+        with transfer_lock, ExitStack() as permission:
+            retention_sources.require_clear(self.data_dir, run_id)
+            permission.enter_context(retention_sources.exclusive(self.data_dir))
             if self._closing.is_set() or run in _live:
                 raise _busy()
             state = _state(run)
@@ -829,16 +833,27 @@ class StorageService:
                      "remote_empty": False, "stage_empty": False, "stage_identity": None}
             try:
                 _write_state(run, state)
+                retention_browser.invalidate(self.data_dir, run_id)
                 _live.add(run)
                 initial = self._event(run, operation, "running")
-                thread = threading.Thread(target=self._worker, args=(run, state),
-                                          name=f"storage-{run.name}", daemon=True)
+                def work():
+                    with lifetime:
+                        self._worker(run, state)
+
+                thread = threading.Thread(target=work, name=f"storage-{run.name}", daemon=True)
                 self._threads.add(thread)
-                retention_host.start_thread(thread, host=self._host or retention_host.current())
+                lifetime = permission.pop_all()
+                try:
+                    retention_host.start_thread(thread, host=self._host or retention_host.current())
+                except BaseException:
+                    if thread.ident is None:
+                        lifetime.close()
+                    raise
             except (OSError, RuntimeError, LabError) as exc:
-                _live.discard(run)
-                if "thread" in locals():
-                    self._threads.discard(thread)
+                if "thread" not in locals() or thread.ident is None:
+                    _live.discard(run)
+                    if "thread" in locals():
+                        self._threads.discard(thread)
                 raise _problem(f"Could not start the transfer. {exc}") from exc
             return initial
 

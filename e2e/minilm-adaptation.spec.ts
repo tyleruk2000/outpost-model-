@@ -65,6 +65,36 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
       if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await measured.screenshot({ path: info.outputPath("minilm-inspect-" + width + "-" + theme + ".png") });
     }
   }
+  if (process.env.MODELLAB_MINILM_TEST_EXPORT === "1") {
+    const exportView = page.getByRole("region", { name: "ONNX worker comparison" });
+    await expect(exportView.getByRole("figure", { name: "From saved weights to a worker's rank" })).toBeVisible();
+    await exportView.getByRole("button", { name: "Check saved export in the worker" }).press("Enter");
+    await expect(exportView.getByText("Passed these frozen numerical checks", { exact: true })).toBeVisible({ timeout: 65_000 });
+    await expect(exportView.getByText("46,881,792", { exact: true })).toBeVisible();
+    await expect(exportView.getByText(/pairs changed order/)).toBeVisible();
+    await exportView.getByText("Read the measured passage text", { exact: true }).press("Enter");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 920 });
+      for (const theme of ["Light", "Dark"]) {
+        await themes.getByRole("button", { name: theme, exact: true }).press("Enter");
+        await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+        if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await exportView.screenshot({ path: info.outputPath("minilm-onnx-" + width + "-" + theme + ".png") });
+      }
+    }
+    await exportView.getByRole("combobox", { name: "Quantised weight scale" }).selectOption("tensor");
+    await expect(exportView.getByText("Passed these frozen numerical checks", { exact: true })).toHaveCount(0);
+    await exportView.getByRole("button", { name: "Check saved export in the worker" }).press("Enter");
+    await expect(exportView.getByText("Missed one or more frozen numerical checks", { exact: true })).toBeVisible({ timeout: 65_000 });
+    await page.route("**/api/embeddings/minilm/onnx/setup", route => route.fulfill({ json: { configured: false } }));
+    await page.reload();
+    await expect(exportView.getByRole("heading", { name: "Local ONNX export tools required" })).toBeVisible();
+    await expect(exportView.getByRole("button", { name: "Check saved export in the worker" })).toHaveCount(0);
+    await exportView.getByRole("combobox", { name: "Quantised weight scale" }).selectOption("tensor");
+    const requestPromise = page.waitForRequest(event => event.method() === "POST" && event.url().endsWith("/compare"));
+    await exportView.getByRole("button", { name: "Open saved comparison" }).press("Enter");
+    expect((await requestPromise).postDataJSON()).toMatchObject({ per_channel: false, reuse_only: true });
+    await expect(exportView.getByText("Missed one or more frozen numerical checks", { exact: true })).toBeVisible();
+  }
   await page.getByRole("navigation", { name: "Embeddings stages" }).getByRole("link", { name: "Evaluate" }).press("Enter");
   await expect(page).toHaveURL(new RegExp("/embeddings/evaluate\\?run=" + run + "&step=1"));
   await page.getByRole("button", { name: "Measure saved evaluation" }).press("Enter");
